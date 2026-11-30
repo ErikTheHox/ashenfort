@@ -117,7 +117,8 @@ other castle-building games; the rules are our own.
   - **At home**, a company turns out against the dead that come within 500 px of
     its garrison, and goes back in when they are gone.
 - **Orders** (click the company's soldiers, or its flag, for a small menu at the right, left of any card open there;
-  the war panel lists every company):
+  the war panel lists every company. Not on a tower or ballista: a click there is the building's, its crew's and
+  posted bowmen's too - since 2026-11-30, the owner's):
   - `HOLD` - stay where it stands, whatever comes; fight what comes into reach.
   - **Blades fight loose** (since 2026-11-24, the owner's: the line kept its shape and wheeled
     about, striking): under any order a swordsman

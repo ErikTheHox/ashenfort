@@ -383,14 +383,13 @@ struct Open {
 /// What a panel's X closes (`Session::close_x`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Close {
-    /// The pinned card (and with it the town plan; a building's own panel
-    /// stays, `PinnedPanel`).
+    /// The pinned card (and with it the town plan).
     Pinned,
     /// The card held by its pin (`Session::held`).
     Held,
     /// The pinned building's own panel (a garrison's, a town planner's, a
-    /// paving yard's), and the held building's: closed apart from its card
-    /// (the owner, 2026-11-29).
+    /// paving yard's), and the held building's: the other tab of its card
+    /// (`Session::tabs`), so either X lets the building go.
     PinnedPanel,
     HeldPanel,
     Plan,
@@ -1277,11 +1276,9 @@ pub struct Session {
     /// The town plan closed by its X while the hall's card stays open (open
     /// again the next time the card is).
     plan_shut: bool,
-    /// The pinned and held buildings whose card has been closed while their
-    /// own panel stays, and those whose panel has been closed while their
-    /// card stays (`Close::PinnedPanel`). Neither left: the building is let go.
-    no_card: Vec<u16>,
-    no_panel: Vec<u16>,
+    /// The pinned and held buildings with a panel of their own that are on
+    /// their card's tab (`Session::tabs`); the rest show their panel.
+    pub store_tab: Vec<u16>,
     /// The panels' Xs drawn last frame, and what each closes: a press on
     /// one closes that panel and goes no further.
     closers: std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>,
@@ -1489,8 +1486,7 @@ impl Session {
             stats_first: 0,
             stats_grab: None,
             plan_shut: false,
-            no_card: Vec::new(),
-            no_panel: Vec::new(),
+            store_tab: Vec::new(),
             closers: Default::default(),
             pins: Default::default(),
             kept: 0,
@@ -1581,19 +1577,10 @@ impl Session {
     fn close(&mut self, c: Close) {
         self.kept &= !(1 << c as u32);
         match c {
-            // A building's card and its own panel close one at a time; the
-            // building is let go with the last of them.
-            Close::Pinned | Close::Held | Close::PinnedPanel | Close::HeldPanel => {
-                let held = matches!(c, Close::Held | Close::HeldPanel);
-                let card = matches!(c, Close::Pinned | Close::Held);
-                let slot = if held { self.held } else { self.pinned };
-                let other = if card { self.own_panel(held) } else { slot.is_some_and(|i| self.card_shown(i)) };
-                match slot {
-                    Some(i) if other => if card { self.no_card.push(i) } else { self.no_panel.push(i) },
-                    _ if held => self.held = None,
-                    _ => self.pinned = None,
-                }
-            }
+            // (A building's card and its own panel are one window: either X
+            // lets it go.)
+            Close::Pinned | Close::PinnedPanel => self.pinned = None,
+            Close::Held | Close::HeldPanel => self.held = None,
             // (And the hall let go: its card is never shown, so nothing
             // of it is left open.)
             Close::Plan => {
@@ -1998,16 +1985,9 @@ impl Session {
         if self.held.is_some() && self.held_card(fw as i32).is_none() {
             self.held = None;
         }
-        // What was closed of a building is forgotten with the building; a
-        // card closed whose panel is gone too lets the building go.
-        for held in [false, true] {
-            if (if held { self.held } else { self.pinned }).is_some_and(|i| self.no_card.contains(&i)) && !self.own_panel(held) {
-                *(if held { &mut self.held } else { &mut self.pinned }) = None;
-            }
-        }
+        // Which tab a building is on is forgotten with the building.
         let cards = [self.pinned, self.held];
-        self.no_card.retain(|i| cards.contains(&Some(*i)));
-        self.no_panel.retain(|i| cards.contains(&Some(*i)));
+        self.store_tab.retain(|i| cards.contains(&Some(*i)));
         let (open_i, held_i) = (self.pinned, self.held);
         self.card_scroll.retain(|s| Some(s.0) == open_i || Some(s.0) == held_i);
         // The cards open: the held one and the other, each in its place
@@ -2069,6 +2049,12 @@ impl Session {
         });
         let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, cmx, cmy).map(|cell| cell.cargo));
         let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, cmx, cmy));
+        // A building's panel tab pressed on its card: the panel shown in its
+        // place (and the press goes no further: not onto that panel).
+        let tabbed = input.left_pressed && card_i.is_some() && pinned.as_ref().and_then(|(x, y, card)| card.tab_at(*x, *y, cmx, cmy)) == Some(0);
+        if tabbed && let Some(i) = card_i {
+            self.store_tab.retain(|&s| s != i);
+        }
         // A mine's or a hauler's upgrade pressed (`Command::Upgrade`).
         if input.left_pressed
             && let Some(i) = card_i
@@ -2125,7 +2111,7 @@ impl Session {
         self.picked.retain(|&c| self.game.company(c).is_some());
         let army_panels = self.army_panels(fw as i32, fh as i32);
         let on_army = army_panels.iter().any(|p| p.contains(input.mx, input.my));
-        let army_hit = army_panels.iter().find_map(|p| p.hit(input.mx, input.my));
+        let army_hit = army_panels.iter().find_map(|p| p.hit(input.mx, input.my)).filter(|_| !tabbed);
         let war = self.war_panel(fw as i32, fh as i32);
         let on_war = war.is_some_and(|(x, y, w, h)| (x - PANEL_PAD..x + w + PANEL_PAD).contains(&input.mx) && (y - PANEL_PAD..y + h + PANEL_PAD).contains(&input.my));
         // The list of where a good is made: a row under the mouse, if any.
@@ -2657,8 +2643,9 @@ impl Session {
                 self.tool = Tool::None;
             }
             // A company's soldiers or its flag: picked out, for its orders -
-            // Shift adds it to those picked, Ctrl drops it from them.
-            Tool::None if input.left_pressed && !over_ui && self.company_at(wx, wy).is_some() => {
+            // Shift adds it to those picked, Ctrl drops it from them. Not on
+            // a tower or ballista: a click there is the building's.
+            Tool::None if input.left_pressed && !over_ui && !self.tower_at(wx, wy) && self.company_at(wx, wy).is_some() => {
                 let c = self.company_at(wx, wy).unwrap_or_default();
                 if input.ctrl {
                     self.picked.retain(|&p| p != c);
@@ -2681,10 +2668,13 @@ impl Session {
                 // and their note - what they do and why (`Game::explain`);
                 // else a house or a workplace: lines to its grown-ups. A click
                 // on the town hall is the hall's, though its people crowd
-                // round it (the owner, 2026-11-24: its card, and its ring).
+                // round it (the owner, 2026-11-24: its card, and its ring);
+                // one on a tower or ballista is the building's, never its
+                // crew's or the villagers' up on it (the owner, 2026-11-30).
                 let grab = 6.0 * self.view().max(1.0);
                 let on_hall = hit.is_some() && hit == self.game.hall;
-                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| !on_hall && near(n) < grab).map(|n| n.id);
+                let on_tower = self.tower_at(wx, wy);
+                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| !on_hall && !on_tower && near(n) < grab).map(|n| n.id);
                 self.watched = villager;
                 let place = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().is_home() || b.kind().jobs() > 0));
                 self.linked = match (villager, place) {
@@ -2702,10 +2692,6 @@ impl Session {
                     // cards the barn's and the yard's).
                     let open = self.plan_panel(fw as i32, fh as i32).is_some();
                     self.pinned = if open { None } else { hit };
-                } else if let Some(i) = carded.filter(|i| self.pinned == carded && (self.no_card.contains(i) || self.no_panel.contains(i))) {
-                    // (Clicked again with its card or its panel closed: both back.)
-                    self.no_card.retain(|&c| c != i);
-                    self.no_panel.retain(|&c| c != i);
                 } else if carded.is_some() {
                     self.pinned = carded.filter(|_| self.pinned != carded);
                 }
@@ -5778,11 +5764,12 @@ fn draw_trend(frame: &mut Frame, x: i32, y: i32, up: bool, colour: [u8; 3]) {
 mod tests {
     use super::*;
 
-    /// A garrison's card and its panel close one at a time, each by its own
-    /// X, in either order; the garrison is let go with the last of them, and
-    /// clicked again both are back (the owner, 2026-11-29).
+    /// A garrison opens one window (the owner, 2026-11-30: "no building
+    /// should ever launch 2 windows"): its ARMY tab first, its STORE tab
+    /// the card in the panel's place; either X lets it go, and opened anew
+    /// it is on ARMY again.
     #[test]
-    fn a_garrisons_card_and_panel_close_one_at_a_time() {
+    fn a_garrison_opens_one_window_with_tabs() {
         use crate::sim::building::Pose;
         let mut game = Game::with_world(crate::world::World::blank(512), 3);
         game.autonomy = false;
@@ -5798,28 +5785,42 @@ mod tests {
             s.frame(&Input { mx: 0, my: 100, ..Default::default() }, 0.0, world, ui);
         };
         let shown = |s: &Session| (x_of(s, Close::Pinned).is_some(), x_of(s, Close::PinnedPanel).is_some());
-        for first in [Close::Pinned, Close::PinnedPanel] {
-            let second = if first == Close::Pinned { Close::PinnedPanel } else { Close::Pinned };
+        // The panel's STORE tab, and the card's ARMY tab, where they are drawn.
+        let store_tab = |s: &Session| {
+            let p = s.army_panels(w as i32, h as i32).into_iter().next().expect("the panel");
+            (p.y..p.y + p.h).flat_map(|my| (p.x..p.x + p.w).map(move |mx| (mx, my))).find(|&(mx, my)| p.hit(mx, my) == Some(army::ArmyAct::Tab(g))).expect("its STORE tab")
+        };
+        let army_tab = |s: &Session| {
+            let (x, y, card) = s.pinned_card(w as i32).expect("the card");
+            let (cw, ch) = card.size();
+            (y..y + ch).flat_map(|my| (x..x + cw).map(move |mx| (mx, my))).find(|&(mx, my)| card.tab_at(x, y, mx, my) == Some(0)).expect("its ARMY tab")
+        };
+        for close in [Close::Pinned, Close::PinnedPanel] {
             s.pinned = Some(g);
             s.frame(&idle, 0.0, &mut world, &mut ui);
-            assert_eq!(shown(&s), (true, true), "the card and the panel, each with an X");
-            let at = x_of(&s, first).unwrap();
+            assert_eq!(shown(&s), (false, true), "the panel alone, on ARMY");
+            let at = store_tab(&s);
             click(&mut s, at, &mut world, &mut ui);
-            assert_eq!((s.pinned, shown(&s)), (Some(g), (first != Close::Pinned, first == Close::Pinned)), "{first:?} closed, the other stays");
-            let at = x_of(&s, second).unwrap();
+            assert_eq!(shown(&s), (true, false), "STORE: the card alone");
+            if close == Close::PinnedPanel {
+                let at = army_tab(&s);
+                click(&mut s, at, &mut world, &mut ui);
+                assert_eq!(shown(&s), (false, true), "ARMY again: the panel alone");
+            }
+            let at = x_of(&s, close).unwrap();
             click(&mut s, at, &mut world, &mut ui);
-            assert_eq!((s.pinned, shown(&s)), (None, (false, false)), "{second:?} closed too: the garrison let go");
+            assert_eq!((s.pinned, shown(&s)), (None, (false, false)), "{close:?}: the garrison let go");
         }
-        // One closed, the garrison opened anew: both back.
+        // Left on STORE and let go, opened anew: on ARMY.
         s.pinned = Some(g);
         s.frame(&idle, 0.0, &mut world, &mut ui);
-        let at = x_of(&s, Close::PinnedPanel).unwrap();
+        let at = store_tab(&s);
         click(&mut s, at, &mut world, &mut ui);
         s.pinned = None;
         s.frame(&idle, 0.0, &mut world, &mut ui);
         s.pinned = Some(g);
         s.frame(&idle, 0.0, &mut world, &mut ui);
-        assert_eq!(shown(&s), (true, true), "opened anew, both are back");
+        assert_eq!(shown(&s), (false, true), "opened anew, on ARMY");
     }
 
     /// The town plan has a pin of its own (the owner, 2026-11-24): pinned,
@@ -6058,6 +6059,43 @@ mod tests {
         let px = world.px[ry as usize * w + rx as usize];
         let gold = art::pal::TRIM_LIGHT;
         assert!(!(0..3).all(|c| (px[c] as i32 - gold[c] as i32).abs() < 30), "no ring at {PLAN_REACH} px: {px:?}");
+    }
+
+    /// A click on a tower is the tower's - its card and its panel - never
+    /// that of its crew or the villagers up on it (the owner, 2026-11-30).
+    #[test]
+    fn a_click_on_a_manned_tower_pins_it() {
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        (game.autonomy, game.camping) = (false, false);
+        let pose = |kind, x, y| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        game.place_built(pose(Kind::TownHall, 150.0, 256.0)).unwrap();
+        let t = game.place_built(pose(Kind::Tower, 350.0, 256.0)).unwrap();
+        game.debug.instant_garrison = true;
+        game.apply(Command::Crew(t, 4)).unwrap();
+        game.add_settlers(1);
+        // A villager on the platform, in sight, where the click falls; the
+        // crew still indoors.
+        let at = (354.0, 260.0);
+        (game.npcs[0].x, game.npcs[0].y) = at;
+        assert!(game.soldiers.len() == 4 && game.npcs[0].visible());
+        let mut s = Session::with_game(game, Camera { x: 350.0, y: 256.0, zoom: 8 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let mouse = |at: (i32, i32), press: bool| Input { mx: at.0, my: at.1, world_mouse: Some(at), left_pressed: press, left_down: press, ..Default::default() };
+        let click = s.cam.to_frame(w, h, at.0, at.1);
+        let mut clicked = |s: &mut Session, who: &str| {
+            s.pinned = None;
+            s.frame(&mouse(click, true), 0.0, &mut world, &mut ui);
+            s.frame(&mouse(click, false), 0.0, &mut world, &mut ui);
+            assert_eq!((s.pinned, s.picked.clone(), s.watched), (Some(t), Vec::new(), None), "{who} on it: the tower pinned, no company picked, nobody watched");
+        };
+        clicked(&mut s, "a villager");
+        // And the crew up there with them.
+        for x in s.game.soldiers.iter_mut() {
+            (x.x, x.y, x.drilling) = (at.0, at.1, true);
+        }
+        assert!(s.company_at(at.0, at.1).is_some(), "the crew under the click");
+        clicked(&mut s, "the crew");
     }
 
     /// A click on the town hall opens its town plan and nothing else - no
@@ -6839,10 +6877,10 @@ mod tests {
 
     /// Where windows open (the owner, 2026-11-28): the left-hand buttons'
     /// in a row from beside them - the town screen, statistics, the war
-    /// panel, none over another; a garrison's panel against its card's left
-    /// side; a picked company's order menu just above the minimap, the
-    /// card ending above it (2026-11-30); and none of them over the
-    /// left-hand buttons or the minimap.
+    /// panel, none over another; a garrison's panel where its card would be
+    /// (one window, 2026-11-30); a picked company's order menu just above
+    /// the minimap, the garrison's panel clear of it (2026-11-30); and none
+    /// of them over the left-hand buttons or the minimap.
     #[test]
     fn windows_open_by_what_opened_them() {
         use crate::sim::building::Pose;
@@ -6861,19 +6899,20 @@ mod tests {
         assert!(wx - PANEL_PAD >= sx + s.stats_card().size().0, "the war panel right of statistics");
         (s.people, s.stats, s.war) = (false, false, false);
         s.pinned = Some(g);
-        let (cx, cy, _) = s.pinned_card(fw).expect("the garrison's card");
+        let (cx, cy, card) = s.pinned_card(fw).expect("the garrison's card");
         let (mx, my, ..) = minimap_rect(fw, fh);
         let clear = |p: &army::ArmyPanel| p.x >= beside_side_buttons() && (p.x + p.w <= mx || p.y + p.h <= my);
         let panels = s.army_panels(fw, fh);
         let p = panels.first().expect("the garrison's panel");
-        assert!((p.x + p.w + 2, p.y) == (cx, cy) && p.close == Some(Close::PinnedPanel) && clear(p), "against its card's left side, with an X of its own: {} + {} by {cx}", p.x, p.w);
+        assert!(!s.card_shown(g) && (p.x + p.w, p.y) == (cx + card.size().0, cy) && p.close == Some(Close::PinnedPanel) && clear(p), "in its card's place, its card not shown: {} + {} by {cx}", p.x, p.w);
         s.game.apply(Command::Hire(g, 5, crate::sim::war::Arm::Sword)).unwrap();
         s.picked = vec![s.game.companies[0].id];
         let panels = s.army_panels(fw, fh);
         let menu = panels.last().expect("the order menu");
         let (_, _, mw, _) = minimap_rect(fw, fh);
         assert!(menu.close == Some(Close::Picked) && (menu.x + menu.w, menu.y + menu.h) == (mx + mw + 4, my - 6), "the order menu just above the minimap's frame, flush with its right edge: {} {}", menu.x, menu.y);
-        assert!(s.card_foot(cx, s.pinned_card(fw).unwrap().2.size().0, fw, fh) <= menu.y - 2, "the garrison's card ends above it");
+        let gp = panels.first().expect("the garrison's panel");
+        assert!(gp.x + gp.w <= menu.x || gp.y + gp.h <= menu.y, "the garrison's panel clear of it");
         assert!(menu.w < 3 * 50 + 2 * 3 + 2 * PANEL_PAD, "buttons as wide as their words: {} wide", menu.w);
         // The town plan open: the menu left of it, not over it.
         s.pinned = s.game.hall;

@@ -2705,18 +2705,22 @@ searching again every `SOLDIER_LOST` ticks - halted there on a march, the march 
 is where it stands; one given up as too far leaves it to go straight on
 as before (since 2026-11-26: `tests/pathing.rs`).
 
-**A building's card and its own panel close one at a time** (the owner, 2026-11-29: "each
-window in the garrison individually closable"; before, the panel had no X and went with the
-card's). A garrison's, a town planner's and a paving yard's panel carries `Close::PinnedPanel`
-(or `HeldPanel`), with an X and a pin of its own. `Session::close` puts the building in
-`no_card` (the card's X, while its panel shows) or `no_panel` (the panel's X, while its card
-shows); with the other already closed the building is let go (`pinned`/`held` to `None`).
-The card list and `dock_edge` leave out a `no_card` building, the three panel builders a
-`no_panel` one; both lists forget a building once it is neither pinned nor held, and a click
-on the building with one of the two closed brings both back.
+**A building opens one window; its card and its own panel are its tabs** (the owner,
+2026-11-30: "no building should ever launch 2 windows"; from 2026-11-29 the two were separate
+windows, each closed by its own X, and before that the panel stood beside the card with no X).
+`Session::tabs(i)` names the two tabs of a building with a panel of its own - ARMY for a built
+garrison or militia hall, CREW for a built tower or ballista, PLAN for a town planner, ROADS for
+a paving yard; then the card's: SITE, STORE or WORK - or none. Such a building shows its panel
+unless it is in `Session::store_tab`, then its card (`card_shown`); the three panel builders
+leave out a `store_tab` building. The card carries the tabs as its first row (`Row::Tabs`,
+hit by `Card::tab_at`: the panel's tab takes it out of `store_tab`, and that press goes no
+further, so it does not land on the panel now drawn in the same place); the panel as two planks
+under its name (`tab_planks`, `ArmyAct::Tab` puts it in). `store_tab` forgets a building once
+it is neither pinned nor held, so it opens on its panel's tab each time. Either window's X lets
+the building go (`Close::Pinned`/`PinnedPanel` alike; `Held`/`HeldPanel` alike).
 
 The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, shown while a
-garrison's card is pinned, which then lays its goods four to a row to leave it room) and the
+garrison is pinned and on its ARMY tab; its card, on its STORE tab, then lays its goods four to a row to leave it room) and the
 picked company's order menu (`order_menu`, `Session::picked`; placed above the minimap by
 `corner_menu`, which `card_foot` and `army_panels` keep the cards and the other panels off), each an `ArmyPanel` of pieces -
 text, rows, plank buttons, an iron-rimmed slot for the size, goods icons - that are both drawn
@@ -2726,7 +2730,9 @@ short of `hire_size`, `> NAME`, and `ArmyAct::Hire(g, arm)` at the row's end. A 
 `art::EYE`): `ArmyAct::Show` picks the company out and `show_company` takes the camera to it at
 the ladder's first step (`view_ladder`) - over its `anchor` when it is formed up, else over its
 garrison. `Session::company_at` finds the company under a click by its
-soldiers or its flag; `Tool::Move` and `Tool::Join` take the next click on the map.
+soldiers or its flag - but a plain click where `Session::tower_at` finds a tower or ballista
+goes to the building, never to a company or villager on it (2026-11-30); `Tool::Move` and
+`Tool::Join` take the next click on the map.
 `Session::army_button` finds a button by its label, for tests that drive the panels.
 
 ## Renderer

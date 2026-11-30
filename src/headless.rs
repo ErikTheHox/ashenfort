@@ -3185,7 +3185,7 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 320, my: 120, ..Default::default() }, "card_sign_tip");
     }
     session.pinned = None;
-    // A swordsmen's garrison: its panel, with its card at the right; a
+    // A swordsmen's garrison: its panel, then its STORE tab (its card); a
     // company hired from it, met at its rally flag and picked out, with its
     // order menu; and the war panel listing it.
     let garrison = [(c + 140.0, c + 120.0), (c - 160.0, c + 140.0), (c + 160.0, c - 150.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x, y, dx: 0.0, dy: 1.0 }).ok());
@@ -3197,6 +3197,10 @@ fn ui_shots(game: Game, args: &Args) {
         let _ = session.game.apply(crate::sim::Command::SpawnPoint(Some((c - 60.0, c + 70.0))));
         session.pinned = Some(g);
         snap(&mut session, Input { mx: 150, my: 74, ..Default::default() }, "garrison_panel");
+        // Its STORE tab: the card in the panel's place (one window, 2026-11-30).
+        session.store_tab = vec![g];
+        snap(&mut session, Input { mx: 150, my: 74, ..Default::default() }, "garrison_store");
+        session.store_tab.clear();
         session.hire_size = 15;
         let _ = session.game.apply(crate::sim::Command::Hire(g, 15, crate::sim::war::Arm::Sword));
         for _ in 0..DAY_TICKS / 4 {
