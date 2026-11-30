@@ -878,7 +878,8 @@ fn wave_plaque(fw: i32) -> (i32, i32, i32, i32) {
 /// The wave timer's figure beside its skull for `left` days to the next
 /// raid, and whether it is the last day: whole days rounded up ("15D"),
 /// under a day the hours ("14H"), then "NOW" (in words - "WAVE IN 15 DAYS"
-/// - till 2026-11-28; the words are in its tip).
+/// - till 2026-11-28; the words are in its tip). `left` is to the hour it
+/// rises (`raid_left`).
 pub fn wave_in(left: f32) -> (String, bool) {
     if left <= 0.0 {
         ("NOW".to_string(), true)
@@ -887,6 +888,13 @@ pub fn wave_in(left: f32) -> (String, bool) {
     } else {
         (format!("{}D", left.ceil() as u32), false)
     }
+}
+
+/// Days, and their part, from now to raid day `raid`'s rising - its dawn,
+/// RAID_RISES into the day (the owner, 2026-11-30: not its midnight, six
+/// hours before the dead come).
+pub fn raid_left(g: &Game, raid: u32) -> f32 {
+    raid as f32 + crate::config::RAID_RISES - (g.clock.day() as f32 + g.clock.day_frac())
 }
 
 /// The settings' gear, at the far right of the top bar (x, y, w, h).
@@ -4662,10 +4670,13 @@ impl Session {
             (Mark::Pic(art::Pic::Skull), g.skeletons.len().to_string(), warn_if(g.skeletons.len()), format!("THE DEAD ON THE MAP {}", g.skeletons.len())),
         ]));
         // What is coming: the days to the next raid and the side it comes from.
-        let day = g.clock.day();
+        // (To its rising at dawn, as the wave timer: `raid_left`.)
         let (figure, tip) = match g.next_raid() {
-            Some((d, side)) if d > day => (format!("{}D - {}", d - day, side_short(side)), format!("NEXT RAID: DAY {d}, FROM {side} - IN {} DAYS", d - day)),
-            Some((_, side)) => (format!("NOW - {}", side_short(side)), format!("NEXT RAID: TODAY, FROM {side}")),
+            Some((d, side)) => {
+                let left = raid_left(g, d);
+                let when = if left >= 1.0 { format!("IN {} DAYS", left.ceil() as u32) } else if left > 0.0 { format!("IN {} HOURS", (left * 24.0).ceil() as u32) } else { "NOW".to_string() };
+                (format!("{} - {}", wave_in(left).0, side_short(side)), format!("NEXT RAID: DAY {d} AT DAWN, FROM {side} - {when}"))
+            }
             None => ("-".to_string(), "NO RAID TO COME".to_string()),
         };
         let raid = (Mark::Glyph(&WAR_HORN), figure, if g.skeletons.is_empty() { DIM } else { WARN }, tip);
@@ -5439,7 +5450,7 @@ impl Session {
         // town hall's marking on; amber on its last day.
         let mut wave_tip = None;
         if let Some((raid, side)) = g.next_raid() {
-            let (label, last) = wave_in(raid as f32 - (g.clock.day() as f32 + g.clock.day_frac()));
+            let (label, last) = wave_in(raid_left(g, raid));
             let (wx, wy, ww, wh) = wave_plaque(fw);
             art::plaque(frame, wx, wy, ww, wh);
             let ix = wx + ww - 8 - text_width(&label) - 2 - art::TOP_ICON;
