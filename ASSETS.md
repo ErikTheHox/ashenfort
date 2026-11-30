@@ -7,7 +7,7 @@ two services, and what may be done with them follows from those services' terms.
 | What | Where | Made with | Under |
 |---|---|---|---|
 | Art: icons, interface pieces, the font (135 PNG) | `assets/ui/` | PixelLab (`tools/pixellab.py`) | **The MIT licence**, with the code |
-| Sound effects and music (84 Ogg, each with its Content Credentials beside it) | `assets/audio/` | Stability AI's Stable Audio 3.0 (`tools/stability.py`) | **The MIT licence**, with the code - as far as there are rights in what a machine made |
+| Sound effects and music (86 Ogg, each with its Content Credentials beside it) | `assets/audio/` | Stability AI's Stable Audio 3.0 (`tools/stability.py`) | **The MIT licence**, with the code - as far as there are rights in what a machine made |
 
 ## The art (PixelLab)
 
@@ -23,7 +23,7 @@ passed on here as a request: do not use these pictures to train image models.
 
 ## The sound and the music (Stable Audio)
 
-**All of it is made by a machine**: generated 2026-11-28 with Stability AI's Stable Audio 3.0
+**All of it is made by a machine**: generated 2026-11-28 (the cannon tower's shot and burst 2026-11-30) with Stability AI's Stable Audio 3.0
 from the words in `tools/sounds.txt` and `tools/music.txt`, then cut, faded and levelled by
 `tools/stability.py`. Nobody played or recorded any of it.
 
