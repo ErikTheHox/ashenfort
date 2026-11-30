@@ -4612,6 +4612,9 @@ they will fill there own building i mean, but they will get carts if poossibl fi
 ashenfort is there sounds for explosions and cannons, what is missing for the cannon tower?
 test the key, if bad tell me i can set it again! just tell me how! then after that we continue but validate keys/api key token thinis first
 i think i set it
+you have done all the sounds and pictures in the request files?
+do everything in the list
+if any other image is done "drawn by hand" then redo them as well even if not listed
 
 == What came of it: pull requests merged into main ==
 
