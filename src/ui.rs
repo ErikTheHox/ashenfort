@@ -5082,19 +5082,25 @@ impl Session {
         let col_w = used_x + used_w;
         let row_h = LINE + 1;
         let ty = TOP_BAR + 3;
-        let height = |per: usize| LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE;
+        // (Above it all, the store its goods are kept in and how full.)
+        let fill = store_fill(g, goods);
+        let fill_h = if fill.is_some() { art::BUILDING_ICON + 2 } else { 0 };
+        let height = |per: usize| fill_h + LINE + per as i32 * row_h + 2 * NOTE_PAD - 2 + LINE;
         let cols = if ty + height(rows.len()) > frame.h as i32 - 2 { 2 } else { 1 };
         let per = rows.len().div_ceil(cols);
         // (Room on the right too for the frame, thicker than the pad.)
         let w = cols as i32 * col_w + (cols as i32 - 1) * gap + 2 * NOTE_PAD + 3;
         let hint = "CLICK: WHERE IT IS MADE";
-        let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3);
+        let w = w.max(text_width(hint) + 2 * NOTE_PAD + 3).max(store_fill_w(fill) + 2 * NOTE_PAD + 3);
         let h = height(per);
         let fw = frame.w as i32;
         // (Clear of the side buttons, drawn over it otherwise.)
         let tx = (self.mouse.0 - w / 2).clamp(beside_side_buttons(), (fw - w - 1).max(beside_side_buttons()));
         art::note_box(frame, tx, ty, w, h);
-        let (left, y0) = (tx + NOTE_PAD, ty + NOTE_PAD);
+        let (left, y0) = (tx + NOTE_PAD, ty + NOTE_PAD + fill_h);
+        if let Some(fill) = fill {
+            draw_store_fill(frame, left, ty + NOTE_PAD, fill);
+        }
         for c in 0..cols as i32 {
             let x0 = left + c * (col_w + gap);
             for (h, (x, w)) in heads.iter().zip([(have_x, have_w), (change_x, change_w), (made_x, made_w), (used_x, used_w)]) {
@@ -5159,8 +5165,15 @@ impl Session {
         }
         rows.sort_by_key(|r| std::cmp::Reverse(r.3));
         let total: u32 = rows.iter().map(|r| r.3).sum();
-        let title = if goods.len() > 1 { "FOOD".to_string() } else { goods[0].name().to_string() };
-        let head = format!("WHERE THE {title} IS MADE - {total} THIS YEAR");
+        // (A group by its name: the arms and the other goods said FOOD.)
+        let (title, is) = match goods.first() {
+            _ if goods == Cargo::EDIBLE.as_slice() => ("FOOD", "IS"),
+            Some(&c) if goods.len() == 1 => (c.name(), "IS"),
+            Some(&c) if c == TOP_ARMS[0] => ("ARMS", "ARE"),
+            Some(&c) if c == TOP_OTHERS[0] => ("GOODS", "ARE"),
+            _ => ("ARROWS", "ARE"),
+        };
+        let head = format!("WHERE THE {title} {is} MADE - {total} THIS YEAR");
         let shown: Vec<&(u16, Kind, String, u32)> = rows.iter().take(14).collect();
         // (Each row: the picture, the name, and after it how much and where.)
         let lines: Vec<(usize, &str, String)> = shown.iter().map(|(i, kind, name, made)| {
@@ -5181,17 +5194,23 @@ impl Session {
         let (row_h, name_x) = (art::BUILDING_ICON + 2, 17);
         let row_w = |(_, name, rest): &(usize, &str, String)| name_x + text_width(name) + 2 * CHAR_W + text_width(rest);
         let foot = if rows.is_empty() { "NOTHING MAKES IT YET - ESC CLOSES" } else { "ESC CLOSES - CLICK A ROW TO SEE IT" };
-        let w = lines.iter().map(row_w).chain([text_width(foot), text_width(&head) + 24]).max().unwrap_or(0) + 2 * NOTE_PAD + 3;
-        let h = 2 * LINE + lines.len() as i32 * row_h + 2 * NOTE_PAD;
+        // (Under the heading, the store its goods are kept in and how full.)
+        let fill = store_fill(g, goods);
+        let fill_h = if fill.is_some() { row_h } else { 0 };
+        let w = lines.iter().map(row_w).chain([text_width(foot), text_width(&head) + 24, store_fill_w(fill)]).max().unwrap_or(0) + 2 * NOTE_PAD + 3;
+        let h = 2 * LINE + fill_h + lines.len() as i32 * row_h + 2 * NOTE_PAD;
         let (fw, fh) = (frame.w as i32, frame.h as i32);
         let x = (self.detail_x.get() - 4).clamp(beside_side_buttons(), (fw - w - 1).max(beside_side_buttons()));
         let (x, y) = on_screen((x, TOP_BAR + 1), w, h, fw, fh);
         art::note_box(frame, x, y, w, h);
         text(frame, x + NOTE_PAD, y + NOTE_PAD, &head, INK);
         self.close_x(frame, x, y, w, Close::Detail);
+        if let Some(fill) = fill {
+            draw_store_fill(frame, x + NOTE_PAD, y + NOTE_PAD + LINE, fill);
+        }
         let mut hits = Vec::new();
         for (k, (pic, name, rest)) in lines.iter().enumerate() {
-            let ly = y + NOTE_PAD + LINE + k as i32 * row_h;
+            let ly = y + NOTE_PAD + LINE + fill_h + k as i32 * row_h;
             let over = (x..x + w).contains(&self.mouse.0) && (ly..ly + row_h).contains(&self.mouse.1);
             let (lx, ty) = (x + NOTE_PAD, ly + (row_h - CHAR_H) / 2);
             art::building_icon(frame, *pic, lx, ly + 1);
@@ -5199,7 +5218,7 @@ impl Session {
             text(frame, lx + name_x + text_width(name) + 2 * CHAR_W, ty, rest, if over { GOOD } else { DIM });
             hits.push((x, ly, w, row_h, shown[k].0));
         }
-        text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE + lines.len() as i32 * row_h + (LINE - CHAR_H) / 2, foot, DIM);
+        text(frame, x + NOTE_PAD, y + NOTE_PAD + LINE + fill_h + lines.len() as i32 * row_h + (LINE - CHAR_H) / 2, foot, DIM);
         *self.detail_rows.borrow_mut() = hits;
     }
 
@@ -5765,6 +5784,54 @@ impl Session {
     }
 }
 
+/// The kind of store a top bar group's goods are kept in, and what all of
+/// them hold together against their room (the owner, 2026-11-30): the food
+/// in barns, the arms in armories (in yards while none stands), the other
+/// goods in yards. None for a figure of its own (wood, stone, arrows).
+fn store_fill(g: &Game, goods: &[Cargo]) -> Option<(Kind, u32, u32)> {
+    let first = goods.first();
+    let kind = if goods == Cargo::EDIBLE.as_slice() {
+        Kind::Warehouse
+    } else if first == Some(&TOP_ARMS[0]) && g.built_of(Kind::Armory).next().is_some() {
+        Kind::Armory
+    } else if first == Some(&TOP_ARMS[0]) || first == Some(&TOP_OTHERS[0]) {
+        Kind::StorageYard
+    } else {
+        return None;
+    };
+    // (A barn's or yard's one total, a barn's barrels' room for food on
+    // top; an armory's room for each arm.)
+    let room = kind.holds().unwrap_or_else(|| (0..GOODS).map(|c| kind.store_room(c)).sum());
+    let barrels = |b: &Building| if kind == Kind::Warehouse { b.goods[Cargo::Barrels as usize].min(BARRELS_COUNTED) * BARREL_ROOM } else { 0 };
+    Some(g.built_of(kind).fold((kind, 0, 0), |(k, held, all), (_, b)| (k, held + b.held(), all + room + barrels(b))))
+}
+
+/// `store_fill` as a goods table's or panel's top line: how full the
+/// stores are, amber from nine tenths as the top bar's figures.
+fn store_fill_line((kind, held, room): (Kind, u32, u32)) -> (String, [u8; 3]) {
+    if room == 0 {
+        return (format!("NO {} YET", kind.name()), DIM);
+    }
+    let all = match kind {
+        Kind::Warehouse => "BARNS",
+        Kind::Armory => "ARMORIES",
+        _ => "STORAGE YARDS",
+    };
+    (format!("{all} {}% FULL - {held} OF {room}", held.min(room) * 100 / room), if held * 10 >= room * 9 { WARN } else { INK })
+}
+
+/// The line, after the store's picture, a row as high as the picture.
+fn draw_store_fill(frame: &mut Frame, x: i32, y: i32, fill: (Kind, u32, u32)) {
+    let (line, colour) = store_fill_line(fill);
+    art::building_icon(frame, menu_picture(Tool::Build(fill.0)), x, y + 1);
+    text(frame, x + 17, y + (art::BUILDING_ICON + 2 - CHAR_H) / 2, &line, colour);
+}
+
+/// The width `draw_store_fill` takes.
+fn store_fill_w(fill: Option<(Kind, u32, u32)>) -> i32 {
+    fill.map_or(0, |f| 17 + text_width(&store_fill_line(f).0))
+}
+
 /// What a building makes, for the list of where a good is made: its own
 /// output, a farm's crops and herd, a house's garden, a woodcutter's wood.
 /// Where a building's reach is from: a dock's pier tip, else its middle.
@@ -6251,6 +6318,39 @@ mod tests {
         go(&mut s, people, true, vec![]);
         go(&mut s, (300, 200), true, vec![]);
         assert!(s.top_card.is_none(), "a click elsewhere too");
+    }
+
+    /// The food's, the arms' and the other goods' tables and panels say
+    /// which stores keep them and how full those are (the owner,
+    /// 2026-11-30): the food the barns, the arms the armories - the yards
+    /// while none stands - and the other goods the yards; a good of its own
+    /// none.
+    #[test]
+    fn a_goods_group_says_how_full_its_stores_are() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let at = |kind: Kind, x: f32, y: f32| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        // (The hall's own barn and yard, and a barn and a yard more.)
+        game.place_built(at(Kind::TownHall, 256.0, 420.0)).unwrap();
+        let arms: Vec<Cargo> = TOP_ARMS.to_vec();
+        let (food, goods) = (store_fill(&game, &Cargo::EDIBLE).unwrap(), store_fill(&game, &TOP_OTHERS).unwrap());
+        let barn = game.place_built(at(Kind::Warehouse, 150.0, 150.0)).unwrap();
+        let yard = game.place_built(at(Kind::StorageYard, 350.0, 150.0)).unwrap();
+        game.put(barn, Cargo::Grain, 250);
+        game.put(yard, Cargo::Swords, 60);
+        assert_eq!(store_fill(&game, &Cargo::EDIBLE), Some((Kind::Warehouse, food.1 + 250, food.2 + BARN_HOLDS)), "the barns");
+        assert_eq!(store_fill(&game, &arms), Some((Kind::StorageYard, goods.1 + 60, goods.2 + YARD_HOLDS)), "the arms in the yards, no armory");
+        assert_eq!(store_fill(&game, &TOP_OTHERS), store_fill(&game, &arms), "the other goods in the yards");
+        assert_eq!(store_fill(&game, &[Cargo::Wood]), None, "a good of its own");
+        // (A barrel in a barn: room for BARREL_ROOM more food.)
+        game.put(barn, Cargo::Barrels, 1);
+        assert_eq!(store_fill(&game, &Cargo::EDIBLE).unwrap().2, food.2 + BARN_HOLDS + BARREL_ROOM, "a barrel's room");
+        let armory = game.place_built(at(Kind::Armory, 250.0, 300.0)).unwrap();
+        game.put(armory, Cargo::Bows, 30);
+        assert!(matches!(store_fill(&game, &arms), Some((Kind::Armory, 30, room)) if room > 0), "the armories, once one stands");
+        assert_eq!(store_fill_line((Kind::Warehouse, 250, 1000)).0, "BARNS 25% FULL - 250 OF 1000");
+        assert_eq!(store_fill_line((Kind::Armory, 0, 0)).0, "NO ARMORY YET");
     }
 
     /// The food in the top bar (the owner, 2026-11-29): pointed at, its
