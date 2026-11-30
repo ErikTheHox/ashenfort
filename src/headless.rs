@@ -2940,6 +2940,9 @@ fn ui_shots(game: Game, args: &Args) {
     // place, its arrow bright.)
     session.detail = Some(Cargo::EDIBLE.to_vec());
     snap(&mut session, Input { mx: food.unwrap_or(600), my: 8, ..Default::default() }, "made_food");
+    // (The arms' panel: the armories' fill, or the yards' - the owner, 2026-11-30.)
+    session.detail = Some(crate::ui::TOP_ARMS.into_iter().filter(|c| crate::config::BLACK_POWDER || !c.black_powder()).collect());
+    snap(&mut session, Input { mx: 600, my: 500, ..Default::default() }, "made_arms");
     session.detail = None;
     // A woodwright built, its card pinned, before an order and after: the
     // same card, nothing shifted (the owner, 2026-11-29).
