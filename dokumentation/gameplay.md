@@ -2228,8 +2228,11 @@ the window:
 - **From a click in the world, at the right.** A building's card under the wave timer; a second
   card held, left of it; then the clicked thing's own panel - a garrison's, a town planner's, a
   paving yard's, the town plan, a picked company's order menu - left of the cards
-  (`Session::dock_edge`, `army_panels`). A building's panel has no X or pin of its own: its
-  card's are beside it.
+  (`Session::dock_edge`, `army_panels`). **A building opens one window** (since 2026-11-30, the
+  owner's: "no building should ever launch 2 windows"): a garrison, a militia hall, a tower, a
+  ballista, a town planner or a paving yard shows its own panel and its card as two tabs of it -
+  ARMY, CREW, PLAN or ROADS, then STORE, WORK or SITE - its panel's first each time it is
+  clicked; one X closes it.
 - **Nothing opens over the left-hand buttons, the minimap or the build menu's tabs.** A card
   over the minimap ends at its top and scrolls (wheel or its bar); left of it, at the tabs. A
   panel too tall to stand over the minimap stands left of it. On a screen too narrow for all
@@ -2237,8 +2240,8 @@ the window:
   middle.
 - A window dragged stays where it is put, and takes no place in its row.
 
-A click on a garrison opens its panel beside its store's card, at the card's left:
-there companies are hired (`-` `+` for the size, five at a click, then `HIRE`) and its rally
+A click on a garrison opens one window on its ARMY tab (its STORE tab is its card, the
+goods it keeps; the two stood side by side as two windows till 2026-11-30): there companies are hired (`-` `+` for the size, five at a click, then `HIRE`) and its rally
 point set. A click on a company's soldiers, or on its red flag at its post, picks the company
 out - a light point over each soldier, the flag gold - and opens its order menu at the right
 (see [military](military.md)). The menu lists the company's EQUIPMENT, each good's icon and
