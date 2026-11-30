@@ -43,7 +43,7 @@ from the moment it is made, wherever it is, and stays in it until its user has i
 - a household carries supper and fuel home; a market's stalls are stocked; someone eats;
 - a hauler takes a cart out;
 - meat and fish spoil where a store has no barrels to keep them (a third of the load):
-  counted as used, and said in the food's table (`N OF MEAT AND FISH SPOILED YESTERDAY`);
+  counted as used (said in the food's table until 2026-11-30; no longer shown);
 - fire and the dead: what a store held when it burnt down or was smashed is lost with it, and
   counted as used.
 
@@ -67,11 +67,11 @@ the player saw it made and then nowhere:
 
 **What the player sees.** Every figure of the top bar is the count; its green or red is how the
 count changed yesterday, whoever made or used it. The table under a figure gives AVAILABLE (the
-count) and YESTERDAY (its change), and under the rows, for a good not all in the stores, where it
-is: `HONEY: IN STORES 0, WHERE MADE 7, ON THE WAY 3`, with `+N AT MARKETS` and `+N IN USE`
-beside the count - carts out with the haulers, and arms drawn: the bows, swords, shields and
-armour the soldiers hold, and the villagers' own bows. So a bow made and gone from the count is
-found again in IN USE. The statistics panel and the cards' orders show the count too.
+count) and YESTERDAY (its change), PRODUCTION and CONSUMPTION a day, and no other text but
+`CLICK: WHERE IT IS MADE` (since 2026-11-30, the owner's; till then, under the rows, where a good
+not all in the stores was: `HONEY: IN STORES 0, WHERE MADE 7, ON THE WAY 3`, `+N AT MARKETS`,
+`+N IN USE`). The food's table ends in a TOTAL row, no icon, each column summed. The statistics
+panel and the cards' orders show the count too.
 
 Before a town has an armory or a garrison, arms go to the storage yards, which keep them (the
 hall keeps none). They were never uncounted there; what the player missed were those on the
@@ -1312,7 +1312,7 @@ Goods: forage (what foragers find and kitchen gardens grow), fish, potatoes, whe
 bread, meat - all of them food - and honey (for the brewery; no longer eaten since 2026-11-19, and
 milk is no more), wood, stone, coal, iron ore, iron ingots (the iron the smiths work), hemp, hops, hides, leather (hides tanned at the tannery),
 tools, yarn, water, wool (shorn at the sheep farm), clothes (woven from yarn by the weaver, or of leather at the leatherworker), coats (leather lined with wool, from the leatherworker), clay (dug at a clay pit by water), bricks (fired from clay at the brick kiln; roof tiles until 2026-11-25), pottery (from the potter), and wooden spears and wooden shields (from the weaponsmith, for the militia; since 2026-11-26). The top bar shows all the food as one number; pointing at it lists each
-kind. Beside the number, in brackets, and under the list: **how many days the food lasts** at
+kind, with a TOTAL row (since 2026-11-30). Beside the number, in brackets: **how many days the food lasts** at
 winter's rate, against the days till spring (since 2026-11-21; red if it runs out before). It
 counts the stores, the markets and the houses' pantries; a meal a day for everyone, for every
 soldier fed from the stores and the pigs' feed; less what the

@@ -3289,7 +3289,7 @@ becomes `flow_yesterday` and is pushed onto `Game::flow_days` (the latest first,
 kept). `Game::flow_per_day(cargo, k)` gives the average a day (k 0: in, 1: used) and the trend:
 the latest half of those days against the half before. The top bar's goods table
 (`Session::draw_goods_table`) shows both as PRODUCTION and CONSUMPTION, the trend as an arrow
-(`draw_trend`).
+(`draw_trend`); the food's table adds a TOTAL row (`None` for its cargo), summed, without arrows.
 
 The top bar's arrows (2026-11-23, `ui::arrows_item`) are the goods plaque's last item, from
 `Game::arrow_count` (`war.rs`): the stores' `Cargo::Arrows` and `Cargo::WoodArrows` in arrows

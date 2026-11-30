@@ -2215,11 +2215,6 @@ impl Game {
         Cargo::EDIBLE.iter().map(|&c| self.stock(c)).sum::<u32>() + self.market_food
     }
 
-    /// How much of something the markets hold between them.
-    pub fn at_markets(&self, cargo: Cargo) -> u32 {
-        self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).map(|b| b.goods[cargo as usize]).sum()
-    }
-
     /// The food a market holds, of every kind.
     pub fn market_food(b: &Building) -> u32 {
         Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum()
