@@ -670,7 +670,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Leatherworker => "FOR THE SOLDIERS WITHOUT ARMOUR AND THE FREE PLACES IN THE GARRISONS".to_string(),
             Kind::Spinner => "WOOL FIRST, THEN HEMP - WHILE THE WEAVER WILL WANT THE YARN".to_string(),
             Kind::Weaver => "OR A COAT FROM 2 YARN AND 1 LEATHER, COATS FIRST - COATS AND CLOTHES TOGETHER FOR THOSE WITH NOTHING WARM BY SPRING, AND A STOCK BY THE PEOPLE - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
-            Kind::ClayPit => format!("STANDS BY WATER - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
+            Kind::ClayPit => format!("STANDS BY WATER, WITHIN {CLAY_WATER:.0} PX - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
             Kind::TileKiln => format!("AND A UNIT OF WOOD A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
             Kind::Potter => format!("AND A UNIT OF WOOD A BATCH - A HOUSE OF TIER 2 OR MORE WANTS POTTERY, WHICH LASTS {} YEARS", POTTERY_DAYS / YEAR_DAYS as i32),
             _ => String::new(),
@@ -2910,6 +2910,9 @@ impl Session {
                 if pose.kind == Kind::Farm {
                     self.draw_aura(pose.x, pose.y, target);
                 }
+                if pose.kind == Kind::ClayPit {
+                    self.draw_clay_ground(target);
+                }
                 if pose.kind.quarries().is_some() {
                     node_figures = self.draw_nodes(pose.kind, target);
                 }
@@ -3892,6 +3895,105 @@ impl Session {
                     [110, 214, 100]
                 };
                 frame.blend(fx, fy, color, if shared { 60 } else { 120 });
+            }
+        }
+    }
+
+    /// While a clay pit is being placed (the owner, 2026-11-30): over the
+    /// whole view, a dot every CLAY_DOTS pixels each way (on the map's own
+    /// grid, so the dots do not crawl as the view moves) - green where the
+    /// ground could take a building and there is water near enough for a
+    /// pit whose middle is there (within CLAY_WATER of its nearest side, a
+    /// sure margin: turned to the water, its far sides reach farther, so the
+    /// ghost may be allowed a little past the last green dot), faint red on
+    /// other land; nothing over water and mountains. How far the water is
+    /// is worked out for the whole view at once, a frame pixel at a time,
+    /// each taking the ground at its middle (two passes, 3 a step straight
+    /// and 4 aslant: within a few percent of the true distance).
+    fn draw_clay_ground(&self, frame: &mut Frame) {
+        use crate::world::{can_build, is_bridge, is_water, C_BUILDING, G_MOUNTAIN};
+        let w = &self.game.world;
+        let (fw, fh) = (frame.w, frame.h);
+        let z = self.cam.zoom.max(1);
+        // (The pit's nearest side is 2.5 px from its middle, between the sheds.)
+        let reach = CLAY_WATER + 2.5;
+        // The view and a margin of the reach round it, in frame pixels.
+        let m = (reach / z as f32).ceil() as i32 + 1;
+        let (gw, gh) = (fw as i32 + 2 * m, fh as i32 + 2 * m);
+        let at = |gx: i32, gy: i32| (gy * gw + gx) as usize;
+        let mut far = vec![u16::MAX / 2; (gw * gh) as usize];
+        // (A frame pixel's middle on the map, as `Camera::to_world` has it.)
+        let (ox, oy) = self.cam.origin(fw, fh);
+        let size = w.size as i32;
+        for gy in 0..gh {
+            let y = oy + (gy - m) * z + z / 2;
+            if !(0..size).contains(&y) {
+                continue;
+            }
+            let row = &w.ground[y as usize * w.size..(y as usize + 1) * w.size];
+            for gx in 0..gw {
+                let x = ox + (gx - m) * z + z / 2;
+                if (0..size).contains(&x) && is_water(row[x as usize]) {
+                    far[at(gx, gy)] = 0;
+                }
+            }
+        }
+        for gy in 0..gh {
+            for gx in 0..gw {
+                let mut d = far[at(gx, gy)];
+                if gx > 0 {
+                    d = d.min(far[at(gx - 1, gy)] + 3);
+                }
+                if gy > 0 {
+                    d = d.min(far[at(gx, gy - 1)] + 3);
+                    if gx > 0 {
+                        d = d.min(far[at(gx - 1, gy - 1)] + 4);
+                    }
+                    if gx + 1 < gw {
+                        d = d.min(far[at(gx + 1, gy - 1)] + 4);
+                    }
+                }
+                far[at(gx, gy)] = d;
+            }
+        }
+        for gy in (0..gh).rev() {
+            for gx in (0..gw).rev() {
+                let mut d = far[at(gx, gy)];
+                if gx + 1 < gw {
+                    d = d.min(far[at(gx + 1, gy)] + 3);
+                }
+                if gy + 1 < gh {
+                    d = d.min(far[at(gx, gy + 1)] + 3);
+                    if gx + 1 < gw {
+                        d = d.min(far[at(gx + 1, gy + 1)] + 4);
+                    }
+                    if gx > 0 {
+                        d = d.min(far[at(gx - 1, gy + 1)] + 4);
+                    }
+                }
+                far[at(gx, gy)] = d;
+            }
+        }
+        let step = CLAY_DOTS as i32;
+        // (The first dot on the map's grid of them.)
+        let (sx, sy) = ((-(ox / z)).rem_euclid(step), (-(oy / z)).rem_euclid(step));
+        for fy in (sy..fh as i32).step_by(CLAY_DOTS) {
+            for fx in (sx..fw as i32).step_by(CLAY_DOTS) {
+                let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
+                if !w.inside(wx as i32, wy as i32) {
+                    continue;
+                }
+                let i = w.idx(wx as usize, wy as usize);
+                let g = w.ground[i];
+                if is_water(g) || g == G_MOUNTAIN {
+                    continue;
+                }
+                let near = far[at(fx + m, fy + m)] as f32 / 3.0 * z as f32 <= reach;
+                if near && can_build(g) && w.cover[i] < C_BUILDING && !is_bridge(w.cover[i]) {
+                    frame.blend(fx, fy, [110, 214, 100], 170);
+                } else {
+                    frame.blend(fx, fy, [226, 70, 60], 70);
+                }
             }
         }
     }
