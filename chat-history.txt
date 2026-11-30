@@ -4485,6 +4485,9 @@ Update CLAUDE.md that when doing a new tag, and writing the release note, write 
 I want to be able to disable a building, this can show up on the "R" map. i want it be placed beside the "star" to promote the building. generate me an artifact when done
   What should a disabled building do? -> Stop it fully (Recommended)
   Which buildings can be disabled? -> Workplaces with the star (Recommended)
+Check why the ashenfort deploy pipline for the tag fails, what token is wrong? That is atleast my guess
+update the ashenfort-site. on the page https://ashenfort.com/play/ make the button fill the entire width text "Start the game (Preview)" is there not a save system now in the webgame, or does the save disapear if i close the game?
+if it is not true in the new version you can also push a new V0.3.0 with all the latest changes, here i think there is some save system included
 
 == Session 8e61f820 (2026-11-30) ==
 in ashenfort does one bowmen in the arrowtower shoot as fast as a normal bowman?
