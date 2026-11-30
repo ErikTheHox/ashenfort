@@ -2115,6 +2115,10 @@ pub const FARM_FELL_REACH: f32 = 400.0;
 /// A farm hand this near the barn's door goes to a tree by a planned way,
 /// round the barn, not straight at it (`Game::work`).
 pub const BARN_DOOR_NEAR: f32 = 24.0;
+/// The most cells a farmer's search for a way round a building in the way
+/// out in the field looks at (`Game::way_round`): a way round anything
+/// near, not across the town.
+pub const FARM_ROUND_CELLS: usize = 2_000;
 /// Villagers founding a farm take open land first (the owner, 2026-11-28):
 /// of the places they look at, a field's soil under trees counts for only
 /// 1 - FARM_FOREST_SHY of what it is worth. (By soil alone before: most
@@ -2668,6 +2672,13 @@ pub const TITLE_FRAME: (f32, f32) = (960.0, 540.0);
 /// UI_DETAIL x UI_DETAIL finer ones - one to a screen pixel - so the goods
 /// icons show at the 64x64 they were painted at.
 pub const UI_SCALE: u32 = 4;
+/// In a browser a wheel turned or a trackpad flicked comes as a stream of
+/// small events, with momentum, for up to a second: one step for each
+/// burst of them (`ui::WheelBurst`; the owner, 2026-11-30: "The scroll in
+/// the web version of the game is to sensetive"). A pause of WHEEL_QUIET
+/// seconds ends a burst; wheeling on steps again every WHEEL_REPEAT.
+pub const WHEEL_QUIET: f64 = 0.2;
+pub const WHEEL_REPEAT: f64 = 0.3;
 pub const UI_DETAIL: usize = 4;
 /// World pixels per framebuffer pixel (mouse wheel).
 pub const ZOOMS: [i32; 6] = [1, 2, 4, 8, 16, 32];

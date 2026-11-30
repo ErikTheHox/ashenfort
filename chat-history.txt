@@ -4485,6 +4485,9 @@ Update CLAUDE.md that when doing a new tag, and writing the release note, write 
 I want to be able to disable a building, this can show up on the "R" map. i want it be placed beside the "star" to promote the building. generate me an artifact when done
   What should a disabled building do? -> Stop it fully (Recommended)
   Which buildings can be disabled? -> Workplaces with the star (Recommended)
+Check why the ashenfort deploy pipline for the tag fails, what token is wrong? That is atleast my guess
+update the ashenfort-site. on the page https://ashenfort.com/play/ make the button fill the entire width text "Start the game (Preview)" is there not a save system now in the webgame, or does the save disapear if i close the game?
+if it is not true in the new version you can also push a new V0.3.0 with all the latest changes, here i think there is some save system included
 
 == Session 8e61f820 (2026-11-30) ==
 in ashenfort does one bowmen in the arrowtower shoot as fast as a normal bowman?
@@ -4492,6 +4495,10 @@ make tower bowmen shoot their first arrow immediately. if a tower is staffed, ma
   What gets trained when a tower is staffed? -> The tower itself
   Which time on the tower counts toward the year of training? -> Every tick up there (Recommended)
   Firing the first arrow immediately: how should the first shot work? -> Volley, then stream (Recommended)
+Test that hengouse / pigarams or any building with a pen actually stops farms to plant in those pen areas. also run simulations to see if the farmers get stuck on buildings when plowing/planting the fields
+what is happening in this shell?
+continue with confirmation
+  How should a blocked farmer behave? -> Walk round it
 
 == Session c757f579 (2026-11-30) ==
 now tell me the purpose of the henhouse, what does it do does it fill more purpose than just produce food?
@@ -4524,6 +4531,9 @@ THen also if on the side of a mountain with grassland, will it still build same 
 allow farmers to clear forest and stones from its field when the farm is sown as well, then next year it will have a better layout, and less stone in its fields, during down times, when it might fake work
   In down time (field sown, nothing else to do), which trees and loose stones should a farm's own farmers clear? -> Within the field (Recommended)
   Which down times count? -> Any idle time, winter too (Recommended)
+The scroll in the web version of the game is to sensetive, i scroll close to the entire way down or up, cant zoom one step more like all the way all the time
+  In the browser build only, how should scrolling turn into steps (zoom, and the scroll of cards and lists)? -> One step per flick (Recommended)
+Also can we bind + - buttons on the nunmpad for zooming in and out or what button would you recomend?
 
 == Session 8bbc2cc5 (2026-11-30) ==
 now run som simulkation in ashenfort, run simulation on a simulated wall, check if the enemy attacks the wall on different parts of a wall, or if they just attack the same spot every wave
@@ -5168,3 +5178,8 @@ ok continue
 2026-11-30 12:56 UTC  PR #85: A fire shell's blast 10 px and its fire 18 px (12 and 20 before, the owner): a shell fells 7 or 8 of the dead in close order (8 or 9), 3 cannon towers still fell 298 of 300, 6 towers' 72 shells 815 of 1,000 (843); the cannon test expects at least 5 of a dozen 7 px apart; pictures and figures made again
 2026-11-30 13:08 UTC  PR #86: A workplace can be disabled - a switch beside its star: its people go to other work, nothing made or brought but its horses' hay, a red power sign on the status overlay (R); release notes written as a game update notice (CLAUDE.md)
 2026-11-30 13:10 UTC  PR #89: Valley side gorges, phase 1 - one or two narrow gorges cut through the east range beside the mouth, a spur of rock between, coming down into the floor 6-16% of the side east of the start (dokumentation/valley-ways-plan.md); ways for the dead after the mouth (World::raid_gorge); MAP_TURN 7; measured with the old shares: the south gorge opens a second front on the ring, the north one strikes the mouth's stretch
+2026-11-30 13:30 UTC  PR #90: In a browser a burst of wheel events - a notch, a trackpad's flick and its momentum - is one zoom step (WheelBurst), not a step a frame; ZOOM IN / ZOOM OUT on numpad + and -, Page Up and Page Down, about the middle of the view
+2026-11-30 13:53 UTC  PR #88: Farms - no field on a pen: fields never planned or sown on ground a pen, run, graveyard or yard keeps, sites too (Sweep::kept); a farmer blocked by a building other than their barn walks round it (Nav::search, drift_round), else works from where they stand - no more pacing a pixel all day; a field spot that cannot be stood on keeps them in place (they walked back to their door at work); tests/farm_stuck.rs measures a town's farm hands
+2026-11-30 13:39 UTC  ashenfort-site PR #19: The play page's button across the whole panel, START THE GAME (PREVIEW)
+2026-11-30 13:43 UTC  PR #91: Version 0.3.0 - tagged v0.3.0 at once; its release notes written as a game update notice (Ashenfort 0.3.0 - Black Powder and the Siege), on ashenfort.com since about 13:50
+2026-11-30 13:52 UTC  ashenfort-site PR #21: The play page says the browser keeps one save (SAVE only, no autosave) - "Nothing is saved" before, untrue since 0.3.0

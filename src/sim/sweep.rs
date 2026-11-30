@@ -67,6 +67,13 @@ pub struct Sweep {
     /// share it; both taken anew whenever a sweep begins.
     radius: i32,
     others: Vec<(f32, f32)>,
+    /// The buildings near that keep ground of their own (`Pose::owns`: an
+    /// animal farm's pen and the lane to its gate, a henhouse's run, a
+    /// graveyard, a tavern's yard), sites too: never sown (the owner,
+    /// 2026-11-30 - a pen marked out had a field sown over it before its
+    /// fence went up). Set at each look at the calendar, not saved.
+    #[serde(skip)]
+    pub kept: Vec<Pose>,
     heap: BinaryHeap<Reverse<(u32, u32)>>,
     seen: Vec<bool>,
     /// Pixels sown this year.
@@ -164,6 +171,7 @@ impl Sweep {
             task: Task::Idle,
             radius,
             others: Vec::new(),
+            kept: Vec::new(),
             heap: BinaryHeap::new(),
             seen: Vec::new(),
             sown: 0,
@@ -463,7 +471,8 @@ impl Sweep {
             if cover >= C_PORCH || is_water(ground) || !passable(ground) || pasture {
                 continue;
             }
-            if is_laid(ground) || world.wear[i] >= WEAR_NO_SOW {
+            // (Kept ground: passed over, as a path is.)
+            if is_laid(ground) || world.wear[i] >= WEAR_NO_SOW || self.keeps(x, y) {
                 self.spread(cx, cy, x, y, world);
                 continue;
             }
@@ -519,7 +528,7 @@ impl Sweep {
             let i = world.idx(x as usize, y as usize);
             let (ground, cover) = (world.ground[i], world.cover[i]);
             // Built on, trodden into a path or sown since the field was picked.
-            if cover >= C_PORCH || is_water(ground) || !is_arable(ground) || world.wear[i] >= WEAR_NO_SOW || is_crop(cover) {
+            if cover >= C_PORCH || is_water(ground) || !is_arable(ground) || world.wear[i] >= WEAR_NO_SOW || is_crop(cover) || self.keeps(x, y) {
                 self.next += 1;
                 continue;
             }
@@ -574,6 +583,11 @@ impl Sweep {
         self.replan = self.sown < FIELD_CAP && self.sown > self.sown_at_plan;
         self.task = Task::Idle;
         Step::Done
+    }
+
+    /// Does a building near keep this pixel (`kept`)?
+    fn keeps(&self, x: i32, y: i32) -> bool {
+        self.kept.iter().any(|p| p.owns(x as f32 + 0.5, y as f32 + 0.5))
     }
 
     fn push(&mut self, cx: f32, cy: f32, x: i32, y: i32, world: &World) {
