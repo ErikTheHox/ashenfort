@@ -606,6 +606,17 @@ places its people have worked lately.
 For the first two days after the town hall is marked they build only what you mark, so there
 is time to lay the village out (no countdown on screen since 2026-11-20).
 
+**Their sites give way to yours** (since 2026-11-30, the owner: "we dont want auto geneated
+things to block buildings, this also makes the auto generated towns look less dense than human
+created ones"). A site the villagers marked themselves (`Building::founded`) on which no work
+is done yet - the brown ground in a frame - does not stand in the way of a building you place:
+the ghost shows green over it, and placing it takes their site away as CLEAR does (what was
+carried to it is lost with it, as with any site cleared) and marks yours there; they mark
+what they still want somewhere else. A site of theirs with work done on it, your own sites,
+walls and moats, and whatever is built still stand in the way. Before, their sites blocked
+yours like any building, and a town left to them showed brown squares round its houses
+where nothing could go.
+
 Since 2026-11-23 they build only inside a build area (*The build area and its zones*, below),
 since 2026-11-26 (the owner) only in one whose **AUTO BUILD** box is ticked, and since
 2026-11-27 (the owner: "town hall does not support auto build, only the town planner building

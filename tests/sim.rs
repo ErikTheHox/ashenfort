@@ -14477,3 +14477,50 @@ fn a_farmer_walks_round_a_house_in_the_field() {
     let sown = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
     assert!(sown >= FIELD_CAP * 9 / 10, "the field sown round the houses ({sown})");
 }
+
+/// The villagers' sites do not block the player's (the owner, 2026-11-30:
+/// "we dont want auto geneated things to block buildings"): what `settle`
+/// marks is known as theirs (`Building::founded`), the player's never; a
+/// site of theirs nobody has begun gives way to a building the player
+/// places over it - taken away, the new one marked there - while one with
+/// work done on it, and the player's own site, still stand in the way.
+#[test]
+fn a_villagers_site_not_begun_gives_way_to_the_players() {
+    // What the villagers mark is theirs: a new game's town left to them
+    // (as the peaceful town, `headless::peaceful`).
+    let mut game = Game::start(&Setup::plain(1024, 3));
+    game.raids = false;
+    let (sx, sy) = game.world.start();
+    game.apply(Command::Place(pose(Kind::TownHall, sx, sy, 0.0, 1.0))).unwrap();
+    game.plan_by_hall();
+    let players: Vec<u32> = game.buildings.iter().flatten().map(|b| b.serial).collect();
+    let mut seen = std::collections::HashMap::new();
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        for b in game.buildings.iter().flatten().filter(|b| !b.built && !players.contains(&b.serial)) {
+            seen.entry(b.serial).or_insert((b.kind(), b.founded));
+        }
+    }
+    // (The tents and camp fires of those without a roof stand at once, `tents.rs`: no sites.)
+    assert!(seen.len() >= 3 && seen.values().all(|s| s.1), "the villagers' sites are known as theirs: {seen:?}");
+    assert!(game.buildings.iter().flatten().filter(|b| players.contains(&b.serial)).all(|b| !b.founded), "the hall and its stores are not");
+    // A site of theirs, not begun, under the player's building.
+    let mut game = bare_game(3);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let theirs = game.place(pose(Kind::House, 120.0, 400.0, 0.0, 1.0)).unwrap();
+    let woodcutter = pose(Kind::Woodcutter, 124.0, 404.0, 0.0, 1.0);
+    assert!(game.check_place(&woodcutter).is_err(), "the site is in the way");
+    assert!(game.check_place_player(&woodcutter).is_err(), "the player's own site stays in the way");
+    game.buildings[theirs as usize].as_mut().unwrap().founded = true;
+    assert_eq!(game.give_way(&woodcutter), vec![theirs]);
+    game.buildings[theirs as usize].as_mut().unwrap().progress = 1;
+    assert!(game.check_place_player(&woodcutter).is_err(), "work done on it: it stays");
+    assert!(game.apply(Command::Place(woodcutter)).is_err());
+    game.buildings[theirs as usize].as_mut().unwrap().progress = 0;
+    assert!(game.check_place_player(&woodcutter).is_ok(), "not begun: it gives way");
+    game.apply(Command::Place(woodcutter)).unwrap();
+    assert!(game.buildings[theirs as usize].as_ref().is_none_or(|b| b.kind() != Kind::House || b.pose.x != 120.0), "the villagers' site is gone");
+    let new = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Woodcutter).expect("the player's woodcutter is marked");
+    assert!(!new.founded && !new.built);
+    assert!(game.check_place(&woodcutter).is_err(), "its ground is the woodcutter's now");
+}

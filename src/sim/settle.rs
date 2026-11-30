@@ -67,7 +67,19 @@ impl Game {
         }
     }
 
+    /// The villagers' own sites marked (`found_sites`), each known as theirs
+    /// (`Building::founded`).
     pub(super) fn settle(&mut self) {
+        let from = self.next_serial;
+        self.found_sites();
+        if self.next_serial != from {
+            for b in self.buildings.iter_mut().flatten().filter(|b| b.serial >= from) {
+                b.founded = true;
+            }
+        }
+    }
+
+    fn found_sites(&mut self) {
         // Once the way about is known, the first settlers mark out a start beside the hall.
         if self.start
             && self.far.is_some()

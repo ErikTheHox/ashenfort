@@ -3046,6 +3046,12 @@ impl Pose {
     /// whether it keeps that ground - not only the few that keep any,
     /// picked out once.
     pub fn can_place_by(&self, world: &World, buildings: &[Option<Building>], plain: bool) -> Result<(u16, u16), &'static str> {
+        self.can_place_over(world, buildings, plain, &[])
+    }
+
+    /// `can_place_by`, the sites in `over` taken as gone: their ground free
+    /// (`Game::give_way`).
+    pub fn can_place_over(&self, world: &World, buildings: &[Option<Building>], plain: bool, over: &[Pose]) -> Result<(u16, u16), &'static str> {
         let edge = 32.0;
         let s = world.size as f32;
         if self.x < edge || self.y < edge || self.x > s - edge || self.y > s - edge {
@@ -3061,7 +3067,9 @@ impl Pose {
         // trading post, an animal farm, a graveyard - those near enough,
         // picked out once. (The trader's own tents and fire go up in a
         // post's ring.)
-        let other = |p: &Pose| !(p.x == self.x && p.y == self.y && p.kind == self.kind);
+        let same = |p: &Pose, q: &Pose| p.x == q.x && p.y == q.y && p.kind == q.kind;
+        let other = |p: &Pose| !same(p, self) && !over.iter().any(|o| same(o, p));
+        let gone = |x: i32, y: i32| over.iter().any(|o| o.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0));
         let near = |p: &Pose| {
             let d = p.reach_all() + self.reach_all() + 2.0;
             (p.x - self.x).abs() <= d && (p.y - self.y).abs() <= d
@@ -3089,7 +3097,7 @@ impl Pose {
             } else {
                 keepers.iter().any(|p| p.owns(x as f32 + 0.5, y as f32 + 0.5))
             };
-            if (world.cover[i] >= C_BUILDING && !ours) || (is_bridge(world.cover[i]) && !bridge) || kept {
+            if (world.cover[i] >= C_BUILDING && !ours && !gone(x, y)) || (is_bridge(world.cover[i]) && !bridge) || kept {
                 reason = Some(if kept { "THAT GROUND IS KEPT CLEAR" } else { "SOMETHING IS IN THE WAY" });
             } else if pier || bridge {
             } else if is_water(world.ground[i]) {
@@ -3113,7 +3121,7 @@ impl Pose {
                         continue;
                     }
                     let c = world.cover[world.idx(x as usize, y as usize)];
-                    if c >= C_BUILDING || is_bridge(c) {
+                    if (c >= C_BUILDING && !gone(x, y)) || is_bridge(c) {
                         reason = Some("ITS GROUND IS NOT CLEAR");
                         break 'look;
                     }
@@ -4164,6 +4172,12 @@ pub struct Building {
     /// fetched. Never with `first`.
     #[serde(default)]
     pub disabled: bool,
+    /// Marked by the villagers themselves (`Game::settle`), not the
+    /// player: while nothing is built of it yet, a building the player
+    /// places over it takes its ground (`Game::give_way`; the owner,
+    /// 2026-11-30: "we dont want auto geneated things to block buildings").
+    #[serde(default)]
+    pub founded: bool,
     /// A mine upgraded on its card: twice the places (`Building::jobs`).
     #[serde(default)]
     pub upgraded: bool,

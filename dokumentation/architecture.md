@@ -1731,6 +1731,15 @@ That is what makes a field ripen pixel by pixel instead of all at once.
 Placing a building only marks a **site**, stamped as bare earth in a timber frame. Each builder
 adds a tick of labour per tick; the footprint is re-stamped in stages as it rises.
 
+**The villagers' sites give way** (since 2026-11-30, the owner's): `Game::settle` runs the
+pass (`found_sites`) and marks every building it placed (serial from `next_serial` before it)
+`Building::founded`. `Game::give_way(pose)` lists those of them not begun (`progress` 0, not a
+wall's or moat's piece) that the pose stands on or keeps clear, or whose kept ground it stands
+on; `check_place_player` is `check_place` with them taken as gone (`Pose::can_place_over`:
+their pixels not in the way, their kept ground not kept) - the build ghost's check.
+`Command::Place` clears them (`demolish`, as CLEAR) and then places. The villagers' own
+placing still uses `check_place`: nothing of theirs gives way to them.
+
 **A kind that found nowhere is left alone a while** (`Game::seek`, since 2026-11-24): every
 search of the pass (`settle`, every 100 ticks) goes through it, by the kind looked for. It
 keeps, in `Game::sought`, the tick of each kind's last search and how many in a row found
