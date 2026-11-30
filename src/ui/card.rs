@@ -221,7 +221,7 @@ const PIPS_MOST: u8 = 10;
 const SIGN_W: i32 = art::SIGN_ICON + 4;
 const SIGN_GAP: i32 = 3;
 const DAY_W: i32 = 5;
-const DAYS_H: i32 = art::ICON + 2;
+pub(super) const DAYS_H: i32 = art::ICON + 2;
 /// A `Tally` row's room for what is in store, and a day's small bar.
 const TALLY_HELD: i32 = 5 * CHAR_W;
 const TALLY_DAY: i32 = 4;
@@ -1603,25 +1603,8 @@ impl Session {
                     text(frame, px + inner - text_width(&f), py + 2, &f, INK);
                 }
                 Row::Days { cargo, days, year } => {
-                    // The good, a bar a day (today's, so far, gold), the year's figure.
                     art::goods_icon(frame, *cargo as usize, px, py + 1);
-                    let (bx, base) = (px + art::ICON + 4, py + DAYS_H - 2);
-                    let most = days.iter().copied().max().unwrap_or(0).max(1);
-                    let tall = DAYS_H - 4;
-                    for (k, &n) in days.iter().enumerate() {
-                        let x = bx + k as i32 * DAY_W;
-                        frame.rect(x, base - tall, DAY_W - 1, tall, BAR_BACK);
-                        let h = if n == 0 { 0 } else { (n as i32 * tall / most as i32).max(1) };
-                        frame.rect(x, base - h, DAY_W - 1, h, if k == 6 { GOLD } else { art::pal::WOOD_LIGHT });
-                    }
-                    // The day pointed at, outlined (the owner, 2026-11-24).
-                    if (py..py + row.height()).contains(&self.mouse.1)
-                        && let Some(k) = day_at(self.mouse.0 - px, art::ICON + 4, DAY_W)
-                    {
-                        outline(frame, bx + k as i32 * DAY_W - 1, base - tall - 1, DAY_W + 1, tall + 2);
-                    }
-                    let f = year.to_string();
-                    text(frame, px + inner - text_width(&f), py + (DAYS_H - CHAR_H) / 2, &f, INK);
+                    draw_days(frame, px, py, inner, days, *year, self.mouse);
                 }
                 Row::Marks(marks) => draw_marks(frame, px, py, marks),
                 Row::Workers { have, most, set } => {
@@ -1785,6 +1768,38 @@ impl Session {
     }
 }
 
+/// A chart of seven days at (x, y), `inner` wide, its picture (`art::ICON`
+/// square) left of it drawn by the caller: a bar a day (today's, so far,
+/// gold), the one under `mouse` outlined (the owner, 2026-11-24), the
+/// year's figure at the right. A workplace's goods made, a tower's kills.
+pub(super) fn draw_days(frame: &mut Frame, x: i32, y: i32, inner: i32, days: &[u32; 7], year: u32, mouse: (i32, i32)) {
+    let (bx, base) = (x + art::ICON + 4, y + DAYS_H - 2);
+    let most = days.iter().copied().max().unwrap_or(0).max(1);
+    let tall = DAYS_H - 4;
+    for (k, &n) in days.iter().enumerate() {
+        let x = bx + k as i32 * DAY_W;
+        frame.rect(x, base - tall, DAY_W - 1, tall, BAR_BACK);
+        let h = if n == 0 { 0 } else { (n as i32 * tall / most as i32).max(1) };
+        frame.rect(x, base - h, DAY_W - 1, h, if k == 6 { GOLD } else { art::pal::WOOD_LIGHT });
+    }
+    if (y..y + DAYS_H).contains(&mouse.1)
+        && let Some(k) = day_at(mouse.0 - x, art::ICON + 4, DAY_W)
+    {
+        outline(frame, bx + k as i32 * DAY_W - 1, base - tall - 1, DAY_W + 1, tall + 2);
+    }
+    let f = year.to_string();
+    text(frame, x + inner - text_width(&f), y + (DAYS_H - CHAR_H) / 2, &f, INK);
+}
+
+/// The words for a chart of seven days (`draw_days`) at `rx` from its
+/// left: `what` on the day pointed at, or over the past year.
+pub(super) fn days_tip(what: &str, rx: i32, days: &[u32; 7], year: u32) -> String {
+    match day_at(rx, art::ICON + 4, DAY_W) {
+        Some(k) => format!("{what} {}: {}", day_name(k), days[k]),
+        None => format!("{what} THE PAST YEAR: {year}"),
+    }
+}
+
 /// The bar of a chart of seven days under `rx` (from the row's left), its
 /// bars `w` apart from `start`.
 fn day_at(rx: i32, start: i32, w: i32) -> Option<usize> {
@@ -1825,10 +1840,7 @@ impl Row {
     fn tip(&self, rx: i32) -> Option<Vec<String>> {
         match self {
             Row::Signs(signs) => signs.get((rx / (SIGN_W + SIGN_GAP)).max(0) as usize).map(|(_, line)| vec![line.clone()]),
-            Row::Days { cargo, days, year } => Some(vec![match day_at(rx, art::ICON + 4, DAY_W) {
-                Some(k) => format!("{} MADE {}: {}", cargo.name(), day_name(k), days[k]),
-                None => format!("{} MADE THE PAST YEAR: {year}", cargo.name()),
-            }]),
+            Row::Days { cargo, days, year } => Some(vec![days_tip(&format!("{} MADE", cargo.name()), rx, days, *year)]),
             Row::Marks(marks) => marks_tip(marks, rx),
             Row::Recipe { from, to, work, progress } => {
                 let pct = progress.map(|p| (p * 100.0) as u32);

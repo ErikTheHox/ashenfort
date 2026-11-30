@@ -2985,6 +2985,25 @@ fn ui_shots(game: Game, args: &Args) {
         let _ = session.game.apply(crate::sim::Command::ClearCut(hut, false));
         session.pinned = None;
     }
+    // Each tower's own panel and its card (the owner, 2026-11-30: pictures
+    // and figures, its kills a day as a workplace's goods).
+    for (kind, name) in [(Kind::Tower, "tower"), (Kind::Ballista, "ballista"), (Kind::CannonTower, "cannon_tower")] {
+        let Some(t) = spots.clone().find_map(|(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 }).ok()) else { continue };
+        // (A week of kills to chart: as after a raid two days ago.)
+        let day = session.game.clock.day();
+        if let Some(Some(b)) = session.game.buildings.get_mut(t as usize) {
+            for (k, n) in [3, 0, 0, 14, 41, 6].into_iter().enumerate() {
+                b.kills_days[((day + crate::config::YEAR_DAYS - 6 + k as u32) % crate::config::YEAR_DAYS) as usize] = n;
+            }
+            b.kills_today = 2;
+        }
+        session.pinned = Some(t);
+        snap(&mut session, Input { mx: 100, my: 250, ..Default::default() }, &format!("{name}_crew"));
+        session.store_tab.push(t);
+        snap(&mut session, Input { mx: 100, my: 250, ..Default::default() }, &format!("{name}_card"));
+        session.store_tab.clear();
+        session.pinned = None;
+    }
     // A clay pit being placed by the water nearest the town (the owner,
     // 2026-11-30): the whole view dotted - green where one may stand,
     // faint red on other land - close up and zoomed out.

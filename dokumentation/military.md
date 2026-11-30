@@ -81,7 +81,20 @@ posted by it, guards or villagers - adds to its training (`Building::drilled`, u
 `TOWER_TRAIN_TICKS`, a year); every arrow shot from it hits `TRAIN_MOST` x drilled / a year
 harder (`Game::tower_drill`): 50% after a year, as a soldier after 16 days' drill. The tower keeps
 it, whoever is up; a soldier on it shoots with the better of their own and the tower's. Damage
-only. Its panel: `TRAINED 40% - +20% DAMAGE`.
+only. Its panel: the settings' gear and `40%`, its tip `TRAINED 40% - +20% DAMAGE`.
+
+**A tower's panel** (its `CREW` tab; since 2026-11-30, the owner: "more icons and numbers, no
+text"): pictures and figures, their words in tips - its own crew (people, `4/10`; the tip says
+who takes the open places), what it shoots in its store (bows and arrows; a ballista's bolts, a
+cannon tower's fire shells), and on a tower its training (a gear). Under them **its kills a
+day**, a skull by a chart of seven bars as a workplace's goods (`card::draw_days`): the last six
+days and today so far, today gold, the year's figure at the right, the day pointed at in its
+tip (`KILLED YESTERDAY: 41`). Every arrow, bolt and fire shell carries the tower it was shot
+from (`Arrow::from`, `Blast::from`): its crew's, the guards' and villagers' up on it, a posted
+company's bowmen on it; a shell's blast and its wave of fire both. One of the dead felled by it
+is a kill to that tower (`Game::strike_dead`: `Building::kills_today`, into `kills_days` at
+dawn as `made_days`). The lines of words before (its crew, its store, who takes the open
+places) are in the tips now.
 
 Soldiers serve in **companies** (2026-11-18; the owner calls them garrisons or groups - in the
 game they are companies, the garrison being the building). A company is raised in one garrison

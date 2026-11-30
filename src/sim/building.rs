@@ -175,7 +175,7 @@ pub enum Kind {
 }
 
 /// NONE, for a field saved before it was kept.
-fn no_building() -> u16 {
+pub(super) fn no_building() -> u16 {
     NONE
 }
 
@@ -4365,6 +4365,13 @@ pub struct Building {
     /// days as `made_days` (for its card), and so far today.
     pub cleared_days: [u32; crate::config::YEAR_DAYS as usize],
     pub cleared_today: u32,
+    /// A tower's kills - the dead felled by what was shot from it - each
+    /// of the last YEAR_DAYS days as `made_days`, and so far today (the
+    /// owner, 2026-11-30).
+    #[serde(default)]
+    pub kills_days: [u32; crate::config::YEAR_DAYS as usize],
+    #[serde(default)]
+    pub kills_today: u32,
     /// Ticks it has been on fire (0: not burning), and what the bucket line
     /// has thrown on the fire so far.
     pub burning: u32,
