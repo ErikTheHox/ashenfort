@@ -111,8 +111,8 @@ where 83 did, 6.9 felled a shell). Now each of the dead counts as one.
    maker made its 10 barrels and stopped, the bomb forge its 60 shells and stopped, the cannon
    maker one cannon.
 3. **Done (2026-11-30).** The cannon tower: crew, aim, shell, blast, fire wave, picture.
-   Its two sounds are stand-ins
-   (the VM's Stability key was refused): `art-todo.md`.
+   Its two sounds, the shot and the shell's burst (`cannon.ogg`, `blast.ogg`), were stand-ins
+   till later that day, when a new Stability key made them.
 4. **Done (2026-11-30).** The balance measured with the `assault` scenario (`AF_CANNONS`,
    `AF_REFILL`) and put right by it: *Measured*, above.
 

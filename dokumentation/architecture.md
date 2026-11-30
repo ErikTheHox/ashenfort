@@ -2943,8 +2943,8 @@ Per frame:
    `render::cannons_pass` (the cannon turned to `Building::aim`, its flash while just shot),
    the shell in `arrows_pass`, `blasts_pass` (burst, ring, charred ground fading), smoke in
    `particles`, a lamp in `light`. `RAID_MUSTER` is 30 px beyond the cannon's reach while the
-   switch is on. Sounds: `Noise::Cannon` and `Noise::Blast`, played from stand-ins
-   (`art-todo.md`).
+   switch is on. Sounds: `Noise::Cannon` (`cannon.ogg`) and `Noise::Blast` (`blast.ogg`),
+   since 2026-11-30 (until then the stand-ins `wall_falls` and `alight`).
    **The towers are of stone** (since 2026-11-30): `dead::burns` passes over
    `dead::stone_tower` (the tower, the ballista, the cannon tower), so nothing sets one alight;
    but `dead::tears` takes them in still - what the dead tear at and a giant clubs was what

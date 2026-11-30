@@ -4609,6 +4609,11 @@ they will fill there own building i mean, but they will get carts if poossibl fi
   When should the cannon maker's founders go out collecting (filling to its 2-cannon stock)? -> Only between casts (Recommended)
   'Carts if possible first': which do you mean? -> Use its cart when there (Recommended)
 
+== Session 21faafba (2026-11-30) ==
+ashenfort is there sounds for explosions and cannons, what is missing for the cannon tower?
+test the key, if bad tell me i can set it again! just tell me how! then after that we continue but validate keys/api key token thinis first
+i think i set it
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -5258,3 +5263,4 @@ they will fill there own building i mean, but they will get carts if poossibl fi
 2026-11-30 18:09 UTC  PR #116: Cannon maker - between casts its founders fill it with all it keeps (iron, wood and coal for 2 cannons) before they begin the next, with its hand cart (the others wait for it while it is out); nothing fetched with cannons enough
 2026-11-30 19:40 UTC  PR #118: Tools at ten workshops - the black powder maker's, cannon maker's, bomb forge, carpenter's, fletcher's, weaponsmith's, woodwright's, smelter, brick kiln and potter's work 15% faster with a tool a place, kept and worn out as at a mine; the smithy, weaver's, spinner's, leatherworker's, tannery and food trades none; farms, foresters and mines 50% as before
 2026-11-30 18:44 UTC  PR #120: Fewer buildings founded - foresters one per 35 people and 12.5 homes at most, the town plan's rule too (-18% in three towns at summer of year 2); hay cutters another per 24 horses, the first as before (about half); mills with their bakeries one per 200 people, the first as before (-40% mid-game, -21% by day 80); the wood pile (4,000 at summer of year 2) is not from the foresters, measured next
+2026-11-30 18:50 UTC  PR #122: The cannon tower's own sounds - the shot (cannon.ogg, a deep boom, a crack, a rolling rumble) and the fire shell's burst (blast.ogg, a thump and a bonfire's roar), made with Stable Audio with a new key; the stand-ins wall_falls and alight are gone
