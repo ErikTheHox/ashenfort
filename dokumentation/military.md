@@ -145,7 +145,19 @@ other castle-building games; the rules are our own.
     our soldiers will reach them"). Each of the dead coming is followed ahead along the way the
     dead go, timed at its pace (slower wading); the company goes to the point of that way inside
     its ground, on dry land, nearest its post, that it reaches before they do, and waits there
-    facing them. **A way that runs through its post** (within 32 px): it stands there and lets
+    facing them. **A company of bowmen alone keeps its ground its own way** (since 2026-11-30, the
+    owner: "If bowmen garison is on gueard behind our wall, they will not path threw the gate ...
+    they can move inside the wall, but should not move if it is not realy needed, if the enemy is
+    pathing into there range then just hold where they stand"): its ground stops at the
+    gatehouses - it never goes out through one, and behind a wall keeps inside it; with any of the
+    dead within its bows' reach (90 px) it stands where it is and shoots, no step toward them;
+    with one whose way comes within 76 px of it (`BOW_STAND`), it stands and lets them come; else
+    it goes along its ground to the nearest place that has the nearest of the dead within 76 px,
+    never within 40 px of another company, where it stands or is going (`COMPANY_ROOM`) - so behind a wall it stays put while
+    the dead are at the wall before it, and goes inside to those who come over. Its night watch's
+    posts are kept on the camp's side of a wall, as a formation's places are. With swordsmen in
+    it, a company keeps its ground as follows. **A way that runs through its post** (within 32
+    px): it stands there and lets
     them come, its bows shooting all the way in. **A way that passes by** (say 250 px to the
     side): it goes to where that way comes nearest and cuts them off, then comes back. **The dead
     over a river** are met where they come out of the water on its side; **a way that never comes
@@ -280,7 +292,9 @@ other castle-building games; the rules are our own.
     - **Night:** soldiers keep a longer day than villagers: they turn in 0.06 of a day after the
       villagers' evening, and are up 0.03 before their morning; and not before the camp is up.
       Then all but the watch sleep in the tents, out of sight. The watch: in a company of more
-      than 16, one for each 8 soldiers (at least 4) in a ring round the camp, facing out; in a
+      than 16, one for each 8 soldiers (at least 4) in a ring round the camp, facing out - a post
+      across a wall, a house or water from the camp at the last open ground before it (since
+      2026-11-30: a watch behind the wall went out by the gatehouse to its post); in a
       smaller one, 2 by the fire. They are the last of the roll. When the dead come within 500
       px of the camp the sleepers wake.
     - **Striking:** a company does not move off its post while its tents stand. Moved, sent

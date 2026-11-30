@@ -444,3 +444,80 @@ fn a_tower_before_the_town_is_gone_for() {
     }
     assert!(alight.is_some_and(|a| at_hall.is_none_or(|h| a <= h)), "the tower alight at {alight:?}, the first by the hall at {at_hall:?}");
 }
+
+/// Three companies of bowmen side by side 30 px behind the east wall, the
+/// middle one just inside its gatehouse, and a wave of 300 at the whole
+/// face - at 12 and more of its sixteen 40 px stretches at once - (the
+/// owner, 2026-11-30: "If bowmen garison is on gueard behind our
+/// wall, they will not path threw the gate ... if the enemy is pathing into
+/// there range then just hold where they stand ... make sure they dont
+/// clump up in on spot, make the enemy attack all the wall and they should
+/// stand still and start shooting from there positions"): on guard and
+/// again on hold, not one of them goes past the middle of the wall - out
+/// by the gatehouse, or to a night watch's post beyond it - each company
+/// stands where it was put while the dead are all outside, none drawn to
+/// another (none within COMPANY_ROOM of another even after, inside, about
+/// those who came over), and every one of them shoots.
+#[test]
+fn bowmen_behind_the_wall_stand_and_shoot() {
+    use ashenfort::sim::war::Order;
+    for order in [Order::Guard, Order::Hold] {
+        let mut game = town(Works::Gated);
+        game.debug.instant_garrison = true;
+        let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: C + 150.0, y: C + 120.5, dx: 0.0, dy: -1.0 }).unwrap();
+        let posts = [(C + R - 30.0, C - 120.0), (C + R - 30.0, C), (C + R - 30.0, C + 120.0)];
+        let mut ids = Vec::new();
+        for &p in &posts {
+            game.apply(Command::Hire(g, 20, Arm::Bow)).unwrap();
+            let c = game.companies.last().unwrap().id;
+            game.apply(Command::Order(c, order)).unwrap();
+            game.apply(Command::Move(c, p)).unwrap();
+            ids.push(c);
+        }
+        let at_posts = |game: &Game| ids.iter().zip(&posts).all(|(&c, p)| game.company(c).is_some_and(|c| (c.anchor.0 - p.0).hypot(c.anchor.1 - p.1) < 2.0));
+        for _ in 0..4_000 {
+            if at_posts(&game) {
+                break;
+            }
+            game.tick();
+        }
+        assert!(at_posts(&game), "{order:?}: the three at their posts");
+        let arrows = |game: &Game, c: u32| game.soldiers.iter().filter(|s| s.company == c).map(|s| s.arrows as u32).sum::<u32>();
+        let before: Vec<u32> = ids.iter().map(|&c| arrows(&game, c)).collect();
+        let mut mix = [0u32; 7];
+        mix[0] = 300;
+        game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+        // (Past the middle of the wall; the dead all still outside it, and
+        // how close any two companies came then and at all.)
+        let (mut out, mut moved, mut apart, mut nearest, mut outside, mut face) = (0, 0.0f32, f32::MAX, f32::MAX, 0, 0);
+        for _ in 0..6_000 {
+            game.tick();
+            out += game.soldiers.iter().filter(|s| ids.contains(&s.company) && s.x > C + R).count();
+            let all_outside = !game.skeletons.is_empty() && game.skeletons.iter().all(|d| d.x > C + R - 8.0);
+            // (The east face's sixteen 40 px stretches with one of the dead at it.)
+            let at: HashSet<i32> = game.skeletons.iter().filter(|d| (d.x - (C + R)).abs() < 20.0 && (d.y - C).abs() < R).map(|d| ((d.y - C + R) / 40.0) as i32).collect();
+            face = face.max(at.len());
+            outside += all_outside as u32;
+            let anchors: Vec<(f32, f32)> = ids.iter().filter_map(|&c| game.company(c).map(|c| c.anchor)).collect();
+            for (k, a) in anchors.iter().enumerate() {
+                if all_outside {
+                    moved = moved.max((a.0 - posts[k].0).hypot(a.1 - posts[k].1));
+                }
+                for b in &anchors[k + 1..] {
+                    let d = (a.0 - b.0).hypot(a.1 - b.1);
+                    nearest = nearest.min(d);
+                    if all_outside {
+                        apart = apart.min(d);
+                    }
+                }
+            }
+        }
+        let spent: Vec<u32> = ids.iter().zip(&before).map(|(&c, &b)| b.saturating_sub(arrows(&game, c))).collect();
+        eprintln!("{order:?}: the dead at {face} of the face's 16 stretches at once; out {out}, moved {moved:.1} px at most and {apart:.0} px apart while the dead were all outside ({outside} ticks), {nearest:.0} px at the nearest, arrows spent {spent:?}");
+        assert!(face >= 12, "{order:?}: the dead at the whole face: {face} of its 16 stretches");
+        assert_eq!(out, 0, "{order:?}: none of them past the middle of the wall");
+        assert!(outside > 1_000 && moved < 10.0, "{order:?}: each where it was put while the dead were outside ({outside} ticks): {moved:.1} px off at most");
+        assert!(apart > 100.0 && nearest >= COMPANY_ROOM - 1.0, "{order:?}: not drawn together: {apart:.0} px apart, {nearest:.0} at the nearest");
+        assert!(spent.iter().all(|&n| n > 0), "{order:?}: every company shoots: {spent:?}");
+    }
+}
