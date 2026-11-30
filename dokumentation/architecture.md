@@ -530,8 +530,9 @@ every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay`
 `CLAY_WATER` of its footprint. `settle` founds a pit (first, since the kiln and potter are locked
 till one stands) and then kilns - `BRICK_KILNS` from the first day of summer, one before once
 there is an iron mine, a home of tier 2 or a potter - ahead of the open-sites limit, with
-`found_clay_pit`: shore pixels within `CLAY_SEARCH` of the hall, nearest first, the pit 24 px
-inland of one, turned to the water. Pottery (5b): a `Potter` (recipe 2 `Clay` -> 2 `Pottery`,
+`found_clay_pit`: shore pixels inside every planner's build area (`plan_reach`), one to each
+`CLAY_SHORE_CELL` square, the `CLAY_SHORE_TRIES` nearest the hall tried, the pit 24 px inland of
+one, turned to the water; none fits, no pit (since 2026-11-30: no fallback by the town). Pottery (5b): a `Potter` (recipe 2 `Clay` -> 2 `Pottery`,
 `POT_TICKS`, wood in `extras`) works while `pottery < pots_wanted + POTTERY_KEEP`; `pots_wanted`
 counts lived-in homes of tier 2+ whose `Building::pots_until` falls within a season.
 `HouseNeed::Pottery` (tier 2) is `pots_until > day`; `content::NEEDS` sizes the needs and

@@ -738,23 +738,28 @@ pub const ROOF_WORK: u32 = 1200;
 pub const LEAVE_DAYS: i32 = 2 * SEASON_DAYS as i32;
 
 // --- Clay and roof tiles (`dokumentation/happiness-plan.md`, phase 5) -------
-/// A clay pit stands anywhere (by water only, CLAY_WATER px, till
-/// 2026-11-26) - and its diggers bring up a unit of clay every CLAY_TICKS, CLAY_BATCH
-/// at a time (since 2026-11-26, the owner's; one at a time before, at the
-/// same pace), while the stores hold under CLAY_KEEP. Villagers found one within CLAY_SEARCH px of
-/// the town hall (320 until 2026-11-26, the owner's: a town with no water
-/// so near had no bricks, and so no smelter or smiths) - the first as soon
-/// as the first days are over, to stand by the sixth day of spring (the
-/// owner, 2026-11-26) - and the kilns when bricks are wanted: from the end of the first spring, or once there is an iron mine,
-/// a house of tier 2, a kiln or a potter - and then BRICK_KILNS kilns (one
-/// before summer), ahead of the town's other sites (`Game::settle`).
+/// A clay pit stands by water: river, lake or sea water within CLAY_WATER
+/// px of it (the owner, 2026-11-30; 8 px till 2026-11-26, then anywhere
+/// till 2026-11-30: the villagers had dug one among the farms) - and its
+/// diggers bring up a unit of clay every CLAY_TICKS, CLAY_BATCH at a time
+/// (since 2026-11-26, the owner's; one at a time before, at the same pace),
+/// while the stores hold under CLAY_KEEP. The villagers found one at the
+/// shore nearest the town hall inside any planner's build area
+/// (`Game::found_clay_pit`; within 1,280 px of the hall till 2026-11-30, and
+/// by the town when no shore was that near) - the first as soon as the
+/// first days are over, to stand by the sixth day of spring (the owner,
+/// 2026-11-26) - and the kilns when bricks are wanted: from the end of the
+/// first spring, or once there is an iron mine, a house of tier 2, a kiln
+/// or a potter - and then BRICK_KILNS kilns (one before summer), ahead of
+/// the town's other sites (`Game::settle`).
+pub const CLAY_WATER: f32 = 40.0;
+/// The villagers' shore search keeps one spot to each CLAY_SHORE_CELL px
+/// square and tries the CLAY_SHORE_TRIES nearest the hall.
+pub const CLAY_SHORE_CELL: i32 = 16;
+pub const CLAY_SHORE_TRIES: usize = 120;
 pub const CLAY_TICKS: u32 = 240;
 pub const CLAY_BATCH: u8 = 5;
 pub const CLAY_KEEP: u32 = 40;
-/// (The villagers' shore search reaches CLAY_SEARCH from the hall - 640 till
-/// 2026-11-26 - and with no shore that near, the pit goes on open ground
-/// by the town: the owner, "wider clay search" and "clay anywhere".)
-pub const CLAY_SEARCH: f32 = 1280.0;
 pub const BRICK_KILNS: usize = 2;
 /// Arms by summer (the owner, 2026-11-26): the villagers mark the first
 /// arrowsmith from ARROWSMITH_DAY (summer's 4th), the first woodwright

@@ -2723,7 +2723,7 @@ fn audit(game: &mut Game, args: &Args) {
         let n = game.world.nodes.iter().filter(|n| n.2 == ore).count();
         println!("{name} nodes: {n}, the nearest {near:.0} px from the hall (reach {:.0})", if ore == crate::world::G_IRON { IRON_SEARCH } else { MINE_SEARCH });
     }
-    // Water near the hall, for a clay pit (`found_clay_pit`: a shore within CLAY_SEARCH).
+    // Water near the hall, for a clay pit (`found_clay_pit`: a shore in a planner's build area).
     {
         let w = &game.world;
         let wet = |x: i32, y: i32| w.inside(x, y) && crate::world::is_water(w.ground[w.idx(x as usize, y as usize)]);
@@ -2735,7 +2735,7 @@ fn audit(game: &mut Game, args: &Args) {
                 }
             }
         }
-        println!("water: the nearest {near:.0} px from the hall (a clay pit looks within {CLAY_SEARCH:.0})");
+        println!("water: the nearest {near:.0} px from the hall (a clay pit looks inside the build areas)");
     }
     const ANSWERS: [&str; 9] = ["work", "noworkers", "idle", "short", "full", "notwanted", "winter", "growing", "other"];
     let answer = |w: Why| match w {

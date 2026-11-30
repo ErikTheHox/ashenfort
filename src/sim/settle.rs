@@ -1069,25 +1069,37 @@ impl Game {
     }
 
     /// A clay pit at the shore nearest the town hall where there is room for
-    /// one: its pit toward the water, its door inland.
+    /// one, inside any planner's build area: its pit toward the water, its
+    /// door inland. No shore with room in any area: none (the owner,
+    /// 2026-11-30: a clay pit stands by water; till then, with no shore
+    /// within 1,280 px of the hall, one went by the town, among the farms).
     pub fn found_clay_pit(&mut self, centre: (f32, f32)) -> bool {
         let shore = {
             let w = &self.world;
             let wet = |x: i32, y: i32| w.inside(x, y) && is_water(w.ground[w.idx(x as usize, y as usize)]);
-            let (r, cx, cy) = (CLAY_SEARCH as i32, centre.0 as i32, centre.1 as i32);
-            let mut shore: Vec<(i32, i32, i32)> = Vec::new();
-            for y in (cy - r..=cy + r).step_by(4) {
-                for x in (cx - r..=cx + r).step_by(4) {
-                    let d2 = (x - cx).pow(2) + (y - cy).pow(2);
-                    if d2 <= r * r && w.inside(x, y) && !wet(x, y) && [(4, 0), (-4, 0), (0, 4), (0, -4)].iter().any(|&(dx, dy)| wet(x + dx, y + dy)) {
-                        shore.push((d2, x, y));
+            let areas: Vec<(i32, i32, i32)> = self.buildings.iter().flatten().filter(|b| b.zone[0] > 0 && Self::plans(b)).map(|b| (b.pose.x as i32, b.pose.y as i32, b.plan_reach() as i32)).collect();
+            // (One spot of shore to each CLAY_SHORE_CELL square, the nearest
+            // the hall: the tries spread along the shore.)
+            let mut cells: std::collections::BTreeMap<(i32, i32), (i64, i32, i32)> = std::collections::BTreeMap::new();
+            for (ax, ay, r) in areas {
+                for y in ((ay - r) & !3..=ay + r).step_by(4) {
+                    for x in ((ax - r) & !3..=ax + r).step_by(4) {
+                        if (x - ax).pow(2) + (y - ay).pow(2) > r * r || !w.inside(x, y) || wet(x, y) || ![(4, 0), (-4, 0), (0, 4), (0, -4)].iter().any(|&(dx, dy)| wet(x + dx, y + dy)) {
+                            continue;
+                        }
+                        let d2 = (x as i64 - centre.0 as i64).pow(2) + (y as i64 - centre.1 as i64).pow(2);
+                        let cell = cells.entry((x.div_euclid(CLAY_SHORE_CELL), y.div_euclid(CLAY_SHORE_CELL))).or_insert((d2, x, y));
+                        if d2 < cell.0 {
+                            *cell = (d2, x, y);
+                        }
                     }
                 }
             }
+            let mut shore: Vec<(i64, i32, i32)> = cells.into_values().collect();
             shore.sort_unstable();
             shore
         };
-        for &(_, x, y) in shore.iter().take(40) {
+        for &(_, x, y) in shore.iter().take(CLAY_SHORE_TRIES) {
             for (dx, dy) in DIRS {
                 let len = ((dx * dx + dy * dy) as f32).sqrt();
                 let (ux, uy) = (dx as f32 / len, dy as f32 / len);
@@ -1098,11 +1110,7 @@ impl Game {
                 }
             }
         }
-        // No shore within reach: clay dug from the earth by the town (the
-        // owner, 2026-11-26: "clay anywhere").
-        // (In the town, as a kiln: out on its own the dead took it for the
-        // town reached and stood there, 480 px out - dead_stuck.)
-        self.found_in_town(Kind::ClayPit, centre, (48.0, 160.0))
+        false
     }
 
     /// How much water a fishery's pier would stand over, on water wide
