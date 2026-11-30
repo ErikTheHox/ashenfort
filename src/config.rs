@@ -477,8 +477,9 @@ pub const PAVED_PACE: f32 = 2.0;
 /// slider): at most ROAD_BUDGET_MAX, ROAD_BUDGET to start with.
 pub const ROAD_BUDGET_MAX: u8 = 100;
 pub const ROAD_BUDGET: u8 = 10;
-/// Pixels of road one stone paves.
-pub const PAVE_PX: u32 = 10;
+/// Pixels of road one stone paves (13 since 2026-11-30, the owner: "increase
+/// by 30% pavement per stone"; 10 before).
+pub const PAVE_PX: u32 = 13;
 /// Ticks to lay one pixel of stone road.
 pub const PAVE_TICKS: u32 = 20;
 /// Only the busy ways are paved (the owner, 2026-11-22): a stretch is
@@ -679,8 +680,9 @@ pub const SPIN_TICKS: u32 = 240;
 pub const WEAVE_TICKS: u32 = 480;
 /// A set of clothes lasts CLOTHES_DAYS; newcomers arrive in clothes as good.
 pub const CLOTHES_DAYS: i32 = 2 * YEAR_DAYS as i32;
-/// A weaver works while the stores hold fewer clothes than the people who
-/// will have nothing warm to wear by spring, and CLOTHES_KEEP more.
+/// A weaver works while the stores hold fewer coats and clothes, together,
+/// than the people who will have nothing warm to wear by spring, and
+/// CLOTHES_KEEP more.
 pub const CLOTHES_KEEP: u32 = 10;
 /// In winter, with nothing warm to wear, a villager walks at COLD_PACE and
 /// gains COLD_UNDRESSED more cold each cold night.
@@ -738,23 +740,34 @@ pub const ROOF_WORK: u32 = 1200;
 pub const LEAVE_DAYS: i32 = 2 * SEASON_DAYS as i32;
 
 // --- Clay and roof tiles (`dokumentation/happiness-plan.md`, phase 5) -------
-/// A clay pit stands anywhere (by water only, CLAY_WATER px, till
-/// 2026-11-26) - and its diggers bring up a unit of clay every CLAY_TICKS, CLAY_BATCH
-/// at a time (since 2026-11-26, the owner's; one at a time before, at the
-/// same pace), while the stores hold under CLAY_KEEP. Villagers found one within CLAY_SEARCH px of
-/// the town hall (320 until 2026-11-26, the owner's: a town with no water
-/// so near had no bricks, and so no smelter or smiths) - the first as soon
-/// as the first days are over, to stand by the sixth day of spring (the
-/// owner, 2026-11-26) - and the kilns when bricks are wanted: from the end of the first spring, or once there is an iron mine,
-/// a house of tier 2, a kiln or a potter - and then BRICK_KILNS kilns (one
-/// before summer), ahead of the town's other sites (`Game::settle`).
+/// A clay pit stands by water: river, lake or sea water within CLAY_WATER
+/// px of it (the owner, 2026-11-30; 8 px till 2026-11-26, then anywhere
+/// till 2026-11-30: the villagers had dug one among the farms) - and its
+/// diggers bring up a unit of clay every CLAY_TICKS, CLAY_BATCH at a time
+/// (since 2026-11-26, the owner's; one at a time before, at the same pace),
+/// while the stores hold under CLAY_KEEP. The villagers found one at the
+/// shore nearest the town hall inside any planner's build area
+/// (`Game::found_clay_pit`; within 1,280 px of the hall till 2026-11-30, and
+/// by the town when no shore was that near) - the first as soon as the
+/// first days are over, to stand by the sixth day of spring (the owner,
+/// 2026-11-26) - and the kilns when bricks are wanted: from the end of the
+/// first spring, or once there is an iron mine, a house of tier 2, a kiln
+/// or a potter - and then BRICK_KILNS kilns (one before summer), ahead of
+/// the town's other sites (`Game::settle`).
+pub const CLAY_WATER: f32 = 40.0;
+/// While a clay pit is being placed, its overlay's dots stand this many
+/// of the frame's pixels apart each way (the farm's dither: every other).
+pub const CLAY_DOTS: usize = 3;
+/// The villagers' shore search keeps one spot to each CLAY_SHORE_CELL px
+/// square and tries the CLAY_SHORE_TRIES nearest the hall.
+pub const CLAY_SHORE_CELL: i32 = 16;
+pub const CLAY_SHORE_TRIES: usize = 120;
+/// How far inland of the shore the villagers set a clay pit's middle, each
+/// tried in turn (`Game::found_clay_pit`).
+pub const CLAY_INLAND: [f32; 2] = [30.0, 36.0];
 pub const CLAY_TICKS: u32 = 240;
 pub const CLAY_BATCH: u8 = 5;
 pub const CLAY_KEEP: u32 = 40;
-/// (The villagers' shore search reaches CLAY_SEARCH from the hall - 640 till
-/// 2026-11-26 - and with no shore that near, the pit goes on open ground
-/// by the town: the owner, "wider clay search" and "clay anywhere".)
-pub const CLAY_SEARCH: f32 = 1280.0;
 pub const BRICK_KILNS: usize = 2;
 /// Arms by summer (the owner, 2026-11-26): the villagers mark the first
 /// arrowsmith from ARROWSMITH_DAY (summer's 4th), the first woodwright
@@ -808,17 +821,11 @@ pub const POTTERY_DAYS: i32 = 3 * YEAR_DAYS as i32;
 /// MIN_TOOLS, 40 at 800 people.
 pub const MIN_STOCK: (u32, f32) = (40, 0.3);
 pub const MIN_TOOLS: (u32, f32) = (10, 0.05);
-/// A leatherworker makes a coat - leather lined with wool - from 2 leather
-/// and a unit of wool in COAT_TICKS, while the stores hold fewer coats than
-/// the people with nothing warm by spring and COATS_KEEP more (armour first,
-/// while a garrison wants it). A coat lasts COAT_DAYS, and keeps COAT_WARMTH
-/// of each cold night's cold off.
+/// A weaver makes a coat from 2 yarn and a unit of leather in COAT_TICKS -
+/// coats before clothes, while there is leather the leatherworker's armour
+/// does not want (the owner, 2026-11-30). A coat lasts COAT_DAYS, and keeps
+/// COAT_WARMTH of each cold night's cold off.
 pub const COAT_TICKS: u32 = 600;
-/// With coats enough (or no wool to line them), a leatherworker makes plain
-/// leather clothes - 2 leather a set, in LEATHER_CLOTHES_TICKS - while the
-/// stores hold fewer clothes than wanted (the owner, 2026-11-25).
-pub const LEATHER_CLOTHES_TICKS: u32 = 480;
-pub const COATS_KEEP: u32 = 5;
 pub const COAT_DAYS: i32 = 3 * YEAR_DAYS as i32;
 pub const COAT_WARMTH: u8 = 1;
 /// A sheep farm starts with FLOCK_START ewes. Each spring day, while it has
@@ -873,9 +880,6 @@ pub const HEN_PEOPLE: usize = 40;
 /// working day and the last before evening. Between them they are free
 /// hands - sites, loads, felling, stones.
 pub const HEN_ROUNDS: (f32, f32) = (2.0 / 24.0, 1.0 / 24.0);
-/// In winter the farmers spin wool when there is no hemp, leaving WOOL_KEEP
-/// in store for the leatherworker's coats.
-pub const WOOL_KEEP: u32 = 10;
 pub const BAKE_TICKS: u32 = 120;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_BAKERY: usize = 100;
@@ -961,7 +965,8 @@ pub const BRIDGE_ONTO_LAND: u8 = 6;
 
 // --- Tools --------------------------------------------------------------------
 /// A smithy forges two tools from a unit of iron in TOOL_TICKS, for the
-/// stores. From there they are carried to the farms, foresters and mines,
+/// stores. From there they are carried to the farms, foresters and mines
+/// - and since 2026-11-30 the workshops of WORKSHOP_TOOL_BOOST -
 /// each keeping TOOLS_PER_JOB for every place of work (`haul::supplies`):
 /// with a tool for every place, its work goes TOOL_BOOST faster (less in
 /// proportion with fewer). Each worker with a tool wears it out after
@@ -1049,8 +1054,9 @@ pub const ARMS_SHARE: f32 = 0.10;
 pub const PEOPLE_PER_WEAPONSMITH: usize = 100;
 pub const PEOPLE_PER_ARROWSMITH: usize = 150;
 /// Nor leatherworkers than one for every PEOPLE_PER_LEATHERWORKER (the
-/// owner, 2026-11-24: four and five stood with nobody at work).
-pub const PEOPLE_PER_LEATHERWORKER: usize = 150;
+/// owner, 2026-11-24: four and five stood with nobody at work; 500 since
+/// 2026-11-30, the owner's - 150 till then).
+pub const PEOPLE_PER_LEATHERWORKER: usize = 500;
 /// No armour (mail, leather armour) is made till the stores hold this many
 /// weapons - swords and bows together - unless there are soldiers
 /// already and more than one workshop making weapons (since 2026-11-18).
@@ -1447,6 +1453,10 @@ pub const GIANT_TRAMPLE: f32 = 4.0;
 /// 2 I want a wave every other day"). RAID_DAYS_LATER is the old pace the
 /// kinds that come raid by raid still keep (`Game::kinds_wave`).
 pub const RAID_DAYS: u32 = 6;
+/// When in its day a raid rises (`Game::raise_dead`), as a share of the
+/// day: dawn, 06:00. The wave timer counts down to it (the owner,
+/// 2026-11-30: it said NOW from midnight, six hours before).
+pub const RAID_RISES: f32 = 0.25;
 pub const RAIDS_SLOW: u32 = 4;
 pub const RAIDS_FOUR: u32 = 2;
 pub const RAID_DAYS_LATER: u32 = 6;
@@ -1820,6 +1830,12 @@ pub const VILLAGER_RUN: f32 = 24.0;
 pub const HIDE_TICKS: u64 = 600;
 pub const BURN_STEP: u64 = 100;
 pub const TOOL_BOOST: f32 = 0.5;
+/// At the workshops that use tools - the black powder maker, cannon maker,
+/// bomb forge, carpenter's, arrowsmith's, weaponsmith's, woodwright's,
+/// smelter, brick kiln and potter's (the owner, 2026-11-30; the smithy makes
+/// its own) - a tool for every place makes the work WORKSHOP_TOOL_BOOST
+/// faster.
+pub const WORKSHOP_TOOL_BOOST: f32 = 0.15;
 pub const TOOL_LIFE: u32 = 16;
 pub const TOOLS_PER_JOB: u32 = 2;
 pub const TOOL_HAUL_WEIGHT: f32 = 2.0;
@@ -1926,6 +1942,14 @@ pub const TOWER_ARCHERS: usize = 10;
 /// The stone a tower and a ballista are built of, besides their wood (the
 /// owner, 2026-11-30: of stone, so they do not burn), as it is.
 pub const TOWER_STONE: u32 = 40;
+/// What a forester and a stone quarry cost in wood, a coal mine in stone
+/// and an iron mine in bricks besides their wood (the owner, 2026-11-30:
+/// the iron mine's bricks "just to slow it down"), as they are: not raised
+/// by COST_RAISE. (20 wood each before, 26 raised; the mines nothing else.)
+pub const FORESTER_WOOD: u32 = 25;
+pub const QUARRY_WOOD: u32 = 40;
+pub const MINE_STONE: u32 = 40;
+pub const IRON_MINE_BRICKS: u32 = 10;
 pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
 pub const TOWER_REACH: f32 = 1.95;
 /// A tower trains as it is staffed (the owner, 2026-11-30): every tick
@@ -2275,6 +2299,13 @@ pub const BRIGADE_REACH: f32 = 400.0;
 /// mine, IRON_SEARCH; then 1,000, the owner's). The villagers mark out
 /// nothing of their own outside every such area (`Game::planner_at`).
 pub const PLAN_REACH: f32 = 1000.0;
+/// The furthest walk from a town planner to a spot the villagers mark out
+/// of their own accord, in its build area's radii: 1.5, three quarters of
+/// the area across (the owner, 2026-11-30: a site round a lake's far
+/// side had its workers walk a whole day; round a bend of water still
+/// goes). Along the way the villagers walk, the planner's flow field
+/// (`Game::walk_within`).
+pub const PLAN_WALK: f32 = 1.5;
 pub const BRIGADE_STAND: f32 = 8.0;
 pub const BRIGADE_PUMP: u32 = 12;
 /// Its fire wagon (the owner, 2026-11-24): the brigade keeps it with
@@ -2624,8 +2655,12 @@ pub const BLAST_SMOKE_TICKS: u64 = 60;
 /// An explosive storage keeps this many fire shells and barrels of powder.
 pub const EXPLOSIVE_SHELLS: u32 = 100;
 pub const EXPLOSIVE_POWDER: u32 = 20;
-/// A sulphur pit's lip, in px from its node's middle (`render::cracks_pass`).
+/// A sulphur pit's lip, in px from its node's middle (`render::cracks_pass`);
+/// a sulphur quarry's pit as wide, its middle (`building::SULPHUR_QUARRY`).
 pub const SULPHUR_PIT: f32 = 12.0;
+/// A sulphur quarry in hand goes onto a sulphur pit within PIT_SNAP of the
+/// mouse, its middle on the pit's (the owner's, 2026-11-30: `Game::fit_pit`).
+pub const PIT_SNAP: f32 = 48.0;
 /// (480 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
 pub const MINE_TICKS: u32 = 600;
 /// A mine's batch (owner, 2026-11-21): its miners dig unit by unit at

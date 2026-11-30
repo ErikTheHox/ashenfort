@@ -69,6 +69,12 @@ fn at_work(kind: Kind, days: u32) -> Run {
     if kind == Kind::Smithy {
         game.place_built(pose(Kind::Woodcutter, 260.0, 120.0, 0.0, 1.0)).unwrap();
     }
+    // (A leatherworker makes armour alone, for a garrison's free places,
+    // once there are weapons for them: the owner, 2026-11-30.)
+    if kind == Kind::Leatherworker {
+        game.place_built(pose(Kind::Garrison, 260.0, 120.0, 0.0, 1.0)).unwrap();
+        game.set_stock(Cargo::Swords, ARMOUR_AFTER_WEAPONS);
+    }
     // (A second yard, for what it makes: the hall's one is filled by what
     // it works on - two came with the hall till 2026-11-29.)
     game.place_built(pose(Kind::StorageYard, 150.0, 340.0, 1.0, 0.0)).unwrap();
@@ -118,4 +124,51 @@ fn every_workplace_makes_its_goods() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A cannon maker between casts is filled by its founders with all it keeps
+/// - the iron, wood and coal of CANNON_HELD cannons - before they begin the
+/// next, with its cart (the owner, 2026-11-30: it began each with what was
+/// there, half or less); and once the town has the cannons it keeps, they
+/// fetch nothing.
+#[test]
+fn a_cannon_maker_fills_up_before_it_casts() {
+    let setup = |cannons: u32| {
+        let mut game = Game::with_world(World::blank(512), 11);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+        for y in [100.0, 130.0, 160.0, 190.0, 320.0, 350.0, 380.0, 410.0] {
+            game.place_built(pose(Kind::House, 70.0, y, 1.0, 0.0)).unwrap();
+        }
+        let i = game.place_built(pose(Kind::CannonMaker, 370.0, 256.0, -1.0, 0.0)).unwrap();
+        game.buildings[i as usize].as_mut().unwrap().yard_clear = true;
+        game.place_built(pose(Kind::StorageYard, 150.0, 340.0, 1.0, 0.0)).unwrap();
+        let _ = game.apply(Command::Prioritise(i, true));
+        game.add_settlers(16);
+        game.set_stock(Cargo::Food, 3_000);
+        for c in [Cargo::Iron, Cargo::Wood, Cargo::Coal] {
+            game.set_stock(c, 200);
+        }
+        game.set_stock(Cargo::Carts, 4);
+        game.set_stock(Cargo::Cannons, cannons);
+        (game, i)
+    };
+    let (mut game, i) = setup(0);
+    let mut cart = false;
+    while game.buildings[i as usize].as_ref().unwrap().dig == 0.0 {
+        assert!(game.clock.tick < DAY_TICKS as u64, "a cast begun the first day");
+        game.tick();
+        cart |= game.buildings[i as usize].as_ref().unwrap().cart_away;
+    }
+    let b = game.buildings[i as usize].as_ref().unwrap();
+    let have = (b.input as u32, b.goods[Cargo::Wood as usize], b.goods[Cargo::Coal as usize]);
+    assert!(have.0 >= CANNON_HELD * CANNON_IRON as u32 && have.1 >= CANNON_HELD * CANNON_WOOD && have.2 >= CANNON_HELD * CANNON_COAL, "full before the cast: {have:?} iron, wood, coal");
+    assert!(cart, "fetched with its cart");
+    // Cannons enough: nothing fetched.
+    let (mut game, i) = setup(CANNON_KEEP);
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+    }
+    let b = game.buildings[i as usize].as_ref().unwrap();
+    assert_eq!((b.input, b.dig), (0, 0.0), "cannons enough: nothing fetched, nothing cast");
 }

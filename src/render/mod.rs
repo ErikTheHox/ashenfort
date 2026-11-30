@@ -593,7 +593,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
                 let j = sy as usize * w.size + sx as usize;
                 // (A site's bare earth lies flat, and so does a work floor;
                 // a low rail, like a tree, casts only a short shadow.)
-                (stands_up(w.cover[j]) && !matches!(w.cover[j], M_SITE | M_TRENCH | M_MOAT | M_YARD | M_RAIL)) || w.ground[j] == G_MOUNTAIN || (k == 0 && (w.canopy[j] != 0 || w.cover[j] == M_RAIL))
+                (stands_up(w.cover[j]) && !matches!(w.cover[j], M_SITE | M_TRENCH | M_MOAT | M_YARD | M_RAIL) && !is_pit(w.cover[j])) || w.ground[j] == G_MOUNTAIN || (k == 0 && (w.canopy[j] != 0 || w.cover[j] == M_RAIL))
             }
         });
         if shaded {
@@ -1150,7 +1150,7 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     // A mine's track from the shaft door to the ore yard: two rails on
     // sleepers.
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().quarries().is_some()) {
-        let [a, z] = crate::sim::building::MINE_TRACK;
+        let [a, z] = b.kind().track();
         let len = (z.0 - a.0).hypot(z.1 - a.1);
         let (tu, tv) = ((z.0 - a.0) / len, (z.1 - a.1) / len);
         for k in 0..=(len * 2.0) as i32 {
@@ -2578,7 +2578,7 @@ fn upturned(frame: &mut Frame, cam: &Camera, x: f32, y: f32, a: f32) {
 /// Horses: the spare ones in their paddock, and one walking the capstan
 /// beside each horse-powered mine.
 fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>, frame: &mut Frame) {
-    use crate::sim::building::{BALES, GIN, STABLE_PEN};
+    use crate::sim::building::{BALES, STABLE_PEN};
     use std::f32::consts::PI;
     if cam.zoom > 2 {
         return;
@@ -2598,7 +2598,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
     gin.resize(game.buildings.len(), 0.0);
     for (i, b) in game.buildings.iter().enumerate() {
         let Some(b) = b.as_ref().filter(|b| b.built && b.kind().quarries().is_some()) else { continue };
-        let (gu, gv) = GIN;
+        let (gu, gv) = b.kind().gin();
         let at_work = working[i] && b.horsed;
         gin[i] = (gin[i] + if at_work { dt } else { -dt } * 0.4).clamp(0.0, 1.0);
         for k in 0..(b.horses as usize).min(HORSES_PER_MINE as usize) {

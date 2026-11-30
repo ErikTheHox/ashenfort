@@ -530,8 +530,17 @@ every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay`
 `CLAY_WATER` of its footprint. `settle` founds a pit (first, since the kiln and potter are locked
 till one stands) and then kilns - `BRICK_KILNS` from the first day of summer, one before once
 there is an iron mine, a home of tier 2 or a potter - ahead of the open-sites limit, with
-`found_clay_pit`: shore pixels within `CLAY_SEARCH` of the hall, nearest first, the pit 24 px
-inland of one, turned to the water. Pottery (5b): a `Potter` (recipe 2 `Clay` -> 2 `Pottery`,
+`found_clay_pit`: shore pixels inside every planner's build area (`plan_reach`), one to each
+`CLAY_SHORE_CELL` square, the `CLAY_SHORE_TRIES` nearest the hall tried, the pit's middle
+`CLAY_INLAND` (30, then 36) px inland of one, turned to the water - its dug end reaches 27 px
+behind its middle (24 px, as for the round pit before 2026-11-20, left it over the water nearly
+everywhere; the fallback by the town hid that from 2026-11-26 till 2026-11-30); none fits, no pit (since 2026-11-30: no fallback by the town). While one
+is being placed `Ui::draw_clay_ground` dots the whole view every `CLAY_DOTS` frame pixels (on the
+map's grid): the distance to water for every frame pixel of the view and a margin, by a two-pass
+chamfer (3 straight, 4 aslant) on one ground sample a pixel, then green where the ground can
+build and water is within `CLAY_WATER` + 2.5 (the pit's middle to its nearest side), faint red
+on other land. About 1.3 ms a frame at 480x270 (the ring of samples round each dot it
+replaced took 5-7 ms). Pottery (5b): a `Potter` (recipe 2 `Clay` -> 2 `Pottery`,
 `POT_TICKS`, wood in `extras`) works while `pottery < pots_wanted + POTTERY_KEEP`; `pots_wanted`
 counts lived-in homes of tier 2+ whose `Building::pots_until` falls within a season.
 `HouseNeed::Pottery` (tier 2) is `pots_until > day`; `content::NEEDS` sizes the needs and
@@ -554,17 +563,20 @@ leaving house is not given newcomers (`settle` houses list) or births.
 `Npc::dressed(day)` is true before it. `add_settlers`, `spawn_immigrant` and a traveller who
 stays set it `CLOTHES_DAYS` ahead; a child is born without. Every 20 ticks `Game::undressed`
 counts the villagers whose clothes wear out before `Clock::next_spring`. The weaver
-(`Kind::Weaver`, recipe 2 yarn -> 1 clothes in `WEAVE_TICKS`) has work while the stores hold
-fewer clothes than that and `CLOTHES_KEEP` more; villagers found one (`settle.rs`) at
+(`Kind::Weaver`) has work while the stores hold fewer clothes and coats together than that and
+`CLOTHES_KEEP` more, or `MIN_STOCK` (`stock_aim(Clothes)`, `stocked_up`); villagers found one (`settle.rs`) at
 `WEAVER_YARN` yarn in store with someone undressed. `needs_clothes` sends a villager in autumn
 or winter, of an evening, to the nearest store with clothes (`Need::Clothes`), where it takes a
 set and wears it. `walk` slows the undressed to `COLD_PACE` in winter; the nightly cold adds
 `COLD_UNDRESSED` for them.
 
-Coats (`Cargo::Coats`): the leatherworker's `recipe_of` gives armour while `armament_but` wants
-some, else coats (2 leather, 1 wool as an `extras` lining brought by `supplies`) while
-`Game::coats` is under `undressed` + `COATS_KEEP` and there is wool; what waits there is
-`making` (`output_of`). A villager fetching takes a coat if the store has one (`Npc::coat`,
+Coats (`Cargo::Coats`, the weaver's since 2026-11-30): the weaver's `recipe_of` (`weave`) gives
+coats - 2 yarn, and a unit of leather as an `extras` brought by `supplies` - while there is leather
+in store or at it and no leatherworker has armour to make (`armament`), else clothes (2 yarn in
+`WEAVE_TICKS`); what is on its shelf is finished first, its kind in `making` (`output_of`). The
+leatherworker's `recipe_of` gives armour while `armament_but` wants some, else nothing (coats or
+clothes on its shelf from an older save are only carried off); `batch` shows an idle one's armour,
+the ring empty. A villager fetching takes a coat if the store has one (`Npc::coat`,
 `COAT_DAYS`); the nightly cold takes `COAT_WARMTH` off for one in a coat.
 
 The sheep farm (`Kind::SheepFarm`) keeps its flock in `Building::flock` (`FLOCK_START` when
@@ -582,9 +594,9 @@ summer shears `WOOL_PER_HEAD` a head into `stored` as room allows, `made[0]` (re
 counting this year's; on the first day of autumn culls to `FLOCK_KEEP`, meat and hides into
 `yard[1]` and `yard[2]`. The haulers fetch them as any workplace's (`waiting`, `pickups`). The
 spinner (`Kind::Spinner`, since 2026-11-29; a farm in winter until then) spins wool while the town
-holds more than `WOOL_KEEP`, else hemp (`recipe_of`; `recipe` gives wool, for the card), one of
-the `FETCHERS`, while `count(Yarn)` is under `stock_aim(Yarn)`: 2 for each set of clothes short of
-their aim, and `WEAVER_YARN` more, so a weaver can be founded (`stocked_up`).
+holds any, else hemp (`recipe_of`; `recipe` gives wool, for the card), one of
+the `FETCHERS`, while `count(Yarn)` is under `stock_aim(Yarn)`: 2 for each coat or set of clothes
+short of their aim, and `WEAVER_YARN` more, so a weaver can be founded (`stocked_up`).
 Farms no longer choose sheep. Villagers found a sheep farm with `found_lodge`, scoring open
 ground instead of forest.
 
@@ -600,6 +612,11 @@ trail spot nearest, and `chop` hands over to `plant`: after `PLANT_TICKS` it set
 `WEAR_TRAMPLED`), takes the spot off the trail, and walks on to the next within `PLANT_HOP`, or
 goes by the hut; with the trail empty `plant` clears `planting`, and the hut fells again (2026-11-28). `has_work` counts a planting day as work. `fell` sets no sapling; saplings die
 in `grow_saplings` once their pixel's wear passes `WEAR_DIRT`.
+
+A hut set to CLEAR CUT (`Building::clear_cut`, `Command::ClearCut`, the card's `Row::Choice`;
+2026-11-30) never gets `planting` from `plan_forestry`, and the command clears it at once; `chop`
+still notes the trail, so set back to CUT & PLANT the hut plants its last `TRAIL_LENGTH` spots.
+The flag is saved; an older save reads it as false, CUT & PLANT.
 
 ## Clearance
 
@@ -767,6 +784,14 @@ the raid trials.) A wall crosses water up to
 anywhere (`scan_cell` counts what stands on a pixel before the water under it): every river
 can be walled. What still goes by `wade`: the dead's own search for a way inside a town
 (`Nav::search`, a hound's) and `wade_far`.
+
+**A sulphur quarry on its pit** (2026-11-30). `Game::fit_pit` (the build ghost's, like `fit_tower`)
+sets a sulphur quarry in hand onto the nearest sulphur pit within `PIT_SNAP`, its pose's middle on
+the node, keeping its turn; `check_place` refuses one whose middle is off its pit's. Its footprint
+(`building::SULPHUR_QUARRY`) is the pit as part 0, a disc of radius `SULPHUR_PIT` - drawn by
+`Pose::pit` in the `M_PIT` materials, which throw no shadow (`world::is_pit`) - and the yard, hut
+and tool shed round it; `Kind::gin` and `Kind::track` give its gin and track their places
+(`SULPHUR_GIN`, `SULPHUR_TRACK`), and `SULPHUR_SPOTS` its miners' round.
 
 **Towers on walls.** `Game::fit_tower` (the build ghost's, like `fit_bridge`) sets a tower near
 a wall onto its centre line, facing in. `can_place` lets a tower stand on wall pixels, and
@@ -1834,8 +1859,11 @@ not, before). `Game::plan_by_hall` sets a built planner beside the hall, for the
 scenarios and the tests. `Game::planner_at(x, y)` is the nearest planner whose circle holds the spot;
 `Game::zone_turn(zone)` draws the planner whose turn it is for a zone, by weight, from a hash of
 the tick (not `rng`: with the hall alone at full weight nothing a town did before is changed,
-unless it built further than `PLAN_REACH` out). `Game::zoned(pose)` - inside an area, and for a kind
-of a zone the area of the planner whose turn it is - is asked by `free_ground`,
+unless it built further than `PLAN_REACH` out). `Game::zoned(pose)` - inside an area, for a kind
+of a zone the area of the planner whose turn it is, and since 2026-11-30 a walk from the planner
+of no more than `PLAN_WALK` (1.5) of its radius (`Game::walk_within`: the planner's flow field
+followed from where the door would be, `Pose::find_door`, adding up the steps; a planner's field
+reaches that far, `Kind::field_radius`) - is asked by `free_ground`,
 `free_ground_tight` and the bridge search, so every finder obeys it; `clear_ground` is the old
 `free_ground` (a farm's own house asks only that and `planner_at`). So that a town planner's turn
 is not wasted, the finders look about it then: `plan_centre` (farms, lodges), `plan_anchors`
@@ -2354,7 +2382,8 @@ site to build. `assign` lets the homeless take any place (logistics only before 
 looking from where they stand. Starred sites come first (`Game::starred`, set by
 `Command::Star`, kept in the order starred, dropped in `finish` and on removal; a wall's or a
 moat's piece - `Game::line_with`, a section or a gatehouse - stars or unstars every piece of its
-line still going up together, since 2026-11-27): `star_errand`
+line still going up together, since 2026-11-27; `Command::StarKind`, ctrl+click on the star,
+every site of its kind the same way - `star_all`, since 2026-11-30): `star_errand`
 gives the first one with room for a builder and something to build with, else the nearest haul
 into it; `claim_errand` takes that before keeping an errand on any unstarred site, and `build`
 gives up an unstarred site while one calls. `plan_hauls` tops a starred site's supply up to full,
@@ -2692,6 +2721,13 @@ garrisons, field camp, wood pile) - one out of the good first, then by
 `haul_worth`. In peace a starred site still comes before it; in war (`Game::at_war`: dead about,
 or the next raid within `WAR_WARNING_DAYS`) the soldiers' load goes before the star too. An
 errand already taken is finished, not dropped. The villager note says it (`Errand::Military`).
+
+**Upgrade loads next** (2026-11-30, the owner's): after the starred site and the soldiers' loads,
+before a crew's own output and every tier above, `claim_errand` takes the load of an upgrade's
+materials (a `Haul` into a building `upgrading`, of a good its `upgrade_cost`
+takes - the haulers' list is made anew each round, so no mark is kept on the `Haul`) with the
+highest `haul_worth` (`Errand::UpgradeLoad`). The upgrade's building work is not moved: it is
+still weighed by distance among the sites (`Errand::Upgrade`).
 Then, in the same tier, arms waiting at a weaponsmith or arrowsmith (`npc::arms_smith`): the
 nearest smith with more loads waiting than carriers on the way (`Errand::Arms`, 2026-11-24). A
 smith is a pickup from its first piece (`npc::fetch_least`: 1 there, `SLOT_UNITS` elsewhere, in
@@ -2887,7 +2923,10 @@ Per frame:
    nothing is used up while one is missing), `haul::supplies` what each keeps of those, and
    `Game::stocked_up` when each stops (`POWDER_KEEP`, `SHELL_KEEP`, `CANNON_KEEP`). They are
    `building::FETCHERS`. A cannon maker's iron is kept for `CANNON_HELD` cannons
-   (`Game::input_target`), not for a day's work. Their costs are `Kind::powder_cost`, taken as
+   (`Game::input_target`), not for a day's work. Between casts (`npc::fills_up`: `dig` 0) it is
+   short of anything below its full keep, not below half (`Game::input_low`, `supply_short`),
+   and `process` begins no cast while `running_low` - so its founders fill it first; one without
+   a cart waits at it (`Game::wait`) while its cart is out with another (2026-11-30). Their costs are `Kind::powder_cost`, taken as
    they are (`raised` passes `Kind::black_powder` over). The explosive storage is a military
    store as the arrow supply is (`store_room_plain`, its policy Pull for shells and powder);
    what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as
@@ -3260,7 +3299,10 @@ feed the stores hold most of, and a hauler's load of any of them is set down the
 
 (Found with the locks: in `claim_errand` an urgent load into a house's site now counts as urgent
 work like any other site's - before, homes were left out of it, and in the whole-town test a far
-house site waited a whole day for wood while nearer loads went first.)
+house site waited a whole day for wood while nearer loads went first.) So does a market's site
+(2026-11-30): only a built market was meant to be left out, its stalls filled their own way, but
+the site was too - in the whole-town test a market site by the hall waited from day 6 to day 8
+for wood with 300 in store, while the free hands felled trees.
 
 ## Why a villager does what they do (`sim/explain.rs`, 2026-11-20)
 
@@ -3295,7 +3337,7 @@ becomes `flow_yesterday` and is pushed onto `Game::flow_days` (the latest first,
 kept). `Game::flow_per_day(cargo, k)` gives the average a day (k 0: in, 1: used) and the trend:
 the latest half of those days against the half before. The top bar's goods table
 (`Session::draw_goods_table`) shows both as PRODUCTION and CONSUMPTION, the trend as an arrow
-(`draw_trend`).
+(`draw_trend`); the food's table adds a TOTAL row (`None` for its cargo), summed, without arrows.
 
 The top bar's arrows (2026-11-23, `ui::arrows_item`) are the goods plaque's last item, from
 `Game::arrow_count` (`war.rs`): the stores' `Cargo::Arrows` and `Cargo::WoodArrows` in arrows

@@ -213,6 +213,10 @@ pub enum Command {
     /// Stars a building site - free hands build it, and bring it what it
     /// lacks, before anything else - or takes its star away.
     Star(u16),
+    /// Stars every site of this site's kind still going up - or, all of
+    /// them starred already, takes their stars away (ctrl+click on the
+    /// star; the owner, 2026-11-30).
+    StarKind(u16),
     /// Upgrades a mine for MINE_UPGRADE_GOLD: twice the miners, and two
     /// more sheds where there is room (`Game::upgrade`).
     Upgrade(u16),
@@ -223,6 +227,9 @@ pub enum Command {
     /// Switches a workplace off, or on again (`Building::disabled`): off, its
     /// people go to other work and nothing is made or brought there.
     Disable(u16, bool),
+    /// Sets a forester's hut to CLEAR CUT (true: fells, never plants) or
+    /// back to CUT & PLANT (`Building::clear_cut`).
+    ClearCut(u16, bool),
     /// Locks the population (newcomers grown only, into free beds, under
     /// the cap) or unlocks it; locked the first time, the cap is the
     /// villagers rounded up to the next POP_CAP_STEP.
@@ -1226,7 +1233,7 @@ impl Game {
         if self.stand_in && tick % 100 == 61 {
             self.stand_in_defence();
         }
-        if tick % DAY_TICKS as u64 == DAY_TICKS as u64 / 4 {
+        if tick % DAY_TICKS as u64 == (DAY_TICKS as f32 * RAID_RISES) as u64 {
             self.raise_dead();
         }
         if tick % 60 == 37 {
@@ -1816,11 +1823,13 @@ impl Game {
         match cargo {
             Cargo::Pottery => (self.pots_wanted + POTTERY_KEEP).max(least(MIN_STOCK)),
             Cargo::RoofTiles => (self.tiles_wanted + TILES_KEEP).max(least(MIN_STOCK)),
+            // (Coats and clothes together: one aim, the weaver's - the
+            // owner, 2026-11-30: "dont produce cloth because there is
+            // enough warm coats".)
             Cargo::Clothes => (self.undressed as u32 + CLOTHES_KEEP).max(least(MIN_STOCK)),
-            Cargo::Coats => (self.undressed as u32 + COATS_KEEP).max(least(MIN_STOCK)),
-            // Yarn for the clothes still to be woven, 2 a set, and
+            // Yarn for what is still to be woven, 2 a coat or set, and
             // WEAVER_YARN more: what the villagers found a weaver on.
-            Cargo::Yarn => 2 * self.stock_aim(Cargo::Clothes).saturating_sub(self.clothes) + WEAVER_YARN,
+            Cargo::Yarn => 2 * self.stock_aim(Cargo::Clothes).saturating_sub(self.clothes + self.coats) + WEAVER_YARN,
             Cargo::Tools => self.tool_demand.max(least(MIN_TOOLS)),
             _ => 0,
         }
@@ -2033,12 +2042,16 @@ impl Game {
                 vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, if self.made_yet(Cargo::Mail) { front } else { 0 })]
             }
             // The militia's wooden arms, the woodwright's since 2026-11-26:
-            // a wooden spear and a wooden shield for each garrison place
-            // free (the militia's own hall's till 2026-11-30), as the
-            // weaponsmith's swords and the arrowsmith's bows.
+            // a wooden spear and a wooden shield for each of the militia
+            // hired and waiting for them, and kept over for one company
+            // more (HIRE_SIZE) while a garrison has places free (the owner,
+            // 2026-11-30: a smaller reserve - kept for every free place,
+            // every garrison drained a young town's wood; the militia's own
+            // hall's places till that day).
             Kind::Woodwright => {
-                let militia = kit(room(Kind::Garrison));
-                vec![(Cargo::WoodSpears, militia), (Cargo::WoodShields, militia)]
+                let spare = 0 * kit(room(Kind::Garrison)).min(HIRE_SIZE as u32);
+                let due = |c: Cargo| self.soldiers.iter().filter(|s| s.kit_due.contains(&c)).count() as u32;
+                vec![(Cargo::WoodSpears, spare + due(Cargo::WoodSpears)), (Cargo::WoodShields, spare + due(Cargo::WoodShields))]
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (kit(room(Kind::Garrison)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
@@ -2214,11 +2227,6 @@ impl Game {
         Cargo::EDIBLE.iter().map(|&c| self.stock(c)).sum::<u32>() + self.market_food
     }
 
-    /// How much of something the markets hold between them.
-    pub fn at_markets(&self, cargo: Cargo) -> u32 {
-        self.buildings.iter().flatten().filter(|b| b.kind() == Kind::Market).map(|b| b.goods[cargo as usize]).sum()
-    }
-
     /// The food a market holds, of every kind.
     pub fn market_food(b: &Building) -> u32 {
         Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum()
@@ -2283,6 +2291,20 @@ impl Game {
     pub fn grace_left(&self) -> u64 {
         let ends = (self.founded + GRACE_DAYS) as u64 * DAY_TICKS as u64;
         if self.hall.is_none() || !self.autonomy { 0 } else { ends.saturating_sub(self.clock.tick) }
+    }
+
+    /// Stars all these sites, in this order after those starred already -
+    /// or, all of them starred, takes their stars away.
+    fn star_all(&mut self, parts: &[u16]) {
+        if parts.iter().all(|j| self.starred.contains(j)) {
+            self.starred.retain(|j| !parts.contains(j));
+        } else {
+            for &j in parts {
+                if !self.starred.contains(&j) {
+                    self.starred.push(j);
+                }
+            }
+        }
     }
 
     /// Applies a player action. Works while paused: it happens between ticks.
@@ -2355,15 +2377,7 @@ impl Game {
                     if parts.is_empty() {
                         return Err("THE WALL IS BUILT");
                     }
-                    if parts.iter().all(|j| self.starred.contains(j)) {
-                        self.starred.retain(|j| !parts.contains(j));
-                    } else {
-                        for j in parts {
-                            if !self.starred.contains(&j) {
-                                self.starred.push(j);
-                            }
-                        }
-                    }
+                    self.star_all(&parts);
                 } else if let Some(k) = self.starred.iter().position(|&s| s == site) {
                     self.starred.remove(k);
                 } else if self.sites.contains(&site) {
@@ -2371,6 +2385,15 @@ impl Game {
                 } else {
                     return Err("ONLY A BUILDING SITE CAN BE STARRED");
                 }
+                Ok(())
+            }
+            Command::StarKind(site) => {
+                if !self.sites.contains(&site) {
+                    return Err("ONLY A BUILDING SITE CAN BE STARRED");
+                }
+                let kind = self.kind_of(site);
+                let all: Vec<u16> = self.sites.iter().copied().filter(|&j| self.kind_of(j) == kind).collect();
+                self.star_all(&all);
                 Ok(())
             }
             Command::Staff(i, most) => {
@@ -2411,6 +2434,17 @@ impl Game {
                 }
                 b.disabled = off;
                 b.first &= !off;
+                Ok(())
+            }
+            Command::ClearCut(i, on) => {
+                let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
+                if b.kind() != Kind::Woodcutter {
+                    return Err("NOT A FORESTER");
+                }
+                b.clear_cut = on;
+                // (Cleared: no planting from now on. Back to cut and plant:
+                // the hut plans its day again tomorrow morning.)
+                b.planting &= !on;
                 Ok(())
             }
             Command::MakeOrder(i, cargo, n) => {
@@ -2661,18 +2695,26 @@ impl Game {
             _ => {}
         }
         let door = pose.can_place_over(&self.world, &self.buildings, false, over)?;
-        // A mine stands on a node of what it digs, one mine to a node.
+        // A mine stands on a node of what it digs, one mine to a node - a
+        // sulphur quarry on its pit's very middle (`fit_pit`).
         if pose.kind.quarries().is_some() {
             match self.node_at(pose.kind, pose.x, pose.y) {
+                Some(((nx, ny), _)) if pose.kind == Kind::SulphurMine && (nx - pose.x).hypot(ny - pose.y) > 0.5 => return Err("A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT"),
                 None => {
                     return Err(match pose.kind {
                         Kind::CoalMine => "A COAL MINE MUST STAND ON A COAL NODE",
                         Kind::IronMine => "AN IRON MINE MUST STAND ON AN IRON NODE",
-                        Kind::SulphurMine => "A SULPHUR MINE MUST STAND ON A SULPHUR PIT",
+                        Kind::SulphurMine => "A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT",
                         _ => "A STONE QUARRY MUST STAND ON A STONE NODE",
                     });
                 }
-                Some((_, true)) => return Err(if pose.kind == Kind::Mine { "THIS NODE ALREADY HAS A QUARRY" } else { "THIS NODE ALREADY HAS A MINE" }),
+                Some((_, true)) => {
+                    return Err(match pose.kind {
+                        Kind::Mine => "THIS NODE ALREADY HAS A QUARRY",
+                        Kind::SulphurMine => "THIS PIT ALREADY HAS A QUARRY",
+                        _ => "THIS NODE ALREADY HAS A MINE",
+                    });
+                }
                 Some(_) => {}
             }
         }
@@ -2821,6 +2863,7 @@ impl Game {
             goods: [0; GOODS],
             trail: Vec::new(),
             planting: false,
+            clear_cut: false,
             bare_till: 0,
             yard: [0; 5],
             felled: 0,

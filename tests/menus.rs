@@ -9,7 +9,7 @@ use ashenfort::sim::building::Kind;
 use ashenfort::sim::{Game, Setup};
 use ashenfort::ui::menu::{KeyHit, KeyList, SetHit, SettingsPage, SetupHit, SetupPage, SETUP_FIRST};
 use ashenfort::ui::scroll::Hit;
-use ashenfort::ui::{wave_in, Input, Key, Session, Tool};
+use ashenfort::ui::{raid_left, wave_in, Input, Key, Session, Tool};
 use ashenfort::world::{Layout, World};
 
 /// Esc puts the tool away, then closes the help, then the build list; only
@@ -680,6 +680,19 @@ fn the_wave_timer_counts_days_then_hours() {
     assert_eq!(wave_in(1.0), ("1D".to_string(), false));
     assert_eq!(wave_in(0.55), ("14H".to_string(), true));
     assert_eq!(wave_in(0.0), ("NOW".to_string(), true));
+    // To the raid's rising at dawn, not its day's midnight (the owner,
+    // 2026-11-30: NOW six hours before the dead came).
+    let mut game = Game::with_world(World::blank(512), 3);
+    game.raids = true;
+    game.place_built(ashenfort::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+    let (raid, _) = game.next_raid().expect("a raid to come");
+    let day = ashenfort::config::DAY_TICKS as u64;
+    game.clock.tick = raid as u64 * day;
+    assert_eq!(wave_in(raid_left(&game, raid)), ("6H".to_string(), true), "its day's midnight: six hours to go");
+    game.clock.tick = (raid as u64 - 1) * day + day / 2;
+    assert_eq!(wave_in(raid_left(&game, raid)), ("18H".to_string(), true), "the noon before");
+    game.clock.tick = raid as u64 * day + (day as f32 * ashenfort::config::RAID_RISES) as u64;
+    assert_eq!(wave_in(raid_left(&game, raid)), ("NOW".to_string(), true), "at its dawn, when it rises");
 }
 
 /// A smithy clicked opens its card and marks its people: one Esc closes

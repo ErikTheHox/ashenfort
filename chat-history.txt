@@ -4434,6 +4434,20 @@ Right now the issue we have is that soldiers will try to path find to enemies th
   A guard company stands at its post and the dead's predicted way leads straight to that post. What should it do? -> Stand and wait (Recommended)
   The dead's predicted way passes through a guard company's ground (within 500 px of its post by walking) but not through the post itself. What should the company do? -> Cut them off (Recommended)
   Should the same rules apply to companies waiting inside their garrison? -> Yes, same rules (Recommended)
+now check on leather worker(arms) this place shoould only produce armor in leather. then we have weaver this building can create 2 level of warm coats. check that this is the case i think it is somthing of right now in this logic, wamr coat should always be produced first over cloath, they can use the same pool so dont produce cloth because there is enough warm coats
+  The weaver will make coats as well as clothes. Coats are made first, clothes only when no coat can be made, and both fill one shared target, so it stops when coats + clothes in store cover the people. Leather is used for armour only. What should a coat cost at the weaver (clothes stay 2 yarn)? -> 1 leather + 2 yarn
+I want also a barn icon and % of how filled it is for food and the war / storage / food menus in the top the 3 on the left in the second block
+or a yard icon
+  Top bar, second block: the food, arms and other-goods figures. Where should the store icon and its % full go? -> In each table (Recommended)
+  Which store's fill should each of the three figures show (food, arms, other goods)? -> Barn / armory / yard (Recommended)
+Placing the sulphur mine is strange, make it a quary and auto lock it to the round hole, make that part of the design, support buildigns around, this will make so the mine is only rotatable around the hole fixed location in the center of it
+  The sulphur mine becomes an open quarry: the round sulphur pit is its middle, left visible, and the building turns only around it. What stands around the pit? -> Pit, hoist, yard, hut, gin (Recommended)
+  How should the sulphur mine in hand find a pit? -> Snap within 48 px (Recommended)
+  Should its name change now that it is a quarry? -> SULPHUR QUARRY (Recommended)
+increase how much stone road is placed by the paved per stone, increase by 30% pavement per stone
+I want to introduce iron tools to more buildings only 15% performance increase on normal work building. mithy is excempt, he makes his own so he does not need any tool. but black powder maker, cannon maker, carpetener, fletcher, wepon smith, wood wright. can skip the part for the weaver, spinner, leather worker, tannery, all resources, food producers
+  Tools (+15% with one per worker) go to the black powder maker, cannon maker, carpenter, arrowsmith (fletcher), weaponsmith and woodwright; the smithy is left out. By "skip the part for the weaver, spinner, leatherworker, tannery, all resources, food producers", did you mean to leave those as they are? -> Leave them as they are (Recommended)
+  These workshops weren't in either list. Which should also get tools at +15%? -> Bomb forge (Recommended), Smelter, Brick kiln and potter
 
 == Session 6c802369 (2026-11-29) ==
 Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...
@@ -4493,6 +4507,12 @@ You are telling me they walked that distance in 57 in game minutes where they ar
 go with option 2, a gentler speed-up
 How long does it take for a kid to grow up?
 increase death of old age to 6-8 year, and lower child age to 24 days instead of 32
+now pull latest build it, then, update the ashenfort-site project with the latest numbers from tokens and build v0.3.1 of the app for deployment
+they line count does not include any third party right, i rather keep it conservative! the line you count are in github in the ashenfort repository only right!
+give me a command how to set the stabil thing audi key
+it is set validate it then continue your task
+another agaent genrates cannon sounds
+  Merging the latest main makes two whole-town timing tests fail by a small margin. How should I go on with v0.3.1? -> pull latest, do what you need to get it running. cannon sounds are now genrated + explosions do everything you need to make the videos
 
 == Session cdbdf7e2 (2026-11-30) ==
 when i click the garrison building, i want only one modal to open up. the warehouse can be a tab in the modal, no building should ever launch 2 windows
@@ -4542,6 +4562,13 @@ Test that hengouse / pigarams or any building with a pen actually stops farms to
 what is happening in this shell?
 continue with confirmation
   How should a blocked farmer behave? -> Walk round it
+(pasted: a question and another AI's answer on what PixelLab's and Stable Audio's terms ask of an MIT-licensed open-source game)
+Make coal and iron mine require 40 stone each. stone quarry can cost 40 wood, forester 25 wood
+actually make iron mine requre 10 bricks, just to slow it down
+  Iron mine: should the 10 bricks replace the 40 stone from your first message, or come on top of it? -> Bricks instead of stone
+ctrl + click start, to prioritize build of a building will prioritize all of that building types that is currently being built
+Because we count down to the spawn of the enemy wave, dont write "Now" 6h before the spawn the next day, count down to the actual spawn time
+Also build onlt one lether worker, per 500 people
 
 == Session c757f579 (2026-11-30) ==
 now tell me the purpose of the henhouse, what does it do does it fill more purpose than just produce food?
@@ -4592,6 +4619,36 @@ change cannon towers explostion down with to 10px and 18px for explosion and fir
 continue and merge phase 2 when done
 is the 50+ min run working?
 ok continue
+
+== Session 11d27aed (2026-11-30) ==
+now give forester 2 modes "cut & plant" this is default and second is "clear cut" where they will just chop down trees. also check how save files handles paths and cut down trees, that it survies over saves
+  In CLEAR CUT mode, when should the foresters fell? -> As today, no planting (Recommended)
+  Spots felled during CLEAR CUT: when the player switches the hut back to CUT & PLANT, what happens to them? -> Plant the last 40 (Recommended)
+  Where does the player set the mode? -> Per hut, on its card (Recommended)
+Make sure auto placment of clay pit is in leagal areas, go a simulation with it on main land, also make a similar overlay like farm where i can see where it is leagal to place but make it fill the entire screen, maybe a little bit more sparse with the dots.
+  What counts as a LEGAL place for a clay pit? -> By water again
+  Which simulation do you mean by 'main land'? -> sorry, meant it was build mid land in the farm areas
+  The clay pit placement overlay: what should each dot mean? -> Ground is buildable
+  Where the clay pit can NOT go, should the overlay show anything? -> Faint red on land only (Recommended)
+  How close to water must a clay pit stand? -> Within 40 px
+  A town with no water within 1,280 px of its hall: what do the villagers do for clay? -> Search the whole map (Recommended)
+  Villagers only build inside a town planner's build area. For the clay pit's shore search, which wins? -> Stay inside build areas (Recommended)
+
+== Session 27eb941c (2026-11-30) ==
+the food hover in menu in the top. remove all the text "click where it is made" can be kept but the other text can go. at the bottom of the list have no icon and text "total"  then sumarice each column, for a fast overlook. remove the text from the other top menu items and just kee pthe "click where it is made" text
+  Which hover tables should get the TOTAL row? -> Food only (Recommended)
+  Removing all the text removes the spoiled meat and fish warning too. Remove it as well? -> Remove it too
+What is the brown box behind "town houses"
+Okay lets do something else. I have a auto plannner it placed buildings on a stupid location that made the npc walk around the entire world like a U, spending an entire day to reach those places. make sure the path to auto place buildings are not more than 75% of the diameter of the town planer range. measure from the town planner, this will make it so it still can reach around some water bends but the npc will not cross the world for something stupid
+  How should the walk from the town planner to a site be measured? -> Route NPCs walk (Recommended)
+  The goods-hover change is uncommitted. What should happen to it first? -> Commit + PR it first
+Haulers prioritizes upgrades above anything that is not marked for priority
+  Upgrade materials are currently the LAST thing haulers carry. Where should they rank? -> After starred + military (Recommended)
+  Should only the carrying of upgrade materials move up, or also the upgrade work? -> Carrying only (Recommended)
+FOr the "cannon maker" if they are not working on building a gun make them collect the resources untill they have built enough cannons in storage
+they will fill there own building i mean, but they will get carts if poossibl first
+  When should the cannon maker's founders go out collecting (filling to its 2-cannon stock)? -> Only between casts (Recommended)
+  'Carts if possible first': which do you mean? -> Use its cart when there (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -5227,3 +5284,17 @@ ok continue
 2026-11-30 13:43 UTC  PR #91: Version 0.3.0 - tagged v0.3.0 at once; its release notes written as a game update notice (Ashenfort 0.3.0 - Black Powder and the Siege), on ashenfort.com since about 13:50
 2026-11-30 13:52 UTC  ashenfort-site PR #21: The play page says the browser keeps one save (SAVE only, no autosave) - "Nothing is saved" before, untrue since 0.3.0
 2026-11-30 14:39 UTC  PR #94: Valley gorges, phases 2 and 3 - a gorge comes after the mouth, so a wave under 200 comes by the mouth alone, and takes a fifth of a wave at the most; the raid trials measure breadth body by body; measured: nobody stuck in a gorge, but with the town at the start the mouth already strikes two sectors and the capped gorges mostly feed them (the open choices in valley-ways-plan.md)
+2026-11-30 15:16 UTC  PR #95: Forester modes - CUT & PLANT (every hut's at first) or CLEAR CUT (fells as wood is wanted, never plants; its last 40 felled spots still noted, planted if set back), two buttons on the pinned card, saved per hut; saves checked: felled trees, trunks, saplings, worn and paved ground, ruts and walking paths all come back as they were
+2026-11-30 15:50 UTC  PR #98: Goods hover - the top bar's goods tables show only the table and CLICK: WHERE IT IS MADE (the food's outlook lines, the spoiled warning and where each good is gone); the food's ends in a TOTAL row, no icon, each column summed
+2026-11-30 15:58 UTC  PR #96: The weaver weaves coats first (2 yarn, 1 leather) and clothes, both to one aim; the leatherworker makes armour only - no clothes while there are coats enough (before, coats and clothes had an aim each and both were made to it); the spinner spins all the wool; a card's recipe band as tall as the workshop's largest batch, so nothing shifts when it switches
+2026-11-30 16:05 UTC  PR #101: Auto-build: a town planner's villagers mark out nothing where the walk from the planner, the way they go, is longer than 1.5 of its build area's radius (75% of the area across; PLAN_WALK) - round a bend of water still, round a lake's far end not
+2026-11-30 16:52 UTC  PR #99: The food's, arms' and other goods' tables and lists start with how full their stores are - the store's picture and BARNS 67% FULL - 739 OF 1100 (the barns for food, a barrel's room counted; the armories for arms, the yards while none stands; the yards for the other goods), amber from nine tenths; the arms' and goods' lists no longer say WHERE THE FOOD IS MADE
+2026-11-30 16:19 UTC  PR #103: Costs - a forester 25 wood, a stone quarry 40 wood, a coal mine 40 stone and an iron mine 10 bricks besides their wood (the owner's figures, no COST_RAISE; all 26 wood before)
+2026-11-30 17:01 UTC  PR #105: Clay pit by water again - river, lake or sea water within 40 px, for the player and the villagers; the villagers look at the shore inside the build areas only, none by the town; their search had set the square pit's dug end over the water (24 px inland, the pit reaches 27), so pits had mostly gone among the farms - now 30 or 36 px (9 of 10 test games a pit at the shore by day 3-7, the tenth no water in its area); placing one dots the whole screen, green by the water, faint red on other land; a market's site takes urgent wood loads (one waited two days by the hall)
+2026-11-30 18:05 UTC  PR #106: The sulphur mine is a sulphur quarry - the pit its middle (the hole, terraced walls, the yellow crust, a timber hoist over the front lip), the yard, hut and tool shed on one side, the gin and pen on the other; in hand it goes onto a sulphur pit within 48 px, its middle on the hole's, and turns only round it
+2026-11-30 17:14 UTC  PR #108: Haulers carry an ordered upgrade's materials before any other load but a starred site's and the soldiers' (they went last of all); the upgrade's building work keeps its place
+2026-11-30 17:27 UTC  PR #110: Ctrl+click on a site's star stars every site of its kind still going up (Command::StarKind); all starred, their stars taken away; the star's tip says so
+2026-11-30 18:40 UTC  PR #112: A stone paves 13 px of stone road, not 10 (30% more)
+2026-11-30 17:48 UTC  PR #114: The wave timer and the war panel count down to the dead's rising at dawn (RAID_RISES, 06:00), not the raid day's midnight; the villagers found one leatherworker per 500 people (150 before)
+2026-11-30 18:09 UTC  PR #116: Cannon maker - between casts its founders fill it with all it keeps (iron, wood and coal for 2 cannons) before they begin the next, with its hand cart (the others wait for it while it is out); nothing fetched with cannons enough
+2026-11-30 19:40 UTC  PR #118: Tools at ten workshops - the black powder maker's, cannon maker's, bomb forge, carpenter's, fletcher's, weaponsmith's, woodwright's, smelter, brick kiln and potter's work 15% faster with a tool a place, kept and worn out as at a mine; the smithy, weaver's, spinner's, leatherworker's, tannery and food trades none; farms, foresters and mines 50% as before

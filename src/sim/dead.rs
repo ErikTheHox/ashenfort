@@ -1173,7 +1173,7 @@ impl Game {
         // (By several ways at once: the war map marks each.)
         let side = if bodies.len() > 1 { "SEVERAL SIDES" } else { ["THE EAST", "THE SOUTH-EAST", "THE SOUTH", "THE SOUTH-WEST", "THE WEST", "THE NORTH-WEST", "THE NORTH", "THE NORTH-EAST"][k] };
         // (No sooner than the next dawn: one behind its day comes then.)
-        let dawn = self.clock.day() + (self.clock.day_frac() > 0.25) as u32;
+        let dawn = self.clock.day() + (self.clock.day_frac() > RAID_RISES) as u32;
         Some((self.raid_day(self.raids_sent).max(dawn), side))
     }
 

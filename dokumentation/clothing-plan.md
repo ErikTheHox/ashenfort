@@ -10,7 +10,9 @@ wool spun in winter when there is no hemp. Phase 3 (leather coats) built 2026-11
 then coats while people go without; a coat taken before clothes, three years, a cold off each
 cold night; villagers found a leatherworker for coats too (wool, hides or leather, people going
 without). Phase 4 (art) done 2026-11-19: the wool, clothes and coats icons and the weaver's and
-sheep farm's menu pictures generated with PixelLab, replacing the stand-ins.
+sheep farm's menu pictures generated with PixelLab, replacing the stand-ins. Changed 2026-11-30
+(the owner's): coats are the weaver's - 2 yarn and a unit of leather, coats first, coats and
+clothes to one aim - and the leatherworker makes armour only (`gameplay.md`).
 
 ## The owner's ask (2026-11-19)
 

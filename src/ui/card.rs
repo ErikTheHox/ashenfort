@@ -36,10 +36,12 @@ pub(super) struct Stock {
 /// What a block's ring stands for, for its words.
 pub(super) enum Work {
     /// A batch of `secs`; `town_full`: the town's stores are full of what
-    /// it makes, so it waits.
-    Batch { secs: u32, town_full: bool },
-    /// Tools wearing out, and how much faster its people work for them (%).
-    Wear { pace: u32 },
+    /// it makes, so it waits; `most_ins`: the most goods any batch of the
+    /// workshop's takes, the band's height.
+    Batch { secs: u32, town_full: bool, most_ins: usize },
+    /// Tools wearing out, how much faster its people work for them, and
+    /// how much a tool for every place makes it (%).
+    Wear { pace: u32, most: u32 },
     /// A mine's horses at its gin: how much faster it digs for them (%),
     /// how many there are, and whether they graze today (no hay eaten).
     Horses { pace: u32, horses: u8, grazing: bool },
@@ -110,6 +112,9 @@ pub(super) enum Row {
     /// panel's, then the card's; the card's pressed in (the owner,
     /// 2026-11-30: one window to a building, its parts as tabs).
     Tabs([&'static str; 2]),
+    /// Two choices side by side, the one in force pressed in (`choice_at`):
+    /// a forester's CUT & PLANT or CLEAR CUT (the owner, 2026-11-30).
+    Choice([&'static str; 2], usize),
 }
 
 /// A small mark drawn in code before a figure (`Row::Marks`).
@@ -297,10 +302,19 @@ impl Row {
     fn height(&self) -> i32 {
         match self {
             Row::Rule => 5,
-            Row::Recipe { from, .. } => RECIPE_H.max(from.len() as i32 * STOCK_H + 6),
+            // (Room for the most a batch of its takes, whichever it is on:
+            // a weaver's coat and its clothes one height - the owner,
+            // 2026-11-29: nothing on a card shifts.)
+            Row::Recipe { from, work, .. } => {
+                let ins = match work {
+                    Work::Batch { most_ins, .. } => from.len().max(*most_ins),
+                    _ => from.len(),
+                };
+                RECIPE_H.max(ins as i32 * STOCK_H + 6)
+            }
             Row::Bar(..) | Row::Workers { .. } => LINE + 3,
             Row::Button(..) => BUTTON_H + 2,
-            Row::Tabs(_) => TAB_H + 4,
+            Row::Tabs(_) | Row::Choice(..) => TAB_H + 4,
             Row::Order { .. } | Row::Cap { .. } => ORDER_H,
             Row::Signs(_) => SIGN_W + 3,
             Row::Days { .. } => DAYS_H,
@@ -331,7 +345,7 @@ impl Row {
             Row::Bar(l, ..) => text_width(l) + 14 * CHAR_W,
             Row::Workers { most, .. } => pips_w(*most).max(text_width("WORKERS")) + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
             Row::Button(t, _) => text_width(t) + 4 * CHAR_W + UP_ICON[0].len() as i32 + 4,
-            Row::Tabs(names) => names.iter().map(|n| tab_w(n)).sum::<i32>() + 2,
+            Row::Tabs(names) | Row::Choice(names, _) => names.iter().map(|n| tab_w(n)).sum::<i32>() + 2,
             Row::Signs(v) => v.len() as i32 * (SIGN_W + SIGN_GAP),
             Row::Days { year, .. } => art::ICON + 4 + 7 * DAY_W + 2 * CHAR_W + text_width(&year.to_string()),
             Row::Marks(v) => marks_w(v),
@@ -384,7 +398,7 @@ fn stock_w(s: &Stock) -> i32 {
 /// A tools block's figure in place of a product: how much faster.
 fn wear_figure(work: &Work) -> String {
     match work {
-        Work::Wear { pace } | Work::Horses { pace, .. } => format!("+{pace}%"),
+        Work::Wear { pace, .. } | Work::Horses { pace, .. } => format!("+{pace}%"),
         Work::Herd { figure, .. } => figure.clone(),
         Work::Batch { .. } => String::new(),
     }
@@ -560,10 +574,21 @@ impl Card {
     /// The tab at (mx, my), for a card drawn at (x, y): 0 the panel's, 1 the card's.
     pub fn tab_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<usize> {
         let (ry, Row::Tabs(names)) = self.row_top(y, |r| matches!(r, Row::Tabs(_)))? else { return None };
+        Self::pair_at(ry, names, x + self.pad(), mx, my)
+    }
+
+    /// The choice at (mx, my), for a card drawn at (x, y): 0 the first, 1 the second.
+    pub fn choice_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<usize> {
+        let (ry, Row::Choice(names, _)) = self.row_top(y, |r| matches!(r, Row::Choice(..)))? else { return None };
+        Self::pair_at(ry, names, x + self.pad(), mx, my)
+    }
+
+    /// Which of two buttons side by side, the first's left edge at `left` and
+    /// their top at `ry`, is at (mx, my) (`Row::Tabs`, `Row::Choice`).
+    fn pair_at(ry: i32, names: &[&str; 2], left: i32, mx: i32, my: i32) -> Option<usize> {
         if !(ry..ry + TAB_H).contains(&my) {
             return None;
         }
-        let left = x + self.pad();
         let w0 = tab_w(names[0]);
         if (left..left + w0).contains(&mx) {
             Some(0)
@@ -1071,6 +1096,10 @@ impl Session {
                 rows.push(Row::Line("PRIORITY: FIRST, ALWAYS FULL".to_string(), GOLD));
             }
         }
+        // A forester's, pinned: cut and plant, or clear cut (`Command::ClearCut`).
+        if pinned && kind == Kind::Woodcutter && b.built {
+            rows.push(Row::Choice(["CUT & PLANT", "CLEAR CUT"], b.clear_cut as usize));
+        }
         // A mine, pinned: its upgrade - twice the miners.
         if pinned && kind.upgradable() && b.built {
             rows.extend(upgrade_rows(b, "MINERS"));
@@ -1130,13 +1159,15 @@ impl Session {
             let town_full = g.recipe_of(i).is_some() && g.count(to) >= g.capacity(to);
             shown.extend(ins.iter().map(|s| s.cargo).chain([to]));
             let secs = (ticks + crate::config::TICKS_PER_SEC / 2) / crate::config::TICKS_PER_SEC;
-            rows.push(Row::Recipe { from: ins, to: Some(stock(to, gives as u32, b.made() as u32, most)), work: Work::Batch { secs, town_full }, progress });
+            let most_ins = crate::sim::npc::recipes(kind).iter().map(|&(_, to, need, ..)| (need > 0) as usize + crate::sim::npc::extras(to).len() + barrel.is_some() as usize).max().unwrap_or(0);
+            rows.push(Row::Recipe { from: ins, to: Some(stock(to, gives as u32, b.made() as u32, most)), work: Work::Batch { secs, town_full, most_ins }, progress });
         }
         if kind.uses_tools() {
             let have = b.goods[Cargo::Tools as usize];
             let tools = Stock { cargo: Cargo::Tools, per: 1, have, most: crate::config::TOOLS_PER_JOB * b.jobs() as u32 };
             let pace = ((b.tool_pace() - 1.0) * 100.0).round() as u32;
-            rows.push(Row::Recipe { from: vec![tools], to: None, work: Work::Wear { pace }, progress: (have > 0).then(|| b.tool_worn()) });
+            let most = (kind.tool_boost().unwrap_or(0.0) * 100.0).round() as u32;
+            rows.push(Row::Recipe { from: vec![tools], to: None, work: Work::Wear { pace, most }, progress: (have > 0).then(|| b.tool_worn()) });
             shown.push(Cargo::Tools);
         }
         // An animal farm's work (the owner, 2026-11-29): the feed going in >
@@ -1482,6 +1513,21 @@ impl Session {
                     art::chosen_box(frame, px + w0 + 2, py, tab_w(names[1]), TAB_H);
                     text(frame, px + w0 + 2 + (tab_w(names[1]) - text_width(names[1])) / 2, py + (TAB_H - CHAR_H) / 2, names[1], art::pal::TRIM_LIGHT);
                 }
+                Row::Choice(names, on) => {
+                    let mut bx = px;
+                    for (k, name) in names.iter().enumerate() {
+                        let w = tab_w(name);
+                        let ink = if k == *on {
+                            art::chosen_box(frame, bx, py, w, TAB_H);
+                            art::pal::TRIM_LIGHT
+                        } else {
+                            art::button_box(frame, bx, py, w, TAB_H, art::Tone::Plain);
+                            INK
+                        };
+                        text(frame, bx + (w - text_width(name)) / 2, py + (TAB_H - CHAR_H) / 2, name, ink);
+                        bx += w + 2;
+                    }
+                }
                 Row::Button(label, on) => {
                     art::button_box(frame, px, py, inner, BUTTON_H, if *on { art::Tone::Lit } else { art::Tone::Disabled });
                     let (iw, ih) = (UP_ICON[0].len() as i32, UP_ICON.len() as i32);
@@ -1716,13 +1762,18 @@ impl Session {
         if card.star_at(x, y, mx, my) {
             let on = card.star == Some(true);
             let built = at.and_then(|p| self.game.buildings[p as usize].as_ref()).is_some_and(|b| b.built);
-            return Some(vec![match (built, on) {
+            let mut tip = vec![match (built, on) {
                 (true, true) => "PRIORITY: FIRST, ALWAYS FULL - CLICK TO TAKE IT OFF",
                 (true, false) => "PRIORITY OFF - CLICK: FIRST, ALWAYS FULL",
                 (false, true) => "BUILT FIRST - CLICK TO TAKE IT OFF",
                 (false, false) => "CLICK: BUILD IT BEFORE THE REST",
             }
-            .to_string()]);
+            .to_string()];
+            // (A site: ctrl+click stars every site of its kind, `Command::StarKind`.)
+            if let Some(kind) = at.and_then(|p| self.game.buildings[p as usize].as_ref()).filter(|b| !b.built).map(|b| b.kind()) {
+                tip.push(format!("CTRL+CLICK: EVERY {} SITE", kind.name()));
+            }
+            return Some(tip);
         }
         let inside = (x + card.pad()..x + card.size().0 - card.pad()).contains(&mx);
         let mut ry = y + card.pad() + LINE + 5;
@@ -1785,7 +1836,7 @@ impl Row {
                 let pct = progress.map(|p| (p * 100.0) as u32);
                 let mut lines = Vec::new();
                 match (to, work) {
-                    (Some(to), Work::Batch { secs, town_full }) => {
+                    (Some(to), Work::Batch { secs, town_full, .. }) => {
                         let input = from.iter().map(|s| format!("{} {}", s.per, s.cargo.name())).collect::<Vec<_>>().join(" + ");
                         let makes = format!("MAKES {} {} IN {}", to.per, to.cargo.name(), batch_time(*secs));
                         lines.push(if input.is_empty() { makes } else { format!("{input} - {makes}") });
@@ -1794,8 +1845,8 @@ impl Row {
                             lines.push(format!("WAITING: THE STORES ARE FULL OF {}", to.cargo.name()));
                         }
                     }
-                    (_, Work::Wear { pace }) => {
-                        lines.push(format!("TOOLS: ONE A WORKER MAKES THEM WORK {}% FASTER - THEY HAVE {pace}%", (crate::config::TOOL_BOOST * 100.0) as u32));
+                    (_, Work::Wear { pace, most }) => {
+                        lines.push(format!("TOOLS: ONE A WORKER MAKES THEM WORK {most}% FASTER - THEY HAVE {pace}%"));
                         lines.push(pct.map_or("NO TOOLS IN USE".to_string(), |p| format!("THE NEXT TOOL IS {p}% WORN OUT")));
                     }
                     (_, Work::Horses { pace, horses, grazing }) => {
