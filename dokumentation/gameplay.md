@@ -1179,7 +1179,7 @@ towers, ballistas, garrisons, camps) go before any civil load - in war, from a d
 starred site too. So do arms waiting at a weaponsmith or arrowsmith, fetched from the first one made and carried
 straight to a garrison that wants them, else to the nearest armory or arrow supply (since 2026-11-24, the owner's: they
 used to wait for five, after every building site, and went to the hall first). Otherwise, whoever has free hands
-takes the nearest urgent load into a workplace or a site that has run out before any building work; otherwise the nearest load, an urgent one counting as four times as near; at
+takes the nearest urgent load into a workplace or a site that has run out before any building work (a market's site too, since 2026-11-30: it was left out, and one waited two days by the hall); otherwise the nearest load, an urgent one counting as four times as near; at
 most four loads are set out at a time between two stores. Free hands are the villagers without a
 trade, the logistics center's haulers, and the crew of any workplace that has nothing to do - its production target met, its yard
 full, or nothing to work on - until the town plan lets them go. Such a crew carries out what its own workplace has made before it

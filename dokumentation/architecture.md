@@ -3269,7 +3269,10 @@ feed the stores hold most of, and a hauler's load of any of them is set down the
 
 (Found with the locks: in `claim_errand` an urgent load into a house's site now counts as urgent
 work like any other site's - before, homes were left out of it, and in the whole-town test a far
-house site waited a whole day for wood while nearer loads went first.)
+house site waited a whole day for wood while nearer loads went first.) So does a market's site
+(2026-11-30): only a built market was meant to be left out, its stalls filled their own way, but
+the site was too - in the whole-town test a market site by the hall waited from day 6 to day 8
+for wood with 300 in store, while the free hands felled trees.
 
 ## Why a villager does what they do (`sim/explain.rs`, 2026-11-20)
 
