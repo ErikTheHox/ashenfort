@@ -4495,6 +4495,10 @@ make tower bowmen shoot their first arrow immediately. if a tower is staffed, ma
   What gets trained when a tower is staffed? -> The tower itself
   Which time on the tower counts toward the year of training? -> Every tick up there (Recommended)
   Firing the first arrow immediately: how should the first shot work? -> Volley, then stream (Recommended)
+Test that hengouse / pigarams or any building with a pen actually stops farms to plant in those pen areas. also run simulations to see if the farmers get stuck on buildings when plowing/planting the fields
+what is happening in this shell?
+continue with confirmation
+  How should a blocked farmer behave? -> Walk round it
 
 == Session c757f579 (2026-11-30) ==
 now tell me the purpose of the henhouse, what does it do does it fill more purpose than just produce food?

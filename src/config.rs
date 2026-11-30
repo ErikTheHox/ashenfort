@@ -2111,6 +2111,10 @@ pub const FARM_FELL_REACH: f32 = 400.0;
 /// A farm hand this near the barn's door goes to a tree by a planned way,
 /// round the barn, not straight at it (`Game::work`).
 pub const BARN_DOOR_NEAR: f32 = 24.0;
+/// The most cells a farmer's search for a way round a building in the way
+/// out in the field looks at (`Game::way_round`): a way round anything
+/// near, not across the town.
+pub const FARM_ROUND_CELLS: usize = 2_000;
 /// Villagers founding a farm take open land first (the owner, 2026-11-28):
 /// of the places they look at, a field's soil under trees counts for only
 /// 1 - FARM_FOREST_SHY of what it is worth. (By soil alone before: most
