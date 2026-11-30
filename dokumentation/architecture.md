@@ -2717,7 +2717,9 @@ short of `hire_size`, `> NAME`, and `ArmyAct::Hire(g, arm)` at the row's end. A 
 `art::EYE`): `ArmyAct::Show` picks the company out and `show_company` takes the camera to it at
 the ladder's first step (`view_ladder`) - over its `anchor` when it is formed up, else over its
 garrison. `Session::company_at` finds the company under a click by its
-soldiers or its flag; `Tool::Move` and `Tool::Join` take the next click on the map.
+soldiers or its flag - but a plain click where `Session::tower_at` finds a tower or ballista
+goes to the building, never to a company or villager on it (2026-11-30); `Tool::Move` and
+`Tool::Join` take the next click on the map.
 `Session::army_button` finds a button by its label, for tests that drive the panels.
 
 ## Renderer

@@ -4456,6 +4456,11 @@ when i click the garrison building, i want only one modal to open up. the wareho
   Six buildings open two windows today (a card plus its own panel): garrison, militia hall, tower, ballista, town planner, paving yard. Should all six become one window with tabs? -> All six (Recommended)
   When the garrison window opens, which tab shows first? -> The panel's tab (Recommended)
 
+== Session a4b5b5cb (2026-11-30) ==
+When i click on towers i neer want to click on the npcs in that tower.
+  A ballista uses the same platform as a tower, and its two-man crew stands on it, so it has the same problem. Should a click on a ballista also always pick the ballista? -> Yes, ballistas too (Recommended)
+  With no crew of its own, a tower is manned by the bowmen of a company posted nearby. Should clicking those bowmen while they stand on the tower also give the tower, not their company? -> Yes, the tower wins (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

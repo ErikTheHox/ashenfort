@@ -2105,7 +2105,9 @@ the mouse is on, a hammer: the ring shows how far it is built.
 **Who lives and works where** (2026-11-19): clicking a house or a workplace draws a white line,
 one screen pixel thin, from its door to each grown-up who lives or works there, wherever they are.
 Clicking any villager in sight draws the same lines from them to their home's door and their
-workplace's door (none for what they lack). The lines follow the people as they move; a second
+workplace's door (none for what they lack). A click on a tower or a ballista is the building's - its card and
+panel - never a villager's or a soldier's up on it (since 2026-11-30, the owner's: "When i click on towers i
+neer want to click on the npcs in that tower"), as one on the town hall is never a settler's. The lines follow the people as they move; a second
 click on the same building, a click on open ground, or `Esc` clears them. (They replace the
 green house-to-work lines of 2026-11-18.)
 
