@@ -40,10 +40,8 @@ fn file_of(noise: Noise) -> &'static str {
         Noise::ArrowHit => "arrow_hit",
         Noise::Ballista => "ballista",
         Noise::BoltHit => "bolt_hit",
-        // (Stand-ins till `cannon` and `blast` of `tools/sounds.txt` are made:
-        // `dokumentation/art-todo.md`. A wall coming down; a fire catching.)
-        Noise::Cannon => "wall_falls",
-        Noise::Blast => "alight",
+        Noise::Cannon => "cannon",
+        Noise::Blast => "blast",
         Noise::Sword => "sword",
         Noise::Bones => "bones",
         Noise::GiantFalls => "giant_falls",
