@@ -39,6 +39,7 @@ trading_post|small wooden trading post shed with a striped red and white awning 
 yard|fenced storage yard of trodden earth full of stacked wooden crates inside a low rail
 armory|thick-walled stone armory with a tiled roof, shields and swords on a rack by its iron-bound door
 arrow_supply|large wooden box full of arrows under a small plank roof on posts
+explosive_storage|low stone shed with a red tiled roof and a heavy door, and beside it a small fenced yard with stacked dark powder barrels and a pile of round black iron bombs
 bridge|short wooden plank bridge with railings over a little stream
 graveyard|small graveyard with wooden grave markers inside a low stone wall, a bare dead tree
 fire_brigade|small medieval fire station: a stone cart house with a red tiled roof and wide open doors, a brass bell on a post, and a wooden hand cart carrying a large water barrel with buckets before it
@@ -49,6 +50,9 @@ woodwright|a woodwright's workshop under planks with a lean-to, a rack of wooden
 weaponsmith|shingled weaponsmith's workshop with a stone forge at its side, a grindstone and a rack of swords and shields
 arrowsmith|thatched workshop with a lean-to of drying racks hung with arrow shafts
 leatherworker|shingled workshop with a rack of hanging cut leather and a cutting table before it
+powder_maker|small stone mill house with a red tiled roof and beside it a round stone trough with a big upright millstone grinding black powder, a barrel by the door
+cannon_maker|big black iron cannon on a wooden carriage standing in front of a small stone foundry with a red tiled roof and a glowing furnace
+bomb_forge|small forge with a shingled roof and an open stone hearth glowing orange, a neat pile of round black iron bombs with short fuses by the door
 garrison|wooden training dummy holding a sword and a round shield in front of a small stone barracks
 militia_hall|simple wooden militia hall of logs under a thatched roof, wooden spears leaning by the door
 stone_wall|section of a grey stone castle wall with battlements

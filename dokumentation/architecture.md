@@ -2827,6 +2827,18 @@ Per frame:
    rise from those in view. `Kind::SulphurMine` is a mine by `Kind::quarries`, so all that is
    written for mines holds for it; it works by a stock of its own (`SULPHUR_KEEP`,
    `Game::work_wanted`), not by an aim of the plan's, so the villagers never found one.
+   **The black powder workshops** are plain workshops: `npc::recipe` has what is carried to
+   each (sulphur; iron ingots), `npc::extras` the rest of each batch (coal and the barrel; a
+   barrel of powder; a cannon's wood and coal - taken together when the batch is done, so
+   nothing is used up while one is missing), `haul::supplies` what each keeps of those, and
+   `Game::stocked_up` when each stops (`POWDER_KEEP`, `SHELL_KEEP`, `CANNON_KEEP`). They are
+   `building::FETCHERS`. A cannon maker's iron is kept for `CANNON_HELD` cannons
+   (`Game::input_target`), not for a day's work. Their costs are `Kind::powder_cost`, taken as
+   they are (`raised` passes `Kind::black_powder` over). The explosive storage is a military
+   store as the arrow supply is (`store_room_plain`, its policy Pull for shells and powder);
+   what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as
+   `CANNON_PILES` in the cannon maker's. A yard that is the last part of either is railed, not
+   walled (the outline in `Pose::material`).
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned

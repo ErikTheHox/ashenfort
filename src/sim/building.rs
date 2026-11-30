@@ -152,6 +152,19 @@ pub enum Kind {
     /// (`world::ORE_SULPHUR`), dear to build - bricks and iron ingots besides
     /// wood and stone - and only once a brick kiln and a smelter stand.
     SulphurMine,
+    /// The black powder maker: sulphur, coal and a barrel into a barrel of
+    /// black powder, in a stone house with a round edge-runner mill.
+    PowderMaker,
+    /// The cannon maker: a foundry with its furnace and a small yard, where
+    /// a cannon is cast of iron ingots, wood and coal in CANNON_DAYS.
+    CannonMaker,
+    /// The bomb forge: iron ingots and a barrel of black powder into fire
+    /// shells, what a cannon tower shoots.
+    BombForge,
+    /// The explosive storage: a stone shed and a railed yard, twice an
+    /// arrow supply's size, that gathers and keeps fire shells and black
+    /// powder.
+    ExplosiveStorage,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -181,7 +194,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 65;
+pub const KINDS: usize = 69;
 /// The goods a building may be built of (`Kind::build_costs`).
 pub const BUILD_GOODS: usize = 4;
 
@@ -666,10 +679,25 @@ pub const RAIL_OUT: f32 = 9.0;
 // Before the lean-to, the work floor: the sawhorse, a bench, the cart being built.
 const CARPENTER: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5), rect(-18.0, 12.0, 6.5, 5.5)];
 /// The workshops that fetch their own (`Kind::fetches`).
-pub const FETCHERS: [Kind; 15] = [
-    Kind::Mill, Kind::Bakery, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright,
+pub const FETCHERS: [Kind; 18] = [
+    Kind::Mill, Kind::Bakery, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge,
 ];
 
+// The black powder buildings (`config::BLACK_POWDER`). A powder maker's: a
+// stone house, and at its side the round trough of its edge-runner mill.
+const POWDER_MAKER: [Part; 2] = [rect(0.0, 0.0, 9.5, 7.5), disc(14.5, 0.0, 5.0)];
+// A cannon maker's: the foundry, its round furnace at one side, and at the
+// other a small railed yard where the cast cannons wait.
+const CANNON_MAKER: [Part; 3] = [rect(0.0, 0.0, 12.5, 8.5), disc(-18.0, 0.0, 5.5), rect(18.5, 0.0, 6.0, 8.5)];
+// A bomb forge: a forge under shingles, its hearth at the side.
+const BOMB_FORGE: [Part; 2] = [rect(0.0, 0.0, 10.5, 7.5), rect(15.5, 0.0, 5.0, 5.0)];
+// An explosive storage: a stone shed and a railed yard beside it, 24 x 18
+// px together - twice an arrow supply each way.
+const EXPLOSIVE_STORAGE: [Part; 2] = [rect(0.0, 0.0, 6.0, 9.0), rect(12.0, 0.0, 6.0, 9.0)];
+/// The cannons cast, waiting in the cannon maker's yard; the barrels of
+/// powder and the fire shells an explosive storage holds, in its yard.
+const CANNON_PILES: [Pile; 1] = [pile((16.0, 3.0), 3, 2, Count::Stored, 1, Cargo::Cannons)];
+const EXPLOSIVE_PILES: [Pile; 2] = [pile((8.0, -7.0), 5, 2, Count::Goods(Cargo::Powder), 2, Cargo::Powder), pile((8.0, 1.0), 5, 4, Count::Goods(Cargo::FireShells), 5, Cargo::FireShells)];
 // A weaponsmith's: a forge-workshop with its hearth at the side.
 const WEAPONSMITH: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(18.0, 0.0, 6.0, 6.0), rect(18.0, 12.0, 6.5, 6.0)];
 // An arrowsmith's: a thatched workshop, and a lean-to where the shafts dry.
@@ -885,6 +913,10 @@ impl Kind {
             Kind::CoalMine => "COAL MINE",
             Kind::IronMine => "IRON MINE",
             Kind::SulphurMine => "SULPHUR MINE",
+            Kind::PowderMaker => "BLACK POWDER MAKER",
+            Kind::CannonMaker => "CANNON MAKER",
+            Kind::BombForge => "BOMB FORGE",
+            Kind::ExplosiveStorage => "EXPLOSIVE STORAGE",
             Kind::Warehouse => "BARN",
             Kind::Tavern => "TAVERN",
             Kind::Alehouse => "ALEHOUSE",
@@ -956,6 +988,10 @@ impl Kind {
             // (A ballista stands on a tower's structure: the owner, 2026-11-22.)
             Kind::Ballista => &TOWER,
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => &MINE,
+            Kind::PowderMaker => &POWDER_MAKER,
+            Kind::CannonMaker => &CANNON_MAKER,
+            Kind::BombForge => &BOMB_FORGE,
+            Kind::ExplosiveStorage => &EXPLOSIVE_STORAGE,
             Kind::Warehouse => &WAREHOUSE,
             Kind::Tavern => &TAVERN,
             Kind::Alehouse => &ALEHOUSE_TOWER,
@@ -1025,8 +1061,8 @@ impl Kind {
             k if k.is_home() => Some(Zone::Homes),
             Kind::FirePit | Kind::Well | Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::FireBrigade | Kind::Henhouse => Some(Zone::Homes),
             Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery => Some(Zone::Farmland),
-            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics => Some(Zone::Workshops),
-            Kind::Warehouse | Kind::StorageYard | Kind::Armory => Some(Zone::Stores),
+            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge => Some(Zone::Workshops),
+            Kind::Warehouse | Kind::StorageYard | Kind::Armory | Kind::ExplosiveStorage => Some(Zone::Stores),
             _ => None,
         }
     }
@@ -1100,6 +1136,8 @@ impl Kind {
             Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::MilitiaHall | Kind::TrainingGround | Kind::PavingYard => 6400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::SheepFarm => 11200,
+            Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge => 9600,
+            Kind::ExplosiveStorage => 2560,
             Kind::PigFarm => 9600,
             Kind::Henhouse => 2400,
             Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Potter => 9600,
@@ -1146,7 +1184,7 @@ impl Kind {
             Kind::Ballista => 30,
             Kind::TrainingGround => TRAIN_WOOD,
             Kind::PavingYard => 20,
-            Kind::SulphurMine => SULPHUR_MINE_COST[0],
+            Kind::SulphurMine | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::ExplosiveStorage => self.powder_cost()[0],
             // (Planks and stringers, as a wall's own stairs are.)
             Kind::Rampart => RAMPART_WOOD,
         }
@@ -1166,7 +1204,7 @@ impl Kind {
             Kind::TrainingGround => TRAIN_STONE,
             Kind::Smelter | Kind::TileKiln => 15,
             Kind::PavingYard => 10,
-            Kind::SulphurMine => SULPHUR_MINE_COST[1],
+            k if k.black_powder() => k.powder_cost()[1],
             _ => 0,
         })
     }
@@ -1180,7 +1218,7 @@ impl Kind {
             Kind::Smithy => SMITH_BRICKS,
             // (Twice the smithy's: the owner, 2026-11-26.)
             Kind::Smelter | Kind::Weaponsmith => ARMS_BRICKS,
-            Kind::SulphurMine => SULPHUR_MINE_COST[2],
+            k if k.black_powder() => k.powder_cost()[2],
             _ => 0,
         })
     }
@@ -1188,9 +1226,19 @@ impl Kind {
     /// Iron ingots it takes to build one, besides the rest (the owner,
     /// 2026-11-30: the sulphur mine and the cannon tower), as they are.
     pub fn iron_cost(self) -> u32 {
+        self.powder_cost()[3]
+    }
+
+    /// What a black powder building is built of - wood, stone, bricks, iron
+    /// ingots - as it is (`config`); nothing for any other kind.
+    fn powder_cost(self) -> [u32; BUILD_GOODS] {
         match self {
-            Kind::SulphurMine => SULPHUR_MINE_COST[3],
-            _ => 0,
+            Kind::SulphurMine => SULPHUR_MINE_COST,
+            Kind::PowderMaker => POWDER_MAKER_COST,
+            Kind::CannonMaker => CANNON_MAKER_COST,
+            Kind::BombForge => BOMB_FORGE_COST,
+            Kind::ExplosiveStorage => EXPLOSIVE_STORAGE_COST,
+            _ => [0; BUILD_GOODS],
         }
     }
 
@@ -1198,7 +1246,7 @@ impl Kind {
     /// the owner, 2026-11-30): only the player places them, and only while
     /// it is on (`Game::locked`).
     pub fn black_powder(self) -> bool {
-        matches!(self, Kind::SulphurMine)
+        matches!(self, Kind::SulphurMine | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::ExplosiveStorage)
     }
 
     /// What it takes to build one, good by good: wood, stone, bricks, iron
@@ -1266,7 +1314,8 @@ impl Kind {
             Kind::Woodcutter => 4,
             // (4 since 2026-11-24, the owner's; 3 before.)
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => 4,
-            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter => 2,
+            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge => 2,
+            Kind::CannonMaker => 3,
             // (Nobody keeps a well since 2026-11-20: water is not needed.)
             Kind::Graveyard | Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner | Kind::Henhouse => 1,
             _ => 0,
@@ -1287,6 +1336,9 @@ impl Kind {
             Kind::CoalMine => "COAL MINER",
             Kind::IronMine => "IRON MINER",
             Kind::SulphurMine => "SULPHUR MINER",
+            Kind::PowderMaker => "POWDER MAKER",
+            Kind::CannonMaker => "CANNON FOUNDER",
+            Kind::BombForge => "BOMB MAKER",
             Kind::Mill => "MILLER",
             Kind::Bakery => "BAKER",
             Kind::Market => "STALLHOLDER",
@@ -1435,13 +1487,13 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)
     }
 
     /// The soldiers' buildings and their stores: loads into them go before
     /// any civil load (`Game::claim_errand`).
     pub fn is_military(self) -> bool {
-        matches!(self, Kind::Armory | Kind::ArrowSupply | Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)
+        matches!(self, Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)
     }
 
 
@@ -1476,6 +1528,8 @@ impl Kind {
             },
             Kind::Armory => super::npc::Cargo::ARMS.iter().position(|&a| a as usize == cargo).map_or(0, |k| ARMORY_STORE[k]),
             Kind::ArrowSupply if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => ARROW_SUPPLY_STORE,
+            Kind::ExplosiveStorage if cargo == super::npc::Cargo::FireShells as usize => EXPLOSIVE_SHELLS,
+            Kind::ExplosiveStorage if cargo == super::npc::Cargo::Powder as usize => EXPLOSIVE_POWDER,
             Kind::Tower if super::npc::Cargo::QUIVER.iter().any(|&c| c as usize == cargo) => TOWER_ARROWS,
             // (And bows for a crew of its own.)
             Kind::Tower if cargo == super::npc::Cargo::Bows as usize => TOWER_ARCHERS as u32,
@@ -1706,6 +1760,8 @@ impl Pose {
     pub fn piles(&self) -> &'static [Pile] {
         match (self.kind, self.layout()) {
             (Kind::Mill, _) => &MILL_PILES,
+            (Kind::CannonMaker, _) => &CANNON_PILES,
+            (Kind::ExplosiveStorage, _) => &EXPLOSIVE_PILES,
             (Kind::Bakery, _) => &BAKERY_PILES,
             (Kind::Brewery, 1) => &BREWERY3_PILES,
             (Kind::Brewery, _) => &BREWERY_PILES,
@@ -1960,6 +2016,16 @@ impl Pose {
                     M_LOGS
                 } else {
                     M_FRAME
+                }
+            } else if let Some(yard) = parts.last().filter(|y| matches!(self.kind, Kind::CannonMaker | Kind::ExplosiveStorage) && y.holds(u, v, 0.0) && !parts[..parts.len() - 1].iter().any(|p| p.holds(u, v, 0.0))) {
+                // A cannon maker's and an explosive storage's yard: a low
+                // rail on posts, open at the front.
+                if v > 0.0 && (u - yard.u).abs() < 2.5 {
+                    M_YARD
+                } else if ((u - yard.u).round() as i32).rem_euclid(6) == 0 && ((v - yard.v).round() as i32).rem_euclid(6) == 0 {
+                    M_FRAME
+                } else {
+                    M_RAIL
                 }
             } else if self.kind == Kind::PavingYard && !in_body {
                 // The setts' yard: a low rail on posts, open toward the shed.
@@ -2561,6 +2627,59 @@ impl Pose {
             (Kind::WoodPile, _) => {
                 if (pv.round() as i32).rem_euclid(3) == 0 { M_BARREL + 1 } else { M_LOGS }
             }
+            // A black powder maker's: tiles within walls of coursed stone;
+            // at its side the mill's round trough, black with powder, the
+            // runner's beam across it.
+            (Kind::PowderMaker, 0) => {
+                if pu.abs() > 7.5 || pv.abs() > 5.5 { masonry } else { gable_u(2) }
+            }
+            (Kind::PowderMaker, _) => {
+                let r2 = pu * pu + pv * pv;
+                if r2 > 13.0 {
+                    masonry
+                } else if r2 < 1.5 || pu.abs() < 0.6 {
+                    M_FRAME
+                } else {
+                    M_ORE
+                }
+            }
+            // A cannon maker's: the foundry under tiles within stone walls;
+            // its furnace, embers in ash in a ring of stone; and the yard, a
+            // cannon on its trestles at the back.
+            (Kind::CannonMaker, 0) => {
+                if pu.abs() > 10.5 || pv.abs() > 6.5 { masonry } else { gable_u(2) }
+            }
+            (Kind::CannonMaker, 1) => {
+                let r2 = pu * pu + pv * pv;
+                if r2 < 4.0 {
+                    M_EMBER
+                } else if r2 < 11.0 {
+                    M_ASH
+                } else {
+                    masonry
+                }
+            }
+            (Kind::CannonMaker, _) => {
+                if (pv + 4.5).abs() < 2.0 && (pu.abs() - 2.5).abs() < 0.6 {
+                    M_FRAME
+                } else if (pv + 4.5).abs() < 1.0 && pu.abs() < 4.0 {
+                    M_ORE
+                } else {
+                    M_YARD
+                }
+            }
+            // A bomb forge under shingles; its hearth at the side, embers
+            // in coursed stone.
+            (Kind::BombForge, 0) => gable_u(1),
+            (Kind::BombForge, _) => {
+                if pu.abs() < 1.5 && pv.abs() < 1.5 { M_EMBER } else { masonry }
+            }
+            // An explosive storage: a shed of stone under tiles, and its
+            // yard of trodden earth (the barrels and shells: `piles`).
+            (Kind::ExplosiveStorage, 0) => {
+                if pu.abs() > 4.0 || pv.abs() > 7.0 { masonry } else { gable_v(2) }
+            }
+            (Kind::ExplosiveStorage, _) => M_YARD,
             // An arrow supply: a box of planks, a lid of shingles.
             (Kind::ArrowSupply, _) => {
                 if pu.abs() > 4.5 || pv.abs() > 3.0 { M_FRAME } else { gable_u(1) }
@@ -4377,6 +4496,9 @@ impl Kind {
             // be marked at once till then.)
             Kind::Smelter => &[Kind::IronMine],
             Kind::SulphurMine => &[Kind::TileKiln, Kind::Smelter],
+            Kind::PowderMaker => &[Kind::SulphurMine],
+            Kind::CannonMaker => &[Kind::Smelter, Kind::PowderMaker],
+            Kind::BombForge => &[Kind::PowderMaker],
             Kind::Smithy => &[Kind::Smelter],
             _ => &[],
         }
@@ -4399,6 +4521,9 @@ impl Kind {
             // (Black powder: the owner, 2026-11-30 - a brick kiln and an iron
             // smelter built before a sulphur mine can be placed.)
             SulphurMine => &[&[TileKiln], &[Smelter]],
+            PowderMaker => &[&[SulphurMine]],
+            CannonMaker => &[&[Smelter], &[PowderMaker]],
+            BombForge | ExplosiveStorage => &[&[PowderMaker]],
             Stable => &[&[Woodcutter], &[HayCutter]],
             Mill => &[&[Farm]],
             Bakery => &[&[Mill]],

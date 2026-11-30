@@ -4275,6 +4275,48 @@ fn a_sulphur_mine_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
     assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20], "wood, stone, bricks, iron ingots");
 }
 
+/// Black powder, the chain (the owner, 2026-11-30): with sulphur, coal,
+/// barrels and iron in store, the powder maker fills barrels of black
+/// powder, the bomb forge makes fire shells of them and of iron, and the
+/// explosive storage gathers the shells. Each waits for the one before it,
+/// built: the powder maker for a sulphur mine, the bomb forge and the
+/// cannon maker for the powder maker.
+#[test]
+fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
+    if !BLACK_POWDER {
+        return;
+    }
+    let mut game = bare_game(62);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    assert_eq!(game.locked(Kind::PowderMaker), Some("BUILD A SULPHUR MINE BEFORE A BLACK POWDER MAKER"));
+    assert_eq!(game.locked(Kind::CannonMaker), Some("BUILD A SMELTER BEFORE A CANNON MAKER"));
+    assert_eq!(game.locked(Kind::BombForge), Some("BUILD A BLACK POWDER MAKER BEFORE A BOMB FORGE"));
+    assert_eq!(game.locked(Kind::ExplosiveStorage), Some("BUILD A BLACK POWDER MAKER BEFORE AN EXPLOSIVE STORAGE"));
+    game.world.nodes.push((90.0, 420.0, ashenfort::world::ORE_SULPHUR));
+    game.place_built(pose(Kind::SulphurMine, 90.0, 420.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::PowderMaker), None);
+    game.place_built(pose(Kind::PowderMaker, 180.0, 300.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::BombForge), None);
+    game.place_built(pose(Kind::BombForge, 260.0, 300.0, 0.0, -1.0)).unwrap();
+    let store = game.place_built(pose(Kind::ExplosiveStorage, 350.0, 300.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::StorageYard, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 0], "the owner's figures, as they are");
+    game.add_settlers(24);
+    game.set_stock(Cargo::Food, 1_000);
+    for (c, n) in [(Cargo::Sulphur, 60), (Cargo::Coal, 120), (Cargo::Barrels, 30), (Cargo::Iron, 120)] {
+        game.set_stock(c, n);
+    }
+    run(&mut game, 4 * DAY_TICKS);
+    let b = game.buildings[store as usize].as_ref().unwrap();
+    let (shells, powder) = (b.goods[Cargo::FireShells as usize], b.goods[Cargo::Powder as usize]);
+    assert!(shells > 0, "fire shells in the explosive storage: {shells} there, {} in the town, {} barrels of powder", game.count(Cargo::FireShells), game.count(Cargo::Powder));
+    assert!(shells <= EXPLOSIVE_SHELLS && powder <= EXPLOSIVE_POWDER, "no more than it keeps: {shells} shells, {powder} barrels");
+    assert!(game.count(Cargo::Sulphur) < 60 + 4 * 30 && game.count(Cargo::Barrels) < 30, "sulphur and barrels used");
+}
+
 /// The villagers' first tavern goes as near the hall as it fits: houses
 /// all round it 60-120 px out, it is still put inside them, not out past
 /// them (the owner, 2026-11-24).

@@ -284,6 +284,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Logistics),
             Tool::Build(Kind::Armory),
             Tool::Build(Kind::ArrowSupply),
+            Tool::Build(Kind::ExplosiveStorage),
         ],
     ),
     (
@@ -306,6 +307,10 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Weaponsmith),
             Tool::Build(Kind::Arrowsmith),
             Tool::Build(Kind::Leatherworker),
+            // (Black powder: `config::BLACK_POWDER`.)
+            Tool::Build(Kind::PowderMaker),
+            Tool::Build(Kind::CannonMaker),
+            Tool::Build(Kind::BombForge),
         ],
     ),
     (
@@ -650,6 +655,10 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::PowderMaker => &["MAKES BLACK POWDER BY THE BARREL, OF SULPHUR, COAL AND A BARREL - FOR THE BOMB FORGE"],
+        Kind::CannonMaker => &["CASTS A CANNON IN TWO DAYS - ONE TO A CANNON TOWER", "KEEPS IRON, WOOD AND COAL FOR TWO; THE CANNONS CAST WAIT IN ITS YARD"],
+        Kind::BombForge => &["MAKES FIRE SHELLS OF IRON INGOTS AND BLACK POWDER - WHAT A CANNON TOWER SHOOTS"],
+        Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS AND 20 BARRELS OF BLACK POWDER WHERE THE CANNON TOWERS WANT THEM", "GATHERS THEM FROM THE STORES"],
         Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "STANDS ON A SULPHUR PIT, OF WHICH THERE ARE FEW: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
@@ -794,6 +803,10 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Woodwright => "woodwright",
         Kind::Arrowsmith => "arrowsmith",
         Kind::Leatherworker => "leatherworker",
+        Kind::PowderMaker => "powder_maker",
+        Kind::CannonMaker => "cannon_maker",
+        Kind::BombForge => "bomb_forge",
+        Kind::ExplosiveStorage => "explosive_storage",
         Kind::Garrison => "garrison",
         Kind::MilitiaHall => "militia_hall",
         Kind::TrainingGround => "training_ground",
@@ -3531,6 +3544,9 @@ impl Session {
             }
             Kind::Woodcutter => workers,
             Kind::Well => format!("{workers}{held}"),
+            Kind::PowderMaker => format!("{workers} - {} SULPHUR TO WORK ON{held}", b.input),
+            Kind::BombForge => format!("{workers} - {} IRON INGOTS TO WORK ON{held}", b.input),
+            Kind::CannonMaker => format!("{workers} - {} OF {} IRON INGOTS FOR A CANNON{held}", b.input, CANNON_IRON),
             Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Rampart => "RAMPARTS - STAIRS UP ONTO THE WALL".to_string(),
             Kind::Tower if index.is_some_and(|i| g.crewed(i)) => format!("TOWER - ITS OWN CREW, {} OF {TOWER_ARCHERS}{held}", b.residents),
@@ -3552,7 +3568,7 @@ impl Session {
                 let by = if index.is_some_and(|i| g.crewed(i)) { "ITS OWN CREW" } else { "SOLDIERS" };
                 format!("BALLISTA - {by}, {at} OF {BALLISTA_CREW} AT IT{held}")
             }
-            Kind::Armory | Kind::ArrowSupply => format!("{}{held}", kind.name()),
+            Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage => format!("{}{held}", kind.name()),
             Kind::FieldCamp => format!("KITCHEN TENT{held} - SUPPLIES FOR THE COMPANY CAMPED HERE"),
             Kind::WoodPile => format!("WOOD PILE{held} - FIREWOOD FOR THE CAMP"),
             // A tent in one of the homeless's tent cities, not a company's.
