@@ -1492,7 +1492,8 @@ pub const WAVE_LATER: [u32; 3] = [0, 6, 12];
 /// bend of the way. Each is kept to its
 /// place by a step aside of at most RAID_LANE_PUSH a tick. They halt
 /// RAID_MUSTER short of the town's nearest work - 30 px beyond a
-/// ballista's reach (the owner, 2026-11-29; 256 px till then, inside it) -
+/// ballista's reach (the owner, 2026-11-29; 256 px till then, inside it),
+/// and with black powder on 30 px beyond a cannon tower's (2026-11-30) -
 /// till RAID_MUSTER_SHARE of them and every giant are up - or
 /// RAID_MUSTER_TICKS have gone by since the first halted, or
 /// RAID_MUSTER_LOSS of them have fallen there - and then storm: the
@@ -1512,7 +1513,7 @@ pub const RAID_LANE_PUSH: f32 = 0.25;
 /// left out of its raid's front (`keep_musters`).
 pub const DEAD_STILL: f32 = 0.02;
 pub const DEAD_STUCK_BEHIND: f32 = 4.0;
-pub const RAID_MUSTER: f32 = BALLISTA_RANGE + 30.0;
+pub const RAID_MUSTER: f32 = if BLACK_POWDER { CANNON_RANGE } else { BALLISTA_RANGE } + 30.0;
 pub const RAID_MUSTER_SHARE: f32 = 0.8;
 pub const RAID_MUSTER_TICKS: u64 = 1500;
 pub const RAID_MUSTER_LOSS: f32 = 0.1;
@@ -2560,6 +2561,47 @@ pub const CANNON_DAYS: u32 = 2;
 pub const CANNON_TICKS: u32 = CANNON_DAYS * 3 * 3240;
 pub const CANNON_HELD: u32 = 2;
 pub const CANNON_KEEP: u32 = 2;
+/// The cannon tower (the owner, 2026-11-30: "the new end game weapon ...
+/// nice area damage, auto aim for center of the enemy denisty that it can
+/// reach. explostion with a fire wave growing out of it ... half as fast as a
+/// balista tower"). Its cost as wood, stone, bricks, iron ingots - a
+/// ballista's wood as it is, the stone the builder's, the ingots his - and a
+/// cannon besides. A crew of CANNON_CREW; it reaches CANNON_RANGE, a fifth
+/// beyond a ballista, and is loaded again in CANNON_RELOAD ticks with all
+/// its crew at it (twice a ballista's time; longer with fewer, in
+/// proportion). It keeps CANNON_SHELLS fire shells.
+pub const CANNON_TOWER_COST: [u32; 4] = [39, 40, 0, 10];
+pub const CANNON_CREW: usize = 4;
+pub const CANNON_RANGE: f32 = 1.2 * BALLISTA_RANGE;
+pub const CANNON_RELOAD: u16 = 2 * BOLT_RELOAD;
+pub const CANNON_SHELLS: u32 = 12;
+/// A fire shell flies SHELL_SPEED px a tick and lands within SHELL_SPREAD of
+/// its aim. Where it lands every one of the dead within CANNON_BLAST takes
+/// CANNON_HIT; then a wave of fire grows from there to CANNON_FIRE px in
+/// CANNON_FIRE_TICKS, and each of the dead it passes takes CANNON_BURN.
+/// Nothing of the town's is harmed (the owner). The cannon is aimed at the
+/// middle of the fullest blast in its reach, and shoots only at one holding
+/// CANNON_WORTH of the dead (a giant alone is the ballistas'), looked for
+/// once in CANNON_LOOK ticks while it stands loaded.
+pub const SHELL_SPEED: f32 = 5.0;
+pub const SHELL_SPREAD: f32 = 3.0;
+pub const CANNON_BLAST: f32 = 16.0;
+pub const CANNON_HIT: u8 = 6;
+pub const CANNON_FIRE: f32 = 28.0;
+pub const CANNON_FIRE_TICKS: u64 = 40;
+pub const CANNON_BURN: u8 = 2;
+/// A blast spends itself on the CANNON_MOST of the dead nearest where the
+/// shell lands, and its fire on the first CANNON_BURN_MOST it reaches:
+/// where the dead stand packed at a wall or a gate - two and three times as
+/// close as they come - a shell fells no more than in the open (measured
+/// 2026-11-30 with the `assault` scenario: without, 21 to 43 to a shell
+/// there, and three towers alone ended a raid of a thousand).
+pub const CANNON_MOST: usize = 10;
+pub const CANNON_BURN_MOST: u8 = 10;
+pub const CANNON_WORTH: u32 = 3;
+pub const CANNON_LOOK: u64 = 10;
+/// A blast is kept this long after its fire is out, for its smoke.
+pub const BLAST_SMOKE_TICKS: u64 = 60;
 /// An explosive storage keeps this many fire shells and barrels of powder.
 pub const EXPLOSIVE_SHELLS: u32 = 100;
 pub const EXPLOSIVE_POWDER: u32 = 20;

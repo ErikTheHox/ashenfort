@@ -346,6 +346,34 @@ pub struct Arrow {
     /// (`Soldier::drill`) - `Game::hit`.
     #[serde(default)]
     pub more: f32,
+    /// A cannon tower's fire shell: where it comes down, a blast
+    /// (`Game::blast`).
+    #[serde(default)]
+    pub shell: bool,
+}
+
+/// Where a fire shell came down, and when: every one of the dead within
+/// CANNON_BLAST took CANNON_HIT there, and from it a wave of fire grows to
+/// CANNON_FIRE px in CANNON_FIRE_TICKS, burning each of the dead it passes
+/// for CANNON_BURN (`Game::burn_blasts`). Kept BLAST_SMOKE_TICKS longer, for
+/// the picture.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Blast {
+    pub x: f32,
+    pub y: f32,
+    pub tick: u64,
+    pub more: f32,
+    /// How many of the dead its fire has burned, of CANNON_BURN_MOST.
+    #[serde(default)]
+    pub burned: u8,
+}
+
+impl Blast {
+    /// How far out its wave of fire is at `tick`, if it still burns.
+    pub fn ring(&self, tick: u64) -> Option<f32> {
+        let age = tick.saturating_sub(self.tick);
+        (age <= CANNON_FIRE_TICKS).then(|| CANNON_BLAST + (CANNON_FIRE - CANNON_BLAST) * age as f32 / CANNON_FIRE_TICKS as f32)
+    }
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -548,7 +576,7 @@ fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
 /// first, swordsmen.
 pub fn arm_of(b: &Building) -> Arm {
     match b.kind() {
-        Kind::Tower | Kind::Ballista => Arm::Bow,
+        Kind::Tower | Kind::Ballista | Kind::CannonTower => Arm::Bow,
         Kind::MilitiaHall => Arm::Militia,
         _ => Arm::Sword,
     }
@@ -556,7 +584,7 @@ pub fn arm_of(b: &Building) -> Arm {
 
 /// Garrisons, of every kind.
 pub fn is_garrison(kind: Kind) -> bool {
-    matches!(kind, Kind::Garrison | Kind::MilitiaHall | Kind::Tower | Kind::Ballista)
+    matches!(kind, Kind::Garrison | Kind::MilitiaHall | Kind::Tower | Kind::Ballista | Kind::CannonTower)
 }
 
 /// How many soldiers a garrison holds: a tower its own crew of TOWER_ARCHERS
@@ -565,13 +593,14 @@ pub fn holds(b: &Building) -> u32 {
     match b.kind() {
         Kind::Tower => TOWER_ARCHERS as u32,
         Kind::Ballista => BALLISTA_CREW as u32,
+        Kind::CannonTower => CANNON_CREW as u32,
         _ => GARRISON_SIZE,
     }
 }
 
 /// A tower or a ballista: a crew of its own, never called out, keeps to it.
 fn crew_post(kind: Kind) -> bool {
-    matches!(kind, Kind::Tower | Kind::Ballista)
+    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower)
 }
 
 /// Where the bowmen on a tower stand, the first first: the platform's four
@@ -596,6 +625,13 @@ const TOWER_PLACES: [(f32, f32); TOWER_ARCHERS] = [
 const TOWER_BEAT: [u64; TOWER_ARCHERS] = [0, 5, 2, 7, 1, 6, 3, 8, 4, 9];
 /// Where a ballista's crew stand: either side of the stock, behind the bow.
 const BALLISTA_PLACES: [(f32, f32); BALLISTA_CREW] = [(-3.0, -2.5), (3.0, -2.5)];
+/// A cannon's crew: two at its breech, two at its muzzle, either side.
+const CANNON_PLACES: [(f32, f32); CANNON_CREW] = [(-3.5, -3.0), (3.5, -3.0), (-4.0, 3.5), (4.0, 3.5)];
+
+/// Where the crew of a machine stands (`Kind::gun`), in its own terms.
+fn gun_places(kind: Kind) -> &'static [(f32, f32)] {
+    if kind == Kind::CannonTower { &CANNON_PLACES } else { &BALLISTA_PLACES }
+}
 
 impl Game {
     /// The company with this id.
@@ -732,7 +768,8 @@ impl Game {
             // back - 2026-11-27: only the first short one was looked at,
             // and swordsmen with no sword kept the bowmen from being raised.)
             // (A ballista's crew works the machine: no kit, no quiver.)
-            let ballista = b.kind() == Kind::Ballista;
+            // (Nor a cannon tower's.)
+            let ballista = b.kind().gun();
             let kitted = |arm: Arm| {
                 let gear: &[(Cargo, u32)] = if ballista { &[] } else { kit(arm) };
                 let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
@@ -1326,7 +1363,7 @@ impl Game {
                         continue;
                     }
                     if crew_post(kind) && company.is_some() {
-                        if kind == Kind::Ballista {
+                        if kind.gun() {
                             self.work_ballista(s, pose, k);
                         } else {
                             self.man_tower(s, pose, k);
@@ -1425,7 +1462,7 @@ impl Game {
                         continue;
                     };
                     // (A ballista's crew has no quiver.)
-                    let quiver = s.arm.bow() && self.kind_of(s.garrison) != Some(Kind::Ballista);
+                    let quiver = s.arm.bow() && !self.kind_of(s.garrison).is_some_and(|k| k.gun());
                     // There - or, gone for better kit and not for want of
                     // arrows, the dead come near: back to their place.
                     let there = (door.0 - s.x).hypot(door.1 - s.y) < 4.0;
@@ -1470,9 +1507,14 @@ impl Game {
             let pose = b.pose;
             // A ballista is worked by the soldiers at it - its own crew, or
             // those of a company posted by it - never by the guards.
-            if b.kind() == Kind::Ballista {
+            // (So is a cannon tower's cannon.)
+            if b.kind().gun() {
                 let crew = self.soldiers.iter().filter(|s| s.visible() && pose.contains(s.x, s.y, 1.0)).count();
-                self.loose_bolt(tower, crew.min(BALLISTA_CREW));
+                if b.kind() == Kind::Ballista {
+                    self.loose_bolt(tower, crew.min(BALLISTA_CREW));
+                } else {
+                    self.fire_cannon(tower, crew.min(CANNON_CREW));
+                }
                 continue;
             }
             // Its own crew takes the first places; the places it leaves
@@ -1523,7 +1565,7 @@ impl Game {
                 let left = (d / ARROW_SPEED).ceil() as u16;
                 // (The town guards are no soldiers: never rallied; only the
                 // tower's training.)
-                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, more });
+                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, more, shell: false });
                 self.hear(Noise::Bow, at.0, at.1);
             }
         }
@@ -1569,8 +1611,133 @@ impl Game {
         let left = ((ax - at.0).hypot(ay - at.1) / BOLT_SPEED).ceil().max(1.0) as u16;
         let rallied = self.buildings[b as usize].as_ref().is_some_and(|b| b.needs & super::content::TAVERN_BIT != 0);
         let more = if rallied { TAVERN_FIGHT } else { 0.0 };
-        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, more });
+        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, more, shell: false });
         self.hear(Noise::Ballista, at.0, at.1);
+    }
+
+    /// What a cannon tower aims at: the middle of the fullest blast among
+    /// the dead on the ground within CANNON_RANGE - of those within
+    /// CANNON_BLAST of one of them, the most - carried on by how they went
+    /// last tick, for as long as the shell flies. None where no blast would
+    /// hold CANNON_WORTH of them: a shell is not spent on stragglers, nor on
+    /// a giant alone. (The dead in reach
+    /// by squares of a blast's width, `Squares`, so each is weighed against
+    /// its neighbours only.)
+    pub fn cannon_aim(&self, b: u16) -> Option<(f32, f32)> {
+        let at = self.buildings.get(b as usize)?.as_ref().map(|b| (b.pose.x, b.pose.y))?;
+        let near: Vec<usize> = (0..self.skeletons.len()).filter(|&k| !self.skeletons[k].kind.flies() && (self.skeletons[k].x - at.0).powi(2) + (self.skeletons[k].y - at.1).powi(2) < CANNON_RANGE * CANNON_RANGE).collect();
+        if near.is_empty() {
+            return None;
+        }
+        let place = |i: u32| (self.skeletons[near[i as usize]].x, self.skeletons[near[i as usize]].y);
+        // (Each counts as one, a giant too: measured 2026-11-30, with a
+        // giant worth three the towers spent seven shells on each giant left
+        // standing alone - the ballistas' work.)
+        let worth = |_: u32| 1u32;
+        let squares = super::squares::Squares::of(CANNON_BLAST, (0..near.len() as u32).map(place));
+        let within = |(x, y): (f32, f32), i: u32| (place(i).0 - x).powi(2) + (place(i).1 - y).powi(2) < CANNON_BLAST * CANNON_BLAST;
+        // (Of a great many, every few of them tried as a blast's heart.)
+        let step = (near.len() / 400).max(1);
+        let mut best: Option<(u32, u32)> = None;
+        for i in (0..near.len() as u32).step_by(step) {
+            let here = place(i);
+            let all: u32 = squares.round(here.0, here.1, 1).filter(|&j| within(here, j)).map(worth).sum();
+            if best.is_none_or(|(most, _)| all > most) {
+                best = Some((all, i));
+            }
+        }
+        let (all, heart) = best.filter(|&(all, _)| all >= CANNON_WORTH)?;
+        let here = place(heart);
+        // (Led by how they all went last tick, not by one of them: each
+        // steps aside for its neighbours as it comes.)
+        let (mut sx, mut sy, mut vx, mut vy) = (0.0, 0.0, 0.0, 0.0);
+        for j in squares.round(here.0, here.1, 1).filter(|&j| within(here, j)) {
+            let (w, step) = (worth(j) as f32, self.skeletons[near[j as usize]].step);
+            (sx, sy, vx, vy) = (sx + place(j).0 * w, sy + place(j).1 * w, vx + step.0 * w, vy + step.1 * w);
+        }
+        let (middle, step) = ((sx / all as f32, sy / all as f32), (vx / all as f32, vy / all as f32));
+        let mut aim = middle;
+        for _ in 0..2 {
+            let ticks = ((aim.0 - at.0).hypot(aim.1 - at.1) / SHELL_SPEED).ceil();
+            aim = (middle.0 + step.0 * ticks, middle.1 + step.1 * ticks);
+        }
+        Some(aim)
+    }
+
+    /// A cannon tower with `crew` at its cannon: loaded a step for each of
+    /// them a tick; loaded, it shoots a fire shell from its store at its aim
+    /// (`cannon_aim`, looked for once in CANNON_LOOK ticks), and is loaded
+    /// again in CANNON_RELOAD ticks with its whole crew.
+    fn fire_cannon(&mut self, b: u16, crew: usize) {
+        let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
+        bd.winding = bd.winding.saturating_sub(crew as u16);
+        if crew == 0 || bd.winding > 0 || bd.goods[Cargo::FireShells as usize] == 0 || !(self.clock.tick + b as u64).is_multiple_of(CANNON_LOOK) {
+            return;
+        }
+        let at = (bd.pose.x, bd.pose.y);
+        let rallied = bd.needs & super::content::TAVERN_BIT != 0;
+        let Some(target) = self.cannon_aim(b) else { return };
+        if self.take(b, Cargo::FireShells, 1) == 0 {
+            return;
+        }
+        self.tally(Cargo::FireShells, 0, 1);
+        let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * SHELL_SPREAD;
+        let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
+        if let Some(Some(bd)) = self.buildings.get_mut(b as usize) {
+            (bd.winding, bd.aim) = (CANNON_RELOAD * CANNON_CREW as u16, (ax, ay));
+        }
+        let left = ((ax - at.0).hypot(ay - at.1) / SHELL_SPEED).ceil().max(1.0) as u16;
+        let more = if rallied { TAVERN_FIGHT } else { 0.0 };
+        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: false, more, shell: true });
+        self.hear(Noise::Cannon, at.0, at.1);
+    }
+
+    /// A fire shell comes down at (x, y): every one of the dead on the
+    /// ground within CANNON_BLAST takes CANNON_HIT (`more` harder), and a
+    /// wave of fire sets out from there (`burn_blasts`). Nothing of the
+    /// town's is harmed (the owner, 2026-11-30).
+    fn blast(&mut self, x: f32, y: f32, more: f32) {
+        // (The CANNON_MOST nearest of them, no more.)
+        let mut struck: Vec<(f32, usize)> = (0..self.skeletons.len())
+            .filter(|&k| !self.skeletons[k].kind.flies() && self.skeletons[k].hp > 0)
+            .map(|k| ((self.skeletons[k].x - x).powi(2) + (self.skeletons[k].y - y).powi(2), k))
+            .filter(|&(far, _)| far < CANNON_BLAST * CANNON_BLAST)
+            .collect();
+        struck.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for &(_, k) in struck.iter().take(CANNON_MOST) {
+            let hit = self.hit(CANNON_HIT, more);
+            self.skeletons[k].hp = self.skeletons[k].hp.saturating_sub(hit);
+        }
+        self.blasts.push(Blast { x, y, tick: self.clock.tick, more, burned: 0 });
+        self.hear(Noise::Blast, x, y);
+    }
+
+    /// The waves of fire grow: each of the dead on the ground a wave's ring
+    /// passed this tick - between where it was and where it is - takes
+    /// CANNON_BURN, once. A blast is let go BLAST_SMOKE_TICKS after its fire.
+    fn burn_blasts(&mut self) {
+        if self.blasts.is_empty() {
+            return;
+        }
+        let tick = self.clock.tick;
+        let mut blasts = std::mem::take(&mut self.blasts);
+        for b in blasts.iter_mut().filter(|b| b.burned < CANNON_BURN_MOST) {
+            let (Some(now), Some(before)) = (b.ring(tick), b.ring(tick.saturating_sub(1)).filter(|_| tick > b.tick)) else { continue };
+            // (Those still standing, the nearest first, till the fire is spent.)
+            let mut reached: Vec<(f32, usize)> = (0..self.skeletons.len())
+                .filter(|&k| !self.skeletons[k].kind.flies() && self.skeletons[k].hp > 0)
+                .map(|k| ((self.skeletons[k].x - b.x).powi(2) + (self.skeletons[k].y - b.y).powi(2), k))
+                .filter(|&(far, _)| far >= before * before && far < now * now)
+                .collect();
+            reached.sort_by(|a, c| a.0.total_cmp(&c.0).then(a.1.cmp(&c.1)));
+            for &(_, k) in reached.iter().take((CANNON_BURN_MOST - b.burned) as usize) {
+                let hit = self.hit(CANNON_BURN, b.more);
+                self.skeletons[k].hp = self.skeletons[k].hp.saturating_sub(hit);
+                b.burned += 1;
+            }
+        }
+        self.blasts = blasts;
+        self.blasts.retain(|b| tick < b.tick + CANNON_FIRE_TICKS + BLAST_SMOKE_TICKS);
     }
 
     /// A soldier of a tower's own crew, up on it (`drilling`: in sight): at
@@ -1666,9 +1833,9 @@ impl Game {
             !self.crewed(t) && self.buildings[t as usize].as_ref().is_some_and(|b| b.built && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
         })?;
         let b = self.buildings[t as usize].as_ref()?;
-        let spot = if b.kind() == Kind::Ballista {
+        let spot = if b.kind().gun() {
             let j = if c.front < c.members.len() { place.checked_sub(c.front)? } else { place };
-            *BALLISTA_PLACES.get(j)?
+            *gun_places(b.kind()).get(j)?
         } else {
             TOWER_PLACES[place.checked_sub(c.front).filter(|&j| s.arm == Arm::Bow && j < TOWER_ARCHERS)?]
         };
@@ -1680,9 +1847,12 @@ impl Game {
     /// crew winds it (`man_towers`).
     fn work_ballista(&mut self, s: &mut Soldier, pose: Pose, place: usize) {
         s.drilling = true;
-        let spot = BALLISTA_PLACES[place % BALLISTA_CREW];
+        let places = gun_places(pose.kind);
+        let spot = places[place % places.len()];
         stride(s, pose.world(spot.0, spot.1));
-        s.look = self.ballista_aim(s.garrison).unwrap_or((pose.x + pose.dx * 10.0, pose.y + pose.dy * 10.0));
+        // (A cannon's crew looks where it last shot.)
+        let aim = if pose.kind == Kind::CannonTower { self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map(|b| b.aim).filter(|&a| a != (0.0, 0.0)) } else { self.ballista_aim(s.garrison) };
+        s.look = aim.unwrap_or((pose.x + pose.dx * 10.0, pose.y + pose.dy * 10.0));
     }
 
     /// The ballista a soldier stands at, if any.
@@ -1696,7 +1866,7 @@ impl Game {
         let Some(b) = self.buildings.get(t as usize).and_then(|b| b.as_ref()) else { return false };
         let at_post = |c: &Company| (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
         // (Any company works a ballista; only one with bowmen mans a tower.)
-        let manning = |c: &Company| b.kind() == Kind::Ballista || c.front < c.members.len();
+        let manning = |c: &Company| b.kind().gun() || c.front < c.members.len();
         self.crewed(t) || self.companies.iter().any(|c| c.formed && c.out && at_post(c) && c.wall.is_none() && manning(c) && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
     }
 
@@ -3217,7 +3387,7 @@ impl Game {
         // (Up on a tower: their own training or the tower's, the better.)
         let tower = self.tower_under(s.x, s.y).map_or(0.0, |t| self.tower_drill(t));
         let more = self.fights_harder(s) + (tower - s.drill()).max(0.0);
-        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, more });
+        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, more, shell: false });
         self.hear(Noise::Bow, s.x, s.y);
         s.arrows -= 1;
         s.iron_arrows -= iron as u8;
@@ -3293,6 +3463,11 @@ impl Game {
             if a.left > 0 {
                 return true;
             }
+            // (A fire shell: its blast, whatever it lands by.)
+            if a.shell {
+                self.blast(a.x, a.y, a.more);
+                return false;
+            }
             // A wooden point as often glances off the bone as bites; off
             // iron it always glances, and an iron one bites one time in
             // ARMOURED_BITE_IN (a bolt goes through).
@@ -3313,6 +3488,7 @@ impl Game {
             false
         });
         self.arrows_flying = arrows;
+        self.burn_blasts();
     }
 
     /// How far trained the soldiers `of` are, on average: the share of

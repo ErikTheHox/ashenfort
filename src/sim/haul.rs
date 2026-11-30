@@ -267,7 +267,7 @@ impl Game {
         // (A mercenaries' camp keeps what it has and asks for nothing.)
         let mercs = self.merc_camp_pieces();
         for (i, b) in self.buildings.iter_mut().enumerate() {
-            let Some(b) = b.as_mut().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)) else { continue };
+            let Some(b) = b.as_mut().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)) else { continue };
             if mercs.contains(&(i as u16)) {
                 b.flow = [Flow::Keep; GOODS];
                 continue;
@@ -354,7 +354,7 @@ impl Game {
                 let empty = due[t] < load && !READY_FOOD.contains(&c);
                 // Soldiers live on their store alone: theirs is filled from
                 // any store with plenty, not only once it is empty.
-                let military = matches!(tb.kind(), Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::Tower | Kind::Ballista | Kind::WoodPile);
+                let military = matches!(tb.kind(), Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::WoodPile);
                 if tb.flow[g] != Flow::Pull || due[t] + load > if empty { room } else { room / 2 } {
                     continue;
                 }

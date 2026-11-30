@@ -3893,8 +3893,10 @@ impl Game {
             Kind::TileKiln => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
             Kind::Potter => self.pottery >= self.stock_aim(Cargo::Pottery),
             Kind::PowderMaker => self.count(Cargo::Powder) >= POWDER_KEEP,
-            Kind::BombForge => self.count(Cargo::FireShells) >= SHELL_KEEP,
-            Kind::CannonMaker => self.count(Cargo::Cannons) >= CANNON_KEEP,
+            // (Fire shells for every cannon tower's store besides, and a
+            // cannon for every cannon tower still to be built.)
+            Kind::BombForge => self.count(Cargo::FireShells) >= SHELL_KEEP + CANNON_SHELLS * self.built_of(Kind::CannonTower).count() as u32,
+            Kind::CannonMaker => self.count(Cargo::Cannons) >= CANNON_KEEP + self.buildings.iter().flatten().filter(|b| !b.built && b.kind() == Kind::CannonTower).count() as u32,
             _ => false,
         }
     }

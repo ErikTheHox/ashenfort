@@ -3304,7 +3304,7 @@ fn tears(b: &Building) -> bool {
 /// The soldiers' buildings and the works that are no wall: four times as
 /// long under a skeleton's hands as a house, and a giant's eight blows.
 fn stout(kind: Kind) -> bool {
-    matches!(kind, Kind::Tower | Kind::Ballista | Kind::Garrison | Kind::MilitiaHall | Kind::Armory)
+    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::Garrison | Kind::MilitiaHall | Kind::Armory)
 }
 
 /// What the dead come to the town for (`tide`): a building that burns, the
@@ -3322,7 +3322,8 @@ fn burns(kind: Kind) -> bool {
     // batter it down. It burned like a cottage, and the roads led them to
     // it - the walled towns' way in, in two days.)
     // (Nor ramparts, which are of their wall as its own stairs are.)
-    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::Rampart)
+    // (Nor a cannon tower, of stone.)
+    !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::Rampart | Kind::CannonTower)
 }
 
 /// A place to hide from the dead in: a hub, but not among the graves
