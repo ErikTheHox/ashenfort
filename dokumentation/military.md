@@ -153,7 +153,7 @@ other castle-building games; the rules are our own.
     dead within its bows' reach (90 px) it stands where it is and shoots, no step toward them;
     with one whose way comes within 76 px of it (`BOW_STAND`), it stands and lets them come; else
     it goes along its ground to the nearest place that has the nearest of the dead within 76 px,
-    never within 40 px of another company (`COMPANY_ROOM`) - so behind a wall it stays put while
+    never within 40 px of another company, where it stands or is going (`COMPANY_ROOM`) - so behind a wall it stays put while
     the dead are at the wall before it, and goes inside to those who come over. Its night watch's
     posts are kept on the camp's side of a wall, as a formation's places are. With swordsmen in
     it, a company keeps its ground as follows. **A way that runs through its post** (within 32

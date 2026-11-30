@@ -2578,7 +2578,7 @@ apart by `Ground::gated`), so it never routes out through one; any of the dead w
 (`hold` infinite for a company keeping its ground with no front line); `bow_place` stands it
 where it is when one of the `GUARD_TRACED` nearest of the dead has its way within `BOW_STAND`
 of the anchor, else takes it to the cell of its ground nearest the anchor that has the nearest
-of the dead within `BOW_STAND`, none of the other companies within `COMPANY_ROOM`. A camp's
+of the dead within `BOW_STAND`, none of the other companies - where they stand or are going (their `lie`) - within `COMPANY_ROOM`. A camp's
 watch posts go through `near_side` from its centre (`lay_camp`).
 A blade breaks from the line only for the dead he can walk straight to (`nearest_on_foot`,
 `open_walk`: every cell on the line open on the soldiers' grid) - not one in a river or over it,

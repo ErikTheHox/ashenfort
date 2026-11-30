@@ -2460,8 +2460,8 @@ impl Game {
     /// nearest of the dead runs within BOW_STAND of it; else the cell of the
     /// ground (walked no further than GUARD_REACH) nearest `anchor` with
     /// the nearest of the dead within BOW_STAND, none of the other
-    /// companies out within COMPANY_ROOM of it. None: none of the dead
-    /// near, or no such place.
+    /// companies out - where they stand, or where they are going - within
+    /// COMPANY_ROOM of it. None: none of the dead near, or no such place.
     fn bow_place(&self, k: usize, ground: &Ground, base: (f32, f32), anchor: (f32, f32)) -> Option<Lie> {
         let c = CELL as f32;
         let mut near: Vec<(f32, usize)> = (0..self.skeletons.len())
@@ -2488,7 +2488,8 @@ impl Game {
         }
         // Else along its ground to have the nearest in reach.
         let (tx, ty) = look(first.1);
-        let others: Vec<(f32, f32)> = self.companies.iter().enumerate().filter(|&(j, o)| j != k && o.formed).map(|(_, o)| o.anchor).collect();
+        // (The others where they stand and where they are going.)
+        let others: Vec<(f32, f32)> = self.companies.iter().enumerate().filter(|&(j, o)| j != k && o.formed).flat_map(|(_, o)| [Some(o.anchor), o.lie.map(|l| l.at)]).flatten().collect();
         let r = (BOW_STAND / c).ceil() as i32;
         let (mx, my) = ((tx / c).floor() as i32, (ty / c).floor() as i32);
         (-r..=r)
