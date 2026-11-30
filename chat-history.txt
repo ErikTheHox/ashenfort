@@ -5183,3 +5183,4 @@ ok continue
 2026-11-30 13:39 UTC  ashenfort-site PR #19: The play page's button across the whole panel, START THE GAME (PREVIEW)
 2026-11-30 13:43 UTC  PR #91: Version 0.3.0 - tagged v0.3.0 at once; its release notes written as a game update notice (Ashenfort 0.3.0 - Black Powder and the Siege), on ashenfort.com since about 13:50
 2026-11-30 13:52 UTC  ashenfort-site PR #21: The play page says the browser keeps one save (SAVE only, no autosave) - "Nothing is saved" before, untrue since 0.3.0
+2026-11-30 14:39 UTC  PR #94: Valley gorges, phases 2 and 3 - a gorge comes after the mouth, so a wave under 200 comes by the mouth alone, and takes a fifth of a wave at the most; the raid trials measure breadth body by body; measured: nobody stuck in a gorge, but with the town at the start the mouth already strikes two sectors and the capped gorges mostly feed them (the open choices in valley-ways-plan.md)
