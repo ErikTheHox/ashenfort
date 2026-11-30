@@ -57,6 +57,10 @@ struct Film {
     /// and where across (-1 left to 1 right) - for `tools/trailer.sh` to
     /// lay under the film (`OUT/sounds.txt`).
     heard: Vec<(f32, &'static str, f32, f32)>,
+    /// Frames to hold back at the end of the next shot, and those held: the
+    /// next shot dissolves out of them (`shot`).
+    hold: u32,
+    held: Vec<Vec<[u8; 4]>>,
 }
 
 impl Film {
@@ -68,7 +72,7 @@ impl Film {
             .arg(std::path::Path::new(out).join("trailer-silent.mp4"))
             .stdin(Stdio::piped())
             .spawn()?;
-        Ok(Film { ffmpeg, world: Frame::new(W, H), large: Frame::new(W * LARGE, H * LARGE), frames: 0, length, shots: Vec::new(), heard: Vec::new() })
+        Ok(Film { ffmpeg, world: Frame::new(W, H), large: Frame::new(W * LARGE, H * LARGE), frames: 0, length, shots: Vec::new(), heard: Vec::new(), hold: 0, held: Vec::new() })
     }
 
     /// A shot begins: its name noted, with the frame it starts at.
@@ -118,8 +122,14 @@ impl Film {
     /// coming in as it begins and going as it ends, or held (`ends`: the
     /// words stay across the cut to or from a shot with the same).
     #[allow(clippy::too_many_arguments)]
+    /// With `hold` set, its last so many frames are held back, and the next
+    /// shot dissolves out of them over its first: the two overlap (the
+    /// owner, 2026-11-30: "fade ... in a smooth sequence over 1.5s", "over
+    /// lap them, shorten the video"); its words come in over the second
+    /// half of the dissolve.
     fn shot(&mut self, name: &'static str, game: &mut Game, renderer: &mut Renderer, frames: u32, pace: f32, zoom: i32, view: impl Fn(&Game, f32) -> P, lines: &[Line], ends: (bool, bool)) -> std::io::Result<()> {
-        self.cut(name, frames);
+        let (hold, from) = (std::mem::take(&mut self.hold).min(frames), std::mem::take(&mut self.held));
+        self.cut(name, frames - hold);
         let at = view(game, 0.0);
         renderer.warm_up(game, &Camera { x: at.0, y: at.1, zoom }, &self.world);
         let mut owed = 0.0f32;
@@ -134,7 +144,21 @@ impl Film {
             let cam = Camera { x: at.0.round(), y: at.1.round(), zoom };
             self.note_heard(game, &cam);
             renderer.render(game, &cam, &mut self.world, 1.0 / FPS as f32);
-            let coming = if ends.0 { k as f32 / WORDS_FADE as f32 } else { 1.0 };
+            if k >= frames - hold {
+                self.held.push(self.world.px.clone());
+                continue;
+            }
+            let n = from.len() as f32;
+            if let Some(was) = from.get(k as usize) {
+                let a = (k as f32 + 1.0) / (n + 1.0);
+                let a = a * a * (3.0 - 2.0 * a);
+                for (p, q) in self.world.px.iter_mut().zip(was) {
+                    for c in 0..3 {
+                        p[c] = (q[c] as f32 + (p[c] as f32 - q[c] as f32) * a).round() as u8;
+                    }
+                }
+            }
+            let coming = if !from.is_empty() { (k as f32 - n / 2.0) / (n / 2.0) } else if ends.0 { k as f32 / WORDS_FADE as f32 } else { 1.0 };
             let going = if ends.1 { (frames - 1 - k) as f32 / WORDS_FADE as f32 } else { 1.0 };
             self.frame(lines, coming.min(going))?;
         }
@@ -192,8 +216,10 @@ pub fn run(args: &Args) {
 fn film(out: &str) -> std::io::Result<()> {
     let t0 = std::time::Instant::now();
     // The shots' lengths, in order (the list is the film's plan).
-    let (title, grow, march, manned, horde, gate, dusk, fires, snow) = (secs(5.0), secs(2.0), secs(3.0), secs(3.5), secs(3.5), secs(4.0), secs(4.0), secs(3.0), secs(5.5));
-    let mut film = Film::new(out, title + 5 * grow + march + manned + horde + gate + dusk + fires + snow)?;
+    let (title, grow, march, manned, horde, cannon, gate, dusk, fires, snow) = (secs(5.0), secs(2.0), secs(3.0), secs(3.5), secs(3.5), secs(4.5), secs(4.0), secs(4.0), secs(3.0), secs(5.5));
+    // (The fires dissolve into the snow over DISSOLVE: the two overlap.)
+    const DISSOLVE: u32 = secs(1.5);
+    let mut film = Film::new(out, title + 5 * grow + march + manned + horde + cannon + gate + dusk + fires + snow - DISSOLVE)?;
 
     // 1. The title's town at dusk, a thunderstorm over it.
     film.cut("title", title);
@@ -241,6 +267,23 @@ fn film(out: &str) -> std::io::Result<()> {
     promo::until(game, 21, 0.40);
     let first = promo::raise(game, &fort, 0);
     film.shot("horde", game, &mut renderer, horde, 2.0, 1, |g, _| promo::fight_view(g, &fort, first), &words, (true, true))?;
+    // The cannon: on another copy of the town on its eve, eight cannon
+    // towers on its wall, and a wave shelled on its way over the open
+    // ground - cut down before it reaches the wall (the owner, 2026-11-30:
+    // "make the attack of cannon balls on the way dont let the enemy hit
+    // the walls"). The fight above goes on untouched by it.
+    if crate::config::BLACK_POWDER {
+        let mut shelled = crate::save::decode(&eve).map_err(std::io::Error::other)?;
+        let game = &mut shelled.game;
+        let fort = promo::fortify_at(game, hall, true).ok_or_else(|| std::io::Error::other("no wall could be laid"))?;
+        let towers = promo::cannons(game, &fort, 8);
+        promo::until(game, 20, 0.30);
+        promo::man(game, &fort);
+        promo::until(game, 21, 0.45);
+        let first = promo::raise_out(game, &fort, 2, 340.0);
+        println!("        {towers} cannon towers on the wall");
+        film.shot("cannon", game, &mut renderer, cannon, 2.0, 1, |g, _| promo::fight_view(g, &fort, first), &caption("Black powder"), (true, true))?;
+    }
     for _ in 0..1100 {
         game.tick();
     }
@@ -254,6 +297,7 @@ fn film(out: &str) -> std::io::Result<()> {
     for _ in 0..300 {
         game.tick();
     }
+    film.hold = DISSOLVE;
     film.shot("fires", game, &mut renderer, fires, 2.0, 1, |g, _| promo::fight_view(g, &fort, first), &[], (true, true))?;
 
     // 5. The town left alone, in snow.

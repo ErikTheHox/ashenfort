@@ -4517,6 +4517,11 @@ it is set validate it then continue your task
 another agaent genrates cannon sounds
   Merging the latest main makes two whole-town timing tests fail by a small margin. How should I go on with v0.3.1? -> pull latest, do what you need to get it running. cannon sounds are now genrated + explosions do everything you need to make the videos
 its all done pull latest, you are alone go gog o
+where di d you place the videos?
+this is quite weak, make the attack of cannon balls on the way dont let the enemy hit the walls, you original vidoe on the https://ashenfort.com/ is a lot stronger
+if you have the memory of how the previous video was med check it out, it was better
+can you make it fade between the last sceen into the "open source" in a smoth secuense over 1.5s
+over lap them, shorten the video
 
 == Session cdbdf7e2 (2026-11-30) ==
 when i click the garrison building, i want only one modal to open up. the warehouse can be a tab in the modal, no building should ever launch 2 windows
