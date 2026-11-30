@@ -4503,6 +4503,10 @@ Make the gate house in stone and not wood, visually i mean, add corner stones or
   Gatehouse: its materials are already stone, but the walkway across it is drawn with a light line every 3 px, which reads as planks or ladder rungs. How should it look instead? -> Stone + protruding corners (Recommended)
   Gatehouses already standing in a saved town keep the old pixels unless redrawn. Redraw them? -> New gatehouses only (Recommended)
   Stairs onto the wall: the wall's own stairs are part of the wall, so Clear on them pulls down that whole stretch. Fix how? -> Clear takes just the stairs (Recommended)
+If bowmen garison is on gueard behind our wall, they will not path threw the gate, to attack the enemy they can move inside the wall, but should not move if it is not realy needed, if the enemy is pathing into there range then just hold where they stand. do simulation with 3 bow garisons behind the wall side by side on hold, make sure they dont clump up in on spot, make the enemy attack all the wall and they should stand still and start shooting from there positions
+  Which companies should keep inside the wall and stand still when the dead are in range? -> Bowmen-only companies (Recommended)
+  When the dead attack a stretch of wall out of a bow company's range (but within its 500 px guard reach), what should it do? -> Move inside, just into range (Recommended)
+  Which order should the simulation run 3 bow companies on? -> Both, one run each (Recommended)
 
 == What came of it: pull requests merged into main ==
 

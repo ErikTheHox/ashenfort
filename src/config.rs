@@ -1309,6 +1309,13 @@ pub const SOLDIER_LOST: u64 = 200;
 /// at its camp's kitchen tent, and nowhere else.
 pub const FRONT_HOLD: f32 = 10.0;
 pub const BOW_RANGE: f32 = 90.0;
+/// A company of bowmen alone keeping its ground (`Game::bow_aim`, the
+/// owner, 2026-11-30) stands where the way of the dead comes within
+/// BOW_STAND of it - a little inside its bows' reach - and goes no nearer
+/// than that to have them in reach; never within COMPANY_ROOM of another
+/// company out.
+pub const BOW_STAND: f32 = BOW_RANGE * 0.85;
+pub const COMPANY_ROOM: f32 = 40.0;
 pub const SHOOT_TICKS: u16 = 50;
 pub const ARROW_SPEED: f32 = 4.0;
 pub const ARROW_SPREAD: f32 = 3.0;
