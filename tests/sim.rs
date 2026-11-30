@@ -4530,29 +4530,40 @@ fn coal_and_iron_mines_wait_for_a_stone_mine() {
     assert!(game.locked(Kind::IronMine).is_none(), "an iron mine open once a coal mine is marked");
 }
 
-/// Black powder (the owner, 2026-11-30): a sulphur mine waits for a brick
-/// kiln and a smelter, both built, stands only on a sulphur pit, and is
-/// built of iron ingots and bricks besides wood and stone - his figures as
-/// they are.
+/// Black powder (the owner, 2026-11-30): a sulphur quarry waits for a brick
+/// kiln and a smelter, both built, stands only on a sulphur pit - its middle
+/// on the pit's, the pit the middle of it ("auto lock it to the round
+/// hole"): in hand it goes onto a pit within PIT_SNAP and turns round it -
+/// and is built of iron ingots and bricks besides wood and stone - his
+/// figures as they are.
 #[test]
-fn a_sulphur_mine_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
+fn a_sulphur_quarry_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
     if !BLACK_POWDER {
         return;
     }
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    assert_eq!(game.locked(Kind::SulphurMine), Some("BUILD A BRICK KILN BEFORE A SULPHUR MINE"));
+    assert_eq!(game.locked(Kind::SulphurMine), Some("BUILD A BRICK KILN BEFORE A SULPHUR QUARRY"));
     game.locks_off = true;
     let kiln = game.place(pose(Kind::TileKiln, 400.0, 120.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Smelter, 120.0, 400.0, 0.0, -1.0)).unwrap();
     game.locks_off = false;
-    assert_eq!(game.locked(Kind::SulphurMine), Some("FINISH THE BRICK KILN BEFORE A SULPHUR MINE"), "its site is not enough");
+    assert_eq!(game.locked(Kind::SulphurMine), Some("FINISH THE BRICK KILN BEFORE A SULPHUR QUARRY"), "its site is not enough");
     game.finish(kiln);
     assert_eq!(game.locked(Kind::SulphurMine), None);
     let mine = pose(Kind::SulphurMine, 380.0, 380.0, 0.0, -1.0);
-    assert_eq!(game.place(mine).err(), Some("A SULPHUR MINE MUST STAND ON A SULPHUR PIT"));
+    assert_eq!(game.place(mine).err(), Some("A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT"));
     game.world.nodes.push((380.0, 380.0, ashenfort::world::ORE_SULPHUR));
-    game.place(mine).unwrap();
+    // Beside the pit's middle, not on it: refused. In hand within PIT_SNAP
+    // of it, onto it, turned as it was; further off, left where it is.
+    let (s, c) = 30f32.to_radians().sin_cos();
+    let near = pose(Kind::SulphurMine, 400.0, 410.0, c, s);
+    assert_eq!(game.place(near).err(), Some("A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT"), "off the pit's middle");
+    let fitted = game.fit_pit(near);
+    assert_eq!((fitted.x, fitted.y, fitted.dx, fitted.dy), (380.0, 380.0, c, s), "onto the pit, turned as it was");
+    let far = pose(Kind::SulphurMine, 380.0 + PIT_SNAP + 2.0, 380.0, 0.0, -1.0);
+    assert_eq!((game.fit_pit(far).x, game.fit_pit(far).y), (far.x, far.y), "too far off: no pit");
+    game.place(fitted).unwrap();
     assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0], "wood, stone, bricks, iron ingots (and no cannon)");
 }
 
@@ -4572,7 +4583,7 @@ fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
-    assert_eq!(game.locked(Kind::PowderMaker), Some("BUILD A SULPHUR MINE BEFORE A BLACK POWDER MAKER"));
+    assert_eq!(game.locked(Kind::PowderMaker), Some("BUILD A SULPHUR QUARRY BEFORE A BLACK POWDER MAKER"));
     assert_eq!(game.locked(Kind::CannonMaker), Some("BUILD A SMELTER BEFORE A CANNON MAKER"));
     assert_eq!(game.locked(Kind::BombForge), Some("BUILD A BLACK POWDER MAKER BEFORE A BOMB FORGE"));
     assert_eq!(game.locked(Kind::ExplosiveStorage), Some("BUILD A BLACK POWDER MAKER BEFORE AN EXPLOSIVE STORAGE"));

@@ -4440,6 +4440,10 @@ I want also a barn icon and % of how filled it is for food and the war / storage
 or a yard icon
   Top bar, second block: the food, arms and other-goods figures. Where should the store icon and its % full go? -> In each table (Recommended)
   Which store's fill should each of the three figures show (food, arms, other goods)? -> Barn / armory / yard (Recommended)
+Placing the sulphur mine is strange, make it a quary and auto lock it to the round hole, make that part of the design, support buildigns around, this will make so the mine is only rotatable around the hole fixed location in the center of it
+  The sulphur mine becomes an open quarry: the round sulphur pit is its middle, left visible, and the building turns only around it. What stands around the pit? -> Pit, hoist, yard, hut, gin (Recommended)
+  How should the sulphur mine in hand find a pit? -> Snap within 48 px (Recommended)
+  Should its name change now that it is a quarry? -> SULPHUR QUARRY (Recommended)
 
 == Session 6c802369 (2026-11-29) ==
 Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...

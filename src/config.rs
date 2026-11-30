@@ -2615,8 +2615,12 @@ pub const BLAST_SMOKE_TICKS: u64 = 60;
 /// An explosive storage keeps this many fire shells and barrels of powder.
 pub const EXPLOSIVE_SHELLS: u32 = 100;
 pub const EXPLOSIVE_POWDER: u32 = 20;
-/// A sulphur pit's lip, in px from its node's middle (`render::cracks_pass`).
+/// A sulphur pit's lip, in px from its node's middle (`render::cracks_pass`);
+/// a sulphur quarry's pit as wide, its middle (`building::SULPHUR_QUARRY`).
 pub const SULPHUR_PIT: f32 = 12.0;
+/// A sulphur quarry in hand goes onto a sulphur pit within PIT_SNAP of the
+/// mouse, its middle on the pit's (the owner's, 2026-11-30: `Game::fit_pit`).
+pub const PIT_SNAP: f32 = 48.0;
 /// (480 until 2026-11-25: cut by a fifth, the owner found too much of everything late on.)
 pub const MINE_TICKS: u32 = 600;
 /// A mine's batch (owner, 2026-11-21): its miners dig unit by unit at
