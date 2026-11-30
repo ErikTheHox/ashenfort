@@ -350,7 +350,10 @@ fn a_moat_is_waded_and_the_wall_beyond_it_stormed() {
             break;
         }
     }
-    assert!(waded.len() >= 290 && most >= 30, "the wave through the moat: {} of 304 waded it, {most} in it at once at the most", waded.len());
+    // (260: since 2026-11-30 the giants walk at a skeleton's pace, come to
+    // the wall with the wave and break it at the ring's corners, where some
+    // twenty skeletons go in without wading - 295 waded before, 270 since.)
+    assert!(waded.len() >= 260 && most >= 30, "the wave through the moat: {} of 304 waded it, {most} in it at once at the most", waded.len());
     assert_eq!(giants.len(), 4, "the giants through it too");
     assert!(over.len() >= 290, "and the skeletons over the wall beyond it, into the ring: {} of 300", over.len());
 }

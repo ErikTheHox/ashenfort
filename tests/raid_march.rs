@@ -193,8 +193,10 @@ fn a_raid_keeps_to_its_slowest() {
 /// The skeletons go in first (the owner, 2026-11-29: "high end units should
 /// not go first ... make the base skeleton hit the meat grinder first"):
 /// of 300 skeletons, 60 armoured and four giants, the skeletons stand
-/// nearest the wall as the horn blows, the armoured behind them and the
-/// giants behind those; and when the first of the armoured or the giants
+/// nearest the wall as the horn blows, the armoured and the giants behind
+/// them (the giants behind the armoured too till 2026-11-30, when they
+/// were slower: since then every kind walks at least a skeleton's pace,
+/// the owner's); and when the first of the armoured or the giants
 /// comes to the wall, four in five of the skeletons have been there
 /// already. (Till then the slowest set off first so that all came up
 /// together, and a giant walked the 300 px before everyone.)
@@ -231,7 +233,7 @@ fn the_skeletons_go_in_first() {
         }
     }
     assert!(horn, "the horn blew");
-    assert!(stood.0 + 8.0 < stood.1 && stood.1 + 8.0 < stood.2, "at the horn the skeletons stand nearest the wall, the armoured behind them, the giants behind those: {stood:?} px out");
+    assert!(stood.0 + 8.0 < stood.1.min(stood.2), "at the horn the skeletons stand nearest the wall, the armoured and the giants behind them: {stood:?} px out");
     let before = before.expect("one of the armoured or the giants at the wall");
     assert!(before >= 240, "the skeletons at the wall first: {before} of 300 there before any of the rest");
 }

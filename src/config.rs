@@ -1328,13 +1328,17 @@ pub const BOW_RANGE: f32 = 90.0;
 pub const BOW_STAND: f32 = BOW_RANGE * 0.85;
 pub const COMPANY_ROOM: f32 = 40.0;
 pub const SHOOT_TICKS: u16 = 50;
-pub const ARROW_SPEED: f32 = 4.0;
+/// (Since 2026-11-30, the owner: "make arrows move faster, too many misses!
+/// even some larger leniency": 6 px a tick and a hit within 4, 4 and 3
+/// before - of the arrows loosed in the tide's tests, 63% came down within
+/// reach of one of the dead, 49% before.)
+pub const ARROW_SPEED: f32 = 6.0;
 pub const ARROW_SPREAD: f32 = 3.0;
-pub const ARROW_HIT: f32 = 3.0;
+pub const ARROW_HIT: f32 = 4.0;
 /// A hound, quick and turning, is struck by an arrow landing within
 /// HOUND_ARROW_HIT of it (the owner, 2026-11-26: arrows a little better at
-/// hitting dogs; ARROW_HIT before).
-pub const HOUND_ARROW_HIT: f32 = 4.5;
+/// hitting dogs; ARROW_HIT before; 5.5 since 2026-11-30, 4.5 before).
+pub const HOUND_ARROW_HIT: f32 = 5.5;
 
 // --- The dead -------------------------------------------------------------------
 /// The dead come in groups of RAID_GROUP skeletons from one place
@@ -1690,7 +1694,9 @@ pub const NECROS_MOST: u32 = 3;
 /// ARMOURED_FROM a share of each raid's skeletons wear it: ARMOURED_SHARE,
 /// ARMOURED_SHARE_GROW more a raid, up to ARMOURED_SHARE_MOST.
 pub const ARMOURED_HP: u8 = 6;
-pub const ARMOURED_SPEED: f32 = 0.3;
+/// (As a skeleton since 2026-11-30, the owner: "no enemy is slower than the
+/// base skeleton"; 0.3 before.)
+pub const ARMOURED_SPEED: f32 = SKELETON_SPEED;
 pub const ARMOURED_BITE_IN: u32 = 3;
 pub const ARMOURED_FROM: u32 = 10;
 pub const ARMOURED_SHARE: f32 = 0.1;
@@ -1706,7 +1712,8 @@ pub const ARMOURED_SHARE_MOST: f32 = 0.5;
 /// doubled since 2026-11-30, the owner: "double the enemy that explodes on
 /// the wall"; 1, 1 and 8 before.)
 pub const BLOATED_HP: u8 = 2;
-pub const BLOATED_SPEED: f32 = 0.25;
+/// (As a skeleton since 2026-11-30, the owner's; 0.25 before.)
+pub const BLOATED_SPEED: f32 = SKELETON_SPEED;
 pub const BLOAT_REACH: f32 = 20.0;
 pub const BLOAT_BLOWS: u32 = 2;
 pub const BLOATED_FROM: u32 = 12;
@@ -1720,8 +1727,9 @@ pub const GIANT_CHANCE: f32 = 0.25;
 pub const GIANT_CHANCE_GROW: f32 = 0.05;
 pub const GIANT_CHANCE_MOST: f32 = 0.9;
 pub const GIANT_ALWAYS: u32 = 16;
-/// Pixels a tick: about half a skeleton's pace.
-pub const GIANT_SPEED: f32 = 0.18;
+/// Pixels a tick: a skeleton's pace (since 2026-11-30, the owner: "make the
+/// giant move the same speed as the base skeleton"; 0.18, about half, before).
+pub const GIANT_SPEED: f32 = SKELETON_SPEED;
 /// Ticks between blows of its club, and how far the club reaches.
 pub const GIANT_SWING: u16 = 100;
 pub const GIANT_REACH: f32 = 7.0;
@@ -2633,7 +2641,7 @@ pub const CANNON_SHELLS: u32 = 12;
 /// CANNON_HIT; then a wave of fire grows from there to CANNON_FIRE px in
 /// CANNON_FIRE_TICKS, and each of the dead it passes takes CANNON_BURN.
 /// (16 and 28 px till 2026-11-30, the owner: 12 and 20; later that day 10
-/// and 18.)
+/// and 18, then the fire 14: "make the fire ring 4px smaller".)
 /// Nothing of the town's is harmed (the owner). The cannon is aimed at the
 /// middle of the fullest blast in its reach, and shoots only at one holding
 /// CANNON_WORTH of the dead (a giant alone is the ballistas'), looked for
@@ -2642,7 +2650,7 @@ pub const SHELL_SPEED: f32 = 5.0;
 pub const SHELL_SPREAD: f32 = 3.0;
 pub const CANNON_BLAST: f32 = 10.0;
 pub const CANNON_HIT: u8 = 6;
-pub const CANNON_FIRE: f32 = 18.0;
+pub const CANNON_FIRE: f32 = 14.0;
 pub const CANNON_FIRE_TICKS: u64 = 40;
 pub const CANNON_BURN: u8 = 2;
 /// A blast spends itself on the CANNON_MOST of the dead nearest where the

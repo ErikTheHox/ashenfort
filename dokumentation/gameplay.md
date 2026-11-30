@@ -1729,7 +1729,7 @@ among the ruins) or `QUIT TO THE TITLE`. The table is kept in `scores.txt` in th
 (`dokumentation/menus/game_over.png`)
 
 A town the **debug tools** were used in (`F8`: instant build, instant garrison, the dead
-switched off or on, a wave spawned by hand - [running.md](running.md), *The debug tools*) is
+switched off or on, a wave spawned by hand, the towers' ammunition filled as the window opens - [running.md](running.md), *The debug tools*) is
 marked for good, the mark kept in its save: its fall is shown on the game over page but not
 written into the table. None of the tools is the game's own doing: with them off and unused
 the rules are as they were. The **peaceful town** (a town two years old that no raid has come

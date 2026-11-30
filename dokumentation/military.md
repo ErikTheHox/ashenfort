@@ -46,7 +46,14 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Gatehouse | Put into a wall by itself where a road crosses it, or cut in by hand: the living pass, even while it goes up (its passage open ground till it rises; since 2026-11-23); the dead stop at what has risen of it - a skeleton tears down one going up, and batters a finished one: it is stone, and does not burn (since 2026-11-26, the owner; it burned like a cottage till then, and the walled towns fell through their gates) - and since 2026-11-29 it looks it and is built of it (the owner: "the wall gate needs to be stone"): two stone towers either side of the passage, 30 stone and no wood (15 wood till then), and a skeleton climbs its towers as it does the wall. Since 2026-11-30 it is drawn as dressed stone, not as planks, with a corner stone standing out at each corner like a tower's bastions (the owner: "make the gate house in stone and not wood, visually"); all of it the stone wall's materials, so the dead take it for the wall as before. Knocked down, it is a gap, open, which the builders raise again like a broken section |
 | Wooden tower | A platform 22 px square, standing proud of the wall, with log bastions at its corners and boxes mid-edge; 60 wood. The guards on duty man it - 4 bows on top, shooting 1.95 times as far as from the ground (175 px; half as far again until 2026-11-24). Holds 5 times the arrows its archers carry (1200) and pulls arrows by default, and two days' meals for a crew of its own, who eat from it |
 | Ballista | A bolt-thrower on an octagonal tower of stone, 25 px across (since 2026-11-30; a tower's square platform with its bastions from 2026-11-22; a low 13 px platform before), which does not burn, 30 wood and 40 stone, placed anywhere - by a wall it goes onto it as a tower does, built or still to be built. Soldiers work it, never the town guards: its own crew of two, hired from its panel (`STAFF BALLISTA`; they need no kit and are never called out), or, with no crew of its own, two of a company posted within 60 px of it - its bowmen, or its front-line men if it has none. One alone winds it at half pace. It looses a bolt at once at the nearest giant within three times a bow's reach (270 px; twice, 180 px, until 2026-11-24), else at the nearest of the dead, and is wound again in 8 seconds. A bolt does 10 where it comes down within 6 px of one (a giant takes 40, a skeleton 3). Holds 12 bolts and pulls them by default; with none it does not shoot. Its store keeps two days' meals for its crew. The bow turns to its aim; a bolt in its groove while it has one. See [giants-plan.md](giants-plan.md). Opens the day the third wave comes, the first day of the second year (since 2026-11-27) |
-| Cannon tower | Black powder (2026-11-30, `config::BLACK_POWDER`; [black-powder-plan.md](black-powder-plan.md)): a round stone tower with a cannon, crew of four, 324 px. A fire shell at the middle of the densest of the dead: 6 to the ten nearest within 10 px, then a wave of fire to 18 px, 2 to the first ten it reaches (12 and 20 px till the owner's change late on 2026-11-30); every 16 s. 7 or 8 felled a shell in the open, about 9 at a wall; on a wall, only a giant can harm it from before the wall - skeletons only from on the wall or inside (measured: towers stand against a thousand skeletons, and fall to giants). For masses - it never shoots at a giant alone. Built with a cannon, 10 iron ingots, 39 wood, 40 stone. The building table in [gameplay.md](gameplay.md) has the rest |
+| Cannon tower | Black powder (2026-11-30, `config::BLACK_POWDER`; [black-powder-plan.md](black-powder-plan.md)): a round stone tower with a cannon, crew of four, 324 px. A fire shell at the middle of the densest of the dead: 6 to the ten nearest within 10 px, then a wave of fire to 14 px, 2 to the first ten it reaches (12 and 20 px till the owner's change late on 2026-11-30, then 10 and 18; the fire 4 px smaller since, the owner's); every 16 s. 7 or 8 felled a shell in the open, about 9 at a wall; on a wall, only a giant can harm it from before the wall - skeletons only from on the wall or inside (measured: towers stand against a thousand skeletons, and fall to giants). For masses - it never shoots at a giant alone. Built with a cannon, 10 iron ingots, 39 wood, 40 stone. The building table in [gameplay.md](gameplay.md) has the rest |
+
+A ballista's and a cannon tower's CREW panel (since 2026-11-30, the owner: "reload animation like
+circles like the production buildings have, just to show it off, it also show the ammunition
+count") has a row as a workshop's batch on its card: the bolt's or the fire shell's icon with how
+many are in store of the most (`9/12`, red at none), and at the right a ring filling as its crew
+winds the ballista or loads the cannon (`Building::winding`), its percent inside; its tip says
+READY or how far along.
 
 The smiths make whatever the garrisons are furthest short of, the way the carpenter does, and
 keep a stock in hand so a garrison can be refilled when it is needed.
@@ -638,10 +645,11 @@ other castle-building games; the rules are our own.
 - **The armoured dead** (since 2026-11-19): from the tenth raid a share of each raid's skeletons
   wear rusted iron - a tenth, a fiftieth more each raid, up to half. Wooden arrows glance off
   them; an iron arrow bites one time in three; swords and bolts harm them as any
-  skeleton. They take 6 blows and walk a little slower (0.3). The answer is the front line.
+  skeleton. They take 6 blows and walk at a skeleton's pace (0.35; a little slower, 0.3, till
+  2026-11-30, the owner: "no enemy is slower than the base skeleton"). The answer is the front line.
 - **The bloated dead** (since 2026-11-19) come with every raid from the twelfth on: two, two more
   every third raid, up to 16 (since 2026-11-30, the owner: "double the enemy that explodes on the
-  wall"; one, one more, up to 8 before: `BLOATED_BASE`, `BLOATED_GROW`, `BLOATED_MOST`). Swollen and slow (0.25 px a tick), 2 blows, they go for no one: they
+  wall"; one, one more, up to 8 before: `BLOATED_BASE`, `BLOATED_GROW`, `BLOATED_MOST`). Swollen, at a skeleton's pace (0.35 px a tick since 2026-11-30, the owner's; 0.25 before), 2 blows, they go for no one: they
   make their way to the first wall or building in their way - they do not climb walls - and
   burst there, or wherever they fall. A burst sets every building within 20 px alight, knocks a
   quarter off any wall's section there (two of a giant's blows), kills the villagers there and
@@ -652,7 +660,9 @@ other castle-building games; the rules are our own.
   nine in ten; several may come at once, and from the sixteenth raid on there is always at
   least one. The same map always gets the same giants. See [giants-plan.md](giants-plan.md).
   - A giant takes 40 blows (a skeleton 3): every weapon hurts it as it hurts a skeleton.
-  - It walks at half a skeleton's pace and does not climb a wall: where its way leads into a wall
+  - It walks at a skeleton's pace (since 2026-11-30, the owner: "make the giant move the same
+    speed as the base skeleton"; half of it before - so it now comes to the wall with the wave, and
+    breaks it there with the skeletons) and does not climb a wall: where its way leads into a wall
     or a gatehouse it stops and clubs it, every 5 seconds, each blow knocking an eighth of the
     section's building off. A section with nothing left falls to its trench all at once; the
     giant walks through the gap, and so do the dead behind it. A building that is no wall, no
@@ -860,9 +870,12 @@ other castle-building games; the rules are our own.
      - The spearmen side by side across the front, the bowmen in rows of eight behind.
      - It halts with its front at spear's reach, or, all bowmen, at 63 px.
    - **Spearmen** strike within 7 px for two blows every 2 seconds.
-   - **Bowmen** loose an arrow every 2.5 seconds at the dead within 90 px. It flies, lands up to
-     3 px off, and strikes what is within 3 px of where it lands - a hound within 4.5 px (since
-     2026-11-26, the owner: a little better at hitting dogs; `HOUND_ARROW_HIT`).
+   - **Bowmen** loose an arrow every 2.5 seconds at the dead within 90 px. It flies at 6 px a
+     tick, lands up to 3 px off, and strikes what is within 4 px of where it lands - a hound within
+     5.5 px (since 2026-11-30, the owner: "make arrows move faster, too many misses! even some
+     larger leniency": 4 px a tick and 3 and 4.5 px before - of the arrows loosed in the tide's
+     tests, 63% now come down within reach of one of the dead, 49% before; the hound's since
+     2026-11-26, a little better at hitting dogs; `HOUND_ARROW_HIT`).
      Since 2026-11-19 every shot - a bowman's, a tower's, a ballista's - is aimed where its
      target will be when it comes down, going on as it went the tick before: before, a running
      hound was all but never hit (six raiders spent some 40 arrows each on one).
