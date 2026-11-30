@@ -2640,6 +2640,8 @@ impl Game {
             stones: false,
             auto_off: false,
             winding: 0,
+            drilled: 0,
+            aimed: (0, 0),
             progress: 0,
             builders: 0,
             heat: 0,

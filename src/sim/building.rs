@@ -3997,6 +3997,14 @@ pub struct Building {
     pub auto_off: bool,
     /// A ballista's windlass: crew-ticks of winding till it can loose again.
     pub winding: u16,
+    /// A tower's ticks staffed, up to TOWER_TRAIN_TICKS: its training
+    /// (`Game::tower_drill`).
+    #[serde(default)]
+    pub drilled: u32,
+    /// A tower's last tick with one of the dead in its bowmen's reach, and
+    /// the tick that fight began (`Game::tower_turn`).
+    #[serde(default)]
+    pub aimed: (u64, u64),
     pub quench: u32,
     /// What a store or a market holds, by `Cargo`. A store's goods add up,
     /// over all stores, to the village's stock (`Game::stock`).

@@ -9993,6 +9993,58 @@ fn a_tower_has_its_own_crew() {
     assert!(game.npcs.iter().all(|n| game.on_tower(n) != Some(t)), "no guard on it");
 }
 
+/// A tower's bowmen loose at once when the dead come into reach - all
+/// together, then each on their own beat - and the tower trains as it is
+/// staffed: after TOWER_TRAIN_TICKS (a year) its arrows hit TRAIN_MOST
+/// harder (the owner, 2026-11-30).
+#[test]
+fn a_tower_shoots_at_once_and_trains_as_it_is_staffed() {
+    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
+    let mut game = Game::with_world(World::blank(2048), 99);
+    game.autonomy = false;
+    game.camping = false;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    let t = game.place_built(pose(Kind::Tower, 760.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
+    game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
+    game.apply(Command::Hire(t, TOWER_ARCHERS as u8, Arm::Bow)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    let drilled = game.buildings[t as usize].as_ref().unwrap().drilled;
+    assert!(drilled > 0 && drilled < TOWER_TRAIN_TICKS, "training while staffed: {drilled}");
+    // One of the dead in reach: ten arrows at once, then one at a time.
+    let dead = |id: u32| Skeleton { id, x: 760.0 + BOW_RANGE * 1.3, y: 1024.0, hp: 200, wait: u16::MAX, prey: Prey::None, reached: false, aim: u16::MAX, look: (0.0, 0.0), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None };
+    let held = |g: &Game| g.soldiers.iter().map(|s| s.arrows as u32).sum::<u32>();
+    game.skeletons.push(dead(0));
+    let before = held(&game);
+    game.tick();
+    assert_eq!(before - held(&game), TOWER_ARCHERS as u32, "all of the crew loose at once");
+    let mut shot = 0;
+    for _ in 0..SHOOT_TICKS {
+        let was = held(&game);
+        game.tick();
+        let now = was - held(&game);
+        assert!(now <= 1, "then a stream, not a volley");
+        shot += now;
+    }
+    assert_eq!(shot, TOWER_ARCHERS as u32, "each once in SHOOT_TICKS");
+    // A year staffed: trained to the full, and its arrows hit harder.
+    game.skeletons.clear();
+    run(&mut game, 2 * SHOOT_TICKS as u32);
+    game.buildings[t as usize].as_mut().unwrap().drilled = TOWER_TRAIN_TICKS - 5;
+    run(&mut game, 10);
+    assert_eq!(game.buildings[t as usize].as_ref().unwrap().drilled, TOWER_TRAIN_TICKS, "trained to the full, no further");
+    assert_eq!(game.tower_drill(t), TRAIN_MOST);
+    game.skeletons.push(dead(1));
+    game.tick();
+    assert!(!game.arrows_flying.is_empty() && game.arrows_flying.iter().all(|a| a.more == TRAIN_MOST), "its arrows TRAIN_MOST harder");
+}
+
 /// A gatehouse is of stone, as its wall (the owner, 2026-11-29: "the wall
 /// gate needs to be stone"; of timber till then): it costs 30 stone and no
 /// wood, and what stands of it round the passage is the wall's own masonry

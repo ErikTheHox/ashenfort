@@ -764,7 +764,7 @@ orders to it are refused (`CREW_STAYS`). Its soldiers at home man it (`man_tower
 none on the door's side, where they would block the way up), in sight (`drilling`), shooting with `loose` at `BOW_RANGE * TOWER_REACH`.
 **A tower shoots a stream, at many** (the owner, 2026-11-29; its crew and the guards and
 villagers up on it alike): each place looses once in `SHOOT_TICKS` on a beat of its own
-(`tower_beat`, `TOWER_BEAT`: ten up, an arrow every 5 ticks; fewer up, theirs still spread over
+(`tower_turn`, `TOWER_BEAT`: ten up, an arrow every 5 ticks; fewer up, theirs still spread over
 the 50), from where its bowman stands, and at one of the dead of its own - `tower_marks` takes
 the ten nearest the tower within its reach (one pass over the dead for a tower's guards,
 where each looked for the nearest before), `tower_mark` gives place `k` the `k`th of them, round
@@ -776,6 +776,14 @@ place on it). With no crew
 (`crewed`), `tower_post` sends the first bowmen of a company posted within `TOWER_NEAR` in by
 the door and up to those places. `manned_by_soldiers` keeps the town guards (`npc.rs` `rounds`,
 `man_towers`) off a tower soldiers man.
+**The first arrow at once** (the owner, 2026-11-30): `tower_turn` keeps on the tower
+(`Building::aimed`) the last tick one of its bowmen had a mark and the tick the fight began - a
+mark after more than `SHOOT_TICKS` with none; on that tick every bowman up on it looses, beat or
+not, then each goes back to their beat. **A tower's training** (the owner, 2026-11-30):
+`man_towers` adds a tick to `Building::drilled` (up to `TOWER_TRAIN_TICKS`) for every tower with a
+crew, a company manning it or anyone up on it (`drill_tower`); `tower_drill` is `TRAIN_MOST` x
+its share of a year, the `Arrow::more` of the guards' arrows from it, and in `loose` a soldier on a
+tower (`tower_under`) gets `fights_harder` plus whatever the tower's is above their own `drill`.
 
 **The walkway** (`src/sim/walkway.rs`). `plan_line` also places the stairs (`stair_spots`, then
 `stair_pixels` on the inside, kept only where steps and foot are on open ground); their pixels

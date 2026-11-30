@@ -1467,6 +1467,7 @@ impl Game {
             // no crew of its own, takes them all.
             let crew = self.companies.iter().find(|c| c.home == tower).map_or(0, |c| c.members.len().min(TOWER_ARCHERS));
             if crew == 0 && self.manned_by_soldiers(tower) {
+                self.drill_tower(tower);
                 continue;
             }
             let day = self.clock.day();
@@ -1477,6 +1478,10 @@ impl Game {
             let up: Vec<usize> = hiding.into_iter().chain(guards).take(TOWER_ARCHERS - crew).collect();
             let ids: Vec<u32> = up.iter().map(|&i| self.npcs[i].id).collect();
             self.tower_up.extend(ids);
+            if crew > 0 || !up.is_empty() {
+                self.drill_tower(tower);
+            }
+            let more = self.tower_drill(tower);
             let marks = self.tower_marks(pose);
             for (place, &i) in up.iter().enumerate() {
                 let corner = TOWER_PLACES[crew + place];
@@ -1494,7 +1499,7 @@ impl Game {
                 // (From where they stand, not from a place not yet reached.)
                 let at = (self.npcs[i].x, self.npcs[i].y);
                 let target = self.lead(k, at, ARROW_SPEED);
-                if !self.tower_beat(crew + place) {
+                if !self.tower_turn(tower, crew + place) {
                     continue;
                 }
                 let Some(iron) = self.draw_arrow(tower) else { continue };
@@ -1502,8 +1507,9 @@ impl Game {
                 let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
                 let d = (ax - at.0).hypot(ay - at.1).max(0.01);
                 let left = (d / ARROW_SPEED).ceil() as u16;
-                // (The town guards are no soldiers: never rallied.)
-                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, more: 0.0 });
+                // (The town guards are no soldiers: never rallied; only the
+                // tower's training.)
+                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, more });
                 self.hear(Noise::Bow, at.0, at.1);
             }
         }
@@ -1568,7 +1574,7 @@ impl Game {
         let Some(d) = self.tower_mark(&marks, place) else { return };
         let at = (self.skeletons[d].x, self.skeletons[d].y);
         s.look = at;
-        if self.tower_beat(place) && s.arrows > 0 {
+        if self.tower_turn(s.garrison, place) && s.arrows > 0 {
             self.loose(s, at);
         }
     }
@@ -1601,10 +1607,34 @@ impl Game {
         (*n > 0).then(|| marks[place % n])
     }
 
-    /// Is it the turn of the bowman in `place` on a tower to loose? Once in
-    /// SHOOT_TICKS each, on their own beat (`TOWER_BEAT`).
-    fn tower_beat(&self, place: usize) -> bool {
-        (self.clock.tick + TOWER_BEAT[place % TOWER_ARCHERS] * SHOOT_TICKS as u64 / TOWER_ARCHERS as u64).is_multiple_of(SHOOT_TICKS as u64)
+    /// Is it the turn of the bowman in `place` on tower `t`, with one of
+    /// the dead to shoot at, to loose? Once in SHOOT_TICKS each, on their
+    /// own beat (`TOWER_BEAT`) - and all of them at once the tick the dead
+    /// come into reach of a tower that had none in it for SHOOT_TICKS: a
+    /// first arrow at once, then the stream (the owner, 2026-11-30).
+    fn tower_turn(&mut self, t: u16, place: usize) -> bool {
+        let tick = self.clock.tick;
+        let beat = (tick + TOWER_BEAT[place % TOWER_ARCHERS] * SHOOT_TICKS as u64 / TOWER_ARCHERS as u64).is_multiple_of(SHOOT_TICKS as u64);
+        let Some(Some(b)) = self.buildings.get_mut(t as usize) else { return beat };
+        if tick.saturating_sub(b.aimed.0) > SHOOT_TICKS as u64 {
+            b.aimed.1 = tick;
+        }
+        b.aimed.0 = tick;
+        beat || b.aimed.1 == tick
+    }
+
+    /// A tick of tower `t` staffed: a tick more of its training, up to
+    /// TOWER_TRAIN_TICKS.
+    fn drill_tower(&mut self, t: u16) {
+        if let Some(Some(b)) = self.buildings.get_mut(t as usize) {
+            b.drilled = (b.drilled + 1).min(TOWER_TRAIN_TICKS);
+        }
+    }
+
+    /// How much harder the arrows shot from tower `t` hit for its training:
+    /// TRAIN_MOST after TOWER_TRAIN_TICKS staffed, and in step before.
+    pub fn tower_drill(&self, t: u16) -> f32 {
+        self.buildings.get(t as usize).and_then(|b| b.as_ref()).map_or(0.0, |b| TRAIN_MOST * b.drilled.min(TOWER_TRAIN_TICKS) as f32 / TOWER_TRAIN_TICKS as f32)
     }
 
     /// The tower or ballista a soldier of company `k`, in `place`, mans -
@@ -1661,9 +1691,9 @@ impl Game {
         self.tower_under(x, y).is_some()
     }
 
-    /// The tower (or ballista) this pixel is on, if any: where it stands.
-    fn tower_under(&self, x: f32, y: f32) -> Option<Pose> {
-        self.towers.iter().filter_map(|&t| self.buildings[t as usize].as_ref()).map(|b| b.pose).find(|p| p.contains(x, y, 0.0))
+    /// The tower (or ballista) this pixel is on, if any.
+    fn tower_under(&self, x: f32, y: f32) -> Option<u16> {
+        self.towers.iter().copied().find(|&t| self.buildings[t as usize].as_ref().is_some_and(|b| b.pose.contains(x, y, 0.0)))
     }
 
     /// The tower a guard on duty is standing at, if any.
@@ -2868,14 +2898,17 @@ impl Game {
         // of the dead of their own (the owner, 2026-11-29).
         let slot = place.saturating_sub(company.front);
         let tower = if shoots { self.tower_under(s.x, s.y) } else { None };
-        let mark = match tower {
-            Some(pose) => self.tower_mark(&self.tower_marks(pose), slot),
+        let mark = match tower.and_then(|t| self.buildings[t as usize].as_ref()) {
+            Some(b) => self.tower_mark(&self.tower_marks(b.pose), slot),
             None => self.nearest_dead(s.x, s.y, reach, shoots),
         };
         let Some(k) = mark else { return };
         let (tx, ty) = (self.skeletons[k].x, self.skeletons[k].y);
         s.look = (tx, ty);
-        if if tower.is_some() { !self.tower_beat(slot) } else { s.cool > 0 } {
+        if match tower {
+            Some(t) => !self.tower_turn(t, slot),
+            None => s.cool > 0,
+        } {
             return;
         }
         let more = self.fights_harder(s);
@@ -3088,7 +3121,9 @@ impl Game {
         let d = (ax - s.x).hypot(ay - s.y).max(0.01);
         let left = (d / ARROW_SPEED).ceil() as u16;
         let iron = s.iron_arrows > 0;
-        let more = self.fights_harder(s);
+        // (Up on a tower: their own training or the tower's, the better.)
+        let tower = self.tower_under(s.x, s.y).map_or(0.0, |t| self.tower_drill(t));
+        let more = self.fights_harder(s) + (tower - s.drill()).max(0.0);
         self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, more });
         self.hear(Noise::Bow, s.x, s.y);
         s.arrows -= 1;
