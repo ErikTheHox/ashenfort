@@ -2268,6 +2268,13 @@ pub const BRIGADE_REACH: f32 = 400.0;
 /// mine, IRON_SEARCH; then 1,000, the owner's). The villagers mark out
 /// nothing of their own outside every such area (`Game::planner_at`).
 pub const PLAN_REACH: f32 = 1000.0;
+/// The furthest walk from a town planner to a spot the villagers mark out
+/// of their own accord, in its build area's radii: 1.5, three quarters of
+/// the area across (the owner, 2026-11-30: a site round a lake's far
+/// side had its workers walk a whole day; round a bend of water still
+/// goes). Along the way the villagers walk, the planner's flow field
+/// (`Game::walk_within`).
+pub const PLAN_WALK: f32 = 1.5;
 pub const BRIGADE_STAND: f32 = 8.0;
 pub const BRIGADE_PUMP: u32 = 12;
 /// Its fire wagon (the owner, 2026-11-24): the brigade keeps it with

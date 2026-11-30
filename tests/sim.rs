@@ -12374,6 +12374,35 @@ fn a_town_planner_takes_the_zones_it_is_given() {
     assert_eq!(game.buildings.iter().flatten().filter(|b| b.kind() == Kind::TownPlanner).count(), 2);
 }
 
+/// The villagers mark out nothing more than PLAN_WALK of a planner's radii
+/// away on foot (the owner, 2026-11-30): a spot just across a long strip
+/// of water, inside the ring but a walk right round it, is refused; round
+/// a short one, a bend, it is not; and on the planner's own side it is.
+#[test]
+fn a_planner_plans_nothing_a_long_walk_away() {
+    let game_with = |water: std::ops::Range<usize>| {
+        let mut world = World::blank(2048);
+        for y in water {
+            for x in 1100..1140 {
+                world.ground[y * 2048 + x] = G_WATER;
+            }
+        }
+        let mut game = Game::with_world(world, 7);
+        game.place_built(pose(Kind::TownHall, 600.0, 1700.0, 1.0, 0.0)).unwrap();
+        let planner = game.place_built(pose(Kind::TownPlanner, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+        (game, planner)
+    };
+    // (A graveyard is of no zone: only the area and the walk decide.)
+    let across = pose(Kind::Graveyard, 1200.0, 1024.0, 0.0, 1.0);
+    let near = pose(Kind::Graveyard, 900.0, 1024.0, 0.0, 1.0);
+    let (game, planner) = game_with(200..1950);
+    assert_eq!(game.planner_at(across.x, across.y), Some(planner), "across the water, inside the ring");
+    assert!(!game.zoned(&across), "but some 1,700 px on foot round the water's end: refused");
+    assert!(game.zoned(&near), "on the planner's own side");
+    let (game, _) = game_with(700..1350);
+    assert!(game.zoned(&across), "round a bend of water, some 700 px: planned");
+}
+
 /// Tools are kept at the workplace that uses them (the owner, 2026-11-23):
 /// carried from the stores to a forester's, TOOLS_PER_JOB a place; the
 /// work there goes faster for them; and each wears out with work there,

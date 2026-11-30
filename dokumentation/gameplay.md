@@ -1201,6 +1201,10 @@ owner). What you mark yourself goes anywhere, as before.
 - **How wide**: the BUILD AREA slider, 0 to 100% of 1,000 px (1,600 until 2026-11-24, the
   owner's). 100% to begin with. At 0% that planner has no area: with no planner's area the
   villagers build nothing at all.
+- **How far on foot** (since 2026-11-30, the owner's): a spot inside the circle is still refused
+  when the walk to it from the planner, the way the villagers go, is longer than 1.5 times the
+  area's radius - three quarters of the circle across (1,500 px at 100%; `PLAN_WALK`). Round a
+  bend of water still goes; across a lake, a day's walk round its end, not.
 - **Where the sliders are**: on the panel that opens with a town planner's card (the hall's on
   the town plan from 2026-11-23 to 27).
 - **The ring**: while a town planner is pointed at or its card is pinned, every build area is
