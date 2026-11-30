@@ -3090,6 +3090,13 @@ or a moat, built or not. A laid piece's card is its whole line's (`card::line_ca
 each good any piece takes left of the total, and the star while any piece goes up. `assign` lists such a workplace's free places
 with the night watch's (rank 0, ahead of every trade) and never draws its people away;
 `plan_places` ends by setting its `wanted` to all; `recruit_from` takes its people last.
+Beside the star, a built workplace's switch (`Card::off`, `off_at`, the `POWER` glyph; since
+2026-11-30) sends `Command::Disable(i, off)`: `Building::disabled` makes `places()` 0 - so
+`assign` lets its people go as for any surplus - `Game::work_wanted` false, `haul::supplies`
+nothing but its horses' hay, and `why` `Why::Disabled`; the status overlay's `trouble` gives it
+`art::Sign::Disabled`. The plan founds no more of a trade while one of its kind stands short of
+hands (`plan_short`'s `full`), so a disabled workplace is never replaced. It and `first` exclude
+each other: each command clears the other.
 `Card::groups` splits a card's goods into named groups
 (a store's by `card::group_of`); `Card::cell_spots` lays the cells out, a grid per group under its name, for
 `size`, `cell_at` and `draw_card` alike.
