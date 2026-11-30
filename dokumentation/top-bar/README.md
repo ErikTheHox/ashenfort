@@ -8,8 +8,10 @@ the goods' tables are tighter.
 |---|---|
 | `people_card.png` | The people's card, opened by a click (`ui_losses`): everyone, the children and the soldiers; yesterday's change, at work, free beds; travellers and those on their way; one starved, by a loaf; the line that takes the view to where the latest was lost. The loss's skull floats up on the map. |
 | `contentment_card.png` | The contentment's card (`ui_contentment`): 80, up 8 since yesterday; the happy, content and unhappy houses as faces; every need met. |
-| `goods_table.png` | The other goods pointed at (`ui_top_goods`): a line a good with the top bar's icons - one column now, two before. |
+| `goods_table.png` | The other goods pointed at (`ui_top_goods`): a line a good with the top bar's icons - one column now, two before; on top (2026-11-30) the storage yards' picture and how full they are. |
+| `arms_table.png` | The arms pointed at (`ui_top_arms`, 2026-11-30): on top the storage yards' fill - no armory stands - then the arms. |
+| `arms_made_panel.png` | The arms clicked (`ui_made_arms`, 2026-11-30): WHERE THE ARMS ARE MADE (FOOD before), the yards' fill under the heading. |
 | `arrows_table.png` | The arrows pointed at (`ui_top_arrows`): bolts first, wooden arrows last. |
 | `stats_scrolled.png` | The statistics with a line for every good, scrolled two notches (`ui_stats_scrolled`): the band in its frame, the scrollbar at its right. |
-| `food_table.png` | The food pointed at (`ui_top_food`), 2026-11-29 later: its table, and the small arrow only under the figure pointed at. |
-| `food_made_panel.png` | The food clicked (`ui_made_food`, the mouse still on it): where it is made, under the figure in the table's place, each row a building's picture and name as in the build menu; the arrow bright. |
+| `food_table.png` | The food pointed at (`ui_top_food`), 2026-11-29 later: its table, and the small arrow only under the figure pointed at; on top (2026-11-30) the barns' picture and how full they are - 73%, 739 of 1,000. |
+| `food_made_panel.png` | The food clicked (`ui_made_food`, the mouse still on it): where it is made, under the figure in the table's place, each row a building's picture and name as in the build menu; the arrow bright; under the heading (2026-11-30) the barns' fill. |
