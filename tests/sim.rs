@@ -8170,6 +8170,45 @@ fn bricks_are_started_by_an_iron_mine_and_by_summer() {
     assert_eq!(of(&game, Kind::TileKiln), BRICK_KILNS, "two kilns from summer on");
 }
 
+/// A clay pit stands by water again (the owner, 2026-11-30: the villagers
+/// had dug one among the farms): water within CLAY_WATER of it, for the
+/// player and the villagers alike. With the only water outside every build
+/// area the villagers found none - not one by the town; with a shore in
+/// the area, one there, its dug end clear of the water.
+#[test]
+fn a_clay_pit_stands_by_water() {
+    let mut world = World::blank(2048);
+    for y in 0..2048 {
+        // (The shore off the 4 px grid the villagers look along: a pit
+        // 24 px inland of it, as till 2026-11-30, stood out over the water.)
+        for x in 1898..2048 {
+            world.ground[y * 2048 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 71);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    let planner = game.plan_by_hall().expect("a planner");
+    game.place_built(pose(Kind::Woodcutter, 880.0, 880.0, 0.0, 1.0)).unwrap();
+    // The player: away from the water refused, by it allowed.
+    assert_eq!(game.check_place(&pose(Kind::ClayPit, 1300.5, 1300.5, -1.0, 0.0)).err(), Some("A CLAY PIT MUST STAND BY WATER"));
+    let pit = |x: f32| pose(Kind::ClayPit, x, 600.5, 1.0, 0.0);
+    let reach = (1700..1898).rev().map(|x| x as f32 + 0.5).find(|&x| game.check_place(&pit(x)).is_err_and(|e| e == "A CLAY PIT MUST STAND BY WATER")).expect("too far at some point");
+    assert!(game.check_place(&pit(reach + 1.0)).is_ok(), "allowed a pixel nearer the water ({reach})");
+    let gap = 1898.0 - (reach + 1.0);
+    assert!(gap > CLAY_WATER, "the pit's middle more than CLAY_WATER from the water, its side within it: {gap}");
+    // The villagers: the water beyond the build area, so no pit at all.
+    game.buildings[planner as usize].as_mut().unwrap().zone[0] = 50;
+    run(&mut game, FAR_INSTALL_DELAY as u32 + 100);
+    assert!(!game.found_clay_pit((1024.0, 1024.0)), "no shore in the build area: no pit");
+    assert!(!game.buildings.iter().flatten().any(|b| b.kind() == Kind::ClayPit), "and none by the town");
+    // The build area out to the water: one at the shore.
+    game.buildings[planner as usize].as_mut().unwrap().zone[0] = 100;
+    assert!(game.found_clay_pit((1024.0, 1024.0)), "a shore in the build area: a pit");
+    let at = game.buildings.iter().flatten().find(|b| b.kind() == Kind::ClayPit).map(|b| b.pose.x).unwrap();
+    assert!(at > 1800.0, "by the water: {at}");
+}
+
 /// Tiles: a clay pit stands only by water; it digs clay, and the tile kiln
 /// fires it with wood into the roof tiles a shingled house earning its tiles
 /// waits for - carried there and laid, the house a tier up under tiles.
