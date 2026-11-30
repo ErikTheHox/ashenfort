@@ -2927,6 +2927,25 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_workshop_staff");
         let _ = session.game.apply(crate::sim::Command::Staff(mill, None));
     }
+    // The animal farms' cards (the owner, 2026-11-29): feed > what comes
+    // out, a ring to each next - eggs, piglets and slaughter, wool, lambs
+    // and cull. Each with its keeper, its pen cleared, a few days' feed.
+    for (kind, flock, name) in [(Kind::Henhouse, 8, "card_henhouse"), (Kind::PigFarm, 8, "card_pigfarm"), (Kind::SheepFarm, 14, "card_sheepfarm")] {
+        let spots = [(220.0, 0.0), (-220.0, 0.0), (0.0, 220.0), (0.0, -220.0), (220.0, 200.0), (-220.0, -200.0), (220.0, -200.0), (-220.0, 200.0), (300.0, 0.0), (-300.0, 0.0)];
+        let Some(farm) = spots.iter().find_map(|&(dx, dy)| session.game.place_built(Pose { mirror: false, span: 0, kind, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 }).ok()) else {
+            println!("  no room for {name}");
+            continue;
+        };
+        if let Some(b) = session.game.buildings[farm as usize].as_mut() {
+            (b.workers, b.yard_clear, b.flock) = (1, true, flock);
+            b.goods[Cargo::Grain as usize] = 6;
+            b.stored = 7;
+            b.yard[0] = 12;
+        }
+        session.pinned = Some(farm);
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, name);
+        session.pinned = None;
+    }
     // A farm marked out, picked: all of it marked - barn, silo and shed -
     // and its land (the owner, 2026-11-26).
     let farm = [(-200.0, 160.0), (200.0, 160.0), (-200.0, -160.0), (200.0, -160.0)].iter().find_map(|&(dx, dy)| {

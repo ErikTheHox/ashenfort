@@ -3088,7 +3088,10 @@ fn haulers_clear_a_weaponsmiths_full_shelf() {
     }
     game.npcs.clear();
     game.settlers_due = -1_000.0;
-    game.add_settlers(LOGISTICS_STAFF as u32);
+    // (One more, for the hall's guard: the hall took one of the six, and
+    // the test passed only on a newcomer arriving - till roads faded
+    // faster, 2026-11-29.)
+    game.add_settlers(LOGISTICS_STAFF as u32 + 1);
     game.set_stock(Cargo::Food, 1_000);
     game.put(hauler, Cargo::Carts, 3);
     // (Hiring is the villagers' own doing.)
@@ -6768,7 +6771,8 @@ fn villagers_found_a_spinner_for_the_wool() {
     game.autonomy = true;
     let spinner = |g: &Game| g.buildings.iter().flatten().any(|b| b.kind() == Kind::Spinner);
     let mut ticks = 0;
-    while !spinner(&game) && ticks < (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY) as u32 + 2 * DAY_TICKS {
+    // (Three days: other sites may come first - two left 346 ticks to spare.)
+    while !spinner(&game) && ticks < (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY) as u32 + 3 * DAY_TICKS {
         game.tick();
         ticks += 1;
     }
@@ -13703,4 +13707,58 @@ fn a_foresters_stone_waits_at_the_hut_when_the_stores_are_full() {
     game.tick();
     assert_eq!(game.buildings[hut as usize].as_ref().unwrap().stone_pile, 4, "the stone on the hut's pile");
     assert_eq!(game.count(Cargo::Stone), all + 4, "and in the count");
+}
+
+/// An animal farm's rings come true (the owner, 2026-11-29): a fed pig
+/// farm's slaughter falls on the night `pig_nights` says, its ring full
+/// just before; a sheep farm's cull on the first night of autumn.
+#[test]
+fn an_animal_farms_rings_come_true() {
+    use ashenfort::sim::herd::pig_nights;
+    let mut game = bare_game(9);
+    game.place_built(pose(Kind::TownHall, 150.5, 256.5, 1.0, 0.0)).unwrap();
+    let pigs = game.place_built(pose(Kind::PigFarm, 300.5, 150.5, 0.0, 1.0)).unwrap();
+    let sheep = game.place_built(pose(Kind::SheepFarm, 300.5, 380.5, 0.0, 1.0)).unwrap();
+    for (i, flock) in [(pigs, 5), (sheep, 14)] {
+        let b = game.buildings[i as usize].as_mut().unwrap();
+        (b.workers, b.yard_clear, b.flock) = (1, true, flock);
+    }
+    // (To just after a midnight, in spring.)
+    while game.clock.day_frac() > 0.0 {
+        game.tick();
+    }
+    game.tick();
+    let ring = |game: &Game, i: u16, label: &str| game.herd_rows(i).into_iter().find(|r| r.label == label).and_then(|r| r.progress);
+    // (From the herd as it is now: it may have grown on the way here.)
+    let nights = pig_nights(game.buildings[pigs as usize].as_ref().unwrap().flock);
+    let mut slaughtered_on = None;
+    let cull_day = 2 * SEASON_DAYS;
+    let mut culled_on = None;
+    for night in 1..=YEAR_DAYS {
+        // (Fed every day, the keepers kept on.)
+        for i in [pigs, sheep] {
+            let b = game.buildings[i as usize].as_mut().unwrap();
+            b.workers = 1;
+            b.goods[Cargo::Grain as usize] = 20;
+        }
+        run(&mut game, DAY_TICKS - 2);
+        if night == nights {
+            assert!(ring(&game, pigs, "SLAUGHTER").is_some_and(|p| p > 0.99), "the slaughter ring full on its night: {:?}", ring(&game, pigs, "SLAUGHTER"));
+        }
+        let meat = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().yard[0];
+        let (pig_meat, sheep_meat) = (meat(&game, pigs), meat(&game, sheep));
+        run(&mut game, 2);
+        if slaughtered_on.is_none() && meat(&game, pigs) > pig_meat {
+            slaughtered_on = Some(night);
+        }
+        if culled_on.is_none() && meat(&game, sheep) > sheep_meat {
+            culled_on = Some(game.clock.day() % YEAR_DAYS);
+        }
+        // (Its yards emptied: nobody hauls here.)
+        for i in [pigs, sheep] {
+            game.buildings[i as usize].as_mut().unwrap().yard = [0; 5];
+        }
+    }
+    assert_eq!(slaughtered_on, Some(nights), "the slaughter on the night foretold");
+    assert_eq!(culled_on, Some(cull_day), "the cull on the first night of autumn");
 }

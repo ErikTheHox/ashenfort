@@ -399,8 +399,10 @@ trails become visible.
 themselves toward ruler lines over a long game). Off the roads - ground under `WEAR_DIRT` that is
 not an old road - a step wears only 1/`OFF_ROAD_WEAR` (a quarter) as much (`World::add_wear`), so
 a new road needs lasting traffic and a few cutting a corner leave nothing. Packed road
-(`WEAR_PACKED` and up) decays one point a turn instead of a 32nd of its wear (`decay_wear`): it
-stays while walked at all and fades only unwalked for a season and a half. Worn ground is five
+(`WEAR_PACKED` and up) decays one point a turn instead of a 32nd of its wear, two from
+`WEAR_FAST_DECAY` (192) up (`decay_wear`): it stays while walked at all, and a road worn as far as
+it goes stops being a road after some 10 days unwalked (a season and a quarter; 13-14 days before
+2026-11-29) and is gone after some 18. Worn ground is five
 times as cheap as grass (`COST_ROAD` 4 against `COST_GRASS` 20), and a cell's own wear counts in
 full in its cost (`nav::cell_cost`: the blur no longer drowns a narrow road's wear in the grass
 round it, which made a road barely cheaper than the corner beside it).
@@ -1804,6 +1806,15 @@ out, seven wide) or one whose own lane runs into a building; `doorless` kinds ha
 `found_lodge` (the country trades) never searches nearer than the first ring (`out` at least 0, so
 70 px from the hall or planner) and skips spots within `LODGE_FROM_HOMES` of a home. The `settle`
 scenario's last shots, `settle_houses` and `settle_houses_close`, are centred on the densest houses.
+
+## Animal farms' cards
+
+`sim/herd.rs` (since 2026-11-29): `Game::herd_rows` gives a henhouse's, pig farm's or sheep
+farm's lines (feed, output, a figure for head added, the ring, the tip) from the clock and the
+rules of `tend_flocks`/`tend_pigs`/`tend_hens` (`pig_nights`, `wool_due` shared with
+`tend_flocks`); `ui/card.rs` draws each as a `Row::Recipe` with `Work::Herd` (its label in
+place of the feed when none goes in). `tests/sim.rs` `an_animal_farms_rings_come_true` holds
+them to the sim.
 
 ## Loose stones
 
