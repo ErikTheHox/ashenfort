@@ -4440,6 +4440,9 @@ Remove how much a fisher produces a day on the fish icon in the bottom under the
   Which buildings should lose the daily '+X.X' figure on their PRODUCTION icons? -> All raw-good makers (Recommended)
   Should the hover tip on those icons also drop its 'X.X A DAY' part? -> Drop it too (Recommended)
   Only the raw-good makers ever show the figure (a workshop's product is in its block, not the grid). Remove it from the code entirely, or keep a list of 14 kinds that skip it? -> Remove it entirely (Recommended)
+(pasted, an answer from another session:) why is some in my "hauler" building not using horse carts when they are shon in the yard of the building? - [the answer: the yard draws a horse at every parked horse cart though none is there; a horse cart goes out only with a fed spare horse at the center; a hauler keeps the hand cart it took till evening, so hay carried in later does not help that day. Two fixes offered: draw a horse only in front of as many parked carts as there are horses, and let a hauler back at its center with an empty hand cart trade it for a horse cart when a fed horse is free. "Should I do both, only the picture, or neither?"]
+(do both improvments)
+  A logistics center already draws each of its horses at its rail, and the parked horse carts draw another horse in their shafts, so the yard shows twice the real horses. How should the yard show the truth? -> Rail only (Recommended)
 
 == Session 5665db82 (2026-11-29) ==
 Pull latests. Dirt roads in ashenfort, does they degrade?

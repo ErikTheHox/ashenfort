@@ -2291,13 +2291,15 @@ have no carters of their own any more.
 
 A hauler's cart is `Npc::cart` (0 none, 1 hand cart, 2 horse cart); `Npc::capacity` is what they
 carry. `take_cart` takes one at the source store as a load is fetched (a horse cart only while
-`Game::carts_out[1] < Game::spare_horses`, the spare horses fed that morning by `feed_horses`), and
+`horse_free`: one stands there with a horse there fed today, and `Game::carts_out[1] <
+Game::spare_horses`, the spare horses fed that morning by `feed_horses` or later by `feed_late`), and
 `return_cart` puts it into the store where the load is delivered - or, for a logistics hauler, at
 the end of the day into its own center while that has room (`shed_room`; at night wherever it
 is). A logistics hauler with no cart goes for one to `cart_for`: its center while it holds one it can
 take (a hand cart, or a horse cart with a horse there fed today), else the nearest store with a
 hand cart; away from the center `take_cart` is told not to take a
-horse cart. While a cart is out it is in no store: `carts_out` holds it, and the
+horse cart. At its center by day with an empty hand cart, `decide` trades it (`return_cart`, then
+`take_cart`) for a horse cart while `horse_free` (since 2026-11-29). While a cart is out it is in no store: `carts_out` holds it, and the
 carpenter counts it as made. A villager who dies with a cart loses it. A claimed haul gives up as
 many loads as the cart carries.
 

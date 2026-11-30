@@ -4953,6 +4953,40 @@ fn logistics_haulers_take_horse_carts_with_fed_horses() {
     assert!(pulled[1], "with no horses, hand carts ({pulled:?})");
 }
 
+/// Haulers out with hand carts - no horse at the center fed that morning -
+/// trade them there for horse carts once one is: hay carried in late, or a
+/// horse come (the owner, 2026-11-29: they kept the hand carts all day).
+#[test]
+fn haulers_trade_hand_carts_for_horse_carts_once_a_horse_is_fed() {
+    let mut game = bare_game(29);
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(5);
+    game.set_stock(Cargo::Food, 300);
+    game.put(center, Cargo::HorseCarts, 2);
+    game.put(center, Cargo::Carts, 6);
+    // No horse at the center: by late morning every hauler is out with a
+    // hand cart.
+    while game.clock.day() < 1 || game.clock.day_frac() < 0.45 {
+        game.tick();
+    }
+    let carts = |g: &Game| g.npcs.iter().filter(|n| n.job == center).map(|n| n.cart).collect::<Vec<_>>();
+    let before = carts(&game);
+    assert!(!before.is_empty() && before.iter().all(|&c| c == 1), "hand carts, every one: {before:?}");
+    // Two horses come, and their hay: fed (`feed_late`), they may draw.
+    game.buildings[center as usize].as_mut().unwrap().horses = 2;
+    assert_eq!(game.put(center, Cargo::Hay, 4), 4);
+    while game.clock.day_frac() < 0.6 {
+        game.tick();
+        assert!(game.carts_out[1] <= game.spare_horses, "no horse cart without a fed horse");
+    }
+    let after = carts(&game);
+    assert!(after.contains(&2), "a horse cart once a horse is fed: {after:?}");
+}
+
 /// Horse carts waiting in a yard, as the carpenter's do, are fetched to the
 /// logistics center, and its haulers drive them (before 2026-11-21 a center,
 /// with room for fewer than a load of them, never pulled any).

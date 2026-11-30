@@ -885,10 +885,7 @@ impl Game {
         if n.cart > 0 {
             return;
         }
-        // A horse cart only where a horse is kept to draw it, fed today -
-        // and no more out than the fed spare horses (2026-11-24: a horse come
-        // to a center already fed that morning once drew one unfed).
-        let horse = horses && self.carts_out[1] < self.spare_horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0);
+        let horse = horses && self.horse_free(store);
         let (cargo, kind) = if horse { (Cargo::HorseCarts, 2) } else { (Cargo::Carts, 1) };
         if self.take(store, cargo, 1) == 1 {
             n.cart = kind;
@@ -897,6 +894,14 @@ impl Game {
                 b.horses -= 1;
             }
         }
+    }
+
+    /// Can a horse cart go out from this store: one standing there with a
+    /// horse kept there to draw it, fed today - and no more out than the fed
+    /// spare horses (2026-11-24: a horse come to a center already fed that
+    /// morning once drew one unfed).
+    fn horse_free(&self, store: u16) -> bool {
+        self.carts_out[1] < self.spare_horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0)
     }
 
     /// Puts the hauler's cart into a store, if it has room for one.
@@ -2092,6 +2097,13 @@ impl Game {
             } else if dedicated && n.cart == 0 && phase == Phase::Day && self.cart_for(n) == Some(n.at) {
                 // (Away from its center, only a hand cart.)
                 self.take_cart(n, n.at, n.at == n.job);
+            } else if dedicated && n.cart == 1 && n.carry == 0 && phase == Phase::Day && n.at == n.job && self.horse_free(n.at) {
+                // At its center with an empty hand cart, it trades it for a
+                // horse cart once a horse fed today is free to draw one (the
+                // owner, 2026-11-29: hay carried in after the haulers had set
+                // out left them with hand carts all day).
+                self.return_cart(n, n.at);
+                self.take_cart(n, n.at, true);
             }
             self.eat(n, phase, day);
             // Of an evening, clothes for the winter, put on where they are
