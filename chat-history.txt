@@ -4527,6 +4527,8 @@ release after a new version or create a new tag V0.3.2
 in debug fill cannon towers instantly even if they are not filled make them have ammo on any load!
 i mean laoding of a game! if i press f8 after loading all towers should have full storage of amo!
 then build a new version when that is so
+make sure connon towers are saved as cannon towers, and when i click F8 all towers of any kind is filled witj there projectiles
+just make sure in a test that cannon towers are not loaded as any other tower
 
 == Session cdbdf7e2 (2026-11-30) ==
 when i click the garrison building, i want only one modal to open up. the warehouse can be a tab in the modal, no building should ever launch 2 windows
