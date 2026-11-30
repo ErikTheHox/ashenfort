@@ -2503,16 +2503,45 @@ A company holds:
 - `formed`, `anchor`, `facing`, `mustering`, a flow field and `charging`: the formation out of
   doors, as the old lances had it.
 
-`Game::step_companies` runs every tick. A company not formed checks for the dead within
-`GUARD_REACH` of its home door and turns out against them (anchor and post at the door). A formed
-one calls its members out (`call_out`: those at their garrison come out of its door on a way to
-the anchor routed by the garrison's hub field; veterans walking home turn back; new recruits
-first fetch their arrows and armour), picks its target by its order (none for `Hold`; the
-nearest within `GUARD_REACH` of the post for `Guard`; the nearest anywhere for `Attack`, which
-turns into `Hold` where it stands when none are left; and, whatever the order, the dead within
-bow range of the anchor are faced), musters, and advances the anchor by its flow field at the pace
-of its slowest - or, with nothing to fight, back to its post, and in if it is not out
-(`stand_down`). `Game::fight` moves each soldier in line to their place and strikes or shoots.
+`Game::step_companies` runs every tick. A company not formed asks `guard_aim` round its home
+door and turns out when it answers (anchor and post at the door). A formed one calls its members
+out (`call_out`: those at their garrison come out of its door on a way to the anchor routed by
+the garrison's hub field; veterans walking home turn back; new recruits first fetch their arrows
+and armour) and picks its target: kept to its ground - on `Guard` round its post, at home round
+its door - by `guard_aim`; none for `Hold`; the nearest anywhere for `Attack`, which stands
+where it is, still on attack, when none are left; for those two the dead within bow range of the
+anchor are faced. With a target it musters and advances the anchor by its flow field at the pace
+of its slowest; with none, to where `guard_aim` has it wait (`Lie`), facing the dead it waits for,
+else back to its post, and in if it is not out (`stand_down`). `Game::fight` moves each soldier
+in line to their place and strikes or shoots.
+
+**Keeping the ground** (since 2026-11-29: the owner, "soldiers will try to path find to enemies
+that will ford a river ... they wait for enemies across rivvers and dont run stupidily away").
+The ground a company keeps is measured as soldiers walk: `Ground`, a field from the spot (post,
+or the garrison's door) over the soldiers' grid (`Nav::wade`: a stream waded, a river or a lake
+not - the dead wade a river, soldiers keep to the bridges), every open cell costing one, so
+`Ground::walk` is pixels walked (a road reaches no further than a meadow), out to `GUARD_REACH`.
+Kept in the company, not saved, made again when the spot's cell changes or `GUARD_GROUND_TICKS`
+on. `guard_aim` does nothing while none of the dead are within `GUARD_REACH + GUARD_LOOK` of the
+spot as the crow flies. Else, in `aim_in`: the nearest of the dead within `BOW_RANGE` of the
+anchor that it walks to about as straight as it lies (`Ground::walk` of it no more than the
+anchor's and 1.5 times the straight line) is fought - not one in the water or over it; the bows
+shoot those anyway (`fight`). The rest are waited for, every `GUARD_RETHINK` ticks
+(`lie_in_wait`): the `GUARD_TRACED` nearest cells with the dead in them (a raid's head) are each
+followed along the dead's way (`Game::way_at`: the tide, else the way to the hall) for up to
+`GUARD_TRACE` cells, each step timed at the walker's pace (`dead::speed_of`), at
+`MOAT_WADE_PACE` (a giant `GIANT_WADE_PACE`) in a river's or a stream's cell. Of the cells on its
+way within `GUARD_REACH` walked, the nearest the spot that the company gets to no later than the
+dead (its march: the anchor's walk and the cell's, or 1.5 times the straight line, at its pace)
+is that one's meeting place; of all of them, the soonest met. Within `GUARD_SLACK` of the spot
+it is the spot: a way that runs through the post is waited for there. One of the dead at work on
+something (prey, a building it tears at), in the town (`reached`, or its cell's way
+`DIR_GOAL`), or with no way known, is met where it stands, as soon as the company can get there.
+The dead in the air are not gone after (`lie_in_wait` leaves them out): they outfly a company.
+A new place within `GUARD_SHIFT` of the last keeps the last (no shuffling as the dead move on).
+A blade breaks from the line only for the dead he can walk straight to (`nearest_on_foot`,
+`open_walk`: every cell on the line open on the soldiers' grid) - not one in a river or over it,
+which `go_to` would have taken him round to by a bridge. `tests/guard.rs`.
 
 **Kinds of dead** (2026-11-19, `sim::dead`): each `Skeleton` has a `DeadKind` - `Skeleton`,
 `Giant`, `Hound`, `Crow`, `Necromancer`, `Armoured`, `Bloated` - made with `Skeleton::new` (its
