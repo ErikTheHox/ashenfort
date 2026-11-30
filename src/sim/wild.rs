@@ -431,6 +431,38 @@ impl Game {
         }
     }
 
+    /// The middle of the loose stone nearest `from` within `reach` px, if
+    /// any (a forester's round its hut: FORESTER_STONE_REACH).
+    pub(super) fn stone_near(&mut self, from: (f32, f32), reach: f32) -> Option<(f32, f32)> {
+        let world = &mut self.world;
+        let per_row = (world.size / CHUNK) as i32;
+        let (cx, cy) = (from.0 as i32 / CHUNK as i32, from.1 as i32 / CHUNK as i32);
+        let r = reach as i32 / CHUNK as i32 + 1;
+        // (Again whenever the nearest turns out built over.)
+        loop {
+            let mut best: Option<(f32, usize, (f32, f32))> = None;
+            for ky in (cy - r).max(0)..=(cy + r).min(per_row - 1) {
+                for kx in (cx - r).max(0)..=(cx + r).min(per_row - 1) {
+                    let c = (ky * per_row + kx) as usize;
+                    if world.stone_count[c] == 0 {
+                        continue;
+                    }
+                    for (cell, s) in world.stones_in_chunk(c) {
+                        let spot = (s.cx(), s.cy());
+                        let d = (spot.0 - from.0).powi(2) + (spot.1 - from.1).powi(2);
+                        if d <= reach * reach && best.is_none_or(|(best_d, ..)| d < best_d) {
+                            best = Some((d, cell, spot));
+                        }
+                    }
+                }
+            }
+            let (_, cell, spot) = best?;
+            if world.stone_lies(cell) {
+                return Some(spot);
+            }
+        }
+    }
+
     /// Are the horses short of hay, with no farm yet to mow it? Then idle
     /// hands mow the grass near the town (not under snow).
     pub(super) fn hay_short(&self) -> bool {

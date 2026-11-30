@@ -43,6 +43,10 @@ pub(super) enum Work {
     /// A mine's horses at its gin: how much faster it digs for them (%),
     /// how many there are, and whether they graze today (no hay eaten).
     Horses { pace: u32, horses: u8, grazing: bool },
+    /// An animal farm's (`Game::herd_rows`): what it is - written in
+    /// place of the feed where none goes in - the head it adds, in place
+    /// of a good, and its tip.
+    Herd { label: &'static str, figure: String, tip: Vec<String> },
 }
 
 /// A line of a card above its goods.
@@ -306,7 +310,13 @@ impl Row {
             Row::Recipe { from, to, work, .. } => {
                 let ins = from.iter().map(stock_w).max().unwrap_or(0);
                 let out = to.as_ref().map_or_else(|| text_width(&wear_figure(work)), stock_w);
-                3 + ins + if from.is_empty() { 0 } else { 3 * CHAR_W } + out + 4 + RECIPE_H + 4
+                // (An animal farm's line with no feed: its name before the ">".)
+                let ins = match work {
+                    Work::Herd { label, .. } if from.is_empty() => text_width(label),
+                    _ => ins,
+                };
+                let arrow = !from.is_empty() || matches!(work, Work::Herd { .. });
+                3 + ins + if arrow { 3 * CHAR_W } else { 0 } + out + 4 + RECIPE_H + 4
             }
             Row::Bar(l, ..) => text_width(l) + 14 * CHAR_W,
             Row::Workers { most, .. } => pips_w(*most).max(text_width("WORKERS")) + 3 * CHAR_W + 2 * STEP + stepper_figure_w() + 8,
@@ -361,6 +371,7 @@ fn stock_w(s: &Stock) -> i32 {
 fn wear_figure(work: &Work) -> String {
     match work {
         Work::Wear { pace } | Work::Horses { pace, .. } => format!("+{pace}%"),
+        Work::Herd { figure, .. } => figure.clone(),
         Work::Batch { .. } => String::new(),
     }
 }
@@ -1020,7 +1031,9 @@ impl Session {
         if let Some((name, have, most)) = pen {
             rows.push(Row::Pair(name.to_string(), format!("{have}/{most}"), INK));
         }
-        let output = charted(b);
+        // (One that makes to order charts its first good till it has made
+        // something: the chart is there before the first order, as the band is.)
+        let output = charted(b).or(crate::sim::order_goods(kind).first().copied());
         // What it made a day over the last six days and today so far,
         // today's lit, and over the past year (`made_days`), as a chart.
         let week = |per_day: &[u32; crate::config::YEAR_DAYS as usize], now: u32| week_and_today(per_day, g.clock.day(), now);
@@ -1053,7 +1066,8 @@ impl Session {
             }
             // (A brewery's barrel for each brew.)
             let barrel = (kind == Kind::Brewery).then_some((Cargo::Barrels, 1));
-            for &(c, per) in g.extras_of(i).iter().chain(barrel.as_ref()) {
+            // (The extras of the batch shown: an idle smith's too, `Game::batch`.)
+            for &(c, per) in crate::sim::npc::extras(to).iter().chain(barrel.as_ref()) {
                 ins.push(stock(c, per, b.goods[c as usize], keep(c)));
             }
             let most = if kind == Kind::CharcoalBurner { crate::config::KILN_COAL } else { made_room };
@@ -1069,6 +1083,14 @@ impl Session {
             let pace = ((b.tool_pace() - 1.0) * 100.0).round() as u32;
             rows.push(Row::Recipe { from: vec![tools], to: None, work: Work::Wear { pace }, progress: (have > 0).then(|| b.tool_worn()) });
             shown.push(Cargo::Tools);
+        }
+        // An animal farm's work (the owner, 2026-11-29): the feed going in >
+        // what comes out, each ring the time to the midnight it comes on.
+        for h in g.herd_rows(i) {
+            let from: Vec<Stock> = h.feed.iter().map(|&(c, per, have, most)| stock(c, per, have, most)).collect();
+            let to = h.out.map(|(c, per, have, most)| stock(c, per, have, most));
+            shown.extend(from.iter().map(|s| s.cargo).chain(to.as_ref().map(|s| s.cargo)));
+            rows.push(Row::Recipe { from, to, work: Work::Herd { label: h.label, figure: h.figure, tip: h.tip }, progress: h.progress });
         }
         // A mine's horses as its tools are (the owner, 2026-11-24): the hay
         // they eat, a unit a horse a day, of what it keeps; how much faster
@@ -1333,7 +1355,14 @@ impl Session {
                     for (k, st) in from.iter().enumerate() {
                         draw_stock(frame, st, x, top + k as i32 * STOCK_H, true, false);
                     }
-                    if !from.is_empty() {
+                    if let Work::Herd { label, .. } = work
+                        && from.is_empty()
+                    {
+                        text(frame, x, mid - CHAR_H / 2, label, INK);
+                        x += text_width(label) + CHAR_W;
+                        text(frame, x, mid - CHAR_H / 2, ">", GOLD);
+                        x += 2 * CHAR_W;
+                    } else if !from.is_empty() {
                         x += from.iter().map(stock_w).max().unwrap_or(0) + CHAR_W;
                         text(frame, x, mid - CHAR_H / 2, ">", GOLD);
                         x += 2 * CHAR_W;
@@ -1685,6 +1714,8 @@ impl Row {
                         });
                     }
                     (None, Work::Batch { .. }) => {}
+                    // (Its own lines, the feed of every kind among them.)
+                    (_, Work::Herd { tip, .. }) => return Some(tip.clone()),
                 }
                 lines.extend(from.iter().chain(to.as_ref()).map(|s| format!("{}: {} HERE, KEEPS UP TO {}", s.cargo.name(), s.have, s.most)));
                 Some(lines)

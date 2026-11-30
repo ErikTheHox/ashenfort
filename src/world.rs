@@ -2518,13 +2518,17 @@ impl World {
                 let (cx, cy) = (c % per_row, c / per_row);
                 let mut any = false;
                 for y in cy * CHUNK..(cy + 1) * CHUNK {
-                    let row = &mut self.wear[y * self.size + cx * CHUNK..y * self.size + (cx + 1) * CHUNK];
-                    for w in row.iter_mut() {
+                    let at = y * self.size + cx * CHUNK;
+                    let row = &mut self.wear[at..at + CHUNK];
+                    let cover = &self.cover[at..at + CHUNK];
+                    for (w, &c) in row.iter_mut().zip(cover) {
                         if *w > 0 {
-                            // A road worn to packed fades slowly - a point a
-                            // turn, a season and a half unwalked - what is
-                            // less, by a share of its wear as before.
-                            *w -= if *w >= WEAR_PACKED { 1 } else { (*w >> 5).max(1) };
+                            // A road worn to packed fades slowly - two points
+                            // a turn above WEAR_FAST_DECAY, one down to
+                            // WEAR_PACKED, some 10 days unwalked - what is
+                            // less, by a share of its wear as before. (Under
+                            // a building the layer holds its heat: one point.)
+                            *w -= if *w >= WEAR_FAST_DECAY && c < C_BUILDING { 2 } else if *w >= WEAR_PACKED { 1 } else { (*w >> 5).max(1) };
                             any |= *w > 0;
                         }
                     }

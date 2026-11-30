@@ -148,6 +148,96 @@ pub struct Company {
     /// (`Command::Form`); None: the way it came.
     pub rank: u8,
     pub stand: Option<(f32, f32)>,
+    /// The ground it keeps - on guard round its post, at home round its
+    /// garrison's door - as soldiers walk (`Ground`), and where it waits
+    /// for the dead on their way there (`Lie`) and the tick that was last
+    /// worked out (`Game::guard_aim`). Made again after a load.
+    #[serde(skip)]
+    ground: Option<Ground>,
+    #[serde(skip)]
+    lie: Option<Lie>,
+    #[serde(skip)]
+    lie_at: Option<u64>,
+}
+
+/// How far soldiers walk from a spot to every cell round it, out to
+/// GUARD_REACH and a bow's reach more: the ground a company keeps. Over a river
+/// - the dead wade it, soldiers keep to the bridges - a place is as far as
+/// the way round by the bridge, out of the ground if that is further than
+/// GUARD_REACH (the owner, 2026-11-29: a company at a ford went round by a
+/// bridge far off after the dead on the far bank, and they crossed where it
+/// had stood). In pixels as walked, every open cell of the soldiers' grid
+/// alike (`Nav::wade`: a stream waded, a river or a lake not) - a road
+/// reaches no further than a meadow.
+struct Ground {
+    /// The spot's cell, and the tick it was made.
+    from: (i32, i32),
+    made: u64,
+    x0: i32,
+    y0: i32,
+    w: usize,
+    h: usize,
+    /// Per cell of the window, in tenths of a cell's side walked
+    /// (`FieldWork::heights` over cells that all cost one); u32::MAX where
+    /// soldiers cannot get to.
+    walk: Vec<u32>,
+}
+
+impl Ground {
+    fn new(nav: &super::nav::Nav, at: (f32, f32), tick: u64) -> Ground {
+        let c = CELL as f32;
+        let from = ((at.0 / c).floor() as i32, (at.1 / c).floor() as i32);
+        // (A bow's reach past the ground: the dead close by a company at
+        // its edge are walked to as well.)
+        let r = ((GUARD_REACH + BOW_RANGE) / c) as i32 + 2;
+        let n = nav.n as i32;
+        let (x0, y0) = ((from.0 - r).max(0), (from.1 - r).max(0));
+        let (x1, y1) = ((from.0 + r + 1).min(n), (from.1 + r + 1).min(n));
+        let (w, h) = ((x1 - x0).max(0) as usize, (y1 - y0).max(0) as usize);
+        let open: Vec<u8> = (0..h as i32).flat_map(|ly| (0..w as i32).map(move |lx| (x0 + lx, y0 + ly))).map(|(cx, cy)| (nav.wade_at(cx, cy) != 0) as u8).collect();
+        // (From the spot's cell, or the open cells nearest it: a post by a
+        // house's corner, a garrison's door.)
+        let local = |(cx, cy): (i32, i32)| (cx >= x0 && cy >= y0 && cx < x0 + w as i32 && cy < y0 + h as i32).then(|| (cy - y0) as usize * w + (cx - x0) as usize).filter(|&i| open[i] != 0);
+        let seeds: Vec<usize> = (0..=2).find_map(|ring: i32| {
+            let cells: Vec<usize> = (-ring..=ring).flat_map(|dy| (-ring..=ring).map(move |dx| (from.0 + dx, from.1 + dy))).filter_map(local).collect();
+            (!cells.is_empty()).then_some(cells)
+        }).unwrap_or_default();
+        let mut work = super::nav::FieldWork::seeded(&open, (x0 as usize, y0 as usize, w, h), seeds.into_iter());
+        work.work(usize::MAX);
+        Ground { from, made: tick, x0, y0, w, h, walk: work.heights() }
+    }
+
+    /// How far soldiers walk from the spot to this pixel (its cell), if
+    /// they can get there at all within the window.
+    fn walk(&self, x: f32, y: f32) -> Option<f32> {
+        let c = CELL as f32;
+        let (lx, ly) = ((x / c).floor() as i32 - self.x0, (y / c).floor() as i32 - self.y0);
+        if lx < 0 || ly < 0 || lx >= self.w as i32 || ly >= self.h as i32 {
+            return None;
+        }
+        // (A step of one cell's side is 10: `FieldWork`'s 5 times the two cells' cost.)
+        let d = self.walk[ly as usize * self.w + lx as usize];
+        (d != u32::MAX).then(|| d as f32 * c / 10.0)
+    }
+}
+
+/// Where a company keeping its ground waits for the dead (`Game::lie_in_wait`):
+/// the place, the way it faces there (toward the dead it waits for), and
+/// the spot whose ground it was found in.
+#[derive(Clone, Copy, Debug)]
+struct Lie {
+    at: (f32, f32),
+    look: (f32, f32),
+    base: (f32, f32),
+}
+
+/// What a company keeping its ground does about the dead (`Game::guard_aim`).
+enum Aim {
+    /// Fight the one there: close by, and walked to without a way round.
+    Fight((f32, f32)),
+    /// Wait for them there, on their way.
+    Wait(Lie),
+    None,
 }
 
 impl Company {
@@ -187,6 +277,9 @@ impl Company {
             way_sought: None,
             marching: false,
             wall: None,
+            ground: None,
+            lie: None,
+            lie_at: None,
         }
     }
 
@@ -1986,6 +2079,153 @@ impl Game {
         self.skeletons.iter().filter(|d| fliers || !d.kind.flies()).map(|d| (d.x, d.y)).filter(|d| (d.0 - from.0).hypot(d.1 - from.1) < reach).min_by(|a, b| (a.0 - from.0).hypot(a.1 - from.1).total_cmp(&(b.0 - from.0).hypot(b.1 - from.1)))
     }
 
+    /// What company `k`, keeping the ground round `base` - on guard, its
+    /// post; at home, its garrison's door - does about the dead, standing at
+    /// `anchor` and marching at `pace` (the owner, 2026-11-29: "they wait
+    /// for enemies across rivvers and dont run stupidily away"). Those
+    /// close by - within a bow's reach - it fights, if it can walk to them
+    /// without a way round: not one in the water, nor over it. The rest it
+    /// waits for on their way (`lie_in_wait`), looked at afresh every
+    /// GUARD_RETHINK ticks. None: none of the dead comes into its ground.
+    fn guard_aim(&mut self, k: usize, base: (f32, f32), anchor: (f32, f32), pace: f32, shoots: bool) -> Aim {
+        let tick = self.clock.tick;
+        // (None of the dead near: nothing to work out.)
+        if self.quarry(GUARD_REACH + GUARD_LOOK, base, shoots).is_none() {
+            let c = &mut self.companies[k];
+            (c.lie, c.lie_at) = (None, None);
+            return Aim::None;
+        }
+        // Its ground: made afresh when its spot moved, or now and then.
+        let c = CELL as f32;
+        let from = ((base.0 / c).floor() as i32, (base.1 / c).floor() as i32);
+        let ground = match self.companies[k].ground.take() {
+            Some(g) if g.from == from && tick < g.made + GUARD_GROUND_TICKS => g,
+            _ => Ground::new(&self.nav, base, tick),
+        };
+        let aim = self.aim_in(k, &ground, base, anchor, pace, shoots);
+        self.companies[k].ground = Some(ground);
+        aim
+    }
+
+    fn aim_in(&mut self, k: usize, ground: &Ground, base: (f32, f32), anchor: (f32, f32), pace: f32, shoots: bool) -> Aim {
+        // Close by: the nearest it walks to about as straight as it lies.
+        let from = ground.walk(anchor.0, anchor.1).unwrap_or_else(|| (anchor.0 - base.0).hypot(anchor.1 - base.1));
+        let on_foot = |x: f32, y: f32| {
+            let straight = (x - anchor.0).hypot(y - anchor.1);
+            ground.walk(x, y).is_some_and(|w| w <= from + straight * 1.5 + 2.0 * CELL as f32)
+        };
+        let close = self
+            .skeletons
+            .iter()
+            .filter(|d| (shoots || !d.kind.flies()) && (d.x - anchor.0).hypot(d.y - anchor.1) < BOW_RANGE && on_foot(d.x, d.y))
+            .min_by(|a, b| (a.x - anchor.0).hypot(a.y - anchor.1).total_cmp(&(b.x - anchor.0).hypot(b.y - anchor.1)));
+        if let Some(d) = close {
+            return Aim::Fight((d.x, d.y));
+        }
+        // The rest, on their way: kept between looks, and unless the new
+        // place is GUARD_SHIFT from it (or its spot moved).
+        let tick = self.clock.tick;
+        let c = &self.companies[k];
+        let kept = c.lie.filter(|l| l.base == base);
+        if c.lie_at.is_some_and(|at| tick < at + GUARD_RETHINK) {
+            return kept.map_or(Aim::None, Aim::Wait);
+        }
+        let lie = self.lie_in_wait(ground, base, anchor, pace).map(|new| match kept {
+            Some(old) if (old.at.0 - new.at.0).hypot(old.at.1 - new.at.1) < GUARD_SHIFT => Lie { look: new.look, ..old },
+            _ => new,
+        });
+        let c = &mut self.companies[k];
+        (c.lie, c.lie_at) = (lie, Some(tick));
+        lie.map_or(Aim::None, Aim::Wait)
+    }
+
+    /// Where a company keeping `ground` round `base`, at `anchor`, waits
+    /// for the dead (the owner, 2026-11-29: "calculate the enemies position
+    /// based on when our soldiers will reach them, and where the enemy will
+    /// be at that time"). Each of the dead near - the GUARD_TRACED nearest
+    /// cells of them, a raid's head - is followed ahead along its way, the
+    /// way the dead go from cell to cell (`way_at`), at its own pace and
+    /// slower wading, with when it will be at each cell. Of the cells on
+    /// its way that lie in the ground (dry: soldiers stand there) and that
+    /// the company gets to first, the nearest `base` as walked is where to
+    /// meet it - `base` itself for a way that runs within GUARD_SLACK of it:
+    /// it stands and lets them come; else where their way passes nearest,
+    /// to cut them off. Of the dead, the one it would meet soonest. One at
+    /// work on something - a building, one of the living - or already in
+    /// the town, or with no way known, is met where it is. Those in the
+    /// air are not gone after: they outfly a company, and its bows shoot
+    /// them as they come (`aim_in`). None: no way of theirs comes into the
+    /// ground.
+    fn lie_in_wait(&self, ground: &Ground, base: (f32, f32), anchor: (f32, f32), pace: f32) -> Option<Lie> {
+        let c = CELL as f32;
+        let cell = |x: f32, y: f32| ((x / c).floor() as i32, (y / c).floor() as i32);
+        let from = ground.walk(anchor.0, anchor.1).unwrap_or_else(|| (anchor.0 - base.0).hypot(anchor.1 - base.1));
+        // (Its march there: as straight as it lies, or round by `base` at the most.)
+        let ours = |at: (f32, f32), walk: f32| (from + walk).min((at.0 - anchor.0).hypot(at.1 - anchor.1) * 1.5) / pace.max(0.01);
+        let reach = GUARD_REACH + GUARD_LOOK;
+        let mut near: Vec<(f32, (i32, i32), usize)> = (0..self.skeletons.len())
+            .map(|i| (i, &self.skeletons[i]))
+            .filter(|(_, d)| !d.kind.flies())
+            .map(|(i, d)| ((d.x - base.0).hypot(d.y - base.1), cell(d.x, d.y), i))
+            .filter(|&(r, ..)| r < reach)
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
+        let mut seen = std::collections::HashSet::new();
+        near.retain(|&(_, at, _)| seen.insert(at));
+        near.truncate(GUARD_TRACED);
+        // (When we would meet, how far from `base`, where, and the one met.)
+        let mut best: Option<(f32, f32, (f32, f32), usize)> = None;
+        for &(_, (mut cx, mut cy), i) in &near {
+            let d = &self.skeletons[i];
+            let way = self.way_at(cx, cy);
+            let busy = d.prey != super::dead::Prey::None || d.lured.is_some() || d.reached || way == DIR_NONE || way == DIR_GOAL;
+            let speed = super::dead::speed_of(d.kind);
+            let wade = if d.giant() { GIANT_WADE_PACE } else { MOAT_WADE_PACE };
+            // Its own best: the cell of its way nearest `base`.
+            let mut mine: Option<(f32, f32, (f32, f32))> = None;
+            let mut t = 0.0f32;
+            for _ in 0..if busy { 1 } else { GUARD_TRACE } {
+                let at = if busy { (d.x, d.y) } else { (cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0) };
+                if let Some(walk) = ground.walk(at.0, at.1).filter(|&w| w <= GUARD_REACH) {
+                    let there = ours(at, walk);
+                    // (One at work stays where it is: met when we get there.)
+                    let when = if busy { there } else { t };
+                    if there <= when && mine.is_none_or(|m| walk < m.1) {
+                        mine = Some((when, walk, at));
+                    }
+                }
+                let way = self.way_at(cx, cy);
+                let Some(&(dx, dy)) = DIRS.get(way as usize).filter(|_| way != DIR_NONE && way != DIR_GOAL && !busy) else { break };
+                let step = if dx != 0 && dy != 0 { c * std::f32::consts::SQRT_2 } else { c };
+                let wet = self.nav.river_at(cx, cy) || self.nav.stream_at(cx, cy);
+                t += step / (speed * if wet { wade } else { 1.0 });
+                (cx, cy) = (cx + dx, cy + dy);
+            }
+            if let Some((when, walk, at)) = mine
+                && best.is_none_or(|b| (when, walk) < (b.0, b.1))
+            {
+                best = Some((when, walk, at, i));
+            }
+        }
+        let (_, walk, at, i) = best?;
+        let at = if walk <= GUARD_SLACK { base } else { at };
+        Some(Lie { at, look: (self.skeletons[i].x, self.skeletons[i].y), base })
+    }
+
+    /// Can a soldier walk straight from one point to another - nothing in
+    /// the way the soldiers' grid shuts (a river, a lake, a house): not
+    /// round by a bridge?
+    fn open_walk(&self, from: (f32, f32), to: (f32, f32)) -> bool {
+        let c = CELL as f32;
+        let d = (to.0 - from.0).hypot(to.1 - from.1);
+        let steps = (d / 2.0).ceil().max(1.0) as i32;
+        (1..=steps).all(|k| {
+            let t = k as f32 / steps as f32;
+            let (x, y) = (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+            self.nav.wade_at((x / c).floor() as i32, (y / c).floor() as i32) != 0
+        })
+    }
+
     /// Moves every company. One at home turns out when the dead come within
     /// GUARD_REACH of its garrison, and goes back in when they are gone. One
     /// out of doors calls its soldiers out to it, musters till all are in
@@ -2025,8 +2265,17 @@ impl Game {
             // (Only a company that shoots goes after the dead in the air.)
             let shoots = c.members.iter().any(|id| self.soldiers[index[id]].arm.bow());
             if !c.formed {
-                // At home: out against the dead that come near.
-                let near = self.quarry(GUARD_REACH, door, shoots);
+                // At home: out against the dead that come near - close by,
+                // or whose way comes into the ground round its garrison as
+                // soldiers walk (`guard_aim`; since 2026-11-29: within
+                // GUARD_REACH as the crow flies before, the dead over a
+                // river too).
+                let pace = self.march_pace(k, &index);
+                let near = match self.guard_aim(k, door, door, pace, shoots) {
+                    Aim::Fight(d) => Some(d),
+                    Aim::Wait(lie) => Some(lie.look),
+                    Aim::None => None,
+                };
                 if let Some(d) = near {
                     let c = &mut self.companies[k];
                     let (dx, dy) = (d.0 - door.0, d.1 - door.1);
@@ -2045,44 +2294,59 @@ impl Game {
                 continue;
             }
             let c = &self.companies[k];
-            let (order, out, post, anchor) = (c.order, c.out, c.post, c.anchor);
-            let target = if !out {
-                self.quarry(GUARD_REACH, door, shoots)
-            } else {
-                match order {
-                    Order::Hold => None,
-                    Order::Guard => self.quarry(GUARD_REACH, post, shoots),
-                    Order::Attack => self.quarry(f32::MAX, anchor, shoots),
-                }
-            };
-            // None to attack: they stand where they are, still on attack -
-            // out after the next of the dead to come (the owner, 2026-11-21:
-            // before, they were put on hold, so an attack ordered with none
-            // of the dead about turned to hold at once).
-            if out && order == Order::Attack && target.is_none() {
-                let c = &mut self.companies[k];
-                c.post = c.anchor;
-            }
-            // Holding, or none in reach: the dead come to them, or not at all.
-            let target = target.or_else(|| self.quarry(BOW_RANGE, anchor, shoots));
-            // On the march where the player sent it: to its post, the dead
-            // or not (its bows shoot in passing: `fight`).
-            let target = target.filter(|_| !self.companies[k].marching);
+            let (order, out, post, anchor, marching) = (c.order, c.out, c.post, c.anchor, c.marching);
             let pace = self.march_pace(k, &index);
+            // Keeping its ground - on guard round its post, at home round
+            // its garrison's door: it fights the dead close by that it can
+            // walk to, and waits for the rest on their way where it comes
+            // nearest (`guard_aim`; the owner, 2026-11-29). On the march
+            // where the player sent it: to its post, the dead or not (its
+            // bows shoot in passing: `fight`).
+            let (target, lie) = if marching {
+                (None, None)
+            } else if !out || order == Order::Guard {
+                match self.guard_aim(k, if out { post } else { door }, anchor, pace, shoots) {
+                    Aim::Fight(d) => (Some(d), None),
+                    Aim::Wait(lie) => (None, Some(lie)),
+                    Aim::None => (None, None),
+                }
+            } else {
+                let target = match order {
+                    Order::Attack => self.quarry(f32::MAX, anchor, shoots),
+                    _ => None,
+                };
+                // None to attack: they stand where they are, still on attack -
+                // out after the next of the dead to come (the owner, 2026-11-21:
+                // before, they were put on hold, so an attack ordered with none
+                // of the dead about turned to hold at once).
+                if order == Order::Attack && target.is_none() {
+                    let c = &mut self.companies[k];
+                    c.post = c.anchor;
+                }
+                // Holding, or none in reach: the dead come to them, or not at all.
+                (target.or_else(|| self.quarry(BOW_RANGE, anchor, shoots)), None)
+            };
             let members: Vec<&Soldier> = self.companies[k].members.iter().map(|id| &self.soldiers[index[id]]).collect();
             let front = members.iter().any(|s| s.arm.front());
             let Some(target) = target else {
-                // Nothing to fight: to its post - to stand there, or in.
+                // Nothing to fight: to where it waits for the dead on their
+                // way, facing them; else to its post - to stand there, or in.
                 let c = &mut self.companies[k];
                 c.mustering = None;
-                let post = c.post;
-                let away = (anchor.0 - post.0).hypot(anchor.1 - post.1);
+                let to = lie.map_or(c.post, |l| l.at);
+                let away = (anchor.0 - to.0).hypot(anchor.1 - to.1);
                 // (There: its order again.)
                 c.marching &= away > 2.0;
                 if away > 2.0 {
-                    let (dx, dy) = (post.0 - anchor.0, post.1 - anchor.1);
+                    let (dx, dy) = (to.0 - anchor.0, to.1 - anchor.1);
                     c.facing = (dx / away, dy / away);
-                    self.advance(k, post, pace);
+                    self.advance(k, to, pace);
+                } else if let Some(l) = lie {
+                    let (dx, dy) = (l.look.0 - anchor.0, l.look.1 - anchor.1);
+                    let d = dx.hypot(dy);
+                    if d > 0.5 {
+                        c.facing = (dx / d, dy / d);
+                    }
                 } else if out && let Some(stand) = c.stand {
                     // At its post: facing the way it was drawn out.
                     c.facing = stand;
@@ -2552,7 +2816,9 @@ impl Game {
         // shape and wheeled about, striking).
         let blade = matches!(s.arm, Arm::Sword | Arm::Militia);
         // (Not on the march where the player sent them: they keep their places.)
-        let chase = if watch.is_none() && blade && s.up.is_none() && !self.companies[k].marching { self.nearest_dead(s.x, s.y, ENGAGE_RANGE, false) } else { None };
+        // (Only one he can walk straight to: not one in the water or over
+        // it - round by a bridge he went, 2026-11-29.)
+        let chase = if watch.is_none() && blade && s.up.is_none() && !self.companies[k].marching { self.nearest_on_foot(s.x, s.y, ENGAGE_RANGE) } else { None };
         if let Some(d) = chase {
             let at = (self.skeletons[d].x, self.skeletons[d].y);
             if (at.0 - s.x).hypot(at.1 - s.y) > SWORD_REACH * 0.8 {
@@ -2829,6 +3095,18 @@ impl Game {
             .filter(|&k| fliers || !self.skeletons[k].kind.flies())
             .map(|k| ((self.skeletons[k].x - x).powi(2) + (self.skeletons[k].y - y).powi(2), k))
             .filter(|&(d, _)| d < r * r)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, k)| k)
+    }
+
+    /// The nearest of the dead on the ground within `r` that a soldier can
+    /// walk straight to (`open_walk`).
+    fn nearest_on_foot(&self, x: f32, y: f32, r: f32) -> Option<usize> {
+        (0..self.skeletons.len())
+            .filter(|&k| !self.skeletons[k].kind.flies())
+            .map(|k| ((self.skeletons[k].x - x).powi(2) + (self.skeletons[k].y - y).powi(2), k))
+            .filter(|&(d, _)| d < r * r)
+            .filter(|&(_, k)| self.open_walk((x, y), (self.skeletons[k].x, self.skeletons[k].y)))
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, k)| k)
     }

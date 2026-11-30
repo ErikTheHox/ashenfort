@@ -4098,6 +4098,12 @@ pub struct Building {
     /// Wood lying at the building to be fetched: trees felled clearing its
     /// site, its yard or its land. A site's builders use it first.
     pub felled: u8,
+    /// A forester's hut: trees its foresters have felled since one of them
+    /// last went for a loose stone (FORESTER_STONE_EVERY).
+    pub since_stone: u8,
+    /// Stone lying at a forester's hut to be fetched: mined round it while
+    /// no store had room for it.
+    pub stone_pile: u8,
     /// Fields of a farm, or the rock face of a mine.
     pub sweep: Option<Sweep>,
 }
