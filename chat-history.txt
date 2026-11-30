@@ -4577,6 +4577,9 @@ forester decrease the auto construction of them by 20%
 Hay cutter, decrease them by 50%, first one can stay
 decrease the mills by 30%, first can stay unchanged
   Foresters: making the villagers' rule 20% stricter gave 19 forester huts instead of 20 in 3 towns at day 40 (they catch up while wood stays short). How should the 20% cut work? -> Hard cap on the count (Recommended)
+yes these are all, just lessw buildings, current foresters are just crazy levels 4000 wood at summer year 2 are just stupid level
+then cut even more buildings
+  The 4,000 wood at summer of year 2 stays even with forester huts halved: most of it comes from trees felled on building sites and farm land, not from foresters. What should I cut? -> Measure, then cut the source (Recommended)
 
 == Session 27eb941c (2026-11-30) ==
 the food hover in menu in the top. remove all the text "click where it is made" can be kept but the other text can go. at the bottom of the list have no icon and text "total"  then sumarice each column, for a fast overlook. remove the text from the other top menu items and just kee pthe "click where it is made" text

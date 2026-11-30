@@ -552,7 +552,9 @@ pub const MARKET_FOOD: u32 = 60;
 /// there is this much grain in store, a bakery for every mill, and a pair of
 /// them for every PEOPLE_PER_MILL people (100 till 2026-11-30, the owner's:
 /// "decrease the mills by 30%, first can stay unchanged" - the first comes
-/// at any size).
+/// at any size; past the first few the grain, not the cap, set how many, so
+/// the cap is set below what the towns had: two grown 80 days had one per
+/// 145 people).
 pub const MILL_TICKS: u32 = 60;
 /// The wind changes over about this many ticks (some hours of a day). A
 /// windmill turns at a speed set by the wind: in a gale it grinds WIND_MILL.1
@@ -888,7 +890,7 @@ pub const HEN_PEOPLE: usize = 40;
 pub const HEN_ROUNDS: (f32, f32) = (2.0 / 24.0, 1.0 / 24.0);
 pub const BAKE_TICKS: u32 = 120;
 pub const MILL_MIN_GRAIN: u32 = 60;
-pub const PEOPLE_PER_MILL: usize = 143;
+pub const PEOPLE_PER_MILL: usize = 200;
 /// A fisher lands FISH_CATCH food every FISH_TICKS (in winter, through the
 /// ice, WINTER_FISH_SLOWER times as long), and fishes whenever the stores have room. Villagers found
 /// a dock for every PEOPLE_PER_DOCK of them, on a bank within DOCK_SEARCH
@@ -2664,11 +2666,12 @@ pub const WORK_SHARE: f32 = 0.45;
 /// Villagers found a forester while wood is short, one for every
 /// HEARTHS_PER_FORESTER hearths (sites counted) and every PEOPLE_PER_FORESTER
 /// people at most (10 and 12 till 2026-11-30, the owner's: "forester
-/// decrease the auto construction of them by 20%" - a hard cap: three towns
-/// grown 40 days had about one per 47 people, and a stricter hearth rule
-/// alone was caught up with while wood stayed short).
+/// decrease the auto construction of them by 20%" - a hard cap: their count
+/// is set while wood is short, till the town has some 200 people, and a
+/// stricter hearth rule alone was caught up with; at one per 35, three towns
+/// grown 40 days had 18 against about 22, at 40 about 28% fewer, at 60 half).
 pub const HEARTHS_PER_FORESTER: f32 = 12.5;
-pub const PEOPLE_PER_FORESTER: usize = 40;
+pub const PEOPLE_PER_FORESTER: usize = 35;
 /// A forester's hut clears the loose stones round it (the owner,
 /// 2026-11-29): after every FORESTER_STONE_EVERY trees its foresters fell,
 /// the next one out mines the nearest stone within FORESTER_STONE_REACH px
