@@ -308,6 +308,9 @@ impl Session {
                 let bows = b.goods[Cargo::Bows as usize];
                 let arrows = Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF;
                 p.line(&mut y, format!("{bows} BOWS AND {arrows} ARROWS IN ITS STORE"), DIM);
+                // (Its training, a year staffed to the full: the owner, 2026-11-30.)
+                let more = game.tower_drill(g);
+                p.line(&mut y, format!("TRAINED {:.0}% - +{:.0}% DAMAGE", more / TRAIN_MOST * 100.0, more * 100.0), DIM);
                 p.line(&mut y, "OPEN PLACES: THOSE HIDING IN IT, THEN THE GUARDS".to_string(), DIM);
                 p.line(&mut y, "NO CREW: BOWMEN POSTED BY IT TAKE THEM ALL".to_string(), DIM);
             } else {
