@@ -1099,14 +1099,26 @@ impl Game {
             shore.sort_unstable();
             shore
         };
+        // The pit's middle CLAY_INLAND px from the shore, its dug end toward
+        // the water: that end reaches 27 px behind its middle (the square pit,
+        // since 2026-11-20), so 3 or 9 px are left between it and the shore.
+        // (At 24 px, as for the round pit before, it stood out over the water
+        // nearly everywhere, and from 2026-11-26 till 2026-11-30 the pit went
+        // by the town instead - among the farms.)
+        let wet = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && is_water(self.world.ground[self.world.idx(x as usize, y as usize)]);
         for &(_, x, y) in shore.iter().take(CLAY_SHORE_TRIES) {
             for (dx, dy) in DIRS {
                 let len = ((dx * dx + dy * dy) as f32).sqrt();
                 let (ux, uy) = (dx as f32 / len, dy as f32 / len);
-                let (px, py) = ((x as f32 + ux * 24.0).floor() + 0.5, (y as f32 + uy * 24.0).floor() + 0.5);
-                let pose = Pose { mirror: false, span: 0, kind: Kind::ClayPit, x: px, y: py, dx: ux, dy: uy };
-                if self.free_ground(&pose) {
-                    return self.place(pose).is_ok();
+                for inland in CLAY_INLAND {
+                    let (px, py) = ((x as f32 + ux * inland).floor() + 0.5, (y as f32 + uy * inland).floor() + 0.5);
+                    if wet(px, py) {
+                        continue;
+                    }
+                    let pose = Pose { mirror: false, span: 0, kind: Kind::ClayPit, x: px, y: py, dx: ux, dy: uy };
+                    if self.free_ground(&pose) {
+                        return self.place(pose).is_ok();
+                    }
                 }
             }
         }

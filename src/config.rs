@@ -760,6 +760,9 @@ pub const CLAY_DOTS: usize = 3;
 /// square and tries the CLAY_SHORE_TRIES nearest the hall.
 pub const CLAY_SHORE_CELL: i32 = 16;
 pub const CLAY_SHORE_TRIES: usize = 120;
+/// How far inland of the shore the villagers set a clay pit's middle, each
+/// tried in turn (`Game::found_clay_pit`).
+pub const CLAY_INLAND: [f32; 2] = [30.0, 36.0];
 pub const CLAY_TICKS: u32 = 240;
 pub const CLAY_BATCH: u8 = 5;
 pub const CLAY_KEEP: u32 = 40;

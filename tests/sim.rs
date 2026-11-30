@@ -8157,12 +8157,14 @@ fn bricks_are_started_by_an_iron_mine_and_by_summer() {
 /// had dug one among the farms): water within CLAY_WATER of it, for the
 /// player and the villagers alike. With the only water outside every build
 /// area the villagers found none - not one by the town; with a shore in
-/// the area, one there.
+/// the area, one there, its dug end clear of the water.
 #[test]
 fn a_clay_pit_stands_by_water() {
     let mut world = World::blank(2048);
     for y in 0..2048 {
-        for x in 1900..2048 {
+        // (The shore off the 4 px grid the villagers look along: a pit
+        // 24 px inland of it, as till 2026-11-30, stood out over the water.)
+        for x in 1898..2048 {
             world.ground[y * 2048 + x] = G_WATER;
         }
     }
@@ -8174,9 +8176,9 @@ fn a_clay_pit_stands_by_water() {
     // The player: away from the water refused, by it allowed.
     assert_eq!(game.check_place(&pose(Kind::ClayPit, 1300.5, 1300.5, -1.0, 0.0)).err(), Some("A CLAY PIT MUST STAND BY WATER"));
     let pit = |x: f32| pose(Kind::ClayPit, x, 600.5, 1.0, 0.0);
-    let reach = (1700..1900).rev().map(|x| x as f32 + 0.5).find(|&x| game.check_place(&pit(x)).is_err_and(|e| e == "A CLAY PIT MUST STAND BY WATER")).expect("too far at some point");
+    let reach = (1700..1898).rev().map(|x| x as f32 + 0.5).find(|&x| game.check_place(&pit(x)).is_err_and(|e| e == "A CLAY PIT MUST STAND BY WATER")).expect("too far at some point");
     assert!(game.check_place(&pit(reach + 1.0)).is_ok(), "allowed a pixel nearer the water ({reach})");
-    let gap = 1900.0 - (reach + 1.0);
+    let gap = 1898.0 - (reach + 1.0);
     assert!(gap > CLAY_WATER, "the pit's middle more than CLAY_WATER from the water, its side within it: {gap}");
     // The villagers: the water beyond the build area, so no pit at all.
     game.buildings[planner as usize].as_mut().unwrap().zone[0] = 50;

@@ -531,8 +531,10 @@ every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay`
 till one stands) and then kilns - `BRICK_KILNS` from the first day of summer, one before once
 there is an iron mine, a home of tier 2 or a potter - ahead of the open-sites limit, with
 `found_clay_pit`: shore pixels inside every planner's build area (`plan_reach`), one to each
-`CLAY_SHORE_CELL` square, the `CLAY_SHORE_TRIES` nearest the hall tried, the pit 24 px inland of
-one, turned to the water; none fits, no pit (since 2026-11-30: no fallback by the town). While one
+`CLAY_SHORE_CELL` square, the `CLAY_SHORE_TRIES` nearest the hall tried, the pit's middle
+`CLAY_INLAND` (30, then 36) px inland of one, turned to the water - its dug end reaches 27 px
+behind its middle (24 px, as for the round pit before 2026-11-20, left it over the water nearly
+everywhere; the fallback by the town hid that from 2026-11-26 till 2026-11-30); none fits, no pit (since 2026-11-30: no fallback by the town). While one
 is being placed `Ui::draw_clay_ground` dots the whole view every `CLAY_DOTS` frame pixels (on the
 map's grid): the distance to water for every frame pixel of the view and a margin, by a two-pass
 chamfer (3 straight, 4 aslant) on one ground sample a pixel, then green where the ground can
