@@ -705,6 +705,28 @@ fn a_workplace_put_first_is_filled_first_and_full() {
     game.apply(Command::Prioritise(mine, false)).unwrap();
     run(&mut game, DAY_TICKS / 3);
     assert_eq!(workers(&game, mine), 0, "back in the order, the farm takes them again");
+    // Disabled (the owner, 2026-11-30): its people go to other work, nothing
+    // is made there or brought to it, and the plan founds none in its place;
+    // switched on again, it works as before.
+    game.apply(Command::Prioritise(mine, true)).unwrap();
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!(workers(&game, mine), Kind::Mine.jobs());
+    game.apply(Command::Disable(mine, true)).unwrap();
+    let b = game.buildings[mine as usize].as_ref().unwrap();
+    assert!(b.disabled && !b.first, "disabled, and so no longer first");
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!((workers(&game, mine), workers(&game, farm)), (0, 5), "its miners gone back to the farm");
+    let made = game.buildings[mine as usize].as_ref().unwrap().made[0];
+    run(&mut game, DAY_TICKS);
+    let b = game.buildings[mine as usize].as_ref().unwrap();
+    assert_eq!(b.made[0], made, "nothing dug while disabled");
+    assert!(ashenfort::sim::haul::supplies(b).iter().all(|&(c, _)| c == Cargo::Hay), "only its horses' hay brought: {:?}", ashenfort::sim::haul::supplies(b));
+    assert_eq!(game.why(mine), Some(ashenfort::sim::why::Why::Disabled));
+    assert!(game.apply(Command::Disable(game.hall.unwrap(), true)).is_err(), "not the hall");
+    game.apply(Command::Disable(mine, false)).unwrap();
+    game.apply(Command::Prioritise(mine, true)).unwrap();
+    run(&mut game, DAY_TICKS / 3);
+    assert_eq!(workers(&game, mine), Kind::Mine.jobs(), "switched on, filled again");
 }
 
 /// A horse farm's count toward its next foal is not goods waiting to be

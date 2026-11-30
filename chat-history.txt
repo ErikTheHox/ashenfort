@@ -4481,6 +4481,10 @@ Make the arrow tower and balista tower also of stone, make so they dont burn. th
   (The pictures as an artifact: https://claude.ai/artifact/Bzdi3XMgYRifDHmKc43GZZ)
 okay make the blast ring 12px and fire wave 20px. and make balista tower an octagon instead
   With the dead crowding the wall, every cannon tower (and arrow tower and ballista) is torn down about 40 seconds after they arrive, after only 5 or 6 shots. What should change? -> Make the stone tower not attackable from the front of the wall, only from on the wall or on the players side of the wall. giants and units that can attack the wall can attack towers from the front still
+Update CLAUDE.md that when doing a new tag, and writing the release note, write what game play changes, avoid talking on code changes, dont type what did what and by who. make it like a game update notice. things like icon/audio changes are not needed to be mention unless major changes. when a new tag gets released serch thue the changes what gameplay changes and list them by the impact order for the player, the bigest changes at top.
+I want to be able to disable a building, this can show up on the "R" map. i want it be placed beside the "star" to promote the building. generate me an artifact when done
+  What should a disabled building do? -> Stop it fully (Recommended)
+  Which buildings can be disabled? -> Workplaces with the star (Recommended)
 
 == Session 8e61f820 (2026-11-30) ==
 in ashenfort does one bowmen in the arrowtower shoot as fast as a normal bowman?
@@ -5159,4 +5163,5 @@ change cannon towers explostion down with to 10px and 18px for explosion and fir
 2026-11-30 12:29 UTC  PR #81: A tower on a wall is torn at only from on the wall or behind it - from before the wall only a giant harms it, as it does the wall (cannon towers stood against 300 and 1,000 skeletons, and fell to 13 giants)
 2026-11-30 12:54 UTC  PR #84: Farms clear their forest only when short of land (before the first sowing, by the open ground their land has); every farm sweep crosses roads, paths and bare rock to the grass beyond (a barn on rock sowed nothing); in their down time a farm's own hands fell the trees and gather the stones within its field
 2026-11-30 12:56 UTC  PR #85: A fire shell's blast 10 px and its fire 18 px (12 and 20 before, the owner): a shell fells 7 or 8 of the dead in close order (8 or 9), 3 cannon towers still fell 298 of 300, 6 towers' 72 shells 815 of 1,000 (843); the cannon test expects at least 5 of a dozen 7 px apart; pictures and figures made again
+2026-11-30 13:08 UTC  PR #86: A workplace can be disabled - a switch beside its star: its people go to other work, nothing made or brought but its horses' hay, a red power sign on the status overlay (R); release notes written as a game update notice (CLAUDE.md)
 2026-11-30 13:10 UTC  PR #89: Valley side gorges, phase 1 - one or two narrow gorges cut through the east range beside the mouth, a spur of rock between, coming down into the floor 6-16% of the side east of the start (dokumentation/valley-ways-plan.md); ways for the dead after the mouth (World::raid_gorge); MAP_TURN 7; measured with the old shares: the south gorge opens a second front on the ring, the north one strikes the mouth's stretch

@@ -6,3 +6,4 @@ no_workers|a grey empty silhouette of a person with a small red cross beside it
 full|a wooden crate overflowing with goods, a small red exclamation mark above
 unhappy|a frowning sad round face of a villager with a brown cap
 cold|a pale blue snowflake
+disabled|a red round power off button symbol, a circle broken at the top with a short bar

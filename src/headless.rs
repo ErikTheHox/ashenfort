@@ -3097,6 +3097,24 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 400, my: 250, status: true, ..Default::default() }, name);
     }
     session.status_layer = 0;
+    // A workplace switched off (the owner, 2026-11-30): its card, the
+    // switch red beside its star, and its sign on the status overlay.
+    let shop = (0..session.game.buildings.len() as u16).find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && matches!(b.kind(), Kind::Woodcutter | Kind::Farm | Kind::Mill | Kind::Forager)));
+    if let Some(i) = shop {
+        let _ = session.game.apply(crate::sim::Command::Disable(i, true));
+        // (Its people let go: an hour on.)
+        for _ in 0..DAY_TICKS / 24 {
+            session.game.tick();
+        }
+        let cam = (session.cam.x, session.cam.y);
+        (session.cam.x, session.cam.y) = session.game.buildings[i as usize].as_ref().map_or(cam, |b| (b.pose.x, b.pose.y));
+        session.pinned = Some(i);
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_disabled");
+        session.pinned = None;
+        snap(&mut session, Input { mx: 400, my: 250, status: true, ..Default::default() }, "status_disabled");
+        let _ = session.game.apply(crate::sim::Command::Disable(i, false));
+        (session.cam.x, session.cam.y) = cam;
+    }
     // The debug view: its ranges, and how long the world took to draw.
     session.debug = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "debug");
