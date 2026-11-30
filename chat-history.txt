@@ -4444,6 +4444,7 @@ Placing the sulphur mine is strange, make it a quary and auto lock it to the rou
   The sulphur mine becomes an open quarry: the round sulphur pit is its middle, left visible, and the building turns only around it. What stands around the pit? -> Pit, hoist, yard, hut, gin (Recommended)
   How should the sulphur mine in hand find a pit? -> Snap within 48 px (Recommended)
   Should its name change now that it is a quarry? -> SULPHUR QUARRY (Recommended)
+increase how much stone road is placed by the paved per stone, increase by 30% pavement per stone
 
 == Session 6c802369 (2026-11-29) ==
 Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...
@@ -5237,3 +5238,4 @@ Haulers prioritizes upgrades above anything that is not marked for priority
 2026-11-30 18:05 UTC  PR #106: The sulphur mine is a sulphur quarry - the pit its middle (the hole, terraced walls, the yellow crust, a timber hoist over the front lip), the yard, hut and tool shed on one side, the gin and pen on the other; in hand it goes onto a sulphur pit within 48 px, its middle on the hole's, and turns only round it
 2026-11-30 17:14 UTC  PR #108: Haulers carry an ordered upgrade's materials before any other load but a starred site's and the soldiers' (they went last of all); the upgrade's building work keeps its place
 2026-11-30 17:27 UTC  PR #110: Ctrl+click on a site's star stars every site of its kind still going up (Command::StarKind); all starred, their stars taken away; the star's tip says so
+2026-11-30 18:40 UTC  PR #112: A stone paves 13 px of stone road, not 10 (30% more)
