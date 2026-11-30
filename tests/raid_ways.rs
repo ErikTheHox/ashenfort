@@ -169,3 +169,43 @@ fn a_small_way_rests_two_to_four_waves() {
     println!("{} raids of 40 came by a small way, {again} of them by one used before", used.len());
     assert!(used.len() >= 4 && again >= 2, "small ways are come by, and again after their rest: {used:?}");
 }
+
+/// A valley's side gorge never carries the whole wave (the owner,
+/// 2026-11-30: "never the entire army"; dokumentation/valley-ways-plan.md):
+/// on two valleys of 4,096 px, for waves 0 to 60 of 100 to 3,000 strong, the mouth's
+/// body is the first and the largest, a wave under 200 comes by the mouth
+/// alone, a gorge's body is a fifth of the wave at the most - and from 200
+/// strong a gorge is taken now and then.
+#[test]
+fn a_valley_gorge_takes_a_fifth_of_a_wave_at_the_most() {
+    for seed in [5, 2] {
+        // (The least map the game offers: on one of 2,048 px a gorge may
+        // open within RAID_WAYS_APART of the mouth's spot.)
+        let mut game = Game::start(&Setup { layout: Layout::Valley, ..Setup::plain(4096, seed) });
+        game.autonomy = false;
+        let (sx, sy) = game.world.start();
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: sx.floor() + 0.5, y: sy.floor() + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
+        while game.far.is_none() {
+            game.tick();
+        }
+        assert!(game.world.raid_gorge.iter().any(|&g| g), "seed {seed}: a gorge: {:?}", game.world.raid_gorge);
+        let (mut by_gorge, mut most) = (0, 0.0f32);
+        for wave in 0..60 {
+            for strength in [100, 199, 300, 700, 2500, 3000] {
+                let bodies = game.wave_bodies(wave, strength);
+                assert!(!bodies.is_empty() && !bodies[0].gorge, "seed {seed}, wave {wave}, {strength}: the mouth first: {bodies:?}");
+                assert!((bodies.iter().map(|b| b.share).sum::<f32>() - 1.0).abs() < 1e-4, "the shares are the whole wave: {bodies:?}");
+                if strength < RAID_WAYS_FROM[0] {
+                    assert_eq!(bodies.len(), 1, "seed {seed}, wave {wave}: {strength} by the mouth alone: {bodies:?}");
+                }
+                for b in bodies.iter().filter(|b| b.gorge) {
+                    assert!(b.share <= RAID_GORGE_SHARE_MOST + 1e-4, "seed {seed}, wave {wave}, {strength}: a gorge's share {:.3}", b.share);
+                    by_gorge += 1;
+                    most = most.max(b.share);
+                }
+            }
+        }
+        println!("seed {seed}: {by_gorge} gorge bodies, the largest {:.0}% of its wave", most * 100.0);
+        assert!(by_gorge > 0, "seed {seed}: no wave came by a gorge");
+    }
+}
