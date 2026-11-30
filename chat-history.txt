@@ -4478,6 +4478,7 @@ Think how to balans this, this is gonna be the new end game weapon, the tower sh
 Make the arrow tower and balista tower also of stone, make so they dont burn. they can also cost 40 stone. generate me a few picture and do an artifact of them. i want to se overlay on an aproacing army the size of the explosion do a circkle to indicate it and one when then crawl the wall, then any other that might be use full i want one with the explosion and justa 1 pixel circkle showing the effective explosion range
   Stone towers won't burn; burning and being torn down by the dead are linked in the code. Should the dead still be able to wreck them? -> Yes, like the gatehouse (Recommended)
   The arrow tower and ballista are square wooden platforms with log bastions. How should the stone versions look? -> Same square shape, in stone (Recommended)
+  (The pictures as an artifact: https://claude.ai/artifact/Bzdi3XMgYRifDHmKc43GZZ)
 
 == Session 8e61f820 (2026-11-30) ==
 in ashenfort does one bowmen in the arrowtower shoot as fast as a normal bowman?
@@ -5131,3 +5132,4 @@ If bowmen garison is on gueard behind our wall, they will not path threw the gat
 2026-11-30 10:04 UTC  PR #72: Black powder, part 3 - the cannon tower: a round stone tower on the wall, crew of four, a fire shell at the middle of the densest of the dead within 324 px, a blast and a wave of fire; raids halt 354 px out
 2026-11-30 10:17 UTC  PR #73: Black powder, part 4 - the balance measured (assault scenario, AF_CANNONS) and put right: a blast harms the ten nearest and its fire the first ten it reaches (21 to 43 fell to a shell at a wall before, now 10 to 13), each of the dead counts as one (shells went on lone giants); 6 towers' 72 shells fell 902 of 1,000
 2026-11-30 11:11 UTC  PR #75: A company of bowmen alone keeping its ground never goes out through a gatehouse; it stands and shoots with the dead in reach or coming into it, else moves along the inside just into reach, clear of the other companies; a camp's night watch kept on its side of a wall
+2026-11-30 11:43 UTC  PR #76: The tower and the ballista of stone (40 stone besides their wood) - nothing sets a tower, ballista or cannon tower alight, the dead still tear at them and giants club them (the cannon tower could not be harmed till then); the blastsize scenario: a fire shell's blast and fire ringed over the dead coming on and at the wall, the burst with a 1-pixel ring, the towers' reaches
