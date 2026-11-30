@@ -2912,7 +2912,10 @@ Per frame:
    nothing is used up while one is missing), `haul::supplies` what each keeps of those, and
    `Game::stocked_up` when each stops (`POWDER_KEEP`, `SHELL_KEEP`, `CANNON_KEEP`). They are
    `building::FETCHERS`. A cannon maker's iron is kept for `CANNON_HELD` cannons
-   (`Game::input_target`), not for a day's work. Their costs are `Kind::powder_cost`, taken as
+   (`Game::input_target`), not for a day's work. Between casts (`npc::fills_up`: `dig` 0) it is
+   short of anything below its full keep, not below half (`Game::input_low`, `supply_short`),
+   and `process` begins no cast while `running_low` - so its founders fill it first; one without
+   a cart waits at it (`Game::wait`) while its cart is out with another (2026-11-30). Their costs are `Kind::powder_cost`, taken as
    they are (`raised` passes `Kind::black_powder` over). The explosive storage is a military
    store as the arrow supply is (`store_room_plain`, its policy Pull for shells and powder);
    what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as
