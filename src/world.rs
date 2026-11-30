@@ -781,14 +781,16 @@ impl Gorge {
 fn valley_gorges(size: usize, s: u32, start: (f32, f32), ways: &[Way]) -> Vec<Gorge> {
     let n = size as f32;
     let Some(mouth) = ways.iter().find(|w| w.raid) else { return Vec::new() };
-    let rock = |x: f32, y: f32| wall_lift(x, y, n, start, s, Layout::Valley, ways, &[]) >= 0.5;
+    let lift = |x: f32, y: f32| wall_lift(x, y, n, start, s, Layout::Valley, ways, &[]);
+    let rock = |x: f32, y: f32| lift(x, y) >= 0.5;
     let half = (n * GORGE_HALF).max(GORGE_HALF_LEAST);
     let (spur, keep) = (n * GORGE_SPUR, half + n * GORGE_EDGE);
     // The mouth's opening, 40 px in from the edge.
     let ex = n - 40.0;
     let edge_of = |dir: f32| {
         let mut y = mouth.along;
-        while y > 0.0 && y < n && !rock(ex, y) {
+        // (Where the range stands full: its foot is still walked on.)
+        while y > 0.0 && y < n && lift(ex, y) < 0.98 {
             y += 8.0 * dir;
         }
         y

@@ -6175,7 +6175,8 @@ fn on_a_walled_map_the_dead_come_by_its_ways_in() {
             game.tick();
         }
         let ways = game.world.raid_ways.clone();
-        assert_eq!(ways.len(), if layout == Layout::Valley { 1 } else { 3 }, "{layout:?}");
+        // (A valley: its mouth and one or two side gorges, all in the east.)
+        assert!(if layout == Layout::Valley { (2..=3).contains(&ways.len()) } else { ways.len() == 3 }, "{layout:?}: {ways:?}");
         // The way in a raid started nearest, and how far from it.
         let by = |(x, y): (f32, f32)| ways.iter().map(|w| (w.0 - x).hypot(w.1 - y)).enumerate().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
         for k in 0..8 {

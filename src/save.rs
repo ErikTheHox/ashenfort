@@ -33,7 +33,8 @@ use std::path::PathBuf;
 /// towns, and a save's own changed chunks are laid back as they were. 4: a
 /// valley's floor twice as wide and walled ranges lower (2026-11-25).
 /// 5: the stone map, stones under the trees too (2026-11-26).
-pub const MAP_TURN: u32 = 6;
+/// 7: side gorges beside a valley's mouth (2026-11-30).
+pub const MAP_TURN: u32 = 7;
 /// A save's first bytes: those since 2026-11-24, CBOR; and those from
 /// before, bincode, which cannot be read.
 const MAGIC: &[u8; 8] = b"FDSAVE\x00\x02";
