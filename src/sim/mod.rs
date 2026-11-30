@@ -2049,7 +2049,7 @@ impl Game {
             // every garrison drained a young town's wood; the militia's own
             // hall's places till that day).
             Kind::Woodwright => {
-                let spare = 0 * kit(room(Kind::Garrison)).min(HIRE_SIZE as u32);
+                let spare = kit(room(Kind::Garrison)).min(HIRE_SIZE as u32);
                 let due = |c: Cargo| self.soldiers.iter().filter(|s| s.kit_due.contains(&c)).count() as u32;
                 vec![(Cargo::WoodSpears, spare + due(Cargo::WoodSpears)), (Cargo::WoodShields, spare + due(Cargo::WoodShields))]
             }
