@@ -14512,3 +14512,23 @@ fn a_farmer_walks_round_a_house_in_the_field() {
     let sown = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
     assert!(sown >= FIELD_CAP * 9 / 10, "the field sown round the houses ({sown})");
 }
+
+/// Ctrl+click on a site's star stars every site of its kind still going up
+/// (`Command::StarKind`, the owner, 2026-11-30), in the order they were
+/// marked, after those starred before; again, all starred, it takes their
+/// stars away - another kind's site keeps its own.
+#[test]
+fn ctrl_click_stars_every_site_of_a_kind() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    let houses: Vec<u16> = [100.0, 140.0, 380.0].iter().map(|&y| game.place(pose(Kind::House, 260.0, y, 1.0, 0.0)).unwrap()).collect();
+    let well = game.place(pose(Kind::Well, 330.0, 256.0, 1.0, 0.0)).unwrap();
+    game.apply(Command::Star(well)).unwrap();
+    game.apply(Command::Star(houses[1])).unwrap();
+    game.apply(Command::StarKind(houses[2])).unwrap();
+    assert_eq!(game.starred, vec![well, houses[1], houses[0], houses[2]], "every house site, after those starred before");
+    game.apply(Command::StarKind(houses[0])).unwrap();
+    assert_eq!(game.starred, vec![well], "all starred: every house's star taken away, the well's kept");
+    let hall = game.hall.unwrap();
+    assert!(game.apply(Command::StarKind(hall)).is_err(), "only a site");
+}

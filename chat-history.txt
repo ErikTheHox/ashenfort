@@ -4509,6 +4509,7 @@ continue with confirmation
 Make coal and iron mine require 40 stone each. stone quarry can cost 40 wood, forester 25 wood
 actually make iron mine requre 10 bricks, just to slow it down
   Iron mine: should the 10 bricks replace the 40 stone from your first message, or come on top of it? -> Bricks instead of stone
+ctrl + click start, to prioritize build of a building will prioritize all of that building types that is currently being built
 
 == Session c757f579 (2026-11-30) ==
 now tell me the purpose of the henhouse, what does it do does it fill more purpose than just produce food?
