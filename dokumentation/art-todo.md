@@ -44,10 +44,3 @@ down the list. When an image is done, take its entry off this list in the same c
 - **The build menu's Resources tab** (`assets/ui/tabs/resources.png`, 2026-11-21): a stand-in, the
   stone goods icon halved (`tools/halve.py`). Description in `tools/tab_icons.txt`:
   `python3 tools/pixellab.py pixflux assets/ui/tabs/resources.png 32 32 "pixel art game icon of a grey stone block and a log crossed with a pickaxe, single subject, large, centered, dark outline, no background, no text" 7`
-
-- **The cannon's shot and the fire shell's burst** (`assets/audio/sfx/cannon.ogg`, `blast.ogg`,
-  2026-11-30): not made - the VM's `STABILITY_API_KEY` was refused (HTTP 401). The game plays
-  `wall_falls` and `alight` in their place (`audio::file_of`). Their descriptions are in
-  `tools/sounds.txt`; with a working key (and `c2patool`, now installed on the VM):
-  `python3 tools/stability.py batch cannon blast`, look at their levels, commit each `.ogg` with
-  its `.c2pa`, and change `file_of` to `"cannon"` and `"blast"`.

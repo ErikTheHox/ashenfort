@@ -178,9 +178,14 @@ impl Game {
         }
         // Timber first, because everything else is built of it: a woodcutter's
         // hut costs nothing and is always allowed. One to begin with, and more
-        // while wood is short and there are hands for it.
+        // while wood is short and there are hands for it - one for every
+        // PEOPLE_PER_FORESTER people and HEARTHS_PER_FORESTER hearths at most,
+        // whether this rule or the town plan's founds it (2026-11-30, the
+        // owner's 20% fewer: with only this rule held back, the plan's
+        // founded the foresters it did not).
         let short = spare < 24 + hearths as u32 * 2;
-        if short && !waiting(Kind::Woodcutter) && cutters * 12 < pop.max(12) && cutters * HEARTHS_PER_WOODCUTTER <= hearths + self.sites.len() && self.seek(Kind::Woodcutter, |g| g.found_lodge(Kind::Woodcutter, centre, town)) {
+        let more_foresters = cutters * PEOPLE_PER_FORESTER < pop.max(PEOPLE_PER_FORESTER) && cutters as f32 * HEARTHS_PER_FORESTER <= (hearths + self.sites.len()) as f32;
+        if short && !waiting(Kind::Woodcutter) && more_foresters && self.seek(Kind::Woodcutter, |g| g.found_lodge(Kind::Woodcutter, centre, town)) {
             return;
         }
         // Bricks, ahead of the other sites (the owner, 2026-11-26): from the
@@ -424,7 +429,7 @@ impl Game {
         // Once there is grain to grind, a mill out by the farms, and for
         // every mill a bakery in the village.
         let (mills, bakeries) = (of(Kind::Mill), of(Kind::Bakery));
-        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_BAKERY < pop && self.seek(Kind::Mill, |g| g.found_in_town(Kind::Mill, centre, (48.0, 140.0))) {
+        if afford(Kind::Mill) && self.grain >= MILL_MIN_GRAIN && mills <= bakeries && mills * PEOPLE_PER_MILL < pop && self.seek(Kind::Mill, |g| g.found_in_town(Kind::Mill, centre, (48.0, 140.0))) {
             return;
         }
         // Workshops stand by the stores they draw on.
@@ -495,7 +500,7 @@ impl Game {
         // (A logistics center's temps are free hands too.)
         let jobless = self.npcs.iter().filter(|n| n.adult(day) && !n.guest && n.home != NONE && (n.job == NONE || n.temp)).count() as u32;
         for kind in self.plan_short() {
-            if !(afford(kind) && stone(kind) && jobless >= kind.jobs() as u32) {
+            if !(afford(kind) && stone(kind) && jobless >= kind.jobs() as u32) || (kind == Kind::Woodcutter && !more_foresters) {
                 continue;
             }
             let founded = match kind {
