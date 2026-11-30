@@ -2657,8 +2657,9 @@ impl Session {
                 self.tool = Tool::None;
             }
             // A company's soldiers or its flag: picked out, for its orders -
-            // Shift adds it to those picked, Ctrl drops it from them.
-            Tool::None if input.left_pressed && !over_ui && self.company_at(wx, wy).is_some() => {
+            // Shift adds it to those picked, Ctrl drops it from them. Not on
+            // a tower or ballista: a click there is the building's.
+            Tool::None if input.left_pressed && !over_ui && !self.tower_at(wx, wy) && self.company_at(wx, wy).is_some() => {
                 let c = self.company_at(wx, wy).unwrap_or_default();
                 if input.ctrl {
                     self.picked.retain(|&p| p != c);
@@ -2681,10 +2682,13 @@ impl Session {
                 // and their note - what they do and why (`Game::explain`);
                 // else a house or a workplace: lines to its grown-ups. A click
                 // on the town hall is the hall's, though its people crowd
-                // round it (the owner, 2026-11-24: its card, and its ring).
+                // round it (the owner, 2026-11-24: its card, and its ring);
+                // one on a tower or ballista is the building's, never its
+                // crew's or the villagers' up on it (the owner, 2026-11-30).
                 let grab = 6.0 * self.view().max(1.0);
                 let on_hall = hit.is_some() && hit == self.game.hall;
-                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| !on_hall && near(n) < grab).map(|n| n.id);
+                let on_tower = self.tower_at(wx, wy);
+                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| !on_hall && !on_tower && near(n) < grab).map(|n| n.id);
                 self.watched = villager;
                 let place = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().is_home() || b.kind().jobs() > 0));
                 self.linked = match (villager, place) {
@@ -6052,6 +6056,43 @@ mod tests {
         let px = world.px[ry as usize * w + rx as usize];
         let gold = art::pal::TRIM_LIGHT;
         assert!(!(0..3).all(|c| (px[c] as i32 - gold[c] as i32).abs() < 30), "no ring at {PLAN_REACH} px: {px:?}");
+    }
+
+    /// A click on a tower is the tower's - its card and its panel - never
+    /// that of its crew or the villagers up on it (the owner, 2026-11-30).
+    #[test]
+    fn a_click_on_a_manned_tower_pins_it() {
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        (game.autonomy, game.camping) = (false, false);
+        let pose = |kind, x, y| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        game.place_built(pose(Kind::TownHall, 150.0, 256.0)).unwrap();
+        let t = game.place_built(pose(Kind::Tower, 350.0, 256.0)).unwrap();
+        game.debug.instant_garrison = true;
+        game.apply(Command::Crew(t, 4)).unwrap();
+        game.add_settlers(1);
+        // A villager on the platform, in sight, where the click falls; the
+        // crew still indoors.
+        let at = (354.0, 260.0);
+        (game.npcs[0].x, game.npcs[0].y) = at;
+        assert!(game.soldiers.len() == 4 && game.npcs[0].visible());
+        let mut s = Session::with_game(game, Camera { x: 350.0, y: 256.0, zoom: 8 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let mouse = |at: (i32, i32), press: bool| Input { mx: at.0, my: at.1, world_mouse: Some(at), left_pressed: press, left_down: press, ..Default::default() };
+        let click = s.cam.to_frame(w, h, at.0, at.1);
+        let mut clicked = |s: &mut Session, who: &str| {
+            s.pinned = None;
+            s.frame(&mouse(click, true), 0.0, &mut world, &mut ui);
+            s.frame(&mouse(click, false), 0.0, &mut world, &mut ui);
+            assert_eq!((s.pinned, s.picked.clone(), s.watched), (Some(t), Vec::new(), None), "{who} on it: the tower pinned, no company picked, nobody watched");
+        };
+        clicked(&mut s, "a villager");
+        // And the crew up there with them.
+        for x in s.game.soldiers.iter_mut() {
+            (x.x, x.y, x.drilling) = (at.0, at.1, true);
+        }
+        assert!(s.company_at(at.0, at.1).is_some(), "the crew under the click");
+        clicked(&mut s, "the crew");
     }
 
     /// A click on the town hall opens its town plan and nothing else - no

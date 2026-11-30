@@ -848,6 +848,13 @@ impl Session {
         (self.cam.x, self.cam.y) = at;
     }
 
+    /// Whether a tower or ballista is under the point: a click there is
+    /// the building's, never its crew's, a posted company's or the villagers'
+    /// on it (the owner, 2026-11-30).
+    pub(super) fn tower_at(&self, wx: f32, wy: f32) -> bool {
+        self.game.building_at(wx, wy).and_then(|i| self.game.buildings[i as usize].as_ref()).is_some_and(|b| matches!(b.kind(), Kind::Tower | Kind::Ballista))
+    }
+
     /// The company whose soldier, or whose flag, is under (wx, wy), if any.
     pub(super) fn company_at(&self, wx: f32, wy: f32) -> Option<u32> {
         let z = self.view().max(1.0);
