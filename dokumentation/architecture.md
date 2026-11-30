@@ -530,8 +530,17 @@ every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay`
 `CLAY_WATER` of its footprint. `settle` founds a pit (first, since the kiln and potter are locked
 till one stands) and then kilns - `BRICK_KILNS` from the first day of summer, one before once
 there is an iron mine, a home of tier 2 or a potter - ahead of the open-sites limit, with
-`found_clay_pit`: shore pixels within `CLAY_SEARCH` of the hall, nearest first, the pit 24 px
-inland of one, turned to the water. Pottery (5b): a `Potter` (recipe 2 `Clay` -> 2 `Pottery`,
+`found_clay_pit`: shore pixels inside every planner's build area (`plan_reach`), one to each
+`CLAY_SHORE_CELL` square, the `CLAY_SHORE_TRIES` nearest the hall tried, the pit's middle
+`CLAY_INLAND` (30, then 36) px inland of one, turned to the water - its dug end reaches 27 px
+behind its middle (24 px, as for the round pit before 2026-11-20, left it over the water nearly
+everywhere; the fallback by the town hid that from 2026-11-26 till 2026-11-30); none fits, no pit (since 2026-11-30: no fallback by the town). While one
+is being placed `Ui::draw_clay_ground` dots the whole view every `CLAY_DOTS` frame pixels (on the
+map's grid): the distance to water for every frame pixel of the view and a margin, by a two-pass
+chamfer (3 straight, 4 aslant) on one ground sample a pixel, then green where the ground can
+build and water is within `CLAY_WATER` + 2.5 (the pit's middle to its nearest side), faint red
+on other land. About 1.3 ms a frame at 480x270 (the ring of samples round each dot it
+replaced took 5-7 ms). Pottery (5b): a `Potter` (recipe 2 `Clay` -> 2 `Pottery`,
 `POT_TICKS`, wood in `extras`) works while `pottery < pots_wanted + POTTERY_KEEP`; `pots_wanted`
 counts lived-in homes of tier 2+ whose `Building::pots_until` falls within a season.
 `HouseNeed::Pottery` (tier 2) is `pots_until > day`; `content::NEEDS` sizes the needs and
@@ -775,6 +784,14 @@ the raid trials.) A wall crosses water up to
 anywhere (`scan_cell` counts what stands on a pixel before the water under it): every river
 can be walled. What still goes by `wade`: the dead's own search for a way inside a town
 (`Nav::search`, a hound's) and `wade_far`.
+
+**A sulphur quarry on its pit** (2026-11-30). `Game::fit_pit` (the build ghost's, like `fit_tower`)
+sets a sulphur quarry in hand onto the nearest sulphur pit within `PIT_SNAP`, its pose's middle on
+the node, keeping its turn; `check_place` refuses one whose middle is off its pit's. Its footprint
+(`building::SULPHUR_QUARRY`) is the pit as part 0, a disc of radius `SULPHUR_PIT` - drawn by
+`Pose::pit` in the `M_PIT` materials, which throw no shadow (`world::is_pit`) - and the yard, hut
+and tool shed round it; `Kind::gin` and `Kind::track` give its gin and track their places
+(`SULPHUR_GIN`, `SULPHUR_TRACK`), and `SULPHUR_SPOTS` its miners' round.
 
 **Towers on walls.** `Game::fit_tower` (the build ghost's, like `fit_bridge`) sets a tower near
 a wall onto its centre line, facing in. `can_place` lets a tower stand on wall pixels, and
@@ -3267,7 +3284,10 @@ feed the stores hold most of, and a hauler's load of any of them is set down the
 
 (Found with the locks: in `claim_errand` an urgent load into a house's site now counts as urgent
 work like any other site's - before, homes were left out of it, and in the whole-town test a far
-house site waited a whole day for wood while nearer loads went first.)
+house site waited a whole day for wood while nearer loads went first.) So does a market's site
+(2026-11-30): only a built market was meant to be left out, its stalls filled their own way, but
+the site was too - in the whole-town test a market site by the hall waited from day 6 to day 8
+for wood with 300 in store, while the free hands felled trees.
 
 ## Why a villager does what they do (`sim/explain.rs`, 2026-11-20)
 

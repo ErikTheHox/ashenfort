@@ -435,6 +435,15 @@ pub const MINE_SPOTS: [Spot; 4] = [
     spot((0.0, 10.5), (0.0, 8.0), Labour::Inside),
     spot((8.0, 14.5), (7.5, 12.0), Labour::Pick),
 ];
+/// A sulphur quarrier's: down into the pit at the hoist (out of sight), a
+/// load tipped into the yard, down again, and a turn with the pick at the
+/// spoil heap.
+pub const SULPHUR_SPOTS: [Spot; 4] = [
+    spot((0.0, 15.5), (0.0, 12.0), Labour::Inside),
+    spot((-9.0, 16.0), (-11.0, 16.0), Labour::Tip),
+    spot((0.0, 15.5), (0.0, 12.0), Labour::Inside),
+    spot((8.0, 18.0), (7.5, 15.5), Labour::Pick),
+];
 
 /// The breeder's: hay from the stack before the stable, round by the gate
 /// in the pen's fence to a bale (the fork), a horse groomed, and back out
@@ -609,6 +618,19 @@ const MINE_UPGRADED: [Part; 6] = [MINE[0], MINE[1], MINE[2], MINE[3], rect(-15.0
 pub const MINE_SHEDS: u8 = 1;
 /// A mine's track, from its shaft door to its ore yard (drawn only).
 pub const MINE_TRACK: [(f32, f32); 2] = [(0.0, 9.5), (-7.0, 14.0)];
+/// A sulphur quarry (the owner, 2026-11-30: "make it a quary and auto lock
+/// it to the round hole, make that part of the design, support buildigns
+/// around"): its pit in the middle - set on a sulphur pit's middle, so it
+/// turns round the hole - the hoist over the pit's front lip, the sulphur
+/// yard at its front corner, the miners' hut and the tool shed at one side,
+/// the horse gin and its pen at the other (`Kind::gin`).
+const SULPHUR_QUARRY: [Part; 4] = [disc(0.0, 0.0, SULPHUR_PIT), rect(-17.0, 16.0, 6.5, 4.5), rect(-21.0, -1.0, 5.5, 6.5), rect(-20.0, -14.0, 4.5, 3.5)];
+/// Upgraded: two more sheds behind the pit.
+const SULPHUR_QUARRY_UPGRADED: [Part; 6] = [SULPHUR_QUARRY[0], SULPHUR_QUARRY[1], SULPHUR_QUARRY[2], SULPHUR_QUARRY[3], rect(-7.5, -20.0, 4.5, 4.5), rect(7.5, -20.0, 4.5, 4.5)];
+/// A sulphur quarry's track, from the hoist to its yard.
+pub const SULPHUR_TRACK: [(f32, f32); 2] = [(-1.0, 14.5), (-10.0, 15.5)];
+/// Where a sulphur quarry's horse gin stands: on the side away from the hut.
+pub const SULPHUR_GIN: (f32, f32) = (32.0, 2.0);
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 18.5, 10.5)];
 /// Where a tavern's tables stand before it - the first of each one's four
 /// pixels along the front, in two rows (TAVERN_ROWS out from the front), an
@@ -939,7 +961,7 @@ impl Kind {
             Kind::Mine => "STONE QUARRY",
             Kind::CoalMine => "COAL MINE",
             Kind::IronMine => "IRON MINE",
-            Kind::SulphurMine => "SULPHUR MINE",
+            Kind::SulphurMine => "SULPHUR QUARRY",
             Kind::PowderMaker => "BLACK POWDER MAKER",
             Kind::CannonMaker => "CANNON MAKER",
             Kind::BombForge => "BOMB FORGE",
@@ -1015,7 +1037,8 @@ impl Kind {
             Kind::Tannery => &TANNERY,
             // (A ballista stands on a tower's structure: the owner, 2026-11-22.)
             Kind::Ballista => &BALLISTA,
-            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => &MINE,
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
+            Kind::SulphurMine => &SULPHUR_QUARRY,
             Kind::PowderMaker => &POWDER_MAKER,
             Kind::CannonMaker => &CANNON_MAKER,
             Kind::BombForge => &BOMB_FORGE,
@@ -1487,6 +1510,17 @@ impl Kind {
         if self == Kind::Logistics { &LOGISTICS_UPGRADE } else { &MINE_UPGRADE }
     }
 
+    /// Where a mine's horse gin stands, in its own terms (the pen before
+    /// it, 12 further toward the front).
+    pub fn gin(self) -> (f32, f32) {
+        if self == Kind::SulphurMine { SULPHUR_GIN } else { GIN }
+    }
+
+    /// A mine's track, from where what is dug comes up to its yard.
+    pub fn track(self) -> [(f32, f32); 2] {
+        if self == Kind::SulphurMine { SULPHUR_TRACK } else { MINE_TRACK }
+    }
+
     /// The ground a mine digs out, if this is a mine.
     pub fn quarries(self) -> Option<u8> {
         match self {
@@ -1703,7 +1737,8 @@ impl Pose {
                 (Kind::Brewery, 1) => &BREWERY_3,
                 (Kind::Smithy, 1) => &SMITHY_BEYOND,
                 (Kind::Dock, 1) => &DOCK_SMOKE,
-                (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, _) if self.span == MINE_SHEDS => &MINE_UPGRADED,
+                (Kind::SulphurMine, _) if self.span == MINE_SHEDS => &SULPHUR_QUARRY_UPGRADED,
+                (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) if self.span == MINE_SHEDS => &MINE_UPGRADED,
                 (Kind::Alehouse, 1) => &ALEHOUSE_WING,
                 (Kind::Alehouse, 2) => &ALEHOUSE_KITCHEN,
                 _ => self.kind.parts(),
@@ -1818,7 +1853,8 @@ impl Pose {
             (Kind::Arrowsmith, _) => &ARROW_SPOTS,
             (Kind::Bakery, _) => &BAKERY_SPOTS,
             (Kind::Stable, _) => &STABLE_SPOTS,
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, _) => &MINE_SPOTS,
+            (Kind::SulphurMine, _) => &SULPHUR_SPOTS,
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => &MINE_SPOTS,
             _ => &[],
         }
     }
@@ -1983,6 +2019,44 @@ impl Pose {
     /// The whole world is lit by one light in the north-west. Every roof face
     /// is shaded by how squarely it looks toward that light, whatever way the
     /// building is turned, in five steps from brightest to darkest.
+    /// A sulphur quarry's pit, its middle: the dark hole, the wall stepped
+    /// down to it in terraces - lit on the side the light falls on, in
+    /// shade on the other - the sulphur crust round the lip, and over the
+    /// front lip the hoist: its two side beams and the drum between them,
+    /// the rope down into the pit.
+    fn pit(&self, u: f32, v: f32) -> u8 {
+        let (au, dv) = (u.abs(), v - (SULPHUR_PIT - 3.0));
+        if (3.5..4.5).contains(&au) && dv.abs() < 2.5 {
+            return M_FRAME;
+        }
+        if au < 3.5 && dv.abs() < 0.75 {
+            return M_LOGS;
+        }
+        if au < 0.5 && (-5.0..0.0).contains(&dv) {
+            return M_FRAME;
+        }
+        let r = u.hypot(v);
+        let d = r / SULPHUR_PIT;
+        let grain = hash2((self.x + u * 7.0) as u32, (self.y + v * 7.0) as u32, 71) % 8;
+        if d < 0.36 {
+            return M_PIT;
+        }
+        if d < 0.8 {
+            // (The wall faces in: toward the light where it lies on the far
+            // side from it. Every third pixel out a terrace's edge, darker.)
+            let u = if self.mirror { -u } else { u };
+            let (ox, oy) = (-u * self.dy + v * self.dx, u * self.dx + v * self.dy);
+            let lit = ox + oy > 0.0;
+            let edge = (r.round() as i32).rem_euclid(3) == 0;
+            return if lit && !edge { M_PIT + 1 } else { M_PIT + 2 };
+        }
+        match grain {
+            0 => M_PIT + 1,
+            1..=2 => M_PIT + 4,
+            _ => M_PIT + 3,
+        }
+    }
+
     fn material(&self, style: u8, slots: u8, u: f32, v: f32) -> u8 {
         use std::f32::consts::FRAC_1_SQRT_2;
         const L: (f32, f32) = (-FRAC_1_SQRT_2, -FRAC_1_SQRT_2);
@@ -2050,6 +2124,10 @@ impl Pose {
             let course = (cv / 3.0).floor() as i32;
             let joint = cv.rem_euclid(3.0) < 1.0 || (cu + 2.5 * course.rem_euclid(2) as f32).rem_euclid(5.0) < 1.0;
             return if joint { M_FLAGS + 1 } else { M_FLAGS };
+        }
+        // A sulphur quarry's pit, rim and all, under its hoist.
+        if self.kind == Kind::SulphurMine && parts[0].holds(u, v, 0.0) {
+            return self.pit(u, v);
         }
         // The outline runs around the whole shape, and between its parts.
         if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
@@ -2300,7 +2378,9 @@ impl Pose {
             // Stone walls around a black shaft.
             // The shaft house: walls of coursed stone round a timber collar and
             // the black shaft.
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, 0) => {
+            // A sulphur quarry's hut and sheds.
+            (Kind::SulphurMine, 2..) => gable_v(1),
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 0) => {
                 let ring = pu.abs().max(pv.abs());
                 if ring < 2.5 {
                     M_ASH
@@ -2312,7 +2392,7 @@ impl Pose {
             }
             // The headframe: the winding wheel, a timber ring and eight pale
             // spokes over the dark of the shaft, a dark hub.
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, 2) => {
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 2) => {
                 let r2 = pu * pu + pv * pv;
                 if r2 < 1.0 {
                     M_RIDGE
@@ -2322,7 +2402,7 @@ impl Pose {
                     M_ASH
                 }
             }
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, 3 | 4 | 5) => gable_v(1),
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine, 3 | 4 | 5) => gable_v(1),
             // The yard: MINE_YARD_SLOTS slots, two by two, each a block of
             // what was dug once it is full (three in a row before 2026-11-24).
             (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, _) => {
@@ -3158,10 +3238,15 @@ impl Pose {
                 }
             }
         }
-        // (A clay pit stood only by the water till 2026-11-26: the owner,
-        // "clay anywhere" - a town with no shore near never had bricks, a
-        // smelter or iron. The villagers still look for a shore first,
-        // `Game::found_clay_pit`.)
+        // A clay pit by the water: some of it within CLAY_WATER (the owner,
+        // 2026-11-30; it stood anywhere from 2026-11-26).
+        if self.kind == Kind::ClayPit && reason.is_none() {
+            let mut water = false;
+            self.pixels(CLAY_WATER, |x, y, _, _| water = water || (world.inside(x, y) && is_water(world.ground[world.idx(x as usize, y as usize)])));
+            if !water {
+                reason = Some("A CLAY PIT MUST STAND BY WATER");
+            }
+        }
         let (tx, ty) = self.world(PIER_TIP.0, PIER_TIP.1);
         if dock && !is_water(world.ground[world.idx(tx as usize, ty as usize)]) {
             reason = Some("THE PIER MUST REACH OPEN WATER");
@@ -3704,25 +3789,26 @@ impl Pose {
                 }
             }
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
-                // The spoil heap before the shaft house, broken up with picks;
-                // pit props behind the shed.
+                // The spoil heap before the shaft house (the pit), broken up
+                // with picks; pit props behind the shed (the pit).
                 for du in 0..4 {
                     for dv in 0..2 {
                         put(6.0 + du as f32, front + 2.0 + dv as f32, M_SPOIL);
                     }
                 }
+                let props = if self.kind == Kind::SulphurMine { (-1.0, -19.0) } else { (-18.0, -11.0) };
                 for k in 0..12 {
-                    put(-18.0 + (k % 3) as f32, -11.0 + (k / 3) as f32, M_LOGS);
+                    put(props.0 + (k % 3) as f32, props.1 + (k / 3) as f32, M_LOGS);
                 }
                 // Crates of stone by the shaft house.
-                for v in [-6.0, -2.0] {
+                for v in [-6.0, -2.0].into_iter().filter(|_| self.kind != Kind::SulphurMine) {
                     for (du, dv, m) in CRATE {
                         put(19.0 + du, v + dv, if m == M_BARREL { M_STONE } else { m });
                     }
                 }
                 // The horse gin past the shed: a fenced ring round the
                 // capstan's pole, which a pair of horses walks.
-                let (gu, gv) = GIN;
+                let (gu, gv) = self.kind.gin();
                 for k in 0..56 {
                     let a = k as f32 / 56.0 * std::f32::consts::TAU;
                     put(gu + a.cos() * 7.5, gv + a.sin() * 7.5, C_FENCE);
@@ -3870,7 +3956,10 @@ impl Pose {
         let pen = self.pen_box();
         let ((u0, u1), (v0, v1)) = match (pen, self.kind.quarries()) {
             (Some(p), _) => (p.u, p.v),
-            (None, Some(_)) => ((GIN.0 - 5.0, GIN.0 + 5.0), (GIN.1 + 13.0, GIN.1 + 19.0)),
+            (None, Some(_)) => {
+                let (gu, gv) = self.kind.gin();
+                ((gu - 5.0, gu + 5.0), (gv + 13.0, gv + 19.0))
+            }
             _ => return None,
         };
         let (mut grass, mut all) = (0, 0);
@@ -3902,7 +3991,10 @@ impl Pose {
                 ((pu - GRAVE_PEN_HALF, pu + GRAVE_PEN_HALF), (pv - GRAVE_PEN_HALF, pv + GRAVE_PEN_HALF))
             }
             (None, Kind::Henhouse) => HEN_RUN,
-            (None, k) if k.quarries().is_some() => ((GIN.0 - 9.0, GIN.0 + 9.0), (GIN.1 - 9.0, GIN.1 + 21.0)),
+            (None, k) if k.quarries().is_some() => {
+                let (gu, gv) = k.gin();
+                ((gu - 9.0, gu + 9.0), (gv - 9.0, gv + 21.0))
+            }
             _ => return None,
         };
         for v in v0 as i32..=v1 as i32 {

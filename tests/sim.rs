@@ -4530,29 +4530,40 @@ fn coal_and_iron_mines_wait_for_a_stone_mine() {
     assert!(game.locked(Kind::IronMine).is_none(), "an iron mine open once a coal mine is marked");
 }
 
-/// Black powder (the owner, 2026-11-30): a sulphur mine waits for a brick
-/// kiln and a smelter, both built, stands only on a sulphur pit, and is
-/// built of iron ingots and bricks besides wood and stone - his figures as
-/// they are.
+/// Black powder (the owner, 2026-11-30): a sulphur quarry waits for a brick
+/// kiln and a smelter, both built, stands only on a sulphur pit - its middle
+/// on the pit's, the pit the middle of it ("auto lock it to the round
+/// hole"): in hand it goes onto a pit within PIT_SNAP and turns round it -
+/// and is built of iron ingots and bricks besides wood and stone - his
+/// figures as they are.
 #[test]
-fn a_sulphur_mine_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
+fn a_sulphur_quarry_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
     if !BLACK_POWDER {
         return;
     }
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    assert_eq!(game.locked(Kind::SulphurMine), Some("BUILD A BRICK KILN BEFORE A SULPHUR MINE"));
+    assert_eq!(game.locked(Kind::SulphurMine), Some("BUILD A BRICK KILN BEFORE A SULPHUR QUARRY"));
     game.locks_off = true;
     let kiln = game.place(pose(Kind::TileKiln, 400.0, 120.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Smelter, 120.0, 400.0, 0.0, -1.0)).unwrap();
     game.locks_off = false;
-    assert_eq!(game.locked(Kind::SulphurMine), Some("FINISH THE BRICK KILN BEFORE A SULPHUR MINE"), "its site is not enough");
+    assert_eq!(game.locked(Kind::SulphurMine), Some("FINISH THE BRICK KILN BEFORE A SULPHUR QUARRY"), "its site is not enough");
     game.finish(kiln);
     assert_eq!(game.locked(Kind::SulphurMine), None);
     let mine = pose(Kind::SulphurMine, 380.0, 380.0, 0.0, -1.0);
-    assert_eq!(game.place(mine).err(), Some("A SULPHUR MINE MUST STAND ON A SULPHUR PIT"));
+    assert_eq!(game.place(mine).err(), Some("A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT"));
     game.world.nodes.push((380.0, 380.0, ashenfort::world::ORE_SULPHUR));
-    game.place(mine).unwrap();
+    // Beside the pit's middle, not on it: refused. In hand within PIT_SNAP
+    // of it, onto it, turned as it was; further off, left where it is.
+    let (s, c) = 30f32.to_radians().sin_cos();
+    let near = pose(Kind::SulphurMine, 400.0, 410.0, c, s);
+    assert_eq!(game.place(near).err(), Some("A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT"), "off the pit's middle");
+    let fitted = game.fit_pit(near);
+    assert_eq!((fitted.x, fitted.y, fitted.dx, fitted.dy), (380.0, 380.0, c, s), "onto the pit, turned as it was");
+    let far = pose(Kind::SulphurMine, 380.0 + PIT_SNAP + 2.0, 380.0, 0.0, -1.0);
+    assert_eq!((game.fit_pit(far).x, game.fit_pit(far).y), (far.x, far.y), "too far off: no pit");
+    game.place(fitted).unwrap();
     assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0], "wood, stone, bricks, iron ingots (and no cannon)");
 }
 
@@ -4572,7 +4583,7 @@ fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
     for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
-    assert_eq!(game.locked(Kind::PowderMaker), Some("BUILD A SULPHUR MINE BEFORE A BLACK POWDER MAKER"));
+    assert_eq!(game.locked(Kind::PowderMaker), Some("BUILD A SULPHUR QUARRY BEFORE A BLACK POWDER MAKER"));
     assert_eq!(game.locked(Kind::CannonMaker), Some("BUILD A SMELTER BEFORE A CANNON MAKER"));
     assert_eq!(game.locked(Kind::BombForge), Some("BUILD A BLACK POWDER MAKER BEFORE A BOMB FORGE"));
     assert_eq!(game.locked(Kind::ExplosiveStorage), Some("BUILD A BLACK POWDER MAKER BEFORE AN EXPLOSIVE STORAGE"));
@@ -8212,6 +8223,45 @@ fn bricks_are_started_by_an_iron_mine_and_by_summer() {
     let left = (summer - game.clock.tick) as u32;
     run(&mut game, left);
     assert_eq!(of(&game, Kind::TileKiln), BRICK_KILNS, "two kilns from summer on");
+}
+
+/// A clay pit stands by water again (the owner, 2026-11-30: the villagers
+/// had dug one among the farms): water within CLAY_WATER of it, for the
+/// player and the villagers alike. With the only water outside every build
+/// area the villagers found none - not one by the town; with a shore in
+/// the area, one there, its dug end clear of the water.
+#[test]
+fn a_clay_pit_stands_by_water() {
+    let mut world = World::blank(2048);
+    for y in 0..2048 {
+        // (The shore off the 4 px grid the villagers look along: a pit
+        // 24 px inland of it, as till 2026-11-30, stood out over the water.)
+        for x in 1898..2048 {
+            world.ground[y * 2048 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 71);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    let planner = game.plan_by_hall().expect("a planner");
+    game.place_built(pose(Kind::Woodcutter, 880.0, 880.0, 0.0, 1.0)).unwrap();
+    // The player: away from the water refused, by it allowed.
+    assert_eq!(game.check_place(&pose(Kind::ClayPit, 1300.5, 1300.5, -1.0, 0.0)).err(), Some("A CLAY PIT MUST STAND BY WATER"));
+    let pit = |x: f32| pose(Kind::ClayPit, x, 600.5, 1.0, 0.0);
+    let reach = (1700..1898).rev().map(|x| x as f32 + 0.5).find(|&x| game.check_place(&pit(x)).is_err_and(|e| e == "A CLAY PIT MUST STAND BY WATER")).expect("too far at some point");
+    assert!(game.check_place(&pit(reach + 1.0)).is_ok(), "allowed a pixel nearer the water ({reach})");
+    let gap = 1898.0 - (reach + 1.0);
+    assert!(gap > CLAY_WATER, "the pit's middle more than CLAY_WATER from the water, its side within it: {gap}");
+    // The villagers: the water beyond the build area, so no pit at all.
+    game.buildings[planner as usize].as_mut().unwrap().zone[0] = 50;
+    run(&mut game, FAR_INSTALL_DELAY as u32 + 100);
+    assert!(!game.found_clay_pit((1024.0, 1024.0)), "no shore in the build area: no pit");
+    assert!(!game.buildings.iter().flatten().any(|b| b.kind() == Kind::ClayPit), "and none by the town");
+    // The build area out to the water: one at the shore.
+    game.buildings[planner as usize].as_mut().unwrap().zone[0] = 100;
+    assert!(game.found_clay_pit((1024.0, 1024.0)), "a shore in the build area: a pit");
+    let at = game.buildings.iter().flatten().find(|b| b.kind() == Kind::ClayPit).map(|b| b.pose.x).unwrap();
+    assert!(at > 1800.0, "by the water: {at}");
 }
 
 /// Tiles: a clay pit stands only by water; it digs clay, and the tile kiln

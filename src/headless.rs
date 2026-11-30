@@ -2723,7 +2723,7 @@ fn audit(game: &mut Game, args: &Args) {
         let n = game.world.nodes.iter().filter(|n| n.2 == ore).count();
         println!("{name} nodes: {n}, the nearest {near:.0} px from the hall (reach {:.0})", if ore == crate::world::G_IRON { IRON_SEARCH } else { MINE_SEARCH });
     }
-    // Water near the hall, for a clay pit (`found_clay_pit`: a shore within CLAY_SEARCH).
+    // Water near the hall, for a clay pit (`found_clay_pit`: a shore in a planner's build area).
     {
         let w = &game.world;
         let wet = |x: i32, y: i32| w.inside(x, y) && crate::world::is_water(w.ground[w.idx(x as usize, y as usize)]);
@@ -2735,7 +2735,7 @@ fn audit(game: &mut Game, args: &Args) {
                 }
             }
         }
-        println!("water: the nearest {near:.0} px from the hall (a clay pit looks within {CLAY_SEARCH:.0})");
+        println!("water: the nearest {near:.0} px from the hall (a clay pit looks inside the build areas)");
     }
     const ANSWERS: [&str; 9] = ["work", "noworkers", "idle", "short", "full", "notwanted", "winter", "growing", "other"];
     let answer = |w: Why| match w {
@@ -2974,6 +2974,28 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 100, my: 250, ..Default::default() }, "forester_clear_cut");
         let _ = session.game.apply(crate::sim::Command::ClearCut(hut, false));
         session.pinned = None;
+    }
+    // A clay pit being placed by the water nearest the town (the owner,
+    // 2026-11-30): the whole view dotted - green where one may stand,
+    // faint red on other land - close up and zoomed out.
+    let shore = {
+        let w = &session.game.world;
+        let wet = |x: i32, y: i32| w.inside(x, y) && crate::world::is_water(w.ground[w.idx(x as usize, y as usize)]);
+        let ci = c as i32;
+        (ci - 900..ci + 900).step_by(4).flat_map(|y| (ci - 900..ci + 900).step_by(4).map(move |x| (x, y))).filter(|&(x, y)| wet(x, y)).min_by_key(|&(x, y)| (x - ci).pow(2) + (y - ci).pow(2))
+    };
+    if let Some((x, y)) = shore {
+        let was = (session.cam.x, session.cam.y, session.cam.zoom);
+        (session.tool, session.menu) = (Tool::Build(Kind::ClayPit), None);
+        // (The mouse on a spot where one may stand, the view round it.)
+        let fits = |(px, py): (f32, f32)| session.game.check_place(&Pose { mirror: false, span: 0, kind: Kind::ClayPit, x: px, y: py, dx: 0.0, dy: 1.0 }).is_ok();
+        let spot = (-60..=60).step_by(4).flat_map(|dy| (-60..=60).step_by(4).map(move |dx| (x as f32 + dx as f32 + 0.5, y as f32 + dy as f32 + 0.5))).find(|&p| fits(p)).unwrap_or((x as f32 + 0.5, y as f32 + 0.5));
+        for (zoom, name) in [(1, "placing_clay_pit"), (4, "placing_clay_pit_far")] {
+            (session.cam.x, session.cam.y, session.cam.zoom) = (spot.0, spot.1, zoom);
+            snap(&mut session, Input { mx: 240, my: 135, ..Default::default() }, name);
+        }
+        (session.cam.x, session.cam.y, session.cam.zoom) = was;
+        session.tool = Tool::None;
     }
     // Notices under the top bar: the dead.
     session.notes.push(crate::ui::Note { title: "THE DEAD HAVE COME".to_string(), line: "FROM THE NORTH-EAST - CLICK TO SEE".to_string(), warn: true, at: None, left: Some(crate::ui::DEAD_NOTE_SECS * 0.6) });
@@ -3538,6 +3560,20 @@ fn ui_shots(game: Game, args: &Args) {
             session.game.clock.tick = tick;
         }
         (session.cam.x, session.cam.y, session.cam.zoom) = was;
+        session.tool = Tool::None;
+    }
+    // A sulphur quarry in hand with the mouse 28 px off a pit: on the pit,
+    // its middle on the hole's; then turned, round the hole (the owner,
+    // 2026-11-30).
+    if let Some(&(x, y, _)) = session.game.world.nodes.iter().find(|n| n.2 == crate::world::ORE_SULPHUR) {
+        let was = (session.cam.x, session.cam.y, session.cam.zoom, session.angle, session.game.locks_off);
+        (session.cam.x, session.cam.y, session.cam.zoom) = (x, y, 1);
+        (session.tool, session.menu, session.game.locks_off) = (Tool::Build(Kind::SulphurMine), None, true);
+        session.notes.clear();
+        snap(&mut session, Input { mx: 260, my: 155, ..Default::default() }, "sulphur_quarry_snapped");
+        session.angle += 60f32.to_radians();
+        snap(&mut session, Input { mx: 260, my: 155, ..Default::default() }, "sulphur_quarry_turned");
+        (session.cam.x, session.cam.y, session.cam.zoom, session.angle, session.game.locks_off) = was;
         session.tool = Tool::None;
     }
     // The card for the first building on the open menu (Industry), pointed at.

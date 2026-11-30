@@ -4440,6 +4440,10 @@ I want also a barn icon and % of how filled it is for food and the war / storage
 or a yard icon
   Top bar, second block: the food, arms and other-goods figures. Where should the store icon and its % full go? -> In each table (Recommended)
   Which store's fill should each of the three figures show (food, arms, other goods)? -> Barn / armory / yard (Recommended)
+Placing the sulphur mine is strange, make it a quary and auto lock it to the round hole, make that part of the design, support buildigns around, this will make so the mine is only rotatable around the hole fixed location in the center of it
+  The sulphur mine becomes an open quarry: the round sulphur pit is its middle, left visible, and the building turns only around it. What stands around the pit? -> Pit, hoist, yard, hut, gin (Recommended)
+  How should the sulphur mine in hand find a pit? -> Snap within 48 px (Recommended)
+  Should its name change now that it is a quarry? -> SULPHUR QUARRY (Recommended)
 
 == Session 6c802369 (2026-11-29) ==
 Remove how much a fisher produces a day on the fish icon in the bottom under the "Production" in the absolut bottom of the views. Actually do this for all "production" text that produces base resources, like foreserts, farms, pig farms, fishery, foragers, hunters...
@@ -4565,6 +4569,14 @@ now give forester 2 modes "cut & plant" this is default and second is "clear cut
   In CLEAR CUT mode, when should the foresters fell? -> As today, no planting (Recommended)
   Spots felled during CLEAR CUT: when the player switches the hut back to CUT & PLANT, what happens to them? -> Plant the last 40 (Recommended)
   Where does the player set the mode? -> Per hut, on its card (Recommended)
+Make sure auto placment of clay pit is in leagal areas, go a simulation with it on main land, also make a similar overlay like farm where i can see where it is leagal to place but make it fill the entire screen, maybe a little bit more sparse with the dots.
+  What counts as a LEGAL place for a clay pit? -> By water again
+  Which simulation do you mean by 'main land'? -> sorry, meant it was build mid land in the farm areas
+  The clay pit placement overlay: what should each dot mean? -> Ground is buildable
+  Where the clay pit can NOT go, should the overlay show anything? -> Faint red on land only (Recommended)
+  How close to water must a clay pit stand? -> Within 40 px
+  A town with no water within 1,280 px of its hall: what do the villagers do for clay? -> Search the whole map (Recommended)
+  Villagers only build inside a town planner's build area. For the clay pit's shore search, which wins? -> Stay inside build areas (Recommended)
 
 == Session 27eb941c (2026-11-30) ==
 the food hover in menu in the top. remove all the text "click where it is made" can be kept but the other text can go. at the bottom of the list have no icon and text "total"  then sumarice each column, for a fast overlook. remove the text from the other top menu items and just kee pthe "click where it is made" text
@@ -5218,3 +5230,5 @@ Haulers prioritizes upgrades above anything that is not marked for priority
 2026-11-30 16:05 UTC  PR #101: Auto-build: a town planner's villagers mark out nothing where the walk from the planner, the way they go, is longer than 1.5 of its build area's radius (75% of the area across; PLAN_WALK) - round a bend of water still, round a lake's far end not
 2026-11-30 16:52 UTC  PR #99: The food's, arms' and other goods' tables and lists start with how full their stores are - the store's picture and BARNS 67% FULL - 739 OF 1100 (the barns for food, a barrel's room counted; the armories for arms, the yards while none stands; the yards for the other goods), amber from nine tenths; the arms' and goods' lists no longer say WHERE THE FOOD IS MADE
 2026-11-30 16:19 UTC  PR #103: Costs - a forester 25 wood, a stone quarry 40 wood, a coal mine 40 stone and an iron mine 10 bricks besides their wood (the owner's figures, no COST_RAISE; all 26 wood before)
+2026-11-30 17:01 UTC  PR #105: Clay pit by water again - river, lake or sea water within 40 px, for the player and the villagers; the villagers look at the shore inside the build areas only, none by the town; their search had set the square pit's dug end over the water (24 px inland, the pit reaches 27), so pits had mostly gone among the farms - now 30 or 36 px (9 of 10 test games a pit at the shore by day 3-7, the tenth no water in its area); placing one dots the whole screen, green by the water, faint red on other land; a market's site takes urgent wood loads (one waited two days by the hall)
+2026-11-30 18:05 UTC  PR #106: The sulphur mine is a sulphur quarry - the pit its middle (the hole, terraced walls, the yellow crust, a timber hoist over the front lip), the yard, hut and tool shed on one side, the gin and pen on the other; in hand it goes onto a sulphur pit within 48 px, its middle on the hole's, and turns only round it
