@@ -4470,6 +4470,9 @@ Also make the moats thicker like 50% thicker, make it so normal soldiers, and np
   Moats: how slowly should villagers and soldiers cross one, and how readily should they choose to? -> 30%, like the dead (Recommended)
   Villagers and carts share the same ways, and all soldiers (riders too) share another. Who may wade a moat? -> Everyone on those ways (Recommended)
   Moats 50% thicker (10 px -> 15 px). What about moats already dug in a saved town? -> New moats only (Recommended)
+double the amount of giants in every wave and double the enemy that explodes on the wall
+  Giants from year 2 on: each raid brings whatever is short of a field target (4 at mid Y2, 40 by mid Y3). How should 'double' work there? -> Double the target (Recommended)
+  Bloated dead: today 1 per raid from raid 12, +1 every 3 raids, at most 8. Double how? -> Double all of it (Recommended)
 
 == What came of it: pull requests merged into main ==
 

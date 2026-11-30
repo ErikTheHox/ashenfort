@@ -950,13 +950,13 @@ impl Game {
     }
 
     /// How many bloated dead raid `wave` (the first is 1) brings: none
-    /// before BLOATED_FROM, then BLOATED_BASE, one more every BLOATED_EVERY
-    /// raids, up to BLOATED_MOST.
+    /// before BLOATED_FROM, then BLOATED_BASE, BLOATED_GROW more every
+    /// BLOATED_EVERY raids, up to BLOATED_MOST.
     pub fn bloated_in(&self, wave: u32) -> u32 {
         if wave < BLOATED_FROM {
             return 0;
         }
-        (BLOATED_BASE + (wave - BLOATED_FROM) / BLOATED_EVERY).min(BLOATED_MOST)
+        (BLOATED_BASE + (wave - BLOATED_FROM) / BLOATED_EVERY * BLOATED_GROW).min(BLOATED_MOST)
     }
 
     /// How many necromancers raid `wave` (the first is 1) brings: none

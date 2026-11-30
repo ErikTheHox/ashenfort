@@ -3426,7 +3426,7 @@ fn the_bloated_dead_burst() {
     }
     let mut game = Game::with_world(world, 80);
     game.autonomy = false;
-    assert_eq!((game.bloated_in(BLOATED_FROM - 1), game.bloated_in(BLOATED_FROM), game.bloated_in(99)), (0, BLOATED_BASE, BLOATED_MOST), "none before the twelfth raid, then more");
+    assert_eq!((game.bloated_in(BLOATED_FROM - 1), game.bloated_in(BLOATED_FROM), game.bloated_in(BLOATED_FROM + BLOATED_EVERY), game.bloated_in(99)), (0, 2, 4, 16), "none before the twelfth raid, then two, two more every third raid, up to sixteen (twice as many since 2026-11-30)");
     game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
     game.add_settlers(4);
     game.set_stock(Cargo::Food, 2_000);
@@ -3683,8 +3683,9 @@ fn raids_and_newcomers_grow_with_the_town() {
     // (Giants and necromancers by how many the field holds: with none on
     // it, a raid brings them all.)
     let day = |w: u32| big.raid_day(w - 1);
-    assert!((3..=6).contains(&big.giants_wanted(day(mid2))), "about four giants by mid Y3: {}", big.giants_wanted(day(mid2)));
-    assert!((30..=50).contains(&big.giants_wanted(day(mid3))), "thirty to fifty by mid Y4: {}", big.giants_wanted(day(mid3)));
+    // (Twice as many giants since 2026-11-30, the owner's.)
+    assert!((6..=12).contains(&big.giants_wanted(day(mid2))), "about eight giants by mid Y3: {}", big.giants_wanted(day(mid2)));
+    assert!((60..=100).contains(&big.giants_wanted(day(mid3))), "sixty to a hundred by mid Y4: {}", big.giants_wanted(day(mid3)));
     assert_eq!(big.giants_in(mid3), big.giants_wanted(day(mid3)), "a raid onto an empty field brings them all");
     assert!(big.necros_in(mid2) >= 1, "a necromancer by mid Y3: {}", big.necros_in(mid2));
     assert!(big.necros_in(mid3) >= 5, "more by mid Y4: {}", big.necros_in(mid3));

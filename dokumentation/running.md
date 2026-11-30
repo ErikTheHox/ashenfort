@@ -623,7 +623,7 @@ size with the first wave on its default day, each plank and both buttons are fou
 146. From the tenth raid a share of the skeletons wear iron, growing to half; wooden arrows glance off them, iron ones bite about one time in three.
 147. A clay pit is refused away from water and the villagers mark theirs at the bank nearest the town; it digs clay, the tile kiln fires it into roof tiles, and a shingled house earning its tiles gets all ten and goes up to tier 3 under tiles.
 148. The status overlay (R held): a building on fire shows fire, a workshop nobody works at shows it, a house nobody lives in yet nothing.
-149. The bloated dead come from the twelfth raid; one makes its way to a wall and bursts there, knocking the section about; one cut down near a house bursts and sets it alight.
+149. The bloated dead come from the twelfth raid, two, two more every third raid, up to sixteen (since 2026-11-30); one makes its way to a wall and bursts there, knocking the section about; one cut down near a house bursts and sets it alight.
 150. A potter makes pottery of clay in store, and a shingled house's household fetches a piece and carries it home - its need met for three years - while a cottage takes none.
 151. A garrison (a war stable until 2026-11-26) is brought food from the town hall holding only a little bread and fish and many potatoes.
 152. A hauler weighs a load by the most wanted for the walk: ten wood 30 px further before one wood near, five near before ten far off, more for a cart.
@@ -899,7 +899,7 @@ size with the first wave on its default day, each plank and both buttons are fou
 423. From the tenth raid a share of the skeletons wear iron, growing to half; wooden arrows glance off them, iron ones bite about one time in three.
 424. A clay pit is refused away from water and the villagers mark theirs at the bank nearest the town; it digs clay, the tile kiln fires it into roof tiles, and a shingled house earning its tiles gets all ten and goes up to tier 3 under tiles.
 425. The status overlay (R held): a building on fire shows fire, a workshop nobody works at shows it, a house nobody lives in yet nothing.
-426. The bloated dead come from the twelfth raid; one makes its way to a wall and bursts there, knocking the section about; one cut down near a house bursts and sets it alight.
+426. The bloated dead come from the twelfth raid, two, two more every third raid, up to sixteen (since 2026-11-30); one makes its way to a wall and bursts there, knocking the section about; one cut down near a house bursts and sets it alight.
 427. A potter makes pottery of clay in store, and a shingled house's household fetches a piece and carries it home - its need met for three years - while a cottage takes none.
 428. A garrison (a war stable until 2026-11-26) is brought food from the town hall holding only a little bread and fish and many potatoes.
 429. A hauler weighs a load by the most wanted for the walk: ten wood 30 px further before one wood near, five near before ten far off, more for a cart.

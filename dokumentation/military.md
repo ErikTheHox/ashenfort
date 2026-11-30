@@ -480,7 +480,9 @@ other castle-building games; the rules are our own.
 - **The war scales from the spring of Y3** (since 2026-11-26, the owner: "spring year 3 is the
   point we want the war to start scaling"): the year curves below all a year later
   (`WAVE_PEOPLE_YEAR` 3.5, `GIANTS_YEAR` 2.5, `NECROS_YEAR` 2.25) - the first giant at the start of
-  Y3, four by its middle, forty by mid Y4; a wave as big as the town by mid Y4. From Y2 a raid is
+  Y3, four by its middle, forty by mid Y4 - twice that since 2026-11-30 (the owner: "double the
+  amount of giants in every wave"; `GIANTS_MID_Y2` 8: eight by mid Y3, eighty by mid Y4, each raid
+  bringing what the field is short of it); a wave as big as the town by mid Y4. From Y2 a raid is
   never smaller than the first year's rule would make it (with a raid every 6 days the third
   falls in Y2, and by the year alone it came smaller than the first). Crows from Y3 since
   2026-11-27 (Y2's summer before). The rest of this entry is the 2026-11-25 scaling as it stood, a year sooner:
@@ -615,8 +617,9 @@ other castle-building games; the rules are our own.
   wear rusted iron - a tenth, a fiftieth more each raid, up to half. Wooden arrows glance off
   them; an iron arrow bites one time in three; swords and bolts harm them as any
   skeleton. They take 6 blows and walk a little slower (0.3). The answer is the front line.
-- **The bloated dead** (since 2026-11-19) come with every raid from the twelfth on: one, one more
-  every third raid, up to 8. Swollen and slow (0.25 px a tick), 2 blows, they go for no one: they
+- **The bloated dead** (since 2026-11-19) come with every raid from the twelfth on: two, two more
+  every third raid, up to 16 (since 2026-11-30, the owner: "double the enemy that explodes on the
+  wall"; one, one more, up to 8 before: `BLOATED_BASE`, `BLOATED_GROW`, `BLOATED_MOST`). Swollen and slow (0.25 px a tick), 2 blows, they go for no one: they
   make their way to the first wall or building in their way - they do not climb walls - and
   burst there, or wherever they fall. A burst sets every building within 20 px alight, knocks a
   quarter off any wall's section there (two of a giant's blows), kills the villagers there and

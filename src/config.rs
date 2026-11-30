@@ -1355,8 +1355,9 @@ pub const WAVE_PEOPLE_A_YEAR: f32 = 10.0;
 /// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
 /// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
 /// start of Y2, four by its middle, forty by mid Y3, a hundred and more by
-/// its end.
-pub const GIANTS_MID_Y2: f32 = 4.0;
+/// its end. (Twice that since 2026-11-30, the owner: "double the amount of
+/// giants in every wave": 8 at the mid point, 80 a year on; 4 before.)
+pub const GIANTS_MID_Y2: f32 = 8.0;
 pub const GIANTS_YEAR: f32 = 2.5;
 pub const GIANTS_A_YEAR: f32 = 10.0;
 /// From NECROS_YEAR (a quarter into Y2) a raid brings at least one
@@ -1667,16 +1668,19 @@ pub const ARMOURED_SHARE_MOST: f32 = 0.5;
 /// their way - and burst there, or wherever they fall: every building
 /// within BLOAT_REACH set alight, every wall's section there knocked down
 /// by BLOAT_BLOWS of a giant's blows, the villagers there killed and the
-/// soldiers wounded. From raid BLOATED_FROM, BLOATED_BASE of them, one more
-/// every BLOATED_EVERY raids, up to BLOATED_MOST.
+/// soldiers wounded. From raid BLOATED_FROM, BLOATED_BASE of them,
+/// BLOATED_GROW more every BLOATED_EVERY raids, up to BLOATED_MOST. (All
+/// doubled since 2026-11-30, the owner: "double the enemy that explodes on
+/// the wall"; 1, 1 and 8 before.)
 pub const BLOATED_HP: u8 = 2;
 pub const BLOATED_SPEED: f32 = 0.25;
 pub const BLOAT_REACH: f32 = 20.0;
 pub const BLOAT_BLOWS: u32 = 2;
 pub const BLOATED_FROM: u32 = 12;
-pub const BLOATED_BASE: u32 = 1;
+pub const BLOATED_BASE: u32 = 2;
+pub const BLOATED_GROW: u32 = 2;
 pub const BLOATED_EVERY: u32 = 3;
-pub const BLOATED_MOST: u32 = 8;
+pub const BLOATED_MOST: u32 = 16;
 pub const GIANT_ROLLS: u32 = 2;
 pub const GIANT_ROLL_EVERY: u32 = 6;
 pub const GIANT_CHANCE: f32 = 0.25;
