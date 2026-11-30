@@ -4524,6 +4524,7 @@ yes make a plan for that, check if there is small side paths that often is creat
   Your 2026-11-23 ruling says the dead come 'only from the east' in a valley (also in the valley start text). Side gorges through the north/south ranges break that. Which way? -> Gorges branch off the mouth
   How large a share of a wave may go through a small side gorge? -> Up to 20%
   Plan document: write it to the repo now? -> Write plan, then build (Recommended)
+change cannon towers explostion down with to 10px and 18px for explosion and fire
 
 == What came of it: pull requests merged into main ==
 
