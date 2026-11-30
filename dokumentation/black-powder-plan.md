@@ -68,7 +68,10 @@ shells as an arrow supply gathers arrows.
    explosive storage. Set up each on its own for three days (`tests/workplaces.rs`): the powder
    maker made its 10 barrels and stopped, the bomb forge its 60 shells and stopped, the cannon
    maker one cannon.
-3. The cannon tower: crew, aim, shell, blast, fire wave, picture and sound.
+3. **Done (2026-11-30).** The cannon tower: crew, aim, shell, blast, fire wave, picture.
+   In the `cannon` scenario 7 shells felled 60 of 64 skeletons in close order (12, 14, 8, 10,
+   4, 3 ...): about 11 a shell while they are massed, as planned. Its two sounds are stand-ins
+   (the VM's Stability key was refused): `art-todo.md`.
 4. The balance measured with the `assault` scenario; the figures above put right by it.
 
 ## Left out on purpose

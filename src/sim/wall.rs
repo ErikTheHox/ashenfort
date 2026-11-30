@@ -987,7 +987,7 @@ impl Game {
     /// A tower in hand near a wall is set on it: over the wall's middle where
     /// it is nearest, its door on the inside. (Elsewhere it stays as it is.)
     pub fn fit_tower(&self, pose: Pose) -> Pose {
-        let reach = Kind::Tower.radius() + WALL_WIDTH / 2.0;
+        let reach = pose.kind.radius().max(Kind::Tower.radius()) + WALL_WIDTH / 2.0;
         let mut best: Option<(f32, Pose)> = None;
         for l in self.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
             for p in l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len) {

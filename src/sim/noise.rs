@@ -19,6 +19,9 @@ pub enum Noise {
     /// A ballista loosed, its bolt striking.
     Ballista,
     BoltHit,
+    /// A cannon tower's cannon shot, its fire shell bursting.
+    Cannon,
+    Blast,
     /// A sword on bone.
     Sword,
     /// One of the dead brought down, and a giant.
@@ -40,7 +43,7 @@ pub enum Noise {
 }
 
 impl Noise {
-    pub const ALL: [Noise; 17] = [
+    pub const ALL: [Noise; 19] = [
         Noise::Horn,
         Noise::Blade,
         Noise::Club,
@@ -48,6 +51,8 @@ impl Noise {
         Noise::ArrowHit,
         Noise::Ballista,
         Noise::BoltHit,
+        Noise::Cannon,
+        Noise::Blast,
         Noise::Sword,
         Noise::Bones,
         Noise::GiantFalls,

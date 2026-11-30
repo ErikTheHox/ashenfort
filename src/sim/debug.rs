@@ -153,14 +153,14 @@ impl Game {
     pub(super) fn fill_now(&mut self, k: usize) {
         let (g, arm, id) = (self.companies[k].home, self.companies[k].arm, self.companies[k].id);
         let Some((door, kind, room)) = self.buildings.get(g as usize).and_then(|b| b.as_ref()).map(|b| (b.door_px(), b.kind(), super::war::holds(b).saturating_sub(b.residents as u32))) else { return };
-        let crew = matches!(kind, Kind::Tower | Kind::Ballista);
+        let crew = matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower);
         let short = (self.companies[k].size as usize).saturating_sub(self.companies[k].members.len()) as u32;
         for _ in 0..if crew { short.min(room) } else { short } {
             let (born, dies) = self.grown();
             let mut s = super::war::Soldier::fresh(self.next_id, door.0, door.1, g, arm, id);
             self.next_id += 1;
             (s.born, s.dies, s.duty, s.recruit, s.trained) = (born, dies, super::war::Duty::Garrison, false, TRAIN_DAYS);
-            if kind != Kind::Ballista {
+            if !kind.gun() {
                 match arm {
                     Arm::Sword => s.armour = 2,
                     Arm::Bow => (s.armour, s.sword, s.arrows, s.iron_arrows) = (2, true, ARROWS_CARRIED as u8, ARROWS_CARRIED as u8),

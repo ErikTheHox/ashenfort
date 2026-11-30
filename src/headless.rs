@@ -1092,6 +1092,70 @@ pub fn run(args: &Args) {
                 println!("tick {}: {} arrows in the air", game.clock.tick, game.arrows_flying.len());
             }
         }
+        "cannon" => {
+            // Black powder (`config::BLACK_POWDER`): a cannon tower on a
+            // wall, its crew of four at the cannon, and the dead coming in
+            // close order - the tower, a shell on its way, its burst, its
+            // wave of fire, the ground after; and what each shell fells.
+            use crate::sim::dead::{DeadKind, Skeleton};
+            let mut game = Game::with_world(World::blank(1024), args.seed);
+            (game.autonomy, game.locks_off, game.debug.instant_garrison) = (false, true, true);
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.5, y: 300.5, dx: 0.0, dy: 1.0 });
+            let plan = game.plan_line(Kind::StoneWall, (300.0, 440.0), None, (724.0, 440.0), false);
+            if let Err(why) = game.place_line(plan, true) {
+                println!("  no wall: {why}");
+            }
+            let at = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::CannonTower, x: 512.5, y: 446.5, dx: 1.0, dy: 0.0 });
+            let tower = game.place_built(at).unwrap_or_else(|why| panic!("no cannon tower: {why}"));
+            game.put(tower, Cargo::FireShells, CANNON_SHELLS);
+            let _ = game.apply(crate::sim::Command::Hire(tower, CANNON_CREW as u8, crate::sim::war::Arm::Bow));
+            for _ in 0..600 {
+                game.tick();
+            }
+            let pose = game.buildings[tower as usize].as_ref().map(|b| b.pose).unwrap_or(at);
+            println!("the tower at ({:.0}, {:.0}), {} of its crew at the cannon", pose.x, pose.y, game.soldiers.iter().filter(|s| s.visible() && pose.contains(s.x, s.y, 1.0)).count());
+            let dead: u32 = std::env::var("AF_DEAD").ok().and_then(|v| v.parse().ok()).unwrap_or(64);
+            for k in 0..dead {
+                game.skeletons.push(Skeleton::new(900 + k, 484.0 + (k % 8) as f32 * RAID_FILE, 790.0 + (k / 8) as f32 * RAID_RANK, DeadKind::Skeleton));
+            }
+            let snap = |game: &Game, renderer: &mut Renderer, (x, y): (f32, f32), (w, h): (usize, usize), scale: usize, name: &str| {
+                let mut frame = Frame::new(w, h);
+                renderer.render(game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
+            };
+            snap(&game, &mut renderer, (pose.x, pose.y), (150, 100), 6, "cannon_tower");
+            // The first shell: half way there; its burst; its fire; after.
+            let (mut shells, mut felled, mut seen, mut shot) = (0, Vec::new(), 0u64, false);
+            let before = game.slain;
+            for _ in 0..3 * DAY_TICKS / 4 {
+                game.tick();
+                if !shot
+                    && let Some(a) = game.arrows_flying.iter().find(|a| a.shell && a.left < 30)
+                {
+                    shot = true;
+                    snap(&game, &mut renderer, (pose.x, (pose.y + a.y) / 2.0 + 20.0), (200, 300), 3, "cannon_shot");
+                }
+                if let Some(b) = game.blasts.last().filter(|b| b.tick > seen) {
+                    (seen, shells) = (b.tick, shells + 1);
+                    felled.push(game.slain);
+                }
+                if let Some(b) = game.blasts.first().filter(|_| shells == 1) {
+                    let age = game.clock.tick - b.tick;
+                    for (when, name) in [(2, "cannon_burst"), (CANNON_FIRE_TICKS / 2, "cannon_fire"), (CANNON_FIRE_TICKS + 30, "cannon_after")] {
+                        if age == when {
+                            snap(&game, &mut renderer, (b.x, b.y), (150, 100), 6, name);
+                        }
+                    }
+                }
+                if game.skeletons.is_empty() {
+                    break;
+                }
+            }
+            // (What each shell felled, its fire with it: the count at the next shell.)
+            felled.push(game.slain);
+            let each: Vec<u32> = felled.windows(2).map(|w| w[1] - w[0]).collect();
+            println!("{dead} of the dead came; {shells} shells felled {} of them, {} left: {each:?}", game.slain - before, game.skeletons.len());
+        }
         "training" => {
             // The training ground (2026-11-27): built and empty, then by day
             // the swordsmen and bowmen of the garrison by it drilling there

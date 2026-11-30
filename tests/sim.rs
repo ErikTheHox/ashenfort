@@ -3376,7 +3376,7 @@ fn the_armoured_dead_shrug_off_arrows() {
         d.hp = 200;
         game.skeletons.push(d);
         for _ in 0..60 {
-            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0 });
+            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -3403,7 +3403,7 @@ fn arrows_strike_a_hound_a_little_farther_off() {
         for _ in 0..20 {
             game.skeletons[0].step = (0.0, 0.0);
             (game.skeletons[0].x, game.skeletons[0].y) = (256.0, 256.0);
-            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0 });
+            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -4272,7 +4272,7 @@ fn a_sulphur_mine_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
     assert_eq!(game.place(mine).err(), Some("A SULPHUR MINE MUST STAND ON A SULPHUR PIT"));
     game.world.nodes.push((380.0, 380.0, ashenfort::world::ORE_SULPHUR));
     game.place(mine).unwrap();
-    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20], "wood, stone, bricks, iron ingots");
+    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0], "wood, stone, bricks, iron ingots (and no cannon)");
 }
 
 /// Black powder, the chain (the owner, 2026-11-30): with sulphur, coal,
@@ -4303,7 +4303,7 @@ fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
     game.place_built(pose(Kind::BombForge, 260.0, 300.0, 0.0, -1.0)).unwrap();
     let store = game.place_built(pose(Kind::ExplosiveStorage, 350.0, 300.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::StorageYard, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 0], "the owner's figures, as they are");
+    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 0, 0], "the owner's figures, as they are");
     game.add_settlers(24);
     game.set_stock(Cargo::Food, 1_000);
     for (c, n) in [(Cargo::Sulphur, 60), (Cargo::Coal, 120), (Cargo::Barrels, 30), (Cargo::Iron, 120)] {
@@ -4315,6 +4315,89 @@ fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
     assert!(shells > 0, "fire shells in the explosive storage: {shells} there, {} in the town, {} barrels of powder", game.count(Cargo::FireShells), game.count(Cargo::Powder));
     assert!(shells <= EXPLOSIVE_SHELLS && powder <= EXPLOSIVE_POWDER, "no more than it keeps: {shells} shells, {powder} barrels");
     assert!(game.count(Cargo::Sulphur) < 60 + 4 * 30 && game.count(Cargo::Barrels) < 30, "sulphur and barrels used");
+}
+
+/// Black powder, the cannon tower (the owner, 2026-11-30): built with a
+/// cannon and iron ingots; its own crew of four at the cannon, fire shells
+/// in its store, it shells the densest of the dead in its reach - not the
+/// few nearer by - and the one shell fells most of that group, its blast and
+/// its wave of fire together; at two of the dead it never shoots.
+#[test]
+fn a_cannon_tower_shells_the_densest_of_the_dead() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    if !BLACK_POWDER {
+        return;
+    }
+    assert_eq!(Kind::CannonTower.build_costs().map(|(_, n)| n), [39, 40, 0, 10, 1], "wood, stone, bricks, iron ingots, cannons");
+    for mass in [true, false] {
+        let mut game = bare_game(61);
+        game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+        for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+            game.place_built(pose(Kind::House, x, 70.0, 0.0, 1.0)).unwrap();
+        }
+        let b = game.place_built(pose(Kind::CannonTower, 256.0, 230.0, 0.0, 1.0)).unwrap();
+        game.add_settlers(20);
+        game.set_stock(Cargo::Food, 1_000);
+        game.apply(Command::Hire(b, CANNON_CREW as u8, Arm::Bow)).unwrap();
+        let at_it = |game: &Game| game.soldiers.iter().filter(|s| s.visible() && game.buildings[b as usize].as_ref().unwrap().pose.contains(s.x, s.y, 1.0)).count();
+        let crewed = (0..DAY_TICKS).any(|_| {
+            game.tick();
+            assert!(game.npcs.iter().all(|n| game.on_tower(n) != Some(b)), "no guard takes up a cannon");
+            at_it(&game) == CANNON_CREW
+        });
+        assert!(crewed, "its crew of four should come to it: {} there", at_it(&game));
+        // Two of the dead near by, to one side; and, the first time, a
+        // dozen in close order further off, to the other.
+        let mut id = 0;
+        let mut dead = |game: &mut Game, x: f32, y: f32| {
+            id += 1;
+            game.skeletons.push(Skeleton::new(id, x, y, DeadKind::Skeleton));
+        };
+        dead(&mut game, 120.0, 330.0);
+        dead(&mut game, 150.0, 345.0);
+        let far = (400.0, 440.0);
+        if mass {
+            for k in 0..12 {
+                dead(&mut game, far.0 + (k % 4) as f32 * 7.0, far.1 + (k / 4) as f32 * 7.0);
+            }
+        }
+        // (Its shells once the dead are on their way: set down standing,
+        // they are not yet going anywhere for it to lead its aim by.)
+        run(&mut game, 40);
+        game.buildings[b as usize].as_mut().unwrap().goods[Cargo::FireShells as usize] = CANNON_SHELLS;
+        game.fire_shells = CANNON_SHELLS;
+        let mut first = None;
+        // (The dozen's middle as it was the tick before: the blast takes
+        // those it fells out of the count.)
+        let mut middle = far;
+        for _ in 0..DAY_TICKS / 8 {
+            game.tick();
+            if first.is_none()
+                && let Some(blast) = game.blasts.first()
+            {
+                first = Some(((blast.x - middle.0).hypot(blast.y - middle.1), (blast.x - 256.0).hypot(blast.y - 230.0), game.clock.tick));
+            }
+            if first.is_none() {
+                let group: Vec<(f32, f32)> = game.skeletons.iter().filter(|s| s.id > 2).map(|s| (s.x, s.y)).collect();
+                let n = group.len().max(1) as f32;
+                middle = (group.iter().map(|p| p.0).sum::<f32>() / n, group.iter().map(|p| p.1).sum::<f32>() / n);
+            }
+            // (The first shell's blast and its wave of fire, and no more.)
+            if first.is_some_and(|(.., at)| game.clock.tick == at + CANNON_FIRE_TICKS + 2) {
+                break;
+            }
+        }
+        let shells = game.buildings[b as usize].as_ref().unwrap().goods[Cargo::FireShells as usize];
+        if !mass {
+            assert!(first.is_none() && shells == CANNON_SHELLS, "no shell spent on two of the dead: {first:?}, {shells} shells");
+            continue;
+        }
+        let (off, from, _) = first.expect("a shell at the mass");
+        assert!(off < 12.0, "at the middle of the dozen, not at the two near by: {off:.0} px off");
+        assert!(from > BALLISTA_RANGE * 0.5 && from < CANNON_RANGE, "from afar: {from:.0} px");
+        assert_eq!(shells, CANNON_SHELLS - 1, "one shell from its store");
+        assert!(game.slain >= 8, "the one shell felled most of the dozen: {} slain, {} of the dead left", game.slain, game.skeletons.len());
+    }
 }
 
 /// The villagers' first tavern goes as near the hall as it fits: houses
