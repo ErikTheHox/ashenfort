@@ -4457,6 +4457,9 @@ when i select a garrison, like 60 bowmen, i dont want descriptive text. keep the
   The order menu's width comes from its 3 buttons. How should the buttons go to make it narrower? -> Fit to their words
   A card pinned at the right can reach down to the minimap and would overlap it. What should give way? -> Cards stop above it (Recommended)
 Also make the moats thicker like 50% thicker, make it so normal soldiers, and npcs can walk across moats slowly
+  Moats: how slowly should villagers and soldiers cross one, and how readily should they choose to? -> 30%, like the dead (Recommended)
+  Villagers and carts share the same ways, and all soldiers (riders too) share another. Who may wade a moat? -> Everyone on those ways (Recommended)
+  Moats 50% thicker (10 px -> 15 px). What about moats already dug in a saved town? -> New moats only (Recommended)
 
 == What came of it: pull requests merged into main ==
 

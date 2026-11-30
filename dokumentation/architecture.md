@@ -673,7 +673,7 @@ toward the dead, every `wall::BATTLEMENT` px past `MERLON`; a bar at each way in
 
 `src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the
 point it was bent by (`Curve::through`), sampled every half pixel by length (`samples`). Along
-it a band `WALL_WIDTH` (16) or `MOAT_DEPTH` (10) across is laid pixel by pixel (`raster`), each
+it a band `WALL_WIDTH` (16) or `MOAT_DEPTH` (15; 10 until 2026-11-30) across is laid pixel by pixel (`raster`), each
 pixel keeping how far along (s) and across (d) it lies; `material(s, d)` gives stakes on the
 faces and the walkway's planks. `Game::plan_line` does all the work once - snaps an end onto a
 line of its kind within `WALL_SNAP`, else carries it into rock or water (`seal`, and a spur
@@ -694,6 +694,18 @@ dead go by their own map-wide field to the hall built over those costs (`Game::d
 refreshed with `far`), climbing a wall at `WALL_CLIMB_PACE` and wading a moat at
 `MOAT_WADE_PACE` (`dead.rs` `climb_pace`); a gatehouse still stops them, and they strike it. The rest is planned in
 [walls-plan.md](walls-plan.md).
+
+**Moats waded by the living (2026-11-30).** A cell shut by a moat alone - its water (`M_MOAT`)
+and its banks' earth (`M_SITE`), no wall or trench in it, too little else to shut it - is open
+in `scan_cell` at base `COST_MOAT` (66: grass is 20, and wading is 0.3 of the pace), its wear 0;
+`blurred_cost` gives it no road's discount. So villagers' fields (`cost`), their carts, and
+soldiers' (`wade`, the rough grid, a company's field) lead across it where the way round is
+dearer. `dead_cost` tells the cell by that base (no other ground's base is 66: a const check)
+and gives it `COST_CLIMB`, as before. On the pixels, `World::pace_at` gives a moat's water
+`MOAT_WADE_PACE` (villagers, carts, `walk_secs`); `Game::wades` opens a moat's water and banks
+(`World::moat_bank`, also the dead's `Lay::blocked`) to a soldier's `step_to`, and `in_water`
+counts a moat, so soldiers and a company's anchor wade it at `MOAT_WADE_PACE`. Formation places
+(`open_to_soldiers`) still keep out of it; a villager's idle steps (`open_px`) too.
 
 **Streams waded (2026-11-26).** A cell shut by water alone, none of it deep, the sea or a
 mountain, where the water is narrow (`nav::narrow`: the shortest run of water through the cell's

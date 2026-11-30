@@ -142,7 +142,7 @@ thread_local! {
 /// One cell's base cost (0 = blocked) and average wear.
 fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     let (mut building, mut water, mut canopy, mut field, mut rough, mut wade, mut wear, mut bridge, mut road, mut yard, mut wall, mut climb) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
-    let (mut stone, mut deep, mut hard, mut rock) = (0u32, 0u32, 0u32, 0u32);
+    let (mut stone, mut deep, mut hard, mut rock, mut moat, mut bank) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
     for y in cy * CELL..cy * CELL + CELL {
         let row = y * world.size + cx * CELL;
         for i in row..row + CELL {
@@ -162,6 +162,8 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 wall += is_wall(c) as u32;
                 climb += ((is_wall(c) && c != M_GATE && !is_stone_wall(c)) || c == M_MOAT || c == M_TRENCH) as u32;
                 stone += is_stone_wall(c) as u32;
+                moat += (c == M_MOAT) as u32;
+                bank += (c == M_SITE) as u32;
                 continue;
             }
             // A fence is a wall: no way, and so no road, goes through it.
@@ -212,6 +214,12 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     } else {
         COST_GRASS
     };
+    // A cell shut by a moat alone - its water and the earth of its banks,
+    // no wall or trench in it: the living wade it (COST_MOAT, no road worn
+    // through it), the dead climb it as before (`dead_cost`).
+    if base == 0 && moat > 0 && climb == moat && stone == 0 && water < half && building - moat - bank < BLOCK_PIXELS {
+        return (COST_MOAT as u8, 0);
+    }
     // A cell shut by a wall or a moat (and not by rock or water) is marked
     // by a wear of 255 - a shut cell's wear is never read otherwise: the
     // dead climb it (`Nav::dead_costs`).
@@ -380,7 +388,8 @@ fn blurred_cost(base: &[u8], wear: &[u8], n: usize, cx: usize, cy: usize, sum: u
     // and the grass beside it does not share in that - so a corner of the
     // road is not cut short. The blur only helps ground near a trail.)
     let own = wear[cy * n + cx] as u32;
-    let w = own.max(sum / weight).min(WEAR_FULL_ROAD);
+    // (A moat is no cheaper for the road beside it.)
+    let w = if b == COST_MOAT { 0 } else { own.max(sum / weight).min(WEAR_FULL_ROAD) };
     let mut c = b - b.saturating_sub(COST_ROAD) * w / WEAR_FULL_ROAD;
     // A touch of fixed noise keeps paths from running ruler-straight
     // (rounded, so a road's low cost is not floored away).
@@ -446,9 +455,14 @@ fn dead_cost(cost: u8, base: u8, wear: u8, clear: u8) -> u8 {
         (0, WADE_MARK) => COST_WADE as u8 + clear,
         (0, RIVER_MARK) => COST_RIVER as u8 + clear,
         (0, _) => cost,
+        // (A moat, open to the living: to the dead as before.)
+        (b, _) if b as u32 == COST_MOAT => COST_CLIMB as u8,
         _ => COST_GRASS as u8 + clear,
     }
 }
+
+// (A moat's cell is told by its base cost alone: no other ground's may be it.)
+const _: () = assert!(COST_MOAT != COST_GRASS && COST_MOAT != COST_ROUGH && COST_MOAT != COST_FIELD && COST_MOAT != COST_FOREST && COST_MOAT != COST_WADE && COST_MOAT != COST_ROAD && COST_MOAT != COST_YARD && COST_MOAT != COST_BRIDGE);
 
 // (The tide tells a wall's cell by its cost, `tide::TideAsk::make`: no
 // open cell's may come to a wall's, nor past a byte.)

@@ -2300,11 +2300,22 @@ impl World {
         }
     }
 
+    /// Is this pixel of a site's earth a moat's bank: the moat's water
+    /// within two pixels of it? (Waded with it: the dead, `Lay::blocked`,
+    /// and soldiers, `Game::wades`.)
+    pub fn moat_bank(&self, x: f32, y: f32) -> bool {
+        let (px, py) = (x as i32, y as i32);
+        (-2..=2).any(|dy| (-2..=2).any(|dx| self.inside(px + dx, py + dy) && self.cover[self.idx((px + dx) as usize, (py + dy) as usize)] == M_MOAT))
+    }
+
     /// How quick walking is on the pixel `i`, against plain ground (no snow).
     #[inline]
     pub fn pace_at(&self, i: usize) -> f32 {
         let wear = self.wear[i];
-        if is_bridge(self.cover[i]) {
+        if self.cover[i] == M_MOAT {
+            // Wading a moat (since 2026-11-30, the owner's), a cart too.
+            MOAT_WADE_PACE
+        } else if is_bridge(self.cover[i]) {
             ROAD_PACE
         } else if self.ground[i] == G_PAVED {
             PAVED_PACE

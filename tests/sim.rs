@@ -8129,6 +8129,41 @@ fn a_moat_follows_its_wall_with_a_gap_at_the_gatehouse() {
     assert!(game.nav.cost_at((before.0 / c) as i32, (before.1 / c) as i32) > 0, "the way out of the gatehouse stays open");
 }
 
+/// The living wade a moat, slowly (the owner, 2026-11-30: "make the moats
+/// thicker like 50% thicker, make it so normal soldiers, and npcs can walk
+/// across moats slowly"): one dug with no gap is 12 px of water, the ways of
+/// villagers and soldiers lead across it - each of its cells dearer than
+/// grass - the dead still pay COST_CLIMB there, and its water is walked at
+/// MOAT_WADE_PACE.
+#[test]
+fn the_living_wade_a_moat_slowly() {
+    let mut game = bare_game(57);
+    game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+    lay(&mut game, Kind::Moat, (60.0, 256.0), None, (452.0, 256.0));
+    game.nav.rebuild(&game.world);
+    let water: Vec<usize> = (200..312).map(|y| game.world.idx(256, y)).filter(|&i| game.world.cover[i] == M_MOAT).collect();
+    assert!(water.len() >= 11, "15 px across, 12 of them water: {}", water.len());
+    // The way from 70 px north of it to 70 px south: straight through
+    // (under 45 cells), not round an end of it (103 without the wading).
+    let n = game.nav.n;
+    let goal = (256 / CELL, 330 / CELL);
+    let cells = |grid: &[u8]| {
+        let f = build_field(grid, n, goal, None);
+        let (mut x, mut y, mut k) = (256 / CELL as i32, 180 / CELL as i32, 0);
+        while f.dir_at(x, y) < ashenfort::sim::nav::DIR_GOAL && k < 1_000 {
+            let (dx, dy) = ashenfort::sim::nav::DIRS[f.dir_at(x, y) as usize];
+            (x, y, k) = (x + dx, y + dy, k + 1);
+        }
+        k
+    };
+    assert!(cells(&game.nav.cost) < 45 && cells(&game.nav.wade) < 45, "villagers' and soldiers' ways across it: {} and {} cells", cells(&game.nav.cost), cells(&game.nav.wade));
+    let mid = water[water.len() / 2];
+    let (cx, cy) = (256 / CELL as i32, (mid / 512) as i32 / CELL as i32);
+    assert!(game.nav.cost_at(cx, cy) as u32 > 2 * COST_GRASS, "dearer than grass: {}", game.nav.cost_at(cx, cy));
+    assert_eq!(game.nav.dead_costs()[cy as usize * n + cx as usize] as u32, COST_CLIMB, "the dead climb it as before");
+    assert_eq!(game.world.pace_at(mid), MOAT_WADE_PACE, "waded slowly");
+}
+
 /// The wall tool, driven as a player would: press where it starts, drag to
 /// where it ends and let go; drag the marker halfway along to bend it; press
 /// Enter. The wall laid is the one drawn, bent through where the marker was

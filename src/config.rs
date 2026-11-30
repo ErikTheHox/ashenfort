@@ -179,6 +179,13 @@ pub const COST_CLIMB: u32 = 240;
 pub const COST_STONE: u32 = 254;
 pub const WALL_CLIMB_PACE: f32 = 0.06;
 pub const MOAT_WADE_PACE: f32 = 0.3;
+/// The living wade a moat too (the owner, 2026-11-30: "normal soldiers,
+/// and npcs can walk across moats slowly") - villagers, their carts and
+/// every soldier - at MOAT_WADE_PACE; a cell of it costs them COST_MOAT on
+/// their way, as much dearer than grass as it is slower, so they take it
+/// only where the way round is some three times as long. To the dead it
+/// stays COST_CLIMB.
+pub const COST_MOAT: u32 = 66;
 pub const COST_GRASS: u32 = 20;
 pub const COST_ROUGH: u32 = 26;
 pub const COST_WADE: u32 = 56;
@@ -1851,8 +1858,10 @@ pub const ARMORY_PEOPLE: usize = 100;
 
 // --- Fortifications ---------------------------------------------------------
 /// A moat is MOAT_DEPTH across, dug MOAT_GAP out from the face of the wall
-/// it follows (or drawn freely, as a wall is: `sim::wall`).
-pub const MOAT_DEPTH: f32 = 10.0;
+/// it follows (or drawn freely, as a wall is: `sim::wall`). (15 since
+/// 2026-11-30, the owner: "50% thicker"; 10 before - a moat dug before
+/// keeps its width.)
+pub const MOAT_DEPTH: f32 = 15.0;
 pub const MOAT_GAP: f32 = 2.0;
 /// Walls as lines (`sim::wall`): a stone wall WALL_WIDTH across - its faces
 /// WALL_FACE deep, a walkway between - along a curve through
