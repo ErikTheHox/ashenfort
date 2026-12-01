@@ -353,7 +353,7 @@ impl Session {
         // or let go. Pictures and figures, their words in tips (the owner,
         // 2026-11-30): its crew, what it shoots, its training; then its
         // kills a day as a workplace's goods.
-        if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower) {
+        if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar) {
             let tower = b.kind() == Kind::Tower;
             p.line(&mut y, b.kind().name().to_string(), INK);
             self.tab_planks(&mut p, &mut y, g);
@@ -361,6 +361,7 @@ impl Session {
                 Kind::Tower => (TOWER_ARCHERS, "OPEN PLACES: THOSE HIDING IN IT, THEN THE GUARDS\nNO CREW: BOWMEN POSTED BY IT TAKE THEM ALL"),
                 Kind::CannonTower => (CANNON_CREW, "WITHOUT A CREW: FOUR OF A COMPANY POSTED BY IT"),
                 Kind::MageTower => (MAGE_CREW, "WITHOUT A MAGE OF ITS OWN IT CASTS NOTHING"),
+                Kind::ThunderMortar => (MORTAR_CREW, "WITHOUT A CREW: SIX OF A COMPANY POSTED BY IT"),
                 _ => (BALLISTA_CREW, "WITHOUT A CREW: TWO OF A COMPANY POSTED BY IT"),
             };
             let mut x = PANEL_PAD;
@@ -378,6 +379,7 @@ impl Session {
                 y += LINE;
                 let cannon = b.kind() == Kind::CannonTower;
                 let mage = b.kind() == Kind::MageTower;
+                let mortar = b.kind() == Kind::ThunderMortar;
                 // Its ammunition, and its reload as a ring, as a workshop's
                 // batch on its card (the owner, 2026-11-30): wound (a
                 // ballista) or loaded (a cannon) a step a tick for each of
@@ -385,17 +387,19 @@ impl Session {
                 // tower's rune stones, and its mage gathering the next bolt.)
                 let (cargo, most, full, name) = if mage {
                     (Cargo::RuneStones, MAGE_STONES, MAGE_RELOAD, "RUNE STONES")
+                } else if mortar {
+                    (Cargo::ThunderShells, MORTAR_SHELLS, MORTAR_RELOAD, "THUNDER SHELLS")
                 } else if cannon {
                     (Cargo::FireShells, CANNON_SHELLS, CANNON_RELOAD, "FIRE SHELLS")
                 } else {
                     (Cargo::Bolts, BALLISTA_BOLTS, BOLT_RELOAD, "BOLTS")
                 };
-                let full = full as f32 * if mage { MAGE_CREW } else if cannon { CANNON_CREW } else { BALLISTA_CREW } as f32;
+                let full = full as f32 * if mage { MAGE_CREW } else if mortar { MORTAR_CREW } else if cannon { CANNON_CREW } else { BALLISTA_CREW } as f32;
                 let loaded = (1.0 - b.winding as f32 / full).clamp(0.0, 1.0);
                 let have = b.goods[cargo as usize];
                 p.put(PANEL_PAD, y, inner, RELOAD_H, format!("{have}/{most}"), if have == 0 { WARN } else { INK }, None, Look::Reload(cargo, loaded));
                 if let Some(q) = p.pieces.last_mut() {
-                    let state = if loaded >= 1.0 { "READY".to_string() } else { format!("{} {:.0}%", if mage { "GATHERING" } else if cannon { "LOADING" } else { "WINDING" }, loaded * 100.0) };
+                    let state = if loaded >= 1.0 { "READY".to_string() } else { format!("{} {:.0}%", if mage { "GATHERING" } else if cannon || mortar { "LOADING" } else { "WINDING" }, loaded * 100.0) };
                     // (A rune stone is good for MAGE_BOLTS bolts: those left
                     // in the one in hand.)
                     let bolts = if mage { format!(" - {} BOLTS LEFT IN THE ONE IN HAND", b.charge) } else { String::new() };
@@ -421,7 +425,7 @@ impl Session {
             } else {
                 match game.companies.iter().find(|c| c.home == g) {
                     Some(c) => p.planks(&mut y, &[("DISBAND".to_string(), 0, ArmyAct::Disband(c.id), false)]),
-                    None => p.planks(&mut y, &[(match b.kind() { Kind::CannonTower => "STAFF CANNON TOWER", Kind::MageTower => "STAFF MAGE TOWER", _ => "STAFF BALLISTA" }.to_string(), 0, ArmyAct::Hire(g, Arm::Bow), false)]),
+                    None => p.planks(&mut y, &[(match b.kind() { Kind::CannonTower => "STAFF CANNON TOWER", Kind::MageTower => "STAFF MAGE TOWER", Kind::ThunderMortar => "STAFF THUNDER MORTAR", _ => "STAFF BALLISTA" }.to_string(), 0, ArmyAct::Hire(g, Arm::Bow), false)]),
                 }
             }
             p.h = y + PANEL_PAD - GAP;
@@ -892,11 +896,12 @@ impl Session {
                 Ok(())
             }
             ArmyAct::Hire(g, arm) => self.game.apply(Command::Hire(g, self.hire_size, arm)).map(|()| {
-                if let Some(kind) = self.game.buildings[g as usize].as_ref().map(|b| b.kind()).filter(|&k| matches!(k, Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower)) {
+                if let Some(kind) = self.game.buildings[g as usize].as_ref().map(|b| b.kind()).filter(|&k| matches!(k, Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar)) {
                     self.say(match kind {
                         Kind::Tower => "THE TOWER IS STAFFED - ITS CREW IS ON THE WAY",
                         Kind::CannonTower => "THE CANNON TOWER IS STAFFED - ITS CREW IS ON THE WAY",
                         Kind::MageTower => "THE MAGE TOWER IS STAFFED - ITS MAGE IS ON THE WAY",
+                        Kind::ThunderMortar => "THE THUNDER MORTAR IS STAFFED - ITS CREW IS ON THE WAY",
                         _ => "THE BALLISTA IS STAFFED - ITS CREW IS ON THE WAY",
                     });
                 } else if let Some((id, name)) = self.game.companies.last().map(|c| (c.id, c.name())) {
@@ -966,7 +971,7 @@ impl Session {
     /// the building's, never its crew's, a posted company's or the villagers'
     /// on it (the owner, 2026-11-30).
     pub(super) fn tower_at(&self, wx: f32, wy: f32) -> bool {
-        self.game.building_at(wx, wy).and_then(|i| self.game.buildings[i as usize].as_ref()).is_some_and(|b| matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower))
+        self.game.building_at(wx, wy).and_then(|i| self.game.buildings[i as usize].as_ref()).is_some_and(|b| matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar))
     }
 
     /// The company whose soldier, or whose flag, is under (wx, wy), if any.

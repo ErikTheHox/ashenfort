@@ -2956,6 +2956,22 @@ Per frame:
    (`BUILD_GOODS` 6, `Kind::rune_cost`): a site of one is brought them as any other (`haul`), and
    the stone circle keeps rune stones for every mage tower's store and site besides `RUNE_KEEP`
    (`stocked_up`).
+   **The thunder mortar** (`Kind::ThunderMortar`) is a `gun` and in the lists of the towers'
+   kinds but two: it is no `sits_on_wall` (never set onto one) and no `work` (the dead muster
+   against the walls and towers, not it). `man_towers` has it `fire_mortar`, `fire_cannon`'s twin:
+   `mortar_aim` is `blast_aim` - the cannon's aim made of its range, blast, least worth, a giant's
+   worth and shell speed - and the shell an `Arrow` with `thunder` set (saved, false in an older
+   save), flying at `MORTAR_SPEED`; `render::thunder_lift` raises it on an arc over its shadow.
+   Landed, `fly_arrows` has it `thunder_blast`: the giants within `MORTAR_BLAST` sorted first,
+   `MORTAR_MOST` struck, a `Blast` with `big` set (its `reach` and `burns` the mortar's, its ring
+   and smoke drawn wider by `blasts_pass`), and `MORTAR_FORKS` `chain`s from the nearest beyond the
+   blast a quarter of the way round each, each a `Zap` from the burst. **Thunder shells** are the
+   bomb forge's second recipe (`npc::THUNDER_RECIPE`, `extras`: a barrel of powder and a rune
+   stone): `recipe_of` picks them while `thunder_wanted` (a mortar marked, fewer than
+   `THUNDER_KEEP` and its stores) and a rune stone is to be had; `output_of` and `supplies` go by
+   `Building::making`, which a bomb forge sets as it begins a batch (`process`), so the haulers
+   bring it its rune stones. `RAID_MUSTER` is the longer of the cannon's and the mortar's reach -
+   the same, `MORTAR_RANGE` being the cannon's.
    The explosive storage is a military
    store as the arrow supply is (`store_room_plain`, its policy Pull for shells and powder);
    what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as

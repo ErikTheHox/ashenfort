@@ -1239,6 +1239,74 @@ pub fn run(args: &Args) {
             println!("{dead} of the dead, a necromancer and 6 crows came; {bolts} bolts felled {} of them, {} left ({} crows), {left} rune stones left: {each:?}", game.slain - before, game.skeletons.len(), crows(&game));
             println!("the necromancer fell to bolt {}", necro_at.map_or("none".to_string(), |b| b.to_string()));
         }
+        "mortar" => {
+            // Magic, the top weapon (`config::MAGIC`, magic-plan.md): a
+            // thunder mortar 60 px behind a wall, its crew of six at it,
+            // thunder shells in its store; the dead coming in close order
+            // (`AF_DEAD`, 96) with `AF_GIANTS` giants (2) among them - the
+            // mortar, a shell high on its arc, its burst with the forks of
+            // lightning, its fire; and what each shell fells.
+            use crate::sim::dead::{DeadKind, Skeleton};
+            let mut game = Game::with_world(World::blank(1024), args.seed);
+            (game.autonomy, game.locks_off, game.debug.instant_garrison) = (false, true, true);
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.5, y: 260.5, dx: 0.0, dy: 1.0 });
+            let plan = game.plan_line(Kind::StoneWall, (300.0, 440.0), None, (724.0, 440.0), false);
+            if let Err(why) = game.place_line(plan, true) {
+                println!("  no wall: {why}");
+            }
+            let at = Pose { mirror: false, span: 0, kind: Kind::ThunderMortar, x: 512.5, y: 380.5, dx: 0.0, dy: -1.0 };
+            let mortar = game.place_built(at).unwrap_or_else(|why| panic!("no thunder mortar: {why}"));
+            game.put(mortar, Cargo::ThunderShells, MORTAR_SHELLS);
+            let _ = game.apply(crate::sim::Command::Hire(mortar, MORTAR_CREW as u8, crate::sim::war::Arm::Bow));
+            for _ in 0..600 {
+                game.tick();
+            }
+            let pose = game.buildings[mortar as usize].as_ref().map(|b| b.pose).unwrap_or(at);
+            println!("the mortar at ({:.0}, {:.0}), {} of its crew at it", pose.x, pose.y, game.soldiers.iter().filter(|s| s.visible() && pose.contains(s.x, s.y, 1.0)).count());
+            let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
+            let (dead, giants) = (env("AF_DEAD", 96), env("AF_GIANTS", 2));
+            // (The giants spread through the ranks, one in every so many.)
+            let stride = ((dead + giants) / giants.max(1)).max(1);
+            for k in 0..dead + giants {
+                let kind = if giants > 0 && k % stride == stride / 2 && k / stride < giants { DeadKind::Giant } else { DeadKind::Skeleton };
+                game.skeletons.push(Skeleton::new(900 + k, 470.0 + (k % 10) as f32 * RAID_FILE, 760.0 + (k / 10) as f32 * RAID_RANK, kind));
+            }
+            let snap = |game: &Game, renderer: &mut Renderer, (x, y): (f32, f32), (w, h): (usize, usize), scale: usize, name: &str| {
+                let mut frame = Frame::new(w, h);
+                renderer.render(game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
+            };
+            snap(&game, &mut renderer, (pose.x, pose.y), (100, 70), 6, "thunder_mortar");
+            let (mut shells, mut felled, mut seen, mut shot) = (0, vec![game.slain], 0u64, false);
+            let before = game.slain;
+            for _ in 0..3 * DAY_TICKS / 4 {
+                game.tick();
+                if !shot
+                    && let Some(a) = game.arrows_flying.iter().find(|a| a.thunder && a.left < 40)
+                {
+                    shot = true;
+                    snap(&game, &mut renderer, (pose.x, (pose.y + a.y) / 2.0), (200, 300), 3, "thunder_shot");
+                }
+                if let Some(b) = game.blasts.last().filter(|b| b.tick > seen) {
+                    (seen, shells) = (b.tick, shells + 1);
+                    felled.push(game.slain);
+                }
+                if let Some(b) = game.blasts.first().filter(|_| shells == 1) {
+                    let age = game.clock.tick - b.tick;
+                    for (when, name) in [(2, "thunder_burst"), (CANNON_FIRE_TICKS / 2, "thunder_fire")] {
+                        if age == when {
+                            snap(&game, &mut renderer, (b.x, b.y), (150, 100), 6, name);
+                        }
+                    }
+                }
+                if game.skeletons.is_empty() {
+                    break;
+                }
+            }
+            felled.push(game.slain);
+            let each: Vec<u32> = felled.windows(2).map(|w| w[1] - w[0]).collect();
+            println!("{dead} of the dead and {giants} giants came; {shells} thunder shells felled {} of them, {} left ({} giants): {each:?}", game.slain - before, game.skeletons.len(), game.skeletons.iter().filter(|s| s.giant()).count());
+        }
         "training" => {
             // The training ground (2026-11-27): built and empty, then by day
             // the swordsmen and bowmen of the garrison by it drilling there
@@ -3069,7 +3137,7 @@ fn ui_shots(game: Game, args: &Args) {
     }
     // Each tower's own panel and its card (the owner, 2026-11-30: pictures
     // and figures, its kills a day as a workplace's goods).
-    for (kind, name) in [(Kind::Tower, "tower"), (Kind::Ballista, "ballista"), (Kind::CannonTower, "cannon_tower"), (Kind::MageTower, "mage_tower")] {
+    for (kind, name) in [(Kind::Tower, "tower"), (Kind::Ballista, "ballista"), (Kind::CannonTower, "cannon_tower"), (Kind::MageTower, "mage_tower"), (Kind::ThunderMortar, "thunder_mortar")] {
         let Some(t) = spots.clone().find_map(|(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 }).ok()) else { continue };
         // (A week of kills to chart: as after a raid two days ago.)
         let day = session.game.clock.day();
@@ -4118,8 +4186,13 @@ fn gallery(args: &Args) {
     }
     // The magic buildings (`config::MAGIC`) beside the crystal mine,
     // facing south and turned.
-    for (kind, x) in [(Kind::StoneCircle, 1460.5), (Kind::MageTower, 1400.5)] {
-        for (y, degrees) in [(if kind == Kind::MageTower { 1030.5 } else { 1090.5 }, 90.0f32), (1205.5, 20.0)] {
+    for (kind, x) in [(Kind::StoneCircle, 1460.5), (Kind::MageTower, 1400.5), (Kind::ThunderMortar, 1490.5)] {
+        let rows: &[(f32, f32)] = match kind {
+            Kind::MageTower => &[(1030.5, 90.0), (1205.5, 20.0)],
+            Kind::ThunderMortar => &[(1035.5, 90.0)],
+            _ => &[(1090.5, 90.0), (1205.5, 20.0)],
+        };
+        for &(y, degrees) in rows {
             let (s, c) = degrees.to_radians().sin_cos();
             if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: c, dy: s }) {
                 println!("  could not place {}: {e}", kind.name());
@@ -4432,6 +4505,24 @@ fn assault(args: &Args) {
             Err(why) => println!("no cannon tower at y {y:.0}: {why}"),
         }
     }
+    // Magic: `AF_MORTARS` thunder mortars 70 px inside the east side,
+    // staffed, their stores full (and kept full with `AF_REFILL=1`).
+    // (`AF_BACK` px inside it, 70 if not given.)
+    let (mortars, back) = (env("AF_MORTARS", 0), env("AF_BACK", 70) as f32);
+    let mut mortar_at: Vec<u16> = Vec::new();
+    for k in 0..mortars {
+        let y = c - half + (k as f32 + 0.5) * 2.0 * half / mortars as f32;
+        match game.place_built(Pose { mirror: false, span: 0, kind: Kind::ThunderMortar, x: c + r - back - 0.5, y: y + 0.5, dx: 1.0, dy: 0.0 }) {
+            Ok(t) => {
+                game.put(t, Cargo::ThunderShells, MORTAR_SHELLS);
+                let _ = game.apply(Command::Hire(t, MORTAR_CREW as u8, crate::sim::war::Arm::Bow));
+                mortar_at.push(t);
+            }
+            Err(why) => println!("no thunder mortar at y {y:.0}: {why}"),
+        }
+    }
+    let (mut thunder, mut seen_thunder) = (0u32, vec![MORTAR_SHELLS; mortars as usize]);
+    let mut mortar_fell: Vec<Option<u64>> = vec![None; mortars as usize];
     let mut shells = 0u32;
     // (Each tower's shells as last seen, and when it fell, if it did.)
     let mut seen_shells: Vec<u32> = vec![CANNON_SHELLS; cannons as usize];
@@ -4492,6 +4583,18 @@ fn assault(args: &Args) {
                 seen_shells[k] = CANNON_SHELLS;
             }
         }
+        for (k, &t) in mortar_at.iter().enumerate() {
+            let Some(have) = game.buildings[t as usize].as_ref().filter(|b| b.kind() == Kind::ThunderMortar).map(|b| b.goods[Cargo::ThunderShells as usize]) else {
+                mortar_fell[k].get_or_insert(tick);
+                continue;
+            };
+            thunder += seen_thunder[k].saturating_sub(have);
+            seen_thunder[k] = have;
+            if refill && have < MORTAR_SHELLS {
+                game.put(t, Cargo::ThunderShells, MORTAR_SHELLS - have);
+                seen_thunder[k] = MORTAR_SHELLS;
+            }
+        }
         let mut bins = [false; 160];
         let (mut at, mut by_gate, mut on, mut inside) = (0, 0, 0, 0);
         let (mut post, mut mirror) = (0u32, 0u32);
@@ -4550,6 +4653,9 @@ fn assault(args: &Args) {
             }
         }
     }
+    if !mortar_at.is_empty() {
+        println!("thunder mortars brought down at ticks {:?}; they shot {thunder} thunder shells", mortar_fell);
+    }
     if !cannon_towers.is_empty() {
         println!("cannon towers brought down at ticks {:?}", fell);
         println!("{} cannon towers shot {shells} fire shells in {tick} ticks: {} of {all} slain, {:.1} to a shell", cannon_towers.len(), game.slain, game.slain as f32 / shells.max(1) as f32);
@@ -4564,7 +4670,7 @@ fn assault(args: &Args) {
         let only_over = over.difference(&through).filter(|id| !past.contains(id)).count();
         println!("{} went over the wall, {} through the gap, {} passed it by", only_over, through.len(), past.len());
     }
-    println!("{all} rose; {} came to the wall - the first {} ticks after rising, half of all {} ticks after the first, nine in ten {}; {} left, {} slain; {:.2} ms a tick", ticks.len(), ticks.first().copied().unwrap_or(0), nth(0.5), nth(0.9), game.skeletons.len(), game.slain, t0.elapsed().as_secs_f64() * 1000.0 / tick.max(1) as f64);
+    println!("{all} rose; {} came to the wall - the first {} ticks after rising, half of all {} ticks after the first, nine in ten {}; {} left ({} giants), {} slain; {:.2} ms a tick", ticks.len(), ticks.first().copied().unwrap_or(0), nth(0.5), nth(0.9), game.skeletons.len(), game.skeletons.iter().filter(|s| s.giant()).count(), game.slain, t0.elapsed().as_secs_f64() * 1000.0 / tick.max(1) as f64);
 }
 
 /// A wave on a saved town (`load_save`: `AF_SAVE`, else the save slot), to

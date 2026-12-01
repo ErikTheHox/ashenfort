@@ -29,3 +29,13 @@ See [magic-plan.md](../magic-plan.md).
 - `mage_bolt_night.png` - its fourth bolt, by night: red lightning over the bones of the dead.
 - `mage_tower_panel.png` - its CREW panel in the `ui` scenario: its mage 0/1, its rune stones
   0/6 with the reload ring, its kills a day, STAFF MAGE TOWER.
+
+## Phase 4: the thunder mortar (2026-12-01)
+
+- `thunder_pictures.png` - the thunder shell's icon and the thunder mortar's menu picture
+  (PixelLab).
+- `thunder_mortar.png` - the mortar 60 px behind a wall in the `mortar` scenario, its crew of six
+  round it (left), and its first shell high on its way over the wall (right, small).
+- `thunder_burst_and_fire.png` - that shell's burst among 96 skeletons and 2 giants: the white-hot
+  blast, its ring of fire and four forks of red lightning running out through the dead (left);
+  the wave of fire half grown (right).

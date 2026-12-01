@@ -558,6 +558,8 @@ pub struct Game {
     pub crystals: u32,
     #[serde(default)]
     pub rune_stones: u32,
+    #[serde(default)]
+    pub thunder_shells: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -1018,6 +1020,7 @@ impl Game {
             fire_shells: 0,
             crystals: 0,
             rune_stones: 0,
+            thunder_shells: 0,
             carts_out: [0, 0],
             carting: 0,
             ground_of: Vec::new(),
@@ -1343,12 +1346,12 @@ impl Game {
             if b.kind() == Kind::Graveyard {
                 self.graveyards.push((i as u16, b.door_px()));
             }
-            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower);
+            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar);
             if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Alehouse | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
             // (The guards man the ballistas as they do the towers.)
-            if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower) {
+            if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar) {
                 self.towers.push(i as u16);
             }
             // Taverns twice over: that is where the trouble is.
@@ -1429,6 +1432,7 @@ impl Game {
             Cargo::FireShells => self.fire_shells,
             Cargo::Crystals => self.crystals,
             Cargo::RuneStones => self.rune_stones,
+            Cargo::ThunderShells => self.thunder_shells,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -1483,6 +1487,7 @@ impl Game {
             Cargo::FireShells => &mut self.fire_shells,
             Cargo::Crystals => &mut self.crystals,
             Cargo::RuneStones => &mut self.rune_stones,
+            Cargo::ThunderShells => &mut self.thunder_shells,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -2837,8 +2842,9 @@ impl Game {
                 Kind::Ballista if c == Cargo::Bolts as usize => Flow::Pull,
                 Kind::CannonTower if c == Cargo::FireShells as usize => Flow::Pull,
                 Kind::MageTower if c == Cargo::RuneStones as usize => Flow::Pull,
+                Kind::ThunderMortar if c == Cargo::ThunderShells as usize => Flow::Pull,
                 // (An explosive storage gathers fire shells and powder.)
-                Kind::ExplosiveStorage if c == Cargo::FireShells as usize || c == Cargo::Powder as usize => Flow::Pull,
+                Kind::ExplosiveStorage if c == Cargo::FireShells as usize || c == Cargo::Powder as usize || c == Cargo::ThunderShells as usize => Flow::Pull,
                 _ => Flow::Auto,
             }),
             flow: [Flow::Keep; GOODS],
