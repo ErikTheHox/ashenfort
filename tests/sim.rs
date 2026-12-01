@@ -12798,12 +12798,20 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
     // a load's last stone may lay up to 8 more.)
     let loads = used.div_ceil(STONE_CARRY as u32) + 1;
     assert!(day_one <= used * PAVE_PX + 8 * loads, "a stone paves PAVE_PX pixels ({day_one} px of {used} stone)");
+    // The yard's record of its stone used (the owner, 2026-12-01): every stone taken, by the day.
+    let today = game.paved_by_yard()[0].1;
+    assert_eq!(game.buildings[yard as usize].as_ref().unwrap().paved_days.iter().sum::<u32>() + today, used, "the yard's record holds the stone used");
     let i = game.world.ground.iter().position(|&g| g == G_PAVED).unwrap();
     assert_eq!(game.world.pace_at(i), PAVED_PACE);
     // No road stone: nothing more is paved.
     game.apply(Command::Roads(yard, 0)).unwrap();
     run(&mut game, 2 * DAY_TICKS);
     assert!(paved(&game) <= day_one + 2 * PAVE_PX * STONE_CARRY as u32, "with no road stone, paving stops ({} px)", paved(&game));
+    // Two yards: the day's stone fills the first's slider, then the second's.
+    game.apply(Command::Roads(yard, 10)).unwrap();
+    let second = game.place_built(pose(Kind::PavingYard, 360.0, 160.0, 0.0, 1.0)).unwrap();
+    game.paved_today = 15;
+    assert_eq!(game.paved_by_yard(), vec![(yard, 10), (second, 5)]);
 }
 
 /// Soldiers better their kit from a store close by, while none of the dead

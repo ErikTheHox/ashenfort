@@ -2852,6 +2852,7 @@ impl Game {
             cleared_days: [0; YEAR_DAYS as usize],
             cleared_today: 0,
             kills_days: [0; YEAR_DAYS as usize],
+            paved_days: [0; YEAR_DAYS as usize],
             kills_today: 0,
             burning: 0,
             quench: 0,
@@ -4220,6 +4221,13 @@ impl Game {
         self.count_at_dawn = now;
         self.flow_days.insert(0, self.flow_yesterday.to_vec());
         self.flow_days.truncate(FLOW_DAYS);
+        // Each paving yard's share of yesterday's road stone, into its record.
+        let yesterday = ((day + YEAR_DAYS - 1) % YEAR_DAYS) as usize;
+        for (i, used) in self.paved_by_yard() {
+            if let Some(b) = self.buildings[i as usize].as_mut() {
+                b.paved_days[yesterday] = used;
+            }
+        }
         self.paved_today = 0;
         // Yesterday's gain or loss in gold and in people (before today's taxes).
         let people = self.people() as u32;

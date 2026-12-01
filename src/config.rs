@@ -2768,11 +2768,14 @@ pub const BOMB_FORGE_COST: [u32; 4] = [40, 40, 40, 0];
 pub const EXPLOSIVE_STORAGE_COST: [u32; 4] = [20, 20, 0, 0];
 /// A barrel of black powder: POWDER_SULPHUR sulphur brought, POWDER_COAL
 /// coal and a barrel from the stores, POWDER_TICKS of work (two hands: six
-/// barrels a day) - while the town holds fewer than POWDER_KEEP.
+/// barrels a day) - while the town holds fewer than POWDER_KEEP (50 since
+/// 2026-12-01, the owner: "Black powder minimum target can be 50"; 10 till
+/// then). An explosive storage holds EXPLOSIVE_POWDER of them; the rest lie
+/// in the storage yards, as any good does.
 pub const POWDER_SULPHUR: u8 = 2;
 pub const POWDER_COAL: u32 = 3;
 pub const POWDER_TICKS: u32 = 1080;
-pub const POWDER_KEEP: u32 = 10;
+pub const POWDER_KEEP: u32 = 50;
 /// A batch of SHELL_BATCH fire shells at the bomb forge: an iron ingot each
 /// brought, a barrel of black powder from the stores for the batch,
 /// SHELL_TICKS of work (two hands: 24 shells a day) - while the town holds
