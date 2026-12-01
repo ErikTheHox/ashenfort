@@ -13148,7 +13148,7 @@ fn tools_are_carried_to_the_forester_and_worn_out_there() {
     }
     assert_eq!(tools(&game), keep, "its tools carried to it");
     assert_eq!(game.stock(Cargo::Tools), 20 - keep, "out of the stores");
-    assert!((game.buildings[hut as usize].as_ref().unwrap().tool_pace() - (1.0 + TOOL_BOOST)).abs() < 1e-6, "a tool a place: full pace");
+    assert!((game.buildings[hut as usize].as_ref().unwrap().tool_pace() - (1.0 + FORESTER_TOOL_BOOST)).abs() < 1e-6, "a tool a place: full pace");
     // Nearly worn: a little work wears one out, and it is gone for good.
     game.set_stock(Cargo::Tools, 0);
     let jobs = game.buildings[hut as usize].as_ref().unwrap().jobs() as u32;
@@ -13168,16 +13168,17 @@ fn tools_are_carried_to_the_forester_and_worn_out_there() {
 /// every place makes the work WORKSHOP_TOOL_BOOST faster - a potter's with
 /// its tools carried to it makes its first 20 sooner than one without.
 /// The smithy makes its own; the weaver's, spinner's, leatherworker's,
-/// tannery and the food trades use none; the farms, foresters and mines
-/// keep TOOL_BOOST.
+/// tannery and the food trades use none; the farms and mines keep
+/// TOOL_BOOST, the foresters FORESTER_TOOL_BOOST (the owner, 2026-12-01).
 #[test]
 fn a_workshops_tools_make_it_work_faster() {
     for kind in [Kind::Smithy, Kind::Weaver, Kind::Spinner, Kind::Leatherworker, Kind::Tannery, Kind::Bakery, Kind::Mill, Kind::Brewery] {
         assert_eq!(kind.tool_boost(), None, "{} uses no tools", kind.name());
     }
-    for kind in [Kind::Farm, Kind::Woodcutter, Kind::Mine, Kind::SulphurMine] {
+    for kind in [Kind::Farm, Kind::Mine, Kind::SulphurMine] {
         assert_eq!(kind.tool_boost(), Some(TOOL_BOOST), "{} as before", kind.name());
     }
+    assert_eq!(Kind::Woodcutter.tool_boost(), Some(FORESTER_TOOL_BOOST), "the foresters' 15%");
     for kind in [Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::Carpenter, Kind::Arrowsmith, Kind::Weaponsmith, Kind::Woodwright, Kind::Smelter, Kind::TileKiln, Kind::Potter] {
         assert_eq!(kind.tool_boost(), Some(WORKSHOP_TOOL_BOOST), "{} with tools", kind.name());
     }
