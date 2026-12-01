@@ -4702,6 +4702,10 @@ The construction of the hen house, after it is placed, keep the area of the pen 
 Answered:
   Wall card: Both cards (Recommended)
   Count: Stays at delivered (Recommended)
+For garison/militia hall in the building menu at the bottom, list the armys it can hire like the producing buildings with costs = product
+Answered:
+  Product pic: New troop icons (Recommended)
+  Villager: Yes, person icon (Recommended)
 
 == Session 504c4b06 (2026-12-01) ==
 pull latest and build it

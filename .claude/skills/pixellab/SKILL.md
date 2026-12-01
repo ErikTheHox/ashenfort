@@ -49,6 +49,7 @@ needs the API.
 
 ## Top-bar pictures and UI pieces
 
+- Troop pictures (the garrison's and militia hall's build menu bands): `assets/ui/troops/`, 64x64 from `tools/troop_icons.txt` (the command at its top).
 - Top-bar pictures: `assets/ui/top/` (descriptions in `tools/top_icons.txt`), generated at 32x32
   and fitted at load; `tools/halve.py` halves a 32x32 to 16x16 keeping hard pixels.
 - UI pieces (`panel.png`, `frame.png`, `button.png`, `bar.png`, `slot.png`) are drawn 9-sliced
