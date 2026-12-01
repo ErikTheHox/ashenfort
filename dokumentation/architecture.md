@@ -1686,7 +1686,9 @@ while a stall has its keeper), and how many units to a cell). `Building::pile_ce
 full (a store's `Fill` by its share of its room), and `render::piles_pass` draws them, back row
 first, in `load_colour` - a store's in the colours of its goods by their shares; with snow lying,
 its top row white. Render only: the world's layers are not touched. A dock's nets and its boats
-upturned on the shore in winter are drawn in `boats_pass`, the same way.
+upturned on the shore in winter are drawn in `boats_pass`, the same way. The bridges are cover drawn
+in `world_pass`, before it, so `boats_pass` leaves out every boat pixel over bridge cover (`is_bridge`):
+a boat passes under a bridge, not over it (2026-12-01).
 
 **Work yards.** A smithy, a weaponsmith, a smelter, a carpenter and a leatherworker have a third
 footprint part, a work yard before the forge, furnace, lean-to or frame; a brewery has a fourth,
@@ -1980,7 +1982,9 @@ A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground lay
 `World::pace_at` gives it `PAVED_PACE`. `sim/roads.rs`: `Game::road_budget` (the sum of the built
 paving yards' `Building::road_stone`, each set by `Command::Roads(yard, stone)` from the slider on
 the yard's panel, `ui/army.rs` `paving_panel`; the town plan's own slider till 2026-11-27) and
-`paved_today` (reset at dawn) cap the stone taken a day; a free hand
+`paved_today` (reset at dawn) cap the stone taken a day; `paved_by_yard` charges `paved_today` to
+the yards' sliders in turn, by index, and at dawn each yard's share goes into its
+`Building::paved_days` (its card's `Row::Days`, `what` "USED"; 2026-12-01); a free hand
 takes it in `start_paving` (from the odd-job choice in `npc.rs`, before felling) and paves in
 `State::Pave`, a pixel every PAVE_TICKS. `find_pave` looks chunk by chunk outward, only into worn
 chunks, for the nearest pixel worn to PAVE_WEAR; `pave_next` then follows the road down to
@@ -2313,8 +2317,10 @@ formed and out at the camp with its post at `mercenary_post`, `MERCENARY_POST` f
 toward `find_raid_from`). Being free: `step_companies` takes the company's anchor for its door;
 `may_camp` refuses it; `keep_soldiers` neither feeds nor pays a soldier with `stay`, and at
 `stay` sets their company to `NO_COMPANY` (and `step_companies` drops them from the free
-company's roll). A soldier with no company falls to `route_soldier` (from `fight`), which for
-`NONE` is `march_off`: the hall's `far` field to the nearest gate it reaches, by way of the hall's
+company's roll). A soldier with no company falls to `route_soldier` (from `fight`): by the garrison's field, else
+by way of the hall on `far` (`Game::route_to`, as `send_horse`; since 2026-12-01 - a straight line
+to the door before, over mountains), straight there only with no way at all; for
+`NONE` it is `march_off`: the hall's `far` field to the nearest gate it reaches, by way of the hall's
 way out; at the path's end `step_soldiers` lets them go (`dismiss`, nothing to give back). seed sets `Game::seeds[crop]`, which `pick_crop` needs for hemp, hops and barley (wheat,
 potatoes and hemp from the start, `first_seeds`). Iron armour and bolts are among `TRADE_BUYS`, with lower
 `WARE_CHANCE`.
@@ -3256,7 +3262,13 @@ parts (`WarLine`); its figures are lines of `card::MarkItem`s (`card::draw_marks
 `marks_tip`, `Session::war_tip`), `Mark::Glyph` for its own pictures (`WAR_HORN`, `WAR_FLAME`, the
 war map's alert signs). Phase 5: the statistics are a `Card` (`Session::stats_card`), a
 `Row::Tally` a good (small icon, in store, seven small day bars summed over the buildings'
-`made_days`, the year); `ArmyPanel` pieces can carry a `tip` (`ArmyPanel::tip_at`, lines split on
+`made_days`, the year, and since 2026-12-01 the player's minimum target in a field at the right:
+`Card::target_at`, typed as `Session::typing` kind `ui::TARGET_TYPING`, the good its index, set by
+`Command::MinTarget` into `Game::min_target` - saved by good, `save::by_good`. The sim reads it
+through `Game::under_target` - `plan::short_of` for the planned goods, the foragers', hunters'
+and docks' own food (`plan::food_of`) in `work_wanted`, and `plan_places`, where a workplace with
+work whose good is under its target wants every place - and `Game::kept`, the floor it puts under
+`stock_aim`, `stocked_up`'s and the mines' keeps, `carpentry_but`'s and `arm_wants`' wants); `ArmyPanel` pieces can carry a `tip` (`ArmyPanel::tip_at`, lines split on
 newlines): the trade panel's goods are icons alone with their names in tips. Phase 6: the town
 plan's groups and the zones are `ArmyPanel::figure`s (`Look::Small`, `Look::Pic`, `Look::Tab` -
 a build menu tab's picture), each with its tip. A tower's panel (2026-11-30) is figures too -

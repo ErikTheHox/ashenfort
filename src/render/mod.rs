@@ -2619,18 +2619,26 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     for crew in crews.iter_mut() {
         crew.sort_by_key(|n| n.id);
     }
-    // A boat nine pixels long along its heading, the fisher amidships if manned.
+    // A boat nine pixels long along its heading, the fisher amidships if manned;
+    // under a bridge, hidden by its deck (the owner, 2026-12-01).
+    let put = |frame: &mut Frame, px: f32, py: f32, c: [u8; 3]| {
+        let (px, py) = (px.round() as i32, py.round() as i32);
+        let (wx, wy) = cam.to_world(frame.w, frame.h, px, py);
+        if !(w.inside(wx as i32, wy as i32) && is_bridge(w.cover[w.idx(wx as usize, wy as usize)])) {
+            frame.put(px, py, c);
+        }
+    };
     let boat = |frame: &mut Frame, x: f32, y: f32, a: f32, manned: bool| {
         let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
         let (hx, hy) = (a.cos(), a.sin());
         let (sx, sy) = (-hy, hx);
         for k in -4i32..=4 {
             let (bx, by) = (fx as f32 + hx * k as f32, fy as f32 + hy * k as f32);
-            frame.put(bx.round() as i32, by.round() as i32, [110, 78, 48]);
+            put(frame, bx, by, [110, 78, 48]);
             if k.abs() <= 3 {
                 let fisher = manned && k.abs() <= 1;
-                frame.put((bx + sx).round() as i32, (by + sy).round() as i32, [86, 62, 40]);
-                frame.put((bx - sx).round() as i32, (by - sy).round() as i32, if fisher { [62, 96, 124] } else { [96, 70, 44] });
+                put(frame, bx + sx, by + sy, [86, 62, 40]);
+                put(frame, bx - sx, by - sy, if fisher { [62, 96, 124] } else { [96, 70, 44] });
             }
         }
     };

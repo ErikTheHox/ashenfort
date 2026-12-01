@@ -18,6 +18,20 @@ impl Game {
         self.built_of(Kind::PavingYard).map(|(_, b)| b.road_stone as u32).sum()
     }
 
+    /// Today's road stone used so far, charged to each built paving yard:
+    /// the town's fills their sliders in turn, the first built first (the
+    /// owner, 2026-12-01: each yard up to its own slider). By index.
+    pub fn paved_by_yard(&self) -> Vec<(u16, u32)> {
+        let mut yards: Vec<(u16, u32)> = self.built_of(Kind::PavingYard).map(|(i, b)| (i, b.road_stone as u32)).collect();
+        yards.sort_unstable();
+        let mut left = self.paved_today;
+        for y in &mut yards {
+            y.1 = left.min(y.1);
+            left -= y.1;
+        }
+        yards
+    }
+
     /// Stone still to be spent on roads today.
     pub(super) fn pave_left(&self) -> u32 {
         self.road_budget().saturating_sub(self.paved_today)

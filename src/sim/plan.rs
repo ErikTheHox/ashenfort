@@ -147,6 +147,17 @@ pub fn aim(kind: Kind) -> Option<Aim> {
     }
 }
 
+/// What an industry of the food aim brings in (`npc::output_of` has none
+/// of them): what the player's minimum target of it goes by.
+pub fn food_of(kind: Kind) -> Option<Cargo> {
+    match kind {
+        Kind::Forager => Some(Cargo::Food),
+        Kind::Hunter => Some(Cargo::Meat),
+        Kind::Dock => Some(Cargo::Fish),
+        _ => None,
+    }
+}
+
 /// The group of a planned industry by its place in `plan_demand`'s lists.
 fn industry_group(k: usize) -> Group {
     AIMS.get(k).map_or(Group::War, |a| a.group())
@@ -192,10 +203,12 @@ impl Game {
     }
 
     /// Is there anything for an industry of this aim to do: while the town
-    /// holds less than TARGET_KEEP times its target, and the stores have
-    /// room for more (`full`).
+    /// holds less than TARGET_KEEP times its target - or, of a good, less
+    /// than the player's minimum target (`Game::min_target`) - and the
+    /// stores have room for more (`full`).
     pub fn short_of(&self, aim: Aim) -> bool {
-        (self.holds(aim) as f32) < self.target(aim) as f32 * TARGET_KEEP && !self.full(aim)
+        let under = matches!(aim, Aim::Good(c) if self.under_target(c));
+        ((self.holds(aim) as f32) < self.target(aim) as f32 * TARGET_KEEP || under) && !self.full(aim)
     }
 
     /// Is there as much of a good as the stores have room for, counting what
@@ -298,9 +311,14 @@ impl Game {
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Woodcutter && b.planting && !b.trail.is_empty()) {
             b.wanted = b.jobs();
         }
-        // A workplace the player put first wants all its places.
-        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.first) {
-            b.wanted = u8::MAX;
+        // A workplace the player put first wants all its places; so does one
+        // with work, what it makes under the player's minimum target.
+        for i in 0..self.buildings.len() {
+            let Some(b) = self.buildings[i].as_ref().filter(|b| b.built) else { continue };
+            let under = food_of(b.kind()).or_else(|| super::npc::output_of(b)).is_some_and(|c| self.under_target(c));
+            if b.first || (under && self.work_wanted(i as u16)) {
+                self.buildings[i].as_mut().unwrap().wanted = u8::MAX;
+            }
         }
         // So does one with an order of the player's it can make (owner,
         // 2026-11-21: a smith's order is made though the garrisons want

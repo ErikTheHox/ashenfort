@@ -2054,21 +2054,23 @@ impl Game {
             // make (`plan`): a mine never runs out, but stops while its yard is full.
             // (A sulphur mine: no aim of the plan's - while the town holds
             // less sulphur than SULPHUR_KEEP.)
-            Kind::SulphurMine => b.stored + b.dug < b.yard_room() && self.count(Cargo::Sulphur) < SULPHUR_KEEP,
+            Kind::SulphurMine => b.stored + b.dug < b.yard_room() && self.count(Cargo::Sulphur) < self.kept(Cargo::Sulphur, SULPHUR_KEEP),
             // (A crystal mine: the same, CRYSTAL_KEEP - and only with a
             // barrel of powder in hand for the blast.)
-            Kind::CrystalMine => b.stored + b.dug < b.yard_room() && self.count(Cargo::Crystals) < CRYSTAL_KEEP && b.goods[Cargo::Powder as usize] > 0,
+            Kind::CrystalMine => b.stored + b.dug < b.yard_room() && self.count(Cargo::Crystals) < self.kept(Cargo::Crystals, CRYSTAL_KEEP) && b.goods[Cargo::Powder as usize] > 0,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < b.yard_room() && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
             Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.count(Cargo::Wood) < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
-            Kind::Forager => self.clock.season() != WINTER && self.count(Cargo::Food) < self.capacity(Cargo::Food) && self.short_of(plan::Aim::Food),
+            // (A forager, hunter or dock, too, while the player's minimum
+            // target of its own food is not met: `plan::food_of`.)
+            Kind::Forager => self.clock.season() != WINTER && self.count(Cargo::Food) < self.capacity(Cargo::Food) && (self.short_of(plan::Aim::Food) || self.under_target(Cargo::Food)),
             // Mows while the horses want more hay than the stores hold (not in winter).
             Kind::HayCutter => self.cutting_hay(),
             // Hunters hunt all year - and stop while the lodge has more meat
             // waiting than the haulers have taken.
-            Kind::Hunter => b.yard[0] < LODGE_YARD && self.count(Cargo::Meat) < self.capacity(Cargo::Meat) && self.short_of(plan::Aim::Food),
+            Kind::Hunter => b.yard[0] < LODGE_YARD && self.count(Cargo::Meat) < self.capacity(Cargo::Meat) && (self.short_of(plan::Aim::Food) || self.under_target(Cargo::Meat)),
             // The river always gives, but not in winter, when it is frozen.
-            Kind::Dock => self.count(Cargo::Fish) < self.capacity(Cargo::Fish) && self.short_of(plan::Aim::Food),
+            Kind::Dock => self.count(Cargo::Fish) < self.capacity(Cargo::Fish) && (self.short_of(plan::Aim::Food) || self.under_target(Cargo::Fish)),
             // The smithy forges as many tools as there are hands to use them, and
             // a few spare (`stock_aim`).
             Kind::Smithy => self.tools < self.stock_aim(Cargo::Tools) && self.can_process(b, recipe(b.kind())),
@@ -2083,7 +2085,7 @@ impl Game {
             Kind::Spinner => !self.stocked_up(Kind::Spinner) && self.can_process(b, self.recipe_of(job)),
             // A clay pit digs while the stores are short of clay; a tile kiln
             // fires while the houses roofing in tiles want more.
-            Kind::ClayPit => self.clay < CLAY_KEEP && self.can_process(b, recipe(b.kind())),
+            Kind::ClayPit => !self.stocked_up(Kind::ClayPit) && self.can_process(b, recipe(b.kind())),
             Kind::TileKiln => self.roof_tiles < self.stock_aim(Cargo::RoofTiles) && self.can_process(b, recipe(b.kind())),
             Kind::Potter => self.pottery < self.stock_aim(Cargo::Pottery) && self.can_process(b, recipe(b.kind())),
             // The black powder workshops, each while it has an order or the
@@ -4065,20 +4067,20 @@ impl Game {
             Kind::Weaver => self.clothes + self.coats >= self.stock_aim(Cargo::Clothes),
             Kind::Spinner => self.count(Cargo::Yarn) >= self.stock_aim(Cargo::Yarn),
             Kind::Tannery => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
-            Kind::ClayPit => self.clay >= CLAY_KEEP,
+            Kind::ClayPit => self.clay >= self.kept(Cargo::Clay, CLAY_KEEP),
             Kind::TileKiln => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
             Kind::Potter => self.pottery >= self.stock_aim(Cargo::Pottery),
-            Kind::PowderMaker => self.count(Cargo::Powder) >= POWDER_KEEP,
+            Kind::PowderMaker => self.count(Cargo::Powder) >= self.kept(Cargo::Powder, POWDER_KEEP),
             // (Fire shells for every cannon tower's store besides, and a
             // cannon for every cannon tower still to be built.)
             // (And thunder shells, while a thunder mortar wants them.)
             Kind::BombForge => !self.fire_shells_wanted() && !self.thunder_wanted(),
-            Kind::CannonMaker => self.count(Cargo::Cannons) >= CANNON_KEEP + self.buildings.iter().flatten().filter(|b| !b.built && b.kind() == Kind::CannonTower).count() as u32,
+            Kind::CannonMaker => self.count(Cargo::Cannons) >= self.kept(Cargo::Cannons, CANNON_KEEP + self.buildings.iter().flatten().filter(|b| !b.built && b.kind() == Kind::CannonTower).count() as u32),
             // (And a mage tower's store for every one built, its five for
             // every one still to be built.)
             Kind::StoneCircle => {
                 let (built, sites) = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::MageTower).fold((0, 0), |(b, s), t| if t.built { (b + 1, s) } else { (b, s + 1) });
-                self.count(Cargo::RuneStones) >= RUNE_KEEP + MAGE_STONES * built + MAGE_TOWER_RUNES * sites
+                self.count(Cargo::RuneStones) >= self.kept(Cargo::RuneStones, RUNE_KEEP + MAGE_STONES * built + MAGE_TOWER_RUNES * sites)
             }
             _ => false,
         }

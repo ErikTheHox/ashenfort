@@ -11504,6 +11504,37 @@ fn woodcutters_ease_off_around_the_wood_target() {
     assert_eq!(staff(&game), 4, "short again: every place filled again");
 }
 
+/// The player's minimum target of a good (the statistics, the owner,
+/// 2026-12-01): with twice the plan's wood and food to spare the foresters
+/// and the foragers are let go; a minimum target of wood over what the
+/// town holds, and of wild food, fills their places again.
+#[test]
+fn a_min_target_puts_the_makers_back_to_work() {
+    use ashenfort::sim::plan::Aim;
+    let mut game = bare_game(21);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(200.0, 330.0), (240.0, 345.0), (280.0, 345.0), (320.0, 330.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    let cutter = game.place_built(pose(Kind::Woodcutter, 200.0, 170.0, 0.0, 1.0)).unwrap();
+    let forager = game.place_built(pose(Kind::Forager, 320.0, 170.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(12);
+    // (Bread to eat: no wild food, and the town not short of food.)
+    game.set_stock(Cargo::Bread, 4_000);
+    game.set_stock(Cargo::Food, 0);
+    run(&mut game, DAY_TICKS);
+    let target = game.target(Aim::Good(Cargo::Wood));
+    game.set_stock(Cargo::Wood, target * 21 / 10);
+    let staff = |g: &Game, i: u16| g.buildings[i as usize].as_ref().unwrap().workers;
+    run(&mut game, 200);
+    assert_eq!((staff(&game, cutter), staff(&game, forager)), (0, 0), "plenty of both: nobody at either");
+    game.apply(Command::MinTarget(Cargo::Wood, target * 3)).unwrap();
+    game.apply(Command::MinTarget(Cargo::Food, 50)).unwrap();
+    run(&mut game, DAY_TICKS);
+    assert_eq!(staff(&game, cutter), Kind::Woodcutter.jobs(), "under the wood's minimum target: every forester's place filled");
+    assert_eq!(staff(&game, forager), Kind::Forager.jobs(), "and every forager's");
+}
+
 /// The town plan's shares: moving one moves the others, the whole always
 /// 100; and short of hands, the places wanted are filled by the shares.
 #[test]
@@ -12827,12 +12858,20 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
     // a load's last stone may lay up to 8 more.)
     let loads = used.div_ceil(STONE_CARRY as u32) + 1;
     assert!(day_one <= used * PAVE_PX + 8 * loads, "a stone paves PAVE_PX pixels ({day_one} px of {used} stone)");
+    // The yard's record of its stone used (the owner, 2026-12-01): every stone taken, by the day.
+    let today = game.paved_by_yard()[0].1;
+    assert_eq!(game.buildings[yard as usize].as_ref().unwrap().paved_days.iter().sum::<u32>() + today, used, "the yard's record holds the stone used");
     let i = game.world.ground.iter().position(|&g| g == G_PAVED).unwrap();
     assert_eq!(game.world.pace_at(i), PAVED_PACE);
     // No road stone: nothing more is paved.
     game.apply(Command::Roads(yard, 0)).unwrap();
     run(&mut game, 2 * DAY_TICKS);
     assert!(paved(&game) <= day_one + 2 * PAVE_PX * STONE_CARRY as u32, "with no road stone, paving stops ({} px)", paved(&game));
+    // Two yards: the day's stone fills the first's slider, then the second's.
+    game.apply(Command::Roads(yard, 10)).unwrap();
+    let second = game.place_built(pose(Kind::PavingYard, 360.0, 160.0, 0.0, 1.0)).unwrap();
+    game.paved_today = 15;
+    assert_eq!(game.paved_by_yard(), vec![(yard, 10), (second, 5)]);
 }
 
 /// Soldiers better their kit from a store close by, while none of the dead
@@ -15368,4 +15407,50 @@ fn the_town_hall_takes_in_nothing() {
     game.bulldoze(at.x, at.y).unwrap();
     assert_eq!(game.buildings[hall as usize].as_ref().unwrap().goods[Cargo::Stone as usize], 0, "none of it in the hall");
     assert_eq!(stone(&game), before, "none of it lost: {full} from the yard pulled down");
+}
+
+/// A company let go far out walks home round a mountain, never over it
+/// (the owner, 2026-12-01: "disbanded troops walks over mountins to go
+/// hom"): beyond its garrison's field a soldier goes by way of the hall on
+/// its map-wide field, as a horse does, not straight to the door.
+#[test]
+fn soldiers_let_go_far_out_walk_round_a_mountain() {
+    let mut world = World::blank(2048);
+    // A ridge across the map between the town and the company, open at
+    // both ends.
+    for y in 1000..1040 {
+        for x in 300..1748 {
+            world.ground[y * 2048 + x] = G_MOUNTAIN;
+        }
+    }
+    let mut game = Game::with_world(world, 61);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 600.0, 0.0, 1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Garrison, 1024.0, 780.0, 0.0, 1.0)).unwrap();
+    game.debug.instant_garrison = true;
+    game.apply(Command::Hire(g, 10, Arm::Sword)).unwrap();
+    for _ in 0..DAY_TICKS {
+        if game.far.is_some() {
+            break;
+        }
+        game.tick();
+    }
+    assert!(game.far.is_some(), "the hall's map-wide field made");
+    // Out beyond the ridge, 600 px and more from the garrison's door.
+    for (k, s) in game.soldiers.iter_mut().enumerate() {
+        (s.x, s.y) = (1000.0 + k as f32 * 5.0, 1400.0);
+    }
+    let c = game.companies[0].id;
+    game.apply(Command::Disband(c)).unwrap();
+    // (Inside the ridge: a way round may graze its corner by a pixel - the
+    // way-finding's cells are 4 px - but never crosses it.)
+    let on_rock = |game: &Game| game.soldiers.iter().find(|s| (1004.0..1036.0).contains(&s.y) && (304.0..1744.0).contains(&s.x)).map(|s| (s.x, s.y));
+    for t in 0..DAY_TICKS {
+        game.tick();
+        assert_eq!(on_rock(&game), None, "a soldier on the mountain at tick {t}");
+        if game.soldiers.is_empty() {
+            break;
+        }
+    }
+    assert!(game.soldiers.is_empty(), "all home round the ridge and let go: {} still out", game.soldiers.len());
 }

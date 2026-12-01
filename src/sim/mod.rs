@@ -223,6 +223,9 @@ pub enum Command {
     LockPopulation(bool),
     /// Sets the population lock's cap.
     PopulationCap(u32),
+    /// Sets the player's minimum target of a good (`Game::min_target`); 0
+    /// takes it off.
+    MinTarget(Cargo, u32),
 }
 
 /// The trades the player can rank, in the order villagers fill them to begin
@@ -664,6 +667,11 @@ pub struct Game {
     pub pop_locked: bool,
     #[serde(default)]
     pub pop_cap: u32,
+    /// The player's minimum target of each good, set on the statistics
+    /// (the owner, 2026-12-01): while the town holds less, its makers work
+    /// as if the town were short of it (`Game::kept`). 0: none.
+    #[serde(default = "no_targets", with = "crate::save::by_good")]
+    pub min_target: [u32; GOODS],
     /// `room_to_come` as it stood at the start of this tick, less those
     /// who have stayed since: for the villagers' step, when they are out
     /// of `npcs` and cannot be counted.
@@ -866,6 +874,11 @@ impl Setup {
     }
 }
 
+/// No minimum targets: a save from before them (`Game::min_target`).
+fn no_targets() -> [u32; GOODS] {
+    [0; GOODS]
+}
+
 /// The heat a lived-in house burns on `day` in `season`: HEAT_BY_SEASON
 /// and HOUSE_HEAT_PERCENT of it, the parts of a log made up over the days
 /// (in autumn 1, 1, 1, 2; in winter 2, 3).
@@ -1058,6 +1071,7 @@ impl Game {
             settlers_due: 0.0,
             pop_locked: false,
             pop_cap: 0,
+            min_target: no_targets(),
             come_room: None,
             groups_today: 0,
             pantry_spare: false,
@@ -1793,14 +1807,27 @@ impl Game {
         let Some(door) = self.buildings.get(to as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else { return };
         let mut path = Vec::new();
         let seed = hash2(to as u32, self.clock.tick as u32, 0x48);
-        let routed = self.fields.get(to as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, from, door, false, seed, STRAY, &mut path));
-        if !routed {
-            let hall = self.hall.and_then(|h| self.buildings.get(h as usize)).and_then(|b| b.as_ref()).map(|b| b.door_px());
-            let (mut there, mut back) = (Vec::new(), Vec::new());
-            let by_hall = hall.zip(self.far.as_ref()).is_some_and(|(hall, far)| self.nav.route(far, from, hall, false, seed, STRAY, &mut there) && self.nav.route(far, door, door, true, seed, STRAY, &mut back));
-            path = if by_hall { there.into_iter().chain(back).collect() } else { Vec::new() };
-        }
+        self.route_to(to, from, door, seed, &mut path);
         self.led.push(LedHorse { x: from.0, y: from.1, to, path, next: 0 });
+    }
+
+    /// A way into `path` from a point to building `to`'s `door`: by the
+    /// building's own field; beyond its reach, by way of the town hall on
+    /// the hall's map-wide field (`far`) - never across mountains or water.
+    /// False, `path` empty, with no way at all.
+    pub(crate) fn route_to(&self, to: u16, from: (f32, f32), door: (f32, f32), seed: u32, path: &mut Vec<(f32, f32)>) -> bool {
+        if self.fields.get(to as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, from, door, false, seed, STRAY, path)) {
+            return true;
+        }
+        path.clear();
+        let hall = self.hall.and_then(|h| self.buildings.get(h as usize)).and_then(|b| b.as_ref()).map(|b| b.door_px());
+        let (mut there, mut back) = (Vec::new(), Vec::new());
+        let by_hall = hall.zip(self.far.as_ref()).is_some_and(|(hall, far)| self.nav.route(far, from, hall, false, seed, STRAY, &mut there) && self.nav.route(far, door, door, true, seed, STRAY, &mut back));
+        if by_hall {
+            path.extend(there);
+            path.extend(back);
+        }
+        by_hall
     }
 
     /// The horses on their way walk on; one that arrives is kept there (or,
@@ -1854,7 +1881,7 @@ impl Game {
     /// more, or MIN_STOCK (MIN_TOOLS) by the people, whichever is more.
     pub fn stock_aim(&self, cargo: Cargo) -> u32 {
         let least = |(floor, per_head): (u32, f32)| floor.max((per_head * self.pop as f32) as u32);
-        match cargo {
+        let aim = match cargo {
             Cargo::Pottery => (self.pots_wanted + POTTERY_KEEP).max(least(MIN_STOCK)),
             Cargo::RoofTiles => (self.tiles_wanted + TILES_KEEP).max(least(MIN_STOCK)).max(BRICKS_LEAST),
             // (Coats and clothes together: one aim, the weaver's - the
@@ -1866,7 +1893,19 @@ impl Game {
             Cargo::Yarn => 2 * self.stock_aim(Cargo::Clothes).saturating_sub(self.clothes + self.coats) + WEAVER_YARN,
             Cargo::Tools => self.tool_demand.max(least(MIN_TOOLS)),
             _ => 0,
-        }
+        };
+        self.kept(cargo, aim)
+    }
+
+    /// What the town keeps of a good: `keep`, or the player's minimum
+    /// target of it if that is more (`min_target`).
+    pub fn kept(&self, cargo: Cargo, keep: u32) -> u32 {
+        keep.max(self.min_target[cargo as usize])
+    }
+
+    /// Does the town hold less of a good than the player's minimum target?
+    pub fn under_target(&self, cargo: Cargo) -> bool {
+        self.count(cargo) < self.min_target[cargo as usize]
     }
 
     pub fn carpentry_at(&self, b: &building::Building) -> Option<Cargo> {
@@ -1965,6 +2004,7 @@ impl Game {
         .into_iter()
         // (Backwards, so that barrels win a tie: `max_by` keeps the last.)
         .rev()
+        .map(|(c, have, want)| (c, have, self.kept(c, want)))
         .filter(|&(c, have, want)| have < want && self.stock(c) < self.capacity(c) && off & (1 << c as u64) == 0)
         .max_by(|a, b| (1.0 - a.1 as f32 / a.2 as f32).total_cmp(&(1.0 - b.1 as f32 / b.2 as f32)))
         .map(|(c, ..)| c)
@@ -2101,7 +2141,7 @@ impl Game {
             Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::Militia) + kit(room(Kind::Garrison)))],
             _ => Vec::new(),
         };
-        wants.into_iter().map(|(c, want)| (c, (want as f32 * focus).round() as u32)).collect()
+        wants.into_iter().map(|(c, want)| (c, self.kept(c, (want as f32 * focus).round() as u32))).collect()
     }
 
     /// The middle of the village: the town hall.
@@ -2483,6 +2523,10 @@ impl Game {
                 self.pop_cap = cap.min(POP_CAP_MOST);
                 Ok(())
             }
+            Command::MinTarget(c, n) => {
+                self.min_target[c as usize] = n;
+                Ok(())
+            }
             Command::Prioritise(i, on) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
                 if b.jobs() == 0 || matches!(b.kind(), Kind::Logistics | Kind::TownHall | Kind::Market) {
@@ -2845,6 +2889,7 @@ impl Game {
             cleared_days: [0; YEAR_DAYS as usize],
             cleared_today: 0,
             kills_days: [0; YEAR_DAYS as usize],
+            paved_days: [0; YEAR_DAYS as usize],
             kills_today: 0,
             burning: 0,
             quench: 0,
@@ -4213,6 +4258,13 @@ impl Game {
         self.count_at_dawn = now;
         self.flow_days.insert(0, self.flow_yesterday.to_vec());
         self.flow_days.truncate(FLOW_DAYS);
+        // Each paving yard's share of yesterday's road stone, into its record.
+        let yesterday = ((day + YEAR_DAYS - 1) % YEAR_DAYS) as usize;
+        for (i, used) in self.paved_by_yard() {
+            if let Some(b) = self.buildings[i as usize].as_mut() {
+                b.paved_days[yesterday] = used;
+            }
+        }
         self.paved_today = 0;
         // Yesterday's gain or loss in gold and in people (before today's taxes).
         let people = self.people() as u32;
