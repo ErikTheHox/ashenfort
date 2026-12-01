@@ -2530,7 +2530,8 @@ fn a_pig_farm_turns_any_food_but_meat_into_meat_and_hides() {
 /// enough (owner, 2026-11-20): a horse farm until a hay cutter, a smelter
 /// until an iron mine and a coal mine or charcoal burner, the industry until
 /// a forester, an armory until a weaponsmith, an arrow supply until an
-/// arrowsmith, a pig farm until a farm; the player is
+/// arrowsmith, a pig farm until a farm, a garrison until a weaponsmith or
+/// a fletcher is built; the player is
 /// told what to build first, and the villagers found none either.
 #[test]
 fn buildings_are_locked_until_what_they_need_stands() {
@@ -2558,6 +2559,13 @@ fn buildings_are_locked_until_what_they_need_stands() {
     // (The arrowsmith a fletcher by name since 2026-11-26.)
     assert_eq!(game.locked(Kind::ArrowSupply), Some("BUILD A FLETCHER BEFORE AN ARROW SUPPLY"));
     assert_eq!(game.locked(Kind::PigFarm), Some("BUILD A FARM BEFORE A PIG FARM"));
+    // A garrison waits for a weaponsmith or a fletcher, built (the owner,
+    // 2026-12-01).
+    assert_eq!(game.locked(Kind::Garrison), Some("BUILD A WEAPONSMITH OR A FLETCHER BEFORE A GARRISON"));
+    let fletcher = game.place(pose(Kind::Arrowsmith, 400.0, 120.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Garrison), Some("FINISH THE WEAPONSMITH OR FLETCHER BEFORE A GARRISON"), "its site is not enough");
+    game.finish(fletcher);
+    assert_eq!(game.locked(Kind::Garrison), None);
     // The messages are made from the buildings' names (owner, 2026-11-21).
     assert_eq!(game.locked(Kind::Tannery), Some("BUILD A HUNTER'S LODGE, A SHEEP FARM OR A PIG FARM BEFORE A TANNERY"));
     // Open kinds stay open.
@@ -4304,15 +4312,16 @@ fn from_crows_villagers_run_to_shelter_under_a_tower() {
     }
 }
 
-/// Every garrison is open from the start (the owner, 2026-11-26; a war
-/// stable first 2026-11-24 to 26, dropped since).
+/// The tower is open from the start (the owner, 2026-11-26; a war stable
+/// first 2026-11-24 to 26, dropped since). The garrison was too till
+/// 2026-12-01; since, it waits for a weaponsmith or a fletcher
+/// (`buildings_are_locked_until_what_they_need_stands`).
 #[test]
-fn every_garrison_is_open_from_the_start() {
+fn the_tower_is_open_from_the_start() {
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    for kind in [Kind::Garrison, Kind::Tower] {
-        assert!(game.locked(kind).is_none(), "{kind:?} open with nothing else built");
-    }
+    assert!(game.locked(Kind::Tower).is_none(), "the tower open with nothing else built");
+    assert!(game.locked(Kind::Garrison).is_some(), "the garrison waits for a weaponsmith or a fletcher");
 }
 
 /// One garrison raises both (the owner, 2026-11-26: the bowmen's and the
@@ -7202,10 +7211,11 @@ fn a_stand_in_defends_a_village_nobody_plays() {
     game.autonomy = true;
     game.stand_in = true;
     game.raids = true;
-    // A forester and a smelter, as a played town has: what the smiths' locks
-    // ask for (`Kind::requires`).
+    // A forester, a smelter and a fletcher, as a played town has: what the
+    // smiths' and the garrison's locks ask for (`Kind::requires`).
     game.place_built(pose(Kind::Woodcutter, 1300.0, 1024.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Smelter, 750.0, 1024.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Arrowsmith, 1024.0, 1300.0, 0.0, -1.0)).unwrap();
     game.add_settlers(70);
     game.set_stock(Cargo::Food, 5_000);
     game.set_stock(Cargo::Wood, 2_000);

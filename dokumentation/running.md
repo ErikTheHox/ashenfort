@@ -761,7 +761,7 @@ size with the first wave on its default day, each plank and both buttons are fou
 271. A forager's card charts its food with today's 3 as the last bar, and the statistics panel's food counts it (`src/ui.rs`, unit test `a_foragers_days_end_with_today`).
 272. A mine's card: its horses as a hay block, +0% with none, +50% with a fed pair (`src/ui.rs`, unit test `a_mines_horses_are_shown_as_its_tools`).
 273. A chart of the days pointed at names that day alone - today so far, yesterday, n days ago - and the year off its bars (`src/ui/card.rs`, unit test `a_days_tip_is_the_day_pointed_at`).
-274. Every garrison - the garrison, the tower - is open with nothing else built (`every_garrison_is_open_from_the_start`; locked till a war stable stood, 2026-11-24 to 26).
+274. The tower is open with nothing else built, the garrison is not (`the_tower_is_open_from_the_start`; every garrison locked till a war stable stood 2026-11-24 to 26, open from the start till 2026-12-01).
 275. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
 276. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
 277. Two of the dead lying 3,000 px from the only graveyard, twice as far as its field reaches, are carted in by way of the hall and buried within four days, by two carts at the most (`the_dead_far_from_any_graveyard_are_carted_in_and_buried`).
@@ -1037,7 +1037,7 @@ size with the first wave on its default day, each plank and both buttons are fou
 548. A forager's card charts its food with today's 3 as the last bar, and the statistics panel's food counts it (`src/ui.rs`, unit test `a_foragers_days_end_with_today`).
 549. A mine's card: its horses as a hay block, +0% with none, +50% with a fed pair (`src/ui.rs`, unit test `a_mines_horses_are_shown_as_its_tools`).
 550. A chart of the days pointed at names that day alone - today so far, yesterday, n days ago - and the year off its bars (`src/ui/card.rs`, unit test `a_days_tip_is_the_day_pointed_at`).
-551. Every garrison - bowmen's, swordsmen's, tower - is open with nothing else built (`every_garrison_is_open_from_the_start`; locked till a war stable stood, 2026-11-24 to 26).
+551. The tower is open with nothing else built, the garrison is not (`the_tower_is_open_from_the_start`; every garrison locked till a war stable stood 2026-11-24 to 26, open from the start till 2026-12-01).
 552. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
 553. (Dropped 2026-11-26 with the war stable and its riders.)
 554. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
@@ -1159,7 +1159,7 @@ size with the first wave on its default day, each plank and both buttons are fou
 670. A forager's card charts its food with today's 3 as the last bar, and the statistics panel's food counts it (`src/ui.rs`, unit test `a_foragers_days_end_with_today`).
 671. A mine's card: its horses as a hay block, +0% with none, +50% with a fed pair (`src/ui.rs`, unit test `a_mines_horses_are_shown_as_its_tools`).
 672. A chart of the days pointed at names that day alone - today so far, yesterday, n days ago - and the year off its bars (`src/ui/card.rs`, unit test `a_days_tip_is_the_day_pointed_at`).
-673. Every garrison - bowmen's, swordsmen's, tower - is open with nothing else built (`every_garrison_is_open_from_the_start`; locked till a war stable stood, 2026-11-24 to 26).
+673. The tower is open with nothing else built, the garrison is not (`the_tower_is_open_from_the_start`; every garrison locked till a war stable stood 2026-11-24 to 26, open from the start till 2026-12-01).
 674. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
 675. (Dropped 2026-11-26 with the war stable and its riders.)
 676. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
