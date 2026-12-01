@@ -2614,6 +2614,27 @@ pub const STONE_CIRCLE_COST: [u32; 4] = [20, 120, 0, 0];
 pub const CIRCLE_KEEPERS: u8 = 4;
 pub const INFUSE_TICKS: u32 = 2160;
 pub const RUNE_KEEP: u32 = 20;
+/// The mage tower (magic-plan.md): wood, stone, bricks, iron ingots, and
+/// MAGE_TOWER_RUNES rune stones - one set in each of the five standing round
+/// it (the owner, 2026-12-01). A crew of MAGE_CREW, the mage; it reaches
+/// MAGE_RANGE and casts again in MAGE_RELOAD ticks. It keeps MAGE_STONES
+/// rune stones, each good for MAGE_BOLTS bolts of lightning. A bolt does
+/// MAGE_HIT to the first it strikes - a necromancer in reach, else crows,
+/// else the nearest of the dead, never a giant - then jumps to the nearest
+/// not yet struck within MAGE_JUMP of the last, up to MAGE_JUMPS times,
+/// MAGE_JUMP_HIT to each, a giant or a crow too. Seen for ZAP_TICKS.
+pub const MAGE_TOWER_COST: [u32; 4] = [30, 50, 30, 10];
+pub const MAGE_TOWER_RUNES: u32 = 5;
+pub const MAGE_CREW: usize = 1;
+pub const MAGE_RANGE: f32 = 300.0;
+pub const MAGE_RELOAD: u16 = 240;
+pub const MAGE_STONES: u32 = 6;
+pub const MAGE_BOLTS: u8 = 5;
+pub const MAGE_HIT: u8 = 4;
+pub const MAGE_JUMP: f32 = 20.0;
+pub const MAGE_JUMPS: usize = 5;
+pub const MAGE_JUMP_HIT: u8 = 3;
+pub const ZAP_TICKS: u64 = 12;
 /// The black powder workshops (the owner, 2026-11-30;
 /// `dokumentation/black-powder-plan.md`). Each one's cost as wood, stone,
 /// bricks, iron ingots - the powder maker's the owner's, the others' the

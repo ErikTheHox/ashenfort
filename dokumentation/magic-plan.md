@@ -1,4 +1,4 @@
-# Magic - plan (2026-12-01; phases 1 and 2 built)
+# Magic - plan (2026-12-01; phases 1 to 3 built)
 
 The owner, 2026-12-01: "Lets reserch how we can add magic to the game. i think right now mining
 blue crystals, these then need to be infused with mana in a magic circkle, or a stone circkle,
@@ -6,7 +6,7 @@ then a mage tower on person using it, but this would not increase the complexity
 cannons did, so hwo can we do this or is there some else weapon we can use requireing the entire
 explosive chain line. what can be th max tier wepon fo the game". The plan below was put to him
 and he said "yes write up the magic-plan"; then, the same day, his answers (below) and "Lets start
-implement the magic tower and magic system". Phases 1 and 2 are built: see *Phases*.
+implement the magic tower and magic system". Phases 1 to 3 are built: see *Phases*.
 
 The roadmap has had it from the start: "Crystal mines" and "A pagan religion: stone circles and
 holy places in nature" (milestone 2), "Magic fuelled by crystals" (milestone 4), and in the
@@ -149,8 +149,8 @@ in this plan.)
   struck within 20 px of the last, up to 5 times, 3 to each - a skeleton (3) falls to a jump.
   A necromancer (10) falls to three bolts.
 - **It strikes what flies:** crows can be its first aim and its jumps.
-- **Never at a giant alone,** as the cannon: a giant is struck as a jump, or when nothing else is
-  in reach - the ballista stays the giant-killer.
+- **Never at a giant alone,** as the cannon: a giant is struck only as a jump - the ballista
+  stays the giant-killer. (*Built so:* a mage tower with only giants in reach casts nothing.)
 - **The crew:** its own mage, hired from its panel (`STAFF MAGE TOWER`) as a ballista's crew is,
   standing robed on the top where the player can see the casting. No posted company stands in
   for one.
@@ -218,7 +218,12 @@ falls in the end (`enemies-plan.md`).
    picture (PixelLab, 1 generation); 6 rune stones a day, its keepers by day; tested in
    `tests/sim.rs` and `tests/workplaces.rs`.
 3. **The mage tower.** Crew, aim, the bolt and its jumps, picture, sound; measured against a
-   raid with necromancers and crows.
+   raid with necromancers and crows. *Done 2026-12-01:* as planned, round with its five rune
+   stones; rune stones a sixth build good; its menu picture (PixelLab, 1 generation) and the
+   bolt's crackle (`zap`, Stable Audio). Measured with the new `mage` scenario: 48 skeletons in
+   close order, a necromancer behind them, 6 crows - 18 bolts felled 63 (the necromancer had
+   raised some), the first four 6 each, the necromancer at the tenth once it walked into reach,
+   every crow, 4 rune stones spent. Tested in `tests/sim.rs`.
 4. **The thunder mortar.** The bomb forge's second recipe, the mortar, its shell; the balance
    measured with the `assault` scenario and put right by it.
 

@@ -3983,7 +3983,12 @@ impl Game {
             // cannon for every cannon tower still to be built.)
             Kind::BombForge => self.count(Cargo::FireShells) >= SHELL_KEEP + CANNON_SHELLS * self.built_of(Kind::CannonTower).count() as u32,
             Kind::CannonMaker => self.count(Cargo::Cannons) >= CANNON_KEEP + self.buildings.iter().flatten().filter(|b| !b.built && b.kind() == Kind::CannonTower).count() as u32,
-            Kind::StoneCircle => self.count(Cargo::RuneStones) >= RUNE_KEEP,
+            // (And a mage tower's store for every one built, its five for
+            // every one still to be built.)
+            Kind::StoneCircle => {
+                let (built, sites) = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::MageTower).fold((0, 0), |(b, s), t| if t.built { (b + 1, s) } else { (b, s + 1) });
+                self.count(Cargo::RuneStones) >= RUNE_KEEP + MAGE_STONES * built + MAGE_TOWER_RUNES * sites
+            }
             _ => false,
         }
     }
