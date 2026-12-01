@@ -4683,6 +4683,11 @@ do test 10 militia vs 20 skeleton
   (10 drilled militia in leather with wooden shields against 20 skeletons: 9-10 stood after 7 s before, 6-7 after 13 s now; raw, all fall, 11 skeletons with them before, 4 now)
 Iron mine should not be locked to a timestamp, no building should be locked to a timestamp
   (Only two waited for a day: the iron mine and the weaponsmith. Answers, both recommended: the villagers found the iron mine, smelter and weaponsmith from summer as what each needs stands, as with the raids off; their own days for the fletcher, woodwright and charcoal burner, which lock nothing for the player, stay)
+Mill workers need to fill there inventory first if they work, and there is resources on the map. so they can continue working
+  (Asked what was seen: millers idle with no grain, 300 in a barn not far away; a miller's note: going to the storage yard, the militia hall wants wood)
+If i dont priorityze the building they dont work in it, 2830 food in storage (18D)
+36 free workers
+  (The mill's card: 0 workers, empty. Cause: every barn full of food left 0 room for flour, so the mill had no work and after a day its places went, though grinding the barn's grain frees the room. Fix for every workshop whose input and output share a barn's or yard's room, the owner's choice)
 
 == Session 96847a2d (2026-12-01) ==
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity
