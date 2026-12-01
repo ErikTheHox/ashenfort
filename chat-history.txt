@@ -4775,6 +4775,8 @@ is there more branches or unmerged things
 skip anything from today
 pull in ui-toucges and then start with cannon-explosion
   (Merged into main with today's later choices kept: no building waits for a day, no ballista or mail wait; the militia in the garrison with today's weaker swords and its own swing; MATERIALS REQUIRED as asked today, not NEEDED RESOURCES; the garrison once a weaponsmith or fletcher stands; no skeleton harms any tower, the mage tower and thunder mortar too)
+yes we need to handle the 2 cases where "1" for build menus exist twice, look into solving it brewery and thunder mortar
+  (Asked: the hay cutter to resources, the brewery keeping food's 0 - the owner's pick over the brewery to homes; the training ground to arms, the thunder mortar on military's 0 - the recommended. No tab holds more than ten, an eleventh would show no digit, and a test holds it; the docs' keys put right where they had gone stale - storage's, the town tab's, the henhouse's)
 
 == Session 8ccd19c1 (2026-12-01) ==
 The construction of the hen house, after it is placed, keep the area of the pen stacked out se the player can see it while it is beeing constructed. And "Left of total" this is the oposite of what we want, make it "Materials required" 0/20 wood to start with so that the materials are deposited into it, just workign logic
@@ -5485,3 +5487,4 @@ Make it so that the garrison must have weapon smith or a fletcher built before i
 2026-12-01 20:57 UTC  PR #167: Bricks - the kiln fires till the town holds 80 at least (what roofs and sites want plus 30, or 40, before); a kiln with a storage yard reaches 84 by day 3
 2026-12-01 21:25 UTC  PR #169: ui-touches brought in - the owner's work of 2026-11-29/30 that never reached main (militia in the garrison and the hall gone, iron step by step, mines as good old as new, no skeleton harms a tower, children grown in 24 days, the nearest fire brigade however far, new food icons...), with main's later choices kept where they differ
 2026-12-01 21:27 UTC  PR #170: The cannon's shot and the shell's burst made again as explosions with more bass (4 and 7 dB more below 150 Hz, as loud as before), worded as a close thunderclap since Stability refuses "cannon" and "explosion"
+2026-12-01 22:08 UTC  PR #171: Ten to a build tab - the hay cutter to resources and the training ground to arms, so the brewery is food's 0 and the thunder mortar military's 0 (each eleventh, shown a 1 that picked the first); a test keeps every tab to ten
