@@ -29,7 +29,7 @@ shown in the top bar.
 | Cannon maker | 60 wood, 40 stone, 40 bricks | a built smelter and powder maker | 3 | 35 ingots + 20 wood + 50 coal → 1 cannon in 2 days; keeps material for 2; a small yard in its footprint where cannons wait |
 | Bomb forge | 40 wood, 40 stone, 40 bricks | a built powder maker | 2 | 4 ingots + 1 barrel of powder → 4 fire shells; 24 a day |
 | Explosive storage | 20 wood, 20 stone | a powder maker | - | A yard and a shed, 24 x 18 px (twice an arrow supply). Gathers and keeps 100 fire shells and 20 barrels of powder |
-| Cannon tower | 39 wood, 40 stone, 10 ingots, 1 cannon | a cannon maker | crew 4 | Below |
+| Cannon tower | 40 wood (39 till 2026-12-01), 40 stone, 10 ingots, 1 cannon | a cannon maker | crew 4 | Below |
 
 The costs of the cannon maker, the bomb forge and the explosive storage are the builder's (the
 owner gave none).
@@ -120,3 +120,6 @@ where 83 did, 6.9 felled a shell). Now each of the dead counts as one.
 
 Villagers founding any of it; cannons anywhere but towers; stores that blow up; harm to one's
 own; a ground of its own for sulphur (a pit is a node, drawn where it is).
+
+Saltpetre, the main ingredient of real black powder and missing from this chain: a plan in
+[saltpetre-plan.md](saltpetre-plan.md) (2026-12-01, not built).
