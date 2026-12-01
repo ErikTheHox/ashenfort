@@ -822,8 +822,9 @@ forester's hut, that has some in reach, and gather there. (Before: at most a qua
 village felled, and only up to the aim, from where they stood - in a grown town dozens stood
 about with wood short.) Clicking one standing about says why there is nothing for them.
 
-The town hall comes with its settlers: 35 grown-ups and 6 children (30% fewer since
-2026-11-26, the owner: "the game needs to slow down"; 50 and 8 till then).
+The town hall comes with its settlers: 30 grown-ups and 6 children (30 since 2026-12-01, the
+owner's; 35 from 2026-11-26, 30% fewer, the owner: "the game needs to slow down"; 50 and 8 till
+then).
 
 Every building but a house and a wall section costs 30% more wood, stone and bricks than its
 line in the table below (`COST_RAISE`, rounded up to a multiple of 5 since 2026-12-01, the owner's - to the whole unit before, so 33, 39 or 13; the owner, 2026-11-26: "increase the material
