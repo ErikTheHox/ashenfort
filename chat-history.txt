@@ -4775,6 +4775,8 @@ is there more branches or unmerged things
 skip anything from today
 pull in ui-toucges and then start with cannon-explosion
   (Merged into main with today's later choices kept: no building waits for a day, no ballista or mail wait; the militia in the garrison with today's weaker swords and its own swing; MATERIALS REQUIRED as asked today, not NEEDED RESOURCES; the garrison once a weaponsmith or fletcher stands; no skeleton harms any tower, the mage tower and thunder mortar too)
+yes we need to handle the 2 cases where "1" for build menus exist twice, look into solving it brewery and thunder mortar
+  (Asked: the hay cutter to resources, the brewery keeping food's 0 - the owner's pick over the brewery to homes; the training ground to arms, the thunder mortar on military's 0 - the recommended. No tab holds more than ten, an eleventh would show no digit, and a test holds it; the docs' keys put right where they had gone stale - storage's, the town tab's, the henhouse's)
 
 == Session 8ccd19c1 (2026-12-01) ==
 The construction of the hen house, after it is placed, keep the area of the pen stacked out se the player can see it while it is beeing constructed. And "Left of total" this is the oposite of what we want, make it "Materials required" 0/20 wood to start with so that the materials are deposited into it, just workign logic
