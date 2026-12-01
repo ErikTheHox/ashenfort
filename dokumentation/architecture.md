@@ -1686,7 +1686,9 @@ while a stall has its keeper), and how many units to a cell). `Building::pile_ce
 full (a store's `Fill` by its share of its room), and `render::piles_pass` draws them, back row
 first, in `load_colour` - a store's in the colours of its goods by their shares; with snow lying,
 its top row white. Render only: the world's layers are not touched. A dock's nets and its boats
-upturned on the shore in winter are drawn in `boats_pass`, the same way.
+upturned on the shore in winter are drawn in `boats_pass`, the same way. The bridges are cover drawn
+in `world_pass`, before it, so `boats_pass` leaves out every boat pixel over bridge cover (`is_bridge`):
+a boat passes under a bridge, not over it (2026-12-01).
 
 **Work yards.** A smithy, a weaponsmith, a smelter, a carpenter and a leatherworker have a third
 footprint part, a work yard before the forge, furnace, lean-to or frame; a brewery has a fourth,
