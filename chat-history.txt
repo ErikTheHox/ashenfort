@@ -4756,6 +4756,8 @@ If i dont priorityze the building they dont work in it, 2830 food in storage (18
   (The mill's card: 0 workers, empty. Cause: every barn full of food left 0 room for flour, so the mill had no work and after a day its places went, though grinding the barn's grain frees the room. Fix for every workshop whose input and output share a barn's or yard's room, the owner's choice)
 We want more bricks produced by default, like atleast 80
   (The kiln fired to what roofs and sites want plus 30, or 40 at least. Answer, recommended: a floor of 80)
+Give paving yard a 7 day history on how much have been used for that building
+  (Road stone was one count for the whole town, today's alone. Answers, both recommended: a chart on the yard's card like a workshop's, and with two yards or more the day's stone fills their sliders in turn, the first built first)
 
 == Session 96847a2d (2026-12-01) ==
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity

@@ -4619,6 +4619,11 @@ pub struct Building {
     pub kills_days: [u32; crate::config::YEAR_DAYS as usize],
     #[serde(default)]
     pub kills_today: u32,
+    /// A paving yard's road stone used, each of the last YEAR_DAYS days as
+    /// `made_days` (the owner, 2026-12-01); today's is
+    /// `Game::paved_by_yard`.
+    #[serde(default)]
+    pub paved_days: [u32; crate::config::YEAR_DAYS as usize],
     /// Ticks it has been on fire (0: not burning), and what the bucket line
     /// has thrown on the fire so far.
     pub burning: u32,

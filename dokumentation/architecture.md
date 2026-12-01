@@ -1980,7 +1980,9 @@ A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground lay
 `World::pace_at` gives it `PAVED_PACE`. `sim/roads.rs`: `Game::road_budget` (the sum of the built
 paving yards' `Building::road_stone`, each set by `Command::Roads(yard, stone)` from the slider on
 the yard's panel, `ui/army.rs` `paving_panel`; the town plan's own slider till 2026-11-27) and
-`paved_today` (reset at dawn) cap the stone taken a day; a free hand
+`paved_today` (reset at dawn) cap the stone taken a day; `paved_by_yard` charges `paved_today` to
+the yards' sliders in turn, by index, and at dawn each yard's share goes into its
+`Building::paved_days` (its card's `Row::Days`, `what` "USED"; 2026-12-01); a free hand
 takes it in `start_paving` (from the odd-job choice in `npc.rs`, before felling) and paves in
 `State::Pave`, a pixel every PAVE_TICKS. `find_pave` looks chunk by chunk outward, only into worn
 chunks, for the nearest pixel worn to PAVE_WEAR; `pave_next` then follows the road down to
