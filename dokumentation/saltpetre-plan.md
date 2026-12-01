@@ -25,7 +25,7 @@ every pig farm, sheep fold and horse farm helps feed the cannons.
 - **Black powder maker** (`Kind::PowderMaker`): 2 sulphur carried to it (the recipe's input,
   `npc::recipe`) and 3 coal and a barrel from the stores (`npc::extras(Cargo::Powder)`,
   `haul::supplies`) make a barrel of powder in `POWDER_TICKS` (1,080). Two hands make six
-  barrels a day, while the town counts fewer than `POWDER_KEEP` (10). Its hands fetch with a
+  barrels a day, while the town counts fewer than `POWDER_KEEP` (50 since 2026-12-01; 10 when this was planned). Its hands fetch with a
   hand cart (`Kind::fetches`). It can be placed once a sulphur quarry is built
   (`Kind::built_first`).
 - At full pace one powder maker uses 12 sulphur, 18 coal and 6 barrels a day. One bomb forge
