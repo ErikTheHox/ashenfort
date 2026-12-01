@@ -844,9 +844,13 @@ pub const CHARCOAL_DAY: u32 = SEASON_DAYS + 2;
 /// roof takes ROOF_TILES; a smithy, smelter or weaponsmith SMITH_BRICKS to
 /// build (`Kind::brick_cost`), and none can be placed before a brick kiln.
 /// TILES_KEEP is enough for all three (10 until 2026-11-26, the owner's:
-/// bricks ready for the smelter as soon as it is wanted).
+/// bricks ready for the smelter as soon as it is wanted). And it fires till
+/// the town holds BRICKS_LEAST at least (the owner, 2026-12-01: "We want
+/// more bricks produced by default, like atleast 80"; MIN_STOCK's 40 till
+/// then).
 pub const TILE_TICKS: u32 = 360;
 pub const TILES_KEEP: u32 = 30;
+pub const BRICKS_LEAST: u32 = 80;
 pub const ROOF_TILES: u32 = 10;
 pub const SMITH_BRICKS: u32 = 10;
 /// The smelter's and the weaponsmith's bricks (the owner, 2026-11-26:
