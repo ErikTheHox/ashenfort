@@ -1850,7 +1850,7 @@ impl Game {
         let least = |(floor, per_head): (u32, f32)| floor.max((per_head * self.pop as f32) as u32);
         match cargo {
             Cargo::Pottery => (self.pots_wanted + POTTERY_KEEP).max(least(MIN_STOCK)),
-            Cargo::RoofTiles => (self.tiles_wanted + TILES_KEEP).max(least(MIN_STOCK)),
+            Cargo::RoofTiles => (self.tiles_wanted + TILES_KEEP).max(least(MIN_STOCK)).max(BRICKS_LEAST),
             // (Coats and clothes together: one aim, the weaver's - the
             // owner, 2026-11-30: "dont produce cloth because there is
             // enough warm coats".)
