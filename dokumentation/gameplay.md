@@ -392,7 +392,10 @@ card: its cost by the goods' icons (wood, and stone and bricks where it takes th
 stores lack in warning colour), a clock and the hours it takes to build, and the most who build it
 at once; how many it houses or employs; what it makes as its own card's band shows it - every
 batch it can make side by side, what goes in > what comes out by the goods' icons and how many
-(since 2026-11-25, the owner's: words before); its description; and whether its workers use tools. Every building also has its own key.
+(since 2026-11-25, the owner's: words before) - a garrison's and a militia hall's the troops they
+hire the same way, a villager and each recruit's kit from the stores > the troop by its picture:
+a sword and a shield > a swordsman, a bow and 60 arrows > a bowman, a wooden spear > a militiaman
+(since 2026-12-01, the owner's: words before); its description; and whether its workers use tools. Every building also has its own key.
 
 **Locked buildings** (since 2026-11-20, the owner's). Some buildings can be marked only once a
 building they need stands somewhere in the town - finished, or only marked as a site. Until then

@@ -6,7 +6,7 @@ two services, and what may be done with them follows from those services' terms.
 
 | What | Where | Made with | Under |
 |---|---|---|---|
-| Art: icons, interface pieces, the font (135 PNG) | `assets/ui/` | PixelLab (`tools/pixellab.py`) | **The MIT licence**, with the code |
+| Art: icons, interface pieces, the font (159 PNG) | `assets/ui/` | PixelLab (`tools/pixellab.py`) | **The MIT licence**, with the code |
 | Sound effects and music (86 Ogg, each with its Content Credentials beside it) | `assets/audio/` | Stability AI's Stable Audio 3.0 (`tools/stability.py`) | **The MIT licence**, with the code - as far as there are rights in what a machine made |
 
 ## The art (PixelLab)
