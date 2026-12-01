@@ -15,9 +15,10 @@ See [magic-plan.md](../magic-plan.md).
 ## Phase 2: the stone circle (2026-12-01)
 
 - `stone_circle_day_night.png` - two stone circles in the `gallery` scenario, facing south and
-  turned, close up: by day, grey standing stones with red rune strokes round a ring of trodden
-  earth (a rain puddle on the turned one), the altar in the middle; by night, the runes glowing
-  red.
+  turned, close up, as made larger the same day (48 px across): by day, eight hewn standing
+  stones round a ring of trodden earth, pale toward the light and dark on the far side, each
+  with its own red rune, the altar slab in the middle with its red crystal (rain puddles on the
+  ring); by night, the runes and the crystal glowing red.
 - `menu_pictures.png` - the stone circle's and the mage tower's build menu pictures (PixelLab).
 
 ## Phase 3: the mage tower (2026-12-01)
