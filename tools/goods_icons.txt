@@ -1,4 +1,4 @@
-food|a single red fly agaric mushroom with white spots on its cap and a pale stem
+food|two plump brown cep mushrooms with thick pale stems, one big and one small, a green leaf at their foot
 wood|a stack of three thick cut logs
 stone|a pile of grey quarried stone blocks
 coal|a pile of shiny black coal lumps
@@ -7,17 +7,17 @@ hemp|a bundle of green hemp stalks tied with twine
 hops|a cluster of green hop cones with leaves
 honey|a clay honey pot with golden honey dripping
 meat|a raw ham leg of meat with a bone
-hides|a stretched brown animal pelt with four legs spread out, flat, fur texture
+hides|a tanned brown animal hide stretched and laced with twine inside a square wooden frame of four poles
 grain|a sheaf of golden wheat tied in the middle
 flour|a white sack of flour tied at the top
-bread|a long oval loaf of golden brown bread with diagonal cuts on top
+bread|a round rustic loaf of crusty golden brown bread with a cross scored on top, dusted with flour
 tools|a hammer and a pickaxe crossed
 yarn|a large upright spool of cream wool yarn standing on its wide flat base, shaped like a squat truncated cone that narrows towards the top, thread wound around it in horizontal rows, a short wooden peg sticking out of the top (seed 5)
 water|a wooden bucket full of blue water
 fish|a silver fish
-potatoes|three brown potatoes
+potatoes|three knobbly brown potatoes with dark eyes and a little soil on them, one cut in half showing its pale yellow inside
 barley|a bunch of pale golden barley ears with long whiskers
-ale|a wooden tankard of foaming ale
+ale|a dark oak tankard bound with two iron hoops, full of golden amber ale with thick white foam spilling over the rim, handle on the right
 hay|a square bale of yellow hay tied with string
 barrels|a wooden barrel with iron hoops
 carts|a small wooden handcart with two wheels

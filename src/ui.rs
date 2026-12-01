@@ -355,7 +355,10 @@ const MENU: [(&str, &[Tool]); 8] = [
         "MILITARY",
         &[
             Tool::Build(Kind::Garrison),
-            Tool::Build(Kind::MilitiaHall),
+            // (In the militia hall's place, gone 2026-11-30: the keys of
+            // the rest as they were. Last, after the training ground, from
+            // 2026-11-29 till then.)
+            Tool::Build(Kind::Rampart),
             Tool::Build(Kind::StoneWall),
             Tool::Build(Kind::Moat),
             Tool::Build(Kind::Gate),
@@ -363,8 +366,6 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Ballista),
             // (Last, the keys before it as they were: 2026-11-27.)
             Tool::Build(Kind::TrainingGround),
-            // (And after it, for the same reason: 2026-11-29.)
-            Tool::Build(Kind::Rampart),
             // (Black powder: `config::BLACK_POWDER`.)
             Tool::Build(Kind::CannonTower),
             // (Magic: `config::MAGIC`.)
@@ -592,13 +593,13 @@ fn gathered(kind: Kind) -> Vec<Batch> {
     }
 }
 
-/// What a garrison or a militia hall hires, as a band: a villager and the
-/// kit each recruit takes from the stores > the troop (the owner,
-/// 2026-12-01: "like the producing buildings").
+/// What a garrison hires, as a band: a villager and the kit each recruit
+/// takes from the stores > the troop (the owner, 2026-12-01: "like the
+/// producing buildings"). (The militia at the garrison since 2026-11-30;
+/// at the militia hall till then.)
 fn hired(kind: Kind) -> Vec<Batch> {
     let arms: &[Arm] = match kind {
-        Kind::Garrison => &[Arm::Sword, Arm::Bow],
-        Kind::MilitiaHall => &[Arm::Militia],
+        Kind::Garrison => &[Arm::Sword, Arm::Bow, Arm::Militia],
         _ => &[],
     };
     arms.iter()
@@ -730,9 +731,6 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::HayCutter => &["MAKES HAY FROM THE OPEN GRASS AROUND IT - NOT IN WINTER", "MOWS WHILE THE HORSES WANT MORE HAY THAN THE STORES HOLD"],
         Kind::Hunter => &["MAKES MEAT FROM SMALL GAME, ALL YEAR - A HIDE FROM EVERY OTHER KILL", "RANGES FAR OUT: NO GAME IS LEFT WHERE THE FOREST IS CUT"],
         Kind::Dock => &["MAKES FISH - IN WINTER A QUARTER AS MUCH, THROUGH THE ICE", "FISHES THE WATER WITHIN 200 PX OF THE PIER, WHICH RUNS DOWN AND GROWS BACK - THE SALMON RUN BRINGS PLENTY"],
-        Kind::Mine => &["MAKES STONE", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
-        Kind::CoalMine => &["MAKES COAL, TWICE AS FAST AS OTHER MINES - A LUMP HEATS LIKE 3 WOOD", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
-        Kind::IronMine => &["MAKES IRON ORE - FOR THE SMELTER", "STANDS ON A NODE: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::CannonTower => &["A CANNON WORKED BY ITS OWN CREW OF FOUR (STAFF CANNON TOWER), OR FOUR OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A FIRE SHELL AT THE MIDDLE OF THE DENSEST OF THE DEAD, A FIFTH BEYOND A BALLISTA'S REACH: 6 TO ALL WITHIN 12 PX, THEN A WAVE OF FIRE OUT TO 20 PX FOR 2, TEN OF THEM AT MOST EACH - NEVER AT FEWER THAN THREE", "OF STONE, IT DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
         Kind::MageTower => &["ITS OWN MAGE (STAFF MAGE TOWER) CASTS LIGHTNING FROM ITS RUNE STONES, 300 PX: A NECROMANCER FIRST, THEN CROWS, THEN THE NEAREST - NEVER A GIANT ALONE", "THE BOLT JUMPS FROM ONE OF THE DEAD TO THE NEXT, SIX IN ALL; A RUNE STONE IS GOOD FOR FIVE BOLTS", "BUILT WITH FIVE RUNE STONES - OF STONE, IT DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
         Kind::ThunderMortar => &["THE TOP WEAPON: A THUNDER SHELL OVER THE WALL AT THE DENSEST OF THE DEAD, 324 PX, EVERY 30 S WITH ITS CREW OF SIX (STAFF THUNDER MORTAR)", "8 TO THE 20 NEAREST WITHIN 16 PX, A GIANT TOO, A WAVE OF FIRE TO 26 PX, AND FOUR FORKS OF LIGHTNING OUT FROM THE BURST", "NEVER ON A WALL: SET IT BEHIND ONE - BUILT WITH TWO CANNONS AND FIVE RUNE STONES"],
@@ -741,8 +739,8 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::BombForge => &["MAKES FIRE SHELLS OF IRON INGOTS AND BLACK POWDER - WHAT A CANNON TOWER SHOOTS"],
         Kind::StoneCircle => &["INFUSES A BLUE CRYSTAL WITH ALE INTO A RED RUNE STONE - FOR THE MAGE TOWER AND THE THUNDER MORTAR", "ITS RUNES ARE PAINTED RED, AND GLOW AT NIGHT"],
         Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS AND 20 BARRELS OF BLACK POWDER WHERE THE CANNON TOWERS WANT THEM", "GATHERS THEM FROM THE STORES"],
-        Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
-        Kind::CrystalMine => &["BLASTS BLUE CRYSTALS OUT OF THE ROCK - A BARREL OF BLACK POWDER FOR EVERY 5 - FOR THE STONE CIRCLE", "GOES ONTO A CRYSTAL VEIN, OF WHICH THERE ARE FEW, AND TURNS ROUND IT: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
+        Kind::CrystalMine => &["BLASTS BLUE CRYSTALS OUT OF THE ROCK - A BARREL OF BLACK POWDER FOR EVERY 5 - FOR THE STONE CIRCLE", "GOES ONTO A CRYSTAL VEIN, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
@@ -751,7 +749,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
         Kind::TownPlanner => &["THE VILLAGERS BUILD OF THEIR OWN ONLY WITHIN ITS RING, OR THE TOWN HALL'S - SET HOW WIDE ON ITS PANEL", "AND HOW MUCH OF HOMES, FARMLAND, WORKSHOPS AND STORES GOES THERE - ONE CLERK"],
-        Kind::FireBrigade => &["ONE WATER CART: A VOLUNTEER PULLS IT TO ANY FIRE WITHIN 400 PX AND PUTS IT OUT - NO BUCKET LINE, NO WATER NEAR NEEDED", "NOBODY WORKS HERE - A SECOND FIRE WHILE THE CART IS OUT GETS A BUCKET LINE"],
+        Kind::FireBrigade => &["ONE WATER CART: THE NEAREST BRIGADE WITH ITS CART HOME TAKES IT TO ANY FIRE AND PUTS IT OUT - NO BUCKET LINE, NO WATER NEAR NEEDED", "NOBODY WORKS HERE - THOSE NEAREST IT RUN TO IT - A SECOND FIRE WHILE THE CART IS OUT GETS ANOTHER BRIGADE OR A BUCKET LINE"],
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
         Kind::Henhouse => &["EGGS EVERY DAY OF THE YEAR, WINTER TOO - 8 HENS LAY 8", "THE HENS EAT 3 GRAIN, POTATOES OR FORAGE A DAY - UNFED, THEY LAY NOTHING"],
         Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
@@ -760,14 +758,13 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Brewery => &["MAKES 2 ALE FROM 2 HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
-        Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD AND 1 IRON - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF - NEEDS A WOODWRIGHT FIRST"],
+        Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD AND 1 IRON - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF - NEEDS A WOODWRIGHT AND A SMELTER FIRST"],
         Kind::Woodwright => &["A WOODEN SPEAR FROM 1 WOOD, A WOODEN SHIELD FROM 2", "THE MILITIA'S ARMS - WANTS NO IRON"],
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE GARRISONS' BOWMEN ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         // (What each recruit takes is their band: `hired`.)
-        Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN AND OF BOWMEN, HOUSES UP TO 60 - CLICK IT TO HIRE"],
-        Kind::MilitiaHall => &["RAISES COMPANIES OF MILITIA AND HOUSES UP TO 60 - CLICK IT TO HIRE", "A WOODEN SHIELD AND LEATHER ARMOUR TOO, IF THERE ARE ANY"],
+        Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN, BOWMEN AND MILITIA, HOUSES UP TO 60 - CLICK IT TO HIRE"],
         Kind::TrainingGround => &["BY DAY THE SOLDIERS OF GARRISONS WITHIN A 20 SECOND WALK DRILL HERE, 64 AT ONCE", "16 DAYS OF DRILL: UP TO 50% MORE DAMAGE AND DEFENCE - 5% MORE FOR EACH TENTH OF IT"],
         Kind::PavingYard => &["SETS STONE A DAY ASIDE FOR STONE ROADS - 10 TO BEGIN WITH, UP TO 100, ON ITS PANEL", "FREE HANDS PAVE THE BUSIEST WORN PATHS WITH IT, WALKED TWICE AS FAST - NO ROADS WITHOUT ONE"],
         Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
@@ -894,7 +891,6 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::StoneCircle => "stone_circle",
         Kind::ExplosiveStorage => "explosive_storage",
         Kind::Garrison => "garrison",
-        Kind::MilitiaHall => "militia_hall",
         Kind::TrainingGround => "training_ground",
         Kind::PavingYard => "paving_yard",
         Kind::StoneWall => "stone_wall",
@@ -961,11 +957,12 @@ fn war_map_button(fw: i32) -> (i32, i32, i32, i32) {
 }
 
 /// The left-hand buttons, one under another at the middle of the left edge:
-/// the house and the scroll (the town screen: the house shows it while
-/// pointed at), statistics, the war panel, help (x, y, w, h).
-pub(crate) fn side_buttons(fh: i32) -> [(i32, i32, i32, i32); 5] {
+/// the house (the town screen), statistics,
+/// the war panel, help (x, y, w, h). (A scroll under the house opened the
+/// town screen too, till 2026-11-29: the owner took it out.)
+pub(crate) fn side_buttons(fh: i32) -> [(i32, i32, i32, i32); 4] {
     let s = art::SIDE_ICON + 6;
-    let y0 = fh / 2 - 5 * (s + 2) / 2;
+    let y0 = fh / 2 - 4 * (s + 2) / 2;
     std::array::from_fn(|k| (3, y0 + k as i32 * (s + 2), s, s))
 }
 
@@ -1343,10 +1340,6 @@ pub struct Session {
     pub orders: bool,
     war_at: Option<(i32, i32)>,
     moving: Option<(Panel, i32, i32)>,
-    /// The town screen shown while the house among the left-hand buttons is
-    /// pointed at - and on, while the mouse stays on its way to it or on it
-    /// (`Session::frame`).
-    town_hover: bool,
     /// Where the town plan was dragged to.
     plan_at: Option<(i32, i32)>,
     /// The cards scrolled, when taller than the room under their top (the
@@ -1565,7 +1558,6 @@ impl Session {
             war_at: None,
             held: None,
             order_card: None,
-            town_hover: false,
             plan_at: None,
             card_scroll: Vec::new(),
             card_grab: None,
@@ -1679,7 +1671,7 @@ impl Session {
             }
             Close::Picked => self.picked.clear(),
             Close::War => self.war = false,
-            Close::Town => (self.people, self.town_hover) = (false, false),
+            Close::Town => self.people = false,
             Close::Orders => self.orders = false,
             Close::Stats => self.stats = false,
             Close::Help => self.help = false,
@@ -2054,11 +2046,9 @@ impl Session {
         let on_orders = orders.as_ref().is_some_and(|b| (b.x..b.x + b.w).contains(&input.mx) && (b.y..b.y + b.h).contains(&input.my));
         let order_hit = self.order_hit(fw as i32, fh as i32, input.mx, input.my);
         let inside = |(x, y, w, h): (i32, i32, i32, i32)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my);
-        // The house pointed at shows the town screen; it stays while the
-        // mouse goes from the house to it, and on it.
-        let house = side_buttons(fh as i32)[0];
-        let near = self.town_panel(fw as i32, fh as i32).is_some_and(|(x, y, w, h, _)| inside((x, y, w, h)) || inside((house.0, house.1, x - house.0, house.3)));
-        self.town_hover = self.game.hall.is_some() && (inside(house) || (self.town_hover && near));
+        // (The house among the left-hand buttons opens the town screen
+        // clicked, never pointed at: the owner, 2026-11-30, "only opens if
+        // clicked not hover"; shown while pointed at from 2026-11-29.)
         // (The town screen under it is not clicked through it.)
         let town = self.town_panel(fw as i32, fh as i32);
         let on_people = !on_orders && town.as_ref().is_some_and(|&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
@@ -2229,13 +2219,12 @@ impl Session {
         let on_mini = inside(mini) && self.game.hall.is_some();
         if input.left_pressed {
             match on_side {
-                // The house: the town screen, which pointing at it shows
-                // (`town_hover`), kept open or closed (the owner,
+                // The house: the town screen opened or closed (the owner,
                 // 2026-11-29: the town hall's card and plan till then).
-                Some(0 | 1) => self.people = !self.people,
-                Some(2) => self.stats = !self.stats,
-                Some(3) => self.war = !self.war,
-                Some(4) => self.help = !self.help,
+                Some(0) => self.people = !self.people,
+                Some(1) => self.stats = !self.stats,
+                Some(2) => self.war = !self.war,
+                Some(3) => self.help = !self.help,
                 _ => {}
             }
             if inside(gear_button(fw as i32)) {
@@ -2693,7 +2682,7 @@ impl Session {
                 };
                 // (A farm as it will stand: `FARM_LAYOUT`.)
                 let fitted = if kind == Kind::Farm { self.game.fit_layout(pose) } else { pose };
-                ghost = vec![(fitted, self.game.check_place(&fitted).err())];
+                ghost = vec![(fitted, self.game.check_place_player(&fitted).err())];
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
                     match self.game.apply(Command::Place(pose)) {
@@ -2872,8 +2861,6 @@ impl Session {
         // The demolish tool over a building it can pull down: its picture
         // drawn at the cursor (the owner, 2026-11-24: missed several times).
         let mut pulling_down = false;
-        // (A worked mine's figures while a mine is in hand: `draw_nodes`.)
-        let mut node_figures: Vec<((i32, i32), String, [u8; 3])> = Vec::new();
         {
             let target: &mut Frame = if m == 2 {
                 zoomed.resize(wfw, wfh);
@@ -2978,7 +2965,7 @@ impl Session {
                     self.draw_clay_ground(target);
                 }
                 if pose.kind.quarries().is_some() {
-                    node_figures = self.draw_nodes(pose.kind, target);
+                    self.draw_nodes(pose.kind, target);
                 }
                 // (Its own reach in gold; the others' are drawn while it is in hand.)
                 if let Some(r) = self.reach(pose.kind, (pose.x, pose.y), None) {
@@ -3192,13 +3179,6 @@ impl Session {
             if let Some(line) = self.draw_trouble_counts(ui, input) {
                 note = Some((line, WARN));
                 details.clear();
-            }
-        }
-        // (In the world frame's pixels, twice as many magnified.)
-        for ((x, y), figure, colour) in node_figures {
-            let (x, y) = (x * m as i32 - text_width(&figure) / 2, y * m as i32);
-            if y > TOP_BAR && y < menu_top - LINE {
-                text(ui, x, y, &figure, colour);
             }
         }
         if let Some((line, color)) = note {
@@ -3603,7 +3583,7 @@ impl Session {
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}{held}", g.game_around(b.pose.x, b.pose.y)),
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => {
                 let horse = if !b.yard_clear { " - CLEARING FOR THE HORSE GIN".to_string() } else if g.horsed(b) { " - HORSE-POWERED".to_string() } else { format!(" - {} OF 2 HORSES", b.horses) };
-                format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{horse}{held}", g.mine_yield(b) * 100.0)
+                format!("{workers}{horse}{held}")
             }
             Kind::Stable | Kind::SheepFarm | Kind::PigFarm if !b.yard_clear => format!("{workers} - CLEARING THE PEN"),
             Kind::PigFarm => format!("{workers} - {} PIGS{held}", b.flock),
@@ -3681,10 +3661,10 @@ impl Session {
             // A tent in one of the homeless's tent cities, not a company's.
             Kind::Tent if index.is_some_and(|i| g.tent_cities.iter().any(|c| c.places.iter().any(|p| p.tent == Some(i)))) => "HOMELESS TENT".to_string(),
             Kind::Tent | Kind::CampFire => kind.name().to_string(),
-            Kind::Garrison | Kind::MilitiaHall => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
+            Kind::Garrison => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::TownPlanner => format!("{workers} - BUILD AREA {}%", b.zone[0]),
             Kind::PavingYard => format!("PAVING YARD - {} STONE A DAY FOR STONE ROADS", b.road_stone),
-            Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE WITHIN 400 PX" }),
+            Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE" }),
             // Those drilling there, and the garrisons that send them.
             Kind::TrainingGround => {
                 let here = |i: u16| g.soldiers.iter().filter(|s| s.duty == crate::sim::war::Duty::Train && s.store == i).count();
@@ -3880,7 +3860,7 @@ impl Session {
     }
 
     /// How far a building of `kind` at `at` reaches - the woods a lodge
-    /// works, a dock's water, a brigade's, market's or store's round, a
+    /// works, a dock's water, a market's or store's round, a
     /// tower's bows, a ballista's bolts, a garrison's guard, a farm's land
     /// (`i`: the farm itself, if it stands) - or None for a kind with no
     /// ring (a planner's is its build area: `draw_zones`).
@@ -3888,7 +3868,6 @@ impl Session {
         Some(match kind {
             Kind::Hunter | Kind::Forager => WOODS_REACH,
             Kind::Dock => DOCK_REACH,
-            Kind::FireBrigade => BRIGADE_REACH,
             // (How far its bowmen shoot, and the ballista's bolts: the owner, 2026-11-23.)
             Kind::Tower => BOW_RANGE * TOWER_REACH,
             Kind::Ballista => BALLISTA_RANGE,
@@ -4086,10 +4065,9 @@ impl Session {
     /// faintly filled: green if free, amber with a mine site going up on
     /// it, red worked by a mine. The spot a mine can go is as it was, within
     /// NODE_REACH of the node; the outline wanders a little in and out of
-    /// it. For each worked node, where to write what its mine still digs for
-    /// its age (`Game::mine_age_pace`), in this frame's pixels, and in what
-    /// colour.
-    fn draw_nodes(&self, kind: Kind, frame: &mut Frame) -> Vec<((i32, i32), String, [u8; 3])> {
+    /// it. (Over a worked node, what its mine still dug for its age till
+    /// 2026-11-29, when the owner took the mines' ageing out.)
+    fn draw_nodes(&self, kind: Kind, frame: &mut Frame) {
         use std::f32::consts::TAU;
         // (So many corners to an outline, each up to NODE_RUGGED in or out,
         // and some drawn in by up to NODE_NOTCH more: crags, not a blob nor
@@ -4100,7 +4078,6 @@ impl Session {
         let (fw, fh) = (frame.w, frame.h);
         let z = self.cam.zoom as f32;
         let r = (NODE_REACH / z).max(3.0);
-        let mut figures = Vec::new();
         for &(x, y, ore) in &self.game.world.nodes {
             if Some(ore) != kind.quarries() {
                 continue;
@@ -4144,12 +4121,7 @@ impl Session {
                     }
                 }
             }
-            if let Some(b) = mine.filter(|b| b.built) {
-                let pace = self.game.mine_age_pace(b);
-                figures.push(((cx, cy - reach - LINE), format!("{}%", (pace * 100.0).round()), if pace < 0.75 { WARN } else { INK }));
-            }
         }
-        figures
     }
 
     /// A card of the top bar's (`TopCard`), in pictures, the words in their
@@ -4423,7 +4395,7 @@ impl Session {
     }
 
     fn town_panel(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32, card::Card)> {
-        if !(self.people || self.town_hover) || self.game.hall.is_none() {
+        if !self.people || self.game.hall.is_none() {
             return None;
         }
         let card = self.town_card();
@@ -5498,7 +5470,7 @@ impl Session {
         let (gx, gy, gw, gh) = gear_button(fw);
         let lit = (gx..gx + gw).contains(&self.mouse.0) && (gy..gy + gh).contains(&self.mouse.1);
         art::button_box(frame, gx, gy, gw, gh, if lit { art::Tone::Lit } else { art::Tone::Pressed });
-        art::side_icon(frame, 5, gx + (gw - 12) / 2, gy + (gh - 12) / 2, 12);
+        art::side_icon(frame, 4, gx + (gw - 12) / 2, gy + (gh - 12) / 2, 12);
         // The war map's button under it: the Arms tab's crossed swords,
         // darkened while the war map is off.
         let (mx, my, mw, mh) = war_map_button(fw);
@@ -5736,11 +5708,11 @@ impl Session {
                 }
             }
         }
-        // The left-hand buttons: the house and the scroll (the town screen),
-        // statistics, the war panel, help - lit when open or pointed at.
+        // The left-hand buttons: the house (the town screen), statistics,
+        // the war panel, help - lit when open or pointed at.
         if g.hall.is_some() {
             for (k, (x, y, w, h)) in side_buttons(fh).into_iter().enumerate() {
-                let open = [self.people, self.people, self.stats, self.war, self.help][k];
+                let open = [self.people, self.stats, self.war, self.help][k];
                 let lit = (x..x + w).contains(&self.mouse.0) && (y..y + h).contains(&self.mouse.1);
                 if open {
                     art::chosen_box(frame, x, y, w, h);
@@ -5750,7 +5722,7 @@ impl Session {
                 art::side_icon(frame, k, x + 3, y + 3, art::SIDE_ICON);
                 // The war button: how many of the dead are on the map.
                 let dead = g.skeletons.len() as u32;
-                if k == 3 && dead > 0 {
+                if k == 2 && dead > 0 {
                     art::count_badge(frame, x + w + 2, y + 2, dead);
                 }
             }
@@ -5802,6 +5774,9 @@ impl Session {
                     lines.push(MenuTip::Band(batches));
                 }
                 let people = match kind {
+                    // (The mines' tips are their costs and what they dig, no
+                    // words: the owner, 2026-11-29 - the card says the rest.)
+                    Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => String::new(),
                     k if k.is_home() => format!("HOUSES {} ADULTS", k.beds().1),
                     Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}, AS THE COIN ALLOWS"),
                     k if k.jobs() > 0 => format!("WORK FOR {}", k.jobs()),
@@ -5819,10 +5794,8 @@ impl Session {
                 if kind == Kind::Farm {
                     lines.push(MenuTip::Text(format!("TAKES {FARM_HELPERS} MORE HANDS WHILE SOWING OR REAPING"), DIM));
                 }
-                if let Some(boost) = kind.tool_boost() {
-                    let faster = (boost * 100.0).round() as u32;
-                    lines.push(MenuTip::Text(format!("USES TOOLS: UP TO {faster}% FASTER WITH ONE A WORKER - EACH LASTS {TOOL_LIFE} DAYS OF WORK"), DIM));
-                }
+                // (No "USES TOOLS" line since 2026-11-29, the owner's: the
+                // building's card tells of its tools.)
             } else {
                 lines.push(MenuTip::Text("REMOVES A BUILDING OR SITE".to_string(), DIM));
             }
@@ -6419,9 +6392,9 @@ mod tests {
 
     /// A click on the town hall opens its town plan and nothing else - no
     /// card of its own, no town screen - and a second closes it; the house
-    /// among the left-hand buttons shows the town screen while pointed at,
-    /// on the way from it to the screen and on the screen, and a click on it
-    /// keeps it open (the owner, 2026-11-29).
+    /// among the left-hand buttons opens the town screen clicked, not
+    /// pointed at (the owner, 2026-11-29; shown while pointed at till
+    /// 2026-11-30, the owner: "only opens if clicked not hover").
     #[test]
     fn the_hall_opens_its_plan_alone_and_the_house_shows_the_town() {
         use crate::sim::building::Pose;
@@ -6449,16 +6422,8 @@ mod tests {
         let (bx, by, bw, bh) = side_buttons(h as i32)[0];
         let (house, away) = ((bx + bw / 2, by + bh / 2), (w as i32 - 40, h as i32 / 2));
         let town = |s: &Session| s.town_panel(w as i32, h as i32).map(|(x, y, tw, th, _)| (x, y, tw, th));
-        let (shown, row) = go(&mut s, house, false);
-        let (tx, ty, tw, th) = town(&s).expect("the town screen, the house pointed at");
-        let d = crate::config::UI_DETAIL as i32;
-        let mid = ((ty + th / 2) * d) as usize * row + ((tx + tw / 2) * d) as usize;
-        go(&mut s, (tx - 2, by + bh / 2), false);
-        go(&mut s, (tx + tw / 2, ty + th / 2), false);
-        assert!(town(&s).is_some(), "on the way to it, and on it");
-        let (gone, _) = go(&mut s, away, false);
-        assert!(town(&s).is_none() && !s.people, "gone with the mouse");
-        assert_ne!(shown[mid], gone[mid], "drawn while pointed at, not after");
+        go(&mut s, house, false);
+        assert!(town(&s).is_none() && !s.people, "pointed at: nothing (the owner, 2026-11-30)");
         go(&mut s, house, true);
         go(&mut s, away, false);
         assert!(town(&s).is_some() && s.people, "clicked: kept open");
@@ -7401,7 +7366,7 @@ mod tests {
             let t = Layout::tabs(&tabs, fw, fh);
             let mini = minimap_rect(fw, fh).0;
             let side = side_buttons(fh);
-            let (side_right, side_top, side_bottom) = (side[0].0 + side[0].2, side[0].1, side[4].1 + side[4].3);
+            let (side_right, side_top, side_bottom) = (side[0].0 + side[0].2, side[0].1, side[3].1 + side[3].3);
             for i in 0..tabs.len() {
                 let (x, y) = t.button(i);
                 assert!(x + t.width(i) <= mini, "tab {i} under the minimap at {fw} wide");

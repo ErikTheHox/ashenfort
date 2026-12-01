@@ -1391,7 +1391,7 @@ impl Session {
         let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let card = if !b.built { "SITE" } else if b.kind().is_store() { "STORE" } else { "WORK" };
         let panel = match b.kind() {
-            Kind::Garrison | Kind::MilitiaHall if b.built => "ARMY",
+            Kind::Garrison if b.built => "ARMY",
             Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar if b.built => "CREW",
             Kind::TownPlanner => "PLAN",
             Kind::PavingYard => "ROADS",

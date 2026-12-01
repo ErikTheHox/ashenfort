@@ -3653,7 +3653,7 @@ fn ui_shots(game: Game, args: &Args) {
     // The build menu's tip: costs by icon, what it makes as its card's band.
     // (No message up: it takes the tip's place.)
     session.message_time = 0.0;
-    for (kind, name) in [(Kind::Bakery, "menu_bakery"), (Kind::Weaponsmith, "menu_weaponsmith"), (Kind::Mine, "menu_mine"), (Kind::House, "menu_house"), (Kind::Forager, "menu_forager"), (Kind::Hunter, "menu_hunter"), (Kind::Farm, "menu_farm"), (Kind::Garrison, "menu_garrison"), (Kind::MilitiaHall, "menu_militia_hall")] {
+    for (kind, name) in [(Kind::Bakery, "menu_bakery"), (Kind::Weaponsmith, "menu_weaponsmith"), (Kind::Mine, "menu_mine"), (Kind::House, "menu_house"), (Kind::Forager, "menu_forager"), (Kind::Hunter, "menu_hunter"), (Kind::Farm, "menu_farm"), (Kind::Garrison, "menu_garrison")] {
         if let Some((mx, my)) = session.menu_button(kind, 480, 270) {
             snap(&mut session, Input { mx, my, ..Default::default() }, name);
         }
@@ -3785,14 +3785,7 @@ fn ui_shots(game: Game, args: &Args) {
             (session.cam.x, session.cam.y, session.cam.zoom) = (x, y + 20.0, 1);
             (session.tool, session.menu) = (Tool::Build(Kind::Mine), None);
             session.notes.clear();
-            // (The old one seen half its decline on - the clock put on for the
-            // picture alone: it is the first spring still.)
-            let tick = session.game.clock.tick;
-            if state == 2 {
-                session.game.clock.tick += (MINE_DECLINE_YEARS * YEAR_DAYS / 2) as u64 * DAY_TICKS as u64;
-            }
             snap(&mut session, Input { mx: 400, my: 60, ..Default::default() }, name);
-            session.game.clock.tick = tick;
         }
         (session.cam.x, session.cam.y, session.cam.zoom) = was;
         session.tool = Tool::None;
@@ -4500,8 +4493,8 @@ fn tools_shots(args: &Args) {
 /// A field battle (the owner, 2026-12-01: "swordsmen tear thru the enemy
 /// like paper"): `AF_MEN` soldiers (60) of an instant company - armed,
 /// armoured and drilled, as the debug tools raise them; `AF_RAW=1` without
-/// the armour and the drill - swordsmen of a garrison, or militia of a
-/// militia hall with `AF_ARM=militia`, formed up in the open 160 px east of
+/// the armour and the drill - swordsmen of a garrison, or militia of one
+/// with `AF_ARM=militia` (of a militia hall till 2026-11-30), formed up in the open 160 px east of
 /// a town hall, and a wave of `AF_DEAD` skeletons (200), `AF_GIANTS` giants
 /// (4) and `AF_CROWS` crows (0) risen at the east edge coming on them.
 /// Every 200 ticks a line; at the end who is left and how long it took.
@@ -4513,7 +4506,7 @@ fn swords(args: &Args) {
     let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
     let (men, dead, giants, crows, raw) = (env("AF_MEN", 60), env("AF_DEAD", 200), env("AF_GIANTS", 4), env("AF_CROWS", 0), env("AF_RAW", 0) != 0);
     let militia = std::env::var("AF_ARM").is_ok_and(|a| a == "militia");
-    let (arm, hall, name) = if militia { (Arm::Militia, Kind::MilitiaHall, "militia") } else { (Arm::Sword, Kind::Garrison, "swordsmen") };
+    let (arm, hall, name) = if militia { (Arm::Militia, Kind::Garrison, "militia") } else { (Arm::Sword, Kind::Garrison, "swordsmen") };
     let size = 2048;
     let mut game = Game::with_world(World::blank(size), args.seed);
     (game.autonomy, game.locks_off) = (false, true);

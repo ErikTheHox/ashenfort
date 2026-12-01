@@ -169,3 +169,52 @@ fn a_save_from_another_build_loads() {
         anew.game.tick();
     }
 }
+
+/// Every kind of tower loads as itself (the owner, 2026-11-30: "make sure in
+/// a test that cannon towers are not loaded as any other tower"): a bow
+/// tower, a ballista and a cannon tower, each standing alone and each set
+/// onto a built stone wall, their stores filled (`fill_tower_ammo`), saved
+/// and loaded - each comes back the same kind, in the same place, on the
+/// wall where it stood on one, with what it had to shoot.
+#[test]
+fn every_kind_of_tower_loads_as_itself() {
+    use ashenfort::render::Camera;
+    use ashenfort::sim::building::{Kind, Pose};
+    use ashenfort::sim::npc::Cargo;
+    use ashenfort::sim::Game;
+    let pose = |kind: Kind, x: f32, y: f32, dy: f32| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy };
+    let kinds = [Kind::Tower, Kind::Ballista, Kind::CannonTower];
+    // (A map made from a seed: only such a map is saved.)
+    let mut game = Game::new(1024, 3);
+    (game.autonomy, game.locks_off, game.raids) = (false, true, false);
+    let (sx, sy) = game.world.start();
+    game.place_built(pose(Kind::TownHall, sx, sy, 1.0)).unwrap();
+    // Where there is room, nearest a spot.
+    let place = |game: &mut Game, kind: Kind, (x, y): (f32, f32)| (0..400).find_map(|k| game.place_built(pose(kind, x + (k % 20) as f32 * 12.0 - 120.0, y + (k / 20) as f32 * 12.0 - 120.0, 1.0)).ok()).expect("room for a tower");
+    let mut towers: Vec<(u16, Kind)> = kinds.iter().enumerate().map(|(k, &kind)| (place(&mut game, kind, (sx - 150.0 + 150.0 * k as f32, sy - 150.0)), kind)).collect();
+    let plan = game.plan_line(Kind::StoneWall, (sx - 300.0, sy + 200.0), None, (sx + 300.0, sy + 200.0), false);
+    let line = game.place_line(plan, true).unwrap();
+    let samples: Vec<(f32, f32)> = game.lines[line as usize].as_ref().unwrap().samples.iter().map(|p| (p.x, p.y)).collect();
+    for (k, &kind) in kinds.iter().enumerate() {
+        let at = samples[samples.len() * (k + 1) / 4];
+        let on = game.fit_tower(pose(kind, at.0, at.1, -1.0));
+        towers.push((game.place_built(on).unwrap(), kind));
+    }
+    let on_wall = |g: &Game| g.lines[line as usize].as_ref().map_or(Vec::new(), |l| l.towers.clone());
+    assert_eq!(on_wall(&game).len(), 3, "the three set onto the wall");
+    assert!(game.fill_tower_ammo() > 0);
+    let seen = |g: &Game, i: u16| g.buildings[i as usize].as_ref().map(|b| (b.kind(), b.built, b.pose.x, b.pose.y, b.goods[Cargo::Arrows as usize], b.goods[Cargo::Bolts as usize], b.goods[Cargo::FireShells as usize]));
+    let before: Vec<_> = towers.iter().map(|&(i, _)| seen(&game, i)).collect();
+    let walled = on_wall(&game);
+    let loaded = save::decode(&save::encode(&Session::with_game(game, Camera { x: 512.0, y: 512.0, zoom: 1 }))).unwrap();
+    for (k, &(i, kind)) in towers.iter().enumerate() {
+        let now = seen(&loaded.game, i);
+        assert_eq!(now.map(|t| t.0), Some(kind), "tower {k} loads as a {kind:?}");
+        assert_eq!(now, before[k], "tower {k} ({kind:?}) as it was saved");
+    }
+    assert_eq!(on_wall(&loaded.game), walled, "on the wall as before");
+    let of = |g: &Game, kind: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == kind).count();
+    for kind in kinds {
+        assert_eq!(of(&loaded.game, kind), 2, "two {kind:?}s, no more, no fewer");
+    }
+}

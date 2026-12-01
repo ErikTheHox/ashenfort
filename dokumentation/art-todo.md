@@ -26,4 +26,6 @@ Nothing (2026-11-30). The last seven - the eggs, food's mushroom, the henhouse, 
 the stone gatehouse, the top bar's necromancer and the Resources tab - were generated with
 PixelLab that day, from their lines in `tools/*_icons.txt` with the commands those files give,
 seeds 3, 7, 11, 5, 11, 7 and 3 (the mushroom, woodwright and tab on a second seed: the first had
-a weak outline, no spears or shields, and log and stone run together).
+a weak outline, no spears or shields, and log and stone run together). Food's mushroom was
+made again later that day as two brown ceps, at the owner's word ("redo icon fore mushroom"):
+its line in `tools/goods_icons.txt` is the ceps'.

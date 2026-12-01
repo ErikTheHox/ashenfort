@@ -218,11 +218,12 @@ impl Game {
         n.adult(day) && !n.guest && n.corpses == 0 && !matches!(n.state, State::Fire | State::Flee | State::Hide | State::Gone | State::Arrive | State::Leave | State::Camp | State::Cart)
     }
 
-    /// Calls a fire brigade to a burning building: the nearest one within
-    /// BRIGADE_REACH whose wagon is home and not sent for; and to it, the
-    /// BRIGADE_CREW grown villagers nearest its door (within BRIGADE_REACH of
-    /// it, no cart of their own in hand) - at work, asleep at home or on an
-    /// errand - who run to the brigade: the first there drives the wagon to
+    /// Calls a fire brigade to a burning building: the nearest one whose
+    /// wagon is home and not sent for, however far (the owner, 2026-11-30:
+    /// "not care about distance"; within BRIGADE_REACH only till then); and
+    /// to it, the BRIGADE_CREW grown villagers nearest its door (no cart of
+    /// their own in hand) - at work, asleep at home or on an errand - who
+    /// run to the brigade: the first there drives the wagon to
     /// the fire, the rest go on to it (`fight_fire`). False if there is no
     /// such brigade, nobody near it, or no open ground by the fire to draw
     /// up on.
@@ -230,7 +231,7 @@ impl Game {
         let Some((x, y)) = self.buildings.get(b as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return false };
         let sent: Vec<u16> = self.npcs.iter().filter(|n| n.state == State::Fire && n.cart == 0 && self.with_water_cart(n)).map(|n| n.mine_cart).collect();
         let far = |s: &super::building::Building| (s.pose.x - x).hypot(s.pose.y - y);
-        let Some((brigade, door)) = self.built_of(Kind::FireBrigade).filter(|(i, s)| !s.cart_away && !sent.contains(i) && far(s) < BRIGADE_REACH).min_by(|a, b| far(a.1).total_cmp(&far(b.1)).then(a.0.cmp(&b.0))).map(|(i, s)| (i, s.door_px())) else { return false };
+        let Some((brigade, door)) = self.built_of(Kind::FireBrigade).filter(|(i, s)| !s.cart_away && !sent.contains(i)).min_by(|a, b| far(a.1).total_cmp(&far(b.1)).then(a.0.cmp(&b.0))).map(|(i, s)| (i, s.door_px())) else { return false };
         if self.cart_stand(b, door).is_none() {
             return false;
         }
@@ -241,7 +242,7 @@ impl Game {
             .enumerate()
             .filter(|(_, n)| Game::fights_fires(n, day) && n.cart == 0 && n.mine_cart == NONE && !n.wagon)
             .map(|(k, n)| ((n.x - door.0).hypot(n.y - door.1), k))
-            .filter(|&(d, k)| d < BRIGADE_REACH && !self.dead_near(self.npcs[k].x, self.npcs[k].y, FEAR_RADIUS))
+            .filter(|&(_, k)| !self.dead_near(self.npcs[k].x, self.npcs[k].y, FEAR_RADIUS))
             .collect();
         if near.is_empty() {
             return false;

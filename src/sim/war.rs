@@ -18,8 +18,9 @@ use super::*;
 pub enum Arm {
     Bow,
     Sword,
-    /// From a militia hall: villagers with a wooden spear, a weaker front
-    /// line (the owner, 2026-11-26).
+    /// Villagers with a wooden spear and a wooden shield, a weaker front
+    /// line (the owner, 2026-11-26; raised by a garrison since 2026-11-30,
+    /// by a militia hall of their own till then).
     Militia,
 }
 
@@ -572,8 +573,9 @@ pub fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
         // (And a quiver of arrows, of either kind: `Game::fill_quiver`.)
         Arm::Bow => &[(Cargo::Bows, 1)],
         Arm::Sword => &[(Cargo::Swords, 1), (Cargo::Shields, 1)],
-        // (A wooden shield and leather armour too, if there are any: `kit_from`.)
-        Arm::Militia => &[(Cargo::WoodSpears, 1)],
+        // (Leather armour too, if there is any: `kit_from`. The shield, needed
+        // since 2026-11-30 - the owner's - is kept as `Soldier::shield`.)
+        Arm::Militia => &[(Cargo::WoodSpears, 1), (Cargo::WoodShields, 1)],
     }
 }
 
@@ -590,9 +592,6 @@ fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
     if let Some((c, _)) = armour.into_iter().find(|&(c, worn)| wears(c) && has(c) > 0 && (s.armour == 0 || !s.arm.bow() && worn > s.armour)) {
         takes.push((c, 1));
     }
-    if s.arm == Arm::Militia && !s.shield && has(Cargo::WoodShields) > 0 {
-        takes.push((Cargo::WoodShields, 1));
-    }
     if s.arm == Arm::Bow && !s.sword && has(Cargo::Swords) > 0 {
         takes.push((Cargo::Swords, 1));
     }
@@ -604,21 +603,20 @@ fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
 }
 
 /// What a garrison's soldiers fight with, by its kind: a tower's and a
-/// ballista's crew bowmen, a militia hall's militia. A garrison raises
-/// swordsmen and bowmen (one for both since 2026-11-26, the owner's), each
+/// ballista's crew bowmen. A garrison raises swordsmen, bowmen and militia
+/// (one for all three, the owner's: since 2026-11-26 and 2026-11-30), each
 /// company of the arm it is hired as (`Company::arm`); for it this is the
 /// first, swordsmen.
 pub fn arm_of(b: &Building) -> Arm {
     match b.kind() {
         Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar => Arm::Bow,
-        Kind::MilitiaHall => Arm::Militia,
         _ => Arm::Sword,
     }
 }
 
 /// Garrisons, of every kind.
 pub fn is_garrison(kind: Kind) -> bool {
-    matches!(kind, Kind::Garrison | Kind::MilitiaHall | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar)
+    matches!(kind, Kind::Garrison | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar)
 }
 
 /// How many soldiers a garrison holds: a tower its own crew of TOWER_ARCHERS
@@ -966,9 +964,14 @@ impl Game {
         // bowman's sword if issued one, the armour worn, and the arrows left
         // in the quiver, by the sheaf.
         // (Less what a recruit had still to fetch.)
-        let mut gear: Vec<(Cargo, u32)> = kit(s.arm).iter().copied().filter(|&(c, _)| !s.kit_due.contains(&c)).collect();
+        // (A wooden shield by `shield`: a militiaman of a save from before
+        // 2026-11-30 may have none.)
+        let mut gear: Vec<(Cargo, u32)> = kit(s.arm).iter().copied().filter(|&(c, _)| !s.kit_due.contains(&c) && c != Cargo::WoodShields).collect();
         if s.arm == Arm::Bow && s.sword {
             gear.push((Cargo::Swords, 1));
+        }
+        if s.shield {
+            gear.push((Cargo::WoodShields, 1));
         }
         match s.armour {
             1 => gear.push((Cargo::LeatherArmour, 1)),
@@ -1044,7 +1047,7 @@ impl Game {
         true
     }
 
-    /// Each garrison's and militia hall's training ground: the nearest built
+    /// Each garrison's training ground: the nearest built
     /// one within TRAIN_WALK_SECS' walk of its door, along the way there
     /// (`Game::walk_secs`, as an inn's walk), else NONE - by building index.
     /// (Towers' and ballistas' crews stay at their posts.)
@@ -1053,7 +1056,7 @@ impl Game {
         let furthest = TRAIN_WALK_SECS * TICKS_PER_SEC as f32 * NPC_SPEED * ROAD_PACE;
         let mut of = vec![NONE; self.buildings.len()];
         for (g, b) in self.buildings.iter().enumerate() {
-            let Some(b) = b.as_ref().filter(|b| !grounds.is_empty() && b.built && matches!(b.kind(), Kind::Garrison | Kind::MilitiaHall)) else { continue };
+            let Some(b) = b.as_ref().filter(|b| !grounds.is_empty() && b.built && b.kind() == Kind::Garrison) else { continue };
             let door = b.door_px();
             let near = grounds.iter().filter(|t| (t.1 - door.0).hypot(t.2 - door.1) <= furthest).filter_map(|t| self.walk_secs(door, t.0).filter(|&s| s <= TRAIN_WALK_SECS).map(|s| (s, t.0)));
             of[g] = near.min_by(|a, b| a.0.total_cmp(&b.0)).map_or(NONE, |(_, t)| t);
@@ -1495,7 +1498,7 @@ impl Game {
                         continue;
                     }
                     if door.is_some() && self.take_kit(s.store, s.kit_due[0]) {
-                        s.kit_due.remove(0);
+                        s.shield |= s.kit_due.remove(0) == Cargo::WoodShields;
                     }
                     if !self.fetch_kit(s) {
                         self.give_up(s);

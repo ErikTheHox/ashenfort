@@ -277,7 +277,7 @@ impl ArmyPanel {
                     text(frame, x + 13, y, &p.text, p.colour);
                 }
                 Look::Gear => {
-                    art::side_icon(frame, 5, x, y, art::TOP_ICON);
+                    art::side_icon(frame, 4, x, y, art::TOP_ICON);
                     text(frame, x + art::TOP_ICON + 2, y, &p.text, p.colour);
                 }
                 Look::Days(days, year) => {
@@ -447,9 +447,9 @@ impl Session {
         }
         p.rule(&mut y);
         // Hire: - [10] +, then a row for each arm it raises, as a smith's
-        // recipe with its HIRE - swordsmen and bowmen at a garrison (one
-        // for both since 2026-11-26, the owner's), militia at a militia hall.
-        let arms = if b.kind() == Kind::Garrison { vec![Arm::Sword, Arm::Bow] } else { vec![arm_of(b)] };
+        // recipe with its HIRE - swordsmen, bowmen and militia at a garrison
+        // (one for all three, the owner's: since 2026-11-26 and 2026-11-30).
+        let arms = if b.kind() == Kind::Garrison { vec![Arm::Sword, Arm::Bow, Arm::Militia] } else { vec![arm_of(b)] };
         p.line(&mut y, "HIRE A COMPANY".to_string(), INK);
         y += 2;
         let size = self.hire_size;
