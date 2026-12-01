@@ -306,7 +306,7 @@ times as much, and the water is not emptied. Fishers go out in boats on open wat
 out along the dock's deck and pier to their own boat, rows from its mooring out to the water the
 dock last fished, a pixel a tick, catches nothing on the way, rows back when the boat is full or
 the day is done, and walks back ashore - so water far out is fished more slowly. A boat keeps to
-the water it set out for until it is back. A boat with nobody out lies moored by the pier. A
+the water it set out for until it is back; under a bridge it passes beneath the deck, hidden by it (since 2026-12-01, the owner's: drawn over it before). A boat with nobody out lies moored by the pier. A
 fisher out in the boat is not called to other work until back ashore. Pointing at a dock shows the fish
 left in its waters.
 

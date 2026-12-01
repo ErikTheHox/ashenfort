@@ -4758,6 +4758,8 @@ We want more bricks produced by default, like atleast 80
   (The kiln fired to what roofs and sites want plus 30, or 40 at least. Answer, recommended: a floor of 80)
 Give paving yard a 7 day history on how much have been used for that building
   (Road stone was one count for the whole town, today's alone. Answers, both recommended: a chart on the yard's card like a workshop's, and with two yards or more the day's stone fills their sliders in turn, the first built first)
+fishing boats should render lower z-index then a bridge
+  (The bridges are drawn with the ground, before the boats; now a boat's pixels over a bridge's deck or rails are left out. The fishery's own deck is bridge cover too, its moored boats clear of it)
 
 == Session 96847a2d (2026-12-01) ==
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity
