@@ -900,9 +900,9 @@ impl Game {
         let Some(at) = self.kit_sources(c, s.garrison).map(|(i, _)| i).min_by(|&a, &b| rank(a).cmp(&rank(b)).then(near(a).total_cmp(&near(b)))) else { return false };
         let Some(door) = self.buildings[at as usize].as_ref().map(|b| b.door_px()) else { return false };
         let mut path = std::mem::take(&mut s.path);
-        let routed = self.fields.get(at as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (s.x, s.y), door, false, s.id, STRAY, &mut path));
-        if !routed {
-            path.clear();
+        // (Beyond its field by way of the hall, never over a mountain; only
+        // with no way at all straight there.)
+        if !self.route_to(at, (s.x, s.y), door, s.id, &mut path) {
             path.push(door);
         }
         (s.path, s.next, s.duty, s.store) = (path, 0, Duty::ToKit, at);
@@ -1026,9 +1026,10 @@ impl Game {
         let Some(b) = self.buildings[g as usize].as_ref() else { return };
         let door = b.door_px();
         let mut path = std::mem::take(&mut s.path);
-        let routed = self.fields.get(g as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (s.x, s.y), door, false, s.id, STRAY, &mut path));
-        if !routed {
-            path.clear();
+        // (Beyond its field - a company let go far out - by way of the hall:
+        // straight home went over mountains, seen by the owner 2026-12-01.
+        // Only with no way at all straight there.)
+        if !self.route_to(g, (s.x, s.y), door, s.id, &mut path) {
             path.push(door);
         }
         (s.path, s.next, s.duty) = (path, 0, Duty::ToGarrison);
@@ -2496,10 +2497,7 @@ impl Game {
     fn to_store(&mut self, s: &mut Soldier, store: u16) {
         let Some(door) = self.buildings[store as usize].as_ref().map(|b| b.door_px()) else { return };
         let mut path = std::mem::take(&mut s.path);
-        let routed = self.fields.get(store as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (s.x, s.y), door, false, s.id, STRAY, &mut path));
-        if !routed {
-            path.clear();
-        }
+        self.route_to(store, (s.x, s.y), door, s.id, &mut path);
         (s.path, s.next, s.duty, s.store) = (path, 0, Duty::Refill, store);
     }
 
