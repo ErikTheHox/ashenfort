@@ -112,7 +112,13 @@ where 83 did, 6.9 felled a shell). Now each of the dead counts as one.
    maker one cannon.
 3. **Done (2026-11-30).** The cannon tower: crew, aim, shell, blast, fire wave, picture.
    Its two sounds, the shot and the shell's burst (`cannon.ogg`, `blast.ogg`), were stand-ins
-   till later that day, when a new Stability key made them.
+   till later that day, when a new Stability key made them. Made again 2026-12-01 as
+   explosions with more bass (the owner, 2026-11-30: "the cannon needs more bass", "just make
+   it an explosion sound, this is strange" - an iron drum and a bonfire's whoosh till then).
+   Stability's moderation refuses "cannon", "explosion" and "gunpowder" in a prompt, so
+   `tools/sounds.txt` says what is heard: a huge deep bass boom like a close thunderclap. The
+   shot's bass is 4 dB up and the burst's 7, at the loudness each had; the shot came with
+   little above 2 kHz, a boom with no crack.
 4. **Done (2026-11-30).** The balance measured with the `assault` scenario (`AF_CANNONS`,
    `AF_REFILL`) and put right by it: *Measured*, above.
 
