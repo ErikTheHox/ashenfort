@@ -11475,6 +11475,37 @@ fn woodcutters_ease_off_around_the_wood_target() {
     assert_eq!(staff(&game), 4, "short again: every place filled again");
 }
 
+/// The player's minimum target of a good (the statistics, the owner,
+/// 2026-12-01): with twice the plan's wood and food to spare the foresters
+/// and the foragers are let go; a minimum target of wood over what the
+/// town holds, and of wild food, fills their places again.
+#[test]
+fn a_min_target_puts_the_makers_back_to_work() {
+    use ashenfort::sim::plan::Aim;
+    let mut game = bare_game(21);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for (x, y) in [(200.0, 330.0), (240.0, 345.0), (280.0, 345.0), (320.0, 330.0)] {
+        game.place_built(pose(Kind::House, x, y, 0.0, -1.0)).unwrap();
+    }
+    let cutter = game.place_built(pose(Kind::Woodcutter, 200.0, 170.0, 0.0, 1.0)).unwrap();
+    let forager = game.place_built(pose(Kind::Forager, 320.0, 170.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(12);
+    // (Bread to eat: no wild food, and the town not short of food.)
+    game.set_stock(Cargo::Bread, 4_000);
+    game.set_stock(Cargo::Food, 0);
+    run(&mut game, DAY_TICKS);
+    let target = game.target(Aim::Good(Cargo::Wood));
+    game.set_stock(Cargo::Wood, target * 21 / 10);
+    let staff = |g: &Game, i: u16| g.buildings[i as usize].as_ref().unwrap().workers;
+    run(&mut game, 200);
+    assert_eq!((staff(&game, cutter), staff(&game, forager)), (0, 0), "plenty of both: nobody at either");
+    game.apply(Command::MinTarget(Cargo::Wood, target * 3)).unwrap();
+    game.apply(Command::MinTarget(Cargo::Food, 50)).unwrap();
+    run(&mut game, DAY_TICKS);
+    assert_eq!(staff(&game, cutter), Kind::Woodcutter.jobs(), "under the wood's minimum target: every forester's place filled");
+    assert_eq!(staff(&game, forager), Kind::Forager.jobs(), "and every forager's");
+}
+
 /// The town plan's shares: moving one moves the others, the whole always
 /// 100; and short of hands, the places wanted are filled by the shares.
 #[test]

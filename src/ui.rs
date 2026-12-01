@@ -6,9 +6,11 @@ mod badge;
 mod card;
 
 /// `Session::typing`'s kind for a carpenter's order figure (0-2 are the trader's),
-/// and for the population lock's cap on the town screen.
+/// for the population lock's cap on the town screen, and for a good's
+/// minimum target on the statistics (its index the good).
 pub const ORDER_TYPING: u8 = 3;
 pub const CAP_TYPING: u8 = 4;
+pub const TARGET_TYPING: u8 = 5;
 pub mod sounds;
 pub mod tools;
 pub mod status;
@@ -1933,10 +1935,13 @@ impl Session {
             }
             let order = kind == ORDER_TYPING;
             let cap = kind == CAP_TYPING;
+            let target = (kind == TARGET_TYPING).then(|| Cargo::ALL[idx as usize]);
             if keys.contains(&Key::Confirm) {
                 if let Ok(n) = digits.parse::<u32>() {
                     if cap {
                         let _ = self.game.apply(Command::PopulationCap(n));
+                    } else if let Some(c) = target {
+                        let _ = self.game.apply(Command::MinTarget(c, c.unshown(n)));
                     } else if order {
                         // (Arrows are typed by the arrow: `Cargo::unshown`.)
                         let kind = self.order_at().and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
@@ -1944,7 +1949,7 @@ impl Session {
                         self.set_order(idx as usize, n);
                     }
                 }
-            } else if !keys.contains(&Key::Cancel) && (if cap { self.people } else { order && self.order_at().is_some() }) {
+            } else if !keys.contains(&Key::Cancel) && (if cap { self.people } else if target.is_some() { self.stats } else { order && self.order_at().is_some() }) {
                 self.typing = Some((kind, idx, digits));
             }
             keys.clear();
@@ -2126,6 +2131,15 @@ impl Session {
                 _ if on_stats => (bar.first as i32 - input.wheel * CARD_WHEEL).clamp(0, bar.last() as i32) as usize,
                 _ => bar.first,
             };
+        }
+        // A good's minimum target clicked: typed in.
+        if input.left_pressed
+            && on_stats
+            && let Some((x, y, card, bar)) = &stats
+            && let Some(c) = card.target_at(*x, *y - bar.map_or(0, |b| b.first as i32), input.mx, input.my)
+        {
+            self.typing = Some((TARGET_TYPING, c as u8, String::new()));
+            self.say("TYPE THE MIN TARGET - ENTER SETS IT, ESCAPE LEAVES IT");
         }
         let pinned = at.map(|k| {
             let (_, (x, y, card)) = &slots[k];
@@ -4520,9 +4534,10 @@ impl Session {
     }
 
     /// The statistics panel, as a card (in pictures since 2026-11-23): every
-    /// good the town holds or makes, a line each - its icon, what is in
-    /// store, what was made each of the last six days and today so far, and
-    /// over the past year (`made_days`) - the words in a tip on hover.
+    /// good the town holds or makes, or has a minimum target of, a line each
+    /// - its icon, what is in store, what was made each of the last six days
+    /// and today so far, over the past year (`made_days`), and the player's
+    /// minimum target (`Game::min_target`) - the words in a tip on hover.
     fn stats_card(&self) -> card::Card {
         let g = &self.game;
         let mut made = [([0u32; 7], 0u32); GOODS];
@@ -4536,8 +4551,15 @@ impl Session {
                 m.1 += b.made_days.iter().sum::<u32>();
             }
         }
-        let mut rows = vec![card::Row::Heading("AVAILABLE - THE LAST 7 DAYS - PAST YEAR".to_string())];
-        rows.extend(Cargo::ALL.iter().map(|&c| (c, g.count(c), made[c as usize])).filter(|&(c, have, (days, year))| (have > 0 || year > 0 || days.iter().any(|&d| d > 0)) && c != Cargo::Water).map(|(cargo, held, (days, year))| card::Row::Tally { cargo, held, days, year }));
+        let mut rows = vec![card::Row::Heading("STORE - 7 DAYS - PAST YEAR - MIN TARGET".to_string())];
+        let typing = |c: Cargo| self.typing.as_ref().filter(|t| (t.0, t.1) == (TARGET_TYPING, c as u8)).map(|t| t.2.clone());
+        rows.extend(
+            Cargo::ALL
+                .iter()
+                .map(|&c| (c, g.count(c), made[c as usize], g.min_target[c as usize]))
+                .filter(|&(c, have, (days, year), target)| (have > 0 || year > 0 || target > 0 || days.iter().any(|&d| d > 0)) && c != Cargo::Water)
+                .map(|(cargo, held, (days, year), target)| card::Row::Tally { cargo, held, days, year, target, typing: typing(cargo) }),
+        );
         card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
     }
 
@@ -4552,6 +4574,14 @@ impl Session {
         let (x, y) = (self.left_x(Left::Stats, fw, fh).min((fw - w).max(0)), TOP_BAR + 2);
         let bar = card_bar(x, y, (w, h), self.card_foot(x, w, fw, fh), self.stats_first);
         Some((x, y, card, bar))
+    }
+
+    /// A spot on a good's minimum target field in the statistics, if they
+    /// are open and show it unscrolled (the tests, the ui shots).
+    pub(crate) fn target_spot(&self, cargo: Cargo, fw: i32, fh: i32) -> Option<(i32, i32)> {
+        let (x, y, card, _) = self.stats_panel(fw, fh)?;
+        let (w, h) = card.size();
+        (y..y + h).flat_map(|my| (x..x + w).map(move |mx| (mx, my))).find(|&(mx, my)| card.target_at(x, y, mx, my) == Some(cargo))
     }
 
     fn draw_stats(&self, frame: &mut Frame) {
@@ -6582,6 +6612,26 @@ mod tests {
             s.frame(&Input { mx: x + 30, my: y + 40, wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
         }
         assert_eq!((s.stats_first, s.cam.zoom), (bar.last(), zoom), "scrolled to the end, the map not zoomed");
+    }
+
+    /// A good's minimum target on the statistics (the owner, 2026-12-01):
+    /// its field clicked takes a typed figure, Enter sets it.
+    #[test]
+    fn the_statistics_take_a_typed_min_target() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        game.set_stock(Cargo::Wood, 5);
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.stats = true;
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let (mx, my) = s.target_spot(Cargo::Wood, w as i32, h as i32).expect("the wood's field");
+        s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { mx, my, typed: vec!['7', '5'], keys: vec![Key::Confirm], ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.game.min_target[Cargo::Wood as usize], 75, "typed in");
+        assert!(s.typing.is_none());
     }
 
     /// A tower pointed at shows every tower's reach: its own in gold, the

@@ -3250,7 +3250,13 @@ parts (`WarLine`); its figures are lines of `card::MarkItem`s (`card::draw_marks
 `marks_tip`, `Session::war_tip`), `Mark::Glyph` for its own pictures (`WAR_HORN`, `WAR_FLAME`, the
 war map's alert signs). Phase 5: the statistics are a `Card` (`Session::stats_card`), a
 `Row::Tally` a good (small icon, in store, seven small day bars summed over the buildings'
-`made_days`, the year); `ArmyPanel` pieces can carry a `tip` (`ArmyPanel::tip_at`, lines split on
+`made_days`, the year, and since 2026-12-01 the player's minimum target in a field at the right:
+`Card::target_at`, typed as `Session::typing` kind `ui::TARGET_TYPING`, the good its index, set by
+`Command::MinTarget` into `Game::min_target` - saved by good, `save::by_good`. The sim reads it
+through `Game::under_target` - `plan::short_of` for the planned goods, the foragers', hunters'
+and docks' own food (`plan::food_of`) in `work_wanted`, and `plan_places`, where a workplace with
+work whose good is under its target wants every place - and `Game::kept`, the floor it puts under
+`stock_aim`, `stocked_up`'s and the mines' keeps, `carpentry_but`'s and `arm_wants`' wants); `ArmyPanel` pieces can carry a `tip` (`ArmyPanel::tip_at`, lines split on
 newlines): the trade panel's goods are icons alone with their names in tips. Phase 6: the town
 plan's groups and the zones are `ArmyPanel::figure`s (`Look::Small`, `Look::Pic`, `Look::Tab` -
 a build menu tab's picture), each with its tip. A tower's panel (2026-11-30) is figures too -
