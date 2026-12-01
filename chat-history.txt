@@ -4655,6 +4655,12 @@ list building with odd wood / stone cost numbers anything that is not cleanely d
 yes do that, round up to next multiple of 5, we want to incease costs of constructions
   (COST_RAISE rounded up to a multiple of 5, bricks too; the cannon tower 40 wood, 39 before)
 yes and merge it as well when done
+pull latest
+now look into pathfinding on the valley map check why the enemy walks into the mountains, and then drag the army along the mountain, this "works" but it looks bad. it would be better if they walked in the forest, even if it is slower, keeping away from the mountain should be promoted, i specially saw it with large enemy forces, they drag on the mountain walls and it feals slow, try to make them walk quite some distance so the army does not scrape the walls but have quite some free space. to the mountains even from the enemy npcs that are at the boundary of the death ball or marching army. when they get closer to our fortification hten they can go toward the gatering point on the wall section they want to attack
+do simulations, run tests, if the army scrrapes the mountain/wall then that is bad and should give a lower score, testing different method and scoring how cleanly they walk and not hitting lakes/mountains
+create a valy like S curved, 2 lakes in some parts close to north and one to the southern mountain wall and see how many times you hit them with the army and that will score that path finding algorightm
+but still supporting passing threw gorges, are important, that shall not change just the placement in the valley
+  (horde-plan.md section 13: the S valley trial and its scrape score; the wide berth - 94 to 3.3 on the S valley, 17.3 to 0.2 on the trials' valleys)
 
 == Session d5281cdd (2026-12-01) ==
 can you by ads from google without having a company?

@@ -636,6 +636,71 @@ more (the trials print how many were so held up; it is not counted a fault when 
 on). Hounds and crows run free, as they always did. A necromancer stands by the fallen while
 it has them to raise, and is not counted stuck.
 
+## 13. The wide berth (2026-12-01)
+
+The owner, on the valley map: "check why the enemy walks into the mountains, and then drag the
+army along the mountain ... it would be better if they walked in the forest, even if it is
+slower, keeping away from the mountain should be promoted ... with large enemy forces, they
+drag on the mountain walls ... try to make them walk quite some distance so the army does not
+scrape the walls but have quite some free space to the mountains even from the enemy npcs
+that are at the boundary of the death ball ... when they get closer to our fortification then
+they can go toward the gathering point on the wall section they want to attack". And:
+"testing different method and scoring how cleanly they walk and not hitting lakes/mountains";
+"create a valley like S curved, 2 lakes ... close to north and one to the southern mountain
+wall"; "passing through gorges is important, that shall not change, just the placement in the
+valley".
+
+**Why they scraped.** The dead's ways kept 12 px off rock (section 12, siege-plan R1) and the
+forest costs them no more than grass, so the way ran 12 px off the inside of every bend. A
+marching column is as many abreast as the square root of its number or a 24th of it, the more
+- 42 files, 336 px, for a thousand; 125 files for three thousand, more than a valley's
+breadth - so with its middle on that way its flank lay on the rock, and the push to their
+places held it there.
+
+**The trial.** `--scenario svalley`: the S valley (`headless::s_valley_town`) - a map 4,096 px
+across, all mountain but a basin in the west with a walled town and a valley 460 px broad in
+one whole S from it to the east edge, two lakes against its north wall and one against its
+south each taking a third of its breadth, an 80 px gorge near the way in; variant 2 mirrored.
+A mixed wave of 300, 1,000 and 3,000 from the east, all of the map in sight (out of sight and
+far out the dead are hurried on in one file, so the march was not walked at all: a run with
+nothing in sight said "fine" of what a player watching would call scraping). For each: how
+many walkers ever stood beside rock or a lake on the march, and the scrape score - the
+share of walker-ticks within 8, 16 and 32 px of rock or a lake, 4, 2 and 1 times. Both count
+only where the land left room to keep off (a cell 48 px clear within 80 px): in the gorge a
+touch is no fault of the way. A picture of the whole march (`svalley_V_N_trail.png`, touches
+in yellow); maps every `AF_EVERY` ticks. The raid trials take `--layout valley`, `AF_SEEN=1`
+(all in sight) and `AF_FROM`, and print the score too.
+
+| method | S valley: score, walkers touching (of 8,600) | valleys of the trials: score, faults (of 12) |
+|---|---|---|
+| as it was | 94.0, 15,174 | 17.3, 5 |
+| a wider margin (24 or 32 cells), the flank not pushed across into it | 18.0 to 15.4, 5,256 to 4,576 | - |
+| and the flank steps off it (12 to 24 cells, 0.15 to 0.3 px a tick) | 8.1 to 3.1, 1,507 to 374 | 0.2, 7 |
+| as built: the berth no wider than the pass, measured to rivers too | 3.3, 441 | 0.2, 5 |
+| the same, milder (24 cells, 60 more at most, the flank 16) | 4.3, 552 | 0.3, 6 |
+
+**As built.** The wide berth (`nav::wide`, `WIDE_*` in `config.rs`; architecture.md): a cell
+costs the dead up to 90 more beside rock or a lake, falling off as the square to nothing at
+128 px - within the middle of the valley or pass it lies in (`ridge`): through a pass narrower
+than that its middle line costs what it did, so which way they go through the land is as it
+was. (Measured from rock alone, the strip between a mountain and a river looked broad, its rock
+side dear and the far bank free: half a raid waded over to walk the far bank, split from the
+rest, and came strung out - so the pass is measured to the rivers the dead wade too.) It fades
+by the town, whole from 400 px of the town's works and doors and gone within 100 px, so there
+they go for their stretch of wall. On the march the flank keeps it too: nobody is pushed to
+their place in the column nearer the rock than 96 px (no more than half the room the pass's
+middle has), and one nearer steps off at up to 0.3 px a tick - the column narrows and runs
+deeper where the valley is narrow, a block with open ground both sides.
+
+**What it costs.** The march is longer: on the trials' valleys nine in ten were at the works
+from 250 ticks sooner to 1,270 later than before (Highlands 2 at a thousand), some 250 later in
+the mean; on the S valley the raid halted about a thousand ticks later. The faults stayed five
+of twelve but changed: Lake land 1 at a thousand no longer walked in water nobody wades;
+Highlands 2 at three thousand now came strung out (nine in ten 864 ticks after the first tenth
+- its second body keeps off the mountain's face where it cut along it before, and is later),
+as Highlands 1 and 3 at three thousand were already. Where a gorge opens the column still
+brushes its mouth; it is narrower than the column there.
+
 ## Sources
 
 - Treuille, Cooper, Popović, "Continuum Crowds", ACM Transactions on Graphics 25(3), SIGGRAPH

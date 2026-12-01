@@ -5447,8 +5447,8 @@ fn s_valley(args: &Args) {
 }
 
 /// The S valley's town (`s_valley`), mirrored north to south with `flip`:
-/// the ways mapped; dawn.
-fn s_valley_town(flip: bool) -> Game {
+/// the ways mapped; dawn. (Also `tests/raid_march.rs`.)
+pub fn s_valley_town(flip: bool) -> Game {
     use crate::sim::building::Pose;
     use crate::sim::Command;
     use crate::world::{G_DEEP, G_GRASS, G_MOUNTAIN};
