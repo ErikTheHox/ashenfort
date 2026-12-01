@@ -4607,6 +4607,47 @@ fn a_crystal_mine_blasts_crystals_out_with_black_powder() {
     assert_eq!(made(&game), (2 - left) * MINE_BATCH as u32, "{} crystals to each barrel spent", MINE_BATCH);
 }
 
+/// Magic, the stone circle (2026-12-01; magic-plan.md): it waits for a
+/// crystal mine, built; costs 20 wood and 120 stone; with crystals and ale
+/// in store its keepers infuse each crystal with a unit of ale into a rune
+/// stone, and stop once the town holds RUNE_KEEP of them.
+#[test]
+fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
+    if !MAGIC {
+        return;
+    }
+    let mut game = bare_game(45);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    assert_eq!(game.locked(Kind::StoneCircle), Some("BUILD A CRYSTAL MINE BEFORE A STONE CIRCLE"));
+    game.world.nodes.push((90.0, 420.0, ORE_CRYSTAL));
+    game.locks_off = true;
+    let mine = game.place(pose(Kind::CrystalMine, 90.0, 420.0, 0.0, -1.0)).unwrap();
+    game.locks_off = false;
+    assert_eq!(game.locked(Kind::StoneCircle), Some("FINISH THE CRYSTAL MINE BEFORE A STONE CIRCLE"), "its site is not enough");
+    game.finish(mine);
+    assert_eq!(game.locked(Kind::StoneCircle), None);
+    assert_eq!(Kind::StoneCircle.build_costs().map(|(_, n)| n), [20, 120, 0, 0, 0], "wood and stone, as they are");
+    let circle = game.place_built(pose(Kind::StoneCircle, 260.0, 320.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::StorageYard, 380.0, 330.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(24);
+    game.set_stock(Cargo::Food, 1_000);
+    for (c, n) in [(Cargo::Crystals, 40), (Cargo::Ale, 40)] {
+        game.set_stock(c, n);
+    }
+    run(&mut game, 3 * DAY_TICKS);
+    let made = game.buildings[circle as usize].as_ref().unwrap().made[0];
+    assert!(made >= 6, "rune stones infused: {made} in three days");
+    assert!(game.count(Cargo::RuneStones) <= RUNE_KEEP + 1, "no more than it keeps: {}", game.count(Cargo::RuneStones));
+    // (What its keepers have taken to work on is theirs, out of the count.)
+    let b = game.buildings[circle as usize].as_ref().unwrap();
+    assert_eq!(game.count(Cargo::Crystals) + b.input as u32, 40 - made, "a crystal to each");
+    // (And a unit of ale - the villagers drink some with their supper too.)
+    assert!(game.count(Cargo::Ale) + b.goods[Cargo::Ale as usize] <= 40 - made, "and a unit of ale");
+}
+
 /// Black powder, the chain (the owner, 2026-11-30): with sulphur, coal,
 /// barrels and iron in store, the powder maker fills barrels of black
 /// powder, the bomb forge makes fire shells of them and of iron, and the

@@ -236,6 +236,8 @@ impl Pal {
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
         mat[M_WINDOW as usize] = if day < 0.5 { [250, 186, 96] } else { [62, 74, 84] };
+        // (Red paint by day; by night the rune glows: `render`.)
+        mat[M_RUNE as usize] = if day < 0.5 { [255, 72, 52] } else { [178, 44, 38] };
 
         // --- Fields ---------------------------------------------------------
         // The colour tells how far along the crop is: soil, shoots, greens,

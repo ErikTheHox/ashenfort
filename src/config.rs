@@ -2606,6 +2606,14 @@ pub const CRYSTAL_MINE_COST: [u32; 4] = [60, 80, 80, 30];
 pub const CRYSTAL_MINERS: u32 = 2;
 pub const CRYSTAL_KEEP: u32 = 40;
 pub const CRYSTAL_POWDER: u32 = 2;
+/// The stone circle (magic-plan.md): wood, stone, bricks, iron ingots. Its
+/// CIRCLE_KEEPERS infuse a crystal and a unit of ale into a rune stone in
+/// INFUSE_TICKS of work - some 6 a day with all of them - while the town
+/// holds fewer than RUNE_KEEP rune stones.
+pub const STONE_CIRCLE_COST: [u32; 4] = [20, 120, 0, 0];
+pub const CIRCLE_KEEPERS: u8 = 4;
+pub const INFUSE_TICKS: u32 = 2160;
+pub const RUNE_KEEP: u32 = 20;
 /// The black powder workshops (the owner, 2026-11-30;
 /// `dokumentation/black-powder-plan.md`). Each one's cost as wood, stone,
 /// bricks, iron ingots - the powder maker's the owner's, the others' the

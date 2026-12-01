@@ -642,6 +642,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::PowderMaker => Some(Cargo::Powder),
         Kind::CannonMaker => Some(Cargo::Cannons),
         Kind::BombForge => Some(Cargo::FireShells),
+        Kind::StoneCircle => Some(Cargo::RuneStones),
         Kind::Mill => Some(Cargo::Flour),
         Kind::Bakery => Some(Cargo::Bread),
         Kind::Smithy => Some(Cargo::Tools),
@@ -756,6 +757,8 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         // barrel of powder; iron ingots into fire shells, and into a cannon.
         Kind::PowderMaker => Some((Cargo::Sulphur, Cargo::Powder, POWDER_SULPHUR, 1, POWDER_TICKS)),
         Kind::BombForge => Some((Cargo::Iron, Cargo::FireShells, SHELL_BATCH, SHELL_BATCH, SHELL_TICKS)),
+        // (A crystal infused with a unit of ale: `extras`.)
+        Kind::StoneCircle => Some((Cargo::Crystals, Cargo::RuneStones, 1, 1, INFUSE_TICKS)),
         Kind::CannonMaker => Some((Cargo::Iron, Cargo::Cannons, CANNON_IRON, 1, CANNON_TICKS)),
         _ => None,
     }
@@ -2021,7 +2024,7 @@ impl Game {
             Kind::Potter => self.pottery < self.stock_aim(Cargo::Pottery) && self.can_process(b, recipe(b.kind())),
             // The black powder workshops, each while the town holds less
             // than is kept of what it makes.
-            Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker => !self.stocked_up(b.kind()) && self.can_process(b, recipe(b.kind())),
+            Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker | Kind::StoneCircle => !self.stocked_up(b.kind()) && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
             // A brewery needs a barrel, brought to it, for every batch.
@@ -3868,7 +3871,7 @@ impl Game {
                 None => b.stored == 0,
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
-            Some(kind @ (Kind::Weaver | Kind::Spinner | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker)) => self.stocked_up(kind),
+            Some(kind @ (Kind::Weaver | Kind::Spinner | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker | Kind::StoneCircle)) => self.stocked_up(kind),
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
             _ => false,
         };
@@ -3980,6 +3983,7 @@ impl Game {
             // cannon for every cannon tower still to be built.)
             Kind::BombForge => self.count(Cargo::FireShells) >= SHELL_KEEP + CANNON_SHELLS * self.built_of(Kind::CannonTower).count() as u32,
             Kind::CannonMaker => self.count(Cargo::Cannons) >= CANNON_KEEP + self.buildings.iter().flatten().filter(|b| !b.built && b.kind() == Kind::CannonTower).count() as u32,
+            Kind::StoneCircle => self.count(Cargo::RuneStones) >= RUNE_KEEP,
             _ => false,
         }
     }
@@ -4650,7 +4654,7 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker | Kind::StoneCircle) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
             Some(Kind::SheepFarm | Kind::PigFarm) => return self.shepherd(n, phase, day),
@@ -5972,6 +5976,9 @@ pub fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
         Cargo::Powder => &[(Cargo::Coal, POWDER_COAL), (Cargo::Barrels, 1)],
         Cargo::FireShells => &[(Cargo::Powder, 1)],
         Cargo::Cannons => &[(Cargo::Wood, CANNON_WOOD), (Cargo::Coal, CANNON_COAL)],
+        // A rune stone: the ale poured on the stones as its crystal is
+        // infused (magic-plan.md).
+        Cargo::RuneStones => &[(Cargo::Ale, 1)],
         _ => &[],
     }
 }

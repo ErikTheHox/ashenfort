@@ -569,6 +569,7 @@ building_pictures!(
     "powder_maker",
     "cannon_maker",
     "bomb_forge",
+    "stone_circle",
     "garrison",
     "militia_hall",
     "stone_wall",
