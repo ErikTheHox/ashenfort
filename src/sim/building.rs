@@ -172,6 +172,12 @@ pub enum Kind {
     /// growing out of it (`Game::fire_cannon`, `Game::blast`). Built with a
     /// cannon, and iron ingots.
     CannonTower,
+    /// The magic buildings (the owner, 2026-12-01; `config::MAGIC`,
+    /// `dokumentation/magic-plan.md`), the player's to place. A crystal
+    /// mine: a quarry on a crystal vein (`world::ORE_CRYSTAL`) as a sulphur
+    /// quarry is on its pit, which blasts the crystals out with black powder
+    /// - a barrel for each batch.
+    CrystalMine,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -201,7 +207,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 70;
+pub const KINDS: usize = 71;
 /// The goods a building may be built of (`Kind::build_costs`).
 pub const BUILD_GOODS: usize = 5;
 
@@ -967,6 +973,7 @@ impl Kind {
             Kind::BombForge => "BOMB FORGE",
             Kind::ExplosiveStorage => "EXPLOSIVE STORAGE",
             Kind::CannonTower => "CANNON TOWER",
+            Kind::CrystalMine => "CRYSTAL MINE",
             Kind::Warehouse => "BARN",
             Kind::Tavern => "TAVERN",
             Kind::Alehouse => "ALEHOUSE",
@@ -1038,7 +1045,7 @@ impl Kind {
             // (A ballista stands on a tower's structure: the owner, 2026-11-22.)
             Kind::Ballista => &BALLISTA,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
-            Kind::SulphurMine => &SULPHUR_QUARRY,
+            Kind::SulphurMine | Kind::CrystalMine => &SULPHUR_QUARRY,
             Kind::PowderMaker => &POWDER_MAKER,
             Kind::CannonMaker => &CANNON_MAKER,
             Kind::BombForge => &BOMB_FORGE,
@@ -1113,7 +1120,7 @@ impl Kind {
             k if k.is_home() => Some(Zone::Homes),
             Kind::FirePit | Kind::Well | Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::FireBrigade | Kind::Henhouse => Some(Zone::Homes),
             Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery => Some(Zone::Farmland),
-            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge => Some(Zone::Workshops),
+            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CrystalMine => Some(Zone::Workshops),
             Kind::Warehouse | Kind::StorageYard | Kind::Armory | Kind::ExplosiveStorage => Some(Zone::Stores),
             _ => None,
         }
@@ -1187,7 +1194,7 @@ impl Kind {
             Kind::Tavern => 14400,
             Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::MilitiaHall | Kind::TrainingGround | Kind::PavingYard => 6400,
             Kind::Warehouse | Kind::Mill => 12800,
-            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::SheepFarm => 11200,
+            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::SheepFarm => 11200,
             Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CannonTower => 9600,
             Kind::ExplosiveStorage => 2560,
             Kind::PigFarm => 9600,
@@ -1214,8 +1221,9 @@ impl Kind {
         // (Nor the training ground's: the owner's own figures, 2026-11-27.)
         // (Nor a gatehouse's, which is a part of the wall: 2026-11-29.)
         // (Nor the black powder buildings': the owner's own figures, 2026-11-30.)
+        // (Nor the magic buildings', as theirs: 2026-12-01.)
         // (Nor a forester's or a stone quarry's: the owner's own figures, 2026-11-30.)
-        if self.is_home() || self.black_powder() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::TrainingGround | Kind::Rampart | Kind::Woodcutter | Kind::Mine) { cost } else { ((cost as f32 * COST_RAISE / 5.0).ceil() as u32) * 5 }
+        if self.is_home() || self.black_powder() || self.magic() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::TrainingGround | Kind::Rampart | Kind::Woodcutter | Kind::Mine) { cost } else { ((cost as f32 * COST_RAISE / 5.0).ceil() as u32) * 5 }
     }
 
     fn base_wood(self) -> u32 {
@@ -1242,6 +1250,7 @@ impl Kind {
             Kind::TrainingGround => TRAIN_WOOD,
             Kind::PavingYard => 20,
             Kind::SulphurMine | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::ExplosiveStorage | Kind::CannonTower => self.powder_cost()[0],
+            Kind::CrystalMine => self.powder_cost()[0],
             // (Planks and stringers, as a wall's own stairs are.)
             Kind::Rampart => RAMPART_WOOD,
         }
@@ -1271,7 +1280,7 @@ impl Kind {
             Kind::TrainingGround => TRAIN_STONE,
             Kind::Smelter | Kind::TileKiln => 15,
             Kind::PavingYard => 10,
-            k if k.black_powder() => k.powder_cost()[1],
+            k if k.black_powder() || k.magic() => k.powder_cost()[1],
             _ => 0,
         })
     }
@@ -1289,7 +1298,7 @@ impl Kind {
             Kind::Smithy => SMITH_BRICKS,
             // (Twice the smithy's: the owner, 2026-11-26.)
             Kind::Smelter | Kind::Weaponsmith => ARMS_BRICKS,
-            k if k.black_powder() => k.powder_cost()[2],
+            k if k.black_powder() || k.magic() => k.powder_cost()[2],
             _ => 0,
         })
     }
@@ -1311,8 +1320,8 @@ impl Kind {
         matches!(self, Kind::Ballista | Kind::CannonTower)
     }
 
-    /// What a black powder building is built of - wood, stone, bricks, iron
-    /// ingots - as it is (`config`); nothing for any other kind.
+    /// What a black powder or magic building is built of - wood, stone,
+    /// bricks, iron ingots - as it is (`config`); nothing for any other kind.
     fn powder_cost(self) -> [u32; 4] {
         match self {
             Kind::SulphurMine => SULPHUR_MINE_COST,
@@ -1321,6 +1330,7 @@ impl Kind {
             Kind::BombForge => BOMB_FORGE_COST,
             Kind::ExplosiveStorage => EXPLOSIVE_STORAGE_COST,
             Kind::CannonTower => CANNON_TOWER_COST,
+            Kind::CrystalMine => CRYSTAL_MINE_COST,
             _ => [0; 4],
         }
     }
@@ -1330,6 +1340,24 @@ impl Kind {
     /// it is on (`Game::locked`).
     pub fn black_powder(self) -> bool {
         matches!(self, Kind::SulphurMine | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::ExplosiveStorage | Kind::CannonTower)
+    }
+
+    /// One of the magic buildings (`config::MAGIC`; the owner, 2026-12-01):
+    /// only the player places them, and only while it is on.
+    pub fn magic(self) -> bool {
+        matches!(self, Kind::CrystalMine)
+    }
+
+    /// Whether this game has it: no black powder building with that switch
+    /// off, nor a magic one with magic off.
+    pub fn in_game(self) -> bool {
+        (BLACK_POWDER || !self.black_powder()) && (MAGIC || !self.magic())
+    }
+
+    /// A quarry set on a pit node, its middle the pit (`Game::fit_pit`): a
+    /// sulphur quarry, a crystal mine.
+    pub fn pit_quarry(self) -> bool {
+        matches!(self, Kind::SulphurMine | Kind::CrystalMine)
     }
 
     /// What it takes to build one, good by good: wood, stone, bricks, iron
@@ -1397,6 +1425,7 @@ impl Kind {
             Kind::Woodcutter => 4,
             // (4 since 2026-11-24, the owner's; 3 before.)
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => 4,
+            Kind::CrystalMine => CRYSTAL_MINERS as u8,
             Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge => 2,
             Kind::CannonMaker => 3,
             // (Nobody keeps a well since 2026-11-20: water is not needed.)
@@ -1419,6 +1448,7 @@ impl Kind {
             Kind::CoalMine => "COAL MINER",
             Kind::IronMine => "IRON MINER",
             Kind::SulphurMine => "SULPHUR MINER",
+            Kind::CrystalMine => "CRYSTAL MINER",
             Kind::PowderMaker => "POWDER MAKER",
             Kind::CannonMaker => "CANNON FOUNDER",
             Kind::BombForge => "BOMB MAKER",
@@ -1482,7 +1512,7 @@ impl Kind {
     /// and the food trades, have none).
     pub fn tool_boost(self) -> Option<f32> {
         match self {
-            Kind::Farm | Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => Some(TOOL_BOOST),
+            Kind::Farm | Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => Some(TOOL_BOOST),
             Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::Carpenter | Kind::Arrowsmith | Kind::Weaponsmith | Kind::Woodwright | Kind::Smelter | Kind::TileKiln | Kind::Potter => Some(WORKSHOP_TOOL_BOOST),
             _ => None,
         }
@@ -1515,7 +1545,7 @@ impl Kind {
     /// Can it be upgraded for gold (`Game::upgrade`): a mine to twice the
     /// miners, a logistics center to twice the haulers (owner, 2026-11-21).
     pub fn upgradable(self) -> bool {
-        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Logistics)
+        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::Logistics)
     }
 
     /// What its upgrade costs, in gold.
@@ -1527,12 +1557,12 @@ impl Kind {
     /// Where a mine's horse gin stands, in its own terms (the pen before
     /// it, 12 further toward the front).
     pub fn gin(self) -> (f32, f32) {
-        if self == Kind::SulphurMine { SULPHUR_GIN } else { GIN }
+        if self.pit_quarry() { SULPHUR_GIN } else { GIN }
     }
 
     /// A mine's track, from where what is dug comes up to its yard.
     pub fn track(self) -> [(f32, f32); 2] {
-        if self == Kind::SulphurMine { SULPHUR_TRACK } else { MINE_TRACK }
+        if self.pit_quarry() { SULPHUR_TRACK } else { MINE_TRACK }
     }
 
     /// The ground a mine digs out, if this is a mine.
@@ -1542,6 +1572,7 @@ impl Kind {
             Kind::CoalMine => Some(G_COAL),
             Kind::IronMine => Some(G_IRON),
             Kind::SulphurMine => Some(ORE_SULPHUR),
+            Kind::CrystalMine => Some(ORE_CRYSTAL),
             _ => None,
         }
     }
@@ -1550,7 +1581,7 @@ impl Kind {
     /// pixels along the front wall. Workers take their breaks on it.
     pub fn bench(self) -> Option<f32> {
         match self {
-            Kind::Mill | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => Some(-8.0),
+            Kind::Mill | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => Some(-8.0),
             Kind::Bakery | Kind::Brewery => Some(5.0),
             Kind::Smithy | Kind::Smelter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker => Some(4.0),
             Kind::Carpenter | Kind::Woodwright => Some(8.0),
@@ -1710,7 +1741,7 @@ impl Kind {
             // Houses up to TAVERN_WALK_SECS away along the roads drink here.
             Kind::Tavern | Kind::Alehouse => INN_RADIUS,
             // Iron is scarce, and may be found far out: its miners walk far.
-            Kind::IronMine | Kind::SulphurMine => (IRON_SEARCH / CELL as f32) as usize + 24,
+            Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => (IRON_SEARCH / CELL as f32) as usize + 24,
             // So may a coal or stone quarry be, up to MINE_SEARCH out: its field
             // reaches the hall, so its miners can come by way of it.
             Kind::Mine | Kind::CoalMine => (MINE_SEARCH / CELL as f32) as usize + 24,
@@ -1751,7 +1782,7 @@ impl Pose {
                 (Kind::Brewery, 1) => &BREWERY_3,
                 (Kind::Smithy, 1) => &SMITHY_BEYOND,
                 (Kind::Dock, 1) => &DOCK_SMOKE,
-                (Kind::SulphurMine, _) if self.span == MINE_SHEDS => &SULPHUR_QUARRY_UPGRADED,
+                (Kind::SulphurMine | Kind::CrystalMine, _) if self.span == MINE_SHEDS => &SULPHUR_QUARRY_UPGRADED,
                 (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) if self.span == MINE_SHEDS => &MINE_UPGRADED,
                 (Kind::Alehouse, 1) => &ALEHOUSE_WING,
                 (Kind::Alehouse, 2) => &ALEHOUSE_KITCHEN,
@@ -1867,7 +1898,7 @@ impl Pose {
             (Kind::Arrowsmith, _) => &ARROW_SPOTS,
             (Kind::Bakery, _) => &BAKERY_SPOTS,
             (Kind::Stable, _) => &STABLE_SPOTS,
-            (Kind::SulphurMine, _) => &SULPHUR_SPOTS,
+            (Kind::SulphurMine | Kind::CrystalMine, _) => &SULPHUR_SPOTS,
             (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => &MINE_SPOTS,
             _ => &[],
         }
@@ -2039,6 +2070,8 @@ impl Pose {
     /// front lip the hoist: its two side beams and the drum between them,
     /// the rope down into the pit.
     fn pit(&self, u: f32, v: f32) -> u8 {
+        // (A crystal mine's: grey rock and blue crystal - its own colours.)
+        let m_pit = if self.kind == Kind::CrystalMine { M_CRYSTAL_PIT } else { M_PIT };
         let (au, dv) = (u.abs(), v - (SULPHUR_PIT - 3.0));
         if (3.5..4.5).contains(&au) && dv.abs() < 2.5 {
             return M_FRAME;
@@ -2053,7 +2086,7 @@ impl Pose {
         let d = r / SULPHUR_PIT;
         let grain = hash2((self.x + u * 7.0) as u32, (self.y + v * 7.0) as u32, 71) % 8;
         if d < 0.36 {
-            return M_PIT;
+            return m_pit;
         }
         if d < 0.8 {
             // (The wall faces in: toward the light where it lies on the far
@@ -2062,12 +2095,12 @@ impl Pose {
             let (ox, oy) = (-u * self.dy + v * self.dx, u * self.dx + v * self.dy);
             let lit = ox + oy > 0.0;
             let edge = (r.round() as i32).rem_euclid(3) == 0;
-            return if lit && !edge { M_PIT + 1 } else { M_PIT + 2 };
+            return if lit && !edge { m_pit + 1 } else { m_pit + 2 };
         }
         match grain {
-            0 => M_PIT + 1,
-            1..=2 => M_PIT + 4,
-            _ => M_PIT + 3,
+            0 => m_pit + 1,
+            1..=2 => m_pit + 4,
+            _ => m_pit + 3,
         }
     }
 
@@ -2140,7 +2173,7 @@ impl Pose {
             return if joint { M_FLAGS + 1 } else { M_FLAGS };
         }
         // A sulphur quarry's pit, rim and all, under its hoist.
-        if self.kind == Kind::SulphurMine && parts[0].holds(u, v, 0.0) {
+        if self.kind.pit_quarry() && parts[0].holds(u, v, 0.0) {
             return self.pit(u, v);
         }
         // The outline runs around the whole shape, and between its parts.
@@ -2393,7 +2426,7 @@ impl Pose {
             // The shaft house: walls of coursed stone round a timber collar and
             // the black shaft.
             // A sulphur quarry's hut and sheds.
-            (Kind::SulphurMine, 2..) => gable_v(1),
+            (Kind::SulphurMine | Kind::CrystalMine, 2..) => gable_v(1),
             (Kind::Mine | Kind::CoalMine | Kind::IronMine, 0) => {
                 let ring = pu.abs().max(pv.abs());
                 if ring < 2.5 {
@@ -2419,7 +2452,7 @@ impl Pose {
             (Kind::Mine | Kind::CoalMine | Kind::IronMine, 3 | 4 | 5) => gable_v(1),
             // The yard: MINE_YARD_SLOTS slots, two by two, each a block of
             // what was dug once it is full (three in a row before 2026-11-24).
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine, _) => {
+            (Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine, _) => {
                 let slot = (pu >= 0.0) as u8 + 2 * (pv >= 0.0) as u8;
                 let middle = (pu.abs() - 3.25).abs() < 1.5 && (pv.abs() - 2.25).abs() < 1.0;
                 if slot >= slots {
@@ -2429,6 +2462,7 @@ impl Pose {
                         Kind::Mine => M_SPOIL + !middle as u8,
                         Kind::IronMine => M_RUST + !middle as u8,
                         Kind::SulphurMine => M_SULPHUR + !middle as u8,
+                        Kind::CrystalMine => M_CRYSTAL + !middle as u8,
                         _ if middle => M_ORE,
                         _ => M_ASH,
                     }
@@ -3802,7 +3836,7 @@ impl Pose {
                     }
                 }
             }
-            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => {
                 // The spoil heap before the shaft house (the pit), broken up
                 // with picks; pit props behind the shed (the pit).
                 for du in 0..4 {
@@ -3810,12 +3844,12 @@ impl Pose {
                         put(6.0 + du as f32, front + 2.0 + dv as f32, M_SPOIL);
                     }
                 }
-                let props = if self.kind == Kind::SulphurMine { (-1.0, -19.0) } else { (-18.0, -11.0) };
+                let props = if self.kind.pit_quarry() { (-1.0, -19.0) } else { (-18.0, -11.0) };
                 for k in 0..12 {
                     put(props.0 + (k % 3) as f32, props.1 + (k / 3) as f32, M_LOGS);
                 }
                 // Crates of stone by the shaft house.
-                for v in [-6.0, -2.0].into_iter().filter(|_| self.kind != Kind::SulphurMine) {
+                for v in [-6.0, -2.0].into_iter().filter(|_| !self.kind.pit_quarry()) {
                     for (du, dv, m) in CRATE {
                         put(19.0 + du, v + dv, if m == M_BARREL { M_STONE } else { m });
                     }
@@ -4507,6 +4541,10 @@ pub struct Building {
     /// until this tick (`Game::bare`).
     #[serde(skip)]
     pub bare_till: u64,
+    /// The tick a crystal mine last blasted (`npc::dig`), for its cloud of
+    /// dust; 0 for never. Seen only.
+    #[serde(skip)]
+    pub blasted: u64,
     /// What a farm's animals, bees and winter spinning have given and nobody
     /// has fetched yet: meat, hides, honey, yarn, hay.
     #[serde(with = "crate::save::by_yard")]
@@ -4728,6 +4766,8 @@ impl Kind {
             Kind::PowderMaker => &[Kind::SulphurMine],
             Kind::CannonMaker => &[Kind::Smelter, Kind::PowderMaker],
             Kind::BombForge => &[Kind::PowderMaker],
+            // (Magic stands on black powder: magic-plan.md.)
+            Kind::CrystalMine => &[Kind::PowderMaker],
             Kind::Smithy => &[Kind::Smelter],
             _ => &[],
         }
@@ -4754,6 +4794,7 @@ impl Kind {
             CannonMaker => &[&[Smelter], &[PowderMaker]],
             BombForge | ExplosiveStorage => &[&[PowderMaker]],
             CannonTower => &[&[CannonMaker]],
+            CrystalMine => &[&[PowderMaker]],
             Stable => &[&[Woodcutter], &[HayCutter]],
             Mill => &[&[Farm]],
             Bakery => &[&[Mill]],

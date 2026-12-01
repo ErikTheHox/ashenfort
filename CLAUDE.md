@@ -134,6 +134,9 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
 - **Black powder** (`config::BLACK_POWDER`, `dokumentation/black-powder-plan.md`): the sulphur
   mine and what follows from it are behind that one switch - a new kind of theirs goes into
   `Kind::black_powder`, a new good into `Cargo::black_powder`, so that off, none of it shows.
+- **Magic** (`config::MAGIC`, on only with `BLACK_POWDER`; `dokumentation/magic-plan.md`): the
+  same for its kinds and goods, `Kind::magic` and `Cargo::magic`; ask `in_game` whether a game
+  has a kind or good under both switches.
 - **The count** (`Game::count`, gameplay.md "The count", the owner's corner stone): what is
   made is counted - in the stores, where it was made, in hands and carts - until its user has
   it, and nothing leaves the count any other way. So: take a load in hand only with

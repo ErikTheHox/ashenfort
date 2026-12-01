@@ -197,6 +197,13 @@ impl Pal {
         mat[M_PIT as usize + 2] = [66, 46, 26];
         mat[M_PIT as usize + 3] = [232, 206, 72];
         mat[M_PIT as usize + 4] = [182, 150, 50];
+        mat[M_CRYSTAL as usize] = [132, 196, 244];
+        mat[M_CRYSTAL as usize + 1] = [58, 102, 176];
+        mat[M_CRYSTAL_PIT as usize] = [18, 20, 26];
+        mat[M_CRYSTAL_PIT as usize + 1] = [118, 116, 120];
+        mat[M_CRYSTAL_PIT as usize + 2] = [70, 70, 78];
+        mat[M_CRYSTAL_PIT as usize + 3] = [150, 214, 252];
+        mat[M_CRYSTAL_PIT as usize + 4] = [72, 128, 206];
         mat[M_RUST as usize] = [176, 104, 66];
         mat[M_RUST as usize + 1] = [124, 70, 50];
         mat[M_HIVE as usize] = [222, 190, 96];

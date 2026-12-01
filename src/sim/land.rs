@@ -191,14 +191,15 @@ impl Game {
 
     /// A sulphur quarry in hand set on the nearest sulphur pit within
     /// PIT_SNAP of it - its middle on the pit's, turned as it was, so it
-    /// turns only round the hole (the owner, 2026-11-30). Anything else, or
-    /// with no pit that near, as it was.
+    /// turns only round the hole (the owner, 2026-11-30); a crystal mine on
+    /// a crystal vein the same. Anything else, or with no pit that near, as
+    /// it was.
     pub fn fit_pit(&self, pose: Pose) -> Pose {
-        if pose.kind != Kind::SulphurMine {
+        let Some(ore) = pose.kind.quarries().filter(|_| pose.kind.pit_quarry()) else {
             return pose;
-        }
+        };
         let d = |&&(x, y, _): &&(f32, f32, u8)| (x - pose.x).hypot(y - pose.y);
-        self.world.nodes.iter().filter(|n| n.2 == ORE_SULPHUR && d(n) < PIT_SNAP).min_by(|a, b| d(a).total_cmp(&d(b))).map_or(pose, |&(x, y, _)| Pose { x, y, ..pose })
+        self.world.nodes.iter().filter(|n| n.2 == ore && d(n) < PIT_SNAP).min_by(|a, b| d(a).total_cmp(&d(b))).map_or(pose, |&(x, y, _)| Pose { x, y, ..pose })
     }
 
     /// Roughly how much a building would make in a year, worked by a full
@@ -213,7 +214,7 @@ impl Game {
                 let fields = self.farm_potential(b.pose.x, b.pose.y, Some(index)).feeds * YEAR_DAYS;
                 (fields as f32 * (100 + s.bonus) as f32 / 100.0).max(0.0)
             }
-            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => worked(MINE_TICKS as f32 / (self.mine_pace(b) * b.tool_pace() * self.cheer_pace)),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => worked(MINE_TICKS as f32 / (self.mine_pace(b) * b.tool_pace() * self.cheer_pace)),
             Kind::Well => worked(WELL_TICKS as f32) * if b.water <= WELL_SOURCE { SOURCE_FACTOR as f32 } else { 1.0 },
             Kind::Dock => {
                 // Three seasons on open water: the salmon run at three times

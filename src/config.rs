@@ -13,6 +13,12 @@ pub const IN_BROWSER: bool = cfg!(target_arch = "wasm32");
 /// the game: the kinds cannot be placed and are not on the menu, no map
 /// gets a sulphur node, and the goods are not shown.
 pub const BLACK_POWDER: bool = true;
+/// Magic (the owner, 2026-12-01; `dokumentation/magic-plan.md`): crystal
+/// veins and the crystal mine, which blasts them with black powder, the stone
+/// circle, the mage tower and the thunder mortar, with their goods. On only
+/// with black powder, which it stands on; off, none of it is in the game, as
+/// with BLACK_POWDER.
+pub const MAGIC: bool = BLACK_POWDER;
 
 /// In a browser there is one thread, and the flow fields are worked out on
 /// it a little each tick (`sim::work_fields`), never all at once: so many
@@ -1998,7 +2004,7 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 47;
+pub const GOODS: usize = 49;
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
@@ -2586,6 +2592,20 @@ pub const SULPHUR_CLEAR: f32 = 96.0;
 /// SULPHUR_KEEP of sulphur.
 pub const SULPHUR_MINE_COST: [u32; 4] = [60, 60, 80, 20];
 pub const SULPHUR_KEEP: u32 = 60;
+/// Crystal veins (`config::MAGIC`, `World::find_nodes`): this share of the
+/// iron nodes' number, rounded, and at least one; placed as the sulphur pits
+/// are, none within SULPHUR_CLEAR of another node.
+pub const CRYSTAL_SHARE: f32 = 0.25;
+/// A crystal mine (magic-plan.md): wood, stone, bricks, iron ingots. A quarry
+/// on a vein with CRYSTAL_MINERS (half a sulphur quarry's), which digs only
+/// with a barrel of black powder in its store, and spends one on each batch
+/// it brings up - the blast that breaks the crystals out: MINE_BATCH
+/// crystals a barrel, some 10 a day. It digs while the town holds fewer
+/// than CRYSTAL_KEEP, and keeps CRYSTAL_POWDER barrels in hand.
+pub const CRYSTAL_MINE_COST: [u32; 4] = [60, 80, 80, 30];
+pub const CRYSTAL_MINERS: u32 = 2;
+pub const CRYSTAL_KEEP: u32 = 40;
+pub const CRYSTAL_POWDER: u32 = 2;
 /// The black powder workshops (the owner, 2026-11-30;
 /// `dokumentation/black-powder-plan.md`). Each one's cost as wood, stone,
 /// bricks, iron ingots - the powder maker's the owner's, the others' the

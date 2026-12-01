@@ -87,6 +87,8 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::BombForge => vec![(Powder, b.day_units(1, SHELL_TICKS))],
         Kind::CannonMaker => vec![(Wood, CANNON_HELD * CANNON_WOOD), (Coal, CANNON_HELD * CANNON_COAL)],
         Kind::Stable => horses(b.horses as u32),
+        // (A crystal mine's powder too: CRYSTAL_POWDER barrels in hand.)
+        Kind::CrystalMine => [horses(HORSES_PER_MINE + MINE_CART_HORSES), vec![(Powder, CRYSTAL_POWDER)]].concat(),
         k if k.quarries().is_some() => horses(HORSES_PER_MINE + MINE_CART_HORSES),
         // A fire brigade's wagon horse.
         Kind::FireBrigade => horses(BRIGADE_HORSES),
@@ -170,6 +172,8 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::CoalMine => (&[Hay, Tools], &[Coal]),
         Kind::IronMine => (&[Hay, Tools], &[IronOre]),
         Kind::SulphurMine => (&[Hay, Tools], &[Sulphur]),
+        // (Its blasts: a barrel of powder to each batch.)
+        Kind::CrystalMine => (&[Hay, Tools, Powder], &[Crystals]),
         Kind::PowderMaker => (&[Sulphur, Coal, Barrels], &[Powder]),
         Kind::BombForge => (&[Iron, Powder], &[FireShells]),
         Kind::CannonMaker => (&[Iron, Wood, Coal], &[Cannons]),

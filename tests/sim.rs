@@ -4561,6 +4561,52 @@ fn a_sulphur_quarry_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
     assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0], "wood, stone, bricks, iron ingots (and no cannon)");
 }
 
+/// Magic (the owner, 2026-12-01; magic-plan.md): a crystal mine waits for a
+/// black powder maker, built; stands only on a crystal vein, its middle on
+/// the vein's as a sulphur quarry's on its pit, and goes onto one within
+/// PIT_SNAP in hand; is built of wood, stone, bricks and iron ingots; and
+/// digs only with a barrel of black powder in hand, spending one on each
+/// batch of MINE_BATCH crystals it brings up - the blast.
+#[test]
+fn a_crystal_mine_blasts_crystals_out_with_black_powder() {
+    if !MAGIC {
+        return;
+    }
+    let mut game = bare_game(44);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.locked(Kind::CrystalMine), Some("BUILD A BLACK POWDER MAKER BEFORE A CRYSTAL MINE"));
+    game.locks_off = true;
+    let maker = game.place(pose(Kind::PowderMaker, 400.0, 120.0, 0.0, 1.0)).unwrap();
+    game.locks_off = false;
+    assert_eq!(game.locked(Kind::CrystalMine), Some("FINISH THE BLACK POWDER MAKER BEFORE A CRYSTAL MINE"), "its site is not enough");
+    game.finish(maker);
+    assert_eq!(game.locked(Kind::CrystalMine), None);
+    assert_eq!(game.place(pose(Kind::CrystalMine, 380.0, 380.0, 0.0, -1.0)).err(), Some("A CRYSTAL MINE MUST STAND ON A CRYSTAL VEIN"));
+    game.world.nodes.push((380.0, 380.0, ORE_CRYSTAL));
+    let near = pose(Kind::CrystalMine, 395.0, 400.0, 0.0, -1.0);
+    assert_eq!(game.place(near).err(), Some("A CRYSTAL MINE MUST STAND ON A CRYSTAL VEIN"), "off the vein's middle");
+    let fitted = game.fit_pit(near);
+    assert_eq!((fitted.x, fitted.y), (380.0, 380.0), "onto the vein");
+    assert_eq!(Kind::CrystalMine.build_costs().map(|(_, n)| n), [60, 80, 80, 30, 0], "wood, stone, bricks, iron ingots (and no cannon)");
+    let mine = game.place_built(fitted).unwrap();
+    game.buildings[mine as usize].as_mut().unwrap().yard_clear = true;
+    for x in [120.0, 150.0, 180.0, 330.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    // No powder: no blast, no crystals.
+    run(&mut game, 2 * DAY_TICKS);
+    let made = |game: &Game| game.buildings[mine as usize].as_ref().unwrap().made[0];
+    assert_eq!(made(&game), 0, "nothing dug without black powder");
+    // Two barrels in hand: a batch of crystals for each, each spending one.
+    game.buildings[mine as usize].as_mut().unwrap().goods[Cargo::Powder as usize] = 2;
+    run(&mut game, 3 * DAY_TICKS);
+    let left = game.buildings[mine as usize].as_ref().unwrap().goods[Cargo::Powder as usize];
+    assert!(left < 2, "a barrel spent: {left} left, {} crystals", made(&game));
+    assert_eq!(made(&game), (2 - left) * MINE_BATCH as u32, "{} crystals to each barrel spent", MINE_BATCH);
+}
+
 /// Black powder, the chain (the owner, 2026-11-30): with sulphur, coal,
 /// barrels and iron in store, the powder maker fills barrels of black
 /// powder, the bomb forge makes fire shells of them and of iron, and the

@@ -292,6 +292,8 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::CoalMine),
             Tool::Build(Kind::IronMine),
             Tool::Build(Kind::SulphurMine),
+            // (Magic: `config::MAGIC`.)
+            Tool::Build(Kind::CrystalMine),
         ],
     ),
     (
@@ -697,6 +699,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::BombForge => &["MAKES FIRE SHELLS OF IRON INGOTS AND BLACK POWDER - WHAT A CANNON TOWER SHOOTS"],
         Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS AND 20 BARRELS OF BLACK POWDER WHERE THE CANNON TOWERS WANT THEM", "GATHERS THEM FROM THE STORES"],
         Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
+        Kind::CrystalMine => &["BLASTS BLUE CRYSTALS OUT OF THE ROCK - A BARREL OF BLACK POWDER FOR EVERY 5 - FOR THE STONE CIRCLE", "GOES ONTO A CRYSTAL VEIN, OF WHICH THERE ARE FEW, AND TURNS ROUND IT: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
@@ -817,6 +820,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::CoalMine => "coal_mine",
         Kind::IronMine => "iron_mine",
         Kind::SulphurMine => "sulphur_mine",
+        Kind::CrystalMine => "crystal_mine",
         Kind::Smithy => "smithy",
         Kind::Carpenter => "carpenter",
         Kind::Smelter => "smelter",
@@ -945,14 +949,15 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// the order their tables list them: weapons, armour, then what is shot;
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
-pub const TOP_ARMS: [Cargo; 13] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields, Cargo::Cannons, Cargo::FireShells, Cargo::Powder];
-pub const TOP_OTHERS: [Cargo; 19] = [
+pub const TOP_ARMS: [Cargo; 14] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields, Cargo::Cannons, Cargo::FireShells, Cargo::Powder, Cargo::RuneStones];
+pub const TOP_OTHERS: [Cargo; 20] = [
     Cargo::Hemp,
     Cargo::Honey,
     Cargo::Hay,
     Cargo::Hides,
     Cargo::IronOre,
     Cargo::Sulphur,
+    Cargo::Crystals,
     Cargo::Leather,
     Cargo::Wool,
     Cargo::Yarn,
@@ -971,7 +976,7 @@ pub const TOP_OTHERS: [Cargo; 19] = [
 /// A build menu tab's tools, in its order: `MENU`'s - without the black
 /// powder buildings while that feature is off (`config::BLACK_POWDER`).
 fn menu_tools(tab: usize) -> Vec<Tool> {
-    MENU[tab].1.iter().copied().filter(|t| BLACK_POWDER || !matches!(t, Tool::Build(k) if k.black_powder())).collect()
+    MENU[tab].1.iter().copied().filter(|t| !matches!(t, Tool::Build(k) if !k.in_game())).collect()
 }
 
 /// A top bar figure's picture: one of its own, or a good's.
@@ -2626,7 +2631,7 @@ impl Session {
                     Kind::Bridge => self.game.fit_bridge(free),
                     Kind::Tower | Kind::Ballista | Kind::CannonTower => self.game.fit_tower(free),
                     // A sulphur quarry onto the pit near it, turning round it.
-                    Kind::SulphurMine => self.game.fit_pit(free),
+                    Kind::SulphurMine | Kind::CrystalMine => self.game.fit_pit(free),
                     // (A fishery is turned by hand like any other building:
                     // the owner, 2026-11-26. It turned its pier to the water
                     // by itself till then.)
@@ -3549,7 +3554,7 @@ impl Session {
             Kind::Forager => format!("{workers} - FORAGE NEARBY {:.0}", g.forage_around(b.pose.x, b.pose.y)),
             Kind::HayCutter => format!("{workers}{held}"),
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}{held}", g.game_around(b.pose.x, b.pose.y)),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => {
                 let horse = if !b.yard_clear { " - CLEARING FOR THE HORSE GIN".to_string() } else if g.horsed(b) { " - HORSE-POWERED".to_string() } else { format!(" - {} OF 2 HORSES", b.horses) };
                 format!("{workers} - DIGS {:.0}% OF WHAT IT DID WHEN NEW{horse}{held}", g.mine_yield(b) * 100.0)
             }
@@ -5404,7 +5409,7 @@ impl Session {
         goods.push((TopPic::Good(Cargo::Bread as usize), format!("{} ({food_days})", food.0), if full(food.0, food.1) { WARN } else { by_change(change(&Cargo::EDIBLE)) }, Tip::Goods(Cargo::EDIBLE.to_vec())));
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         // (The black powder goods only while that feature is on.)
-        let on = |c: &Cargo| BLACK_POWDER || !c.black_powder();
+        let on = |c: &Cargo| c.in_game();
         for (icon, group) in [(Cargo::Shields, TOP_ARMS.into_iter().filter(on).collect::<Vec<_>>()), (Cargo::Barrels, TOP_OTHERS.into_iter().filter(on).collect())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.count(c), g.capacity(c)));
             let total: u32 = group.iter().map(|&c| g.count(c)).sum();
