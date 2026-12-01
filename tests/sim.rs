@@ -8359,6 +8359,39 @@ fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
     assert!(tiled as f32 > happy as f32 * 1.03, "a tiled household grinds more: {tiled} against {happy}");
 }
 
+/// A mill beside a barn of grain keeps its millers with every store full
+/// (the owner, 2026-12-01: "If i dont priorityze the building they dont
+/// work in it", 2,830 food in storage): the room for flour counts what
+/// taking the barn's grain frees. Till then the room for flour was 0, the
+/// mill had no work and after a day its places went, 300 grain beside it.
+#[test]
+fn a_mill_grinds_with_the_barns_full() {
+    let mut game = Game::with_world(World::blank(1024), 59);
+    game.autonomy = false;
+    game.plan = ashenfort::sim::plan::EVEN;
+    game.place_built(pose(Kind::TownHall, 512.0, 300.0, 0.0, 1.0)).unwrap();
+    for x in [400.0, 430.0, 600.0, 630.0] {
+        game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
+    }
+    let mill = game.place_built(pose(Kind::Mill, 512.0, 620.0, 0.0, -1.0)).unwrap();
+    let barn = game.place_built(pose(Kind::Warehouse, 512.0, 400.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(8);
+    game.settlers_due = f32::NEG_INFINITY;
+    game.set_stock(Cargo::Grain, 0);
+    game.put(barn, Cargo::Grain, 300);
+    for i in 0..game.buildings.len() as u16 {
+        if game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store()) {
+            game.put(i, Cargo::Food, 100_000);
+        }
+    }
+    assert_eq!(game.capacity(Cargo::Flour), 0, "no room for flour left in the stores");
+    run(&mut game, 2 * DAY_TICKS);
+    let b = game.buildings[mill as usize].as_ref().unwrap();
+    assert!(b.workers > 0, "the mill keeps its millers");
+    assert!(game.count(Cargo::Flour) >= 50, "and grinds the barn's grain: {} flour", game.count(Cargo::Flour));
+}
+
 /// House tiers: a household happy a season on end with its cottage's needs
 /// met earns its house a shingled roof - the wood carried to it, a roofer's
 /// work - and the house is drawn again under it, a tier up. Every house
@@ -11456,7 +11489,10 @@ fn a_smithy_is_built_of_bricks_fired_for_it() {
             break;
         }
     }
-    let made: u32 = game.buildings[kiln as usize].as_ref().unwrap().made_days.iter().sum();
+    // (Today's firing too, as its card counts it: since 2026-12-01 the
+    // smithy can be built on the first day, before any day's figure is kept.)
+    let k = game.buildings[kiln as usize].as_ref().unwrap();
+    let made: u32 = k.made_days.iter().sum::<u32>() + k.made[0].saturating_sub(k.made_at_dawn);
     assert!(made >= SMITH_BRICKS, "the kiln fired the smithy's bricks: {made}");
     let b = game.buildings[site as usize].as_ref().unwrap();
     assert!(b.built, "the smithy built of them: {} of {} work", b.progress, Kind::Smithy.build_work());
