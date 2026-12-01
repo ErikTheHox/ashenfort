@@ -4683,6 +4683,11 @@ do test 10 militia vs 20 skeleton
   (10 drilled militia in leather with wooden shields against 20 skeletons: 9-10 stood after 7 s before, 6-7 after 13 s now; raw, all fall, 11 skeletons with them before, 4 now)
 Iron mine should not be locked to a timestamp, no building should be locked to a timestamp
   (Only two waited for a day: the iron mine and the weaponsmith. Answers, both recommended: the villagers found the iron mine, smelter and weaponsmith from summer as what each needs stands, as with the raids off; their own days for the fletcher, woodwright and charcoal burner, which lock nothing for the player, stay)
+Mill workers need to fill there inventory first if they work, and there is resources on the map. so they can continue working
+  (Asked what was seen: millers idle with no grain, 300 in a barn not far away; a miller's note: going to the storage yard, the militia hall wants wood)
+If i dont priorityze the building they dont work in it, 2830 food in storage (18D)
+36 free workers
+  (The mill's card: 0 workers, empty. Cause: every barn full of food left 0 room for flour, so the mill had no work and after a day its places went, though grinding the barn's grain frees the room. Fix for every workshop whose input and output share a barn's or yard's room, the owner's choice)
 
 == Session 96847a2d (2026-12-01) ==
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity
@@ -5387,3 +5392,4 @@ Make it so that the garrison must have weapon smith or a fletcher built before i
 2026-12-01 19:51 UTC  PR #155: No building waits for a day - the iron mine (day 16) and the weaponsmith (the first wave's day) open as soon as what they need stands, for the player and the villagers; the villagers found the iron mine, smelter and weaponsmith from summer by what stands
 2026-12-01 20:17 UTC  PR #157: The town starts with 30 grown-ups (35 before), the 6 children as they were; camps never across a wall from their post (a company left facing into a walled town after a fight camped beyond the wall and walked out by the gatehouse to sleep among the dead); a bow company off its post stands, and goes, only 40 px clear of the other companies; eleven sim tests set right for the smaller start
 2026-12-01 20:25 UTC  PR #158: Map sizes halved - small 3072, normal 4096, large 8192 (4096, 8192, 16384 before; the small one not 2048, which may have no iron or coal); the page still opens on normal; only the large map has a sea now
+2026-12-01 20:31 UTC  PR #159: A workshop counts the room its input frees - with every barn full of food the room for flour was 0, the mill had no work and lost its millers after a day beside 300 grain; now the room for its output counts its input in a shared barn or yard (mill, bakery, smelter, spinner, tannery, leatherworker, tile kiln, potter)
