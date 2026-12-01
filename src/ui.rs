@@ -6712,7 +6712,8 @@ mod tests {
     /// The stone roads' slider is a paving yard's (the owner, 2026-11-27):
     /// the town plan has none; a yard's panel has it, 10 stone a day to
     /// begin with; clicked at its far end, 100; at its near end, none - and
-    /// the town's road stone is what its built yards set aside.
+    /// the town's road stone is what its built yards set aside; its card
+    /// charts the stone used over seven days.
     #[test]
     fn a_paving_yard_sets_the_road_stone_on_its_panel() {
         use crate::sim::building::Pose;
@@ -6743,6 +6744,14 @@ mod tests {
         }
         s.army_act(army::ArmyAct::Roads(yard, 40));
         assert_eq!(s.game.road_budget(), 40, "the town's road stone, the yard's");
+        // Its card charts the stone used, today's last (the owner, 2026-12-01).
+        s.game.paved_today = 7;
+        let card = s.card(yard, true).expect("the yard's card");
+        let used = card.rows.iter().find_map(|r| match r {
+            card::Row::Days { cargo: Cargo::Stone, what: "USED", days, .. } => Some(days[6]),
+            _ => None,
+        });
+        assert_eq!(used, Some(7), "today's stone used charted last");
     }
 
     /// The town hall plans nothing (the owner, 2026-11-27: "town hall does

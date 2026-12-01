@@ -4756,6 +4756,8 @@ If i dont priorityze the building they dont work in it, 2830 food in storage (18
   (The mill's card: 0 workers, empty. Cause: every barn full of food left 0 room for flour, so the mill had no work and after a day its places went, though grinding the barn's grain frees the room. Fix for every workshop whose input and output share a barn's or yard's room, the owner's choice)
 We want more bricks produced by default, like atleast 80
   (The kiln fired to what roofs and sites want plus 30, or 40 at least. Answer, recommended: a floor of 80)
+Give paving yard a 7 day history on how much have been used for that building
+  (Road stone was one count for the whole town, today's alone. Answers, both recommended: a chart on the yard's card like a workshop's, and with two yards or more the day's stone fills their sliders in turn, the first built first)
 
 == Session 96847a2d (2026-12-01) ==
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity
@@ -4777,6 +4779,8 @@ pull in ui-toucges and then start with cannon-explosion
   (Merged into main with today's later choices kept: no building waits for a day, no ballista or mail wait; the militia in the garrison with today's weaker swords and its own swing; MATERIALS REQUIRED as asked today, not NEEDED RESOURCES; the garrison once a weaponsmith or fletcher stands; no skeleton harms any tower, the mage tower and thunder mortar too)
 yes we need to handle the 2 cases where "1" for build menus exist twice, look into solving it brewery and thunder mortar
   (Asked: the hay cutter to resources, the brewery keeping food's 0 - the owner's pick over the brewery to homes; the training ground to arms, the thunder mortar on military's 0 - the recommended. No tab holds more than ten, an eleventh would show no digit, and a test holds it; the docs' keys put right where they had gone stale - storage's, the town tab's, the henhouse's)
+Black powder minimum target can be 50
+  (POWDER_KEEP 10 -> 50: the powder maker works while the town holds fewer than 50 barrels; an explosive storage holds 20, the rest lie in the storage yards)
 
 == Session 8ccd19c1 (2026-12-01) ==
 The construction of the hen house, after it is placed, keep the area of the pen stacked out se the player can see it while it is beeing constructed. And "Left of total" this is the oposite of what we want, make it "Materials required" 0/20 wood to start with so that the materials are deposited into it, just workign logic
@@ -4807,6 +4811,7 @@ pull latest and just build it now then continue your other tasks
 
 == Session e8a47373 (2026-12-01) ==
 Make it so that the garrison must have weapon smith or a fletcher built before it can be placed
+disbanded troops walks over mountins to go hom literly
 
 == What came of it: pull requests merged into main ==
 
@@ -5492,3 +5497,6 @@ Make it so that the garrison must have weapon smith or a fletcher built before i
 2026-12-01 21:25 UTC  PR #169: ui-touches brought in - the owner's work of 2026-11-29/30 that never reached main (militia in the garrison and the hall gone, iron step by step, mines as good old as new, no skeleton harms a tower, children grown in 24 days, the nearest fire brigade however far, new food icons...), with main's later choices kept where they differ
 2026-12-01 21:27 UTC  PR #170: The cannon's shot and the shell's burst made again as explosions with more bass (4 and 7 dB more below 150 Hz, as loud as before), worded as a close thunderclap since Stability refuses "cannon" and "explosion"
 2026-12-01 22:08 UTC  PR #171: Ten to a build tab - the hay cutter to resources and the training ground to arms, so the brewery is food's 0 and the thunder mortar military's 0 (each eleventh, shown a 1 that picked the first); a test keeps every tab to ten
+2026-12-01 22:20 UTC  PR #172: A paving yard's card charts its road stone used, the last six days and today so far, with the past year in its tip; with two yards or more the day's stone fills their sliders in turn, the first built first
+2026-12-01 22:21 UTC  PR #173: Black powder kept to 50 barrels, not 10 (POWDER_KEEP): the powder maker made 20 in three days on its own, at work every hour; an explosive storage holds 20, the rest lie in the yards
+2026-12-01 22:29 UTC  PR #175: Soldiers beyond their garrison's reach go home by way of the town hall, round mountains and water - a company let go far out walked straight over them; the same for soldiers fetching kit or arrows

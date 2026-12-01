@@ -1801,14 +1801,27 @@ impl Game {
         let Some(door) = self.buildings.get(to as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else { return };
         let mut path = Vec::new();
         let seed = hash2(to as u32, self.clock.tick as u32, 0x48);
-        let routed = self.fields.get(to as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, from, door, false, seed, STRAY, &mut path));
-        if !routed {
-            let hall = self.hall.and_then(|h| self.buildings.get(h as usize)).and_then(|b| b.as_ref()).map(|b| b.door_px());
-            let (mut there, mut back) = (Vec::new(), Vec::new());
-            let by_hall = hall.zip(self.far.as_ref()).is_some_and(|(hall, far)| self.nav.route(far, from, hall, false, seed, STRAY, &mut there) && self.nav.route(far, door, door, true, seed, STRAY, &mut back));
-            path = if by_hall { there.into_iter().chain(back).collect() } else { Vec::new() };
-        }
+        self.route_to(to, from, door, seed, &mut path);
         self.led.push(LedHorse { x: from.0, y: from.1, to, path, next: 0 });
+    }
+
+    /// A way into `path` from a point to building `to`'s `door`: by the
+    /// building's own field; beyond its reach, by way of the town hall on
+    /// the hall's map-wide field (`far`) - never across mountains or water.
+    /// False, `path` empty, with no way at all.
+    pub(crate) fn route_to(&self, to: u16, from: (f32, f32), door: (f32, f32), seed: u32, path: &mut Vec<(f32, f32)>) -> bool {
+        if self.fields.get(to as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, from, door, false, seed, STRAY, path)) {
+            return true;
+        }
+        path.clear();
+        let hall = self.hall.and_then(|h| self.buildings.get(h as usize)).and_then(|b| b.as_ref()).map(|b| b.door_px());
+        let (mut there, mut back) = (Vec::new(), Vec::new());
+        let by_hall = hall.zip(self.far.as_ref()).is_some_and(|(hall, far)| self.nav.route(far, from, hall, false, seed, STRAY, &mut there) && self.nav.route(far, door, door, true, seed, STRAY, &mut back));
+        if by_hall {
+            path.extend(there);
+            path.extend(back);
+        }
+        by_hall
     }
 
     /// The horses on their way walk on; one that arrives is kept there (or,
@@ -2870,6 +2883,7 @@ impl Game {
             cleared_days: [0; YEAR_DAYS as usize],
             cleared_today: 0,
             kills_days: [0; YEAR_DAYS as usize],
+            paved_days: [0; YEAR_DAYS as usize],
             kills_today: 0,
             burning: 0,
             quench: 0,
@@ -4238,6 +4252,13 @@ impl Game {
         self.count_at_dawn = now;
         self.flow_days.insert(0, self.flow_yesterday.to_vec());
         self.flow_days.truncate(FLOW_DAYS);
+        // Each paving yard's share of yesterday's road stone, into its record.
+        let yesterday = ((day + YEAR_DAYS - 1) % YEAR_DAYS) as usize;
+        for (i, used) in self.paved_by_yard() {
+            if let Some(b) = self.buildings[i as usize].as_mut() {
+                b.paved_days[yesterday] = used;
+            }
+        }
         self.paved_today = 0;
         // Yesterday's gain or loss in gold and in people (before today's taxes).
         let people = self.people() as u32;

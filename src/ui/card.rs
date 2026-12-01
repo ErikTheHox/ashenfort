@@ -81,7 +81,7 @@ pub(super) enum Row {
     Signs(Vec<(Trouble, String)>),
     /// What it made a day over the last seven days, oldest first, as bars
     /// (yesterday's lit), and over the past year.
-    Days { cargo: Cargo, days: [u32; 7], year: u32 },
+    Days { cargo: Cargo, what: &'static str, days: [u32; 7], year: u32 },
     /// Marks with a figure each, and the words for their tips: how many
     /// the town plan wants here, the most the player allows.
     Marks(Vec<MarkItem>),
@@ -1141,13 +1141,18 @@ impl Session {
         // today's lit, and over the past year (`made_days`), as a chart.
         let week = |per_day: &[u32; crate::config::YEAR_DAYS as usize], now: u32| week_and_today(per_day, g.clock.day(), now);
         if let Some(c) = output {
-            stats.push(Row::Days { cargo: c, days: week(&b.made_days, b.made[0].saturating_sub(b.made_at_dawn)), year: b.made_days.iter().sum() });
+            stats.push(Row::Days { cargo: c, what: "MADE", days: week(&b.made_days, b.made[0].saturating_sub(b.made_at_dawn)), year: b.made_days.iter().sum() });
         }
         // A farm's wood from clearing its land, as a good it makes, while it
         // has felled any.
         let cleared = b.cleared_days.iter().sum::<u32>() + b.cleared_today;
         if kind == Kind::Farm && cleared > 0 {
-            stats.push(Row::Days { cargo: Cargo::Wood, days: week(&b.cleared_days, b.cleared_today), year: b.cleared_days.iter().sum() });
+            stats.push(Row::Days { cargo: Cargo::Wood, what: "MADE", days: week(&b.cleared_days, b.cleared_today), year: b.cleared_days.iter().sum() });
+        }
+        // A paving yard's road stone used, the same way (the owner, 2026-12-01).
+        if kind == Kind::PavingYard && b.built {
+            let today = g.paved_by_yard().into_iter().find(|y| y.0 == i).map_or(0, |y| y.1);
+            stats.push(Row::Days { cargo: Cargo::Stone, what: "USED", days: week(&b.paved_days, today), year: b.paved_days.iter().sum() });
         }
         let made_room = b.yard_room() as u32;
         // (Arrows by the arrow: `Cargo::shown`.)
@@ -1626,7 +1631,7 @@ impl Session {
                     let f = format!("{pct}%");
                     text(frame, px + inner - text_width(&f), py + 2, &f, INK);
                 }
-                Row::Days { cargo, days, year } => {
+                Row::Days { cargo, days, year, .. } => {
                     art::goods_icon(frame, *cargo as usize, px, py + 1);
                     draw_days(frame, px, py, inner, days, *year, self.mouse);
                 }
@@ -1864,7 +1869,7 @@ impl Row {
     fn tip(&self, rx: i32, inner: i32) -> Option<Vec<String>> {
         match self {
             Row::Signs(signs) => signs.get((rx / (SIGN_W + SIGN_GAP)).max(0) as usize).map(|(_, line)| vec![line.clone()]),
-            Row::Days { cargo, days, year } => Some(vec![days_tip(&format!("{} MADE", cargo.name()), rx, days, *year)]),
+            Row::Days { cargo, what, days, year } => Some(vec![days_tip(&format!("{} {what}", cargo.name()), rx, days, *year)]),
             Row::Marks(marks) => marks_tip(marks, rx),
             Row::Recipe { from, to, work, progress } => {
                 let pct = progress.map(|p| (p * 100.0) as u32);
@@ -1986,7 +1991,7 @@ mod tests {
     /// the year (the owner, 2026-11-24).
     #[test]
     fn a_days_tip_is_the_day_pointed_at() {
-        let row = Row::Days { cargo: Cargo::Stone, days: [1, 2, 3, 4, 5, 6, 7], year: 90 };
+        let row = Row::Days { cargo: Cargo::Stone, what: "MADE", days: [1, 2, 3, 4, 5, 6, 7], year: 90 };
         let at = |k: i32| row.tip(art::ICON + 4 + k * DAY_W + 1, 200).unwrap();
         assert_eq!(at(6), vec!["STONE MADE TODAY SO FAR: 7"]);
         assert_eq!(at(5), vec!["STONE MADE YESTERDAY: 6"]);
