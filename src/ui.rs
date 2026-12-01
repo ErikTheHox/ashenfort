@@ -273,7 +273,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Farm),
             Tool::Build(Kind::Forager),
             Tool::Build(Kind::Hunter),
-            Tool::Build(Kind::HayCutter),
+            // (The hay cutter in RESOURCES since 2026-12-01: ten to a tab.)
             Tool::Build(Kind::SheepFarm),
             Tool::Build(Kind::PigFarm),
             Tool::Build(Kind::Henhouse),
@@ -294,6 +294,9 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::SulphurMine),
             // (Magic: `config::MAGIC`.)
             Tool::Build(Kind::CrystalMine),
+            // (From FOOD, 2026-12-01, the owner's: the brewery was the
+            // eleventh there, with no digit of its own.)
+            Tool::Build(Kind::HayCutter),
         ],
     ),
     (
@@ -349,6 +352,9 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::BombForge),
             // (Magic: `config::MAGIC`.)
             Tool::Build(Kind::StoneCircle),
+            // (From MILITARY, 2026-12-01, the owner's: the thunder mortar
+            // was the eleventh there, with no digit of its own.)
+            Tool::Build(Kind::TrainingGround),
         ],
     ),
     (
@@ -364,8 +370,7 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Gate),
             Tool::Build(Kind::Tower),
             Tool::Build(Kind::Ballista),
-            // (Last, the keys before it as they were: 2026-11-27.)
-            Tool::Build(Kind::TrainingGround),
+            // (The training ground in ARMS since 2026-12-01: ten to a tab.)
             // (Black powder: `config::BLACK_POWDER`.)
             Tool::Build(Kind::CannonTower),
             // (Magic: `config::MAGIC`.)
@@ -381,9 +386,11 @@ pub fn category_name(c: usize) -> &'static str {
     MENU.get(c).map_or("?", |m| m.0)
 }
 
-/// The digit that picks item `i` of an open list: 1 to 9, then 0.
+/// The digit that picks item `i` of an open list: 1 to 9, then 0 - and
+/// none past the tenth, which no digit picks (an eleventh showed a 1 till
+/// 2026-12-01; no tab has one now, `every_build_tab_has_a_digit_for_each`).
 fn item_digit(i: usize) -> String {
-    ((i + 1) % 10).to_string()
+    if i < 10 { ((i + 1) % 10).to_string() } else { String::new() }
 }
 /// The building whose picture each category's tab shows.
 
@@ -6041,6 +6048,20 @@ mod tests {
     /// should ever launch 2 windows"): its ARMY tab first, its STORE tab
     /// the card in the panel's place; either X lets it go, and opened anew
     /// it is on ARMY again.
+    /// Every build tab fits the digits (the owner, 2026-12-01: an eleventh
+    /// entry showed a 1, and no key picked it): no more than ten in a tab,
+    /// each with a digit of its own, the tenth 0.
+    #[test]
+    fn every_build_tab_has_a_digit_for_each() {
+        for tab in 0..MENU.len() {
+            let tools = menu_tools(tab);
+            assert!(tools.len() <= 10, "{}: {} entries, ten digits", MENU[tab].0, tools.len());
+            let digits: Vec<String> = (0..tools.len()).map(item_digit).collect();
+            assert!(digits.iter().all(|d| d.len() == 1), "{}: {digits:?}", MENU[tab].0);
+        }
+        assert_eq!((item_digit(9), item_digit(10)), ("0".to_string(), String::new()), "the tenth 0, an eleventh none");
+    }
+
     #[test]
     fn a_garrison_opens_one_window_with_tabs() {
         use crate::sim::building::Pose;
