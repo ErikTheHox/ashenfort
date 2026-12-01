@@ -4637,6 +4637,12 @@ Lets reserch how we can add magic to the game. i think right now mining blue cry
 yes write up the magic-plan
   (The plan: dokumentation/magic-plan.md)
 
+== Session 55301605 (2026-12-01) ==
+ashenfort-site optimize it for google, is there things we miss that will help us on google
+Q1: yes do 3-9. Q2: yes , but skip "tower defence" for now. Q3:  yes do that. Q4: i will do it my self done it before
+then after list 1-2 and what i need to do my self again , when you are done
+  (ashenfort-site #22; Search Console and links from other sites are the owner's: ashenfort-site dokumentation/search.md)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -5293,3 +5299,4 @@ yes write up the magic-plan
 2026-11-30 19:56 UTC  PR #128: Every kind of the dead at least a skeleton's pace (giants, armoured, bloated); arrows faster and surer (6 px a tick, a hit within 4 px: 63% within reach, 49% before); a ballista's and a cannon tower's panel show their ammunition and their reload as a ring; the fire shell's fire ring 14 px
 2026-11-30 21:10 UTC  PR #130: Towers' panels in pictures and figures - crew, bows, arrows, training under a gear, words in tips - and a tower's kills a day, a skull by a workplace's seven-day chart; every arrow, bolt and shell counts its kills to the tower it was shot from
 2026-12-01 09:11 UTC  PR #132: Magic, the plan (not built) - crystal veins blasted out with black powder, a stone circle charging them with ale by night, the mage tower's lightning at necromancers and crows first, the thunder mortar behind the wall as the top weapon; behind config::MAGIC, in four phases
+2026-12-01 10:07 UTC  ashenfort-site PR #22: Search engines - robots.txt and sitemap.xml, titles that name the genre (free pixel city builder, undead), the play page canonical, WebSite and VideoGame described for Google, one address per page (/index.html, /download.html and www sent on with 301), a 192 px icon
