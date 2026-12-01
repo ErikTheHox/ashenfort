@@ -4650,6 +4650,7 @@ its now on google search console. can we make a swedish version of the website, 
 i want one verision of the website if user have swedish in there language! or what do you think is good?
   (Answers: Swedish pages at /sv/, a Swedish browser sent there once, a Svenska/English link; Å Ä Ö in the game's font; the vote on every page; the play page in Swedish too)
 
+<<<<<<< HEAD
 == Session d5281cdd (2026-12-01) ==
 can you by ads from google without having a company?
 its just a add for the game ashenfort, was thinking of throwing like 200sek to see if i can get some traffic, i mean i have put 1000sek on  ai for it already :D
@@ -4658,6 +4659,13 @@ is sulphur, coal to make bombs in the game good enough, or should i have another
   (Answer: real black powder is about 75% saltpetre; the recipe has the two small parts and not the main one)
 do a plan for it no implementation, a proccessing building will be needed to convert manour to saltpetre i guess would be agood step
   (The plan: dokumentation/saltpetre-plan.md)
+=======
+== Session b8711ad1 (2026-12-01) ==
+list building with odd wood / stone cost numbers anything that is not cleanely divisible by 5
+yes do that, round up to next multiple of 5, we want to incease costs of constructions
+  (COST_RAISE rounded up to a multiple of 5, bricks too; the cannon tower 40 wood, 39 before)
+yes and merge it as well when done
+>>>>>>> origin/main
 
 == What came of it: pull requests merged into main ==
 
@@ -5318,3 +5326,5 @@ do a plan for it no implementation, a proccessing building will be needed to con
 2026-12-01 10:07 UTC  ashenfort-site PR #22: Search engines - robots.txt and sitemap.xml, titles that name the genre (free pixel city builder, undead), the play page canonical, WebSite and VideoGame described for Google, one address per page (/index.html, /download.html and www sent on with 301), a 192 px icon
 2026-12-01 11:20 UTC  ashenfort-site PR #23: The vote - a gold strip under the bar on every page to Ashenfort's entry in SweClockers' and ASUS's competition, gone when its voting closes (end of 13 December)
 2026-12-01 11:55 UTC  ashenfort-site PR #24: Swedish - the site in Swedish under sv/ (first page, download, play), a browser with Swedish among its languages sent there unless English was chosen in the bar, hreflang and the sitemap for both, the game's Å Ä Ö in the headings; the first page's demo line no longer says "no sound, nothing saved"
+2026-12-01 11:52 UTC  PR #138: Costs rounded up to a multiple of 5 - COST_RAISE's x1.3 to the next 5, not the next whole unit (33 wood 35, 39 40, 13 15, 11 15; stone and bricks too); the cannon tower 40 wood (39 before)
+2026-12-01 11:59 UTC  PR #139: Saltpetre, the plan (not built) - the pig, sheep and horse farms heap manure while a saltpetre works stands, the works boils 8 manure and 2 wood into 4 saltpetre, a barrel of powder takes 4; six decisions left to the owner
