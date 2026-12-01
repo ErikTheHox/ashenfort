@@ -413,15 +413,13 @@ fn a_soldier_in_sight_goes_before_a_villager() {
     assert!(matches!(d.prey, Prey::Soldier(_)), "it goes for {:?}", d.prey);
 }
 
-/// A tower before the town is as good a prize as a house (the owner,
-/// 2026-11-29: "a wall and soldiers should not really differ, if a wall
-/// then that is a good target"; till then the dead walked on past a tower
-/// to the hall, burning it only if their way led beside it): with a tower
-/// 260 px east of the hall and 120 px aside of the straight way in, a
-/// raid from the east sets upon it before any of it is near the hall. (Set
-/// alight till 2026-11-30, when the towers became stone: torn at since.)
+/// A tower before the town is passed by (the owner, 2026-11-30: "make sure
+/// that skeletons dont attack tower"): with a tower 260 px east of the hall
+/// and 120 px aside of the straight way in, a raid of skeletons from the
+/// east comes to the hall and leaves the tower whole. (2026-11-29 till then
+/// a tower was as good a prize as a house, and set upon first.)
 #[test]
-fn a_tower_before_the_town_is_gone_for() {
+fn a_tower_before_the_town_is_passed_by() {
     let mut game = Game::with_world(World::blank(SIZE), 5);
     (game.autonomy, game.locks_off) = (false, true);
     game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: C + 0.5, y: C + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
@@ -446,7 +444,7 @@ fn a_tower_before_the_town_is_gone_for() {
             break;
         }
     }
-    assert!(alight.is_some_and(|a| at_hall.is_none_or(|h| a <= h)), "the tower set upon at {alight:?}, the first by the hall at {at_hall:?}");
+    assert!(at_hall.is_some() && alight.is_none(), "the tower set upon at {alight:?}, the first by the hall at {at_hall:?}");
 }
 
 /// Three companies of bowmen side by side 30 px behind the east wall, the

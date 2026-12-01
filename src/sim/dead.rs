@@ -545,7 +545,7 @@ impl Lay<'_> {
     /// Pushed away from the others close by (`DEAD_SPREAD`, `DEAD_PUSH`),
     /// so a raid comes on as a spread-out crowd and not in single file -
     /// but not onto what it may not step on, nor while far off and unseen
-    /// (they go cell by cell there), nor in the air. (Each set against the
+    /// (they hurry there, one behind another), nor in the air. (Each set against the
     /// others by where it stood as the tick began, `was`, as they are in
     /// `crowd`: else all of a crowd walking one way push one another on.)
     fn spread(&self, s: &mut Skeleton, was: (f32, f32), crowd: &Crowd) {
@@ -1639,33 +1639,6 @@ impl Game {
             }
             return;
         }
-        // Far out and out of sight, on along the way DEAD_FAR_CELLS cells a
-        // tick - stopping short of a wall, a moat, a building, water or the
-        // town's reach, from where they go on as ever. (They rise at the
-        // map's edge since 2026-11-21; nobody sees them hurry, and they come
-        // about when they did, from RAID_DISTANCE.)
-        if self.far_off(s.x, s.y) {
-            let mut at = (cx, cy);
-            if let Some(far) = self.dead_far.as_ref() {
-                for _ in 0..DEAD_FAR_CELLS {
-                    let d = far.dir_at(at.0, at.1);
-                    if d == DIR_GOAL || d == DIR_NONE {
-                        break;
-                    }
-                    let next = (at.0 + DIRS[d as usize].0, at.1 + DIRS[d as usize].1);
-                    let (nx, ny) = (next.0 as f32 * c + c / 2.0, next.1 as f32 * c + c / 2.0);
-                    if !self.world.inside(nx as i32, ny as i32) || self.barred(s.kind, nx, ny) || self.climb_pace(nx, ny) < 1.0 || self.building_beside(nx, ny, giant).is_some() || !self.far_off(nx, ny) {
-                        break;
-                    }
-                    at = next;
-                }
-            }
-            if at != (cx, cy) {
-                let to = (at.0 as f32 * c + c / 2.0, at.1 as f32 * c + c / 2.0);
-                (s.look, s.x, s.y) = ((2.0 * to.0 - s.x, 2.0 * to.1 - s.y), to.0, to.1);
-                return;
-            }
-        }
         // Drawn to a garrison (`pulled_to`): along its own way, from
         // wherever that reaches; else on toward the town as ever. (Not on
         // the tide: its own way is the living's, through the gatehouses -
@@ -1680,7 +1653,12 @@ impl Game {
         }
         let (dx, dy) = DIRS[dir as usize];
         let (tx, ty) = ((cx + dx) as f32 * c + c / 2.0, (cy + dy) as f32 * c + c / 2.0);
-        let pace = self.pace(s) * self.hurry(s, k, arrays);
+        // (Far out and out of sight, DEAD_FAR_PACE times as fast, along
+        // their own way as ever: the owner, 2026-11-30, "a gentler
+        // speed-up" - DEAD_FAR_CELLS cells of 4 px a tick, ninety times
+        // their pace, till then.)
+        let far = if self.far_off(s.x, s.y) { DEAD_FAR_PACE } else { 1.0 };
+        let pace = self.pace(s) * self.hurry(s, k, arrays) * far;
         // Turned to a building near by: straight for it, at the raid's
         // pace - one free to go only (not held in its rank before the
         // horn, above): the raid comes on as one.
@@ -2613,7 +2591,7 @@ impl Game {
             }
         }
         let Some(b) = s.lured else { return false };
-        let to = self.buildings.get(b as usize).and_then(|b| b.as_ref()).filter(|t| tears(t) && !self.before_wall(b, s.x, s.y)).map(|b| (b.pose.x, b.pose.y));
+        let to = self.buildings.get(b as usize).and_then(|b| b.as_ref()).filter(|t| tears(t) && !self.skeleton_proof(b)).map(|b| (b.pose.x, b.pose.y));
         let step = to.and_then(|(tx, ty)| {
             let d = (tx - s.x).hypot(ty - s.y);
             let (nx, ny) = (s.x + (tx - s.x) / d.max(0.01) * pace, s.y + (ty - s.y) / d.max(0.01) * pace);
@@ -2631,17 +2609,15 @@ impl Game {
         }
     }
 
-    /// Is (x, y) before the wall tower `b` stands on - out on the dead's side
-    /// of it? From there a tower is as the wall is (the owner, 2026-11-30:
-    /// "not attackable from the front of the wall, only from on the wall or
-    /// on the players side of the wall. giants and units that can attack the
-    /// wall can attack towers from the front still"): only a giant's club
-    /// harms it, as it does the wall; a skeleton neither tears at it nor is
-    /// drawn to it. (A tower faces the town, its door inside: the dead's
-    /// side is behind it, beyond the wall's outer face.)
-    fn before_wall(&self, b: u16, x: f32, y: f32) -> bool {
-        let Some(t) = self.buildings.get(b as usize).and_then(|t| t.as_ref()).filter(|t| stone_tower(t.kind())) else { return false };
-        t.pose.local(x, y).1 < -WALL_WIDTH / 2.0 && self.lines.iter().flatten().any(|l| l.towers.contains(&b))
+    /// Is `b` a tower - out of a skeleton's reach wherever it stands? Only a
+    /// giant's club harms one, as it does the wall; a skeleton neither tears
+    /// at it nor is drawn to it, but goes for the wall and climbs it (the
+    /// owner, 2026-11-30: "make sure that skeletons dont attack tower, make
+    /// sure the only attack wals and climbns them"; earlier that day only
+    /// from before the wall it stood on: "not attackable from the front of
+    /// the wall, only from on the wall or on the players side").
+    fn skeleton_proof(&self, b: u16) -> bool {
+        self.buildings.get(b as usize).and_then(|t| t.as_ref()).is_some_and(|t| stone_tower(t.kind()))
     }
 
     /// Is there room at a building for one more of the dead to tear at it:
@@ -2666,7 +2642,7 @@ impl Game {
             for qx in (sx - reach).max(0)..=(sx + reach).min(w as i32 - 1) {
                 let k = qy as usize * w + qx as usize;
                 for &i in &self.built.items[self.built.start[k] as usize..self.built.start[k + 1] as usize] {
-                    let Some(b) = self.buildings.get(i as usize).and_then(|b| b.as_ref()).filter(|b| tears(b) && !b.kind().laid()).filter(|_| !self.before_wall(i, x, y)) else { continue };
+                    let Some(b) = self.buildings.get(i as usize).and_then(|b| b.as_ref()).filter(|b| tears(b) && !b.kind().laid()).filter(|_| !self.skeleton_proof(i)) else { continue };
                     let d = (b.pose.x - x).hypot(b.pose.y - y);
                     if d <= DEAD_LURE && best.is_none_or(|(least, at)| d < least || (d == least && i < at)) && self.tearing_room(i) {
                         best = Some((d, i));
@@ -3127,12 +3103,12 @@ impl Game {
             (false, true) => b.kind() != Kind::Moat && b.progress > 0,
             (false, false) => b.kind() == Kind::Gate || tears(b),
         };
-        // (A skeleton before a wall cannot get at a tower on it: `before_wall`.)
+        // (A skeleton never gets at a tower: `skeleton_proof`.)
         ways.iter()
             .flat_map(|&(ux, uy)| reaches.iter().map(move |&r| (ux * r, uy * r)))
             .filter(|&(dx, dy)| self.world.inside((x + dx) as i32, (y + dy) as i32) && self.blocked(if giant { DeadKind::Giant } else { DeadKind::Skeleton }, x + dx, y + dy))
             .filter_map(|(dx, dy)| self.building_by(x + dx, y + dy))
-            .find(|&b| self.buildings[b as usize].as_ref().is_some_and(breaks) && (giant || !self.before_wall(b, x, y)))
+            .find(|&b| self.buildings[b as usize].as_ref().is_some_and(breaks) && (giant || !self.skeleton_proof(b)))
     }
 
     /// Whom one of the dead goes for: the nearest soldier out in the open
@@ -3375,7 +3351,7 @@ impl Game {
 /// wall's sections (since 2026-11-23) - and what lies on the ground.
 /// The garrisons that draw the dead (`pulled_to`): those with soldiers.
 fn garrisons(kind: Kind) -> bool {
-    matches!(kind, Kind::Garrison | Kind::MilitiaHall)
+    matches!(kind, Kind::Garrison)
 }
 
 /// What the dead tear at with their hands, and a giant clubs (siege-plan.md,
@@ -3395,7 +3371,7 @@ fn stone_tower(kind: Kind) -> bool {
 /// The soldiers' buildings and the works that are no wall: four times as
 /// long under a skeleton's hands as a house, and a giant's eight blows.
 fn stout(kind: Kind) -> bool {
-    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar | Kind::Garrison | Kind::MilitiaHall | Kind::Armory)
+    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar | Kind::Garrison | Kind::Armory)
 }
 
 /// What the dead come to the town for (`tide`): a building that burns, the

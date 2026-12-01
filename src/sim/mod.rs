@@ -2071,12 +2071,16 @@ impl Game {
                 vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
             }
             // The militia's wooden arms, the woodwright's since 2026-11-26:
-            // a wooden spear for each place free, and a wooden shield for
-            // each of them without one.
+            // a wooden spear and a wooden shield for each of the militia
+            // hired and waiting for them, and kept over for one company
+            // more (HIRE_SIZE) while a garrison has places free (the owner,
+            // 2026-11-30: a smaller reserve - kept for every free place,
+            // every garrison drained a young town's wood; the militia's own
+            // hall's places till that day).
             Kind::Woodwright => {
-                let militia = kit(room(Kind::MilitiaHall));
-                let unshielded = self.soldiers.iter().filter(|s| s.arm == war::Arm::Militia && !s.shield).count() as u32;
-                vec![(Cargo::WoodSpears, militia), (Cargo::WoodShields, militia + unshielded)]
+                let spare = kit(room(Kind::Garrison)).min(HIRE_SIZE as u32);
+                let due = |c: Cargo| self.soldiers.iter().filter(|s| s.kit_due.contains(&c)).count() as u32;
+                vec![(Cargo::WoodSpears, spare + due(Cargo::WoodSpears)), (Cargo::WoodShields, spare + due(Cargo::WoodShields))]
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (kit(room(Kind::Garrison)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
@@ -2088,7 +2092,7 @@ impl Game {
                 let ballistas = self.built_of(Kind::Ballista).count() as u32;
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
-            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::Militia) + kit(room(Kind::Garrison) + room(Kind::MilitiaHall)))],
+            Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::Militia) + kit(room(Kind::Garrison)))],
             _ => Vec::new(),
         };
         wants.into_iter().map(|(c, want)| (c, (want as f32 * focus).round() as u32)).collect()
@@ -2516,6 +2520,19 @@ impl Game {
                 Ok(())
             }
             Command::Place(pose) => {
+                // The villagers' sites not yet begun under it give way
+                // (`give_way`): cleared as CLEAR clears a site, then it is placed.
+                let fitted = if pose.kind == Kind::Farm { self.fit_layout(pose) } else { pose };
+                let over = self.give_way(&fitted);
+                if !over.is_empty() {
+                    if let Some(why) = self.locked(pose.kind) {
+                        return Err(why);
+                    }
+                    self.check_place_player(&fitted)?;
+                    for i in over {
+                        self.demolish(i)?;
+                    }
+                }
                 // The player's building is built as its blueprint showed it
                 // - one layout, never fitted to the ground (the owner,
                 // 2026-11-21) - but a farm, whose silo and shed are set
@@ -2663,13 +2680,51 @@ impl Game {
     }
 
     pub fn check_place(&self, pose: &Pose) -> Result<(u16, u16), &'static str> {
+        self.check_place_over(pose, &[])
+    }
+
+    /// `check_place` for the player: the villagers' sites that give way to
+    /// the building (`give_way`) taken as gone.
+    pub fn check_place_player(&self, pose: &Pose) -> Result<(u16, u16), &'static str> {
+        let over: Vec<Pose> = self.give_way(pose).iter().filter_map(|&i| self.buildings[i as usize].as_ref().map(|b| b.pose)).collect();
+        self.check_place_over(pose, &over)
+    }
+
+    /// The sites the villagers marked themselves (`Building::founded`), not
+    /// yet begun, that a building placed as `pose` would stand on (or keep
+    /// clear, or that keep its ground clear): they give way to the
+    /// player's (the owner, 2026-11-30: "we dont want auto geneated things
+    /// to block buildings"). Walls and moats never.
+    pub fn give_way(&self, pose: &Pose) -> Vec<u16> {
+        let keeps = pose.kind.keeps_ground();
+        self.buildings.iter().enumerate().filter_map(|(i, b)| {
+            let b = b.as_ref().filter(|b| b.founded && !b.built && b.progress == 0 && b.line.is_none() && !b.kind().laid())?;
+            let p = &b.pose;
+            let d = p.reach_all() + pose.reach_all() + 2.0;
+            if (p.x - pose.x).abs() > d || (p.y - pose.y).abs() > d {
+                return None;
+            }
+            let mut hit = false;
+            p.pixels(0.0, |x, y, _, _| {
+                let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+                hit |= pose.contains(cx, cy, 0.0) || (keeps && pose.owns(cx, cy));
+            });
+            if !hit && p.kind.keeps_ground() {
+                pose.pixels(0.0, |x, y, _, _| hit |= p.owns(x as f32 + 0.5, y as f32 + 0.5));
+            }
+            hit.then_some(i as u16)
+        }).collect()
+    }
+
+    /// `check_place`, the sites in `over` taken as gone.
+    fn check_place_over(&self, pose: &Pose, over: &[Pose]) -> Result<(u16, u16), &'static str> {
         match (pose.kind, self.hall) {
             (Kind::TownHall, Some(_)) => return Err("THERE IS ALREADY A TOWN HALL"),
             (Kind::TownHall, None) => {}
             (_, None) => return Err("BUILD A TOWN HALL FIRST"),
             _ => {}
         }
-        let door = pose.can_place(&self.world, &self.buildings)?;
+        let door = pose.can_place_over(&self.world, &self.buildings, false, over)?;
         // A mine stands on a node of what it digs, one mine to a node - a
         // sulphur quarry on its pit's very middle (`fit_pit`).
         if pose.kind.quarries().is_some() {
@@ -2818,6 +2873,7 @@ impl Game {
             staff: None,
             first: false,
             disabled: false,
+            founded: false,
             zone: building::full_zone(),
             road_stone: ROAD_BUDGET,
             kiln: 0,

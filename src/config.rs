@@ -825,8 +825,9 @@ pub const BRICK_KILNS: usize = 2;
 /// - each the day before the one named, so it stands marked out by then -
 /// and from the first day of summer what the weaponsmith needs: a stone
 /// quarry (the coal and iron mines' lock), a coal mine (a charcoal burner
-/// from CHARCOAL_DAY if none could be marked), then an iron mine, a smelter
-/// once the iron mine stands, and the weaponsmith. The player's own counted.
+/// from CHARCOAL_DAY if none could be marked), then as each opens - the one
+/// before it built (`Kind::built_first`, the owner, 2026-11-29) - an iron
+/// mine, a smelter and the weaponsmith. The player's own counted.
 pub const ARROWSMITH_DAY: u32 = SEASON_DAYS + 3;
 pub const WOODWRIGHT_DAY: u32 = SEASON_DAYS + 5;
 pub const CHARCOAL_DAY: u32 = SEASON_DAYS + 2;
@@ -1053,7 +1054,7 @@ pub const KILN_DAYS: u32 = 4;
 pub const SHIELD_TICKS: u32 = 480;
 /// Of wood alone (the owner, 2026-11-26): a wooden spear from a unit of
 /// wood in WOOD_SPEAR_TICKS, a wooden shield from two in WOOD_SHIELD_TICKS -
-/// the militia's arms (`Kind::MilitiaHall`).
+/// the militia's arms (`war::Arm::Militia`).
 pub const WOOD_SPEAR_TICKS: u32 = 300;
 pub const WOOD_SHIELD_TICKS: u32 = 360;
 pub const BOW_TICKS: u32 = 600;
@@ -1084,7 +1085,8 @@ pub const SWORD_REACH: f32 = 5.0;
 /// does not wheel about (the owner, 2026-11-24).
 pub const ENGAGE_RANGE: f32 = 40.0;
 pub const SWORD_HIT: u8 = 1;
-/// The militia (`Kind::MilitiaHall`, the owner, 2026-11-26): a weaker front
+/// The militia (`war::Arm::Militia`, hired at the garrison since 2026-11-30
+/// - at the militia hall till then; the owner, 2026-11-26): a weaker front
 /// line - MILITIA_HIT blow every MILITIA_SWING, its spear reaching
 /// MILITIA_REACH - and a wooden shield takes WOOD_SHIELD_WOUNDS more blows.
 /// (Its own swing, half as long again as a sword's, since 2026-12-01, the
@@ -1459,9 +1461,11 @@ pub const RAID_DISTANCE: f32 = 1500.0;
 /// Since 2026-11-21 (the owner) a raid rises at the edge of the map,
 /// RAID_EDGE short of it, the way it comes from - always there, since
 /// 2026-11-25 (`Game::find_raid_from`); beyond RAID_DISTANCE of
-/// the town hall, out of sight, the dead come on DEAD_FAR_CELLS cells (of
-/// 4 px) a tick along their way - so they come about when they did, and
-/// the way they come, the whole of it, can be walled.
+/// the town hall and of the town, out of sight, the dead come on along their
+/// way DEAD_FAR_PACE times as fast as they walk (since 2026-11-30, the
+/// owner: "a gentler speed-up"; DEAD_FAR_CELLS cells of 4 px a tick, some
+/// ninety times, till then: they seemed to rise half way in) - and the way
+/// they come, the whole of it, can be walled.
 pub const RAID_EDGE: f32 = 32.0;
 /// The losses the town remembers (`Game::losses`): the last so many. Where
 /// someone died a small skull floats up LOSS_MARK_RISE of the interface's
@@ -1487,7 +1491,8 @@ pub const DEAD_WAY_BACK: i32 = 4;
 pub const GARRISON_PULL: f32 = 50.0;
 pub const HOME_PULL: f32 = 1.0;
 pub const DEAD_PULL_TICKS: u64 = 40;
-pub const DEAD_FAR_CELLS: u32 = 8;
+/// How much faster the dead come on far off and unseen (`RAID_EDGE`).
+pub const DEAD_FAR_PACE: f32 = 3.0;
 /// The dead spread out (the owner, 2026-11-23: so the player sees how many
 /// are coming; 12 until 2026-11-24, when the owner had them come a little
 /// closer together): each is pushed away from every other within DEAD_SPREAD of
@@ -1856,7 +1861,7 @@ pub const BURN_TICKS: u32 = 4200;
 /// 30min-60min"; siege-plan.md, B): a skeleton's blow on a finished
 /// building is SKELETON_BLOW of it, as on a gatehouse - thirty-two blows,
 /// ten skeletons 38 game minutes - and on a tower, a ballista, a garrison
-/// or a militia hall TEAR_TOUGH of that. No more than TEAR_CROWD tear at
+/// or an armory TEAR_TOUGH of that. No more than TEAR_CROWD tear at
 /// one building at once (TEAR_CROWD_HALL at the town hall); one of the dead
 /// within DEAD_LURE of a building with room at it turns to it.
 pub const TEAR_TOUGH: f32 = 0.25;
@@ -2373,14 +2378,14 @@ pub const BUCKET_SPACING: f32 = 6.0;
 pub const FIRE_CREW: usize = 12;
 pub const FIRE_CALL: f32 = 200.0;
 pub const QUENCH_WORK: u32 = 400;
-/// A fire brigade keeps one fire wagon, for a building that burns within
-/// BRIGADE_REACH of it (see BRIGADE_CREW for who answers): no bucket line,
-/// no water near needed. Drawn up BRIGADE_STAND px from the building, its
-/// pump throws as much water as BRIGADE_PUMP hands in a line with the water
-/// beside them. The villagers found one in
-/// a town of BRIGADE_PEOPLE, where BRIGADE_HOUSES houses or more stand
-/// outside every brigade's reach. (The reach is also written out in the
-/// build menu and the brigade's status line: `ui.rs`.)
+/// A fire brigade keeps one fire wagon, for a building that burns anywhere
+/// - the nearest brigade with its wagon home goes, however far (the owner,
+/// 2026-11-30; only within BRIGADE_REACH till then; see BRIGADE_CREW for
+/// who answers): no bucket line, no water near needed. Drawn up
+/// BRIGADE_STAND px from the building, its pump throws as much water as
+/// BRIGADE_PUMP hands in a line with the water beside them. The villagers
+/// found one in a town of BRIGADE_PEOPLE, where BRIGADE_HOUSES houses or
+/// more stand further than BRIGADE_REACH from every brigade.
 pub const BRIGADE_REACH: f32 = 400.0;
 
 /// The build area of the town hall or a town planner with its slider at
@@ -2400,8 +2405,8 @@ pub const BRIGADE_PUMP: u32 = 12;
 /// Its fire wagon (the owner, 2026-11-24): the brigade keeps it with
 /// BRIGADE_HORSES horse to draw it, led in from a horse farm and fed hay
 /// as a mine's cart horse (none yet: the wagon is pulled by hand). When a
-/// building in its reach burns, up to BRIGADE_CREW grown villagers nearest
-/// the brigade (within BRIGADE_REACH of it) - at work, at home asleep, on an
+/// building burns, the BRIGADE_CREW grown villagers nearest the brigade,
+/// wherever they are - at work, at home asleep, on an
 /// errand - run there, at FIRE_RUN times their pace; the first there drives
 /// the wagon to the fire, the rest go on to it. Each of them at the wagon
 /// throws water from it besides its pump: the more come, the sooner the
@@ -2416,10 +2421,12 @@ pub const BRIGADE_HOUSES: usize = 6;
 /// this far toward its front: in the corner of the cross, a pixel or so from
 /// both walls.
 pub const HALL_WELL: (f32, f32) = (18.0, 20.0);
-/// Days of childhood (a year): children do not work.
-pub const CHILD_DAYS: i32 = YEAR_DAYS as i32;
-/// Villagers die of old age somewhere between these ages, in days (5-7 years).
-pub const LIFE_DAYS: (u32, u32) = (5 * YEAR_DAYS, 7 * YEAR_DAYS);
+/// Days of childhood (24, three seasons, since 2026-11-30, the owner's;
+/// a year, 32, till then): children do not work.
+pub const CHILD_DAYS: i32 = 24;
+/// Villagers die of old age somewhere between these ages, in days (6-8
+/// years since 2026-11-30, the owner's; 5-7 till then).
+pub const LIFE_DAYS: (u32, u32) = (6 * YEAR_DAYS, 8 * YEAR_DAYS);
 /// Chance per day that a house with two adults, a free bed and a fed village
 /// has a child, by season: spring, summer, autumn, winter.
 pub const BIRTH_CHANCE: [f32; 4] = [0.05, 0.026, 0.011, 0.004];
@@ -2650,8 +2657,8 @@ pub const FENCE_TICKS: u32 = 24;
 /// where at least NODE_SHARE of a NODE_CELL-pixel square is that ore, no two
 /// of a kind closer than NODE_SPACING. A mine goes within NODE_REACH of one,
 /// one mine to a node. It never runs out: a miner brings up a unit every
-/// MINE_TICKS, but a mine digs less as it ages, down to half after
-/// MINE_DECLINE_YEARS, and no less after that.
+/// MINE_TICKS, as fast when old as when new (it dug half as much after 20
+/// years till 2026-11-29: the owner took that out).
 pub const NODE_CELL: usize = 128;
 pub const NODE_SHARE: f32 = 0.2;
 pub const NODE_SPACING: f32 = 600.0;
@@ -2848,7 +2855,6 @@ pub const MINE_BATCH: u8 = 5;
 /// A coal mine digs this many times as fast as a stone or iron mine: coal is
 /// the village's fuel.
 pub const COAL_MINE_PACE: f32 = 3.0;
-pub const MINE_DECLINE_YEARS: u32 = 20;
 /// For the expected yearly output shown on a building: the share of a day a
 /// worker spends at the work itself, once walking, eating and rest are taken off.
 pub const WORK_SHARE: f32 = 0.45;

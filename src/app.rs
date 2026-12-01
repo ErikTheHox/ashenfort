@@ -487,6 +487,10 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         }
         if !picking && pressed(&settings, Action::Sounds) {
             tools.open = !tools.open;
+            // (Opened in a game: every tower's ammunition full at once - `Game::fill_tower_ammo`.)
+            if let (true, Screen::Playing { session, .. }) = (tools.open, &mut screen) {
+                session.game.fill_tower_ammo();
+            }
         }
         if !picking && pressed(&settings, Action::Fullscreen) {
             settings.fullscreen = !settings.fullscreen;
