@@ -114,16 +114,22 @@ pub const CARPENTRY: [Cargo; 3] = [Cargo::Barrels, Cargo::Carts, Cargo::HorseCar
 pub const WEAPONRY: [Cargo; 3] = [Cargo::Shields, Cargo::Swords, Cargo::Mail];
 pub const WOODWORK: [Cargo; 2] = [Cargo::WoodSpears, Cargo::WoodShields];
 pub const FLETCHING: [Cargo; 4] = [Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
+/// A bomb forge's shells: thunder shells too with magic (`config::MAGIC`).
+pub const SHELLS: &[Cargo] = if MAGIC { &[Cargo::FireShells, Cargo::ThunderShells] } else { &[Cargo::FireShells] };
 
 /// What can be ordered at a building, in the order its card lists them
 /// (`Building::orders` by the same places): a carpenter's, a weaponsmith's
-/// and an arrowsmith's goods (owner, 2026-11-21).
+/// and an arrowsmith's goods (owner, 2026-11-21); a black powder maker's, a
+/// cannon maker's and a bomb forge's (the owner, 2026-12-01).
 pub fn order_goods(kind: Kind) -> &'static [Cargo] {
     match kind {
         Kind::Carpenter => &CARPENTRY,
         Kind::Weaponsmith => &WEAPONRY,
         Kind::Arrowsmith => &FLETCHING,
         Kind::Woodwright => &WOODWORK,
+        Kind::PowderMaker => &[Cargo::Powder],
+        Kind::CannonMaker => &[Cargo::Cannons],
+        Kind::BombForge => SHELLS,
         _ => &[],
     }
 }

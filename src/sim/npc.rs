@@ -1739,28 +1739,39 @@ impl Game {
                 };
                 Some(weave(to))
             }
-            // A bomb forge's: what is on its shelf first; then thunder
-            // shells while a thunder mortar wants them and a rune stone is
-            // to be had, else fire shells while wanted, else thunder shells
-            // still (waiting for the stone).
+            // A bomb forge's: what is on its shelf first, then what is
+            // ordered or wanted (`powder_next`).
             Kind::BombForge => {
                 let b = self.buildings[job as usize].as_ref()?;
-                let stone = self.count(Cargo::RuneStones) > 0 || b.goods[Cargo::RuneStones as usize] > 0;
-                let to = if b.stored > 0 {
-                    output_of(b)?
-                } else if self.thunder_wanted() && stone {
-                    Cargo::ThunderShells
-                } else if self.fire_shells_wanted() {
-                    Cargo::FireShells
-                } else if self.thunder_wanted() {
-                    Cargo::ThunderShells
-                } else {
-                    return None;
-                };
+                let to = if b.stored > 0 { output_of(b)? } else { self.powder_next(b)? };
                 if to == Cargo::ThunderShells { Some(THUNDER_RECIPE) } else { recipe(Kind::BombForge) }
             }
             kind => recipe(kind),
         }
+    }
+
+    /// What a black powder maker, cannon maker or bomb forge `b` makes next:
+    /// what the player ordered (`ordered_next`, the owner, 2026-12-01), else
+    /// what the town wants of what is not switched off on its card
+    /// (`Building::off`) - at a bomb forge thunder shells while a thunder
+    /// mortar wants them and a rune stone is to be had, else fire shells
+    /// while wanted, else thunder shells still (waiting for the stone).
+    pub(super) fn powder_next(&self, b: &Building) -> Option<Cargo> {
+        let on = |c: Cargo| b.off & (1 << c as u64) == 0;
+        self.ordered_next(b).or_else(|| match b.kind() {
+            Kind::BombForge => {
+                let thunder = on(Cargo::ThunderShells) && self.thunder_wanted();
+                let stone = self.count(Cargo::RuneStones) > 0 || b.goods[Cargo::RuneStones as usize] > 0;
+                if thunder && stone {
+                    Some(Cargo::ThunderShells)
+                } else if on(Cargo::FireShells) && self.fire_shells_wanted() {
+                    Some(Cargo::FireShells)
+                } else {
+                    thunder.then_some(Cargo::ThunderShells)
+                }
+            }
+            kind => output_of(b).filter(|&c| on(c) && !self.stocked_up(kind)),
+        })
     }
 
     /// Fire shells wanted: fewer than SHELL_KEEP, and every cannon tower's
@@ -2075,9 +2086,10 @@ impl Game {
             Kind::ClayPit => self.clay < CLAY_KEEP && self.can_process(b, recipe(b.kind())),
             Kind::TileKiln => self.roof_tiles < self.stock_aim(Cargo::RoofTiles) && self.can_process(b, recipe(b.kind())),
             Kind::Potter => self.pottery < self.stock_aim(Cargo::Pottery) && self.can_process(b, recipe(b.kind())),
-            // The black powder workshops, each while the town holds less
-            // than is kept of what it makes.
-            Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker | Kind::StoneCircle => !self.stocked_up(b.kind()) && self.can_process(b, recipe(b.kind())),
+            // The black powder workshops, each while it has an order or the
+            // town holds less than is kept of what it makes (`powder_next`).
+            Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker => self.powder_next(b).is_some() && self.can_process(b, recipe(b.kind())),
+            Kind::StoneCircle => !self.stocked_up(b.kind()) && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
             // A brewery needs a barrel, brought to it, for every batch.
@@ -3939,7 +3951,12 @@ impl Game {
                 None => b.stored == 0,
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
-            Some(kind @ (Kind::Weaver | Kind::Spinner | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker | Kind::StoneCircle)) => self.stocked_up(kind),
+            // (And at the black powder workshops, which take orders too.)
+            Some(Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker) => self.buildings[n.job as usize].as_ref().is_none_or(|b| match self.powder_next(b) {
+                None => true,
+                Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
+            }),
+            Some(kind @ (Kind::Weaver | Kind::Spinner | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::StoneCircle)) => self.stocked_up(kind),
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
             _ => false,
         };

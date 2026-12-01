@@ -2293,6 +2293,14 @@ the garrisons. An ordered good with no iron (or coal) for it in the stores or at
 waits. A workshop with an order it can make is given all its places, as one put first
 (PRIORITY), till the order is made.
 
+**A black powder maker's, a cannon maker's and a bomb forge's order** (since 2026-12-01, the
+owner: "add orders like carpetener has for its production"): the same ORDER rows - black powder;
+cannons; fire shells and, with magic, thunder shells. Ordered, they are made whatever the town
+keeps (POWDER_KEEP barrels, CANNON_KEEP cannons, SHELL_KEEP fire shells and the towers' stores),
+one of each in turn at the bomb forge, then the workshop goes back to making what the town wants.
+An ordered thunder shell still waits for its rune stone. Clicking a good's name switches it off
+there, as at the carpenter's: it is then made only to order.
+
 `Tab` opens the town screen, and so does a click on the house at the top of the left-hand
 buttons, which closes it clicked again (since 2026-11-29, the owner's; a click on the town hall
 till then). Pointed at, it opens nothing - none of the four left-hand buttons does (since

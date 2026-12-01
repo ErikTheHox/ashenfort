@@ -4800,6 +4800,9 @@ make town start with 30 and then build the game
 just build the exe directly
   (The Windows build with 30, before the tests were through. Eleven sim tests and the tide's bowmen test failed on 30: the owner chose to fix them and merge, and to fix here the bug the tide test showed - a company left facing into a walled town after a fight camped beyond the wall and slept among the dead; another stopped 30 px from the next)
 pull latest and just build it now then continue your other tasks
+pull latest and build it
+Add orders like carpetener has for its production to "black powder maker" "cannon maker" "bomb forge"
+  (Answers: the bomb forge both shells, fire and thunder; clicking a good's name switches it off there, as at the carpenter's)
 
 == Session e8a47373 (2026-12-01) ==
 Make it so that the garrison must have weapon smith or a fletcher built before it can be placed

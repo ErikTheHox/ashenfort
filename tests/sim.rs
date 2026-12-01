@@ -4973,6 +4973,35 @@ fn the_bomb_forge_makes_thunder_shells_once_a_mortar_is_marked() {
     }
 }
 
+/// Black powder to order (the owner, 2026-12-01: "add orders like
+/// carpetener has"): a powder maker with the POWDER_KEEP barrels the town
+/// keeps in store stands idle, and makes the barrels ordered on its card all
+/// the same - those, and no more.
+#[test]
+fn a_powder_maker_makes_what_is_ordered_past_its_keep() {
+    if !BLACK_POWDER {
+        return;
+    }
+    let mut game = bare_game(63);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let maker = game.place_built(pose(Kind::PowderMaker, 180.0, 300.0, 0.0, -1.0)).unwrap();
+    game.place_built(pose(Kind::StorageYard, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(24);
+    game.set_stock(Cargo::Food, 1_000);
+    for (c, n) in [(Cargo::Sulphur, 60), (Cargo::Coal, 120), (Cargo::Barrels, 30), (Cargo::Powder, POWDER_KEEP)] {
+        game.set_stock(c, n);
+    }
+    run(&mut game, 2 * DAY_TICKS);
+    assert_eq!(game.count(Cargo::Powder), POWDER_KEEP, "none made with the town's keep in store");
+    game.apply(Command::MakeOrder(maker, Cargo::Powder, 3)).unwrap();
+    run(&mut game, 4 * DAY_TICKS);
+    assert_eq!(game.count(Cargo::Powder), POWDER_KEEP + 3, "the three ordered made, and no more");
+    assert_eq!(game.buildings[maker as usize].as_ref().unwrap().orders[0], 0, "the order filled");
+}
+
 /// Black powder, the chain (the owner, 2026-11-30): with sulphur, coal,
 /// barrels and iron in store, the powder maker fills barrels of black
 /// powder, the bomb forge makes fire shells of them and of iron, and the
