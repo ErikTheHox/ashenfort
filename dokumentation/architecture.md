@@ -1073,10 +1073,11 @@ its depth in from it a third of the spread's;
 from the edge to the hall. In `step_skeleton` the dead `far_off` - beyond `RAID_DISTANCE` of the
 hall and of every building (`Game::town_near`, squares of `TOWN_SQUARE` within `RAID_DISTANCE` of
 one, from a two-sweep distance over the squares in `keep_town_reach`, kept every 20 ticks while
-the dead are about; since 2026-11-25) and outside `Game::view` (while `lod`: in a test or headless run nothing is seen) - follow
-`dead_far` `DEAD_FAR_CELLS` cells a tick, cell centre to cell centre, stopping before a cell that
-is barred, a wall or moat (`climb_pace` under 1), beside a building, or no longer far off; from
-there the ordinary step goes on.
+the dead are about; since 2026-11-25) and outside `Game::view` (while `lod`: in a test or headless run nothing is seen) - take
+their ordinary step at `DEAD_FAR_PACE` (3) times their pace (since 2026-11-30, the owner: "a
+gentler speed-up"; till then they followed `dead_far` `DEAD_FAR_CELLS` (8) cells a tick, cell
+centre to cell centre - some ninety times their pace, so a wave rising at a far edge seemed to
+come out of nowhere half way in). Far off they neither keep rank nor spread (`spread`).
 
 **The wide berth (2026-12-01, [horde-plan.md](horde-plan.md), section 13).** The margin above
 is 12 px; a marching column is 336 px broad for a thousand and wider than a valley for three
@@ -1349,7 +1350,7 @@ finished building beside it (`building_beside`, which now answers for what the d
 its own if there is room (`tearing_room`: fewer than `TEAR_CROWD` on it, `TEAR_CROWD_HALL` on
 the hall, by `Game::swarm`, counted from `Skeleton::lured` as each tick begins), stands, and
 every `STRIKE_TICKS` sets it alight and batters it (`SKELETON_BLOW`; `TEAR_TOUGH` of that on
-a `stout` kind: tower, ballista, garrison, militia hall, armory). A wall's section going up
+a `stout` kind: tower, ballista, garrison, armory). A wall's section going up
 and a gatehouse it batters in passing, as before. A giant's blow is whole (1.0) on what is
 neither laid, stout nor the hall. `to_lured` is the pull: every ten ticks one with no
 building looks for the nearest within `DEAD_LURE` it can tear at with room (`lure`, over the
@@ -1745,10 +1746,10 @@ woods makes what it did when it roamed 1,500 px. (Cut to 1.0 and 2.0 on 2026-11-
 much of everything late on; the constants in `config.rs` carry the old values.) `Session::draw_reaches` rings the area of the
 building being placed or pointed at (a mine's nodes instead: `draw_nodes`, since 2026-11-27 each
 a rock outline of 13 corners, each placed by `hash01` of the node's place - straight edges between,
-some corners notched in - green free, amber a site, red worked, and the worked one's
-`Game::mine_age_pace` written over it on the `ui` layer), and `draw_kin` paler those of the others of its kind, sites
+some corners notched in - green free, amber a site, red worked; till 2026-11-29 the worked
+one's pace for the mine's age written over it), and `draw_kin` paler those of the others of its kind, sites
 too, whenever that kind is in hand or pointed at in the build menu, wherever the cursor is
-(2026-11-24, the owner's); `Session::reach` is the one table of radii (lodges, dock, brigade,
+(2026-11-24, the owner's); `Session::reach` is the one table of radii (lodges, dock,
 tower, ballista, market, farm, garrisons, stores; a planner's is `draw_zones`, its sites included
 while one is in hand).
 A hunter's spots are points under trees
@@ -1777,6 +1778,15 @@ That is what makes a field ripen pixel by pixel instead of all at once.
 
 Placing a building only marks a **site**, stamped as bare earth in a timber frame. Each builder
 adds a tick of labour per tick; the footprint is re-stamped in stages as it rises.
+
+**The villagers' sites give way** (since 2026-11-30, the owner's): `Game::settle` runs the
+pass (`found_sites`) and marks every building it placed (serial from `next_serial` before it)
+`Building::founded`. `Game::give_way(pose)` lists those of them not begun (`progress` 0, not a
+wall's or moat's piece) that the pose stands on or keeps clear, or whose kept ground it stands
+on; `check_place_player` is `check_place` with them taken as gone (`Pose::can_place_over`:
+their pixels not in the way, their kept ground not kept) - the build ghost's check.
+`Command::Place` clears them (`demolish`, as CLEAR) and then places. The villagers' own
+placing still uses `check_place`: nothing of theirs gives way to them.
 
 **A kind that found nowhere is left alone a while** (`Game::seek`, since 2026-11-24): every
 search of the pass (`settle`, every 100 ticks) goes through it, by the kind looked for. It
@@ -2489,8 +2499,9 @@ line breaks up. The charred roof pixels (`M_ASH`) stay.
 
 **The fire brigade's water cart** (`Kind::FireBrigade`, no jobs). Before any line is called,
 `call_fire_crews` tries `send_water_cart` for a fire nobody is at yet: the nearest built brigade
-within `BRIGADE_REACH` whose cart is home (`Building::cart_away`, as a mine's own cart) and not
-sent for, and for a volunteer the villager nearest its door (`fights_fires`, no cart in hand).
+whose cart is home (`Building::cart_away`, as a mine's own cart) and not sent for, however
+far (since 2026-11-30, the owner's; within `BRIGADE_REACH` till then, which is now only how far
+the villagers want their houses from one: `found_brigade`), and for a volunteer the villager nearest its door (`fights_fires`, no cart in hand).
 The volunteer goes into `State::Fire` with the fire in `Npc::dest` and the brigade in
 `Npc::mine_cart` - no cart yet (`Npc::cart` 0) means "sent for it" - and walks to the
 brigade's door (`route_hub`). There `fight_fire` hands over the cart (`cart` 1, `cart_away`
@@ -2589,7 +2600,7 @@ at the thaw). The renderer asks `playing` too, for the balls, kites and splashes
 ## The military: companies (`sim/war.rs`)
 
 **Training** (`war.rs`, 2026-11-27). `Game::ground_of` (not saved) holds, by building index,
-each garrison's and militia hall's training ground - the nearest built one within
+each garrison's training ground - the nearest built one within
 `TRAIN_WALK_SECS` of its door by `Game::walk_secs` on the ground's own field, else NONE - made
 again by `find_grounds` every `TRAIN_LOOK_TICKS` and whenever the building list's length changes.
 In `step_soldiers` a soldier in `Duty::Garrison`, not in the yard, by day, their company not
@@ -2764,7 +2775,7 @@ The player's commands are `Hire`, `Order`, `Move`, `Home`, `Join`, `Rehire`, `Di
 and bowmen since 2026-11-26 (the owner's; a bowmen's and a swordsmen's garrison before), each
 company of the arm it was hired as (`Company::arm`), and `enlist` recruits for the first company
 short of soldiers by that company's arm; any other's company is of its own arm, whatever is
-asked (`war::arm_of`: a tower's and a ballista's crew bowmen, a militia hall's militia). `Rally` is a garrison's rally point (`Building::rally`; `Game::rally_of` falls back to the spawn
+asked (`war::arm_of`: a tower's and a ballista's crew bowmen). A garrison raises swordsmen, bowmen and, since 2026-11-30, the militia (a militia hall's till then: `Kind::MilitiaHall`, gone). The militia's kit (`war::kit`) is a wooden spear and a wooden shield; the shield is kept as `Soldier::shield`, set as the recruit takes it, so a militiaman of an older save with none is counted and handed in without one. `Rally` is a garrison's rally point (`Building::rally`; `Game::rally_of` falls back to the spawn
 point and then to a point out before the door). An order to a company at home calls it out to
 its rally point (`call_out_to`, facing away from the garrison). `Disband` sets its soldiers'
 company to `NO_COMPANY`: those out walk home, and at the garrison (once in from drill) each is
@@ -2832,7 +2843,7 @@ as before (since 2026-11-26: `tests/pathing.rs`).
 2026-11-30: "no building should ever launch 2 windows"; from 2026-11-29 the two were separate
 windows, each closed by its own X, and before that the panel stood beside the card with no X).
 `Session::tabs(i)` names the two tabs of a building with a panel of its own - ARMY for a built
-garrison or militia hall, CREW for a built tower or ballista, PLAN for a town planner, ROADS for
+garrison, CREW for a built tower or ballista, PLAN for a town planner, ROADS for
 a paving yard; then the card's: SITE, STORE or WORK - or none. Such a building shows its panel
 unless it is in `Session::store_tab`, then its card (`card_shown`); the three panel builders
 leave out a `store_tab` building. The card carries the tabs as its first row (`Row::Tabs`,
@@ -3045,10 +3056,12 @@ Per frame:
    burns, and a tower that did not burn would have stood for good (as the cannon tower did,
    2026-11-30, till this). `Kind::stone_cost` gives the tower and the ballista `TOWER_STONE`
    as it is (and the iron mine `IRON_MINE_STONE`, the smithy `SMITH_STONE`, since 2026-12-01);
-   `iron_cost` the tower `TOWER_IRON` (since 2026-12-01). A tower on a wall (in a `wall::Line`'s `towers`) is the wall's from before it:
-   `Game::before_wall` (behind its outer face, by the tower's own v) keeps a skeleton there from
-   tearing at it (`building_beside`) or being lured to it (`lure`, `to_lured`); a giant clubs
-   it from anywhere. A ballista's footprint is one `building::Shape::Oct` - a regular octagon by the
+   `iron_cost` the tower `TOWER_IRON` (since 2026-12-01). No skeleton harms a tower (since
+   2026-11-30, the owner's): `Game::skeleton_proof` (`dead::stone_tower`: the tower, ballista,
+   cannon tower, mage tower and thunder mortar) keeps every one of them from tearing at it
+   (`building_beside`) or being lured to it (`lure`, `to_lured`), and the tide has no door of
+   the town at it (only its cells among the works a raid halts short of); a giant clubs it from
+   anywhere. (Earlier that day `before_wall` kept off only those before the wall it stood on.) A ballista's footprint is one `building::Shape::Oct` - a regular octagon by the
    distance of its faces, held by `|u|, |v| <= a` and `|u| + |v| <= a * sqrt 2`, bounded as a
    square where a shape's bounds are asked (2026-11-30); a fire shell's rings are `CANNON_BLAST`
    10 and `CANNON_FIRE` 18 px since late that day (16 and 28 before, then 12 and 20).
@@ -3255,7 +3268,7 @@ says which kinds have one). The card's star (`Card::star`, left of the title, `s
 a site (a switch across the card, `Row::Toggle`, until 2026-11-23), and for any piece of a wall
 or a moat, built or not. A laid piece's card is its whole line's (`card::line_card`, since
 2026-11-27; none before): pieces standing of all, builders at any of them, the work done of all,
-each good any piece takes left of the total, and the star while any piece goes up. `assign` lists such a workplace's free places
+each good any piece takes brought of the total (needed resources, since 2026-11-29; left of the total before), and the star while any piece goes up. `assign` lists such a workplace's free places
 with the night watch's (rank 0, ahead of every trade) and never draws its people away;
 `plan_places` ends by setting its `wanted` to all; `recruit_from` takes its people last.
 Beside the star, a built workplace's switch (`Card::off`, `off_at`, the `POWER` glyph; since
@@ -3461,11 +3474,14 @@ A building that brings goods in rather than making them (forager, hunter's lodge
 cutter, sheep and pig farms, farm) has no recipe: `ui::gathered` gives its band instead - each
 good and how much a trip or a head, a farm's crops by icon alone (figure 0 is drawn without a
 number) - so the food tab's tips read as the resources tab's (the owner, 2026-11-26). A
-garrison's and a militia hall's band is `ui::hired`: for each arm it raises, the people picture
-(the villager a recruit is), `war::kit` and a bowman's `ARROWS_CARRIED` > the troop (the owner,
-2026-12-01). A band's icon is a `BandIcon`: a good, one of the top bar's pictures
-(`art::pic_large`) or a troop (`art::troop_icon`: `assets/ui/troops/`, in `Arm` order, made
-64x64 from `tools/troop_icons.txt`, the command at its top).
+garrison's band is `ui::hired`: for each arm it raises - swordsmen, bowmen and militia (the
+militia hall's till 2026-11-30) - the people picture (the villager a recruit is), `war::kit`
+and a bowman's `ARROWS_CARRIED` > the troop (the owner, 2026-12-01). A band's icon is a
+`BandIcon`: a good, one of the top bar's pictures (`art::pic_large`) or a troop
+(`art::troop_icon`: `assets/ui/troops/`, in `Arm` order, made 64x64 from
+`tools/troop_icons.txt`, the command at its top). The stone quarry's, coal mine's and iron
+mine's tips are their costs and band alone, no words, and no tip says "USES TOOLS" (the owner,
+2026-11-29: the building's card tells of its tools).
 
 ### Site felling and the slower game (2026-11-26)
 

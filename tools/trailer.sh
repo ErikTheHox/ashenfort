@@ -7,7 +7,10 @@
 #      -> OUT/trailer-silent.mp4 (1920 x 1080, 60 frames a second, no sound; the master)
 #         OUT/shots.txt (each shot's name, start and length in seconds)
 #   2. The game's own music is laid under it (assets/audio/music): the title's tune, the
-#      battle's from where the dead come, a winter's day at the end, each faded into the next.
+#      battle's from where the dead come, a winter's day at the end, each faded into the next;
+#      and over it the cannon's shots and its shells' bursts where the film shows them
+#      (OUT/sounds.txt: assets/audio/sfx/cannon.ogg and blast.ogg, as loud as the game plays
+#      them there, SFX_DB under the music; since 2026-11-30, the owner's).
 #      -> OUT/trailer.mp4 (H.264 and AAC, for every browser), OUT/trailer.webm (VP9 and Opus)
 #   3. OUT/poster.jpg (the picture a page shows before the trailer plays), and
 #      OUT/loop-attack.mp4 / .webm: the dusk attack and the fires, 960 x 540 at 30 frames a
@@ -40,11 +43,28 @@ END="$(awk '{ e = $2 + $3 } END { printf "%.3f", e }' "$OUT/shots.txt")"
 BATTLE="$(calc "$(start horde) - 1.0")"
 SNOW="$(calc "$(start snow) - 0.5")"
 M=assets/audio/music
-"${FF[@]}" -i "$OUT/trailer-silent.mp4" -i $M/title.ogg -i $M/battle.ogg -i $M/winter_day.ogg -filter_complex "
+# The cannon and its shells: one copy of the sound for each time it is heard (`sounds.txt`:
+# seconds, name, dB, pan), each set at its time, as loud and as far across as it was seen.
+SFX_DB=-4
+SFX_IN=(-i assets/audio/sfx/cannon.ogg -i assets/audio/sfx/blast.ogg)
+sfx=""; heard=()
+for name in cannon blast; do
+    n=$(awk -v n="$name" '$2 == n' "$OUT/sounds.txt" 2>/dev/null | wc -l)
+    [[ "$n" -gt 0 ]] || continue
+    input=$([[ $name == cannon ]] && echo 4 || echo 5)
+    sfx+="[$input:a]asplit=$n$(seq 0 $((n - 1)) | sed "s/.*/[${name}&]/" | tr -d '\n');"
+    k=0
+    while read -r t _ db pan; do
+        l=$(calc "($pan > 0) ? 1 - $pan : 1"); r=$(calc "($pan < 0) ? 1 + $pan : 1")
+        sfx+="[${name}$k]volume=$(calc "$db + $SFX_DB")dB,pan=stereo|c0=$l*c0|c1=$r*c1,adelay=$(calc "$t * 1000"):all=1[h${name}$k];"
+        heard+=("[h${name}$k]"); k=$((k + 1))
+    done < <(awk -v n="$name" '$2 == n' "$OUT/sounds.txt")
+done
+"${FF[@]}" -i "$OUT/trailer-silent.mp4" -i $M/title.ogg -i $M/battle.ogg -i $M/winter_day.ogg "${SFX_IN[@]}" -filter_complex "$sfx
   [1:a]atrim=0:$(calc "$BATTLE + 2.5"),afade=t=in:st=0:d=0.6,afade=t=out:st=$(calc "$BATTLE - 0.5"):d=3[a1];
   [2:a]atrim=0:$(calc "$SNOW - $BATTLE + 2.5"),afade=t=in:st=0:d=1.5,afade=t=out:st=$(calc "$SNOW - $BATTLE - 0.5"):d=3,adelay=$(calc "$BATTLE * 1000"):all=1[a2];
   [3:a]atrim=0:$(calc "$END - $SNOW"),afade=t=in:st=0:d=2,afade=t=out:st=$(calc "$END - $SNOW - 2.2"):d=2.2,adelay=$(calc "$SNOW * 1000"):all=1[a3];
-  [a1][a2][a3]amix=inputs=3:normalize=0:duration=longest,alimiter=limit=0.9[a]" \
+  [a1][a2][a3]${heard[*]// /}amix=inputs=$((3 + ${#heard[@]})):normalize=0:duration=longest,alimiter=limit=0.9[a]" \
   -map 0:v -map "[a]" -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -c:a aac -b:a 160k -t "$END" -movflags +faststart "$OUT/trailer.mp4"
 "${FF[@]}" -i "$OUT/trailer.mp4" -c:v libvpx-vp9 -crf 34 -b:v 0 -row-mt 1 -c:a libopus -b:a 96k "$OUT/trailer.webm"
 

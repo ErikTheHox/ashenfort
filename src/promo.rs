@@ -159,6 +159,14 @@ pub(crate) struct Fort {
 /// behind it, a company of swordsmen and two of bowmen, armed from stock.
 /// None if no wall could be laid.
 pub(crate) fn fortify(game: &mut Game, hall: P) -> Option<Fort> {
+    fortify_at(game, hall, false)
+}
+
+/// `fortify`; with `beyond`, the wall goes past the town's last buildings
+/// within its reach north and south, so the dead come on over open ground
+/// and through the wood, not among houses and fields (the trailer's cannon
+/// shot, 2026-11-30).
+pub(crate) fn fortify_at(game: &mut Game, hall: P, beyond: bool) -> Option<Fort> {
     use crate::sim::npc::Cargo;
     use crate::sim::war::Arm;
     use crate::sim::Command;
@@ -168,8 +176,12 @@ pub(crate) fn fortify(game: &mut Game, hall: P) -> Option<Fort> {
     const HALF: f32 = 240.0;
     const BOW: f32 = 70.0;
     let at = |east: f32, south: f32| (hall.0 + east, hall.1 + south);
-    // (Further out, if something stands in its way.)
-    let (line, r) = (0..12).map(|k| OUT + k as f32 * 20.0).find_map(|r| {
+    // (Beyond: past the last buildings - the wall bows back BOW toward its
+    // ends, so a building there wants it that much further out at its
+    // middle. Further out still, either way, if something stands in its way.)
+    let east = game.buildings.iter().flatten().filter(|b| beyond && !b.kind().laid() && (b.pose.y - hall.1).abs() < HALF + 30.0).map(|b| b.pose.x - hall.0 + b.pose.radius() + BOW * ((b.pose.y - hall.1) / HALF).powi(2).min(1.0)).fold(0.0f32, f32::max);
+    let from = OUT.max(east + 40.0);
+    let (line, r) = (0..12).map(|k| from + k as f32 * 20.0).find_map(|r| {
         let plan = game.plan_line(Kind::StoneWall, at(r - BOW, HALF), Some(at(r, 0.0)), at(r - BOW, -HALF), false);
         game.place_line(plan, true).ok().map(|l| (l, r))
     })?;
@@ -204,6 +216,36 @@ pub(crate) fn fortify(game: &mut Game, hall: P) -> Option<Fort> {
     Some(Fort { line, r, mid: at(r, 0.0), companies })
 }
 
+/// Cannon towers set onto the wall, up to `n` of them spread along it at
+/// least 40 px apart, each with its crew of four at its cannon and fire
+/// shells in its store (the trailer's shot of the cannon: the owner,
+/// 2026-11-30, "make the attack of cannon balls on the way"). How many stand.
+pub(crate) fn cannons(game: &mut Game, fort: &Fort, n: usize) -> usize {
+    use crate::sim::npc::Cargo;
+    use crate::sim::war::Arm;
+    use crate::sim::Command;
+    let samples: Vec<(f32, P)> = game.lines[fort.line as usize].as_ref().map_or(Vec::new(), |l| l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).map(|p| (p.s / l.len, (p.x, p.y))).collect());
+    let mut stood: Vec<P> = Vec::new();
+    for k in 0..40 {
+        if stood.len() >= n {
+            break;
+        }
+        // (From the middle outward, either way in turn.)
+        let want = 0.5 + if k % 2 == 0 { 1.0 } else { -1.0 } * (k / 2) as f32 * 0.02;
+        let Some(&(_, p)) = samples.iter().min_by(|a, b| (a.0 - want).abs().total_cmp(&(b.0 - want).abs())) else { break };
+        if stood.iter().any(|s| (s.0 - p.0).hypot(s.1 - p.1) < 40.0) {
+            continue;
+        }
+        let pose = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::CannonTower, x: p.0, y: p.1, dx: -1.0, dy: 0.0 });
+        if let Ok(t) = game.place_built(pose) {
+            game.put(t, Cargo::FireShells, 40);
+            let _ = game.apply(Command::Hire(t, CANNON_CREW as u8, Arm::Bow));
+            stood.push(p);
+        }
+    }
+    stood.len()
+}
+
 /// The companies sent up on the wall, each on a stretch of its own: the
 /// nearest point to it they can be sent up at.
 pub(crate) fn man(game: &mut Game, fort: &Fort) {
@@ -222,9 +264,14 @@ pub(crate) fn man(game: &mut Game, fort: &Fort) {
 /// telling them apart: 150 in ranks, some armoured, and three giants,
 /// arrayed as a raid comes. The first of their ids.
 pub(crate) fn raise(game: &mut Game, fort: &Fort, wave: u32) -> u32 {
+    raise_out(game, fort, wave, 150.0)
+}
+
+/// `raise`, the dead `out` px before the wall.
+pub(crate) fn raise_out(game: &mut Game, fort: &Fort, wave: u32, out: f32) -> u32 {
     use crate::sim::dead::{DeadKind, Skeleton};
     let first = 10_000 + wave * 2_000;
-    let start = (fort.mid.0 + 150.0, fort.mid.1);
+    let start = (fort.mid.0 + out, fort.mid.1);
     let mut horde = Vec::new();
     for k in 0..150 {
         let (i, j) = ((k % 25) as f32 - 12.0, (k / 25) as f32);

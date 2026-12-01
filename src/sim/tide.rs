@@ -494,11 +494,11 @@ impl Game {
                 }
             } else if kind.work() {
                 // (A tower or a ballista: one of the works a raid halts
-                // short of, and - what shoots at them being as good a
-                // prize as any house - one of the town's doors.)
+                // short of - no door of the town's: no skeleton harms one,
+                // `dead::skeleton_proof`, the owner, 2026-11-30. A prize as
+                // good as any house from 2026-11-29 till then.)
                 if b.built {
                     cells_of(b, &mut works);
-                    doors.extend(cell(b.door.0 as i32, b.door.1 as i32));
                 }
             } else if b.built && dead::prize(kind) && let Some(k) = cell(b.door.0 as i32, b.door.1 as i32) {
                 doors.push(k);

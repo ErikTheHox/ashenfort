@@ -288,3 +288,32 @@ fn a_posted_companys_bowmen_on_a_tower_loose_in_a_stream_each_at_their_own() {
     }
     assert_eq!(start - before, 2 * TOWER_ARCHERS as i32, "each has loosed twice");
 }
+
+/// The debug tools opened (F8, the owner, 2026-11-30: "if i press f8 after
+/// loading all towers should have full storage of amo"): every built tower's
+/// store of what it shoots is full at once - a bow tower's arrows (a few
+/// wooden ones in it already, topped up with iron), a ballista's bolts, a
+/// cannon tower's fire shells - the town's count up by as much, the game
+/// marked; opened again, nothing more is wanted. A site is left alone.
+#[test]
+fn opening_the_debug_tools_fills_every_towers_ammunition() {
+    let (mut game, _) = town(512);
+    let tower = game.place_built(pose(Kind::Tower, 150.0, 150.0, 0.0, 1.0)).unwrap();
+    let ballista = game.place_built(pose(Kind::Ballista, 350.0, 150.0, 0.0, 1.0)).unwrap();
+    let cannon = game.place_built(pose(Kind::CannonTower, 150.0, 350.0, 0.0, 1.0)).unwrap();
+    let site = game.place(pose(Kind::CannonTower, 380.0, 380.0, 0.0, 1.0)).unwrap();
+    game.put(tower, Cargo::WoodArrows, 3);
+    let counts = |g: &Game| [Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::FireShells].map(|c| g.count(c));
+    let before = counts(&game);
+    let put = game.fill_tower_ammo();
+    let b = |i: u16| game.buildings[i as usize].as_ref().unwrap();
+    assert_eq!(b(tower).goods[Cargo::Arrows as usize] + 3, TOWER_ARROWS, "the tower's quiver full, its wooden arrows kept");
+    assert_eq!(b(ballista).goods[Cargo::Bolts as usize], BALLISTA_BOLTS);
+    assert_eq!(b(cannon).goods[Cargo::FireShells as usize], CANNON_SHELLS);
+    assert_eq!(b(site).goods[Cargo::FireShells as usize], 0, "a site gets none");
+    assert_eq!(put, TOWER_ARROWS - 3 + BALLISTA_BOLTS + CANNON_SHELLS);
+    let after = counts(&game);
+    assert_eq!(after.iter().sum::<u32>() - before.iter().sum::<u32>(), put, "in the count");
+    assert!(game.debug.used, "the game is marked");
+    assert_eq!(game.fill_tower_ammo(), 0, "full already: nothing more");
+}

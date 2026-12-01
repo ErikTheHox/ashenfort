@@ -223,10 +223,11 @@ fn a_click_does_not_turn_the_house() {
     assert_eq!((last.pose.dx.round(), last.pose.dy.round()), (1.0, 0.0), "and the next keeps it");
 }
 
-/// The house at the top of the left-hand buttons shows the town screen
-/// while pointed at, beside the buttons, not over them; clicked, keeps it
-/// open; clicked again, closes it (the owner, 2026-11-29: the hall's card and
-/// the town plan till then - the plan is the hall's own, clicked on the map).
+/// The house at the top of the left-hand buttons opens the town screen
+/// clicked, beside the buttons, not over them - pointed at, nothing (the
+/// owner, 2026-11-30: "only opens if clicked not hover"); clicked again,
+/// closes it (the owner, 2026-11-29: the hall's card and the town plan till
+/// then - the plan is the hall's own, clicked on the map).
 #[test]
 fn the_house_button_shows_the_town_screen() {
     let mut game = Game::with_world(World::blank(512), 3);
@@ -235,16 +236,16 @@ fn the_house_button_shows_the_town_screen() {
     let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 1 });
     let (w, h) = (480, 270);
     let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
-    // (Five buttons of 22 px, 2 apart, centred on the left edge's middle.)
-    let (mx, my) = (3 + 11, h as i32 / 2 - 5 * 24 / 2 + 11);
+    // (Four buttons of 22 px, 2 apart, centred on the left edge's middle.)
+    let (mx, my) = (3 + 11, h as i32 / 2 - 4 * 24 / 2 + 11);
     let point = Input { mx, my, ..Default::default() };
     let click = Input { mx, my, left_pressed: true, ..Default::default() };
     s.frame(&point, 0.0, &mut world, &mut ui);
-    let spots = s.close_spots();
-    assert!(spots.len() == 1 && spots[0].0 > 3 + 22 && !s.people, "the town screen shown, beside the buttons: {spots:?}");
+    assert!(s.close_spots().is_empty() && !s.people, "pointed at: nothing opens (the owner, 2026-11-30)");
     s.frame(&click, 0.0, &mut world, &mut ui);
     s.frame(&point, 0.0, &mut world, &mut ui);
-    assert!(s.people && s.pinned.is_none(), "clicked: kept open, nothing pinned");
+    let spots = s.close_spots();
+    assert!(s.people && s.pinned.is_none() && spots.len() == 1 && spots[0].0 > 3 + 22, "clicked: open beside the buttons, nothing pinned: {spots:?}");
     s.frame(&Input { mx: 300, my: 135, ..Default::default() }, 0.0, &mut world, &mut ui);
     assert!(s.people, "and with the mouse gone");
     s.frame(&click, 0.0, &mut world, &mut ui);

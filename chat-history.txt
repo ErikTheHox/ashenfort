@@ -4465,6 +4465,72 @@ instead of 13-14
   Unwalked roads currently take 13-14 days to stop counting as road. Which change should bring that to about 10 days? -> Heavy road decays 2/turn (Recommended)
 Also the paver, does he try to build on the most walked road with highest wear or just a close by job with enough wear? because i want him to hit key paths
 
+== Session f164b801 (2026-11-29) ==
+pull latest and build it
+amb_crowed_small is quite, bad how to se tne ENV in wsl
+its bad i meant
+i filled the stability file and axe_2 is strong, music is to loaud
+remake axe_2 i want a more wood sound, like chopping wood
+what is the stabilitu_API_KEY?
+ahh Stable Audio 3 yes, go ahead
+now it is the correct key
+so there is a new key ther
+Spinner produces yarn, make the yarn icon a "cone yarn" instead of round to close too wool
+When building a building swap "Left of total" to "Needed resources" starts with 0/20 in wood for example that is more natural
+Remove the "map" icon on the center left menus it is the house now. Or what was it used for before?
+in the mines remove the text and feature for "digs half as much after 20 years", and irom mines are instantly available after the coal mine has been built. text like "Uses tools.." in the build menu is pointless they learn that in the building later. actually drop all text in the mines and quarry they are redundent
+  The build-menu line "USES TOOLS: UP TO X% FASTER..." appears on the farm, woodcutter and the three mines. Should the tools line also go from the farm and woodcutter? -> Drop it everywhere (Recommended)
+  Should villagers founding a town on their own also open an iron mine as soon as a coal mine stands? -> Unlock iron mine once the coal mine is built, when iron mine is built unlock smelter, then unlock the smith and weapon smith
+pull latest and build it
+make sure you take all latest from all now, one just finished some minute ago
+why is some in my "hauler" building not using horse carts when they are shon in the yard of the building?
+okay fix this add "militia" takes wood spear and wood shield, + leather armor if available(but not needed). we need to re add this basic unit
+not the hauler another bot does that
+  The militia still exists, but only the separate MILITIA HALL (2nd in the MILITARY build tab) raises it; the GARRISON's hire panel offers only SWORDSMEN and BOWMEN. Where should militia be hired? -> Garrison only, hall removed
+compile a version now
+My coal mine is burning in my current save why is the firebrigade not running there?
+make the firebrigade not care about distance, just take the closest firebrigade pick people closes to the firebrigade building
+pull latest build it then create a new tag 0.3.1
+pull latest and build it
+build one directly
+check my current save: here is the detail, i see 2 paths from the east even 3 on my current map the ai coud take to attack from multiple angels:
+  (pasted: another agent's brief on PRs #80, #89, #94 - the valley side gorges and where waves strike the wall - with the steps: copy the save, report its layout, the mouth and gorges, raidmap and raidtrials for a few raids at 300 and 1,000, then which option of three; no code changes till decided)
+now build a new version of the game, create a new save genrate a town to Y1 Aut day 6, simulate a game with no war to that point, next wave will be on schedule
+adound my houses there is brown patches somtimes brown with dark brown 45deg lines 1 px where nothing can be placed, in my manual play throughs they dont exist but in the auto generated world they do. [Image #2] see image its the brown square in the middle, what is it why is there so many of them in auto genrated worlds, they take space makes it not buildable over them? why?
+we dont want auto geneated things to block buildings, this also makes the auto generated towns look less dense than human created ones
+  The brown squares are building sites the villagers marked themselves. When you place a building over villager-marked sites, which ones should give way? -> Not started yet (Recommended)
+Redo the icon for ale and hides
+redo icon fore mushroom (forage), potato, bread
+The left 4 center menu items only opens if clicked not hover
+check why the enemy did not spawn on the world border in my current save
+You are telling me they walked that distance in 57 in game minutes where they are now calculate it
+go with option 2, a gentler speed-up
+How long does it take for a kid to grow up?
+increase death of old age to 6-8 year, and lower child age to 24 days instead of 32
+now pull latest build it, then, update the ashenfort-site project with the latest numbers from tokens and build v0.3.1 of the app for deployment
+they line count does not include any third party right, i rather keep it conservative! the line you count are in github in the ashenfort repository only right!
+  Since the militia moved into the garrison, every garrison makes the villagers build a woodwright and stockpile a wooden spear and shield for each free place. What should start the woodwright's militia kit? -> Smaller reserve
+make sure that skeletons dont attack tower, make sure the only attack wals and climbns them, do test and commit and push
+now pull latest build it, then, update the ashenfort-site project with the latest numbers from tokens and build v0.3.1 of the app for deployment
+they line count does not include any third party right, i rather keep it conservative! the line you count are in github in the ashenfort repository only right!
+give me a command how to set the stabil thing audi key
+it is set validate it then continue your task
+another agaent genrates cannon sounds
+  Merging the latest main makes two whole-town timing tests fail by a small margin. How should I go on with v0.3.1? -> pull latest, do what you need to get it running. cannon sounds are now genrated + explosions do everything you need to make the videos
+its all done pull latest, you are alone go gog o
+where di d you place the videos?
+this is quite weak, make the attack of cannon balls on the way dont let the enemy hit the walls, you original vidoe on the https://ashenfort.com/ is a lot stronger
+if you have the memory of how the previous video was med check it out, it was better
+can you make it fade between the last sceen into the "open source" in a smoth secuense over 1.5s
+over lap them, shorten the video
+update the ashenfort-website with token usage, keep the old promoption video will probalby be the main vidoe untill i say otherwise
+release after a new version or create a new tag V0.3.2
+in debug fill cannon towers instantly even if they are not filled make them have ammo on any load!
+i mean laoding of a game! if i press f8 after loading all towers should have full storage of amo!
+then build a new version when that is so
+make sure connon towers are saved as cannon towers, and when i click F8 all towers of any kind is filled witj there projectiles
+just make sure in a test that cannon towers are not loaded as any other tower
+
 == Session cdbdf7e2 (2026-11-30) ==
 when i click the garrison building, i want only one modal to open up. the warehouse can be a tab in the modal, no building should ever launch 2 windows
   Six buildings open two windows today (a card plus its own panel): garrison, militia hall, tower, ballista, town planner, paving yard. Should all six become one window with tabs? -> All six (Recommended)
@@ -4704,6 +4770,11 @@ Half the production of hay by the "hay cutter"
   (Its mowers take twice as long over each pixel of grass: half the hay, the meadow lasting as long)
 The yarn icon has disapered reintorudce the cone shape yarn icon again
   (The cone of 2026-11-29 was only ever on the ui-touches branch, never merged; main still had the ball of yarn. Put back from there, with its PixelLab prompt. That branch's icons for ale, bread, hides and potatoes never reached main either)
+is there more branches or unmerged things
+  (ui-touches: 17 pieces of the owner's work of 2026-11-29 and 30, none in main - it never had a pull request; cannon-explosion: new prompts for the cannon's two sounds, never made; the site's figures-2026-11-30, merged already)
+skip anything from today
+pull in ui-toucges and then start with cannon-explosion
+  (Merged into main with today's later choices kept: no building waits for a day, no ballista or mail wait; the militia in the garrison with today's weaker swords and its own swing; MATERIALS REQUIRED as asked today, not NEEDED RESOURCES; the garrison once a weaponsmith or fletcher stands; no skeleton harms any tower, the mage tower and thunder mortar too)
 
 == Session 8ccd19c1 (2026-12-01) ==
 The construction of the hen house, after it is placed, keep the area of the pen stacked out se the player can see it while it is beeing constructed. And "Left of total" this is the oposite of what we want, make it "Materials required" 0/20 wood to start with so that the materials are deposited into it, just workign logic

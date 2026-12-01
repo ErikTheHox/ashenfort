@@ -2631,7 +2631,8 @@ fn a_later_first_wave_moves_all_the_dead_do() {
 }
 
 /// Iron step by step (the owner, 2026-11-27): a smelter waits for an iron
-/// mine built, not only marked out, and a smithy for a smelter built - the
+/// mine built, not only marked out, and a smithy - and since 2026-11-29 a
+/// weaponsmith - for a smelter built - the
 /// player told to finish the one that stands marked.
 #[test]
 fn a_smelter_waits_for_a_finished_iron_mine_and_a_smithy_for_a_finished_smelter() {
@@ -2651,10 +2652,13 @@ fn a_smelter_waits_for_a_finished_iron_mine_and_a_smithy_for_a_finished_smelter(
     game.locks_off = true;
     let smelter = game.place(pose(Kind::Smelter, 120.0, 400.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::TileKiln, 400.0, 120.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::Woodwright, 430.0, 250.0, 0.0, 1.0)).unwrap();
     game.locks_off = false;
     assert_eq!(game.locked(Kind::Smithy), Some("FINISH THE SMELTER BEFORE A SMITHY"), "its site is not enough");
+    assert_eq!(game.locked(Kind::Weaponsmith), Some("FINISH THE SMELTER BEFORE A WEAPONSMITH"));
     game.finish(smelter);
     assert_eq!(game.locked(Kind::Smithy), None);
+    assert_eq!(game.locked(Kind::Weaponsmith), None);
 }
 
 /// Coats and clothes are the weaver's, coats first and both to one aim (the
@@ -3705,14 +3709,13 @@ fn a_stone_tower_does_not_burn_but_a_giant_clubs_it() {
     }
 }
 
-/// A tower on a wall is not torn at from before the wall (the owner,
-/// 2026-11-30: "not attackable from the front of the wall, only from on the
-/// wall or on the players side of the wall. giants and units that can
-/// attack the wall can attack towers from the front still"): ten skeletons
-/// crowding its outer face leave it whole; ten at it inside the wall tear
-/// at it; a giant before the wall clubs it.
+/// No skeleton harms a tower (the owner, 2026-11-30: "make sure that
+/// skeletons dont attack tower, make sure the only attack wals and climbns
+/// them"; earlier that day only from before the wall it stood on): ten
+/// skeletons crowding a tower's outer face leave it whole, and so do ten at
+/// it inside the wall; a giant before the wall clubs it.
 #[test]
-fn a_tower_on_a_wall_is_torn_at_only_from_behind_it() {
+fn no_skeleton_harms_a_tower_but_a_giant_does() {
     use ashenfort::sim::dead::{DeadKind, Skeleton};
     for kind in [Kind::Tower, Kind::Ballista, Kind::CannonTower] {
         for (who, y) in [(DeadKind::Skeleton, 180.0), (DeadKind::Skeleton, 222.0), (DeadKind::Giant, 180.0)] {
@@ -3732,7 +3735,7 @@ fn a_tower_on_a_wall_is_torn_at_only_from_behind_it() {
                 hurt |= game.buildings[t as usize].as_ref().is_none_or(|b| b.progress < whole);
             }
             let before = y < 200.0;
-            let want = !before || who == DeadKind::Giant;
+            let want = who == DeadKind::Giant;
             assert_eq!(hurt, want, "{kind:?}: {who:?} {} the wall should {}harm it", if before { "before" } else { "behind" }, if want { "" } else { "not " });
         }
     }
@@ -4060,9 +4063,9 @@ fn the_dead_come_and_houses_burn() {
 
 /// The dead rise at the edge of the map (owner, 2026-11-21), the way the
 /// raid comes from - far beyond RAID_DISTANCE - and, far out and out of
-/// sight, hurry along their way, so they are in the town's reach about
-/// when they were before; in sight they walk at their pace. Then on to the
-/// town as ever.
+/// sight, hurry along their way at DEAD_FAR_PACE times their pace (since
+/// 2026-11-30); in sight they walk at their pace. Then on to the town as
+/// ever.
 #[test]
 fn the_dead_rise_at_the_map_edge_and_hurry_unseen() {
     let mut game = Game::with_world(World::blank(4096), 36);
@@ -4090,16 +4093,19 @@ fn the_dead_rise_at_the_map_edge_and_hurry_unseen() {
     let was = nearest(&game);
     run(&mut game, 100);
     assert!(was - nearest(&game) < 100.0 * SKELETON_SPEED * 1.5, "seen, they walk: {:.0} px in 100 ticks", was - nearest(&game));
-    // Out of sight, they hurry - to RAID_DISTANCE, where they rose before.
+    // Out of sight, they hurry - at DEAD_FAR_PACE times their pace (the
+    // owner, 2026-11-30: "a gentler speed-up"; some ninety times till then).
     game.view = None;
+    let was = nearest(&game);
+    run(&mut game, 100);
+    let went = was - nearest(&game);
+    assert!(went > 100.0 * SKELETON_SPEED * 2.0 && went < 100.0 * SKELETON_SPEED * DEAD_FAR_PACE * 1.5, "unseen, they hurry, gently: {went:.0} px in 100 ticks");
     let mut ticks = 0;
-    while nearest(&game) > RAID_DISTANCE + 10.0 && ticks < 1_000 {
+    while nearest(&game) > RAID_DISTANCE + 10.0 && ticks < 2_000 {
         game.tick();
         ticks += 1;
     }
-    // (Some 300 ticks, the last hundred pixels at their pace, in line
-    // abreast since 2026-11-29: walked, it is 1,600.)
-    assert!(ticks < 400, "unseen, in the town's reach in {ticks} ticks");
+    assert!(ticks < 2_000, "unseen, in the town's reach in {ticks} ticks more");
     // And on to the town: at the nearest of its buildings within the day
     // (the hall or a house, whichever lies before them, since 2026-11-29 -
     // till then all to the hall first), and setting the town alight - when,
@@ -4418,10 +4424,11 @@ fn smiths_with_no_iron_for_the_batch_do_not_flicker_at_the_door() {
     assert!(set_out < 30, "its smiths set out for work {set_out} times in a day");
 }
 
-/// The militia (the owner, 2026-11-26): the weaponsmith is open with a
-/// forester alone and, with no iron, makes wooden spears and wooden
-/// shields; the militia hall, open from the start, raises a company with
-/// them - spears first, then shields - and they put down the dead.
+/// The militia (the owner, 2026-11-26; a garrison's since 2026-11-30, with
+/// a wooden shield needed): the woodwright is open with a forester alone;
+/// a garrison with wooden spears but no shields raises nobody; with a
+/// woodwright making both from wood, no iron, it raises the company, each
+/// with a spear and a shield, and they put down the dead.
 #[test]
 fn militia_are_raised_with_wooden_arms_and_fight() {
     use ashenfort::sim::dead::{DeadKind, Skeleton};
@@ -4429,30 +4436,30 @@ fn militia_are_raised_with_wooden_arms_and_fight() {
     let mut game = bare_game(43);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
-    // (The woodwright makes the wooden arms since 2026-11-26.)
-    for kind in [Kind::Woodwright, Kind::MilitiaHall] {
-        assert!(game.locked(kind).is_none(), "{kind:?} open with a forester alone");
-    }
+    assert!(game.locked(Kind::Woodwright).is_none(), "the woodwright open with a forester alone");
     for x in [100.0, 130.0, 160.0, 350.0, 380.0, 410.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
     game.place_built(pose(Kind::StorageYard, 330.0, 200.0, 0.0, 1.0)).unwrap();
-    game.place_built(pose(Kind::Woodwright, 180.0, 300.0, 0.0, -1.0)).unwrap();
-    let hall = game.place_built(pose(Kind::MilitiaHall, 330.0, 330.0, 0.0, -1.0)).unwrap();
+    let garrison = game.place_built(pose(Kind::Garrison, 330.0, 330.0, 0.0, -1.0)).unwrap();
     game.add_settlers(30);
     game.set_stock(Cargo::Food, 3_000);
     game.set_stock(Cargo::Wood, 600);
     game.set_stock(Cargo::Iron, 0);
-    game.apply(Command::Hire(hall, 4, Arm::Militia)).unwrap();
+    game.put(garrison, Cargo::WoodSpears, 4);
+    game.apply(Command::Hire(garrison, 4, Arm::Militia)).unwrap();
     let militia = |g: &Game| g.soldiers.iter().filter(|s| s.arm == Arm::Militia).count();
+    run(&mut game, DAY_TICKS / 8);
+    assert_eq!(militia(&game), 0, "no militiaman raised without a wooden shield");
+    game.place_built(pose(Kind::Woodwright, 180.0, 300.0, 0.0, -1.0)).unwrap();
     let raised = (0..4 * DAY_TICKS).any(|_| {
         game.tick();
-        militia(&game) >= 4 && game.soldiers.iter().filter(|s| s.arm == Arm::Militia).all(|s| s.shield)
+        militia(&game) >= 4 && game.soldiers.iter().filter(|s| s.arm == Arm::Militia).all(|s| s.shield && s.kit_due.is_empty())
     });
-    assert!(raised, "four militia raised, each with a wooden shield: {} of them, {} shields, spears {} shields {} in store", militia(&game), game.soldiers.iter().filter(|s| s.shield).count(), game.stock(Cargo::WoodSpears), game.stock(Cargo::WoodShields));
+    assert!(raised, "four militia raised, each with a spear and a wooden shield: {} of them, {} shields, spears {} shields {} in store", militia(&game), game.soldiers.iter().filter(|s| s.shield).count(), game.stock(Cargo::WoodSpears), game.stock(Cargo::WoodShields));
     assert!(game.soldiers.iter().filter(|s| s.arm == Arm::Militia).all(|s| s.toughness() == SOLDIER_WOUNDS + WOOD_SHIELD_WOUNDS + if s.armour == 1 { LEATHER_WOUNDS } else { 0 }), "a wooden shield takes a blow more");
     // One of the dead walks up to them where they stand.
-    let c = game.companies.iter().find(|c| c.home == hall).unwrap().anchor;
+    let c = game.companies.iter().find(|c| c.home == garrison).unwrap().anchor;
     game.skeletons.push(Skeleton::new(0, c.0 + 30.0, c.1, DeadKind::Skeleton));
     run(&mut game, DAY_TICKS / 6);
     assert!(game.skeletons.is_empty() && game.slain >= 1, "the militia put it down: {} left", game.skeletons.len());
@@ -4513,7 +4520,8 @@ fn the_dead_make_for_a_garrison_first() {
 }
 
 /// Coal and iron mines wait for a stone quarry (the owner, 2026-11-26),
-/// open as soon as one is marked.
+/// open as soon as one is marked; the iron mine then waits for a coal mine
+/// built, not only marked out (the owner, 2026-11-29).
 #[test]
 fn coal_and_iron_mines_wait_for_a_stone_mine() {
     let mut game = bare_game(43);
@@ -4527,11 +4535,14 @@ fn coal_and_iron_mines_wait_for_a_stone_mine() {
     game.world.nodes.push((380.0, 380.0, Kind::Mine.quarries().unwrap()));
     game.place(pose(Kind::Mine, 380.0, 380.0, 0.0, -1.0)).unwrap();
     assert!(game.locked(Kind::CoalMine).is_none(), "a coal mine open once a stone quarry is marked");
-    // And the iron mine once a coal mine is marked too (the owner, 2026-11-27).
+    // And the iron mine once a coal mine stands (the owner, 2026-11-29; its
+    // site was enough from 2026-11-27).
     assert_eq!(game.locked(Kind::IronMine), Some("BUILD A COAL MINE BEFORE AN IRON MINE"));
     game.world.nodes.push((120.0, 380.0, Kind::CoalMine.quarries().unwrap()));
-    game.place(pose(Kind::CoalMine, 120.0, 380.0, 0.0, -1.0)).unwrap();
-    assert!(game.locked(Kind::IronMine).is_none(), "an iron mine open once a coal mine is marked");
+    let coal = game.place(pose(Kind::CoalMine, 120.0, 380.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::IronMine), Some("FINISH THE COAL MINE BEFORE AN IRON MINE"), "its site is not enough");
+    game.finish(coal);
+    assert!(game.locked(Kind::IronMine).is_none(), "an iron mine open once a coal mine is built");
 }
 
 /// Black powder (the owner, 2026-11-30): a sulphur quarry waits for a brick
@@ -7656,6 +7667,40 @@ fn a_fire_brigades_wagon_puts_out_a_fire() {
     assert!(!away(&game) && carts(&game) == 0, "the wagon should be home again");
 }
 
+/// The nearest fire brigade goes to a fire however far (the owner,
+/// 2026-11-30: "not care about distance"; within BRIGADE_REACH till then -
+/// a save's coal mine 444 px from its brigade burnt down with nobody
+/// there): a house twice that from the only brigade, no water by it, is
+/// put out by the brigade's wagon and those nearest the brigade.
+#[test]
+fn the_nearest_fire_brigade_goes_however_far() {
+    let mut game = Game::with_world(World::blank(1024), 35);
+    game.autonomy = false;
+    game.plan = ashenfort::sim::plan::EVEN;
+    game.place_built(pose(Kind::TownHall, 150.0, 400.0, 0.0, 1.0)).unwrap();
+    let brigade = game.place_built(pose(Kind::FireBrigade, 150.0, 512.0, 0.0, 1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 970.0, 512.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Water, 1_000);
+    run(&mut game, DAY_TICKS / 8);
+    let b = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map(|b| (b.pose.x, b.pose.y, b.burning)).unwrap();
+    let (bx, by, _) = b(&game, brigade);
+    let (x, y, _) = b(&game, house);
+    assert!((x - bx).hypot(y - by) > 2.0 * BRIGADE_REACH && game.fire_line(house).is_none(), "far from the brigade, no water by it");
+    game.strike_at(x, y);
+    let (mut pumping, mut out) = (false, false);
+    for _ in 0..DAY_TICKS / 40 {
+        run(&mut game, 20);
+        pumping |= game.water_cart_at(house) == Some(true);
+        if game.buildings[house as usize].as_ref().is_some_and(|b| b.burning == 0) {
+            out = true;
+            break;
+        }
+    }
+    assert!(pumping && out, "the wagon drawn up at the house and the fire out: pumping {pumping}, out {out}");
+}
+
 /// A fire brigade has its wagon's horse led in from a horse farm, and fed.
 #[test]
 fn a_fire_brigade_gets_its_wagon_horse() {
@@ -8573,21 +8618,22 @@ fn arms_town() -> Game {
 
 /// Arms by summer (the owner, 2026-11-26): left to the villagers, with no
 /// garrison to arm, the first arrowsmith is marked before summer's 5th day,
-/// and by the end of its 7th a weaponsmith - its stone quarry, coal mine,
-/// iron mine and smelter marked first, so that it is unlocked by then. (Till
-/// 2026-12-01 before the 7th began: the iron mine's 40 stone, the owner's,
-/// has it built a day later - day 14, not 13 - and the smelter and the
-/// weaponsmith with it.) With the raids on: no day waited for since
-/// 2026-12-01 (the owner: "no building should be locked to a timestamp";
-/// the iron mine waited for autumn and the weaponsmith for the first wave
-/// from 2026-11-27, and this ran with the raids off).
+/// and within summer a weaponsmith - its stone quarry, coal mine, iron mine
+/// and smelter first, each standing before the next is marked (the owner,
+/// 2026-11-29), so that it is unlocked by then. (By the end of summer's 7th
+/// day till 2026-11-30, when the iron mine wanted a coal mine only marked;
+/// the iron mine's 40 stone, the owner's, has it built a day later.) With the
+/// raids on: no day waited for since 2026-12-01 (the owner: "no building
+/// should be locked to a timestamp"; the iron mine waited for autumn and the
+/// weaponsmith for the first wave from 2026-11-27, and this ran with the
+/// raids off).
 #[test]
 fn an_arrowsmith_and_a_weaponsmith_by_summer() {
     let mut game = arms_town();
     game.raids = true;
     let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
     let mut arrows = None;
-    while game.clock.day() < SEASON_DAYS + 7 {
+    while game.clock.day() < 2 * SEASON_DAYS {
         run(&mut game, 100);
         if arrows.is_none() && of(&game, Kind::Arrowsmith) > 0 {
             arrows = Some(game.clock.day());
@@ -8595,8 +8641,41 @@ fn an_arrowsmith_and_a_weaponsmith_by_summer() {
     }
     let kinds: Vec<(&str, usize)> = [Kind::Mine, Kind::CoalMine, Kind::CharcoalBurner, Kind::IronMine, Kind::Smelter, Kind::TileKiln, Kind::Arrowsmith, Kind::Weaponsmith].iter().map(|&k| (k.name(), of(&game, k))).collect();
     assert!(arrows.is_some_and(|d| d < SEASON_DAYS + 4), "an arrowsmith before summer's 5th day: on day {arrows:?}");
-    assert!(of(&game, Kind::Weaponsmith) > 0, "a weaponsmith by summer's 7th day: {kinds:?}");
+    assert!(of(&game, Kind::Weaponsmith) > 0, "a weaponsmith within summer: {kinds:?}");
     assert!(of(&game, Kind::IronMine) > 0 && of(&game, Kind::Smelter) > 0, "its iron mine and smelter: {kinds:?}");
+}
+
+/// With the raids on the villagers' iron goes step by step as the player's
+/// does, with no day to wait for (the owner, 2026-11-29): the iron mine
+/// marked only once a coal mine stands, the weaponsmith once a smelter does
+/// - and by summer's 7th day the fletcher and the woodwright are marked.
+#[test]
+fn the_villagers_iron_goes_step_by_step() {
+    let mut game = arms_town();
+    game.raids = true;
+    let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
+    let built = |g: &Game, k: Kind| g.buildings.iter().flatten().any(|b| b.kind() == k && b.built);
+    let wave = game.raid_day(0);
+    let (mut mine, mut smith) = (None, None);
+    // (Looked at after each step: what stands then stood when the next was
+    // marked, within the step.)
+    while game.clock.day() < wave && smith.is_none() {
+        run(&mut game, 100);
+        let day = game.clock.day();
+        if day == SEASON_DAYS + 6 {
+            assert!(of(&game, Kind::Arrowsmith) > 0 && of(&game, Kind::Woodwright) > 0, "a fletcher and a woodwright by summer's 7th day");
+        }
+        if mine.is_none() && of(&game, Kind::IronMine) > 0 {
+            assert!(built(&game, Kind::CoalMine), "no iron mine before a coal mine stands");
+            mine = Some(day);
+        }
+        if smith.is_none() && of(&game, Kind::Weaponsmith) > 0 {
+            assert!(built(&game, Kind::Smelter), "no weaponsmith before a smelter stands");
+            smith = Some(day);
+        }
+    }
+    assert!(mine.is_some_and(|d| d < wave - SEASON_DAYS / 2), "the iron mine before autumn, not waiting for it: day {mine:?}");
+    assert!(smith.is_some_and(|d| d < wave), "a weaponsmith before the first wave's day ({wave}): day {smith:?}");
 }
 
 /// The villagers' first clay pit stands by the sixth day of spring, in a
@@ -10086,6 +10165,9 @@ fn companies_are_hired_and_ordered_from_their_panels() {
     let first = session.game.companies[0].id;
     assert_eq!((session.game.companies[0].size, session.picked.clone()), (10, vec![first]), "of ten, and picked out");
     // A second company of five, then the first picked again by a click on a soldier.
+    // (The buttons found again: with the company's row the panel stands taller,
+    // and on a 480 x 270 screen it rises to clear the build menu's tabs.)
+    let (less, hire) = (button(&session, "-"), button(&session, "HIRE"));
     click(&mut session, less);
     click(&mut session, hire);
     let second = session.game.companies[1].id;
@@ -11530,6 +11612,8 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
     game.place_built(pose(Kind::Woodcutter, 60.0, 120.0, 1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::Woodwright, 470.0, 120.0, -1.0, 0.0)).unwrap();
     game.place_built(pose(Kind::TileKiln, 470.0, 470.0, -1.0, 0.0)).unwrap();
+    // (And a smelter, built: the weaponsmith's lock since 2026-11-29.)
+    game.place_built(pose(Kind::Smelter, 60.0, 440.0, 1.0, 0.0)).unwrap();
     game.set_stock(Cargo::RoofTiles, 200);
     // (More than PEOPLE_PER_WEAPONSMITH of them, or one weaponsmith is all
     // the villagers found; and iron and coal to spare, so that the swords
@@ -14490,8 +14574,8 @@ fn a_wave_is_never_smaller_than_the_last() {
 }
 
 /// The woodwright opens with a forester and makes the militia's wooden arms;
-/// the weaponsmith, the iron arms, waits for a woodwright and a brick kiln,
-/// and it and the smelter take ARMS_BRICKS bricks, the fletcher is the
+/// the weaponsmith, the iron arms, waits for a woodwright and a brick kiln
+/// (and since 2026-11-29 a smelter built), and it and the smelter take ARMS_BRICKS bricks, the fletcher is the
 /// arrowsmith by name (the owner, 2026-11-26).
 #[test]
 fn a_woodwright_before_the_weaponsmith() {
@@ -14503,6 +14587,8 @@ fn a_woodwright_before_the_weaponsmith() {
     game.place_built(pose(Kind::Woodwright, 380.0, 300.0, 0.0, -1.0)).unwrap();
     assert_eq!(game.locked(Kind::Weaponsmith), Some("BUILD A BRICK KILN BEFORE A WEAPONSMITH"));
     game.place_built(pose(Kind::TileKiln, 120.0, 330.0, 0.0, -1.0)).unwrap();
+    assert_eq!(game.locked(Kind::Weaponsmith), Some("BUILD A SMELTER BEFORE A WEAPONSMITH"));
+    game.place_built(pose(Kind::Smelter, 400.0, 120.0, 0.0, 1.0)).unwrap();
     assert_eq!(game.locked(Kind::Weaponsmith), None);
     let bricks = ((ARMS_BRICKS as f32 * COST_RAISE / 5.0).ceil() as u32) * 5;
     assert_eq!((Kind::Weaponsmith.brick_cost(), Kind::Smelter.brick_cost()), (bricks, bricks));
@@ -14653,13 +14739,14 @@ fn travellers_pass_through_and_lodge() {
     assert_eq!(game.starved, 0);
 }
 
-/// An iron mine waits for a coal mine placed - its site is enough; a
+/// An iron mine waits for a coal mine built - its site is not enough
+/// (since 2026-11-29, the owner's; it was from 2026-11-27); a
 /// spinner for a sheep farm, not a farm (the owner, 2026-11-27, of the
 /// weaver then), and a weaver for a spinner (2026-11-29).
 #[test]
 fn an_iron_mine_after_a_coal_mine_and_a_weaver_after_sheep() {
     assert!(Kind::IronMine.requires().iter().any(|any| any == &[Kind::CoalMine]), "a coal mine, no other, before an iron mine");
-    assert!(!Kind::IronMine.built_first().contains(&Kind::CoalMine), "its site is enough");
+    assert!(Kind::IronMine.built_first().contains(&Kind::CoalMine), "its site is not enough");
     assert_eq!(Kind::Spinner.requires(), &[&[Kind::Woodcutter][..], &[Kind::SheepFarm][..]], "a sheep farm, not a farm");
     assert_eq!(Kind::Weaver.requires(), &[&[Kind::Woodcutter][..], &[Kind::Spinner][..]], "a spinner for its yarn");
     let mut game = bare_game(43);
@@ -15155,6 +15242,53 @@ fn a_farmer_walks_round_a_house_in_the_field() {
     }
     let sown = game.buildings[farm as usize].as_ref().unwrap().sweep.as_ref().unwrap().sown;
     assert!(sown >= FIELD_CAP * 9 / 10, "the field sown round the houses ({sown})");
+}
+
+/// The villagers' sites do not block the player's (the owner, 2026-11-30:
+/// "we dont want auto geneated things to block buildings"): what `settle`
+/// marks is known as theirs (`Building::founded`), the player's never; a
+/// site of theirs nobody has begun gives way to a building the player
+/// places over it - taken away, the new one marked there - while one with
+/// work done on it, and the player's own site, still stand in the way.
+#[test]
+fn a_villagers_site_not_begun_gives_way_to_the_players() {
+    // What the villagers mark is theirs: a new game's town left to them
+    // (as the peaceful town, `headless::peaceful`).
+    let mut game = Game::start(&Setup::plain(1024, 3));
+    game.raids = false;
+    let (sx, sy) = game.world.start();
+    game.apply(Command::Place(pose(Kind::TownHall, sx, sy, 0.0, 1.0))).unwrap();
+    game.plan_by_hall();
+    let players: Vec<u32> = game.buildings.iter().flatten().map(|b| b.serial).collect();
+    let mut seen = std::collections::HashMap::new();
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        for b in game.buildings.iter().flatten().filter(|b| !b.built && !players.contains(&b.serial)) {
+            seen.entry(b.serial).or_insert((b.kind(), b.founded));
+        }
+    }
+    // (The tents and camp fires of those without a roof stand at once, `tents.rs`: no sites.)
+    assert!(seen.len() >= 3 && seen.values().all(|s| s.1), "the villagers' sites are known as theirs: {seen:?}");
+    assert!(game.buildings.iter().flatten().filter(|b| players.contains(&b.serial)).all(|b| !b.founded), "the hall and its stores are not");
+    // A site of theirs, not begun, under the player's building.
+    let mut game = bare_game(3);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let theirs = game.place(pose(Kind::House, 120.0, 400.0, 0.0, 1.0)).unwrap();
+    let woodcutter = pose(Kind::Woodcutter, 124.0, 404.0, 0.0, 1.0);
+    assert!(game.check_place(&woodcutter).is_err(), "the site is in the way");
+    assert!(game.check_place_player(&woodcutter).is_err(), "the player's own site stays in the way");
+    game.buildings[theirs as usize].as_mut().unwrap().founded = true;
+    assert_eq!(game.give_way(&woodcutter), vec![theirs]);
+    game.buildings[theirs as usize].as_mut().unwrap().progress = 1;
+    assert!(game.check_place_player(&woodcutter).is_err(), "work done on it: it stays");
+    assert!(game.apply(Command::Place(woodcutter)).is_err());
+    game.buildings[theirs as usize].as_mut().unwrap().progress = 0;
+    assert!(game.check_place_player(&woodcutter).is_ok(), "not begun: it gives way");
+    game.apply(Command::Place(woodcutter)).unwrap();
+    assert!(game.buildings[theirs as usize].as_ref().is_none_or(|b| b.kind() != Kind::House || b.pose.x != 120.0), "the villagers' site is gone");
+    let new = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Woodcutter).expect("the player's woodcutter is marked");
+    assert!(!new.founded && !new.built);
+    assert!(game.check_place(&woodcutter).is_err(), "its ground is the woodcutter's now");
 }
 
 /// Ctrl+click on a site's star stars every site of its kind still going up

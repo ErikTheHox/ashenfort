@@ -110,11 +110,6 @@ pub enum Kind {
     /// says, and weighted by what is to stand there (`Zone`). One clerk
     /// sits in it; only the player builds one.
     TownPlanner,
-    /// A hall of logs under thatch where the militia are raised: villagers
-    /// with a wooden spear - a wooden shield and leather armour if there
-    /// are any - a weaker front line than swordsmen, open from the start
-    /// (the owner, 2026-11-26).
-    MilitiaHall,
     /// The woodwright (the owner, 2026-11-26): a workshop under planks
     /// making the militia's wooden spears and shields from wood, open with
     /// a forester; the weaponsmith, the iron arms only since, waits for one.
@@ -227,7 +222,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 75;
+pub const KINDS: usize = 74;
 /// The goods a building may be built of (`Kind::build_costs`).
 pub const BUILD_GOODS: usize = 6;
 
@@ -1039,8 +1034,6 @@ const MAGE_TOWER: [Part; 6] = [
     disc(-7.9, 10.9, 2.5),
 ];
 const BARRACKS: [Part; 2] = [rect(0.0, 0.0, 18.5, 9.5), rect(0.0, -19.5, 15.5, 9.0)];
-// A smaller hall of logs, and a yard behind with a rack of spears.
-const MILITIA_HALL: [Part; 2] = [rect(0.0, 0.0, 14.5, 8.5), rect(0.0, -17.0, 12.5, 8.0)];
 // The training ground: one fenced square of trodden earth (`TRAIN_SLOTS`).
 const TRAINING_GROUND: [Part; 1] = [rect(0.0, 0.0, 22.5, 22.5)];
 /// Where the `k`th soldier on a training ground drills, in its local
@@ -1115,7 +1108,6 @@ impl Kind {
             Kind::ArrowSupply => "ARROW SUPPLY",
             Kind::Leatherworker => "LEATHERWORKER",
             Kind::Garrison => "GARRISON",
-            Kind::MilitiaHall => "MILITIA HALL",
             Kind::StoneWall => "STONE WALL",
             Kind::Weaver => "WEAVER",
             Kind::Spinner => "SPINNER",
@@ -1191,7 +1183,6 @@ impl Kind {
             Kind::Armory => &ARMORY,
             Kind::ArrowSupply => &ARROW_SUPPLY,
             Kind::Garrison => &BARRACKS,
-            Kind::MilitiaHall => &MILITIA_HALL,
             Kind::Leatherworker => &LEATHERWORKER,
             Kind::StoneWall => &WALL,
             Kind::Weaver => &WEAVER,
@@ -1305,7 +1296,7 @@ impl Kind {
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::HayCutter => 2880,
             Kind::Smelter => 9600,
             Kind::Tavern => 14400,
-            Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::MilitiaHall | Kind::TrainingGround | Kind::PavingYard | Kind::StoneCircle => 6400,
+            Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::TrainingGround | Kind::PavingYard | Kind::StoneCircle => 6400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::SheepFarm => 11200,
             Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar => 9600,
@@ -1354,7 +1345,7 @@ impl Kind {
             Kind::Mine => QUARRY_WOOD,
             Kind::House | Kind::TownHouse | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
-            Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::MilitiaHall => 30,
+            Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
             Kind::Tavern => 35,
             Kind::Garrison => 50,
             Kind::Bridge | Kind::Logistics => 50,
@@ -1610,7 +1601,7 @@ impl Kind {
             Kind::Weaponsmith => "WEAPONSMITH",
             Kind::Arrowsmith => "FLETCHER",
             Kind::Woodwright => "WOODWRIGHT",
-            Kind::Armory | Kind::Garrison | Kind::MilitiaHall => "GARRISON SMITH",
+            Kind::Armory | Kind::Garrison => "GARRISON SMITH",
             Kind::Leatherworker => "LEATHERWORKER",
             Kind::Weaver => "WEAVER",
             Kind::Spinner => "SPINNER",
@@ -1768,13 +1759,13 @@ impl Kind {
 
     /// Goods are kept in the town hall and in warehouses.
     pub fn is_store(self) -> bool {
-        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)
+        matches!(self, Kind::TownHall | Kind::Warehouse | Kind::StorageYard | Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar | Kind::Garrison | Kind::FieldCamp | Kind::WoodPile)
     }
 
     /// The soldiers' buildings and their stores: loads into them go before
     /// any civil load (`Game::claim_errand`).
     pub fn is_military(self) -> bool {
-        matches!(self, Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar | Kind::Garrison | Kind::MilitiaHall | Kind::FieldCamp | Kind::WoodPile)
+        matches!(self, Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar | Kind::Garrison | Kind::FieldCamp | Kind::WoodPile)
     }
 
 
@@ -1842,17 +1833,14 @@ impl Kind {
                     _ => 0,
                 }
             }
-            // A garrison keeps its soldiers' kit - the swordsmen's and the
-            // bowmen's (one garrison for both since 2026-11-26), or the
-            // militia's - armour, arrows and food.
-            Kind::Garrison | Kind::MilitiaHall => {
+            // A garrison keeps its soldiers' kit - the swordsmen's, the
+            // bowmen's and the militia's (one garrison for all three, the
+            // owner's: bowmen since 2026-11-26, the militia since 2026-11-30,
+            // their own hall till then) - armour, arrows and food.
+            Kind::Garrison => {
                 use super::npc::Cargo;
                 let c = Cargo::ALL[cargo];
-                let kit = match self {
-                    // (The militia's spears, and wooden shields and leather if there are any.)
-                    Kind::MilitiaHall => matches!(c, Cargo::WoodSpears | Cargo::WoodShields | Cargo::LeatherArmour),
-                    _ => matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Mail | Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::LeatherArmour),
-                };
+                let kit = matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Mail | Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::LeatherArmour | Cargo::WoodSpears | Cargo::WoodShields);
                 if kit {
                     GARRISON_KIT
                 } else if super::npc::MEALS.contains(&c) {
@@ -3255,9 +3243,6 @@ impl Pose {
                     },
                 }
             }
-            // The militia's hall of logs under thatch; its yard, trodden
-            // earth with a rack of spears along its back.
-            (Kind::MilitiaHall, 0) => gable_u(0),
             // The paving yard: a tool shed under shingles; behind it trodden
             // earth, three stacks of setts in coursed rows, and a heap of
             // sand to bed them in.
@@ -3271,9 +3256,6 @@ impl Pose {
                 } else {
                     M_YARD
                 }
-            }
-            (Kind::MilitiaHall, _) => {
-                if pv < -5.0 && (pu.round() as i32).rem_euclid(3) == 0 && pu.abs() < 9.0 { M_FRAME } else { M_PADDOCK }
             }
             // The garrison's drill yard (the swordsmen's until 2026-11-26):
             // trodden earth, a row of pells - posts to cut at.
@@ -3407,6 +3389,12 @@ impl Pose {
     /// whether it keeps that ground - not only the few that keep any,
     /// picked out once.
     pub fn can_place_by(&self, world: &World, buildings: &[Option<Building>], plain: bool) -> Result<(u16, u16), &'static str> {
+        self.can_place_over(world, buildings, plain, &[])
+    }
+
+    /// `can_place_by`, the sites in `over` taken as gone: their ground free
+    /// (`Game::give_way`).
+    pub fn can_place_over(&self, world: &World, buildings: &[Option<Building>], plain: bool, over: &[Pose]) -> Result<(u16, u16), &'static str> {
         let edge = 32.0;
         let s = world.size as f32;
         if self.x < edge || self.y < edge || self.x > s - edge || self.y > s - edge {
@@ -3422,7 +3410,9 @@ impl Pose {
         // trading post, an animal farm, a graveyard - those near enough,
         // picked out once. (The trader's own tents and fire go up in a
         // post's ring.)
-        let other = |p: &Pose| !(p.x == self.x && p.y == self.y && p.kind == self.kind);
+        let same = |p: &Pose, q: &Pose| p.x == q.x && p.y == q.y && p.kind == q.kind;
+        let other = |p: &Pose| !same(p, self) && !over.iter().any(|o| same(o, p));
+        let gone = |x: i32, y: i32| over.iter().any(|o| o.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0));
         let near = |p: &Pose| {
             let d = p.reach_all() + self.reach_all() + 2.0;
             (p.x - self.x).abs() <= d && (p.y - self.y).abs() <= d
@@ -3450,7 +3440,7 @@ impl Pose {
             } else {
                 keepers.iter().any(|p| p.owns(x as f32 + 0.5, y as f32 + 0.5))
             };
-            if (world.cover[i] >= C_BUILDING && !ours) || (is_bridge(world.cover[i]) && !bridge) || kept {
+            if (world.cover[i] >= C_BUILDING && !ours && !gone(x, y)) || (is_bridge(world.cover[i]) && !bridge) || kept {
                 reason = Some(if kept { "THAT GROUND IS KEPT CLEAR" } else { "SOMETHING IS IN THE WAY" });
             } else if pier || bridge {
             } else if is_water(world.ground[i]) {
@@ -3474,7 +3464,7 @@ impl Pose {
                         continue;
                     }
                     let c = world.cover[world.idx(x as usize, y as usize)];
-                    if c >= C_BUILDING || is_bridge(c) {
+                    if (c >= C_BUILDING && !gone(x, y)) || is_bridge(c) {
                         reason = Some("ITS GROUND IS NOT CLEAR");
                         break 'look;
                     }
@@ -4554,6 +4544,12 @@ pub struct Building {
     /// fetched. Never with `first`.
     #[serde(default)]
     pub disabled: bool,
+    /// Marked by the villagers themselves (`Game::settle`), not the
+    /// player: while nothing is built of it yet, a building the player
+    /// places over it takes its ground (`Game::give_way`; the owner,
+    /// 2026-11-30: "we dont want auto geneated things to block buildings").
+    #[serde(default)]
+    pub founded: bool,
     /// A mine upgraded on its card: twice the places (`Building::jobs`).
     #[serde(default)]
     pub upgraded: bool,
@@ -5042,6 +5038,13 @@ impl Kind {
             Kind::ThunderMortar => &[Kind::MageTower, Kind::CannonMaker],
             Kind::Smithy => &[Kind::Smelter],
             Kind::Garrison => &[Kind::Weaponsmith, Kind::Arrowsmith],
+            // (And from the coal mine to the weaponsmith, each the moment the
+            // one before stands, no day to wait for: the owner, 2026-11-29.
+            // Till then the iron mine wanted a coal mine only marked, and
+            // waited till half a season before the first wave; the
+            // weaponsmith waited for that wave's day.)
+            Kind::IronMine => &[Kind::CoalMine],
+            Kind::Weaponsmith => &[Kind::Smelter],
             _ => &[],
         }
     }
@@ -5084,7 +5087,7 @@ impl Kind {
             // for the militia from the start; a smelter and a brick kiln before.)
             // (A woodwright first, and bricks for its walls: the owner,
             // 2026-11-26 - iron arms only, the wooden ones the woodwright's.)
-            Weaponsmith => &[&[Woodcutter], &[Woodwright], &[TileKiln]],
+            Weaponsmith => &[&[Woodcutter], &[Woodwright], &[TileKiln], &[Smelter]],
             Woodwright => &[&[Woodcutter]],
             Arrowsmith => &[&[Woodcutter]],
             // (Archery and Swordsmen waited for a war stable 2026-11-24 to

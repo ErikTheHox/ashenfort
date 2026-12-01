@@ -56,7 +56,6 @@ cannon_maker|big black iron cannon on a wooden carriage standing in front of a s
 bomb_forge|small forge with a shingled roof and an open stone hearth glowing orange, a neat pile of round black iron bombs with short fuses by the door
 stone_circle|ring of eight grey standing stones on trodden earth, each carved with a bright red painted rune, a flat altar stone in the middle with a glowing red crystal on it (seed 11)
 garrison|wooden training dummy holding a sword and a round shield in front of a small stone barracks
-militia_hall|simple wooden militia hall of logs under a thatched roof, wooden spears leaning by the door
 stone_wall|section of a grey stone castle wall with battlements
 moat|short stretch of a muddy moat of dark water with sharpened stakes on its bank
 gatehouse|grey stone castle gatehouse set in a stone wall with battlements, an arched gate of heavy wooden planks between two square stone towers

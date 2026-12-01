@@ -67,7 +67,19 @@ impl Game {
         }
     }
 
+    /// The villagers' own sites marked (`found_sites`), each known as theirs
+    /// (`Building::founded`).
     pub(super) fn settle(&mut self) {
+        let from = self.next_serial;
+        self.found_sites();
+        if self.next_serial != from {
+            for b in self.buildings.iter_mut().flatten().filter(|b| b.serial >= from) {
+                b.founded = true;
+            }
+        }
+    }
+
+    fn found_sites(&mut self) {
         // Once the way about is known, the first settlers mark out a start beside the hall.
         if self.start
             && self.far.is_some()
@@ -197,8 +209,9 @@ impl Game {
         // Arms by summer, ahead of the other sites too (the owner,
         // 2026-11-26): the first arrowsmith from ARROWSMITH_DAY, the first
         // woodwright from WOODWRIGHT_DAY - and from the first day of summer
-        // what the weaponsmith needs, each as what it needs stands (no day
-        // waited for since 2026-12-01, the owner: "no building should be
+        // what the weaponsmith needs, each as what it needs stands - the one
+        // before it built since 2026-11-29 (`Kind::built_first`), no day
+        // waited for since 2026-12-01 (the owner: "no building should be
         // locked to a timestamp"; the iron mine waited for autumn and the
         // weaponsmith for the first wave from 2026-11-27): a stone quarry (the coal
         // and iron mines' lock), coal (a coal mine, or from CHARCOAL_DAY a
@@ -478,7 +491,7 @@ impl Game {
         // leatherworker's to arm it, and in time an armory to keep the arms in.
         let have_stone = self.stone;
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
-        for (kind, garrisons) in [(Kind::Woodwright, &[Kind::Garrison, Kind::MilitiaHall][..]), (Kind::Weaponsmith, &[Kind::Garrison][..]), (Kind::Arrowsmith, &[Kind::Garrison][..]), (Kind::Leatherworker, &[Kind::Garrison, Kind::MilitiaHall][..])] {
+        for (kind, garrisons) in [(Kind::Woodwright, &[Kind::Garrison][..]), (Kind::Weaponsmith, &[Kind::Garrison][..]), (Kind::Arrowsmith, &[Kind::Garrison][..]), (Kind::Leatherworker, &[Kind::Garrison][..])] {
             let wanted = garrisons.iter().any(|&g| of(g) > 0) && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.seek(kind, |g| g.found_smith(kind, centre)) {
                 return;
@@ -541,7 +554,7 @@ impl Game {
         if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || (of(Kind::Weaver) > 0 && self.undressed > 0)) && self.hides > 0 && self.seek(Kind::Tannery, |g| g.found_in_town(Kind::Tannery, centre, (48.0, 120.0))) {
             return;
         }
-        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Garrison) + of(Kind::MilitiaHall) > 0 && self.seek(Kind::Armory, |g| g.found_in_town(Kind::Armory, centre, (48.0, 120.0))) {
+        if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Garrison) > 0 && self.seek(Kind::Armory, |g| g.found_in_town(Kind::Armory, centre, (48.0, 120.0))) {
             return;
         }
         // A carpenter's, once there are people for carts and stores for barrels.
@@ -870,7 +883,7 @@ impl Game {
     /// and with none standing, with the industry (`found_in_town`).
     pub fn found_smith(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
         let (users, more): (&[Kind], &[Kind]) = match kind {
-            Kind::Woodwright => (&[Kind::Garrison, Kind::MilitiaHall], &[]),
+            Kind::Woodwright => (&[Kind::Garrison], &[]),
             Kind::Weaponsmith => (&[Kind::Garrison], &[]),
             Kind::Arrowsmith => (&[Kind::Garrison], &[Kind::Tower, Kind::Ballista, Kind::ArrowSupply]),
             _ => return self.found_in_town(kind, centre, (48.0, 120.0)),
