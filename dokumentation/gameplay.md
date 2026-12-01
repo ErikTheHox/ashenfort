@@ -1417,7 +1417,8 @@ like any supply ("OUT OF CARTS" on its card only once there is a carpenter's); t
 makes one for each besides the town's own. Haulers still bring the stock, but only once it is
 down to a quarter, and such a load weighs half in their choice unless the workshop is out.
 
-Tools make farmers, foresters and miners work up to half as fast again - and since 2026-11-30
+Tools make farmers and miners work up to half as fast again, foresters up to 15% faster
+(`FORESTER_TOOL_BOOST`, since 2026-12-01, the owner's; half as fast again before) - and since 2026-11-30
 (the owner's) the workers at the black powder maker's, cannon maker's, bomb forge, carpenter's,
 fletcher's, weaponsmith's, woodwright's, smelter, brick kiln and potter's up to 15% faster
 (`WORKSHOP_TOOL_BOOST`), kept, carried and worn out the same way. The smithy makes its own and
