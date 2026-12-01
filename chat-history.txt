@@ -4760,6 +4760,8 @@ Give paving yard a 7 day history on how much have been used for that building
   (Road stone was one count for the whole town, today's alone. Answers, both recommended: a chart on the yard's card like a workshop's, and with two yards or more the day's stone fills their sliders in turn, the first built first)
 fishing boats should render lower z-index then a bridge
   (The bridges are drawn with the ground, before the boats; now a boat's pixels over a bridge's deck or rails are left out. The fishery's own deck is bridge cover too, its moored boats clear of it)
+Foresters change tool amplification from 50% to 15%
+  (The foresters' alone: farms and mines keep 50%, the workshops 15% as before)
 
 == Session 96847a2d (2026-12-01) ==
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity
@@ -4783,6 +4785,8 @@ yes we need to handle the 2 cases where "1" for build menus exist twice, look in
   (Asked: the hay cutter to resources, the brewery keeping food's 0 - the owner's pick over the brewery to homes; the training ground to arms, the thunder mortar on military's 0 - the recommended. No tab holds more than ten, an eleventh would show no digit, and a test holds it; the docs' keys put right where they had gone stale - storage's, the town tab's, the henhouse's)
 Black powder minimum target can be 50
   (POWDER_KEEP 10 -> 50: the powder maker works while the town holds fewer than 50 barrels; an explosive storage holds 20, the rest lie in the storage yards)
+if you remove staff from arrow tower then that tower will lose that training level, if completely emypty all training is lost, if 1 stay max training will be 10% if it was 100% when fully staffed
+  (Asked: each crew member counts - 10 reach 100% in a year, 1 a tenth at most - and only its own crew trains it, not guards, villagers or a posted company: the recommended answers. Crew let go take their share; new crew come untrained)
 
 == Session 8ccd19c1 (2026-12-01) ==
 The construction of the hen house, after it is placed, keep the area of the pen stacked out se the player can see it while it is beeing constructed. And "Left of total" this is the oposite of what we want, make it "Materials required" 0/20 wood to start with so that the materials are deposited into it, just workign logic
@@ -5507,3 +5511,5 @@ disbanded troops walks over mountins to go hom literly
 2026-12-01 22:29 UTC  PR #175: Soldiers beyond their garrison's reach go home by way of the town hall, round mountains and water - a company let go far out walked straight over them; the same for soldiers fetching kit or arrows
 2026-12-01 22:38 UTC  PR #177: Fishing boats pass under bridges - a boat's pixels over a bridge's deck or rails are left out (drawn over them before); the fishery's moored boats lie clear of its deck
 2026-12-01 22:48 UTC  PR #179: Statistics: STORE - 7 DAYS - PAST YEAR - MIN TARGET, a typed minimum target per good; under it, its makers work as if the town were short of it and want every place
+2026-12-01 23:02 UTC  PR #181: Foresters' tools make them 15% faster (half as fast again before); farms and mines keep 50%, the workshops 15%
+2026-12-01 23:07 UTC  PR #183: A tower's training is its own crew's - each of the crew a tenth, those let go take their share (cut from 10 to 1 a fully trained tower keeps 10%, empty none, new crew untrained); guards, villagers and posted bowmen add none
