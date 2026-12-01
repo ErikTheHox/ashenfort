@@ -3545,6 +3545,16 @@ fn ui_shots(game: Game, args: &Args) {
         // Pointed at its first trouble sign: the line it stands for.
         snap(&mut session, Input { mx: 320, my: 120, ..Default::default() }, "card_sign_tip");
     }
+    // A bomb forge's card: its order rows (since 2026-12-01), fire shells
+    // ordered - the card wheeled down to them.
+    let forge = [(c + 150.0, c + 180.0), (c - 150.0, c + 150.0), (c + 180.0, c - 150.0)].iter().find_map(|&(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::BombForge, x, y, dx: 0.0, dy: 1.0 }).ok());
+    if let Some(k) = forge {
+        session.pinned = Some(k);
+        let _ = session.game.apply(crate::sim::Command::MakeOrder(k, crate::sim::npc::Cargo::FireShells, 20));
+        for _ in 0..16 {
+            snap(&mut session, Input { mx: 400, my: 100, wheel: -1, ..Default::default() }, "pinned_bomb_forge");
+        }
+    }
     session.pinned = None;
     // A swordsmen's garrison: its panel, then its STORE tab (its card); a
     // company hired from it, met at its rally flag and picked out, with its

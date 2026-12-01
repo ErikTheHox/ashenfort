@@ -2455,6 +2455,12 @@ lists what can be ordered at each kind (`CARPENTRY`, `WEAPONRY`, `FLETCHING`; `B
 by the same places, four long), `Game::ordered_next` picks the next ordered good (skipping one
 without its metal, `metal_for`), and `Game::smithing_at` is the smiths' `carpentry_at` (else
 `armament_but`). `Game::plan_places` gives a workshop with an order it can make all its places.
+Since 2026-12-01 the black powder maker, cannon maker and bomb forge take orders too
+(`order_goods`: powder, cannons, `SHELLS` - fire shells, and thunder shells with `MAGIC`; the
+card's switchable products, `card::products`, are the same list). `Game::powder_next` is their
+`carpentry_at`: `ordered_next`, else what the town wants of what is not switched off - its own
+good while not `stocked_up`, at a bomb forge the old shell choice. `process` (has work, unwanted
+work on the benches), `recipe_of` (the bomb forge's shell) and `why` (NotWanted) all ask it.
 
 ## Warmth
 

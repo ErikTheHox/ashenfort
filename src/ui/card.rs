@@ -1950,15 +1950,9 @@ impl Row {
 }
 
 /// What a workshop that makes several things can make, each of which can be
-/// switched off on its card.
+/// switched off on its card: what can be ordered there (`order_goods`).
 pub(super) fn products(kind: Kind) -> &'static [Cargo] {
-    match kind {
-        Kind::Carpenter => &[Cargo::Barrels, Cargo::Carts, Cargo::HorseCarts],
-        Kind::Weaponsmith => &[Cargo::Shields, Cargo::Swords, Cargo::Mail],
-        Kind::Woodwright => &[Cargo::WoodSpears, Cargo::WoodShields],
-        Kind::Arrowsmith => &[Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts],
-        _ => &[],
-    }
+    crate::sim::order_goods(kind)
 }
 
 
