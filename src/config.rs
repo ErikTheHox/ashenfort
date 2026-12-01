@@ -1541,7 +1541,7 @@ pub const RAID_LANE_PUSH: f32 = 0.25;
 /// left out of its raid's front (`keep_musters`).
 pub const DEAD_STILL: f32 = 0.02;
 pub const DEAD_STUCK_BEHIND: f32 = 4.0;
-pub const RAID_MUSTER: f32 = if BLACK_POWDER { CANNON_RANGE } else { BALLISTA_RANGE } + 30.0;
+pub const RAID_MUSTER: f32 = if BLACK_POWDER { CANNON_RANGE.max(MORTAR_RANGE) } else { BALLISTA_RANGE } + 30.0;
 pub const RAID_MUSTER_SHARE: f32 = 0.8;
 pub const RAID_MUSTER_TICKS: u64 = 1500;
 pub const RAID_MUSTER_LOSS: f32 = 0.1;
@@ -2004,7 +2004,7 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 49;
+pub const GOODS: usize = 50;
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
@@ -2635,6 +2635,49 @@ pub const MAGE_JUMP: f32 = 20.0;
 pub const MAGE_JUMPS: usize = 5;
 pub const MAGE_JUMP_HIT: u8 = 3;
 pub const ZAP_TICKS: u64 = 12;
+/// The thunder mortar, the top weapon (magic-plan.md): wood, stone, bricks,
+/// iron ingots, and MORTAR_CANNONS cannons and MORTAR_RUNES rune stones. It
+/// stands behind the wall, never on it, and lobs over it: a crew of
+/// MORTAR_CREW, MORTAR_RANGE - the cannon's (a quarter beyond, as planned,
+/// moved every raid's gathering 80 px out, and with it how raids charge:
+/// magic-plan.md) - loaded again in MORTAR_RELOAD ticks with all
+/// of them; it keeps MORTAR_SHELLS thunder shells, which fly at
+/// MORTAR_SPEED. It aims as the cannon at the middle of the fullest blast,
+/// MORTAR_WORTH of the dead at the least, a giant worth MORTAR_GIANT_WORTH.
+/// Where a thunder shell lands the MORTAR_MOST nearest within MORTAR_BLAST
+/// take MORTAR_HIT, the giants among them first and MORTAR_GIANT_HIT (it is
+/// the giant-breaker, with the ballista); its wave of fire grows to
+/// MORTAR_FIRE, CANNON_BURN to
+/// the first MORTAR_BURN_MOST; and MORTAR_FORKS forks of lightning go out
+/// from it, each to the nearest of the dead beyond the blast its way and on
+/// MORTAR_FORK_JUMPS jumps, MAGE_JUMP_HIT to each.
+pub const THUNDER_MORTAR_COST: [u32; 4] = [40, 60, 80, 20];
+pub const MORTAR_CANNONS: u32 = 2;
+pub const MORTAR_RUNES: u32 = 5;
+pub const MORTAR_CREW: usize = 6;
+pub const MORTAR_RANGE: f32 = CANNON_RANGE;
+pub const MORTAR_RELOAD: u16 = 600;
+pub const MORTAR_SHELLS: u32 = 8;
+pub const MORTAR_SPEED: f32 = 0.6 * SHELL_SPEED;
+pub const MORTAR_WORTH: u32 = 6;
+pub const MORTAR_GIANT_WORTH: u32 = 3;
+pub const MORTAR_BLAST: f32 = 16.0;
+pub const MORTAR_HIT: u8 = 8;
+pub const MORTAR_GIANT_HIT: u8 = 40;
+pub const MORTAR_MOST: usize = 20;
+pub const MORTAR_FIRE: f32 = 26.0;
+pub const MORTAR_BURN_MOST: u8 = 20;
+pub const MORTAR_FORKS: usize = 4;
+pub const MORTAR_FORK_JUMPS: usize = 3;
+/// Thunder shells, the bomb forge's second recipe: THUNDER_IRON iron
+/// ingots, a barrel of powder and a rune stone into THUNDER_BATCH, in
+/// SHELL_TICKS; made while the town holds fewer than THUNDER_KEEP and a
+/// mortar's store for each built, and only once a thunder mortar is marked.
+/// The explosive storage keeps EXPLOSIVE_THUNDER of them.
+pub const THUNDER_IRON: u8 = 4;
+pub const THUNDER_BATCH: u8 = 2;
+pub const THUNDER_KEEP: u32 = 16;
+pub const EXPLOSIVE_THUNDER: u32 = 40;
 /// The black powder workshops (the owner, 2026-11-30;
 /// `dokumentation/black-powder-plan.md`). Each one's cost as wood, stone,
 /// bricks, iron ingots - the powder maker's the owner's, the others' the
