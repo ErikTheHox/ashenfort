@@ -103,3 +103,17 @@ pub static ATLAS: [Option<(u8, [u16; 12])>; 95] = [
     None, // '}'
     None, // '~'
 ];
+
+/// Letters beyond ASCII, made from the font's own (`EXTRA_CHARS`, in order). The website
+/// sets its Swedish headings with them; the game's text is ASCII and does not draw them.
+#[allow(dead_code)]
+pub const EXTRA_CHARS: &str = "ÅÄÖåäö";
+#[allow(dead_code)]
+pub static EXTRA: [Option<(u8, [u16; 12])>; 6] = [
+    Some((11, [120, 72, 120, 252, 236, 204, 510, 510, 903, 975, 1999, 0])), // 'Å'
+    Some((11, [204, 0, 120, 252, 236, 204, 510, 510, 903, 975, 1999, 0])), // 'Ä'
+    Some((10, [204, 0, 252, 510, 975, 903, 903, 903, 975, 510, 252, 0])), // 'Ö'
+    Some((8, [24, 36, 24, 0, 62, 126, 96, 126, 103, 255, 238, 0])), // 'å'
+    Some((8, [0, 102, 102, 0, 62, 126, 96, 126, 103, 255, 238, 0])), // 'ä'
+    Some((8, [0, 102, 102, 0, 60, 127, 231, 231, 231, 255, 60, 0])), // 'ö'
+];

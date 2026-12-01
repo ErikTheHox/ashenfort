@@ -3087,7 +3087,8 @@ good's icon, `art::goods_sign`) - by the same checks as the cards. While `Input:
 mouse as the note.
 Text (since 2026-11-20) is PixelLab's bold 12-pixel font (`generate-font-pro`, the owner's pick
 "A" of four; `assets/ui/font/a_bold12.png`, its 80 glyphs cut by `tools/font_atlas.py` into
-`render/font_atlas.rs`: each glyph's width and rows). `render::font` draws it in the UI layer's
+`render/font_atlas.rs`: each glyph's width and rows; `EXTRA` holds Å Ä Ö å ä ö made from its own
+letters for the website, not drawn by the game). `render::font` draws it in the UI layer's
 finer pixels at `FONT_SCALE` 2 (two screen pixels a font pixel), each letter its own width
 (`advance`); the marks the font lacks (`> # & < [ ] ...`) come from the old hand-drawn 5x7
 (`font_glyphs.rs`, `tools/font5x7.py`) at three screen pixels a pixel, as tall as a capital.

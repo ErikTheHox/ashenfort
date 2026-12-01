@@ -27,6 +27,27 @@ for k, ch in enumerate(ORDER):
                 bits |= 1 << (x - x0)
         rows.append(bits)
     glyphs[ord(ch)] = (x1 - x0 + 1, rows)
+# The Swedish letters, which the font has not, made from its own: the i's dot (2 x 2, rows
+# 1-2) over a and o; over A and O, whose tops start at row 1, a row of the letter's top is
+# left out to make room for one-row dots, and A's ring stands on its apex (its first two
+# rows written anew). For the website's Swedish headings; the game's own text is ASCII.
+def made(base, drop, marks):
+    w, rows = glyphs[ord(base)]
+    rows = rows[:]
+    if drop is not None:
+        rows = [0] + rows[:drop] + rows[drop + 1:]
+    for y, x, bits in marks:
+        rows[y] = bits << x
+    return (w, rows)
+dots = lambda x1, x2, ys: [(y, x1, 3 | 3 << (x2 - x1)) for y in ys]
+extra = {
+    "Å": made("A", None, [(0, 3, 0b1111), (1, 3, 0b1001)]),
+    "Ä": made("A", 2, dots(2, 6, [0])),
+    "Ö": made("O", 5, dots(2, 6, [0])),
+    "å": made("a", None, [(0, 2, 0b0110), (1, 2, 0b1001), (2, 2, 0b0110)]),
+    "ä": made("a", None, dots(1, 5, [1, 2])),
+    "ö": made("o", None, dots(1, 5, [1, 2])),
+}
 # The capitals' top and bottom rows (H).
 h = glyphs[ord("H")][1]
 cap_top = next(y for y in range(PX) if h[y])
@@ -48,6 +69,18 @@ for c in range(32, 127):
         out.append(f"    Some(({w}, [{', '.join(str(r) for r in rows)}])), // {chr(c)!r}")
     else:
         out.append(f"    None, // {chr(c)!r}")
+out.append("];")
+out += [
+    "",
+    "/// Letters beyond ASCII, made from the font's own (`EXTRA_CHARS`, in order). The website",
+    "/// sets its Swedish headings with them; the game's text is ASCII and does not draw them.",
+    "#[allow(dead_code)]",
+    f"pub const EXTRA_CHARS: &str = {''.join(extra)!r};".replace("'", '"'),
+    "#[allow(dead_code)]",
+    f"pub static EXTRA: [Option<(u8, [u16; 12])>; {len(extra)}] = [",
+]
+for ch, (w, rows) in extra.items():
+    out.append(f"    Some(({w}, [{', '.join(str(r) for r in rows)}])), // {ch!r}")
 out.append("];")
 open(os.path.join(here, "..", "src", "render", "font_atlas.rs"), "w").write("\n".join(out) + "\n")
 print(f"{len(glyphs)} glyphs, capitals rows {cap_top}..{cap_bottom}")
