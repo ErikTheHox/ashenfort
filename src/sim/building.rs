@@ -1206,7 +1206,8 @@ impl Kind {
         self.raised(self.base_wood())
     }
 
-    /// A cost raised by COST_RAISE, rounded up - but a house's and a wall
+    /// A cost raised by COST_RAISE, rounded up to a multiple of 5 (the owner,
+    /// 2026-12-01: no odd figures, and dearer) - but a house's and a wall
     /// section's as they were (the owner, 2026-11-26: "increase the
     /// material cost of buildings by 20-40%, houses should be 0% change").
     fn raised(self, cost: u32) -> u32 {
@@ -1214,7 +1215,7 @@ impl Kind {
         // (Nor a gatehouse's, which is a part of the wall: 2026-11-29.)
         // (Nor the black powder buildings': the owner's own figures, 2026-11-30.)
         // (Nor a forester's or a stone quarry's: the owner's own figures, 2026-11-30.)
-        if self.is_home() || self.black_powder() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::TrainingGround | Kind::Rampart | Kind::Woodcutter | Kind::Mine) { cost } else { (cost as f32 * COST_RAISE).ceil() as u32 }
+        if self.is_home() || self.black_powder() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::TrainingGround | Kind::Rampart | Kind::Woodcutter | Kind::Mine) { cost } else { ((cost as f32 * COST_RAISE / 5.0).ceil() as u32) * 5 }
     }
 
     fn base_wood(self) -> u32 {

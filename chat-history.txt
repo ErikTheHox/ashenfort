@@ -4650,6 +4650,12 @@ its now on google search console. can we make a swedish version of the website, 
 i want one verision of the website if user have swedish in there language! or what do you think is good?
   (Answers: Swedish pages at /sv/, a Swedish browser sent there once, a Svenska/English link; Å Ä Ö in the game's font; the vote on every page; the play page in Swedish too)
 
+== Session b8711ad1 (2026-12-01) ==
+list building with odd wood / stone cost numbers anything that is not cleanely divisible by 5
+yes do that, round up to next multiple of 5, we want to incease costs of constructions
+  (COST_RAISE rounded up to a multiple of 5, bricks too; the cannon tower 40 wood, 39 before)
+yes and merge it as well when done
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

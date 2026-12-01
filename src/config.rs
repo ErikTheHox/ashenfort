@@ -2629,7 +2629,7 @@ pub const CANNON_KEEP: u32 = 2;
 /// beyond a ballista, and is loaded again in CANNON_RELOAD ticks with all
 /// its crew at it (twice a ballista's time; longer with fewer, in
 /// proportion). It keeps CANNON_SHELLS fire shells.
-pub const CANNON_TOWER_COST: [u32; 4] = [39, 40, 0, 10];
+pub const CANNON_TOWER_COST: [u32; 4] = [40, 40, 0, 10];
 pub const CANNON_CREW: usize = 4;
 pub const CANNON_RANGE: f32 = 1.2 * BALLISTA_RANGE;
 pub const CANNON_RELOAD: u16 = 2 * BOLT_RELOAD;

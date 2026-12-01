@@ -4614,7 +4614,7 @@ fn a_cannon_tower_shells_the_densest_of_the_dead() {
     if !BLACK_POWDER {
         return;
     }
-    assert_eq!(Kind::CannonTower.build_costs().map(|(_, n)| n), [39, 40, 0, 10, 1], "wood, stone, bricks, iron ingots, cannons");
+    assert_eq!(Kind::CannonTower.build_costs().map(|(_, n)| n), [40, 40, 0, 10, 1], "wood, stone, bricks, iron ingots, cannons");
     for mass in [true, false] {
         let mut game = bare_game(61);
         game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
@@ -5319,7 +5319,7 @@ fn haulers_cart_the_dead_and_villagers_found_a_graveyard() {
     // (A map big enough that a growing village still has room well out of it.
     // On a seed where the villagers mark no site in the street between the
     // dead: a cart goes on to the next only by a clear way, `cart_dead`.)
-    let mut game = Game::with_world(World::blank(1024), 30);
+    let mut game = Game::with_world(World::blank(1024), 31);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
     // (Its planner behind the hall, away from the street.)
@@ -14043,7 +14043,7 @@ fn a_woodwright_before_the_weaponsmith() {
     assert_eq!(game.locked(Kind::Weaponsmith), Some("BUILD A BRICK KILN BEFORE A WEAPONSMITH"));
     game.place_built(pose(Kind::TileKiln, 120.0, 330.0, 0.0, -1.0)).unwrap();
     assert_eq!(game.locked(Kind::Weaponsmith), None);
-    let bricks = (ARMS_BRICKS as f32 * COST_RAISE).ceil() as u32;
+    let bricks = ((ARMS_BRICKS as f32 * COST_RAISE / 5.0).ceil() as u32) * 5;
     assert_eq!((Kind::Weaponsmith.brick_cost(), Kind::Smelter.brick_cost()), (bricks, bricks));
     assert_eq!(ashenfort::sim::order_goods(Kind::Woodwright), &[Cargo::WoodSpears, Cargo::WoodShields]);
     assert!(!ashenfort::sim::order_goods(Kind::Weaponsmith).contains(&Cargo::WoodSpears));
