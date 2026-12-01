@@ -412,7 +412,10 @@ other castle-building games; the rules are our own.
   wave rises at one spot (`Game::next_wave_spots`), its crowd spread along the edge round it.
 - **Dismissal:** only the player dismisses soldiers, by disbanding a company (`DISBAND`). Its
   soldiers walk home and are let go there: villagers again, at the age they were, coming out of
-  the door. All their gear is handed in (since 2026-11-21, the owner's; before, only the weapons,
+  the door. From beyond the reach of their garrison's way-finding (some 576 px round it) they go
+  by way of the town hall on its map-wide field, round mountains and water (since 2026-12-01, the
+  owner: "disbanded troops walks over mountins to go hom"; before, straight to the door, over
+  anything) - as do soldiers on their way to kit or to a store for arrows (`Game::route_to`). All their gear is handed in (since 2026-11-21, the owner's; before, only the weapons,
   and those lost when the store was full): the weapons, the armour worn and the arrows left in
   the quiver (by the sheaf of 20). It goes into the garrison's store; what that has no room for
   into the nearest armory (arrows an arrow supply) with room; and what none has room for into the

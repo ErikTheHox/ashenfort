@@ -2313,8 +2313,10 @@ formed and out at the camp with its post at `mercenary_post`, `MERCENARY_POST` f
 toward `find_raid_from`). Being free: `step_companies` takes the company's anchor for its door;
 `may_camp` refuses it; `keep_soldiers` neither feeds nor pays a soldier with `stay`, and at
 `stay` sets their company to `NO_COMPANY` (and `step_companies` drops them from the free
-company's roll). A soldier with no company falls to `route_soldier` (from `fight`), which for
-`NONE` is `march_off`: the hall's `far` field to the nearest gate it reaches, by way of the hall's
+company's roll). A soldier with no company falls to `route_soldier` (from `fight`): by the garrison's field, else
+by way of the hall on `far` (`Game::route_to`, as `send_horse`; since 2026-12-01 - a straight line
+to the door before, over mountains), straight there only with no way at all; for
+`NONE` it is `march_off`: the hall's `far` field to the nearest gate it reaches, by way of the hall's
 way out; at the path's end `step_soldiers` lets them go (`dismiss`, nothing to give back). seed sets `Game::seeds[crop]`, which `pick_crop` needs for hemp, hops and barley (wheat,
 potatoes and hemp from the start, `first_seeds`). Iron armour and bolts are among `TRADE_BUYS`, with lower
 `WARE_CHANCE`.

@@ -15340,3 +15340,49 @@ fn the_town_hall_takes_in_nothing() {
     assert_eq!(game.buildings[hall as usize].as_ref().unwrap().goods[Cargo::Stone as usize], 0, "none of it in the hall");
     assert_eq!(stone(&game), before, "none of it lost: {full} from the yard pulled down");
 }
+
+/// A company let go far out walks home round a mountain, never over it
+/// (the owner, 2026-12-01: "disbanded troops walks over mountins to go
+/// hom"): beyond its garrison's field a soldier goes by way of the hall on
+/// its map-wide field, as a horse does, not straight to the door.
+#[test]
+fn soldiers_let_go_far_out_walk_round_a_mountain() {
+    let mut world = World::blank(2048);
+    // A ridge across the map between the town and the company, open at
+    // both ends.
+    for y in 1000..1040 {
+        for x in 300..1748 {
+            world.ground[y * 2048 + x] = G_MOUNTAIN;
+        }
+    }
+    let mut game = Game::with_world(world, 61);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.0, 600.0, 0.0, 1.0)).unwrap();
+    let g = game.place_built(pose(Kind::Garrison, 1024.0, 780.0, 0.0, 1.0)).unwrap();
+    game.debug.instant_garrison = true;
+    game.apply(Command::Hire(g, 10, Arm::Sword)).unwrap();
+    for _ in 0..DAY_TICKS {
+        if game.far.is_some() {
+            break;
+        }
+        game.tick();
+    }
+    assert!(game.far.is_some(), "the hall's map-wide field made");
+    // Out beyond the ridge, 600 px and more from the garrison's door.
+    for (k, s) in game.soldiers.iter_mut().enumerate() {
+        (s.x, s.y) = (1000.0 + k as f32 * 5.0, 1400.0);
+    }
+    let c = game.companies[0].id;
+    game.apply(Command::Disband(c)).unwrap();
+    // (Inside the ridge: a way round may graze its corner by a pixel - the
+    // way-finding's cells are 4 px - but never crosses it.)
+    let on_rock = |game: &Game| game.soldiers.iter().find(|s| (1004.0..1036.0).contains(&s.y) && (304.0..1744.0).contains(&s.x)).map(|s| (s.x, s.y));
+    for t in 0..DAY_TICKS {
+        game.tick();
+        assert_eq!(on_rock(&game), None, "a soldier on the mountain at tick {t}");
+        if game.soldiers.is_empty() {
+            break;
+        }
+    }
+    assert!(game.soldiers.is_empty(), "all home round the ridge and let go: {} still out", game.soldiers.len());
+}

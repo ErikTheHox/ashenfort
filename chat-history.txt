@@ -4801,6 +4801,7 @@ pull latest and just build it now then continue your other tasks
 
 == Session e8a47373 (2026-12-01) ==
 Make it so that the garrison must have weapon smith or a fletcher built before it can be placed
+disbanded troops walks over mountins to go hom literly
 
 == What came of it: pull requests merged into main ==
 

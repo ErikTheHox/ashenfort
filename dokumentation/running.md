@@ -1423,3 +1423,4 @@ core. After: 24 over 16.6 ms, 2 over 33 ms, worst 80 ms; mean 1.5 ms (1.6 before
 | Needed at ×8 and 60 fps | 2.7 ticks per frame, after drawing it (9-12 ms at 480×270) |
 | Map generation | about 35-40 s |
 | Map-wide flow field | about 2.2 s, on the fields' own threads, every 1,800 ticks |
+898. A company let go far out walks home round a mountain, never over it: ten swordsmen 600 px past a ridge from their garrison, disbanded, go by way of the hall on its map-wide field, none ever inside the ridge, all home and let go within a day (`soldiers_let_go_far_out_walk_round_a_mountain`, since 2026-12-01, the owner: "disbanded troops walks over mountins to go hom").
