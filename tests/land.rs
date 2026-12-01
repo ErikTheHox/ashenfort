@@ -245,6 +245,16 @@ fn no_quarry_in_the_starting_opening() {
                 let near = w.nodes.iter().filter(|n| n.2 != ashenfort::world::ORE_SULPHUR).map(|n| (n.0 - x).hypot(n.1 - y)).fold(f32::MAX, f32::min);
                 assert!(near >= ashenfort::config::SULPHUR_CLEAR, "{} seed {seed}: a sulphur pit {near:.0} px from another node", layout.name());
             }
+            // Crystal veins (magic; magic-plan.md): a quarter as many as the
+            // iron nodes, one at least, none on another node nor in the
+            // opening.
+            let (iron, veins) = (count(ashenfort::world::G_IRON), count(ashenfort::world::ORE_CRYSTAL));
+            assert!(!ashenfort::config::MAGIC || veins >= 1 && veins <= (iron as f32 * ashenfort::config::CRYSTAL_SHARE).round().max(1.0) as usize, "{} seed {seed}: {veins} crystal veins to {iron} iron nodes", layout.name());
+            for &(x, y, _) in w.nodes.iter().filter(|n| n.2 == ashenfort::world::ORE_CRYSTAL) {
+                let near = w.nodes.iter().filter(|n| n.2 != ashenfort::world::ORE_CRYSTAL).map(|n| (n.0 - x).hypot(n.1 - y)).fold(f32::MAX, f32::min);
+                assert!(near >= ashenfort::config::SULPHUR_CLEAR, "{} seed {seed}: a crystal vein {near:.0} px from another node", layout.name());
+                assert!((x - sx).hypot(y - sy) > START_OPENING, "{} seed {seed}: a crystal vein in the opening", layout.name());
+            }
         }
     }
 }

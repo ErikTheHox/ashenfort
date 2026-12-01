@@ -129,7 +129,7 @@ pub fn order_goods(kind: Kind) -> &'static [Cargo] {
 }
 
 /// The kinds that wait for a day (`Game::opens`).
-pub const WAVE_LOCKED: [Kind; 3] = [Kind::IronMine, Kind::Weaponsmith, Kind::Ballista];
+pub const WAVE_LOCKED: [Kind; 2] = [Kind::IronMine, Kind::Weaponsmith];
 
 /// "WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5 DAYS": what the player is
 /// told of something that waits for its day (`Game::opens`), made once for
@@ -238,7 +238,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 37] = [
+pub const TRADES: [Kind; 38] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -256,6 +256,7 @@ pub const TRADES: [Kind; 37] = [
     Kind::CoalMine,
     Kind::IronMine,
     Kind::SulphurMine,
+    Kind::CrystalMine,
     Kind::Woodcutter,
     Kind::Mill,
     Kind::Bakery,
@@ -551,6 +552,10 @@ pub struct Game {
     pub cannons: u32,
     #[serde(default)]
     pub fire_shells: u32,
+    #[serde(default)]
+    pub crystals: u32,
+    #[serde(default)]
+    pub rune_stones: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -1005,6 +1010,8 @@ impl Game {
             powder: 0,
             cannons: 0,
             fire_shells: 0,
+            crystals: 0,
+            rune_stones: 0,
             carts_out: [0, 0],
             carting: 0,
             ground_of: Vec::new(),
@@ -1413,6 +1420,8 @@ impl Game {
             Cargo::Powder => self.powder,
             Cargo::Cannons => self.cannons,
             Cargo::FireShells => self.fire_shells,
+            Cargo::Crystals => self.crystals,
+            Cargo::RuneStones => self.rune_stones,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -1465,6 +1474,8 @@ impl Game {
             Cargo::Powder => &mut self.powder,
             Cargo::Cannons => &mut self.cannons,
             Cargo::FireShells => &mut self.fire_shells,
+            Cargo::Crystals => &mut self.crystals,
+            Cargo::RuneStones => &mut self.rune_stones,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -2544,6 +2555,9 @@ impl Game {
         if kind.black_powder() && !BLACK_POWDER {
             return Some("BLACK POWDER IS NOT IN THIS GAME");
         }
+        if kind.magic() && !MAGIC {
+            return Some("MAGIC IS NOT IN THIS GAME");
+        }
         if self.locks_off {
             return None;
         }
@@ -2656,11 +2670,13 @@ impl Game {
         if pose.kind.quarries().is_some() {
             match self.node_at(pose.kind, pose.x, pose.y) {
                 Some(((nx, ny), _)) if pose.kind == Kind::SulphurMine && (nx - pose.x).hypot(ny - pose.y) > 0.5 => return Err("A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT"),
+                Some(((nx, ny), _)) if pose.kind == Kind::CrystalMine && (nx - pose.x).hypot(ny - pose.y) > 0.5 => return Err("A CRYSTAL MINE MUST STAND ON A CRYSTAL VEIN"),
                 None => {
                     return Err(match pose.kind {
                         Kind::CoalMine => "A COAL MINE MUST STAND ON A COAL NODE",
                         Kind::IronMine => "AN IRON MINE MUST STAND ON AN IRON NODE",
                         Kind::SulphurMine => "A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT",
+                        Kind::CrystalMine => "A CRYSTAL MINE MUST STAND ON A CRYSTAL VEIN",
                         _ => "A STONE QUARRY MUST STAND ON A STONE NODE",
                     });
                 }
@@ -2668,6 +2684,7 @@ impl Game {
                     return Err(match pose.kind {
                         Kind::Mine => "THIS NODE ALREADY HAS A QUARRY",
                         Kind::SulphurMine => "THIS PIT ALREADY HAS A QUARRY",
+                        Kind::CrystalMine => "THIS VEIN ALREADY HAS A MINE",
                         _ => "THIS NODE ALREADY HAS A MINE",
                     });
                 }
@@ -2822,6 +2839,7 @@ impl Game {
             planting: false,
             clear_cut: false,
             bare_till: 0,
+            blasted: 0,
             yard: [0; 5],
             felled: 0,
             since_stone: 0,

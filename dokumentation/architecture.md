@@ -2920,7 +2920,21 @@ Per frame:
    short of anything below its full keep, not below half (`Game::input_low`, `supply_short`),
    and `process` begins no cast while `running_low` - so its founders fill it first; one without
    a cart waits at it (`Game::wait`) while its cart is out with another (2026-11-30). Their costs are `Kind::powder_cost`, taken as
-   they are (`raised` passes `Kind::black_powder` over). The explosive storage is a military
+   they are (`raised` passes `Kind::black_powder` over). **Magic** (`config::MAGIC`, since
+   2026-12-01, on only with `BLACK_POWDER`): its kinds are `Kind::magic`, its goods
+   `Cargo::magic`, and `Kind::in_game` / `Cargo::in_game` say whether a game has a kind or good
+   under both switches (the build menu, `Game::locked`, the top bar). **A crystal vein** is a
+   node whose ore is `world::ORE_CRYSTAL`, placed by `find_nodes` in the same loop as the
+   sulphur pits after them, with a roll of its own, `CRYSTAL_SHARE` of the iron nodes; drawn by
+   `cracks_pass` as a sulphur pit in its own colours; added to an older save by `save::decode`.
+   **The crystal mine** (`Kind::CrystalMine`) is a `Kind::pit_quarry` as the sulphur quarry is:
+   its parts, spots, gin, track, `fit_pit` and the pit drawn in `Pose::pit` (`M_CRYSTAL_PIT`,
+   its yard `M_CRYSTAL`) are the sulphur quarry's. It differs in one thing: `npc::dig` lets its
+   miners dig only while a barrel of powder is in its `goods` (`haul::supplies`:
+   `CRYSTAL_POWDER`), and when a batch comes up takes one (`tally` as used), stamps
+   `Building::blasted` (seen only: `particles` raises rock dust from the pit for
+   `BLAST_DUST_TICKS`) and is heard (`Noise::MineBlast`). Their costs are `powder_cost` too.
+   The explosive storage is a military
    store as the arrow supply is (`store_room_plain`, its policy Pull for shells and powder);
    what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as
    `CANNON_PILES` in the cannon maker's. A yard that is the last part of either is railed, not

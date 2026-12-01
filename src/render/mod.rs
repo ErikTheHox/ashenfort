@@ -942,10 +942,13 @@ fn cracks_pass(w: &World, cam: &Camera, frame: &mut Frame) {
         // steamy"): a dark hole, its brown wall, a crust of yellow round
         // its ragged lip and specks of it beyond - the same for that node
         // every time. (Its steam: `particles`.)
-        if ore == crate::world::ORE_SULPHUR {
-            const HOLE: Rgb = [24, 19, 14];
-            const WALL: [Rgb; 2] = [[92, 64, 34], [62, 43, 24]];
-            const CRUST: [Rgb; 3] = [[236, 212, 76], [208, 178, 52], [168, 132, 44]];
+        // A crystal vein the same (`config::MAGIC`): grey rock, and blue
+        // crystal round the lip - the owner's colour, 2026-12-01.
+        if ore == crate::world::ORE_SULPHUR || ore == crate::world::ORE_CRYSTAL {
+            let crystal = ore == crate::world::ORE_CRYSTAL;
+            let hole: Rgb = if crystal { [18, 20, 28] } else { [24, 19, 14] };
+            let wall: [Rgb; 2] = if crystal { [[104, 102, 108], [70, 70, 78]] } else { [[92, 64, 34], [62, 43, 24]] };
+            let crust: [Rgb; 3] = if crystal { [[176, 226, 255], [112, 178, 240], [64, 110, 196]] } else { [[236, 212, 76], [208, 178, 52], [168, 132, 44]] };
             let reach = SULPHUR_PIT as i32 + 4;
             for dy in -reach..=reach {
                 for dx in -reach..=reach {
@@ -962,13 +965,13 @@ fn cracks_pass(w: &World, cam: &Camera, frame: &mut Frame) {
                     let d = fx.hypot(fy) / lip;
                     let grain = hash01(px as u32, py as u32, 0x5F18);
                     let (colour, alpha) = if d < 0.42 {
-                        (HOLE, 245)
+                        (hole, 245)
                     } else if d < 0.74 {
-                        (WALL[(d > 0.58) as usize ^ (grain < 0.2) as usize], 235)
+                        (wall[(d > 0.58) as usize ^ (grain < 0.2) as usize], 235)
                     } else if d < 1.0 {
-                        (CRUST[(grain * 2.99) as usize], 225)
+                        (crust[(grain * 2.99) as usize], 225)
                     } else if d < 1.4 && grain < 0.75 - d * 0.5 {
-                        (CRUST[1 + (grain * 20.0) as usize % 2], 150)
+                        (crust[1 + (grain * 20.0) as usize % 2], 150)
                     } else {
                         continue;
                     };
@@ -2026,7 +2029,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 Some(Kind::Woodcutter) => (hair, [132 + tint, 62 + tint, 50]),
                 Some(Kind::Forager) => (hair, [62 + tint, 92 + tint, 58]),
                 Some(Kind::Hunter) => (hair, [112 + tint, 84 + tint, 54]),
-                Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
+                Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
                 // Floury aprons, a fisher's blue, a stall-keeper's red.
                 Some(Kind::Mill | Kind::Bakery) => (hair, [214 + tint, 208 + tint, 196]),
                 Some(Kind::Dock) => (hair, [62 + tint, 96 + tint, 124]),
@@ -2168,6 +2171,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                     Some(Kind::CoalMine) => Cargo::Coal,
                     Some(Kind::IronMine) => Cargo::Iron,
                     Some(Kind::SulphurMine) => Cargo::Sulphur,
+                    Some(Kind::CrystalMine) => Cargo::Crystals,
                     _ => Cargo::Stone,
                 };
                 sprite(frame, cam, n.x + dx / d * 4.0, n.y + dy / d * 4.0, dy.atan2(dx), 5.0, |u, v| hand_cart(u, v, false, Some(ore)));
@@ -2911,6 +2915,9 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
         Cargo::Powder => lump([74, 52, 36], [34, 30, 30]),
         Cargo::FireShells => lump([34, 34, 40], [74, 74, 82]),
         Cargo::Cannons => lump([58, 60, 68], [30, 30, 36]),
+        // (Magic: crystals blue, rune stones red - the owner, 2026-12-01.)
+        Cargo::Crystals => lump([120, 184, 236], [52, 92, 168]),
+        Cargo::RuneStones => lump([206, 58, 48], [120, 28, 30]),
         Cargo::Iron => {
             if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }
         }

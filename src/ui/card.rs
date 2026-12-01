@@ -249,7 +249,7 @@ const GROUPS: [&str; 5] = ["FOOD", "RAW MATERIALS", "ORES AND FUEL", "GOODS", "A
 fn group_of(c: Cargo) -> usize {
     if Cargo::EDIBLE.contains(&c) {
         0
-    } else if matches!(c, Cargo::Coal | Cargo::IronOre | Cargo::Sulphur) {
+    } else if matches!(c, Cargo::Coal | Cargo::IronOre | Cargo::Sulphur | Cargo::Crystals) {
         2
     } else if crate::ui::TOP_ARMS.contains(&c) {
         4

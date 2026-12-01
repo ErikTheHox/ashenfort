@@ -40,7 +40,7 @@ fn at_work(kind: Kind, days: u32) -> Run {
         for y in 330..430 {
             for x in 330..430 {
                 // (A sulphur pit has no ground of its own: it is in the rock.)
-                world.ground[y * 512 + x] = if g == ORE_SULPHUR { G_ROCK } else { g };
+                world.ground[y * 512 + x] = if g >= ORE_SULPHUR { G_ROCK } else { g };
             }
         }
     }
@@ -110,11 +110,11 @@ fn at_work(kind: Kind, days: u32) -> Run {
 #[test]
 fn every_workplace_makes_its_goods() {
     let kinds = [
-        Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::SulphurMine, Kind::PowderMaker, Kind::BombForge, Kind::CannonMaker, Kind::Mill, Kind::Bakery, Kind::Smelter, Kind::Smithy, Kind::Tannery,
+        Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::SulphurMine, Kind::CrystalMine, Kind::PowderMaker, Kind::BombForge, Kind::CannonMaker, Kind::Mill, Kind::Bakery, Kind::Smelter, Kind::Smithy, Kind::Tannery,
         Kind::Leatherworker, Kind::Spinner, Kind::Weaver, Kind::ClayPit, Kind::TileKiln, Kind::Potter,
     ];
     let mut wrong = Vec::new();
-    for kind in kinds.into_iter().filter(|k| BLACK_POWDER || !k.black_powder()) {
+    for kind in kinds.into_iter().filter(|k| k.in_game()) {
         let r = at_work(kind, 3);
         eprintln!("{:<16} made {:>4} card {:>6.0} at work {:>2}/{} hours", kind.name(), r.made, r.card, r.at_work, r.hours);
         if r.at_work == 0 {

@@ -133,6 +133,11 @@ pub fn run(args: &Args) {
                 println!("sulphur: the nearest pit {:.0} px from the start", far(&pit));
                 shot(&game, &mut renderer, pit.0, pit.1, 1, "map_sulphur", &args.out);
             }
+            // And the crystal vein nearest it (`config::MAGIC`).
+            if let Some(vein) = game.world.nodes.iter().filter(|n| n.2 == crate::world::ORE_CRYSTAL).min_by(|a, b| far(a).total_cmp(&far(b))) {
+                println!("crystal: the nearest vein {:.0} px from the start", far(&vein));
+                shot(&game, &mut renderer, vein.0, vein.1, 1, "map_crystal", &args.out);
+            }
             // The same spot through the year.
             for (i, name) in ["spring", "summer", "autumn", "winter"].iter().enumerate() {
                 game.clock.tick = (i as u64 * SEASON_DAYS as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
@@ -232,7 +237,7 @@ pub fn run(args: &Args) {
             let parts: Vec<String> = crate::world::GROUND_NAMES.iter().zip(ground).map(|(n, g)| format!("{n} {:.1}%", g as f32 / total)).collect();
             println!("ground: {}", parts.join("  "));
             let nodes = |ore: u8| w.nodes.iter().filter(|n| n.2 == ore).count();
-            println!("mine nodes: stone {} coal {} iron {} sulphur {}", nodes(crate::world::G_ROCK), nodes(crate::world::G_COAL), nodes(crate::world::G_IRON), nodes(crate::world::ORE_SULPHUR));
+            println!("mine nodes: stone {} coal {} iron {} sulphur {} crystal {}", nodes(crate::world::G_ROCK), nodes(crate::world::G_COAL), nodes(crate::world::G_IRON), nodes(crate::world::ORE_SULPHUR), nodes(crate::world::ORE_CRYSTAL));
             // Dense forest: 64-pixel blocks at least nine tenths under trees.
             let blocks = w.size / 64;
             let mut dense = 0;
@@ -2951,7 +2956,7 @@ fn ui_shots(game: Game, args: &Args) {
     session.detail = Some(Cargo::EDIBLE.to_vec());
     snap(&mut session, Input { mx: food.unwrap_or(600), my: 8, ..Default::default() }, "made_food");
     // (The arms' panel: the armories' fill, or the yards' - the owner, 2026-11-30.)
-    session.detail = Some(crate::ui::TOP_ARMS.into_iter().filter(|c| crate::config::BLACK_POWDER || !c.black_powder()).collect());
+    session.detail = Some(crate::ui::TOP_ARMS.into_iter().filter(|c| c.in_game()).collect());
     snap(&mut session, Input { mx: 600, my: 500, ..Default::default() }, "made_arms");
     session.detail = None;
     // A woodwright built, its card pinned, before an order and after: the
@@ -3605,6 +3610,16 @@ fn ui_shots(game: Game, args: &Args) {
         (session.cam.x, session.cam.y, session.cam.zoom, session.angle, session.game.locks_off) = was;
         session.tool = Tool::None;
     }
+    // A crystal mine in hand the same, on a crystal vein (`config::MAGIC`).
+    if let Some(&(x, y, _)) = session.game.world.nodes.iter().find(|n| n.2 == crate::world::ORE_CRYSTAL) {
+        let was = (session.cam.x, session.cam.y, session.cam.zoom, session.angle, session.game.locks_off);
+        (session.cam.x, session.cam.y, session.cam.zoom) = (x, y, 1);
+        (session.tool, session.menu, session.game.locks_off) = (Tool::Build(Kind::CrystalMine), None, true);
+        session.notes.clear();
+        snap(&mut session, Input { mx: 260, my: 155, ..Default::default() }, "crystal_mine_snapped");
+        (session.cam.x, session.cam.y, session.cam.zoom, session.angle, session.game.locks_off) = was;
+        session.tool = Tool::None;
+    }
     // The card for the first building on the open menu (Industry), pointed at.
     let (tx, ty) = (135, 148);
     snap(&mut session, Input { mx: tx, my: ty, ..Default::default() }, "card");
@@ -3906,11 +3921,12 @@ fn gallery(args: &Args) {
     let mut world = World::blank(1280);
     // A field each of rock, coal and iron for the mines.
     // (And rock for a sulphur mine, whose pit has no ground of its own.)
-    let mines = [(Kind::Mine, 120.5, G_ROCK), (Kind::CoalMine, 300.5, G_COAL), (Kind::IronMine, 480.5, G_IRON), (Kind::SulphurMine, 660.5, crate::world::ORE_SULPHUR)];
+    // (And a crystal mine's, the same: `config::MAGIC`.)
+    let mines = [(Kind::Mine, 120.5, G_ROCK), (Kind::CoalMine, 300.5, G_COAL), (Kind::IronMine, 480.5, G_IRON), (Kind::SulphurMine, 660.5, crate::world::ORE_SULPHUR), (Kind::CrystalMine, 840.5, crate::world::ORE_CRYSTAL)];
     for (_, x0, ground) in mines {
         for y in 1030..1260 {
             for x in x0 as usize - 75..x0 as usize + 75 {
-                world.ground[y * world.size + x] = if ground == crate::world::ORE_SULPHUR { G_ROCK } else { ground };
+                world.ground[y * world.size + x] = if ground >= crate::world::ORE_SULPHUR { G_ROCK } else { ground };
             }
         }
     }
@@ -4065,7 +4081,7 @@ fn gallery(args: &Args) {
             _ => {}
         }
     }
-    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 660, 390.0, 1145.0), ("gallery_black_powder", 420, 985.0, 1145.0)];
+    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 840, 480.0, 1145.0), ("gallery_black_powder", 420, 985.0, 1145.0)];
     for (name, w, x, y) in big_shots {
         let mut frame = Frame::new(w, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);

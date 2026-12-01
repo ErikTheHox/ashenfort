@@ -24,6 +24,9 @@ pub const G_DITCH: u8 = 13; // a stream's thin top: waded slowly, never built on
 /// A sulphur node's ore (`World::nodes`): no ground of its own - a pit in
 /// the rock, drawn at the node (`render::cracks_pass`).
 pub const ORE_SULPHUR: u8 = 200;
+/// A crystal vein's (`config::MAGIC`): as a sulphur pit, a node in the rock
+/// with no ground of its own, drawn at the node - blue crystal in the rock.
+pub const ORE_CRYSTAL: u8 = 201;
 pub const G_PAVED: u8 = 14; // a stone road the free hands laid: the fastest going, for good
 pub const GROUND_KINDS: usize = 15;
 pub const GROUND_NAMES: [&str; GROUND_KINDS] = ["lush", "dry", "dirt", "rock", "coal", "iron", "sand", "gravel", "water", "deep", "road", "mountain", "sea", "ditch", "paved"];
@@ -253,12 +256,19 @@ pub const M_SULPHUR: u8 = 118;
 /// sulphur crust round the lip, bright and dull. Sunk, not built up: it
 /// throws no shadow.
 pub const M_PIT: u8 = 120;
-pub const MATERIALS: usize = 125;
+/// Crystals stacked in a crystal mine's yard, and the block's shaded edge
+/// (`config::MAGIC`): blue, the owner's (2026-12-01).
+pub const M_CRYSTAL: u8 = 125;
+/// A crystal mine's pit, as a sulphur quarry's (`M_PIT`): the dark hole,
+/// its wall of grey rock lit and in shade, and blue crystal round the lip,
+/// bright and dull.
+pub const M_CRYSTAL_PIT: u8 = 127;
+pub const MATERIALS: usize = 132;
 
-/// Part of a sulphur quarry's pit?
+/// Part of a quarry's pit, a sulphur quarry's or a crystal mine's?
 #[inline]
 pub fn is_pit(c: u8) -> bool {
-    (M_PIT..M_PIT + 5).contains(&c)
+    (M_PIT..M_PIT + 5).contains(&c) || (M_CRYSTAL_PIT..M_CRYSTAL_PIT + 5).contains(&c)
 }
 
 /// Part of a stone wall, which the dead cannot climb?
@@ -2115,6 +2125,9 @@ impl World {
         // (Where a sulphur pit could be: the middle of the rock of each
         // square with enough of it, with the seed's roll for that square.)
         let mut pits: Vec<(f32, f32, f32)> = Vec::new();
+        // (And where a crystal vein could be: the same squares, with a roll
+        // of their own.)
+        let mut veins: Vec<(f32, f32, f32)> = Vec::new();
         for cy in 0..cells {
             for cx in 0..cells {
                 let mut sums = [(0usize, 0usize, 0usize); 3];
@@ -2137,6 +2150,7 @@ impl World {
                 let (n, sx, sy) = sums[0];
                 if n as f32 >= samples as f32 * NODE_SHARE {
                     pits.push((hash01(cx as u32, cy as u32, self.seed ^ 0x5017), (sx / n) as f32 + 0.5, (sy / n) as f32 + 0.5));
+                    veins.push((hash01(cx as u32, cy as u32, self.seed ^ 0xC475), (sx / n) as f32 + 0.5, (sy / n) as f32 + 0.5));
                 }
             }
         }
@@ -2160,15 +2174,22 @@ impl World {
         // one - by the seed's roll, none within SULPHUR_CLEAR of another
         // node (a mine's yard to each) nor NODE_SPACING of another pit, nor
         // in the opening the first town stands in.
-        if BLACK_POWDER {
-            let coal = self.nodes.iter().filter(|n| n.2 == G_COAL).count();
-            let want = ((coal as f32 * SULPHUR_SHARE).round() as usize).max(1);
-            pits.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
+        // Crystal veins after them (`config::MAGIC`, magic-plan.md): the
+        // same, CRYSTAL_SHARE as many as there are iron nodes.
+        let iron = self.nodes.iter().filter(|n| n.2 == G_IRON).count();
+        for (on, ore, mut spots, want) in [
+            (BLACK_POWDER, ORE_SULPHUR, pits, ((self.nodes.iter().filter(|n| n.2 == G_COAL).count() as f32 * SULPHUR_SHARE).round() as usize).max(1)),
+            (MAGIC, ORE_CRYSTAL, veins, ((iron as f32 * CRYSTAL_SHARE).round() as usize).max(1)),
+        ] {
+            if !on {
+                continue;
+            }
+            spots.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
             let mut dug = 0;
-            for (_, x, y) in pits {
-                let near = |r: f32, pit: bool| self.nodes.iter().any(|&(nx, ny, o)| (o == ORE_SULPHUR) == pit && (nx - x).powi(2) + (ny - y).powi(2) < r * r);
+            for (_, x, y) in spots {
+                let near = |r: f32, pit: bool| self.nodes.iter().any(|&(nx, ny, o)| (o == ore) == pit && (nx - x).powi(2) + (ny - y).powi(2) < r * r);
                 if dug < want && !near(SULPHUR_CLEAR, false) && !near(NODE_SPACING, true) && (!opening || (x - sx).hypot(y - sy) > START_OPENING) {
-                    self.nodes.push((x, y, ORE_SULPHUR));
+                    self.nodes.push((x, y, ore));
                     dug += 1;
                 }
             }

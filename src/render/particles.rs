@@ -39,6 +39,9 @@ const RAIN_FALL: (f32, f32) = (0.6, 0.85);
 const RAIN_SPLASH_BEAT: f32 = 8.0;
 const DUST: [u8; 3] = [178, 160, 124];
 const STEAM: [u8; 3] = [222, 226, 230];
+/// A crystal mine's blast: rock dust, grey-brown, for BLAST_DUST_TICKS.
+const ROCK_DUST: [u8; 3] = [158, 150, 138];
+const BLAST_DUST_TICKS: u64 = 120;
 const SPLASHES_MAX: u32 = 100;
 
 pub struct Particles {
@@ -184,6 +187,19 @@ impl Particles {
                     let a = self.rng.f32() * std::f32::consts::TAU;
                     let r = self.rng.f32() * b.ring(game.clock.tick).unwrap_or(crate::config::CANNON_FIRE);
                     self.puffs.push(Puff { x: b.x + a.cos() * r, y: b.y + a.sin() * r, vx: self.rng.range(-2.0, 2.0), vy: self.rng.range(-2.0, 2.0), age: 0.0, life: self.rng.range(4.0, 9.0), seed: self.rng.next_u64() as u32, tint: None });
+                }
+            }
+        }
+        // Dust out of a crystal mine's pit after a blast (`npc::dig`), for
+        // a few seconds.
+        for b in game.buildings.iter().flatten().filter(|b| b.blasted > 0 && b.pose.x >= x0 && b.pose.y >= y0 && b.pose.x <= x1 && b.pose.y <= y1) {
+            if game.clock.tick.saturating_sub(b.blasted) < BLAST_DUST_TICKS {
+                for _ in 0..3 {
+                    if self.puffs.len() < MAX_SMOKE && self.rng.f32() < 20.0 * dt / z {
+                        let a = self.rng.f32() * std::f32::consts::TAU;
+                        let r = self.rng.f32() * crate::config::SULPHUR_PIT * 0.6;
+                        self.puffs.push(Puff { x: b.pose.x + a.cos() * r, y: b.pose.y + a.sin() * r, vx: a.cos() * 3.0, vy: a.sin() * 3.0, age: 0.0, life: self.rng.range(3.0, 6.0), seed: self.rng.next_u64() as u32, tint: Some(ROCK_DUST) });
+                    }
                 }
             }
         }

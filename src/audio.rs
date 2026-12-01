@@ -52,6 +52,7 @@ fn file_of(noise: Noise) -> &'static str {
         Noise::Finished => "finished",
         Noise::Thunder => "thunder",
         Noise::Strike => "strike",
+        Noise::MineBlast => "mine_blast",
     }
 }
 
