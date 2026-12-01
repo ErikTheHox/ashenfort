@@ -226,6 +226,9 @@ pub enum Cargo {
     /// crystal mine; rune stones, the crystals infused at a stone circle, red.
     Crystals,
     RuneStones,
+    /// A thunder shell: a fire shell with a rune stone in its heart, what a
+    /// thunder mortar shoots (magic-plan.md).
+    ThunderShells,
 }
 
 impl Cargo {
@@ -279,6 +282,7 @@ impl Cargo {
         Cargo::FireShells,
         Cargo::Crystals,
         Cargo::RuneStones,
+        Cargo::ThunderShells,
     ];
 
     /// Arms and armour, kept in the armory.
@@ -292,7 +296,7 @@ impl Cargo {
 
     /// One of the magic goods (`config::MAGIC`): not shown while it is off.
     pub fn magic(self) -> bool {
-        matches!(self, Cargo::Crystals | Cargo::RuneStones)
+        matches!(self, Cargo::Crystals | Cargo::RuneStones | Cargo::ThunderShells)
     }
 
     /// Whether this game has it: neither a black powder good with that
@@ -325,7 +329,7 @@ impl Cargo {
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
             "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "BRICKS", "POTTERY", "WOODEN SPEARS", "WOODEN SHIELDS", "EGGS",
-            "SULPHUR", "BLACK POWDER", "CANNONS", "FIRE SHELLS", "CRYSTALS", "RUNE STONES",
+            "SULPHUR", "BLACK POWDER", "CANNONS", "FIRE SHELLS", "CRYSTALS", "RUNE STONES", "THUNDER SHELLS",
         ][self as usize]
     }
 }
@@ -641,7 +645,8 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::CrystalMine => Some(Cargo::Crystals),
         Kind::PowderMaker => Some(Cargo::Powder),
         Kind::CannonMaker => Some(Cargo::Cannons),
-        Kind::BombForge => Some(Cargo::FireShells),
+        // (Thunder shells or fire shells, whichever it made last.)
+        Kind::BombForge => Some(if b.making == Cargo::ThunderShells { Cargo::ThunderShells } else { Cargo::FireShells }),
         Kind::StoneCircle => Some(Cargo::RuneStones),
         Kind::Mill => Some(Cargo::Flour),
         Kind::Bakery => Some(Cargo::Bread),
@@ -710,8 +715,15 @@ fn ordered(kind: Kind, to: Cargo) -> Recipe {
 /// shows it - for the build menu's tip: a workshop's recipe, or each it
 /// may brew or make on order; a mine's batch (nothing brought); the
 /// charcoal kiln's burn.
+/// The bomb forge's second recipe (magic-plan.md): THUNDER_IRON iron ingots
+/// into THUNDER_BATCH thunder shells, with a barrel of powder and a rune stone
+/// (`extras`).
+const THUNDER_RECIPE: Recipe = (Cargo::Iron, Cargo::ThunderShells, THUNDER_IRON, THUNDER_BATCH, SHELL_TICKS);
+
 pub fn recipes(kind: Kind) -> Vec<Recipe> {
     match kind {
+        // (Its thunder shells too, with magic: `config::MAGIC`.)
+        Kind::BombForge if MAGIC => vec![recipe(kind).unwrap_or(THUNDER_RECIPE), THUNDER_RECIPE],
         Kind::Brewery => [Cargo::Honey, Cargo::Potatoes].map(|from| (from, Cargo::Ale, 2, 2, BREW_TICKS)).to_vec(),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => super::order_goods(kind).iter().map(|&to| ordered(kind, to)).collect(),
         Kind::Weaver => vec![weave(Cargo::Coats), weave(Cargo::Clothes)],
@@ -1727,8 +1739,41 @@ impl Game {
                 };
                 Some(weave(to))
             }
+            // A bomb forge's: what is on its shelf first; then thunder
+            // shells while a thunder mortar wants them and a rune stone is
+            // to be had, else fire shells while wanted, else thunder shells
+            // still (waiting for the stone).
+            Kind::BombForge => {
+                let b = self.buildings[job as usize].as_ref()?;
+                let stone = self.count(Cargo::RuneStones) > 0 || b.goods[Cargo::RuneStones as usize] > 0;
+                let to = if b.stored > 0 {
+                    output_of(b)?
+                } else if self.thunder_wanted() && stone {
+                    Cargo::ThunderShells
+                } else if self.fire_shells_wanted() {
+                    Cargo::FireShells
+                } else if self.thunder_wanted() {
+                    Cargo::ThunderShells
+                } else {
+                    return None;
+                };
+                if to == Cargo::ThunderShells { Some(THUNDER_RECIPE) } else { recipe(Kind::BombForge) }
+            }
             kind => recipe(kind),
         }
+    }
+
+    /// Fire shells wanted: fewer than SHELL_KEEP, and every cannon tower's
+    /// store besides.
+    pub(super) fn fire_shells_wanted(&self) -> bool {
+        self.count(Cargo::FireShells) < SHELL_KEEP + CANNON_SHELLS * self.built_of(Kind::CannonTower).count() as u32
+    }
+
+    /// Thunder shells wanted: a thunder mortar marked, and fewer than
+    /// THUNDER_KEEP and every built one's store besides.
+    pub(super) fn thunder_wanted(&self) -> bool {
+        let mortars = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::ThunderMortar).count() as u32;
+        mortars > 0 && self.count(Cargo::ThunderShells) < THUNDER_KEEP + MORTAR_SHELLS * self.built_of(Kind::ThunderMortar).count() as u32
     }
 
     /// The ticks this miner takes to dig a unit at this mine.
@@ -3915,6 +3960,11 @@ impl Game {
         // own pace: it fills from 0 to 1 and is done (the owner, 2026-11-25:
         // "all workers should work to the same goal" - each had a batch of
         // their own before, and its ring jumped from one's to another's).
+        // (A bomb forge notes which shell it is at as it begins, so the
+        // haulers bring it a rune stone for a thunder shell: `supplies`.)
+        if b.kind() == Kind::BombForge && b.stored == 0 && b.making != to {
+            b.making = to;
+        }
         if b.dig < 1.0 {
             b.dig += 1.0 / ticks as f32;
         }
@@ -3981,9 +4031,15 @@ impl Game {
             Kind::PowderMaker => self.count(Cargo::Powder) >= POWDER_KEEP,
             // (Fire shells for every cannon tower's store besides, and a
             // cannon for every cannon tower still to be built.)
-            Kind::BombForge => self.count(Cargo::FireShells) >= SHELL_KEEP + CANNON_SHELLS * self.built_of(Kind::CannonTower).count() as u32,
+            // (And thunder shells, while a thunder mortar wants them.)
+            Kind::BombForge => !self.fire_shells_wanted() && !self.thunder_wanted(),
             Kind::CannonMaker => self.count(Cargo::Cannons) >= CANNON_KEEP + self.buildings.iter().flatten().filter(|b| !b.built && b.kind() == Kind::CannonTower).count() as u32,
-            Kind::StoneCircle => self.count(Cargo::RuneStones) >= RUNE_KEEP,
+            // (And a mage tower's store for every one built, its five for
+            // every one still to be built.)
+            Kind::StoneCircle => {
+                let (built, sites) = self.buildings.iter().flatten().filter(|b| b.kind() == Kind::MageTower).fold((0, 0), |(b, s), t| if t.built { (b + 1, s) } else { (b, s + 1) });
+                self.count(Cargo::RuneStones) >= RUNE_KEEP + MAGE_STONES * built + MAGE_TOWER_RUNES * sites
+            }
             _ => false,
         }
     }
@@ -5979,6 +6035,8 @@ pub fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
         // A rune stone: the ale poured on the stones as its crystal is
         // infused (magic-plan.md).
         Cargo::RuneStones => &[(Cargo::Ale, 1)],
+        // A thunder shell: a fire shell's powder, and a rune stone at its heart.
+        Cargo::ThunderShells => &[(Cargo::Powder, 1), (Cargo::RuneStones, 1)],
         _ => &[],
     }
 }

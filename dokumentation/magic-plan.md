@@ -1,4 +1,4 @@
-# Magic - plan (2026-12-01; phases 1 and 2 built)
+# Magic - plan (2026-12-01; built)
 
 The owner, 2026-12-01: "Lets reserch how we can add magic to the game. i think right now mining
 blue crystals, these then need to be infused with mana in a magic circkle, or a stone circkle,
@@ -6,7 +6,8 @@ then a mage tower on person using it, but this would not increase the complexity
 cannons did, so hwo can we do this or is there some else weapon we can use requireing the entire
 explosive chain line. what can be th max tier wepon fo the game". The plan below was put to him
 and he said "yes write up the magic-plan"; then, the same day, his answers (below) and "Lets start
-implement the magic tower and magic system". Phases 1 and 2 are built: see *Phases*.
+implement the magic tower and magic system". All four phases are built: see *Phases*, and
+*What phase 4 found* for where the thunder mortar differs from this plan.
 
 The roadmap has had it from the start: "Crystal mines" and "A pagan religion: stone circles and
 holy places in nature" (milestone 2), "Magic fuelled by crystals" (milestone 4), and in the
@@ -149,8 +150,8 @@ in this plan.)
   struck within 20 px of the last, up to 5 times, 3 to each - a skeleton (3) falls to a jump.
   A necromancer (10) falls to three bolts.
 - **It strikes what flies:** crows can be its first aim and its jumps.
-- **Never at a giant alone,** as the cannon: a giant is struck as a jump, or when nothing else is
-  in reach - the ballista stays the giant-killer.
+- **Never at a giant alone,** as the cannon: a giant is struck only as a jump - the ballista
+  stays the giant-killer. (*Built so:* a mage tower with only giants in reach casts nothing.)
 - **The crew:** its own mage, hired from its panel (`STAFF MAGE TOWER`) as a ballista's crew is,
   standing robed on the top where the player can see the casting. No posted company stands in
   for one.
@@ -168,9 +169,9 @@ in this plan.)
 
 - **Never on a wall.** It stands behind one and lobs over it: the dead reach it only through a
   breach or over the wall. So it is what still shoots after the towers on the wall are down.
-- **Reach 405 px** (a quarter beyond the cannon's), a high, slow shell with its shadow on the
-  ground. **Every 600 ticks** (30 s) with all 6 of its crew, slower in proportion with fewer.
-  Holds 8 thunder shells and 12 meals.
+- **Reach 405 px** (a quarter beyond the cannon's) - *built at the cannon's, 324 px: below* - a
+  high, slow shell with its shadow on the ground. **Every 600 ticks** (30 s) with all 6 of its
+  crew, slower in proportion with fewer. Holds 8 thunder shells and 12 meals.
 - **Aim:** the cannon's (`Game::cannon_aim`), at no fewer than six of the dead; a giant counts as
   three in the group (it is a giant-breaker too, where the cannon is not).
 - **The thunder shell:** the cannon's blast made bigger - 8 to the 20 nearest within 16 px
@@ -218,9 +219,48 @@ falls in the end (`enemies-plan.md`).
    picture (PixelLab, 1 generation); 6 rune stones a day, its keepers by day; tested in
    `tests/sim.rs` and `tests/workplaces.rs`.
 3. **The mage tower.** Crew, aim, the bolt and its jumps, picture, sound; measured against a
-   raid with necromancers and crows.
+   raid with necromancers and crows. *Done 2026-12-01:* as planned, round with its five rune
+   stones; rune stones a sixth build good; its menu picture (PixelLab, 1 generation) and the
+   bolt's crackle (`zap`, Stable Audio). Measured with the new `mage` scenario: 48 skeletons in
+   close order, a necromancer behind them, 6 crows - 18 bolts felled 63 (the necromancer had
+   raised some), the first four 6 each, the necromancer at the tenth once it walked into reach,
+   every crow, 4 rune stones spent. Tested in `tests/sim.rs`.
 4. **The thunder mortar.** The bomb forge's second recipe, the mortar, its shell; the balance
-   measured with the `assault` scenario and put right by it.
+   measured with the `assault` scenario and put right by it. *Done 2026-12-01:* the mortar, thunder
+   shells (icon and menu picture, PixelLab, 2 generations; its shot `mortar`, Stable Audio), the
+   `mortar` scenario and `AF_MORTARS` / `AF_BACK` in `assault`; tested in `tests/sim.rs`. What the
+   measuring found is below.
+
+## What phase 4 found (2026-12-01)
+
+**Reach: the cannon's, not a quarter more.** Raids gather 30 px beyond the longest reach (the
+owner: "raids gather outside attack range"). At 405 px that moved every raid's gathering 80 px
+further out, and a longer charge changed how every raid comes on: two siege tests failed - the
+raid gathered 416 px broad (420 to 560 before), and only 215 of 300 skeletons were at the wall
+before the first armoured or giant (240 and more before). At the cannon's 324 px the gathering
+stays where it was and the owner's rule still holds; from behind the wall the mortar reaches a
+little less far beyond it than a cannon tower on it. *For the owner:* a longer reach is one
+figure (`MORTAR_RANGE`), if he wants the raids further out and their charge changed with it.
+
+**Against 1,000 of the dead and 13 giants** (`assault`, six cannon towers on the east side, two
+mortars inside it, stores kept full; the case black powder could not hold):
+
+| | Felled of 1,013 | Giants left | Towers down at ticks | Mortars down at ticks | Thunder shells |
+|---|---|---|---|---|---|
+| Six cannon towers alone | 422 | 13 | 3,055 to 4,214 | - | - |
+| And two mortars 70 px inside, a giant at a blast's heart taking 8 | 812 | 13 | 3,056 to 5,159 | 3,885, 3,943 | 10 |
+| And the giants struck first, 20 each | 806 | 11 | 3,056 to 5,167 | 3,885, 4,014 | 10 |
+| And 40 each (built so) | 763 | 10 | 3,056 to 4,756 | 3,751, 4,021 | 9 |
+| The same, the mortars 150 px inside | 823 | 9 | 3,057 to 5,366 | 4,372, 4,418 | 10 |
+
+The mortars nearly double what falls, but they do not hold the wall: the giants still bring the
+towers down, then come in and club the mortars 700 to 1,300 ticks later, and the mortars' 30 s
+reload gives them some five shells each before that. They aim at the fullest blast, where the
+skeletons are, so few shells find the giants: the giant-breaker it was planned to be it is only
+by the way. The plan's mark ("still shooting after the giants have brought the wall's towers
+down, and the giants fall") is **not met**. Left for the owner: ballistas beside them (the
+giant-killer, not in this measuring), a faster reload, a sturdier emplacement, or aiming at
+giants first.
 
 ## Left out on purpose
 

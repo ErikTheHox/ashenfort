@@ -4640,6 +4640,9 @@ dont lock balista to wave, i dont like artificial locks. Lets start implement th
   Besides the ballista, three more things wait for a wave today (iron mine, weaponsmith, iron mail). Which wave locks should go? -> Ballista and mail (Recommended)
   How should building the mage tower work? -> 5 infused crystals (Recommended)
   What should the red, charged crystal be called in the game (the raw blue one is CRYSTALS)? -> RUNE STONES
+list price of the buildings
+  (The list, read from the code, given in the answer.)
+Tower can cost 10 "iron ingots" also.iron mine can cost also 40 stone. smithy can const 20 stone also.
 
 == Session 55301605 (2026-12-01) ==
 ashenfort-site optimize it for google, is there things we miss that will help us on google
@@ -5334,3 +5337,7 @@ do a plan for it no implementation, a proccessing building will be needed to con
 2026-12-01 11:52 UTC  PR #138: Costs rounded up to a multiple of 5 - COST_RAISE's x1.3 to the next 5, not the next whole unit (33 wood 35, 39 40, 13 15, 11 15; stone and bricks too); the cannon tower 40 wood (39 before)
 2026-12-01 11:59 UTC  PR #139: Saltpetre, the plan (not built) - the pig, sheep and horse farms heap manure while a saltpetre works stands, the works boils 8 manure and 2 wood into 4 saltpetre, a barrel of powder takes 4; six decisions left to the owner
 2026-12-01 12:09 UTC  PR #140: Magic, phase 1 - crystals (blue) and rune stones (red), crystal veins in the rock (a quarter as many as iron nodes), the crystal mine: the sulphur quarry's shape in blue, 2 miners, digs only with a barrel of black powder in hand and spends one on each batch of 5 crystals, with rock dust and a blast sound
+2026-12-01 12:27 UTC  PR #141: Magic, phase 2 - the stone circle: eight standing stones with red-painted runes that glow at night, an altar, 4 rune keepers infusing a crystal and a unit of ale into a rune stone (about 6 a day), by day; the gallery's black powder maker placed again
+2026-12-01 12:48 UTC  PR #142: Magic, phase 3 - the mage tower: round with five rune stones as its corners, built with 5 rune stones (a sixth build good), its robed mage casting chain lightning every 12 s, 300 px, a necromancer first, then crows, never a giant alone, 4 to the first and 5 jumps of 3; a rune stone good for 5 bolts; the mage scenario
+2026-12-01 13:26 UTC  PR #143: Magic, phase 4 - the thunder mortar, the top weapon: behind the wall, 2 cannons and 5 rune stones, crew of six, a thunder shell every 30 s at 324 px (the cannon's: 405 moved every raid's gathering out) - 8 to 20 within 16 px, giants first and 40 each, fire to 26 px, four forks of lightning; thunder shells the bomb forge's second recipe; against 1,000 and 13 giants 763-823 felled with two mortars, 422 without, the giants still win
+2026-12-01 14:22 UTC  PR #145: A tower takes 10 iron ingots, an iron mine 40 stone, a smithy 20 stone (the owner's figures, as they are); a villagers' iron mine built a day later, day 14 not 13

@@ -153,7 +153,7 @@ impl Game {
     pub(super) fn fill_now(&mut self, k: usize) {
         let (g, arm, id) = (self.companies[k].home, self.companies[k].arm, self.companies[k].id);
         let Some((door, kind, room)) = self.buildings.get(g as usize).and_then(|b| b.as_ref()).map(|b| (b.door_px(), b.kind(), super::war::holds(b).saturating_sub(b.residents as u32))) else { return };
-        let crew = matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower);
+        let crew = matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar);
         let short = (self.companies[k].size as usize).saturating_sub(self.companies[k].members.len()) as u32;
         for _ in 0..if crew { short.min(room) } else { short } {
             let (born, dies) = self.grown();

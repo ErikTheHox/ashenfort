@@ -65,4 +65,6 @@ ballista|large wooden ballista bolt-thrower loaded with a long bolt, standing on
 training_ground|square drill yard of trodden brown earth fenced by a low wooden rail, a row of straw-bound wooden practice posts, a rack of spears, a round straw archery target and a red banner on a pole
 ramparts|wide wooden staircase of thick planks with a handrail, leaning up against the inside of a grey stone castle wall with battlements along its top
 cannon_tower|round grey stone tower with battlements on top and a big black iron cannon pointing out between them, a wisp of smoke at its muzzle
+mage_tower|round grey stone tower with battlements, red painted runes carved in its stones, a glowing red crystal on its top, five small standing stones with red runes around its foot (seed 11)
+thunder_mortar|squat black iron mortar pointing up out of a low round emplacement of grey stones with red painted runes, a glowing red spark in its bore (seed 11)
 town_hall|large medieval town hall of grey stone with red tiled roofs in a cross shape, a bell tower and lit windows

@@ -3590,7 +3590,7 @@ fn the_armoured_dead_shrug_off_arrows() {
         d.hp = 200;
         game.skeletons.push(d);
         for _ in 0..60 {
-            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false, from: u16::MAX });
+            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -3617,7 +3617,7 @@ fn arrows_strike_a_hound_a_little_farther_off() {
         for _ in 0..20 {
             game.skeletons[0].step = (0.0, 0.0);
             (game.skeletons[0].x, game.skeletons[0].y) = (256.0, 256.0);
-            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false, from: u16::MAX });
+            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -4558,7 +4558,19 @@ fn a_sulphur_quarry_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
     let far = pose(Kind::SulphurMine, 380.0 + PIT_SNAP + 2.0, 380.0, 0.0, -1.0);
     assert_eq!((game.fit_pit(far).x, game.fit_pit(far).y), (far.x, far.y), "too far off: no pit");
     game.place(fitted).unwrap();
-    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0], "wood, stone, bricks, iron ingots (and no cannon)");
+    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
+}
+
+/// The owner's figures (2026-12-01, as they are, not raised): a tower takes
+/// 10 iron ingots besides its wood and stone (a ballista none), an iron mine
+/// 40 stone besides its wood and bricks, a smithy 20 stone besides its wood
+/// and bricks.
+#[test]
+fn a_tower_takes_iron_and_an_iron_mine_and_a_smithy_stone() {
+    assert_eq!(Kind::Tower.build_costs().map(|(_, n)| n), [80, 40, 0, 10, 0, 0], "wood, stone, bricks, iron ingots");
+    assert_eq!(Kind::Ballista.build_costs().map(|(_, n)| n), [40, 40, 0, 0, 0, 0], "a ballista as it was");
+    assert_eq!(Kind::IronMine.build_costs().map(|(_, n)| n), [30, 40, 10, 0, 0, 0], "wood, stone, bricks");
+    assert_eq!(Kind::Smithy.build_costs().map(|(_, n)| n), [35, 20, 15, 0, 0, 0], "wood, stone, bricks");
 }
 
 /// Magic (the owner, 2026-12-01; magic-plan.md): a crystal mine waits for a
@@ -4587,7 +4599,7 @@ fn a_crystal_mine_blasts_crystals_out_with_black_powder() {
     assert_eq!(game.place(near).err(), Some("A CRYSTAL MINE MUST STAND ON A CRYSTAL VEIN"), "off the vein's middle");
     let fitted = game.fit_pit(near);
     assert_eq!((fitted.x, fitted.y), (380.0, 380.0), "onto the vein");
-    assert_eq!(Kind::CrystalMine.build_costs().map(|(_, n)| n), [60, 80, 80, 30, 0], "wood, stone, bricks, iron ingots (and no cannon)");
+    assert_eq!(Kind::CrystalMine.build_costs().map(|(_, n)| n), [60, 80, 80, 30, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
     let mine = game.place_built(fitted).unwrap();
     game.buildings[mine as usize].as_mut().unwrap().yard_clear = true;
     for x in [120.0, 150.0, 180.0, 330.0] {
@@ -4629,7 +4641,7 @@ fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
     assert_eq!(game.locked(Kind::StoneCircle), Some("FINISH THE CRYSTAL MINE BEFORE A STONE CIRCLE"), "its site is not enough");
     game.finish(mine);
     assert_eq!(game.locked(Kind::StoneCircle), None);
-    assert_eq!(Kind::StoneCircle.build_costs().map(|(_, n)| n), [20, 120, 0, 0, 0], "wood and stone, as they are");
+    assert_eq!(Kind::StoneCircle.build_costs().map(|(_, n)| n), [20, 120, 0, 0, 0, 0], "wood and stone, as they are");
     let circle = game.place_built(pose(Kind::StoneCircle, 260.0, 320.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::StorageYard, 380.0, 330.0, 0.0, -1.0)).unwrap();
     game.add_settlers(24);
@@ -4646,6 +4658,182 @@ fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
     assert_eq!(game.count(Cargo::Crystals) + b.input as u32, 40 - made, "a crystal to each");
     // (And a unit of ale - the villagers drink some with their supper too.)
     assert!(game.count(Cargo::Ale) + b.goods[Cargo::Ale as usize] <= 40 - made, "and a unit of ale");
+}
+
+/// Magic, the mage tower (2026-12-01; magic-plan.md): it waits for a stone
+/// circle and is built with five rune stones besides; its own mage at it and
+/// rune stones in its store, it casts at a necromancer in reach before the
+/// nearer dead, never at a giant alone, and the bolt jumps through the dead
+/// in close order - six struck, the dozen's ranks 7 px apart. A rune stone
+/// is spent on the first of every MAGE_BOLTS bolts.
+#[test]
+fn a_mage_tower_strikes_the_necromancer_first_and_its_bolt_jumps() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    if !MAGIC {
+        return;
+    }
+    assert_eq!(Kind::MageTower.build_costs().map(|(_, n)| n), [30, 50, 30, 10, 0, 5], "wood, stone, bricks, iron ingots, no cannon, rune stones");
+    let mut game = bare_game(63);
+    game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.locked(Kind::MageTower), Some("BUILD A STONE CIRCLE BEFORE A MAGE TOWER"));
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 70.0, 0.0, 1.0)).unwrap();
+    }
+    let b = game.place_built(pose(Kind::MageTower, 256.0, 230.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    game.apply(Command::Hire(b, MAGE_CREW as u8, Arm::Bow)).unwrap();
+    let at_it = |game: &Game| game.soldiers.iter().filter(|s| s.visible() && game.buildings[b as usize].as_ref().unwrap().pose.contains(s.x, s.y, 1.0)).count();
+    assert!((0..DAY_TICKS).any(|_| {
+        game.tick();
+        at_it(&game) == MAGE_CREW
+    }), "its mage should come to it");
+    // A dozen of the dead in close order 100 px off; a necromancer alone
+    // further; a giant alone, nearer than either.
+    for k in 0..12u32 {
+        game.skeletons.push(Skeleton::new(1 + k, 236.0 + (k % 4) as f32 * 7.0, 330.0 + (k / 4) as f32 * 7.0, DeadKind::Skeleton));
+    }
+    game.skeletons.push(Skeleton::new(50, 380.0, 420.0, DeadKind::Necromancer));
+    game.skeletons.push(Skeleton::new(60, 160.0, 280.0, DeadKind::Giant));
+    game.buildings[b as usize].as_mut().unwrap().goods[Cargo::RuneStones as usize] = 2;
+    game.rune_stones = 2;
+    let mut bolts: Vec<Vec<(f32, f32)>> = Vec::new();
+    let mut seen = 0;
+    for _ in 0..DAY_TICKS / 2 {
+        let necro = game.skeletons.iter().find(|s| s.id == 50).map(|s| (s.x, s.y));
+        game.tick();
+        if let Some(z) = game.zaps.last().filter(|z| z.tick > seen) {
+            seen = z.tick;
+            if bolts.is_empty() {
+                assert_eq!(Some(z.struck[0]), necro, "the necromancer first, not the dozen nor the giant");
+                let b = game.buildings[b as usize].as_ref().unwrap();
+                assert_eq!((b.goods[Cargo::RuneStones as usize], b.charge), (1, MAGE_BOLTS - 1), "a rune stone taken, a bolt of it spent");
+            }
+            bolts.push(z.struck.clone());
+        }
+        if bolts.len() == 6 {
+            break;
+        }
+    }
+    let giant = game.skeletons.iter().find(|s| s.id == 60).expect("the giant still stands");
+    assert_eq!(giant.hp, GIANT_HP, "never struck: a giant alone is the ballista's");
+    assert!(!game.skeletons.iter().any(|s| s.id == 50), "the necromancer felled in its first bolts: {bolts:?}");
+    let most = bolts.iter().map(|b| b.len()).max().unwrap_or(0);
+    assert_eq!(most, 1 + MAGE_JUMPS, "a bolt into the dozen jumps through six: {bolts:?}");
+    let b = game.buildings[b as usize].as_ref().unwrap();
+    assert_eq!(b.goods[Cargo::RuneStones as usize], 0, "the second stone taken at the sixth bolt");
+}
+
+/// Magic, the thunder mortar (2026-12-01; magic-plan.md): built with two
+/// cannons and five rune stones besides, once a mage tower and a cannon
+/// maker stand; never set onto a wall. Its crew of six at it and thunder
+/// shells in store, it shoots at the dozen in close order, not at a pair
+/// nearer by, and the shell's blast fells most of them, its forks of
+/// lightning going out from the burst; a thunder shell's blast is wider
+/// than a fire shell's.
+#[test]
+fn a_thunder_mortar_lobs_a_thunder_shell_into_the_mass() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    if !MAGIC {
+        return;
+    }
+    assert_eq!(Kind::ThunderMortar.build_costs().map(|(_, n)| n), [40, 60, 80, 20, 2, 5], "wood, stone, bricks, iron ingots, cannons, rune stones");
+    assert!(!Kind::ThunderMortar.sits_on_wall(), "never on a wall");
+    let mut game = bare_game(64);
+    game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.locked(Kind::ThunderMortar), Some("BUILD A MAGE TOWER BEFORE A THUNDER MORTAR"));
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 70.0, 0.0, 1.0)).unwrap();
+    }
+    let b = game.place_built(pose(Kind::ThunderMortar, 256.0, 230.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(24);
+    game.set_stock(Cargo::Food, 1_000);
+    game.apply(Command::Hire(b, MORTAR_CREW as u8, Arm::Bow)).unwrap();
+    let at_it = |game: &Game| game.soldiers.iter().filter(|s| s.visible() && game.buildings[b as usize].as_ref().unwrap().pose.contains(s.x, s.y, 1.0)).count();
+    assert!((0..DAY_TICKS).any(|_| {
+        game.tick();
+        at_it(&game) == MORTAR_CREW
+    }), "its crew of six should come to it: {} there", at_it(&game));
+    // A pair 100 px off to one side; a dozen in close order 230 px off to
+    // the other, and a ring of six round them, 25 px out, for the forks.
+    let mut id = 0;
+    let mut dead = |game: &mut Game, x: f32, y: f32| {
+        id += 1;
+        game.skeletons.push(Skeleton::new(id, x, y, DeadKind::Skeleton));
+    };
+    dead(&mut game, 150.0, 300.0);
+    dead(&mut game, 160.0, 310.0);
+    let far = (380.0, 420.0);
+    for k in 0..12 {
+        dead(&mut game, far.0 + (k % 4) as f32 * 6.0, far.1 + (k / 4) as f32 * 6.0);
+    }
+    for (dx, dy) in [(9.0, -25.0), (35.0, 6.0), (9.0, 38.0), (-17.0, 6.0)] {
+        dead(&mut game, far.0 + dx, far.1 + dy);
+    }
+    run(&mut game, 40);
+    game.buildings[b as usize].as_mut().unwrap().goods[Cargo::ThunderShells as usize] = MORTAR_SHELLS;
+    game.thunder_shells = MORTAR_SHELLS;
+    let before = game.slain;
+    let mut first = None;
+    // (The dozen's middle as it was the tick before: they walk on while
+    // the shell flies, and the blast takes those it fells out of the count.)
+    let mut middle = far;
+    for _ in 0..DAY_TICKS / 8 {
+        game.tick();
+        if let Some(blast) = game.blasts.first() {
+            first = Some((blast.x, blast.y, blast.big, game.zaps.len()));
+            break;
+        }
+        let dozen: Vec<(f32, f32)> = game.skeletons.iter().filter(|s| (3..=14).contains(&s.id)).map(|s| (s.x, s.y)).collect();
+        middle = (dozen.iter().map(|p| p.0).sum::<f32>() / dozen.len() as f32, dozen.iter().map(|p| p.1).sum::<f32>() / dozen.len() as f32);
+    }
+    let (x, y, big, forks) = first.expect("a thunder shell should come down");
+    assert!(big, "a thunder shell's blast, the wider");
+    assert!((x - middle.0).hypot(y - middle.1) < 20.0, "at the dozen ({:.0}, {:.0}), not the pair: ({x:.0}, {y:.0})", middle.0, middle.1);
+    assert!(game.slain - before >= 10, "most of the dozen felled: {}", game.slain - before);
+    assert!(forks >= 2, "forks of lightning out from the burst: {forks}");
+    assert!(game.skeletons.iter().filter(|s| s.id <= 2).count() == 2, "the pair untouched");
+}
+
+/// Magic, thunder shells (2026-12-01): the bomb forge makes them - iron
+/// ingots brought, a barrel of powder and a rune stone to each batch of
+/// THUNDER_BATCH - only while there is a thunder mortar, and then while the
+/// town holds fewer than it keeps and its store besides.
+#[test]
+fn the_bomb_forge_makes_thunder_shells_once_a_mortar_is_marked() {
+    if !MAGIC {
+        return;
+    }
+    for mortar in [false, true] {
+        let mut game = bare_game(65);
+        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+            game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+        }
+        let forge = game.place_built(pose(Kind::BombForge, 260.0, 300.0, 0.0, -1.0)).unwrap();
+        game.place_built(pose(Kind::StorageYard, 380.0, 330.0, 0.0, -1.0)).unwrap();
+        // (Built: a site would take five rune stones of its own.)
+        if mortar {
+            game.place_built(pose(Kind::ThunderMortar, 120.0, 400.0, 0.0, -1.0)).unwrap();
+        }
+        game.add_settlers(24);
+        game.set_stock(Cargo::Food, 1_000);
+        // (Fire shells enough: the forge has only thunder shells to make.)
+        for (c, n) in [(Cargo::Iron, 120), (Cargo::Powder, 20), (Cargo::RuneStones, 10), (Cargo::FireShells, SHELL_KEEP + 10)] {
+            game.set_stock(c, n);
+        }
+        run(&mut game, 3 * DAY_TICKS);
+        let thunder = game.count(Cargo::ThunderShells);
+        if !mortar {
+            assert_eq!(thunder, 0, "no thunder shells while no mortar is marked");
+            continue;
+        }
+        assert!(thunder >= THUNDER_BATCH as u32, "thunder shells made: {thunder}");
+        assert!(thunder <= THUNDER_KEEP + MORTAR_SHELLS + THUNDER_BATCH as u32, "no more than it keeps: {thunder}");
+        let b = game.buildings[forge as usize].as_ref().unwrap();
+        let stones = game.count(Cargo::RuneStones) + b.goods[Cargo::RuneStones as usize];
+        assert_eq!(10 - stones, thunder / THUNDER_BATCH as u32, "a rune stone to each batch of {THUNDER_BATCH}");
+    }
 }
 
 /// Black powder, the chain (the owner, 2026-11-30): with sulphur, coal,
@@ -4676,7 +4864,7 @@ fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
     game.place_built(pose(Kind::BombForge, 260.0, 300.0, 0.0, -1.0)).unwrap();
     let store = game.place_built(pose(Kind::ExplosiveStorage, 350.0, 300.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::StorageYard, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 0, 0], "the owner's figures, as they are");
+    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 0, 0, 0], "the owner's figures, as they are");
     game.add_settlers(24);
     game.set_stock(Cargo::Food, 1_000);
     for (c, n) in [(Cargo::Sulphur, 60), (Cargo::Coal, 120), (Cargo::Barrels, 30), (Cargo::Iron, 120)] {
@@ -4701,7 +4889,7 @@ fn a_cannon_tower_shells_the_densest_of_the_dead() {
     if !BLACK_POWDER {
         return;
     }
-    assert_eq!(Kind::CannonTower.build_costs().map(|(_, n)| n), [40, 40, 0, 10, 1], "wood, stone, bricks, iron ingots, cannons");
+    assert_eq!(Kind::CannonTower.build_costs().map(|(_, n)| n), [40, 40, 0, 10, 1, 0], "wood, stone, bricks, iron ingots, cannons");
     for mass in [true, false] {
         let mut game = bare_game(61);
         game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
@@ -8189,15 +8377,18 @@ fn arms_town() -> Game {
 
 /// Arms by summer (the owner, 2026-11-26): left to the villagers, with no
 /// garrison to arm, the first arrowsmith is marked before summer's 5th day,
-/// and by its 7th a weaponsmith - its stone quarry, coal mine, iron mine and
-/// smelter marked first, so that it is unlocked by then. (With the raids
-/// off: with them on the iron waits for the waves, the next test.)
+/// and by the end of its 7th a weaponsmith - its stone quarry, coal mine,
+/// iron mine and smelter marked first, so that it is unlocked by then. (Till
+/// 2026-12-01 before the 7th began: the iron mine's 40 stone, the owner's,
+/// has it built a day later - day 14, not 13 - and the smelter and the
+/// weaponsmith with it.) (With the raids off: with them on the iron waits
+/// for the waves, the next test.)
 #[test]
 fn an_arrowsmith_and_a_weaponsmith_by_summer() {
     let mut game = arms_town();
     let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
     let mut arrows = None;
-    while game.clock.day() < SEASON_DAYS + 6 {
+    while game.clock.day() < SEASON_DAYS + 7 {
         run(&mut game, 100);
         if arrows.is_none() && of(&game, Kind::Arrowsmith) > 0 {
             arrows = Some(game.clock.day());
@@ -11129,6 +11320,8 @@ fn a_smithy_is_built_of_bricks_fired_for_it() {
     game.add_settlers(16);
     game.set_stock(Cargo::Food, 2_000);
     game.set_stock(Cargo::Wood, 500);
+    // (And its stone, since 2026-12-01: SMITH_STONE.)
+    game.set_stock(Cargo::Stone, 100);
     game.set_stock(Cargo::Clay, 60);
     game.set_stock(Cargo::RoofTiles, 0);
     for _ in 0..3 * DAY_TICKS / 100 {

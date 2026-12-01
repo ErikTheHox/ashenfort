@@ -2960,6 +2960,37 @@ Per frame:
    with a rune each, the altar, the rest `M_YARD`, so it is walked on as a yard is - and its
    keepers' round is `CIRCLE_SPOTS`. `M_RUNE` is red paint by day and, as a lit door or window
    is, emissive by night (`render::shade`, the palette by `daylight`).
+   **The mage tower** (`Kind::MageTower`) is a `Kind::gun` as the ballista and the cannon tower
+   are, in every list of the three (`sits_on_wall`, `war::is_garrison`, `crew_post`,
+   `dead::stone_tower`...): its one place `war::MAGE_PLACES`, its store `MAGE_STONES` rune stones
+   (pulled). `man_towers` has it `cast`: `winding` down a step a tick with its mage at it; at 0,
+   with an aim (`mage_aim`: the nearest necromancer, else crow, else of the dead on the ground but
+   a giant, within `MAGE_RANGE`) and a bolt in hand (`Building::charge`, saved; a rune stone taken
+   and tallied when it is 0, `MAGE_BOLTS` from it), `chain` strikes the first and its jumps
+   (`strike_dead`, kills to the tower) and a `war::Zap` (its points) goes into `Game::zaps` -
+   not saved, let go after `ZAP_TICKS` - which `render::zaps_pass` draws as a crooked line, a red
+   glow and a white core over it; heard as `Noise::Zap`. `soldiers_pass` draws a soldier on one
+   (`Game::mage_at`) robed in red with a staff (`Kit::Spear`), raised just after a cast. Its five
+   rune stones are parts 1 to 5 of `building::MAGE_TOWER`. **Rune stones are a sixth build good**
+   (`BUILD_GOODS` 6, `Kind::rune_cost`): a site of one is brought them as any other (`haul`), and
+   the stone circle keeps rune stones for every mage tower's store and site besides `RUNE_KEEP`
+   (`stocked_up`).
+   **The thunder mortar** (`Kind::ThunderMortar`) is a `gun` and in the lists of the towers'
+   kinds but two: it is no `sits_on_wall` (never set onto one) and no `work` (the dead muster
+   against the walls and towers, not it). `man_towers` has it `fire_mortar`, `fire_cannon`'s twin:
+   `mortar_aim` is `blast_aim` - the cannon's aim made of its range, blast, least worth, a giant's
+   worth and shell speed - and the shell an `Arrow` with `thunder` set (saved, false in an older
+   save), flying at `MORTAR_SPEED`; `render::thunder_lift` raises it on an arc over its shadow.
+   Landed, `fly_arrows` has it `thunder_blast`: the giants within `MORTAR_BLAST` sorted first,
+   `MORTAR_MOST` struck, a `Blast` with `big` set (its `reach` and `burns` the mortar's, its ring
+   and smoke drawn wider by `blasts_pass`), and `MORTAR_FORKS` `chain`s from the nearest beyond the
+   blast a quarter of the way round each, each a `Zap` from the burst. **Thunder shells** are the
+   bomb forge's second recipe (`npc::THUNDER_RECIPE`, `extras`: a barrel of powder and a rune
+   stone): `recipe_of` picks them while `thunder_wanted` (a mortar marked, fewer than
+   `THUNDER_KEEP` and its stores) and a rune stone is to be had; `output_of` and `supplies` go by
+   `Building::making`, which a bomb forge sets as it begins a batch (`process`), so the haulers
+   bring it its rune stones. `RAID_MUSTER` is the longer of the cannon's and the mortar's reach -
+   the same, `MORTAR_RANGE` being the cannon's.
    The explosive storage is a military
    store as the arrow supply is (`store_room_plain`, its policy Pull for shells and powder);
    what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as
@@ -2990,7 +3021,8 @@ Per frame:
    but `dead::tears` takes them in still - what the dead tear at and a giant clubs was what
    burns, and a tower that did not burn would have stood for good (as the cannon tower did,
    2026-11-30, till this). `Kind::stone_cost` gives the tower and the ballista `TOWER_STONE`
-   as it is. A tower on a wall (in a `wall::Line`'s `towers`) is the wall's from before it:
+   as it is (and the iron mine `IRON_MINE_STONE`, the smithy `SMITH_STONE`, since 2026-12-01);
+   `iron_cost` the tower `TOWER_IRON` (since 2026-12-01). A tower on a wall (in a `wall::Line`'s `towers`) is the wall's from before it:
    `Game::before_wall` (behind its outer face, by the tower's own v) keeps a skeleton there from
    tearing at it (`building_beside`) or being lured to it (`lure`, `to_lured`); a giant clubs
    it from anywhere. A ballista's footprint is one `building::Shape::Oct` - a regular octagon by the

@@ -18,3 +18,24 @@ See [magic-plan.md](../magic-plan.md).
   turned, close up: by day, grey standing stones with red rune strokes round a ring of trodden
   earth (a rain puddle on the turned one), the altar in the middle; by night, the runes glowing
   red.
+- `menu_pictures.png` - the stone circle's and the mage tower's build menu pictures (PixelLab).
+
+## Phase 3: the mage tower (2026-12-01)
+
+- `mage_tower.png` - a mage tower set onto a wall in the `mage` scenario: round, its battlements
+  with red runes, five rune stones round it, its mage robed in red at the crystal.
+- `mage_bolt_day.png` - its second bolt by day (left: a red glow round a white core, from the
+  crystal down to the dead and on along its jumps), and the tower by night, its runes glowing.
+- `mage_bolt_night.png` - its fourth bolt, by night: red lightning over the bones of the dead.
+- `mage_tower_panel.png` - its CREW panel in the `ui` scenario: its mage 0/1, its rune stones
+  0/6 with the reload ring, its kills a day, STAFF MAGE TOWER.
+
+## Phase 4: the thunder mortar (2026-12-01)
+
+- `thunder_pictures.png` - the thunder shell's icon and the thunder mortar's menu picture
+  (PixelLab).
+- `thunder_mortar.png` - the mortar 60 px behind a wall in the `mortar` scenario, its crew of six
+  round it (left), and its first shell high on its way over the wall (right, small).
+- `thunder_burst_and_fire.png` - that shell's burst among 96 skeletons and 2 giants: the white-hot
+  blast, its ring of fire and four forks of red lightning running out through the dead (left);
+  the wave of fire half grown (right).

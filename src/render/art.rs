@@ -451,6 +451,7 @@ const GOODS: [&[u8]; crate::config::GOODS] = [
     include_bytes!("../../assets/ui/goods/fire_shells.png"),
     include_bytes!("../../assets/ui/goods/crystals.png"),
     include_bytes!("../../assets/ui/goods/rune_stones.png"),
+    include_bytes!("../../assets/ui/goods/thunder_shells.png"),
 ];
 
 /// The size goods icons take in the layout. On the UI's layer, with its
@@ -580,6 +581,8 @@ building_pictures!(
     "training_ground",
     "ramparts",
     "cannon_tower",
+    "mage_tower",
+    "thunder_mortar",
     "town_hall",
 );
 pub const BUILDING_ICON: i32 = 14;

@@ -42,10 +42,14 @@ pub enum Noise {
     Strike,
     /// A crystal mine's blast: black powder going off in the rock.
     MineBlast,
+    /// A mage tower's bolt of lightning.
+    Zap,
+    /// A thunder mortar's shot.
+    Mortar,
 }
 
 impl Noise {
-    pub const ALL: [Noise; 20] = [
+    pub const ALL: [Noise; 22] = [
         Noise::Horn,
         Noise::Blade,
         Noise::Club,
@@ -66,6 +70,8 @@ impl Noise {
         Noise::Thunder,
         Noise::Strike,
         Noise::MineBlast,
+        Noise::Zap,
+        Noise::Mortar,
     ];
 }
 

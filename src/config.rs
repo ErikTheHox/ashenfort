@@ -1572,7 +1572,7 @@ pub const RAID_LANE_PUSH: f32 = 0.25;
 /// left out of its raid's front (`keep_musters`).
 pub const DEAD_STILL: f32 = 0.02;
 pub const DEAD_STUCK_BEHIND: f32 = 4.0;
-pub const RAID_MUSTER: f32 = if BLACK_POWDER { CANNON_RANGE } else { BALLISTA_RANGE } + 30.0;
+pub const RAID_MUSTER: f32 = if BLACK_POWDER { CANNON_RANGE.max(MORTAR_RANGE) } else { BALLISTA_RANGE } + 30.0;
 pub const RAID_MUSTER_SHARE: f32 = 0.8;
 pub const RAID_MUSTER_TICKS: u64 = 1500;
 pub const RAID_MUSTER_LOSS: f32 = 0.1;
@@ -1992,6 +1992,9 @@ pub const TOWER_ARCHERS: usize = 10;
 /// The stone a tower and a ballista are built of, besides their wood (the
 /// owner, 2026-11-30: of stone, so they do not burn), as it is.
 pub const TOWER_STONE: u32 = 40;
+/// And a tower's iron ingots (the owner, 2026-12-01: "Tower can cost 10
+/// iron ingots also"), as it is; a ballista none.
+pub const TOWER_IRON: u32 = 10;
 /// What a forester and a stone quarry cost in wood, a coal mine in stone
 /// and an iron mine in bricks besides their wood (the owner, 2026-11-30:
 /// the iron mine's bricks "just to slow it down"), as they are: not raised
@@ -2000,6 +2003,10 @@ pub const FORESTER_WOOD: u32 = 25;
 pub const QUARRY_WOOD: u32 = 40;
 pub const MINE_STONE: u32 = 40;
 pub const IRON_MINE_BRICKS: u32 = 10;
+/// An iron mine's stone and a smithy's (the owner, 2026-12-01: "iron mine can
+/// cost also 40 stone. smithy can const 20 stone also"), as they are.
+pub const IRON_MINE_STONE: u32 = 40;
+pub const SMITH_STONE: u32 = 20;
 pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
 pub const TOWER_REACH: f32 = 1.95;
 /// A tower trains as it is staffed (the owner, 2026-11-30): every tick
@@ -2035,7 +2042,7 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 49;
+pub const GOODS: usize = 50;
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
@@ -2645,6 +2652,70 @@ pub const STONE_CIRCLE_COST: [u32; 4] = [20, 120, 0, 0];
 pub const CIRCLE_KEEPERS: u8 = 4;
 pub const INFUSE_TICKS: u32 = 2160;
 pub const RUNE_KEEP: u32 = 20;
+/// The mage tower (magic-plan.md): wood, stone, bricks, iron ingots, and
+/// MAGE_TOWER_RUNES rune stones - one set in each of the five standing round
+/// it (the owner, 2026-12-01). A crew of MAGE_CREW, the mage; it reaches
+/// MAGE_RANGE and casts again in MAGE_RELOAD ticks. It keeps MAGE_STONES
+/// rune stones, each good for MAGE_BOLTS bolts of lightning. A bolt does
+/// MAGE_HIT to the first it strikes - a necromancer in reach, else crows,
+/// else the nearest of the dead, never a giant - then jumps to the nearest
+/// not yet struck within MAGE_JUMP of the last, up to MAGE_JUMPS times,
+/// MAGE_JUMP_HIT to each, a giant or a crow too. Seen for ZAP_TICKS.
+pub const MAGE_TOWER_COST: [u32; 4] = [30, 50, 30, 10];
+pub const MAGE_TOWER_RUNES: u32 = 5;
+pub const MAGE_CREW: usize = 1;
+pub const MAGE_RANGE: f32 = 300.0;
+pub const MAGE_RELOAD: u16 = 240;
+pub const MAGE_STONES: u32 = 6;
+pub const MAGE_BOLTS: u8 = 5;
+pub const MAGE_HIT: u8 = 4;
+pub const MAGE_JUMP: f32 = 20.0;
+pub const MAGE_JUMPS: usize = 5;
+pub const MAGE_JUMP_HIT: u8 = 3;
+pub const ZAP_TICKS: u64 = 12;
+/// The thunder mortar, the top weapon (magic-plan.md): wood, stone, bricks,
+/// iron ingots, and MORTAR_CANNONS cannons and MORTAR_RUNES rune stones. It
+/// stands behind the wall, never on it, and lobs over it: a crew of
+/// MORTAR_CREW, MORTAR_RANGE - the cannon's (a quarter beyond, as planned,
+/// moved every raid's gathering 80 px out, and with it how raids charge:
+/// magic-plan.md) - loaded again in MORTAR_RELOAD ticks with all
+/// of them; it keeps MORTAR_SHELLS thunder shells, which fly at
+/// MORTAR_SPEED. It aims as the cannon at the middle of the fullest blast,
+/// MORTAR_WORTH of the dead at the least, a giant worth MORTAR_GIANT_WORTH.
+/// Where a thunder shell lands the MORTAR_MOST nearest within MORTAR_BLAST
+/// take MORTAR_HIT, the giants among them first and MORTAR_GIANT_HIT (it is
+/// the giant-breaker, with the ballista); its wave of fire grows to
+/// MORTAR_FIRE, CANNON_BURN to
+/// the first MORTAR_BURN_MOST; and MORTAR_FORKS forks of lightning go out
+/// from it, each to the nearest of the dead beyond the blast its way and on
+/// MORTAR_FORK_JUMPS jumps, MAGE_JUMP_HIT to each.
+pub const THUNDER_MORTAR_COST: [u32; 4] = [40, 60, 80, 20];
+pub const MORTAR_CANNONS: u32 = 2;
+pub const MORTAR_RUNES: u32 = 5;
+pub const MORTAR_CREW: usize = 6;
+pub const MORTAR_RANGE: f32 = CANNON_RANGE;
+pub const MORTAR_RELOAD: u16 = 600;
+pub const MORTAR_SHELLS: u32 = 8;
+pub const MORTAR_SPEED: f32 = 0.6 * SHELL_SPEED;
+pub const MORTAR_WORTH: u32 = 6;
+pub const MORTAR_GIANT_WORTH: u32 = 3;
+pub const MORTAR_BLAST: f32 = 16.0;
+pub const MORTAR_HIT: u8 = 8;
+pub const MORTAR_GIANT_HIT: u8 = 40;
+pub const MORTAR_MOST: usize = 20;
+pub const MORTAR_FIRE: f32 = 26.0;
+pub const MORTAR_BURN_MOST: u8 = 20;
+pub const MORTAR_FORKS: usize = 4;
+pub const MORTAR_FORK_JUMPS: usize = 3;
+/// Thunder shells, the bomb forge's second recipe: THUNDER_IRON iron
+/// ingots, a barrel of powder and a rune stone into THUNDER_BATCH, in
+/// SHELL_TICKS; made while the town holds fewer than THUNDER_KEEP and a
+/// mortar's store for each built, and only once a thunder mortar is marked.
+/// The explosive storage keeps EXPLOSIVE_THUNDER of them.
+pub const THUNDER_IRON: u8 = 4;
+pub const THUNDER_BATCH: u8 = 2;
+pub const THUNDER_KEEP: u32 = 16;
+pub const EXPLOSIVE_THUNDER: u32 = 40;
 /// The black powder workshops (the owner, 2026-11-30;
 /// `dokumentation/black-powder-plan.md`). Each one's cost as wood, stone,
 /// bricks, iron ingots - the powder maker's the owner's, the others' the

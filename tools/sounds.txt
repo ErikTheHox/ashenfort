@@ -15,6 +15,8 @@ ballista|1.5|0|a huge wooden crossbow let loose, its thick rope snapping forward
 cannon|2|0|a single huge deep boom of a heavy iron drum struck once outdoors, a sharp crack then a low rumble rolling away, no music
 blast|2.5|0|a big deep thump and a roaring whoosh of a bonfire flaring up all at once, crackling as it dies away, no music
 mine_blast|2.5|0|a single deep muffled thud inside solid rock in a stone quarry, then rocks cracking and gravel tumbling down a slope, no music
+zap|1|0|a short sharp crackling electric spark, a bright buzzing snap like a tesla coil arcing once, no music
+mortar|2|0|a single very deep hollow thump of a huge drum outdoors, a low whoomp with a short rumble after, no music
 bolt_hit|0.8|0|a dull deep thump of a long pole landing in a sack of wet sand, then a sharp crack of a dry branch
 sword_1|0.6|0|a steel sword striking old bones, sharp bright clack
 sword_2|0.6|0|a sword blade cutting through a skeleton, crack and clatter

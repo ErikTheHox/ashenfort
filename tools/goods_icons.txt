@@ -47,3 +47,4 @@ cannons|a short black iron cannon barrel on a low oak carriage with two small wh
 fire_shells|a round black iron bomb, a sphere like a cannonball, with a short rope fuse on top burning with an orange spark (seed 5)
 crystals|a cluster of pale blue crystals, sharp six-sided shards with bright white highlights and deep blue shadows (seed 21)
 rune_stones|a deep red crystal standing stone with a bright glowing rune carved into its face, angular runic lines (seed 7)
+thunder_shells|a round black iron bomb with a glowing red crystal set into it and small crackles of red lightning around it (seed 21)

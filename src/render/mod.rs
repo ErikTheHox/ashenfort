@@ -340,6 +340,7 @@ impl Renderer {
         dead_pass(game, cam, self.time, frame);
         arrows_pass(game, cam, frame);
         blasts_pass(game, cam, frame);
+        zaps_pass(game, cam, frame);
         flames_pass(game, cam, self.time, frame);
         clouds_pass(game, cam, &pal, &self.noise, frame);
         self.particles.update(game, cam, frame.w, frame.h, dt);
@@ -1328,7 +1329,7 @@ fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     const OURS: Rgb = [70, 150, 255];
     const THEIRS: Rgb = [240, 48, 40];
     let mut marks: Vec<(f32, f32, i32, Rgb)> = Vec::new();
-    for b in game.buildings.iter().flatten().filter(|b| b.built && (crate::sim::war::is_garrison(b.kind()) || matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower))) {
+    for b in game.buildings.iter().flatten().filter(|b| b.built && (crate::sim::war::is_garrison(b.kind()) || matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar))) {
         marks.push((b.pose.x, b.pose.y, big + 1, [40, 90, 190]));
     }
     marks.extend(game.soldiers.iter().filter(|s| s.visible()).map(|s| (s.x, s.y, big - 1, OURS)));
@@ -1437,6 +1438,12 @@ pub fn war_alerts(game: &Game) -> Vec<(f32, f32, WarAlert)> {
                 alerts.push((at.0, at.1, WarAlert::LowArrows));
             }
             Kind::CannonTower if b.goods[Cargo::FireShells as usize] < crate::config::CANNON_SHELLS / 2 => {
+                alerts.push((at.0, at.1, WarAlert::LowArrows));
+            }
+            Kind::MageTower if b.goods[Cargo::RuneStones as usize] < crate::config::MAGE_STONES / 2 => {
+                alerts.push((at.0, at.1, WarAlert::LowArrows));
+            }
+            Kind::ThunderMortar if b.goods[Cargo::ThunderShells as usize] < crate::config::MORTAR_SHELLS / 2 => {
                 alerts.push((at.0, at.1, WarAlert::LowArrows));
             }
             _ => {}
@@ -1729,7 +1736,22 @@ fn arrows_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         // A fire shell: a black ball, two pixels across, its fuse's spark
         // and a wisp of its smoke behind it.
         if a.shell {
-            let (fx, fy) = cam.to_frame(frame.w, frame.h, a.x, a.y);
+            // (A thunder shell lobbed high: raised on its arc over its
+            // shadow, a red spark - its rune stone - at its heart.)
+            let lift = if a.thunder { thunder_lift(game, a) } else { 0.0 };
+            if a.thunder {
+                let (sx, sy) = cam.to_frame(frame.w, frame.h, a.x, a.y);
+                frame.blend(sx, sy, [10, 10, 12], 110);
+                frame.blend(sx + 1, sy, [10, 10, 12], 110);
+            }
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, a.x, a.y - lift);
+            if a.thunder {
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    frame.put(fx + dx, fy + dy, [26, 26, 30]);
+                }
+                frame.glow(fx, fy, [255, 70, 52]);
+                continue;
+            }
             for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
                 frame.put(fx + dx, fy + dy, [26, 26, 30]);
             }
@@ -1747,6 +1769,17 @@ fn arrows_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             frame.put(fx, fy, if k < head { [200, 200, 210] } else { [96, 70, 44] });
         }
     }
+}
+
+/// How high a thunder shell is on its arc, in px: none as it leaves the
+/// mortar and as it lands, a third of the way it goes at the middle.
+fn thunder_lift(game: &Game, a: &crate::sim::war::Arrow) -> f32 {
+    let speed = a.vx.hypot(a.vy).max(0.01);
+    let Some(from) = game.buildings.get(a.from as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y)) else { return 0.0 };
+    let gone = (a.x - from.0).hypot(a.y - from.1);
+    let all = gone + a.left as f32 * speed;
+    let f = (gone / all.max(0.01)).clamp(0.0, 1.0);
+    4.0 * f * (1.0 - f) * all / 3.0
 }
 
 /// Each ballista's bolt-thrower on its platform, turned to its aim (or the
@@ -1841,6 +1874,76 @@ fn cannons_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             }
         }
     }
+    // A thunder mortar just shot: its bore aflame, a red flash round it.
+    for &t in &game.towers {
+        let Some(b) = game.buildings[t as usize].as_ref().filter(|b| b.built && b.kind() == Kind::ThunderMortar) else { continue };
+        let full = crate::config::MORTAR_RELOAD as u32 * crate::config::MORTAR_CREW as u32;
+        if b.winding as u32 + 16 * crate::config::MORTAR_CREW as u32 <= full {
+            continue;
+        }
+        for dy in -3i32..=3 {
+            for dx in -3i32..=3 {
+                let d2 = dx * dx + dy * dy;
+                if d2 <= 9 {
+                    let (fx, fy) = cam.to_frame(frame.w, frame.h, b.pose.x + dx as f32, b.pose.y + dy as f32);
+                    frame.glow(fx, fy, if d2 <= 2 { [255, 244, 210] } else { [255, 96, 60] });
+                }
+            }
+        }
+    }
+}
+
+/// The mage towers' bolts of lightning (`Game::zaps`): a jagged line from the
+/// tower's crystal to the first it struck and on along every jump, a white
+/// core in a red glow - the rune stones' colour - for ZAP_TICKS, the glow
+/// gone after the first half. Each bolt keeps its own crooks while seen.
+fn zaps_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    use crate::config::ZAP_TICKS;
+    const CORE: Rgb = [255, 244, 240];
+    const GLOW: Rgb = [236, 58, 44];
+    let mut line: Vec<(i32, i32)> = Vec::new();
+    for z in &game.zaps {
+        let age = game.clock.tick.saturating_sub(z.tick);
+        if age >= ZAP_TICKS {
+            continue;
+        }
+        // The bolt's pixels: from the crystal on the tower's top (a little
+        // above its middle) to each it struck in turn, in sharp crooks of
+        // about 5 px, each crook the same while it is seen.
+        line.clear();
+        let mut points = vec![(z.from.0, z.from.1 - 3.0)];
+        points.extend(z.struck.iter().copied());
+        for (k, pair) in points.windows(2).enumerate() {
+            let ((ax, ay), (bx, by)) = (pair[0], pair[1]);
+            let len = (bx - ax).hypot(by - ay).max(0.01);
+            let (px, py) = (-(by - ay) / len, (bx - ax) / len);
+            let steps = (len / 5.0).ceil().max(1.0) as u32;
+            let mut last = (ax, ay);
+            for s in 1..=steps {
+                let f = s as f32 / steps as f32;
+                let crook = if s == steps { 0.0 } else { (hash01(z.tick as u32 + k as u32 * 131, s, 0x2A9) - 0.5) * 7.0 };
+                let next = (ax + (bx - ax) * f + px * crook, ay + (by - ay) * f + py * crook);
+                let n = ((next.0 - last.0).hypot(next.1 - last.1) * 2.0).ceil().max(1.0) as u32;
+                for t in 0..=n {
+                    let g = t as f32 / n as f32;
+                    line.push(cam.to_frame(frame.w, frame.h, last.0 + (next.0 - last.0) * g, last.1 + (next.1 - last.1) * g));
+                }
+                last = next;
+            }
+        }
+        // A red glow about it for the first half of its life, then the
+        // white core alone, drawn over the glow.
+        if age < ZAP_TICKS / 2 {
+            for &(fx, fy) in &line {
+                for (ox, oy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    frame.glow(fx + ox, fy + oy, GLOW);
+                }
+            }
+        }
+        for &(fx, fy) in &line {
+            frame.glow(fx, fy, CORE);
+        }
+    }
 }
 
 /// Where fire shells came down (`Game::blasts`): for a moment the burst, a
@@ -1848,11 +1951,13 @@ fn cannons_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
 /// dancing along the ring as it grows, embers and charred ground within -
 /// and, the fire out, the ground it burned fading as its smoke clears.
 fn blasts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
-    use crate::config::{BLAST_SMOKE_TICKS, CANNON_BLAST, CANNON_FIRE, CANNON_FIRE_TICKS};
+    use crate::config::{BLAST_SMOKE_TICKS, CANNON_FIRE_TICKS};
     const FLAME: [Rgb; 3] = [[255, 214, 96], [244, 132, 44], [196, 62, 30]];
     let tick = game.clock.tick;
-    let reach = CANNON_FIRE.ceil() as i32 + 1;
     for (k, b) in game.blasts.iter().enumerate() {
+        // (A thunder shell's wider: `Blast::reach`.)
+        let (blast_r, fire_r) = b.reach();
+        let reach = fire_r.ceil() as i32 + 1;
         let (cx, cy) = cam.to_frame(frame.w, frame.h, b.x, b.y);
         let margin = reach / cam.zoom as i32 + 2;
         if cx < -margin || cy < -margin || cx > frame.w as i32 + margin || cy > frame.h as i32 + margin {
@@ -1861,7 +1966,7 @@ fn blasts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let age = tick.saturating_sub(b.tick);
         let ring = b.ring(tick);
         // (How far the fire got, and how much of its mark is left.)
-        let burned = ring.unwrap_or(CANNON_FIRE);
+        let burned = ring.unwrap_or(fire_r);
         let fade = 1.0 - age.saturating_sub(CANNON_FIRE_TICKS) as f32 / BLAST_SMOKE_TICKS as f32;
         let beat = (tick / 2) as u32;
         for dy in -reach..=reach {
@@ -1873,8 +1978,8 @@ fn blasts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
                 let (x, y) = (b.x as i32 + dx, b.y as i32 + dy);
                 let (fx, fy) = cam.to_frame(frame.w, frame.h, x as f32 + 0.5, y as f32 + 0.5);
                 let h = hash2(x as u32, y as u32, 0xB1A5 + k as u32);
-                if age < 5 && d < CANNON_BLAST * (0.5 + age as f32 * 0.125) {
-                    frame.glow(fx, fy, if d < CANNON_BLAST * 0.5 { [255, 250, 226] } else { FLAME[0] });
+                if age < 5 && d < blast_r * (0.5 + age as f32 * 0.125) {
+                    frame.glow(fx, fy, if d < blast_r * 0.5 { [255, 250, 226] } else { FLAME[0] });
                 } else if ring.is_some_and(|r| d > r - 3.0) && hash2(x as u32, y as u32, beat) % 4 != 0 {
                     frame.glow(fx, fy, FLAME[(h % 3) as usize]);
                 } else if ring.is_some() && hash2(x as u32, y as u32, beat) % 9 == 0 {
@@ -1956,6 +2061,16 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let fighting = s.fought < 16;
             // At a ballista: winding its windlass while it has an aim, no bow.
             let ballista = game.ballista_at(s.x, s.y);
+            // A mage tower's mage: a red robe and hood, a staff, raised as it
+            // casts (the owner's red, 2026-12-01).
+            if let Some(t) = game.mage_at(s.x, s.y) {
+                let cast = game.buildings[t as usize].as_ref().is_some_and(|b| b.winding as u32 + 30 > crate::config::MAGE_RELOAD as u32 * crate::config::MAGE_CREW as u32);
+                let act = if cast { Act::Slash } else { Act::Stand };
+                let step = if cast { 1 } else { 0 };
+                let robe = [134 + tint, 34 + tint / 2, 36];
+                figure::draw(frame, fx, fy, &Figure { face, act, step, head: [96, 26, 30], body: robe, load: None, lamp: false, kit: Kit::Spear(false) });
+                continue;
+            }
             // (Nor a weapon in hand till a recruit has fetched it.)
             let unarmed = s.kit_due.iter().any(|c| matches!(c, crate::sim::npc::Cargo::Swords | crate::sim::npc::Cargo::Bows));
             let kit = if ballista.is_some() || unarmed { Kit::None } else { kit };
@@ -2918,6 +3033,7 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
         // (Magic: crystals blue, rune stones red - the owner, 2026-12-01.)
         Cargo::Crystals => lump([120, 184, 236], [52, 92, 168]),
         Cargo::RuneStones => lump([206, 58, 48], [120, 28, 30]),
+        Cargo::ThunderShells => lump([34, 34, 40], [196, 52, 44]),
         Cargo::Iron => {
             if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }
         }

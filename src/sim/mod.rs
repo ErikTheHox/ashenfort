@@ -558,6 +558,8 @@ pub struct Game {
     pub crystals: u32,
     #[serde(default)]
     pub rune_stones: u32,
+    #[serde(default)]
+    pub thunder_shells: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -708,6 +710,10 @@ pub struct Game {
     /// their smoke still rising (`war::Blast`).
     #[serde(default)]
     pub blasts: Vec<war::Blast>,
+    /// The mage towers' bolts of lightning of the last ZAP_TICKS, for the
+    /// picture (`Game::cast`): seen only, not saved.
+    #[serde(skip)]
+    pub zaps: Vec<war::Zap>,
     /// What the village remembers (`remember.rs`): the dead waiting for the
     /// gravedigger; the graves dug - the graveyard, the plot and the day;
     /// remains where someone fell; buildings burned down, and when.
@@ -1014,6 +1020,7 @@ impl Game {
             fire_shells: 0,
             crystals: 0,
             rune_stones: 0,
+            thunder_shells: 0,
             carts_out: [0, 0],
             carting: 0,
             ground_of: Vec::new(),
@@ -1072,6 +1079,7 @@ impl Game {
             wildfires: Vec::new(),
             strikes: Vec::new(),
             blasts: Vec::new(),
+            zaps: Vec::new(),
             bodies: Vec::new(),
             losses: Vec::new(),
             foes: Vec::new(),
@@ -1338,12 +1346,12 @@ impl Game {
             if b.kind() == Kind::Graveyard {
                 self.graveyards.push((i as u16, b.door_px()));
             }
-            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower);
+            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar);
             if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Alehouse | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
             // (The guards man the ballistas as they do the towers.)
-            if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower) {
+            if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar) {
                 self.towers.push(i as u16);
             }
             // Taverns twice over: that is where the trouble is.
@@ -1424,6 +1432,7 @@ impl Game {
             Cargo::FireShells => self.fire_shells,
             Cargo::Crystals => self.crystals,
             Cargo::RuneStones => self.rune_stones,
+            Cargo::ThunderShells => self.thunder_shells,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -1478,6 +1487,7 @@ impl Game {
             Cargo::FireShells => &mut self.fire_shells,
             Cargo::Crystals => &mut self.crystals,
             Cargo::RuneStones => &mut self.rune_stones,
+            Cargo::ThunderShells => &mut self.thunder_shells,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -2831,8 +2841,10 @@ impl Game {
                 Kind::ArrowSupply | Kind::Tower if Cargo::QUIVER.iter().any(|&a| a as usize == c) => Flow::Pull,
                 Kind::Ballista if c == Cargo::Bolts as usize => Flow::Pull,
                 Kind::CannonTower if c == Cargo::FireShells as usize => Flow::Pull,
+                Kind::MageTower if c == Cargo::RuneStones as usize => Flow::Pull,
+                Kind::ThunderMortar if c == Cargo::ThunderShells as usize => Flow::Pull,
                 // (An explosive storage gathers fire shells and powder.)
-                Kind::ExplosiveStorage if c == Cargo::FireShells as usize || c == Cargo::Powder as usize => Flow::Pull,
+                Kind::ExplosiveStorage if c == Cargo::FireShells as usize || c == Cargo::Powder as usize || c == Cargo::ThunderShells as usize => Flow::Pull,
                 _ => Flow::Auto,
             }),
             flow: [Flow::Keep; GOODS],
@@ -2842,6 +2854,7 @@ impl Game {
             clear_cut: false,
             bare_till: 0,
             blasted: 0,
+            charge: 0,
             yard: [0; 5],
             felled: 0,
             since_stone: 0,
