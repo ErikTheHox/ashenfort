@@ -87,7 +87,7 @@ Not yet: sound, save and load.
 
 ## Milestone 4 — late game
 
-- Magic fuelled by crystals.
+- Magic fuelled by crystals. *(Planned 2026-12-01: [magic-plan.md](magic-plan.md).)*
 - Immigration drying up.
 - An endlessly growing horde; score in years survived.
 - Save and load, sound.
