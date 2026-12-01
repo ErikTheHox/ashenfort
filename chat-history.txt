@@ -4686,6 +4686,12 @@ do test 10 militia vs 20 skeleton
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity
   (Asked: 48 px across, eight hewn slabs each with its own rune, cost kept - the recommended answers, all three taken)
 
+== Session 8ccd19c1 (2026-12-01) ==
+The construction of the hen house, after it is placed, keep the area of the pen stacked out se the player can see it while it is beeing constructed. And "Left of total" this is the oposite of what we want, make it "Materials required" 0/20 wood to start with so that the materials are deposited into it, just workign logic
+Answered:
+  Wall card: Both cards (Recommended)
+  Count: Stays at delivered (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

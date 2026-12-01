@@ -506,11 +506,12 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
     }
 }
 
-/// An animal farm's pen and a graveyard's fenced ground staked out while
-/// the site is built (the owner, 2026-11-23; before, nothing showed of it
-/// till the fence went up): a stake every few pixels along the fence line
-/// to come, twine between, open at the gate. Drawn at every zoom (the
-/// twine alone, zoomed out further than 2), as the fence that replaces it is.
+/// An animal farm's pen, a henhouse's run (since 2026-12-01, the owner's)
+/// and a graveyard's fenced ground staked out while the site is built (the
+/// owner, 2026-11-23; before, nothing showed of it till the fence went up):
+/// a stake every few pixels along the fence line to come, twine between,
+/// open at the gate. Drawn at every zoom (the twine alone, zoomed out
+/// further than 2), as the fence that replaces it is.
 pub fn pen_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
     let w = &game.world;
     let mut line = Vec::new();
@@ -519,7 +520,7 @@ pub fn pen_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) 
         // (A graveyard's corner posts are its fence; a farm's other timber
         // is its troughs and racks.)
         let posts = match b.kind() {
-            Kind::SheepFarm | Kind::PigFarm | Kind::Stable => false,
+            Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Henhouse => false,
             Kind::Graveyard => true,
             _ => continue,
         };

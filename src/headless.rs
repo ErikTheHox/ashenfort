@@ -3737,6 +3737,26 @@ fn ui_shots(game: Game, args: &Args) {
         session.pick(Tool::Build(tool));
         snap(&mut session, Input { mx, my, ..Default::default() }, name);
     }
+    session.tool = Tool::None;
+    // A henhouse site going up, pinned: its run staked out, its card's
+    // materials brought of all it takes (the owner, 2026-12-01).
+    {
+        let (hx, hy) = session.game.centre();
+        let spot = (0..64).map(|k| Pose { mirror: false, span: 0, kind: Kind::Henhouse, x: (hx - 60.0 + (k % 8 * 24) as f32).floor() + 0.5, y: (hy + 70.0 + (k / 8 * 24) as f32).floor() + 0.5, dx: 0.0, dy: 1.0 }).find(|p| session.game.check_place(p).is_ok());
+        if let Some(i) = spot.and_then(|p| session.game.place(p).ok()) {
+            let pose = session.game.buildings[i as usize].as_ref().map(|b| b.pose).unwrap();
+            let was = (session.cam.x, session.cam.y, session.cam.zoom);
+            (session.cam.x, session.cam.y, session.cam.zoom) = (pose.x, pose.y, 1);
+            snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "henhouse_site");
+            session.pinned = Some(i);
+            snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "henhouse_site_card");
+            session.pinned = None;
+            let _ = session.game.bulldoze(pose.x, pose.y);
+            (session.cam.x, session.cam.y, session.cam.zoom) = was;
+        } else {
+            println!("  no room for a henhouse site");
+        }
+    }
     // A mine in hand over the stone nodes nearest the hall (the owner,
     // 2026-11-27): one free, one with a mine site going up, one worked by a
     // mine half its decline old - each a rocky patch in its own colour, the
