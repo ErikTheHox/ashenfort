@@ -373,7 +373,7 @@ impl Session {
                 }
                 // (Its training, a year staffed to the full: the owner, 2026-11-30.)
                 let more = game.tower_drill(g);
-                p.figure(x, y, format!("{:.0}%", more / TRAIN_MOST * 100.0), INK, Look::Gear, format!("TRAINED {:.0}% - +{:.0}% DAMAGE", more / TRAIN_MOST * 100.0, more * 100.0));
+                p.figure(x, y, format!("{:.0}%", more / TRAIN_MOST * 100.0), INK, Look::Gear, format!("TRAINED {:.0}% - +{:.0}% DAMAGE\nEACH OF ITS CREW HOLDS A TENTH OF IT, AND TAKES IT WHEN LET GO", more / TRAIN_MOST * 100.0, more * 100.0));
                 y += LINE;
             } else {
                 y += LINE;

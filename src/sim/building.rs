@@ -4651,10 +4651,14 @@ pub struct Building {
     pub winding: u16,
     #[serde(default)]
     pub aim: (f32, f32),
-    /// A tower's ticks staffed, up to TOWER_TRAIN_TICKS: its training
-    /// (`Game::tower_drill`).
+    /// A tower's training (`Game::tower_drill`), in ticks of a full crew:
+    /// up to TOWER_TRAIN_TICKS, and to a tenth of that for each of its own
+    /// crew; and how many of them there were last tick, so that those let
+    /// go take their share (`Game::drill_tower`).
     #[serde(default)]
     pub drilled: u32,
+    #[serde(default)]
+    pub crew_was: u8,
     /// A tower's last tick with one of the dead in its bowmen's reach, and
     /// the tick that fight began (`Game::tower_turn`).
     #[serde(default)]
