@@ -1,4 +1,4 @@
-# Magic - plan (2026-12-01; phase 1 built)
+# Magic - plan (2026-12-01; phases 1 and 2 built)
 
 The owner, 2026-12-01: "Lets reserch how we can add magic to the game. i think right now mining
 blue crystals, these then need to be infused with mana in a magic circkle, or a stone circkle,
@@ -6,7 +6,7 @@ then a mage tower on person using it, but this would not increase the complexity
 cannons did, so hwo can we do this or is there some else weapon we can use requireing the entire
 explosive chain line. what can be th max tier wepon fo the game". The plan below was put to him
 and he said "yes write up the magic-plan"; then, the same day, his answers (below) and "Lets start
-implement the magic tower and magic system". Phase 1 is built: see *Phases*.
+implement the magic tower and magic system". Phases 1 and 2 are built: see *Phases*.
 
 The roadmap has had it from the start: "Crystal mines" and "A pagan religion: stone circles and
 holy places in nature" (milestone 2), "Magic fuelled by crystals" (milestone 4), and in the
@@ -84,7 +84,7 @@ All figures are first guesses, to be measured as black powder's were (*Balance*,
 | Building | Cost | Needs first | Jobs | Does |
 |---|---|---|---|---|
 | Crystal mine | 60 wood, 80 stone, 80 bricks, 30 iron ingots | a built powder maker | 2 | On a crystal vein. Spends a barrel of black powder on each batch of 5 crystals it brings up - the blast. Tools and hay as any mine. *Built: 50 crystals in 3 days with its horses fed, 10 barrels* |
-| Stone circle | 20 wood, 120 stone | a built crystal mine | 4 keepers, by night | 1 crystal + 1 ale → 1 rune stone, about 6 a night. Its stones' runes glow red while it works |
+| Stone circle | 20 wood, 120 stone | a built crystal mine | 4 keepers | 1 crystal + 1 ale → 1 rune stone, about 6 a day. Its stones' runes are painted red and glow by night. *Built: 19 in 3 days on its own; by day, not by night (below)* |
 | Mage tower | 30 wood, 50 stone, 30 bricks, 10 iron ingots, 5 rune stones | a stone circle | crew 1, the mage | Lightning: below |
 | Bomb forge (a second recipe) | - | a mage tower | - | 4 iron ingots + 1 barrel of powder + 1 rune stone → 2 thunder shells |
 | Thunder mortar | 40 wood, 60 stone, 80 bricks, 20 iron ingots, 2 cannons, 5 rune stones | a mage tower and a cannon maker | crew 6 | Below |
@@ -120,12 +120,17 @@ made with Stable Audio). Pictures in [magic/](magic/README.md).
 
 ### Stone circle
 
-A ring of standing stones (the graveyard's standing stone, many times), about 30 px across, with
-an altar stone in the middle where the crystals lie. Its keepers work the night, sleeping by day,
-as the guards on the night shift do (`npc::night_shift`). Each charge: a crystal set on the
-altar, ale poured on the stones, the keepers standing in the ring; done, a red rune stone. The
-standing stones carry runes painted red (the owner's); at night, while it works, the runes glow
-red, as a lit window is.
+A ring of standing stones, about 30 px across, with an altar stone in the middle where the
+crystals lie. Each charge: a crystal set on the altar, ale poured on the stones, the keepers in
+the ring; done, a red rune stone. The standing stones carry runes painted red (the owner's).
+
+*Built (2026-12-01):* eight stones round a ring of trodden earth, the way in at its front, a red
+rune stroke in each and one in the altar; by night the runes glow red, as a lit window does
+(`M_RUNE`). Its four rune keepers go round: carving at a stone, pouring ale at the altar.
+**They work by day, as any workshop, not by night as planned:** the night shift is the guards'
+alone, and is woven through every hour of the villagers' day (`npc.rs`, `watch`); a second one
+meant changing all of that for a look the glowing runes give already. Pictures in
+[magic/](magic/README.md).
 
 Placed anywhere on open ground. (The roadmap's solstice festivals could be held here later; not
 in this plan.)
@@ -209,7 +214,9 @@ falls in the end (`enemies-plan.md`).
    generations with the mine's menu picture), the veins, the mine, its blast sound; set up on
    its own for three days it made 50 crystals, and in a test nothing without powder and 5 for
    each barrel with it (`tests/sim.rs`, `tests/land.rs`, `tests/workplaces.rs`).
-2. **The stone circle.** Its keepers by night, the charge, the red glow.
+2. **The stone circle.** Its keepers, the charge, the red runes. *Done 2026-12-01:* its menu
+   picture (PixelLab, 1 generation); 6 rune stones a day, its keepers by day; tested in
+   `tests/sim.rs` and `tests/workplaces.rs`.
 3. **The mage tower.** Crew, aim, the bolt and its jumps, picture, sound; measured against a
    raid with necromancers and crows.
 4. **The thunder mortar.** The bomb forge's second recipe, the mortar, its shell; the balance

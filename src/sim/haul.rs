@@ -86,6 +86,8 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::PowderMaker => vec![(Coal, b.day_units(POWDER_COAL, POWDER_TICKS)), (Barrels, b.day_units(1, POWDER_TICKS))],
         Kind::BombForge => vec![(Powder, b.day_units(1, SHELL_TICKS))],
         Kind::CannonMaker => vec![(Wood, CANNON_HELD * CANNON_WOOD), (Coal, CANNON_HELD * CANNON_COAL)],
+        // (A stone circle: a day's ale.)
+        Kind::StoneCircle => vec![(Ale, b.day_units(1, INFUSE_TICKS))],
         Kind::Stable => horses(b.horses as u32),
         // (A crystal mine's powder too: CRYSTAL_POWDER barrels in hand.)
         Kind::CrystalMine => [horses(HORSES_PER_MINE + MINE_CART_HORSES), vec![(Powder, CRYSTAL_POWDER)]].concat(),
@@ -177,6 +179,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::PowderMaker => (&[Sulphur, Coal, Barrels], &[Powder]),
         Kind::BombForge => (&[Iron, Powder], &[FireShells]),
         Kind::CannonMaker => (&[Iron, Wood, Coal], &[Cannons]),
+        Kind::StoneCircle => (&[Crystals, Ale], &[RuneStones]),
         Kind::Woodcutter => (&[Tools], &[Wood]),
         Kind::Forager => (&[], &[Food]),
         Kind::HayCutter => (&[], &[Hay]),

@@ -238,7 +238,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 38] = [
+pub const TRADES: [Kind; 39] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -271,6 +271,8 @@ pub const TRADES: [Kind; 38] = [
     Kind::PowderMaker,
     Kind::BombForge,
     Kind::CannonMaker,
+    // (And the stone circle, magic's.)
+    Kind::StoneCircle,
     Kind::Stable,
     Kind::Smithy,
     Kind::Carpenter,

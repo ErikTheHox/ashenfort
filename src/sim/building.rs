@@ -178,6 +178,10 @@ pub enum Kind {
     /// quarry is on its pit, which blasts the crystals out with black powder
     /// - a barrel for each batch.
     CrystalMine,
+    /// The stone circle: a ring of standing stones with runes cut in them
+    /// and painted red, an altar stone in the middle, where its keepers
+    /// infuse a crystal with ale into a rune stone. By night the runes glow.
+    StoneCircle,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -207,7 +211,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 71;
+pub const KINDS: usize = 72;
 /// The goods a building may be built of (`Kind::build_costs`).
 pub const BUILD_GOODS: usize = 5;
 
@@ -728,8 +732,25 @@ pub const RAIL_OUT: f32 = 9.0;
 // Before the lean-to, the work floor: the sawhorse, a bench, the cart being built.
 const CARPENTER: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5), rect(-18.0, 12.0, 6.5, 5.5)];
 /// The workshops that fetch their own (`Kind::fetches`).
-pub const FETCHERS: [Kind; 18] = [
-    Kind::Mill, Kind::Bakery, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge,
+pub const FETCHERS: [Kind; 19] = [
+    Kind::Mill, Kind::Bakery, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::StoneCircle,
+];
+
+// The stone circle (magic, `config::MAGIC`): a ring of trodden earth
+// CIRCLE_R across the middle, eight standing stones round it with the gap
+// of the way in at its front, and the altar stone in the middle
+// (`Pose::circle`); its keepers' round, carving at a stone and pouring ale
+// on the altar, by turns.
+pub const CIRCLE_R: f32 = 15.0;
+const STONE_CIRCLE: [Part; 1] = [disc(0.0, 0.0, CIRCLE_R)];
+/// The standing stones' middles, on a ring 12 px out, every eighth of a
+/// turn from a sixteenth past the front: none in the way in.
+pub const CIRCLE_STONES: [(f32, f32); 8] = [(4.6, 11.1), (11.1, 4.6), (11.1, -4.6), (4.6, -11.1), (-4.6, -11.1), (-11.1, -4.6), (-11.1, 4.6), (-4.6, 11.1)];
+pub const CIRCLE_SPOTS: [Spot; 4] = [
+    spot((8.0, 3.0), (11.1, 4.6), Labour::Hammer),
+    spot((0.0, 3.0), (0.0, 0.0), Labour::Stir),
+    spot((-8.0, -3.0), (-11.1, -4.6), Labour::Hammer),
+    spot((0.0, -3.0), (0.0, 0.0), Labour::Stir),
 ];
 
 // The black powder buildings (`config::BLACK_POWDER`). A powder maker's: a
@@ -974,6 +995,7 @@ impl Kind {
             Kind::ExplosiveStorage => "EXPLOSIVE STORAGE",
             Kind::CannonTower => "CANNON TOWER",
             Kind::CrystalMine => "CRYSTAL MINE",
+            Kind::StoneCircle => "STONE CIRCLE",
             Kind::Warehouse => "BARN",
             Kind::Tavern => "TAVERN",
             Kind::Alehouse => "ALEHOUSE",
@@ -1046,6 +1068,7 @@ impl Kind {
             Kind::Ballista => &BALLISTA,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
             Kind::SulphurMine | Kind::CrystalMine => &SULPHUR_QUARRY,
+            Kind::StoneCircle => &STONE_CIRCLE,
             Kind::PowderMaker => &POWDER_MAKER,
             Kind::CannonMaker => &CANNON_MAKER,
             Kind::BombForge => &BOMB_FORGE,
@@ -1192,7 +1215,7 @@ impl Kind {
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::HayCutter => 2880,
             Kind::Smelter => 9600,
             Kind::Tavern => 14400,
-            Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::MilitiaHall | Kind::TrainingGround | Kind::PavingYard => 6400,
+            Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::MilitiaHall | Kind::TrainingGround | Kind::PavingYard | Kind::StoneCircle => 6400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::SheepFarm => 11200,
             Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CannonTower => 9600,
@@ -1250,7 +1273,7 @@ impl Kind {
             Kind::TrainingGround => TRAIN_WOOD,
             Kind::PavingYard => 20,
             Kind::SulphurMine | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::ExplosiveStorage | Kind::CannonTower => self.powder_cost()[0],
-            Kind::CrystalMine => self.powder_cost()[0],
+            Kind::CrystalMine | Kind::StoneCircle => self.powder_cost()[0],
             // (Planks and stringers, as a wall's own stairs are.)
             Kind::Rampart => RAMPART_WOOD,
         }
@@ -1331,6 +1354,7 @@ impl Kind {
             Kind::ExplosiveStorage => EXPLOSIVE_STORAGE_COST,
             Kind::CannonTower => CANNON_TOWER_COST,
             Kind::CrystalMine => CRYSTAL_MINE_COST,
+            Kind::StoneCircle => STONE_CIRCLE_COST,
             _ => [0; 4],
         }
     }
@@ -1345,7 +1369,7 @@ impl Kind {
     /// One of the magic buildings (`config::MAGIC`; the owner, 2026-12-01):
     /// only the player places them, and only while it is on.
     pub fn magic(self) -> bool {
-        matches!(self, Kind::CrystalMine)
+        matches!(self, Kind::CrystalMine | Kind::StoneCircle)
     }
 
     /// Whether this game has it: no black powder building with that switch
@@ -1426,6 +1450,7 @@ impl Kind {
             // (4 since 2026-11-24, the owner's; 3 before.)
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => 4,
             Kind::CrystalMine => CRYSTAL_MINERS as u8,
+            Kind::StoneCircle => CIRCLE_KEEPERS,
             Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge => 2,
             Kind::CannonMaker => 3,
             // (Nobody keeps a well since 2026-11-20: water is not needed.)
@@ -1449,6 +1474,7 @@ impl Kind {
             Kind::IronMine => "IRON MINER",
             Kind::SulphurMine => "SULPHUR MINER",
             Kind::CrystalMine => "CRYSTAL MINER",
+            Kind::StoneCircle => "RUNE KEEPER",
             Kind::PowderMaker => "POWDER MAKER",
             Kind::CannonMaker => "CANNON FOUNDER",
             Kind::BombForge => "BOMB MAKER",
@@ -1899,6 +1925,7 @@ impl Pose {
             (Kind::Bakery, _) => &BAKERY_SPOTS,
             (Kind::Stable, _) => &STABLE_SPOTS,
             (Kind::SulphurMine | Kind::CrystalMine, _) => &SULPHUR_SPOTS,
+            (Kind::StoneCircle, _) => &CIRCLE_SPOTS,
             (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => &MINE_SPOTS,
             _ => &[],
         }
@@ -2175,6 +2202,10 @@ impl Pose {
         // A sulphur quarry's pit, rim and all, under its hoist.
         if self.kind.pit_quarry() && parts[0].holds(u, v, 0.0) {
             return self.pit(u, v);
+        }
+        // A stone circle, rim and all: no outline.
+        if self.kind == Kind::StoneCircle {
+            return circle(u, v);
         }
         // The outline runs around the whole shape, and between its parts.
         if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
@@ -2728,6 +2759,8 @@ impl Pose {
             (Kind::StoneWall | Kind::Gate | Kind::Rampart, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
             (Kind::Graveyard, _) => M_STONE,
+            // (Drawn above, before the outline: `circle`.)
+            (Kind::StoneCircle, _) => circle(pu, pv),
             // The tower's platform, of stone since 2026-11-30 (the owner;
             // of planks within a parapet of stakes, on log bastions, till
             // then): flagstones within battlements, a merlon at each corner,
@@ -4753,6 +4786,29 @@ impl Building {
     }
 }
 
+/// A stone circle's pixel (`Kind::StoneCircle`): each standing stone, about
+/// three pixels across, a red rune cut in its middle; the altar, a slab with
+/// a rune; the trodden ring between - walked on, as a yard.
+fn circle(u: f32, v: f32) -> u8 {
+    for &(su, sv) in &CIRCLE_STONES {
+        let (du, dv) = (u - su, v - sv);
+        // (The rune a short upright stroke, two pixels: carved, not a dot.)
+        if du.abs() < 0.6 && dv.abs() < 1.1 {
+            return M_RUNE;
+        }
+        if du * du + dv * dv < 3.4 {
+            return M_STONE;
+        }
+    }
+    if u.abs() < 0.5 && v.abs() < 0.5 {
+        M_RUNE
+    } else if u.abs() < 2.5 && v.abs() < 1.5 {
+        M_STONE
+    } else {
+        M_YARD
+    }
+}
+
 impl Kind {
     /// Of what `requires` asks, what must be built, not only marked out: a
     /// horse farm's hay cutter (the owner, 2026-11-26).
@@ -4768,6 +4824,7 @@ impl Kind {
             Kind::BombForge => &[Kind::PowderMaker],
             // (Magic stands on black powder: magic-plan.md.)
             Kind::CrystalMine => &[Kind::PowderMaker],
+            Kind::StoneCircle => &[Kind::CrystalMine],
             Kind::Smithy => &[Kind::Smelter],
             _ => &[],
         }
@@ -4795,6 +4852,7 @@ impl Kind {
             BombForge | ExplosiveStorage => &[&[PowderMaker]],
             CannonTower => &[&[CannonMaker]],
             CrystalMine => &[&[PowderMaker]],
+            StoneCircle => &[&[CrystalMine]],
             Stable => &[&[Woodcutter], &[HayCutter]],
             Mill => &[&[Farm]],
             Bakery => &[&[Mill]],

@@ -2934,6 +2934,13 @@ Per frame:
    `CRYSTAL_POWDER`), and when a batch comes up takes one (`tally` as used), stamps
    `Building::blasted` (seen only: `particles` raises rock dust from the pit for
    `BLAST_DUST_TICKS`) and is heard (`Noise::MineBlast`). Their costs are `powder_cost` too.
+   **The stone circle** (`Kind::StoneCircle`) is a plain workshop and a `FETCHER`: `npc::recipe`
+   a crystal into a rune stone in `INFUSE_TICKS`, `npc::extras(RuneStones)` a unit of ale,
+   `haul::supplies` a day's ale, `stocked_up` at `RUNE_KEEP`. Its one part is a disc; every
+   pixel of it, rim and all, is `building::circle`'s - the eight `CIRCLE_STONES` (`M_STONE`)
+   with a rune each, the altar, the rest `M_YARD`, so it is walked on as a yard is - and its
+   keepers' round is `CIRCLE_SPOTS`. `M_RUNE` is red paint by day and, as a lit door or window
+   is, emissive by night (`render::shade`, the palette by `daylight`).
    The explosive storage is a military
    store as the arrow supply is (`store_room_plain`, its policy Pull for shells and powder);
    what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as

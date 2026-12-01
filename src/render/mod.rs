@@ -404,7 +404,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
                     alpha = EMISSIVE;
                     pal.ember[((h >> 5).wrapping_add(flicker) % 3) as usize]
                 }
-            } else if (cov == M_DOOR || cov == M_WINDOW) && pal.daylight < 0.5 {
+            } else if (cov == M_DOOR || cov == M_WINDOW || cov == M_RUNE) && pal.daylight < 0.5 {
                 alpha = EMISSIVE;
                 pal.mat[cov as usize]
             } else if (M_CLOTH..M_CLOTH + 3).contains(&cov) && !pal.laundry {

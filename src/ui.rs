@@ -347,6 +347,8 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::PowderMaker),
             Tool::Build(Kind::CannonMaker),
             Tool::Build(Kind::BombForge),
+            // (Magic: `config::MAGIC`.)
+            Tool::Build(Kind::StoneCircle),
         ],
     ),
     (
@@ -697,6 +699,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::PowderMaker => &["MAKES BLACK POWDER BY THE BARREL, OF SULPHUR, COAL AND A BARREL - FOR THE BOMB FORGE"],
         Kind::CannonMaker => &["CASTS A CANNON IN TWO DAYS - ONE TO A CANNON TOWER", "KEEPS IRON, WOOD AND COAL FOR TWO; THE CANNONS CAST WAIT IN ITS YARD"],
         Kind::BombForge => &["MAKES FIRE SHELLS OF IRON INGOTS AND BLACK POWDER - WHAT A CANNON TOWER SHOOTS"],
+        Kind::StoneCircle => &["INFUSES A BLUE CRYSTAL WITH ALE INTO A RED RUNE STONE - FOR THE MAGE TOWER AND THE THUNDER MORTAR", "ITS RUNES ARE PAINTED RED, AND GLOW AT NIGHT"],
         Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS AND 20 BARRELS OF BLACK POWDER WHERE THE CANNON TOWERS WANT THEM", "GATHERS THEM FROM THE STORES"],
         Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
         Kind::CrystalMine => &["BLASTS BLUE CRYSTALS OUT OF THE ROCK - A BARREL OF BLACK POWDER FOR EVERY 5 - FOR THE STONE CIRCLE", "GOES ONTO A CRYSTAL VEIN, OF WHICH THERE ARE FEW, AND TURNS ROUND IT: NEVER RUNS OUT, DIGS HALF AS MUCH AFTER 20 YEARS"],
@@ -847,6 +850,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::PowderMaker => "powder_maker",
         Kind::CannonMaker => "cannon_maker",
         Kind::BombForge => "bomb_forge",
+        Kind::StoneCircle => "stone_circle",
         Kind::ExplosiveStorage => "explosive_storage",
         Kind::Garrison => "garrison",
         Kind::MilitiaHall => "militia_hall",
@@ -3586,6 +3590,7 @@ impl Session {
             Kind::Well => format!("{workers}{held}"),
             Kind::PowderMaker => format!("{workers} - {} SULPHUR TO WORK ON{held}", b.input),
             Kind::BombForge => format!("{workers} - {} IRON INGOTS TO WORK ON{held}", b.input),
+            Kind::StoneCircle => format!("{workers} - {} CRYSTALS TO INFUSE{held}", b.input),
             Kind::CannonMaker => format!("{workers} - {} OF {} IRON INGOTS FOR A CANNON{held}", b.input, CANNON_IRON),
             Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Rampart => "RAMPARTS - STAIRS UP ONTO THE WALL".to_string(),

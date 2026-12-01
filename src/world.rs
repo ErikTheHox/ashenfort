@@ -263,7 +263,11 @@ pub const M_CRYSTAL: u8 = 125;
 /// its wall of grey rock lit and in shade, and blue crystal round the lip,
 /// bright and dull.
 pub const M_CRYSTAL_PIT: u8 = 127;
-pub const MATERIALS: usize = 132;
+/// A rune cut in a standing stone and painted red, as rune stones are
+/// painted now (the owner, 2026-12-01): a stone circle's, a mage tower's.
+/// By night it glows.
+pub const M_RUNE: u8 = 132;
+pub const MATERIALS: usize = 133;
 
 /// Part of a quarry's pit, a sulphur quarry's or a crystal mine's?
 #[inline]

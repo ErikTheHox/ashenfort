@@ -3918,11 +3918,14 @@ fn blast_size(args: &Args) {
 /// One of every building, at several angles, on open ground: to see that each
 /// can be told apart and that roofs are lit from one side whatever way they turn.
 fn gallery(args: &Args) {
-    let mut world = World::blank(1280);
+    // (1536 across since 2026-12-01: the magic buildings to the east of
+    // the rest, `gallery_magic`.)
+    let mut world = World::blank(1536);
     // A field each of rock, coal and iron for the mines.
     // (And rock for a sulphur mine, whose pit has no ground of its own.)
-    // (And a crystal mine's, the same: `config::MAGIC`.)
-    let mines = [(Kind::Mine, 120.5, G_ROCK), (Kind::CoalMine, 300.5, G_COAL), (Kind::IronMine, 480.5, G_IRON), (Kind::SulphurMine, 660.5, crate::world::ORE_SULPHUR), (Kind::CrystalMine, 840.5, crate::world::ORE_CRYSTAL)];
+    // (And a crystal mine's, the same, east of the black powder buildings:
+    // `config::MAGIC`.)
+    let mines = [(Kind::Mine, 120.5, G_ROCK), (Kind::CoalMine, 300.5, G_COAL), (Kind::IronMine, 480.5, G_IRON), (Kind::SulphurMine, 660.5, crate::world::ORE_SULPHUR), (Kind::CrystalMine, 1310.5, crate::world::ORE_CRYSTAL)];
     for (_, x0, ground) in mines {
         for y in 1030..1260 {
             for x in x0 as usize - 75..x0 as usize + 75 {
@@ -4036,6 +4039,16 @@ fn gallery(args: &Args) {
             }
         }
     }
+    // The magic buildings (`config::MAGIC`) beside the crystal mine,
+    // facing south and turned.
+    for kind in [Kind::StoneCircle] {
+        for (y, degrees) in [(1090.5, 90.0f32), (1205.5, 20.0)] {
+            let (s, c) = degrees.to_radians().sin_cos();
+            if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind, x: 1460.5, y, dx: c, dy: s }) {
+                println!("  could not place {}: {e}", kind.name());
+            }
+        }
+    }
     // Something in store, for the storage yards' piles to show.
     let yards: Vec<u16> = (0..game.buildings.len() as u16).filter(|&i| game.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::StorageYard)).collect();
     for (cargo, share) in [(Cargo::Wood, 0.75), (Cargo::Stone, 0.5), (Cargo::Coal, 0.33), (Cargo::IronOre, 0.25)] {
@@ -4081,7 +4094,7 @@ fn gallery(args: &Args) {
             _ => {}
         }
     }
-    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 840, 480.0, 1145.0), ("gallery_black_powder", 420, 985.0, 1145.0)];
+    let big_shots = [("gallery_big", 600, 300.0, 885.0), ("gallery_workshops", 600, 835.0, 885.0), ("gallery_small", 640, 320.0, 410.0), ("gallery_mines", 660, 390.0, 1145.0), ("gallery_black_powder", 420, 985.0, 1145.0), ("gallery_magic", 300, 1390.0, 1145.0)];
     for (name, w, x, y) in big_shots {
         let mut frame = Frame::new(w, 270);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
@@ -4092,7 +4105,8 @@ fn gallery(args: &Args) {
     let mut frame = Frame::new(240, 70);
     renderer.render(&game, &Camera { x: 120.0, y: 605.0, zoom: 1 }, &mut frame, 0.0);
     save_png(&frame, &Path::new(&args.out).join("gallery_homes_night.png"), 6);
-    for (name, w, x, y) in &big_shots[..3] {
+    // (And the magic buildings: the runes glow red by night.)
+    for (name, w, x, y) in big_shots[..3].iter().chain(&big_shots[5..]) {
         let mut frame = Frame::new(*w, 270);
         renderer.render(&game, &Camera { x: *x, y: *y, zoom: 1 }, &mut frame, 0.0);
         save_png(&frame, &Path::new(&args.out).join(format!("{name}_night.png")), 3);
