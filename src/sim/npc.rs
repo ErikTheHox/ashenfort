@@ -1824,7 +1824,15 @@ impl Game {
     /// made ten carts for four places, 2026-11-24.)
     fn can_process(&self, b: &Building, recipe: Option<Recipe>) -> bool {
         recipe.is_some_and(|(from, to, need, gives, _)| {
-            b.made() + gives <= SLOTS_FULL && self.count(to) < self.capacity(to) && (b.input >= need || self.stock(from) > 0 || self.producer_with(from).is_some()) && self.batch_waits_for(b, to).is_none()
+            // (Room for what it makes counts what taking what it works on
+            // out of the stores frees, where the two share a barn's or a
+            // yard's room: grinding a barn's grain makes room for its flour.
+            // The owner, 2026-12-01: with every barn full of food, the room
+            // for flour was 0, the mill had no work and lost its millers
+            // beside 300 grain.)
+            let shared = need > 0 && barn_takes(from as usize) == barn_takes(to as usize);
+            let room = self.capacity(to) + if shared { self.stock(from) } else { 0 };
+            b.made() + gives <= SLOTS_FULL && self.count(to) < room && (b.input >= need || self.stock(from) > 0 || self.producer_with(from).is_some()) && self.batch_waits_for(b, to).is_none()
         })
     }
 
