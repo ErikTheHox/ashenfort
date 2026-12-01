@@ -76,13 +76,18 @@ up, or the ground gone, they walk home; called out, they go from the ground to t
 Companies standing out at their post do not train, nor do tower and ballista crews. Kept for as
 long as they are soldiers (lost when they fall or are let go).
 
-**A tower trains** (since 2026-11-30, the owner: "if a tower is staffed, make it train like the
-training yard, but over a year"): every tick anyone is up on it - its crew, bowmen of a company
-posted by it, guards or villagers - adds to its training (`Building::drilled`, up to
-`TOWER_TRAIN_TICKS`, a year); every arrow shot from it hits `TRAIN_MOST` x drilled / a year
-harder (`Game::tower_drill`): 50% after a year, as a soldier after 16 days' drill. The tower keeps
-it, whoever is up; a soldier on it shoots with the better of their own and the tower's. Damage
-only. Its panel: the settings' gear and `40%`, its tip `TRAINED 40% - +20% DAMAGE`.
+**A tower trains with its own crew** (since 2026-11-30, the owner: "if a tower is staffed, make it
+train like the training yard, but over a year"): each of its crew (the `CREW` slider's bowmen)
+holds a tenth of its training (`Building::drilled`, up to `TOWER_TRAIN_TICKS`, a year, for a full
+crew of 10); every arrow shot from it hits `TRAIN_MOST` x drilled / a year harder
+(`Game::tower_drill`): 50% after a year, as a soldier after 16 days' drill. A crew of 5 takes it
+to half of that at most, of 1 to a tenth. **Crew let go take their share** (since 2026-12-01, the
+owner: "if 1 stay max training will be 10% if it was 100% when fully staffed"): cut from 10 to 1,
+a fully trained tower keeps 10%; raised to 10 again, the nine come untrained; let go, none is
+left. Guards, villagers and bowmen of a company posted by it shoot with its training but add none
+(till then anyone up on it trained it, and it kept it whoever left). A soldier on it shoots with
+the better of their own and the tower's. Damage only. Its panel: the settings' gear and `40%`,
+its tip `TRAINED 40% - +20% DAMAGE` and that each of its crew holds a tenth.
 
 **A tower's panel** (its `CREW` tab; since 2026-11-30, the owner: "more icons and numbers, no
 text"): pictures and figures, their words in tips - its own crew (people, `4/10`; the tip says

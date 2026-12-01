@@ -1572,8 +1572,9 @@ impl Game {
             // on duty (the owner, 2026-11-26). A company posted by it, with
             // no crew of its own, takes them all.
             let crew = self.companies.iter().find(|c| c.home == tower).map_or(0, |c| c.members.len().min(TOWER_ARCHERS));
+            // (Its training is its own crew's: `drill_tower`.)
+            self.drill_tower(tower, crew);
             if crew == 0 && self.manned_by_soldiers(tower) {
-                self.drill_tower(tower);
                 continue;
             }
             let day = self.clock.day();
@@ -1584,9 +1585,6 @@ impl Game {
             let up: Vec<usize> = hiding.into_iter().chain(guards).take(TOWER_ARCHERS - crew).collect();
             let ids: Vec<u32> = up.iter().map(|&i| self.npcs[i].id).collect();
             self.tower_up.extend(ids);
-            if crew > 0 || !up.is_empty() {
-                self.drill_tower(tower);
-            }
             let more = self.tower_drill(tower);
             let marks = self.tower_marks(pose);
             for (place, &i) in up.iter().enumerate() {
@@ -2025,11 +2023,21 @@ impl Game {
         beat || b.aimed.1 == tick
     }
 
-    /// A tick of tower `t` staffed: a tick more of its training, up to
-    /// TOWER_TRAIN_TICKS.
-    fn drill_tower(&mut self, t: u16) {
+    /// A tick of tower `t` with `crew` of its own (the owner, 2026-12-01):
+    /// its training is theirs, each holding a tenth. Those let go since last
+    /// tick take their share; each of the crew adds a tick in every
+    /// TOWER_ARCHERS, up to a tenth of TOWER_TRAIN_TICKS each.
+    fn drill_tower(&mut self, t: u16, crew: usize) {
+        let tick = self.clock.tick;
         if let Some(Some(b)) = self.buildings.get_mut(t as usize) {
-            b.drilled = (b.drilled + 1).min(TOWER_TRAIN_TICKS);
+            let crew = crew.min(TOWER_ARCHERS) as u32;
+            if crew < b.crew_was as u32 {
+                b.drilled = (b.drilled as u64 * crew as u64 / b.crew_was as u64) as u32;
+            }
+            b.crew_was = crew as u8;
+            let most = (TOWER_TRAIN_TICKS as u64 * crew as u64 / TOWER_ARCHERS as u64) as u32;
+            let gain = u32::from(tick % (TOWER_ARCHERS as u64) < crew as u64);
+            b.drilled = (b.drilled + gain).min(most);
         }
     }
 

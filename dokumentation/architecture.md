@@ -822,9 +822,12 @@ the door and up to those places. `manned_by_soldiers` keeps the town guards (`np
 (`Building::aimed`) the last tick one of its bowmen had a mark and the tick the fight began - a
 mark after more than `SHOOT_TICKS` with none; on that tick every bowman up on it looses, beat or
 not, then each goes back to their beat. **A tower's training** (the owner, 2026-11-30):
-`man_towers` adds a tick to `Building::drilled` (up to `TOWER_TRAIN_TICKS`) for every tower with a
-crew, a company manning it or anyone up on it (`drill_tower`); `tower_drill` is `TRAIN_MOST` x
-its share of a year, the `Arrow::more` of the guards' arrows from it, and in `loose` a soldier on a
+`man_towers` calls `drill_tower` with each tower's own crew (its company's members) every tick:
+crew fewer than last tick (`Building::crew_was`) cut `Building::drilled` by new / old, then it
+gains a tick in every `TOWER_ARCHERS` for each of them (`tick % 10 < crew`), never past
+`TOWER_TRAIN_TICKS` x crew / 10 - each of the crew a tenth, an empty tower none (the owner,
+2026-12-01; till then a tick for every tower with anyone up on it, kept); `tower_drill` is
+`TRAIN_MOST` x its share of a year, the `Arrow::more` of the guards' arrows from it, and in `loose` a soldier on a
 tower (`tower_under`) gets `fights_harder` plus whatever the tower's is above their own `drill`.
 
 **The walkway** (`src/sim/walkway.rs`). `plan_line` also places the stairs (`stair_spots`, then
