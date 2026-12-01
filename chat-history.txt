@@ -4694,6 +4694,19 @@ Answered:
   Wall card: Both cards (Recommended)
   Count: Stays at delivered (Recommended)
 
+== Session 504c4b06 (2026-12-01) ==
+pull latest and build it
+what is on dead forest
+  (Answer: the measurement of a morning session's look into the dead scraping the mountains, never finished; PR #147 had since kept them off rock)
+drop it
+build it
+  (The Windows build)
+make town start with 30 and then build the game
+  (Answers: 30 grown-ups and the 6 children; into main)
+just build the exe directly
+  (The Windows build with 30, before the tests were through. Eleven sim tests and the tide's bowmen test failed on 30: the owner chose to fix them and merge, and to fix here the bug the tide test showed - a company left facing into a walled town after a fight camped beyond the wall and slept among the dead; another stopped 30 px from the next)
+pull latest and just build it now then continue your other tasks
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -5367,3 +5380,4 @@ Answered:
 2026-12-01 19:18 UTC  PR #152: The stone circle made larger - 48 px across (30 before), eight hewn standing stones about 7 x 6 px, lit and shaded, each with its own red rune; the altar a slab with a red crystal; cost unchanged, 20 rune stones in 3 days on its own
 2026-12-01 19:35 UTC  PR #153: A henhouse's run staked out while it is built, as the pens are; site and wall cards show MATERIALS REQUIRED - what has been brought of all it costs, 0/15 on a new henhouse, filling as it is delivered (LEFT OF TOTAL before)
 2026-12-01 19:51 UTC  PR #155: No building waits for a day - the iron mine (day 16) and the weaponsmith (the first wave's day) open as soon as what they need stands, for the player and the villagers; the villagers found the iron mine, smelter and weaponsmith from summer by what stands
+2026-12-01 20:17 UTC  PR #157: The town starts with 30 grown-ups (35 before), the 6 children as they were; camps never across a wall from their post (a company left facing into a walled town after a fight camped beyond the wall and walked out by the gatehouse to sleep among the dead); a bow company off its post stands, and goes, only 40 px clear of the other companies; eleven sim tests set right for the smaller start
