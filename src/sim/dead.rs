@@ -3337,13 +3337,13 @@ fn tears(b: &Building) -> bool {
 /// but the dead tear at them and giants club them as they did when they
 /// burned - as a gatehouse is battered.
 fn stone_tower(kind: Kind) -> bool {
-    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower)
+    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower)
 }
 
 /// The soldiers' buildings and the works that are no wall: four times as
 /// long under a skeleton's hands as a house, and a giant's eight blows.
 fn stout(kind: Kind) -> bool {
-    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::Garrison | Kind::MilitiaHall | Kind::Armory)
+    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::Garrison | Kind::MilitiaHall | Kind::Armory)
 }
 
 /// What the dead come to the town for (`tide`): a building that burns, the

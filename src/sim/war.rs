@@ -356,6 +356,15 @@ pub struct Arrow {
     pub from: u16,
 }
 
+/// A mage tower's bolt of lightning (`Game::cast`), for the picture: the
+/// tower it came from, the points it struck, in turn, and when.
+#[derive(Clone, Debug)]
+pub struct Zap {
+    pub from: (f32, f32),
+    pub struck: Vec<(f32, f32)>,
+    pub tick: u64,
+}
+
 /// Where a fire shell came down, and when: every one of the dead within
 /// CANNON_BLAST took CANNON_HIT there, and from it a wave of fire grows to
 /// CANNON_FIRE px in CANNON_FIRE_TICKS, burning each of the dead it passes
@@ -583,7 +592,7 @@ fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
 /// first, swordsmen.
 pub fn arm_of(b: &Building) -> Arm {
     match b.kind() {
-        Kind::Tower | Kind::Ballista | Kind::CannonTower => Arm::Bow,
+        Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower => Arm::Bow,
         Kind::MilitiaHall => Arm::Militia,
         _ => Arm::Sword,
     }
@@ -591,7 +600,7 @@ pub fn arm_of(b: &Building) -> Arm {
 
 /// Garrisons, of every kind.
 pub fn is_garrison(kind: Kind) -> bool {
-    matches!(kind, Kind::Garrison | Kind::MilitiaHall | Kind::Tower | Kind::Ballista | Kind::CannonTower)
+    matches!(kind, Kind::Garrison | Kind::MilitiaHall | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower)
 }
 
 /// How many soldiers a garrison holds: a tower its own crew of TOWER_ARCHERS
@@ -601,13 +610,14 @@ pub fn holds(b: &Building) -> u32 {
         Kind::Tower => TOWER_ARCHERS as u32,
         Kind::Ballista => BALLISTA_CREW as u32,
         Kind::CannonTower => CANNON_CREW as u32,
+        Kind::MageTower => MAGE_CREW as u32,
         _ => GARRISON_SIZE,
     }
 }
 
 /// A tower or a ballista: a crew of its own, never called out, keeps to it.
 fn crew_post(kind: Kind) -> bool {
-    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower)
+    matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower)
 }
 
 /// Where the bowmen on a tower stand, the first first: the platform's four
@@ -634,10 +644,16 @@ const TOWER_BEAT: [u64; TOWER_ARCHERS] = [0, 5, 2, 7, 1, 6, 3, 8, 4, 9];
 const BALLISTA_PLACES: [(f32, f32); BALLISTA_CREW] = [(-3.0, -2.5), (3.0, -2.5)];
 /// A cannon's crew: two at its breech, two at its muzzle, either side.
 const CANNON_PLACES: [(f32, f32); CANNON_CREW] = [(-3.5, -3.0), (3.5, -3.0), (-4.0, 3.5), (4.0, 3.5)];
+/// A mage tower's mage: before the crystal, toward the door.
+const MAGE_PLACES: [(f32, f32); MAGE_CREW] = [(0.0, 3.0)];
 
 /// Where the crew of a machine stands (`Kind::gun`), in its own terms.
 fn gun_places(kind: Kind) -> &'static [(f32, f32)] {
-    if kind == Kind::CannonTower { &CANNON_PLACES } else { &BALLISTA_PLACES }
+    match kind {
+        Kind::CannonTower => &CANNON_PLACES,
+        Kind::MageTower => &MAGE_PLACES,
+        _ => &BALLISTA_PLACES,
+    }
 }
 
 impl Game {
@@ -1517,10 +1533,10 @@ impl Game {
             // (So is a cannon tower's cannon.)
             if b.kind().gun() {
                 let crew = self.soldiers.iter().filter(|s| s.visible() && pose.contains(s.x, s.y, 1.0)).count();
-                if b.kind() == Kind::Ballista {
-                    self.loose_bolt(tower, crew.min(BALLISTA_CREW));
-                } else {
-                    self.fire_cannon(tower, crew.min(CANNON_CREW));
+                match b.kind() {
+                    Kind::Ballista => self.loose_bolt(tower, crew.min(BALLISTA_CREW)),
+                    Kind::MageTower => self.cast(tower, crew.min(MAGE_CREW)),
+                    _ => self.fire_cannon(tower, crew.min(CANNON_CREW)),
                 }
                 continue;
             }
@@ -1699,6 +1715,81 @@ impl Game {
         self.hear(Noise::Cannon, at.0, at.1);
     }
 
+    /// What a mage tower's bolt strikes first (magic-plan.md): the nearest
+    /// necromancer within MAGE_RANGE, else the nearest crow, else the
+    /// nearest of the dead on the ground - never a giant: the ballista's.
+    pub fn mage_aim(&self, b: u16) -> Option<usize> {
+        let at = self.buildings.get(b as usize)?.as_ref().map(|b| (b.pose.x, b.pose.y))?;
+        let near = |pick: &dyn Fn(&super::dead::Skeleton) -> bool| {
+            (0..self.skeletons.len())
+                .filter(|&k| self.skeletons[k].hp > 0 && pick(&self.skeletons[k]))
+                .map(|k| ((self.skeletons[k].x - at.0).powi(2) + (self.skeletons[k].y - at.1).powi(2), k))
+                .filter(|&(d, _)| d < MAGE_RANGE * MAGE_RANGE)
+                .min_by(|a, c| a.0.total_cmp(&c.0).then(a.1.cmp(&c.1)))
+                .map(|(_, k)| k)
+        };
+        near(&|s| s.kind == super::dead::DeadKind::Necromancer).or_else(|| near(&|s| s.kind.flies())).or_else(|| near(&|s| !s.giant() && !s.kind.flies()))
+    }
+
+    /// A mage tower with its mage at it: gathered a step a tick (`winding`,
+    /// down to 0); gathered, it casts a bolt of lightning at its aim
+    /// (`mage_aim`) from the rune stone in hand - a new one taken from its
+    /// store when that is spent, each good for MAGE_BOLTS - and gathers
+    /// again in MAGE_RELOAD ticks. The bolt does MAGE_HIT to the first it
+    /// strikes and jumps on (`chain`). Nothing of the town's is harmed.
+    fn cast(&mut self, b: u16, crew: usize) {
+        let tick = self.clock.tick;
+        self.zaps.retain(|z| tick.saturating_sub(z.tick) < ZAP_TICKS);
+        let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
+        bd.winding = bd.winding.saturating_sub(crew as u16);
+        if crew == 0 || bd.winding > 0 || (bd.charge == 0 && bd.goods[Cargo::RuneStones as usize] == 0) {
+            return;
+        }
+        let (at, rallied) = ((bd.pose.x, bd.pose.y), bd.needs & super::content::TAVERN_BIT != 0);
+        let Some(first) = self.mage_aim(b) else { return };
+        if self.buildings[b as usize].as_ref().is_some_and(|bd| bd.charge == 0) {
+            if self.take(b, Cargo::RuneStones, 1) == 0 {
+                return;
+            }
+            self.tally(Cargo::RuneStones, 0, 1);
+            if let Some(Some(bd)) = self.buildings.get_mut(b as usize) {
+                bd.charge = MAGE_BOLTS;
+            }
+        }
+        let first_at = (self.skeletons[first].x, self.skeletons[first].y);
+        if let Some(Some(bd)) = self.buildings.get_mut(b as usize) {
+            (bd.winding, bd.aim, bd.charge) = (MAGE_RELOAD * MAGE_CREW as u16, first_at, bd.charge - 1);
+        }
+        let more = if rallied { TAVERN_FIGHT } else { 0.0 };
+        let struck = self.chain(first, MAGE_HIT, MAGE_JUMPS, more, b);
+        self.zaps.push(Zap { from: at, struck, tick });
+        self.hear(Noise::Zap, at.0, at.1);
+    }
+
+    /// A bolt of lightning strikes the dead `first`, `hit` (`more` harder),
+    /// then jumps up to `jumps` times, each to the nearest of the dead not
+    /// yet struck within MAGE_JUMP of the last - a giant or a crow too -
+    /// MAGE_JUMP_HIT to each. Says where it struck, in turn.
+    fn chain(&mut self, first: usize, hit: u8, jumps: usize, more: f32, from: u16) -> Vec<(f32, f32)> {
+        let mut struck = vec![first];
+        let h = self.hit(hit, more);
+        self.strike_dead(first, h, from);
+        for _ in 0..jumps {
+            let last = struck[struck.len() - 1];
+            let (lx, ly) = (self.skeletons[last].x, self.skeletons[last].y);
+            let next = (0..self.skeletons.len())
+                .filter(|k| self.skeletons[*k].hp > 0 && !struck.contains(k))
+                .map(|k| ((self.skeletons[k].x - lx).powi(2) + (self.skeletons[k].y - ly).powi(2), k))
+                .filter(|&(d, _)| d < MAGE_JUMP * MAGE_JUMP)
+                .min_by(|a, c| a.0.total_cmp(&c.0).then(a.1.cmp(&c.1)));
+            let Some((_, k)) = next else { break };
+            let h = self.hit(MAGE_JUMP_HIT, more);
+            self.strike_dead(k, h, from);
+            struck.push(k);
+        }
+        struck.iter().map(|&k| (self.skeletons[k].x, self.skeletons[k].y)).collect()
+    }
+
     /// A fire shell comes down at (x, y): every one of the dead on the
     /// ground within CANNON_BLAST takes CANNON_HIT (`more` harder), and a
     /// wave of fire sets out from there (`burn_blasts`). Nothing of the
@@ -1868,9 +1959,14 @@ impl Game {
         let places = gun_places(pose.kind);
         let spot = places[place % places.len()];
         stride(s, pose.world(spot.0, spot.1));
-        // (A cannon's crew looks where it last shot.)
-        let aim = if pose.kind == Kind::CannonTower { self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map(|b| b.aim).filter(|&a| a != (0.0, 0.0)) } else { self.ballista_aim(s.garrison) };
+        // (A cannon's crew looks where it last shot; so does a mage.)
+        let aim = if matches!(pose.kind, Kind::CannonTower | Kind::MageTower) { self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map(|b| b.aim).filter(|&a| a != (0.0, 0.0)) } else { self.ballista_aim(s.garrison) };
         s.look = aim.unwrap_or((pose.x + pose.dx * 10.0, pose.y + pose.dy * 10.0));
+    }
+
+    /// The mage tower a soldier stands at, if any.
+    pub fn mage_at(&self, x: f32, y: f32) -> Option<u16> {
+        self.towers.iter().copied().find(|&t| self.buildings[t as usize].as_ref().is_some_and(|b| b.kind() == Kind::MageTower && b.pose.contains(x, y, 1.0)))
     }
 
     /// The ballista a soldier stands at, if any.

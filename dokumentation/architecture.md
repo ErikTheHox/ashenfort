@@ -2941,6 +2941,21 @@ Per frame:
    with a rune each, the altar, the rest `M_YARD`, so it is walked on as a yard is - and its
    keepers' round is `CIRCLE_SPOTS`. `M_RUNE` is red paint by day and, as a lit door or window
    is, emissive by night (`render::shade`, the palette by `daylight`).
+   **The mage tower** (`Kind::MageTower`) is a `Kind::gun` as the ballista and the cannon tower
+   are, in every list of the three (`sits_on_wall`, `war::is_garrison`, `crew_post`,
+   `dead::stone_tower`...): its one place `war::MAGE_PLACES`, its store `MAGE_STONES` rune stones
+   (pulled). `man_towers` has it `cast`: `winding` down a step a tick with its mage at it; at 0,
+   with an aim (`mage_aim`: the nearest necromancer, else crow, else of the dead on the ground but
+   a giant, within `MAGE_RANGE`) and a bolt in hand (`Building::charge`, saved; a rune stone taken
+   and tallied when it is 0, `MAGE_BOLTS` from it), `chain` strikes the first and its jumps
+   (`strike_dead`, kills to the tower) and a `war::Zap` (its points) goes into `Game::zaps` -
+   not saved, let go after `ZAP_TICKS` - which `render::zaps_pass` draws as a crooked line, a red
+   glow and a white core over it; heard as `Noise::Zap`. `soldiers_pass` draws a soldier on one
+   (`Game::mage_at`) robed in red with a staff (`Kit::Spear`), raised just after a cast. Its five
+   rune stones are parts 1 to 5 of `building::MAGE_TOWER`. **Rune stones are a sixth build good**
+   (`BUILD_GOODS` 6, `Kind::rune_cost`): a site of one is brought them as any other (`haul`), and
+   the stone circle keeps rune stones for every mage tower's store and site besides `RUNE_KEEP`
+   (`stocked_up`).
    The explosive storage is a military
    store as the arrow supply is (`store_room_plain`, its policy Pull for shells and powder);
    what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as

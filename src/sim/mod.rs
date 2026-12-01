@@ -708,6 +708,10 @@ pub struct Game {
     /// their smoke still rising (`war::Blast`).
     #[serde(default)]
     pub blasts: Vec<war::Blast>,
+    /// The mage towers' bolts of lightning of the last ZAP_TICKS, for the
+    /// picture (`Game::cast`): seen only, not saved.
+    #[serde(skip)]
+    pub zaps: Vec<war::Zap>,
     /// What the village remembers (`remember.rs`): the dead waiting for the
     /// gravedigger; the graves dug - the graveyard, the plot and the day;
     /// remains where someone fell; buildings burned down, and when.
@@ -1072,6 +1076,7 @@ impl Game {
             wildfires: Vec::new(),
             strikes: Vec::new(),
             blasts: Vec::new(),
+            zaps: Vec::new(),
             bodies: Vec::new(),
             losses: Vec::new(),
             foes: Vec::new(),
@@ -1338,12 +1343,12 @@ impl Game {
             if b.kind() == Kind::Graveyard {
                 self.graveyards.push((i as u16, b.door_px()));
             }
-            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower);
+            let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower);
             if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Alehouse | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
             // (The guards man the ballistas as they do the towers.)
-            if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower) {
+            if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower) {
                 self.towers.push(i as u16);
             }
             // Taverns twice over: that is where the trouble is.
@@ -2831,6 +2836,7 @@ impl Game {
                 Kind::ArrowSupply | Kind::Tower if Cargo::QUIVER.iter().any(|&a| a as usize == c) => Flow::Pull,
                 Kind::Ballista if c == Cargo::Bolts as usize => Flow::Pull,
                 Kind::CannonTower if c == Cargo::FireShells as usize => Flow::Pull,
+                Kind::MageTower if c == Cargo::RuneStones as usize => Flow::Pull,
                 // (An explosive storage gathers fire shells and powder.)
                 Kind::ExplosiveStorage if c == Cargo::FireShells as usize || c == Cargo::Powder as usize => Flow::Pull,
                 _ => Flow::Auto,
@@ -2842,6 +2848,7 @@ impl Game {
             clear_cut: false,
             bare_till: 0,
             blasted: 0,
+            charge: 0,
             yard: [0; 5],
             felled: 0,
             since_stone: 0,

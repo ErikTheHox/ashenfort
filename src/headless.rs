@@ -1162,6 +1162,83 @@ pub fn run(args: &Args) {
             let each: Vec<u32> = felled.windows(2).map(|w| w[1] - w[0]).collect();
             println!("{dead} of the dead came; {shells} shells felled {} of them, {} left: {each:?}", game.slain - before, game.skeletons.len());
         }
+        "mage" => {
+            // Magic (`config::MAGIC`, magic-plan.md): a mage tower on a wall,
+            // its mage at the crystal, rune stones in its store; the dead
+            // coming in close order (`AF_DEAD`, 48), a necromancer walking
+            // behind them and a flock of crows over them - the tower, a bolt
+            // jumping through them, by day and by night; and what each bolt
+            // fells, the bolt that fells the necromancer, the crows.
+            use crate::sim::dead::{DeadKind, Skeleton};
+            let mut game = Game::with_world(World::blank(1024), args.seed);
+            (game.autonomy, game.locks_off, game.debug.instant_garrison) = (false, true, true);
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.5, y: 300.5, dx: 0.0, dy: 1.0 });
+            let plan = game.plan_line(Kind::StoneWall, (300.0, 440.0), None, (724.0, 440.0), false);
+            if let Err(why) = game.place_line(plan, true) {
+                println!("  no wall: {why}");
+            }
+            let at = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::MageTower, x: 512.5, y: 446.5, dx: 1.0, dy: 0.0 });
+            let tower = game.place_built(at).unwrap_or_else(|why| panic!("no mage tower: {why}"));
+            game.put(tower, Cargo::RuneStones, MAGE_STONES);
+            let _ = game.apply(crate::sim::Command::Hire(tower, MAGE_CREW as u8, crate::sim::war::Arm::Bow));
+            for _ in 0..600 {
+                game.tick();
+            }
+            let pose = game.buildings[tower as usize].as_ref().map(|b| b.pose).unwrap_or(at);
+            println!("the tower at ({:.0}, {:.0}), {} mage at it", pose.x, pose.y, game.soldiers.iter().filter(|s| s.visible() && pose.contains(s.x, s.y, 1.0)).count());
+            let dead: u32 = std::env::var("AF_DEAD").ok().and_then(|v| v.parse().ok()).unwrap_or(48);
+            for k in 0..dead {
+                game.skeletons.push(Skeleton::new(900 + k, 484.0 + (k % 8) as f32 * RAID_FILE, 700.0 + (k / 8) as f32 * RAID_RANK, DeadKind::Skeleton));
+            }
+            let necro = 900 + dead;
+            game.skeletons.push(Skeleton::new(necro, 512.0, 700.0 + (dead / 8 + 3) as f32 * RAID_RANK, DeadKind::Necromancer));
+            for k in 0..6u32 {
+                game.skeletons.push(Skeleton::new(necro + 1 + k, 470.0 + k as f32 * 14.0, 760.0, DeadKind::Crow));
+            }
+            let snap = |game: &Game, renderer: &mut Renderer, (x, y): (f32, f32), (w, h): (usize, usize), scale: usize, name: &str| {
+                let mut frame = Frame::new(w, h);
+                renderer.render(game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
+            };
+            snap(&game, &mut renderer, (pose.x, pose.y), (100, 70), 6, "mage_tower");
+            let crows = |game: &Game| game.skeletons.iter().filter(|s| s.kind == DeadKind::Crow).count();
+            let (mut bolts, mut felled, mut seen, mut necro_at) = (0u32, vec![game.slain], 0u64, None);
+            let before = game.slain;
+            for _ in 0..3 * DAY_TICKS / 4 {
+                game.tick();
+                if let Some(z) = game.zaps.last().filter(|z| z.tick > seen) {
+                    (seen, bolts) = (z.tick, bolts + 1);
+                    felled.push(game.slain);
+                    // (The second bolt by day, the fourth by night.)
+                    let mid = z.struck.iter().fold((0.0, 0.0), |a, p| (a.0 + p.0, a.1 + p.1));
+                    let mid = (mid.0 / z.struck.len() as f32, (mid.1 / z.struck.len() as f32 + pose.y) / 2.0);
+                    if bolts == 2 {
+                        snap(&game, &mut renderer, mid, (200, 200), 4, "mage_bolt");
+                    }
+                    if bolts == 4 {
+                        // (The bolt moved to the night with the clock.)
+                        let was = game.clock.tick;
+                        game.clock.tick = was - was % DAY_TICKS as u64 + DAY_TICKS as u64 * 95 / 100;
+                        let night = game.clock.tick;
+                        game.zaps.iter_mut().for_each(|z| z.tick = night - (was - z.tick).min(night));
+                        snap(&game, &mut renderer, mid, (200, 200), 4, "mage_bolt_night");
+                        game.zaps.iter_mut().for_each(|z| z.tick = was - (night - z.tick));
+                        game.clock.tick = was;
+                    }
+                }
+                if necro_at.is_none() && !game.skeletons.iter().any(|s| s.id == necro) {
+                    necro_at = Some(bolts);
+                }
+                if game.skeletons.is_empty() {
+                    break;
+                }
+            }
+            felled.push(game.slain);
+            let each: Vec<u32> = felled.windows(2).map(|w| w[1] - w[0]).collect();
+            let left = game.buildings[tower as usize].as_ref().map_or(0, |b| b.goods[Cargo::RuneStones as usize]);
+            println!("{dead} of the dead, a necromancer and 6 crows came; {bolts} bolts felled {} of them, {} left ({} crows), {left} rune stones left: {each:?}", game.slain - before, game.skeletons.len(), crows(&game));
+            println!("the necromancer fell to bolt {}", necro_at.map_or("none".to_string(), |b| b.to_string()));
+        }
         "training" => {
             // The training ground (2026-11-27): built and empty, then by day
             // the swordsmen and bowmen of the garrison by it drilling there
@@ -2992,7 +3069,7 @@ fn ui_shots(game: Game, args: &Args) {
     }
     // Each tower's own panel and its card (the owner, 2026-11-30: pictures
     // and figures, its kills a day as a workplace's goods).
-    for (kind, name) in [(Kind::Tower, "tower"), (Kind::Ballista, "ballista"), (Kind::CannonTower, "cannon_tower")] {
+    for (kind, name) in [(Kind::Tower, "tower"), (Kind::Ballista, "ballista"), (Kind::CannonTower, "cannon_tower"), (Kind::MageTower, "mage_tower")] {
         let Some(t) = spots.clone().find_map(|(x, y)| session.game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 }).ok()) else { continue };
         // (A week of kills to chart: as after a raid two days ago.)
         let day = session.game.clock.day();
@@ -4041,10 +4118,10 @@ fn gallery(args: &Args) {
     }
     // The magic buildings (`config::MAGIC`) beside the crystal mine,
     // facing south and turned.
-    for kind in [Kind::StoneCircle] {
-        for (y, degrees) in [(1090.5, 90.0f32), (1205.5, 20.0)] {
+    for (kind, x) in [(Kind::StoneCircle, 1460.5), (Kind::MageTower, 1400.5)] {
+        for (y, degrees) in [(if kind == Kind::MageTower { 1030.5 } else { 1090.5 }, 90.0f32), (1205.5, 20.0)] {
             let (s, c) = degrees.to_radians().sin_cos();
-            if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind, x: 1460.5, y, dx: c, dy: s }) {
+            if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: c, dy: s }) {
                 println!("  could not place {}: {e}", kind.name());
             }
         }
