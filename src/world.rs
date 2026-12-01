@@ -2191,8 +2191,12 @@ impl World {
             spots.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
             let mut dug = 0;
             for (_, x, y) in spots {
+                // (Where its quarry fits: the middle of the rock, else the
+                // nearest spot in its square - none, and the square is
+                // passed over.)
+                let Some((x, y)) = (dug < want).then(|| self.pit_spot(x, y, NODE_CELL as f32 / 2.0)).flatten() else { continue };
                 let near = |r: f32, pit: bool| self.nodes.iter().any(|&(nx, ny, o)| (o == ore) == pit && (nx - x).powi(2) + (ny - y).powi(2) < r * r);
-                if dug < want && !near(SULPHUR_CLEAR, false) && !near(NODE_SPACING, true) && (!opening || (x - sx).hypot(y - sy) > START_OPENING) {
+                if !near(SULPHUR_CLEAR, false) && !near(NODE_SPACING, true) && (!opening || (x - sx).hypot(y - sy) > START_OPENING) {
                     self.nodes.push((x, y, ore));
                     dug += 1;
                 }
@@ -2217,6 +2221,47 @@ impl World {
                 }
             }
         }
+    }
+
+    /// Whether a sulphur quarry or a crystal mine could stand with its
+    /// middle at (x, y), turned any way: every pixel within PIT_FIT of it on
+    /// the map and on ground a building may stand on (no mountain, water or
+    /// stream) - what `Pose::can_place_over` asks of its footprint, which
+    /// lies within it. A spot being chosen (`fresh`) has its middle in the
+    /// rock too, and is clear of anything built.
+    pub fn pit_fits(&self, x: f32, y: f32, fresh: bool) -> bool {
+        let (n, r) = (self.size as f32, PIT_FIT);
+        let edge = r.max(32.0);
+        if x < edge || y < edge || x > n - edge || y > n - edge || fresh && self.ground[self.idx(x as usize, y as usize)] != G_ROCK {
+            return false;
+        }
+        let (x0, y0) = ((x - r).floor() as i32, (y - r).floor() as i32);
+        (y0..=(y + r).ceil() as i32).all(|py| {
+            (x0..=(x + r).ceil() as i32).all(|px| {
+                let (dx, dy) = (px as f32 + 0.5 - x, py as f32 + 0.5 - y);
+                if dx * dx + dy * dy > r * r {
+                    return true;
+                }
+                if !self.inside(px, py) {
+                    return false;
+                }
+                let i = self.idx(px as usize, py as usize);
+                can_build(self.ground[i]) && (!fresh || self.cover[i] < C_BUILDING && !is_bridge(self.cover[i]))
+            })
+        })
+    }
+
+    /// The nearest spot to (x, y), no further than `reach`, where a pit
+    /// quarry fits (`pit_fits`): (x, y) itself if it does, else the nearest
+    /// on a grid of 4 px round it.
+    pub fn pit_spot(&self, x: f32, y: f32, reach: f32) -> Option<(f32, f32)> {
+        if self.pit_fits(x, y, true) {
+            return Some((x, y));
+        }
+        let n = (reach / 4.0) as i32;
+        let mut round: Vec<(i32, i32)> = (-n..=n).flat_map(|j| (-n..=n).map(move |i| (i, j))).filter(|&(i, j)| i * i + j * j <= n * n).collect();
+        round.sort_by_key(|&(i, j)| (i * i + j * j, j, i));
+        round.into_iter().map(|(i, j)| (x + 4.0 * i as f32, y + 4.0 * j as f32)).find(|&(px, py)| self.pit_fits(px, py, true))
     }
 
     /// The height of the land at a point, 0..=1, smoothly between cells.

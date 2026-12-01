@@ -607,6 +607,16 @@ looked at (seed 1): 46 veins to 184 iron nodes, the nearest 2,172 px from the st
 as the sulphur pit does, in grey rock with blue crystal round its lip, and no steam. A save from
 before has its map's veins added when it is loaded.
 
+**Every pit and vein takes its quarry** (since 2026-12-01, the owner: on his map two crystal veins
+of seven could never be built on, one in rock ringed by mountain, one between mountain and a
+stream). A sulphur pit or crystal vein lies only where its quarry fits turned any way: its middle
+in the rock and everything within 32 px of it (`PIT_FIT`; the quarry reaches 31) ground a building
+may stand on - no mountain, water or stream - and clear. Where the middle of a square's rock does
+not do, the nearest spot in the square that does is taken; with none, the square is passed over.
+A save whose pit or vein has ground no quarry fits on, and nothing marked on it, has it moved when
+it is loaded to the nearest spot one fits, within 256 px (on the owner's map: 105 px, 50 px and
+under 10 px for the crystal veins, 50 px for a sulphur pit).
+
 Children play in gangs of up to six: the children of the same patch of houses run together
 along the streets and round the houses. A gang takes up a game for a while, then another:
 

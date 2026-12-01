@@ -420,6 +420,19 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
         world.put_chunk_bytes(*at as usize, *layer as usize, px);
     }
     world.recount_stones();
+    // A sulphur pit or crystal vein no quarry fits on for its ground (a map
+    // made before 2026-12-01, `World::pit_fits`), with none marked on it
+    // yet: moved to the nearest spot one fits, clear, within two squares
+    // (one in a pocket of rock ringed by mountain found none in its own).
+    for k in 0..world.nodes.len() {
+        let (x, y, ore) = world.nodes[k];
+        let quarried = || game.buildings.iter().flatten().any(|b| b.kind().pit_quarry() && (b.pose.x - x).hypot(b.pose.y - y) < 0.5);
+        if (ore == crate::world::ORE_SULPHUR || ore == crate::world::ORE_CRYSTAL) && !world.pit_fits(x, y, false) && !quarried() {
+            if let Some((nx, ny)) = world.pit_spot(x, y, 2.0 * crate::config::NODE_CELL as f32) {
+                world.nodes[k] = (nx, ny, ore);
+            }
+        }
+    }
     crate::world::progress(0.97, "MAPPING THE WAYS");
     game.nav = Nav::new(&game.world);
     // What another build's save brought that this one has not: buildings of

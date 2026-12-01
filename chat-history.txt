@@ -4817,6 +4817,9 @@ pull latest and just build it now then continue your other tasks
 pull latest and build it
 Add orders like carpetener has for its production to "black powder maker" "cannon maker" "bomb forge"
   (Answers: the bomb forge both shells, fire and thunder; clicking a good's name switches it off there, as at the carpenter's)
+Check also my current save and adjust the spawn position of crystal mines, as it right now my map have 2 location of 4 that are not buildable
+and, when you solve that allow construction on any crystal mine garanteed. but solve the underlying problem first
+  (Two of the save's seven crystal veins took no quarry in any of 16 turns - one in rock ringed by mountain, one between mountain and a stream - placed at the middle of a square's rock, never checked. Answer: move bad veins - new maps place pits and veins only where a quarry fits any way, a save's are moved when loaded, and a test on generated maps holds it; sulphur pits the same)
 
 == Session e8a47373 (2026-12-01) ==
 Make it so that the garrison must have weapon smith or a fletcher built before it can be placed
