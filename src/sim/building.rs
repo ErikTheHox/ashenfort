@@ -756,17 +756,68 @@ pub const FETCHERS: [Kind; 19] = [
 // CIRCLE_R across the middle, eight standing stones round it with the gap
 // of the way in at its front, and the altar stone in the middle
 // (`Pose::circle`); its keepers' round, carving at a stone and pouring ale
-// on the altar, by turns.
-pub const CIRCLE_R: f32 = 15.0;
+// on the altar, by turns. 48 px across since 2026-12-01 (the owner: "make
+// the stones larger, even the site can be alot larger"; 30 till then).
+pub const CIRCLE_R: f32 = 24.0;
 const STONE_CIRCLE: [Part; 1] = [disc(0.0, 0.0, CIRCLE_R)];
-/// The standing stones' middles, on a ring 12 px out, every eighth of a
-/// turn from a sixteenth past the front: none in the way in.
-pub const CIRCLE_STONES: [(f32, f32); 8] = [(4.6, 11.1), (11.1, 4.6), (11.1, -4.6), (4.6, -11.1), (-4.6, -11.1), (-11.1, -4.6), (-11.1, 4.6), (-4.6, 11.1)];
+/// A hewn slab of stone, set upright: its middle; the way its long side
+/// runs (a unit); half its length and depth; how much is knocked off its
+/// corners; its rune (`RUNES`).
+struct Slab {
+    at: (f32, f32),
+    along: (f32, f32),
+    half: (f32, f32),
+    corner: f32,
+    rune: usize,
+}
+
+const fn slab(at: (f32, f32), along: (f32, f32), long: f32, deep: f32, corner: f32, rune: usize) -> Slab {
+    Slab { at, along, half: (long, deep), corner, rune }
+}
+
+impl Slab {
+    fn holds(&self, u: f32, v: f32) -> bool {
+        let (du, dv) = (u - self.at.0, v - self.at.1);
+        let a = (du * self.along.0 + dv * self.along.1).abs();
+        let b = (dv * self.along.0 - du * self.along.1).abs();
+        a <= self.half.0 && b <= self.half.1 && a + b <= self.half.0 + self.half.1 - self.corner
+    }
+}
+
+/// The standing stones, on a ring about 19 px out, every eighth of a turn
+/// from a sixteenth past the front (none in the way in): about 7 px long
+/// and 6 deep each, set along the ring, each a little turned, its own
+/// size and its own rune.
+const CIRCLE_STONES: [Slab; 8] = [
+    slab((7.23, 17.46), (0.879, -0.477), 3.9, 3.0, 1.4, 0),
+    slab((17.00, 7.04), (0.446, -0.895), 3.5, 2.8, 1.8, 1),
+    slab((17.28, -7.16), (-0.431, -0.903), 4.1, 3.1, 1.2, 2),
+    slab((7.27, -17.55), (-0.870, -0.492), 3.6, 2.9, 1.6, 3),
+    slab((-7.00, -16.91), (-0.887, 0.462), 4.0, 3.0, 1.5, 4),
+    slab((-17.37, -7.19), (-0.431, 0.903), 3.7, 3.2, 1.9, 5),
+    slab((-17.09, 7.08), (0.508, 0.862), 3.8, 2.9, 1.3, 6),
+    slab((-7.23, 17.46), (0.887, 0.462), 3.6, 3.0, 1.7, 7),
+];
+/// The altar: a flat slab across the middle, 10 px by 6.
+const ALTAR: Slab = slab((0.0, 0.0), (1.0, 0.0), 5.0, 3.0, 1.6, 0);
+/// The runes cut in the standing stones, 3 px by 5, a row each, the left
+/// pixel the high bit: algiz, raido, gebo, berkano, othala, thurisaz,
+/// fehu, eihwaz.
+const RUNES: [[u8; 5]; 8] = [
+    [0b101, 0b101, 0b010, 0b010, 0b010],
+    [0b110, 0b101, 0b110, 0b101, 0b101],
+    [0b101, 0b101, 0b010, 0b101, 0b101],
+    [0b110, 0b101, 0b110, 0b101, 0b110],
+    [0b010, 0b101, 0b010, 0b101, 0b101],
+    [0b100, 0b110, 0b101, 0b110, 0b100],
+    [0b101, 0b110, 0b101, 0b110, 0b100],
+    [0b110, 0b010, 0b010, 0b010, 0b011],
+];
 pub const CIRCLE_SPOTS: [Spot; 4] = [
-    spot((8.0, 3.0), (11.1, 4.6), Labour::Hammer),
-    spot((0.0, 3.0), (0.0, 0.0), Labour::Stir),
-    spot((-8.0, -3.0), (-11.1, -4.6), Labour::Hammer),
-    spot((0.0, -3.0), (0.0, 0.0), Labour::Stir),
+    spot((13.1, 5.4), (17.0, 7.0), Labour::Hammer),
+    spot((0.0, 5.0), (0.0, 0.0), Labour::Stir),
+    spot((-13.1, -5.4), (-17.4, -7.2), Labour::Hammer),
+    spot((0.0, -5.0), (0.0, 0.0), Labour::Stir),
 ];
 
 // The black powder buildings (`config::BLACK_POWDER`). A powder maker's: a
@@ -2276,7 +2327,7 @@ impl Pose {
         }
         // A stone circle, rim and all: no outline.
         if self.kind == Kind::StoneCircle {
-            return circle(u, v);
+            return self.circle(u, v);
         }
         // The outline runs around the whole shape, and between its parts.
         if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
@@ -2831,7 +2882,7 @@ impl Pose {
             (Kind::Moat, _) => M_MOAT,
             (Kind::Graveyard, _) => M_STONE,
             // (Drawn above, before the outline: `circle`.)
-            (Kind::StoneCircle, _) => circle(pu, pv),
+            (Kind::StoneCircle, _) => self.circle(pu, pv),
             // (Never stamped: `Kind::Stack`.)
             (Kind::Stack, _) => M_YARD,
             // The tower's platform, of stone since 2026-11-30 (the owner;
@@ -4922,25 +4973,51 @@ impl Building {
     }
 }
 
-/// A stone circle's pixel (`Kind::StoneCircle`): each standing stone, about
-/// three pixels across, a red rune cut in its middle; the altar, a slab with
-/// a rune; the trodden ring between - walked on, as a yard.
-fn circle(u: f32, v: f32) -> u8 {
-    for &(su, sv) in &CIRCLE_STONES {
-        let (du, dv) = (u - su, v - sv);
-        // (The rune a short upright stroke, two pixels: carved, not a dot.)
-        if du.abs() < 0.6 && dv.abs() < 1.1 {
-            return M_RUNE;
+impl Pose {
+    /// A stone circle's pixel (`Kind::StoneCircle`): each standing stone a
+    /// hewn slab (`CIRCLE_STONES`), its edge toward the light (the
+    /// north-west, as the roofs') pale and the far one dark, its own rune
+    /// (`RUNES`) cut in its middle and painted red; the altar a flat slab
+    /// with a red crystal on it; the trodden ring between - walked on, as a
+    /// yard. The light and the runes go by the map, not by the circle's
+    /// turn: a rune turned on a 3 px grid is no rune.
+    fn circle(&self, u: f32, v: f32) -> u8 {
+        // A pixel's step on the map, in the circle's own terms, and back.
+        let local = |x: f32, y: f32| {
+            let u = -x * self.dy + y * self.dx;
+            (if self.mirror { -u } else { u }, x * self.dx + y * self.dy)
+        };
+        let map = |u: f32, v: f32| {
+            let u = if self.mirror { -u } else { u };
+            (-u * self.dy + v * self.dx, u * self.dx + v * self.dy)
+        };
+        let (lit, far) = (local(-1.0, -1.0), local(1.0, 1.0));
+        let face = |s: &Slab| {
+            if !s.holds(u + lit.0, v + lit.1) {
+                M_SPOIL
+            } else if !s.holds(u + far.0, v + far.1) {
+                M_MORTAR
+            } else {
+                M_STONE
+            }
+        };
+        // A shape of 3 px across on the map, rows of it from the top, at
+        // (x, y) from its middle.
+        let cut = |rows: &[u8], x: f32, y: f32| {
+            let (col, row) = ((x + 1.5).floor(), (y + rows.len() as f32 / 2.0).floor());
+            (0.0..3.0).contains(&col) && row >= 0.0 && rows.get(row as usize).is_some_and(|r| r & (0b100 >> col as u8) != 0)
+        };
+        for s in &CIRCLE_STONES {
+            if s.holds(u, v) {
+                let (x, y) = map(u - s.at.0, v - s.at.1);
+                return if cut(&RUNES[s.rune], x, y) { M_RUNE } else { face(s) };
+            }
         }
-        if du * du + dv * dv < 3.4 {
-            return M_STONE;
+        if ALTAR.holds(u, v) {
+            // (The crystal stood up on it, a gem 3 px by 4.)
+            let (x, y) = map(u, v);
+            return if cut(&[0b010, 0b111, 0b111, 0b010], x, y) { M_RUNE } else { face(&ALTAR) };
         }
-    }
-    if u.abs() < 0.5 && v.abs() < 0.5 {
-        M_RUNE
-    } else if u.abs() < 2.5 && v.abs() < 1.5 {
-        M_STONE
-    } else {
         M_YARD
     }
 }

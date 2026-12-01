@@ -85,7 +85,7 @@ All figures are first guesses, to be measured as black powder's were (*Balance*,
 | Building | Cost | Needs first | Jobs | Does |
 |---|---|---|---|---|
 | Crystal mine | 60 wood, 80 stone, 80 bricks, 30 iron ingots | a built powder maker | 2 | On a crystal vein. Spends a barrel of black powder on each batch of 5 crystals it brings up - the blast. Tools and hay as any mine. *Built: 50 crystals in 3 days with its horses fed, 10 barrels* |
-| Stone circle | 20 wood, 120 stone | a built crystal mine | 4 keepers | 1 crystal + 1 ale → 1 rune stone, about 6 a day. Its stones' runes are painted red and glow by night. *Built: 19 in 3 days on its own; by day, not by night (below)* |
+| Stone circle | 20 wood, 120 stone | a built crystal mine | 4 keepers | 1 crystal + 1 ale → 1 rune stone, about 6 a day. Its stones' runes are painted red and glow by night. *Built: 20 in 3 days on its own (19 at 30 px); by day, not by night (below)* |
 | Mage tower | 30 wood, 50 stone, 30 bricks, 10 iron ingots, 5 rune stones | a stone circle | crew 1, the mage | Lightning: below |
 | Bomb forge (a second recipe) | - | a mage tower | - | 4 iron ingots + 1 barrel of powder + 1 rune stone → 2 thunder shells |
 | Thunder mortar | 40 wood, 60 stone, 80 bricks, 20 iron ingots, 2 cannons, 5 rune stones | a mage tower and a cannon maker | crew 6 | Below |
@@ -121,13 +121,16 @@ made with Stable Audio). Pictures in [magic/](magic/README.md).
 
 ### Stone circle
 
-A ring of standing stones, about 30 px across, with an altar stone in the middle where the
+A ring of standing stones, about 30 px across (48 as built), with an altar stone in the middle where the
 crystals lie. Each charge: a crystal set on the altar, ale poured on the stones, the keepers in
 the ring; done, a red rune stone. The standing stones carry runes painted red (the owner's).
 
 *Built (2026-12-01):* eight stones round a ring of trodden earth, the way in at its front, a red
 rune stroke in each and one in the altar; by night the runes glow red, as a lit window does
-(`M_RUNE`). Its four rune keepers go round: carving at a stone, pouring ale at the altar.
+(`M_RUNE`). *Made larger the same day* (the owner: "make the stones larger, even the site can
+be alot larger to get in fidelity"): 48 px across, not 30; the stones hewn slabs about 7 px by
+6, lit and shaded, each with its own rune; the altar a slab with a red crystal on it. Its cost
+and build work stay as they were (the owner's choice). Its four rune keepers go round: carving at a stone, pouring ale at the altar.
 **They work by day, as any workshop, not by night as planned:** the night shift is the guards'
 alone, and is woven through every hour of the villagers' day (`npc.rs`, `watch`); a second one
 meant changing all of that for a look the glowing runes give already. Pictures in

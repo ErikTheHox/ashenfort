@@ -2956,9 +2956,14 @@ Per frame:
    **The stone circle** (`Kind::StoneCircle`) is a plain workshop and a `FETCHER`: `npc::recipe`
    a crystal into a rune stone in `INFUSE_TICKS`, `npc::extras(RuneStones)` a unit of ale,
    `haul::supplies` a day's ale, `stocked_up` at `RUNE_KEEP`. Its one part is a disc; every
-   pixel of it, rim and all, is `building::circle`'s - the eight `CIRCLE_STONES` (`M_STONE`)
-   with a rune each, the altar, the rest `M_YARD`, so it is walked on as a yard is - and its
-   keepers' round is `CIRCLE_SPOTS`. `M_RUNE` is red paint by day and, as a lit door or window
+   pixel of it, rim and all, is `Pose::circle`'s - the eight `CIRCLE_STONES`, each a `Slab`
+   (a rectangle along the ring, its corners knocked off) of its own size and turn, the `ALTAR`
+   one more, the rest `M_YARD`, so it is walked on as a yard is - and its keepers' round is
+   `CIRCLE_SPOTS`. A slab's pixel is `M_SPOIL` where a step toward the light (north-west on
+   the map) leaves the slab, `M_MORTAR` where a step away does, else `M_STONE` (not
+   `M_SPOIL + 1`: that is `M_LIME`, white). Its rune (`RUNES`, 3 x 5 px) and the altar's crystal
+   are laid out on the map's grid, not the circle's turn - a 3 px rune turned by its pose
+   samples into noise - so they read the same at every heading. `M_RUNE` is red paint by day and, as a lit door or window
    is, emissive by night (`render::shade`, the palette by `daylight`).
    **The mage tower** (`Kind::MageTower`) is a `Kind::gun` as the ballista and the cannon tower
    are, in every list of the three (`sits_on_wall`, `war::is_garrison`, `crew_post`,
