@@ -20,7 +20,7 @@ use crate::render::{art, view_ladder, Camera, Frame, Renderer};
 use crate::sim::building::{Building, Flow, Kind, Pose};
 use crate::sim::land::{owns, Soil};
 use crate::sim::npc::{extras, recipe, recipes, Cargo};
-use crate::sim::war::Order;
+use crate::sim::war::{kit, Arm, Order};
 use crate::sim::{Command, Game, Setup};
 
 /// The town screen's row that opens the work order's panel.
@@ -536,9 +536,18 @@ fn when(tick: u64) -> String {
 }
 
 
-/// A batch as the build menu's tip shows it: what goes in, each good with
-/// how many, and what comes out.
-type Batch = (Vec<(Cargo, u32)>, (Cargo, u32));
+/// A batch as the build menu's tip shows it: what goes in, each with how
+/// many, and what comes out.
+type Batch = (Vec<(BandIcon, u32)>, (BandIcon, u32));
+
+/// What a band shows by its icon: a good, one of the top bar's pictures (the
+/// villager a recruit is) or a troop.
+#[derive(Clone, Copy)]
+enum BandIcon {
+    Good(Cargo),
+    Pic(art::Pic),
+    Troop(Arm),
+}
 
 /// A row of the build menu's tip: a line of words; what a building costs,
 /// by the goods' icons (each with its figure, and whether the stores lack
@@ -569,7 +578,7 @@ fn tip_good_w(n: u32) -> i32 {
 /// and how much a trip or a head, a farm's crops as it chooses (the owner,
 /// 2026-11-26: the food buildings' tips like the mines').
 fn gathered(kind: Kind) -> Vec<Batch> {
-    let out = |c: Cargo, n: u32| (Vec::new(), (c, n));
+    let out = |c: Cargo, n: u32| (Vec::new(), (BandIcon::Good(c), n));
     match kind {
         Kind::Forager => vec![out(Cargo::Food, FORAGE_FOOD as u32)],
         Kind::Hunter => vec![out(Cargo::Meat, GAME_MEAT as u32), out(Cargo::Hides, 1)],
@@ -581,6 +590,27 @@ fn gathered(kind: Kind) -> Vec<Batch> {
         Kind::Farm => [Cargo::Grain, Cargo::Potatoes, Cargo::Hemp].map(|c| out(c, 0)).to_vec(),
         _ => Vec::new(),
     }
+}
+
+/// What a garrison or a militia hall hires, as a band: a villager and the
+/// kit each recruit takes from the stores > the troop (the owner,
+/// 2026-12-01: "like the producing buildings").
+fn hired(kind: Kind) -> Vec<Batch> {
+    let arms: &[Arm] = match kind {
+        Kind::Garrison => &[Arm::Sword, Arm::Bow],
+        Kind::MilitiaHall => &[Arm::Militia],
+        _ => &[],
+    };
+    arms.iter()
+        .map(|&arm| {
+            let mut ins = vec![(BandIcon::Pic(art::Pic::People), 1)];
+            ins.extend(kit(arm).iter().map(|&(c, n)| (BandIcon::Good(c), n)));
+            if arm.bow() {
+                ins.push((BandIcon::Good(Cargo::Arrows), ARROWS_CARRIED));
+            }
+            (ins, (BandIcon::Troop(arm), 1))
+        })
+        .collect()
 }
 
 /// A batch's width in a band: its goods in, ">", what comes out.
@@ -635,8 +665,12 @@ impl MenuTip {
                 let h = self.height() - 2;
                 art::slot_box(frame, x, y, inner, h - 2, art::Tone::Plain);
                 let mid = y + (h - 2) / 2;
-                let good = |frame: &mut Frame, c: Cargo, n: u32, x: i32, y: i32| {
-                    art::goods_icon(frame, c as usize, x, y);
+                let good = |frame: &mut Frame, what: BandIcon, n: u32, x: i32, y: i32| {
+                    match what {
+                        BandIcon::Good(c) => art::goods_icon(frame, c as usize, x, y),
+                        BandIcon::Pic(p) => art::pic_large(frame, p, x, y),
+                        BandIcon::Troop(arm) => art::troop_icon(frame, arm as usize, x, y),
+                    }
                     if n > 0 {
                         text(frame, x + art::ICON + 2, y + (art::ICON - CHAR_H) / 2, &n.to_string(), TIP_GOLD);
                     }
@@ -731,8 +765,9 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE GARRISONS' BOWMEN ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
-        Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN AND OF BOWMEN, HOUSES UP TO 60 - CLICK IT TO HIRE", "A SWORDSMAN NEEDS A SWORD AND A SHIELD, A BOWMAN A BOW AND ARROWS, FROM THE STORES"],
-        Kind::MilitiaHall => &["RAISES COMPANIES OF MILITIA AND HOUSES UP TO 60 - CLICK IT TO HIRE", "EACH NEEDS A WOODEN SPEAR - A WOODEN SHIELD AND LEATHER ARMOUR IF THERE ARE ANY"],
+        // (What each recruit takes is their band: `hired`.)
+        Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN AND OF BOWMEN, HOUSES UP TO 60 - CLICK IT TO HIRE"],
+        Kind::MilitiaHall => &["RAISES COMPANIES OF MILITIA AND HOUSES UP TO 60 - CLICK IT TO HIRE", "A WOODEN SHIELD AND LEATHER ARMOUR TOO, IF THERE ARE ANY"],
         Kind::TrainingGround => &["BY DAY THE SOLDIERS OF GARRISONS WITHIN A 20 SECOND WALK DRILL HERE, 64 AT ONCE", "16 DAYS OF DRILL: UP TO 50% MORE DAMAGE AND DEFENCE - 5% MORE FOR EACH TENTH OF IT"],
         Kind::PavingYard => &["SETS STONE A DAY ASIDE FOR STONE ROADS - 10 TO BEGIN WITH, UP TO 100, ON ITS PANEL", "FREE HANDS PAVE THE BUSIEST WORN PATHS WITH IT, WALKED TWICE AS FAST - NO ROADS WITHOUT ONE"],
         Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
@@ -5759,10 +5794,10 @@ impl Session {
                         let mut ins: Vec<(Cargo, u32)> = (need > 0).then_some((from, need as u32)).into_iter().collect();
                         let barrel = (kind == Kind::Brewery).then_some((Cargo::Barrels, 1));
                         ins.extend(extras(to).iter().chain(barrel.as_ref()).copied());
-                        (ins, (to, to.shown(gives as u32)))
+                        (ins.into_iter().map(|(c, n)| (BandIcon::Good(c), n)).collect(), (BandIcon::Good(to), to.shown(gives as u32)))
                     })
                     .collect();
-                let batches = if batches.is_empty() { gathered(kind) } else { batches };
+                let batches = if batches.is_empty() { [gathered(kind), hired(kind)].concat() } else { batches };
                 if !batches.is_empty() {
                     lines.push(MenuTip::Band(batches));
                 }

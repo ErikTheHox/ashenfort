@@ -3653,7 +3653,7 @@ fn ui_shots(game: Game, args: &Args) {
     // The build menu's tip: costs by icon, what it makes as its card's band.
     // (No message up: it takes the tip's place.)
     session.message_time = 0.0;
-    for (kind, name) in [(Kind::Bakery, "menu_bakery"), (Kind::Weaponsmith, "menu_weaponsmith"), (Kind::Mine, "menu_mine"), (Kind::House, "menu_house"), (Kind::Forager, "menu_forager"), (Kind::Hunter, "menu_hunter"), (Kind::Farm, "menu_farm")] {
+    for (kind, name) in [(Kind::Bakery, "menu_bakery"), (Kind::Weaponsmith, "menu_weaponsmith"), (Kind::Mine, "menu_mine"), (Kind::House, "menu_house"), (Kind::Forager, "menu_forager"), (Kind::Hunter, "menu_hunter"), (Kind::Farm, "menu_farm"), (Kind::Garrison, "menu_garrison"), (Kind::MilitiaHall, "menu_militia_hall")] {
         if let Some((mx, my)) = session.menu_button(kind, 480, 270) {
             snap(&mut session, Input { mx, my, ..Default::default() }, name);
         }
