@@ -5509,3 +5509,4 @@ disbanded troops walks over mountins to go hom literly
 2026-12-01 22:38 UTC  PR #177: Fishing boats pass under bridges - a boat's pixels over a bridge's deck or rails are left out (drawn over them before); the fishery's moored boats lie clear of its deck
 2026-12-01 22:48 UTC  PR #179: Statistics: STORE - 7 DAYS - PAST YEAR - MIN TARGET, a typed minimum target per good; under it, its makers work as if the town were short of it and want every place
 2026-12-01 23:02 UTC  PR #181: Foresters' tools make them 15% faster (half as fast again before); farms and mines keep 50%, the workshops 15%
+2026-12-01 23:07 UTC  PR #183: A tower's training is its own crew's - each of the crew a tenth, those let go take their share (cut from 10 to 1 a fully trained tower keeps 10%, empty none, new crew untrained); guards, villagers and posted bowmen add none
