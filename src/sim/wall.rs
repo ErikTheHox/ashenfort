@@ -923,11 +923,12 @@ impl Game {
     /// 2026-11-30: "allow the destruction of ramparts up onto the wall
     /// during construction and after"): ramparts as the building they are;
     /// the wall's own taken out of the section they were laid with, its
-    /// pixels open ground again. The wall stands as it was.
+    /// pixels open ground again. The wall stands as it was. (Ramparts, a
+    /// building of their own, leave their stack as any: `salvage`.)
     pub fn pull_down_stairs(&mut self, id: u16, st: f32) {
         let Some(l) = self.lines.get(id as usize).and_then(|l| l.as_ref()) else { return };
         if let Some(&(r, _)) = l.ramparts.iter().find(|r| r.1 == st) {
-            let _ = self.demolish(r);
+            let _ = self.salvage(r);
             return;
         }
         let pose = stair_pose(l, st);

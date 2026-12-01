@@ -2956,6 +2956,19 @@ impl Game {
                 (best, best_d, haul, why) = (from, d, Some(k), super::explain::Errand::UrgentInto);
             }
         }
+        // Then a stack on the ground where a building was pulled down, at a
+        // medium call (the owner, 2026-12-01): after the starred sites, the
+        // soldiers' loads, an upgrade's, a crew's own and the urgent loads
+        // into workplaces, before any building and any other load - the
+        // nearest, one carrier a load. (Only the forester's hut, below, is
+        // built before it.)
+        if best == NONE && loads {
+            let away = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
+            let waits = |b: &&Building| self.waiting(b).is_some_and(|(_, amount)| amount.div_ceil(SLOT_UNITS) > b.builders);
+            if let Some((p, _)) = self.stacks.iter().filter(|p| self.pickups.contains(p)).filter_map(|&p| self.buildings[p as usize].as_ref().filter(waits).map(|b| (p, away(b)))).min_by(|a, b| a.1.total_cmp(&b.1)) {
+                (best, best_d, why) = (p, -0.25, super::explain::Errand::Stack);
+            }
+        }
         for &s in self.sites.iter().filter(|_| haul.is_none() && !dedicated) {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
             // A forester's hut is built before any other site (the owner,
@@ -3612,6 +3625,8 @@ impl Game {
                 {
                     let take = amount.min(SLOT_UNITS);
                     match cargo {
+                        // (A stack's goods lie in it: `Kind::Stack`.)
+                        _ if b.kind() == Kind::Stack => b.goods[cargo as usize] -= take as u32,
                         Cargo::Meat => b.yard[0] -= take,
                         Cargo::Hides => b.yard[1] -= take,
                         Cargo::Honey => b.yard[2] -= take,
@@ -5482,6 +5497,11 @@ impl Game {
     /// the town hall, held in store?
     pub(super) fn can_build(&self, site: u16) -> bool {
         let Some(Some(b)) = self.buildings.get(site as usize) else { return false };
+        // (Not while a stack lies on it: the haulers carry it off first -
+        // the owner, 2026-12-01.)
+        if self.stacked(site) {
+            return false;
+        }
         let here = |c: Cargo| if self.keeps_stock(site) { self.held_at(site, c) } else { b.goods[c as usize] };
         b.kind().build_costs().into_iter().zip(due_next(b)).all(|((c, _), due)| !due || here(c) > 0 || (c == Cargo::Wood && b.felled > 0))
     }
@@ -6010,7 +6030,8 @@ pub(super) fn arms_smith(kind: Kind) -> bool {
 /// slot's worth - but at an arms smith every one, as soon as it is made
 /// (the owner, 2026-11-24: arms sat at the smiths as the first wave came).
 pub(super) fn fetch_least(kind: Kind) -> u8 {
-    if arms_smith(kind) { 1 } else { SLOT_UNITS }
+    // (And a stack on the ground: every last one of it.)
+    if arms_smith(kind) || kind == Kind::Stack { 1 } else { SLOT_UNITS }
 }
 
 /// What a workshop uses besides its input for each batch of `to`: an ingot

@@ -2007,6 +2007,17 @@ pub const IRON_MINE_BRICKS: u32 = 10;
 /// cost also 40 stone. smithy can const 20 stone also"), as they are.
 pub const IRON_MINE_STONE: u32 = 40;
 pub const SMITH_STONE: u32 = 20;
+/// A building the player pulls down (the owner, 2026-12-01: "On deletion of
+/// a building place the material on the ground for it, in its center.
+/// return 75% of the building cost/value, all storage materials are kept
+/// and placed on the grounds"): SALVAGE_QUARTERS quarters of what it was
+/// built of, rounded - of a site, of what was built in - and every good it
+/// held, whole, lie in a stack at its middle (`Game::salvage`), within
+/// STACK_MERGE of another one, in that. A stack is STACK_R across its
+/// middle: a site over one goes up only once it is carried off.
+pub const SALVAGE_QUARTERS: u32 = 3;
+pub const STACK_MERGE: f32 = 6.0;
+pub const STACK_R: f32 = 4.0;
 pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
 pub const TOWER_REACH: f32 = 1.95;
 /// A tower trains as it is staffed (the owner, 2026-11-30): every tick

@@ -35,6 +35,10 @@ impl Session {
         if b.built && b.progress < kind.build_work() {
             return sign(Sign::Damaged, &format!("DAMAGED: {}% LEFT", b.progress * 100 / kind.build_work().max(1)));
         }
+        // (A site over a stack waits for it to be carried off: `Kind::Stack`.)
+        if !b.built && g.stacked(i) {
+            return sign(Sign::Full, "A STACK LIES ON IT - WAITING FOR CARRIERS TO CLEAR IT");
+        }
         if !b.built {
             // A site with nothing to build with.
             return kind

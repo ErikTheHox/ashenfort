@@ -23,6 +23,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [clothing-plan.md](clothing-plan.md) | Clothes and coats against the winter cold: the weaver, the sheep farm, wool, leather coats |
 | [happiness-plan.md](happiness-plan.md) | Contentment, unrest and house tiers by roof (thatch, shingles, tiles), the tile kiln and pottery |
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
+| [salvage/](salvage/README.md) | Screenshots of buildings pulled down (2026-12-01): the stacks they leave at their middles, and a site marked over one |
 | [disable-building/](disable-building/README.md) | Screenshots of a workplace disabled (2026-11-30): its switch beside the star, and its sign on the status overlay |
 | [stone-towers/](stone-towers/README.md) | The towers of stone (2026-11-30), and a fire shell's blast ringed on the dead coming on, at the wall, and at the burst |
 | [black-powder-plan.md](black-powder-plan.md) | Black powder (2026-11-30, `config::BLACK_POWDER`): sulphur pits and mines, black powder, cannons, fire shells, the cannon tower - the chain, the balance and the phases; screenshots in [black-powder/](black-powder/README.md) |

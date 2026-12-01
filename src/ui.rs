@@ -3630,6 +3630,10 @@ impl Session {
                 let by = if index.is_some_and(|i| g.crewed(i)) { "ITS OWN MAGE" } else { "NO MAGE" };
                 format!("MAGE TOWER - {by}, {at} OF {MAGE_CREW} AT IT{held}")
             }
+            Kind::Stack => {
+                let goods: Vec<String> = Cargo::ALL.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| format!("{} {}", c.shown(b.goods[c as usize]), c.name())).collect();
+                format!("STACK - {}", goods.join(", "))
+            }
             Kind::ThunderMortar => {
                 let at = g.soldiers.iter().filter(|s| s.visible() && b.pose.contains(s.x, s.y, 1.0)).count();
                 let by = if index.is_some_and(|i| g.crewed(i)) { "ITS OWN CREW" } else { "SOLDIERS" };

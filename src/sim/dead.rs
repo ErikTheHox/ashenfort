@@ -3399,7 +3399,8 @@ fn burns(kind: Kind) -> bool {
     // it - the walled towns' way in, in two days.)
     // (Nor ramparts, which are of their wall as its own stairs are.)
     // (Nor the towers, of stone: `stone_tower`.)
-    !stone_tower(kind) && !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::Rampart)
+    // (Nor a stack of goods on the ground, nothing standing: `Kind::Stack`.)
+    !stone_tower(kind) && !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::Rampart | Kind::Stack)
 }
 
 /// A place to hide from the dead in: a hub, but not among the graves
