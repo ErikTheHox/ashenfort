@@ -4793,6 +4793,10 @@ For garison/militia hall in the building menu at the bottom, list the armys it c
 Answered:
   Product pic: New troop icons (Recommended)
   Villager: Yes, person icon (Recommended)
+In window "statistics" allow the player to set a number field for minimum target production. the text available change to "store", "the last 7 days" change to just "7 days", and after "past year" add "Min target"
+Answered:
+  Effect: Steer workers
+  Period: it is how much is in storage currently named "available", if bellow "min target" then we want to allow more work to be done, this is so the player can set what he thinks are good targets
 
 == Session 504c4b06 (2026-12-01) ==
 pull latest and build it

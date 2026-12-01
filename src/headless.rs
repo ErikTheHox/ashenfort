@@ -3216,9 +3216,17 @@ fn ui_shots(game: Game, args: &Args) {
     session.notes.push(crate::ui::Note { title: "THE DEAD HAVE COME".to_string(), line: "FROM THE NORTH-EAST - CLICK TO SEE".to_string(), warn: true, at: None, left: Some(crate::ui::DEAD_NOTE_SECS * 0.6) });
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "notes");
     session.notes.clear();
-    // The statistics panel (a left-hand button).
+    // The statistics panel (a left-hand button), with a minimum target met
+    // (gold) and one not (red), and the tip of the first's field.
     session.stats = true;
+    let targets = [(Cargo::Wood, session.game.count(Cargo::Wood) + 50), (Cargo::Stone, 10)];
+    for (c, n) in targets {
+        let _ = session.game.apply(crate::sim::Command::MinTarget(c, n));
+    }
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "stats");
+    if let Some((mx, my)) = session.target_spot(Cargo::Wood, 480, 270) {
+        snap(&mut session, Input { mx, my, ..Default::default() }, "stats_target");
+    }
     // Pinned by the pin beside its X: the pin in gold (2026-11-24).
     if let Some(&(px, py, pw, ph)) = session.pin_spots().first() {
         snap(&mut session, Input { mx: px + pw / 2, my: py + ph / 2, left_pressed: true, left_down: true, ..Default::default() }, "stats_pinned");
@@ -3235,6 +3243,9 @@ fn ui_shots(game: Game, args: &Args) {
     }
     for &c in &none {
         session.game.set_stock(c, 0);
+    }
+    for (c, _) in targets {
+        let _ = session.game.apply(crate::sim::Command::MinTarget(c, 0));
     }
     session.stats = false;
     // Cards as Whisker Wood's: a workshop's (in > time > out, the batch's

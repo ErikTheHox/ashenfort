@@ -71,7 +71,10 @@ count) and YESTERDAY (its change), PRODUCTION and CONSUMPTION a day, and no othe
 `CLICK: WHERE IT IS MADE` (since 2026-11-30, the owner's; till then, under the rows, where a good
 not all in the stores was: `HONEY: IN STORES 0, WHERE MADE 7, ON THE WAY 3`, `+N AT MARKETS`,
 `+N IN USE`). The food's table ends in a TOTAL row, no icon, each column summed. The statistics
-panel and the cards' orders show the count too.
+panel and the cards' orders show the count too. The statistics panel's heading reads STORE - 7
+DAYS - PAST YEAR - MIN TARGET (since 2026-12-01, the owner's; AVAILABLE - THE LAST 7 DAYS - PAST
+YEAR before), the last a field for the player's minimum target of the good (see *The town
+plan*).
 
 Before a town has an armory or a garrison, arms go to the storage yards, which keep them (the
 hall keeps none). They were never uncounted there; what the player missed were those on the
@@ -1213,6 +1216,20 @@ to smelt it. So a larger share of war sets the foresters, the coal and iron mine
 smelter to work as well as the smiths. And an industry that holds under half its aim with every
 place filled gets another workplace from the villagers, while there are free hands and wood for
 it (*What the villagers do on their own*).
+
+**Minimum targets** (since 2026-12-01, the owner's: "so the player can set what he thinks are
+good targets"): the statistics panel has a field at the end of every good's line, MIN TARGET,
+clicked and typed (Enter sets it, Escape leaves it, 0 takes it off); it shows 0 with none set, gold
+once the store holds as much, red while it holds less. While the town's count of a good (as the
+panel's STORE: what waits where it was made and what is carried counted in) is under its minimum
+target, its makers work as if the town were short of it and want every place, whatever the plan
+or their own keep says - where full stores stopped them, they still do. It reaches: wood, stone, coal,
+iron ore and iron (the plan's aims); wild food, meat and fish (each its own: foragers, hunters,
+docks, though the town has food enough); tools, roof tiles, pottery, clothes and yarn (their
+stock aims); clay, sulphur, crystals, black powder, cannons and rune stones (their keeps);
+barrels, hand carts and horse carts (the carpenter's wants); and the smiths' arms (the garrisons'
+wants). What is made whenever it can be - flour, bread, ale, leather - and the farms' and herds'
+goods, which go by the seasons and their animals, it does not change. A save keeps the targets.
 
 **The nearer worker takes over** (since 2026-11-18): once a day, at midnight, two workers of the
 same trade at different workplaces swap them when each walk gets at least 8 px shorter; and a

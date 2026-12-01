@@ -92,9 +92,10 @@ pub(super) enum Row {
     /// How far a site is built, in percent: a hammer and a bar.
     Built(u32),
     /// One good on a line (the statistics): its small icon, how much is in
-    /// store, what was made each of the last seven days as small bars, and
-    /// over the past year.
-    Tally { cargo: Cargo, held: u32, days: [u32; 7], year: u32 },
+    /// store, what was made each of the last seven days as small bars, over
+    /// the past year, and the player's minimum target in a field (clicked:
+    /// typed in; `typing`: the digits so far).
+    Tally { cargo: Cargo, held: u32, days: [u32; 7], year: u32, target: u32, typing: Option<String> },
     /// A whole split in parts: a bar, each part its length and colour and
     /// the words for its tip (who is building, carrying, idle).
     Stack(Vec<(u32, [u8; 3], String)>),
@@ -351,7 +352,7 @@ impl Row {
             Row::Marks(v) => marks_w(v),
             Row::Pips(groups, _) => groups.iter().map(|&(_, _, most)| most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W).sum(),
             Row::Built(_) | Row::Stack(_) => 20 * CHAR_W,
-            Row::Tally { .. } => art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999"),
+            Row::Tally { .. } => art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999") + CHAR_W + cap_figure_w(),
             Row::Cap { .. } => lock_button_w() + 2 * CHAR_W + 2 * STEP + cap_figure_w() + 6,
             Row::Order { cargo, .. } => art::ICON + 3 + text_width("HORSE CARTS").max(text_width(cargo.name())) + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
@@ -639,6 +640,20 @@ impl Card {
             ry += row.height();
         }
         None
+    }
+
+    /// The good whose minimum target's field (`Row::Tally`) is at (mx, my),
+    /// for a card drawn at (x, y).
+    pub fn target_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<Cargo> {
+        let right = x + self.size().0 - self.pad();
+        if !(right - cap_figure_w()..right).contains(&mx) {
+            return None;
+        }
+        let k = self.row_at(y, my)?;
+        match self.rows[k] {
+            Row::Tally { cargo, .. } => Some(cargo),
+            _ => None,
+        }
     }
 
     /// Where on the population lock's row (mx, my) falls, for a card drawn
@@ -1567,7 +1582,7 @@ impl Session {
                         x += most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W;
                     }
                 }
-                Row::Tally { cargo, held, days, year } => {
+                Row::Tally { cargo, held, days, year, target, typing } => {
                     art::goods_icon_small(frame, *cargo as usize, px, py);
                     let h = cargo.shown(*held).to_string();
                     text(frame, px + art::TOP_ICON + 2, py, &h, if *held > 0 { INK } else { DIM });
@@ -1584,8 +1599,15 @@ impl Session {
                     {
                         outline(frame, bx + k as i32 * TALLY_DAY - 1, base - 7, TALLY_DAY + 1, 8);
                     }
+                    // The past year, and the minimum target's field at the
+                    // right: red while the town holds less.
+                    let fx = px + inner - cap_figure_w();
                     let f = cargo.shown(*year).to_string();
-                    text(frame, px + inner - text_width(&f), py, &f, if *year > 0 { INK } else { DIM });
+                    text(frame, fx - CHAR_W - text_width(&f), py, &f, if *year > 0 { INK } else { DIM });
+                    art::slot_box(frame, fx, py - 1, cap_figure_w(), LINE, if typing.is_some() { art::Tone::Lit } else { art::Tone::Plain });
+                    let f = typing.as_ref().map_or(cargo.shown(*target).to_string(), |d| format!("{d}_"));
+                    let colour = if typing.is_some() || (*target > 0 && held >= target) { GOLD } else if *target > 0 { art::pal::DANGER } else { DIM };
+                    text(frame, fx + (cap_figure_w() - text_width(&f)) / 2, py, &f, colour);
                 }
                 Row::Stack(parts) => {
                     // The parts side by side across the card, as long as their share.
@@ -1767,7 +1789,7 @@ impl Session {
         let mut ry = y + card.pad() + LINE + 5;
         for row in &card.rows {
             if inside && (ry..ry + row.height()).contains(&my) {
-                return row.tip(mx - x - card.pad());
+                return row.tip(mx - x - card.pad(), card.size().0 - 2 * card.pad());
             }
             ry += row.height();
         }
@@ -1844,7 +1866,7 @@ pub fn week_and_today(per_day: &[u32; crate::config::YEAR_DAYS as usize], day: u
 impl Row {
     /// The words for a row drawn as a picture, shown on hover; `rx` is
     /// the mouse's x from the row's left.
-    fn tip(&self, rx: i32) -> Option<Vec<String>> {
+    fn tip(&self, rx: i32, inner: i32) -> Option<Vec<String>> {
         match self {
             Row::Signs(signs) => signs.get((rx / (SIGN_W + SIGN_GAP)).max(0) as usize).map(|(_, line)| vec![line.clone()]),
             Row::Days { cargo, what, days, year } => Some(vec![days_tip(&format!("{} {what}", cargo.name()), rx, days, *year)]),
@@ -1889,7 +1911,15 @@ impl Row {
             Row::Pips(_, tip) => Some(tip.clone()),
             Row::Built(pct) => Some(vec![format!("UNDER CONSTRUCTION - BUILT {pct}%")]),
             Row::Stack(parts) => Some(parts.iter().map(|p| p.2.clone()).collect()),
-            Row::Tally { cargo, held, days, year } => Some(vec![
+            Row::Tally { cargo, held, target, .. } if rx >= inner - cap_figure_w() => Some(vec![
+                match *target {
+                    0 => format!("{} - NO MIN TARGET", cargo.name()),
+                    n => format!("{} - MIN TARGET {}, {} IN STORE", cargo.name(), cargo.shown(n), cargo.shown(*held)),
+                },
+                "WHILE THE STORE IS UNDER IT, MORE IS MADE".to_string(),
+                "CLICK TO TYPE IT - ENTER SETS IT, 0 TAKES IT OFF".to_string(),
+            ]),
+            Row::Tally { cargo, held, days, year, .. } => Some(vec![
                 format!("{} - {} IN STORE", cargo.name(), cargo.shown(*held)),
                 match day_at(rx, art::TOP_ICON + 2 + TALLY_HELD, TALLY_DAY) {
                     Some(k) => format!("MADE {}: {}", day_name(k), cargo.shown(days[k])),
@@ -1962,11 +1992,11 @@ mod tests {
     #[test]
     fn a_days_tip_is_the_day_pointed_at() {
         let row = Row::Days { cargo: Cargo::Stone, what: "MADE", days: [1, 2, 3, 4, 5, 6, 7], year: 90 };
-        let at = |k: i32| row.tip(art::ICON + 4 + k * DAY_W + 1).unwrap();
+        let at = |k: i32| row.tip(art::ICON + 4 + k * DAY_W + 1, 200).unwrap();
         assert_eq!(at(6), vec!["STONE MADE TODAY SO FAR: 7"]);
         assert_eq!(at(5), vec!["STONE MADE YESTERDAY: 6"]);
         assert_eq!(at(0), vec!["STONE MADE 6 DAYS AGO: 1"]);
-        assert_eq!(row.tip(0).unwrap(), vec!["STONE MADE THE PAST YEAR: 90"]);
+        assert_eq!(row.tip(0, 200).unwrap(), vec!["STONE MADE THE PAST YEAR: 90"]);
     }
 
     /// An arrow supply is one box of 600 arrows, iron-headed and wooden

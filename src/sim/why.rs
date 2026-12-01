@@ -118,7 +118,7 @@ impl Game {
             return Some(if b.horsed { Why::NotWanted } else { Why::Short(Cargo::Hay) });
         }
         // A planned industry the town has enough of (`plan`).
-        if super::plan::aim(kind).is_some_and(|a| !self.short_of(a)) {
+        if super::plan::aim(kind).is_some_and(|a| !self.short_of(a)) && !super::plan::food_of(kind).is_some_and(|c| self.under_target(c)) {
             return Some(Why::NotWanted);
         }
         if b.made() >= b.yard_room() {

@@ -217,6 +217,9 @@ pub enum Command {
     LockPopulation(bool),
     /// Sets the population lock's cap.
     PopulationCap(u32),
+    /// Sets the player's minimum target of a good (`Game::min_target`); 0
+    /// takes it off.
+    MinTarget(Cargo, u32),
 }
 
 /// The trades the player can rank, in the order villagers fill them to begin
@@ -658,6 +661,11 @@ pub struct Game {
     pub pop_locked: bool,
     #[serde(default)]
     pub pop_cap: u32,
+    /// The player's minimum target of each good, set on the statistics
+    /// (the owner, 2026-12-01): while the town holds less, its makers work
+    /// as if the town were short of it (`Game::kept`). 0: none.
+    #[serde(default = "no_targets", with = "crate::save::by_good")]
+    pub min_target: [u32; GOODS],
     /// `room_to_come` as it stood at the start of this tick, less those
     /// who have stayed since: for the villagers' step, when they are out
     /// of `npcs` and cannot be counted.
@@ -860,6 +868,11 @@ impl Setup {
     }
 }
 
+/// No minimum targets: a save from before them (`Game::min_target`).
+fn no_targets() -> [u32; GOODS] {
+    [0; GOODS]
+}
+
 /// The heat a lived-in house burns on `day` in `season`: HEAT_BY_SEASON
 /// and HOUSE_HEAT_PERCENT of it, the parts of a log made up over the days
 /// (in autumn 1, 1, 1, 2; in winter 2, 3).
@@ -1052,6 +1065,7 @@ impl Game {
             settlers_due: 0.0,
             pop_locked: false,
             pop_cap: 0,
+            min_target: no_targets(),
             come_room: None,
             groups_today: 0,
             pantry_spare: false,
@@ -1861,7 +1875,7 @@ impl Game {
     /// more, or MIN_STOCK (MIN_TOOLS) by the people, whichever is more.
     pub fn stock_aim(&self, cargo: Cargo) -> u32 {
         let least = |(floor, per_head): (u32, f32)| floor.max((per_head * self.pop as f32) as u32);
-        match cargo {
+        let aim = match cargo {
             Cargo::Pottery => (self.pots_wanted + POTTERY_KEEP).max(least(MIN_STOCK)),
             Cargo::RoofTiles => (self.tiles_wanted + TILES_KEEP).max(least(MIN_STOCK)).max(BRICKS_LEAST),
             // (Coats and clothes together: one aim, the weaver's - the
@@ -1873,7 +1887,19 @@ impl Game {
             Cargo::Yarn => 2 * self.stock_aim(Cargo::Clothes).saturating_sub(self.clothes + self.coats) + WEAVER_YARN,
             Cargo::Tools => self.tool_demand.max(least(MIN_TOOLS)),
             _ => 0,
-        }
+        };
+        self.kept(cargo, aim)
+    }
+
+    /// What the town keeps of a good: `keep`, or the player's minimum
+    /// target of it if that is more (`min_target`).
+    pub fn kept(&self, cargo: Cargo, keep: u32) -> u32 {
+        keep.max(self.min_target[cargo as usize])
+    }
+
+    /// Does the town hold less of a good than the player's minimum target?
+    pub fn under_target(&self, cargo: Cargo) -> bool {
+        self.count(cargo) < self.min_target[cargo as usize]
     }
 
     pub fn carpentry_at(&self, b: &building::Building) -> Option<Cargo> {
@@ -1972,6 +1998,7 @@ impl Game {
         .into_iter()
         // (Backwards, so that barrels win a tie: `max_by` keeps the last.)
         .rev()
+        .map(|(c, have, want)| (c, have, self.kept(c, want)))
         .filter(|&(c, have, want)| have < want && self.stock(c) < self.capacity(c) && off & (1 << c as u64) == 0)
         .max_by(|a, b| (1.0 - a.1 as f32 / a.2 as f32).total_cmp(&(1.0 - b.1 as f32 / b.2 as f32)))
         .map(|(c, ..)| c)
@@ -2108,7 +2135,7 @@ impl Game {
             Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::Militia) + kit(room(Kind::Garrison)))],
             _ => Vec::new(),
         };
-        wants.into_iter().map(|(c, want)| (c, (want as f32 * focus).round() as u32)).collect()
+        wants.into_iter().map(|(c, want)| (c, self.kept(c, (want as f32 * focus).round() as u32))).collect()
     }
 
     /// The middle of the village: the town hall.
@@ -2488,6 +2515,10 @@ impl Game {
             }
             Command::PopulationCap(cap) => {
                 self.pop_cap = cap.min(POP_CAP_MOST);
+                Ok(())
+            }
+            Command::MinTarget(c, n) => {
+                self.min_target[c as usize] = n;
                 Ok(())
             }
             Command::Prioritise(i, on) => {
