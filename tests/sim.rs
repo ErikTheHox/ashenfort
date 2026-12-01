@@ -622,6 +622,8 @@ fn workshops_and_docks_feed_the_village() {
     game.add_settlers(8);
     game.set_stock(Cargo::Food, 20);
     game.set_stock(Cargo::Grain, 150);
+    // (The oven's coal: no bread without it, since 2026-12-01.)
+    game.set_stock(Cargo::Coal, 50);
     let (mut baked, mut fish_in) = (0, 0);
     for _ in 0..3 * DAY_TICKS {
         game.tick();
@@ -5388,6 +5390,7 @@ fn villagers_sit_by_the_fire_and_take_breaks() {
         game.set_stock(Cargo::Food, food);
         game.set_stock(Cargo::Wood, 300);
         game.set_stock(Cargo::Grain, grain);
+        game.set_stock(Cargo::Coal, 100);
         (game, pit)
     };
     let (mut game, pit) = village(25, 3000, 600);
@@ -7999,6 +8002,7 @@ fn a_workshops_ring_is_one_batch_for_all_its_workers() {
     game.add_settlers(8);
     game.set_stock(Cargo::Food, 100_000);
     game.set_stock(Cargo::Flour, 1_000);
+    game.set_stock(Cargo::Coal, 1_000);
     let made = |game: &Game| game.buildings[bakery as usize].as_ref().unwrap().made[0];
     let ring = |game: &Game| game.batch(bakery).and_then(|(_, p)| p);
     let (mut batches, mut most_at_work) = (0, 0);
@@ -8016,6 +8020,39 @@ fn a_workshops_ring_is_one_batch_for_all_its_workers() {
     }
     assert!(most_at_work >= 2, "bakers at work together: {most_at_work}");
     assert!(batches >= 2, "the bakers baked {batches} batches");
+}
+
+/// The bakery's oven takes coal (the owner, 2026-12-01: "make bakery take
+/// flour + coal to make bread"): with flour and no coal its bakers bake
+/// nothing; once coal comes, a unit to each batch of three loaves. And the
+/// mill grinds five at a time ("make the mill batch produce flour in 5
+/// instead of 1"): its flour comes in fives.
+#[test]
+fn a_bakery_bakes_only_with_coal_and_a_mill_grinds_five_at_a_time() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 190.0, 320.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 130.0, 0.0, 1.0)).unwrap();
+    }
+    let bakery = game.place_built(pose(Kind::Bakery, 380.0, 330.0, 0.0, 1.0)).unwrap();
+    let mill = game.place_built(pose(Kind::Mill, 150.0, 330.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Grain, 1_000);
+    game.set_stock(Cargo::Coal, 0);
+    // (The flour the mill's own: a store full of it stops the mill.)
+    let made = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().made[0];
+    run(&mut game, DAY_TICKS);
+    assert_eq!(made(&game, bakery), 0, "no coal, no bread");
+    let flour = made(&game, mill);
+    assert!(flour > 0 && flour % 5 == 0, "the mill's flour in fives: {flour}");
+    game.set_stock(Cargo::Coal, 100);
+    run(&mut game, DAY_TICKS);
+    let bread = made(&game, bakery);
+    assert!(bread > 0 && bread % 3 == 0, "bread once the coal came: {bread}");
+    // (Coal the bakery holds has left the count: its user has it.)
+    let held = game.buildings[bakery as usize].as_ref().unwrap().goods[Cargo::Coal as usize];
+    assert_eq!(100 - game.count(Cargo::Coal) - held, bread / 3, "a unit of coal to each batch of three loaves");
 }
 
 /// A mine's ring with four miners, over four days and nights, tools coming
@@ -12025,6 +12062,7 @@ fn bakers_take_bread_home() {
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 2_000);
     game.set_stock(Cargo::Flour, 200);
+    game.set_stock(Cargo::Coal, 100);
     let mut carried = None;
     only_the_housed(&mut game);
     for t in 0..3 * DAY_TICKS {
@@ -12157,6 +12195,7 @@ fn chain_grain_to_flour_to_bread() {
     game.set_stock(Cargo::Grain, 80);
     game.set_stock(Cargo::Bread, 0);
     game.set_stock(Cargo::Wood, 200);
+    game.set_stock(Cargo::Coal, 100);
     run(&mut game, 5 * DAY_TICKS);
     assert!(game.buildings[mill as usize].as_ref().unwrap().made[0] > 0, "grain ground into flour");
     // (Bakers take bread home too: what was baked, wherever it went.)
@@ -13057,6 +13096,7 @@ fn a_bakery_fetches_a_days_flour_with_its_own_cart() {
     game.add_settlers(8);
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Flour, 400);
+    game.set_stock(Cargo::Coal, 100);
     game.buildings[bakery as usize].as_mut().unwrap().goods[Cargo::Carts as usize] = 1;
     // Two bakers, 2 flour a batch of BAKE_TICKS, WORK_SHARE of a day.
     let day = (2 * 2 * (WORK_SHARE * DAY_TICKS as f32) as u32).div_ceil(BAKE_TICKS);
@@ -13665,6 +13705,7 @@ fn a_gone_workshops_cart_goes_to_a_store() {
     game.add_settlers(8);
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Flour, 400);
+    game.set_stock(Cargo::Coal, 100);
     game.buildings[bakery as usize].as_mut().unwrap().goods[Cargo::Carts as usize] = 1;
     let mut carter = None;
     for _ in 0..DAY_TICKS {

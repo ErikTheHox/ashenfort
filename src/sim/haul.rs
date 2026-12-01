@@ -81,6 +81,7 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         // Leather for its coats.
         Kind::Weaver => vec![(Leather, b.day_units(1, COAT_TICKS))],
         Kind::Smelter => vec![(Coal, b.day_units(SMELT_BATCH as u32, SMELT_TICKS * SMELT_BATCH as u32))],
+        Kind::Bakery => vec![(Coal, b.day_units(BAKE_COAL, BAKE_TICKS))],
         Kind::Tannery => vec![(Wood, b.day_units(1, TAN_TICKS))],
         Kind::TileKiln => vec![(Wood, b.day_units(1, TILE_TICKS))],
         Kind::Potter => vec![(Wood, b.day_units(1, POT_TICKS))],
@@ -153,7 +154,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Alehouse => (&[Ale], &[]),
         Kind::FirePit => (&[Wood], &[]),
         Kind::Mill => (&[Grain], &[Flour]),
-        Kind::Bakery => (&[Flour], &[Bread]),
+        Kind::Bakery => (&[Flour, Coal], &[Bread]),
         Kind::Smithy => (&[Iron], &[Tools]),
         Kind::Smelter => (&[IronOre, Coal], &[Iron]),
         Kind::CharcoalBurner => (&[], &[Coal]),

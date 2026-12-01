@@ -704,6 +704,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         let made = if need == 0 { format!("MAKES {}", to.name()) } else { format!("MAKES {} {} FROM {need} {}", to.shown(gives as u32), to.name(), from.name()) };
         let extra = match kind {
             Kind::Mill => "TWICE AS FAST ON THE WATER, ELSE AS FAST AS THE WIND".to_string(),
+            Kind::Bakery => format!("AND {BAKE_COAL} COAL A BATCH FOR THE OVEN - NO BREAD WITHOUT IT"),
             Kind::Well => "WATER FOR THE BUCKET LINES WHEN A FIRE BREAKS OUT".to_string(),
             Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),

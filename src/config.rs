@@ -588,8 +588,12 @@ pub const MARKET_REACH: f32 = 250.0;
 pub const MARKET_UNSERVED: usize = 6;
 pub const MARKET_CLUSTER: f32 = 200.0;
 pub const MARKET_FOOD: u32 = 60;
-/// A mill grinds a unit of grain to flour in MILL_TICKS; a bakery bakes two
-/// of flour into three loaves in BAKE_TICKS. Villagers found a mill once
+/// A mill grinds a unit of grain to flour in MILL_TICKS, MILL_BATCH units a
+/// batch (the owner, 2026-12-01: "make the mill batch produce flour in 5
+/// instead of 1" - five times as long, the same flour a day); a bakery bakes
+/// two of flour and BAKE_COAL coal into three loaves in BAKE_TICKS (no coal
+/// till 2026-12-01, the owner: "make bakery take flour + coal to make
+/// bread"). Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
 /// them for every PEOPLE_PER_MILL people (100 till 2026-11-30, the owner's:
 /// "decrease the mills by 30%, first can stay unchanged" - the first comes
@@ -597,6 +601,7 @@ pub const MARKET_FOOD: u32 = 60;
 /// the cap is set below what the towns had: two grown 80 days had one per
 /// 145 people).
 pub const MILL_TICKS: u32 = 60;
+pub const MILL_BATCH: u8 = 5;
 /// The wind changes over about this many ticks (some hours of a day). A
 /// windmill turns at a speed set by the wind: in a gale it grinds WIND_MILL.1
 /// times as fast as in a calm, where it grinds WIND_MILL.0 times as fast.
@@ -928,6 +933,7 @@ pub const HEN_PEOPLE: usize = 40;
 /// hands - sites, loads, felling, stones.
 pub const HEN_ROUNDS: (f32, f32) = (2.0 / 24.0, 1.0 / 24.0);
 pub const BAKE_TICKS: u32 = 120;
+pub const BAKE_COAL: u32 = 1;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_MILL: usize = 200;
 /// A fisher lands FISH_CATCH food every FISH_TICKS (in winter, through the
@@ -2485,10 +2491,13 @@ pub const FIELD_RADIUS_MAX: i32 = 158;
 /// Hay for the horses: a farm mows the grass on its land in summer while the
 /// stores hold less than HAY_DAYS of it per horse, at most MOW_DAY_PX pixels
 /// a day, MOW_PX_PER_HAY of them making a unit; and every second unit of
-/// wheat reaped gives one of straw.
+/// wheat reaped gives one of straw. A hay cutter's mowers take
+/// CUTTER_MOW_TICKS over a pixel, twice a farmer's SOW_TICKS: half the hay
+/// (the owner, 2026-12-01: "half the production of hay by the hay cutter").
 pub const HAY_DAYS: u32 = 8;
 pub const MOW_DAY_PX: u32 = 600;
 pub const MOW_PX_PER_HAY: u32 = 5;
+pub const CUTTER_MOW_TICKS: u32 = 2 * SOW_TICKS;
 /// Ticks of work per pixel sown / harvested, per farmer.
 pub const SOW_TICKS: u32 = 6;
 /// A sower not seen sowing for this many ticks gives the place up to another farmer.
