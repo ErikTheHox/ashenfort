@@ -277,7 +277,7 @@ impl ArmyPanel {
                     text(frame, x + 13, y, &p.text, p.colour);
                 }
                 Look::Gear => {
-                    art::side_icon(frame, 5, x, y, art::TOP_ICON);
+                    art::side_icon(frame, 4, x, y, art::TOP_ICON);
                     text(frame, x + art::TOP_ICON + 2, y, &p.text, p.colour);
                 }
                 Look::Days(days, year) => {

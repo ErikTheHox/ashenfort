@@ -4056,9 +4056,13 @@ fn the_dead_come_and_houses_burn() {
         game.buildings.iter().flatten().any(|b| b.burning > 0)
     });
     assert!(alight, "the dead should set a building alight");
-    let standing = game.buildings.iter().flatten().count();
+    // (The homeless pitch tents and camp fires as the houses fall - more of
+    // them since children grow up in 24 days, 2026-11-30 - so those are
+    // left out of the count.)
+    let built = |game: &Game| game.buildings.iter().flatten().filter(|b| !matches!(b.kind(), Kind::Tent | Kind::CampFire)).count();
+    let standing = built(&game);
     run(&mut game, BURN_TICKS + DAY_TICKS / 4);
-    assert!(game.burnt + game.smashed > 0 && game.buildings.iter().flatten().count() < standing, "a building they are at falls: {} burnt, {} torn down", game.burnt, game.smashed);
+    assert!(game.burnt + game.smashed > 0 && built(&game) < standing, "a building they are at falls: {} burnt, {} torn down", game.burnt, game.smashed);
 }
 
 /// The dead rise at the edge of the map (owner, 2026-11-21), the way the
