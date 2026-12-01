@@ -11,6 +11,10 @@ use ashenfort::sim::war::Arm;
 use ashenfort::sim::{Command, Game, Setup};
 use ashenfort::world::*;
 
+/// The grown-ups a town hall came with before 2026-12-01 (35) less those it
+/// comes with now: the tests whose figures were worked out on 35 add them.
+const AS_BEFORE: u32 = 35 - START_SETTLERS;
+
 fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
     Pose { mirror: false, span: 0, kind, x, y, dx, dy }
 }
@@ -1587,8 +1591,10 @@ fn twenty_stone_are_kept_before_anything_else() {
         game.set_stock(Cargo::Food, 100_000);
         game.set_stock(Cargo::Wood, 0);
         game.set_stock(Cargo::Stone, stone);
-            for k in 0..40 {
-            game.world.plant(290.0 + (k % 8) as f32 * 9.0, 180.0 + (k / 8) as f32 * 9.0, 4.0);
+        // (Trees enough for every free hand: one with none to fell goes on
+        // to the stones, wood wanted or not.)
+        for k in 0..80 {
+            game.world.plant(290.0 + (k % 16) as f32 * 9.0, 180.0 + (k / 16) as f32 * 9.0, 4.0);
         }
         for k in 0..6 {
             game.world.lay_stone(290.5 + 15.0 * k as f32, 320.5, 3);
@@ -4792,7 +4798,7 @@ fn a_mage_tower_strikes_the_necromancer_first_and_its_bolt_jumps() {
         game.place_built(pose(Kind::House, x, 70.0, 0.0, 1.0)).unwrap();
     }
     let b = game.place_built(pose(Kind::MageTower, 256.0, 230.0, 0.0, 1.0)).unwrap();
-    game.add_settlers(20);
+    game.add_settlers(20 + AS_BEFORE);
     game.set_stock(Cargo::Food, 1_000);
     game.apply(Command::Hire(b, MAGE_CREW as u8, Arm::Bow)).unwrap();
     let at_it = |game: &Game| game.soldiers.iter().filter(|s| s.visible() && game.buildings[b as usize].as_ref().unwrap().pose.contains(s.x, s.y, 1.0)).count();
@@ -5031,7 +5037,7 @@ fn a_cannon_tower_shells_the_densest_of_the_dead() {
         let far = (400.0, 440.0);
         if mass {
             for k in 0..12 {
-                dead(&mut game, far.0 + (k % 4) as f32 * 7.0, far.1 + (k / 4) as f32 * 7.0);
+                dead(&mut game, far.0 + (k % 4) as f32 * 6.0, far.1 + (k / 4) as f32 * 6.0);
             }
         }
         // (Its shells once the dead are on their way: set down standing,
@@ -5069,9 +5075,11 @@ fn a_cannon_tower_shells_the_densest_of_the_dead() {
         assert!(off < 12.0, "at the middle of the dozen, not at the two near by: {off:.0} px off");
         assert!(from > BALLISTA_RANGE * 0.5 && from < CANNON_RANGE, "from afar: {from:.0} px");
         assert_eq!(shells, CANNON_SHELLS - 1, "one shell from its store");
-        // (The dozen stand 7 px apart: six of them within the blast's 10 px
-        // of their middle, and the fire's 2 alone fells no skeleton. Eight
-        // and more with the 12 px blast, before 2026-11-30's 10 and 18 px.)
+        // (The dozen stand 6 px apart: eight of them within the blast's 10 px
+        // of their middle, and the fire's 2 alone fells no skeleton. 7 px
+        // apart till 2026-12-01: six within it, and a shell's spread of 3
+        // px felled three to six. Eight and more with the 12 px blast,
+        // before 2026-11-30's 10 and 18 px.)
         assert!(game.slain >= 5, "the one shell felled those in its blast: {} slain, {} of the dead left", game.slain, game.skeletons.len());
     }
 }
@@ -5372,6 +5380,9 @@ fn villagers_sit_by_the_fire_and_take_breaks() {
         let pit = game.place_built(pose(Kind::FirePit, 200.0, 256.0, 0.0, 1.0)).unwrap();
         game.place_built(pose(Kind::Mill, 330.0, 256.0, 0.0, 1.0)).unwrap();
         game.place_built(pose(Kind::Bakery, 380.0, 256.0, 0.0, 1.0)).unwrap();
+        // (A second barn: the hall's fills with the food and grain set
+        // below, and a mill with no room for its flour stands idle.)
+        game.place_built(pose(Kind::Warehouse, 256.0, 430.0, 0.0, -1.0)).unwrap();
         game.set_stock(Cargo::Food, food);
         game.set_stock(Cargo::Wood, 300);
         game.set_stock(Cargo::Grain, grain);
@@ -6418,7 +6429,7 @@ fn a_felled_tree_goes_whole() {
     }
     // (North of the hall's barn, which stands behind its east wing.)
     game.place_built(pose(Kind::Woodcutter, 300.0, 175.0, -1.0, 0.0)).unwrap();
-    game.add_settlers(4);
+    game.add_settlers(4 + AS_BEFORE);
     game.set_stock(Cargo::Wood, 0);
     game.set_stock(Cargo::Food, 30);
     // (Crown pixels, not those of saplings planted again since.)
@@ -7901,7 +7912,7 @@ fn a_charcoal_kiln_burns_wood_into_coal() {
         game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
     }
     let kiln = game.place_built(pose(Kind::CharcoalBurner, 330.0, 250.0, 0.0, 1.0)).unwrap();
-    game.add_settlers(10);
+    game.add_settlers(10 + AS_BEFORE);
     game.set_stock(Cargo::Food, 3000);
     let b = |game: &Game| {
         let b = game.buildings[kiln as usize].as_ref().unwrap();
@@ -8478,7 +8489,7 @@ fn arms_town() -> Game {
             game.place_built(pose(Kind::House, x, y, 0.0, 1.0)).unwrap();
         }
     }
-    game.add_settlers(30);
+    game.add_settlers(30 + AS_BEFORE);
     game.settlers_due = -1000.0;
     game.set_stock(Cargo::Food, 5_000);
     game.set_stock(Cargo::Wood, 5_000);
@@ -11363,7 +11374,7 @@ fn raising_a_share_moves_workers_to_it() {
     }
     let cutters = [game.place_built(pose(Kind::Woodcutter, 200.0, 170.0, 0.0, 1.0)).unwrap(), game.place_built(pose(Kind::Woodcutter, 320.0, 170.0, 0.0, 1.0)).unwrap()];
     let forager = game.place_built(pose(Kind::Hunter, 330.0, 280.0, -1.0, 0.0)).unwrap();
-    game.add_settlers(6);
+    game.add_settlers(6 + AS_BEFORE);
     let staff = |g: &Game, list: &[u16]| list.iter().map(|&b| g.buildings[b as usize].as_ref().unwrap().workers as u32).sum::<u32>();
     let short = |g: &mut Game| {
         g.set_stock(Cargo::Wood, 0);
@@ -12615,7 +12626,7 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
         game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
     }
     game.place_built(pose(Kind::StorageYard, 260.0, 230.0, 1.0, 0.0)).unwrap();
-    game.add_settlers(8);
+    game.add_settlers(8 + AS_BEFORE);
     game.set_stock(Cargo::Food, 100_000);
     game.set_stock(Cargo::Wood, 300);
     game.set_stock(Cargo::Stone, 200);
@@ -13804,16 +13815,19 @@ fn a_guest_walks_to_the_inns_door_to_bed() {
         (n.guest, n.leave_day) = (true, day + 3);
     }
     let door = game.buildings[inn as usize].as_ref().unwrap().door_px();
-    // (Each guest's place the tick before; the furthest from the door a bed was taken at, and risen from.)
+    // (Each guest's place the tick before; the furthest from the door a bed
+    // was taken at, and the longest last step into it: one walking in is a
+    // stride further off the tick before, one carried to the door further.)
     let mut before: std::collections::HashMap<u32, (f32, f32, State)> = std::collections::HashMap::new();
-    let (mut beds, mut far, mut seated) = (0, 0.0f32, 0.0f32);
+    let (mut beds, mut far, mut step, mut seated) = (0, 0.0f32, 0.0f32, 0.0f32);
     for _ in 0..2 * DAY_TICKS {
         game.tick();
         for n in game.npcs.iter().filter(|n| n.guest && n.at == inn) {
             if let Some(&(x, y, was)) = before.get(&n.id) {
                 if n.state == State::Home && was != State::Home {
                     beds += 1;
-                    far = far.max((x - door.0).hypot(y - door.1));
+                    far = far.max((n.x - door.0).hypot(n.y - door.1));
+                    step = step.max((n.x - x).hypot(n.y - y));
                 }
                 if n.state == State::Loiter {
                     seated = seated.max((n.x - door.0).hypot(n.y - door.1));
@@ -13825,6 +13839,7 @@ fn a_guest_walks_to_the_inns_door_to_bed() {
     assert!(beds >= 2, "guests took beds at the inn: {beds}");
     assert!(seated > 5.0, "they had sat away from the door: {seated:.1} px");
     assert!(far <= BED_DOOR, "each went in at the door: the furthest was {far:.1} px from it");
+    assert!(step <= NPC_SPEED * ROAD_PACE, "and walked to it: a last step of {step:.1} px");
 }
 
 /// A site whose tree its builders cannot walk to is built all the same
@@ -13927,6 +13942,7 @@ fn those_waiting_to_come_come_whatever_the_stores_hold() {
     let mut game = Game::with_world(World::blank(2048), 37);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(AS_BEFORE);
     for x in [940.0, 970.0, 1080.0, 1110.0] {
         game.place_built(pose(Kind::House, x, 1100.0, 0.0, -1.0)).unwrap();
     }
