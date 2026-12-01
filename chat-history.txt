@@ -4636,6 +4636,10 @@ if any other image is done "drawn by hand" then redo them as well even if not li
 Lets reserch how we can add magic to the game. i think right now mining blue crystals, these then need to be infused with mana in a magic circkle, or a stone circkle, then a mage tower on person using it, but this would not increase the complexity like the cannons did, so hwo can we do this or is there some else weapon we can use requireing the entire explosive chain line. what can be th max tier wepon fo the game
 yes write up the magic-plan
   (The plan: dokumentation/magic-plan.md)
+dont lock balista to wave, i dont like artificial locks. Lets start implement the magic tower and magic system. the stones for the charging of the stones and the tower can be red, like painted rune carvings are painted nowdays. raids gather outside attack range, magic can be used once the tech tree been traversed, crystal mines can be blue, when infused in the stone circkle it becomes red. thunder mortar sounds good to. the magic tower can use 5 rune stones for the "corners", the tower can aslo be round like cannon. infused stones is needed for mage tower and thunder mortar. generate any image needed, and genreate sounds if needed
+  Besides the ballista, three more things wait for a wave today (iron mine, weaponsmith, iron mail). Which wave locks should go? -> Ballista and mail (Recommended)
+  How should building the mage tower work? -> 5 infused crystals (Recommended)
+  What should the red, charged crystal be called in the game (the raw blue one is CRYSTALS)? -> RUNE STONES
 
 == Session 55301605 (2026-12-01) ==
 ashenfort-site optimize it for google, is there things we miss that will help us on google

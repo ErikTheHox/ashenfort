@@ -790,14 +790,13 @@ pub const CHARCOAL_DAY: u32 = SEASON_DAYS + 2;
 /// "roughly same time or a few days after the first wave", so the first is
 /// met by the militia and the bowmen, and no end tech "before first day of
 /// the next year"): an iron mine may be marked from IRON_BEFORE_WAVE days
-/// before the first wave - the first day of that autumn - a weaponsmith
-/// from the day wave WEAPONSMITH_WAVE comes, a ballista from wave
-/// LATE_WAVE's, the first day of the second year, and no mail is made
-/// before that day. For the player and the villagers alike
-/// (`Game::opens`, `Game::mail_in`), while the raids are on.
+/// before the first wave - the first day of that autumn - and a
+/// weaponsmith from the day wave WEAPONSMITH_WAVE comes. For the player and
+/// the villagers alike (`Game::opens`), while the raids are on. (The
+/// ballista and mail waited for the third wave till 2026-12-01, the owner:
+/// "i dont like artificial locks".)
 pub const IRON_BEFORE_WAVE: u32 = SEASON_DAYS / 2;
 pub const WEAPONSMITH_WAVE: u32 = 1;
-pub const LATE_WAVE: u32 = 3;
 /// A brick kiln (the tile kiln, and its roof tiles bricks, until 2026-11-25:
 /// the owner) fires 2 clay into 2 bricks, with a unit of wood, every
 /// TILE_TICKS, while the stores hold fewer than the houses roofing in tiles
