@@ -1,0 +1,5 @@
+# The troops' pictures (`art::TROOPS`, in `war::Arm` order: bowman, swordsman, militia): name|description.
+# python3 tools/pixellab.py pixflux assets/ui/troops/NAME.png 64 64 "pixel art game icon of DESCRIPTION, single figure, full body, seen from the front, large, filling the frame, centered, muted earthy colours, dark outline, no background, no ground, no text" 21
+bowman|a medieval bowman in a green hood and a leather jerkin holding a wooden longbow, a quiver of arrows at his back
+swordsman|a medieval swordsman in iron mail and an iron helmet holding an iron sword and a round wooden shield with an iron rim
+militia|a medieval village militiaman in a plain brown tunic and a padded cap holding a long wooden spear upright

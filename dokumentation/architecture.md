@@ -3460,7 +3460,12 @@ icon (`Cost`), what it makes as its card's recipe band (`Band`, from `npc::recip
 A building that brings goods in rather than making them (forager, hunter's lodge, fishery, hay
 cutter, sheep and pig farms, farm) has no recipe: `ui::gathered` gives its band instead - each
 good and how much a trip or a head, a farm's crops by icon alone (figure 0 is drawn without a
-number) - so the food tab's tips read as the resources tab's (the owner, 2026-11-26).
+number) - so the food tab's tips read as the resources tab's (the owner, 2026-11-26). A
+garrison's and a militia hall's band is `ui::hired`: for each arm it raises, the people picture
+(the villager a recruit is), `war::kit` and a bowman's `ARROWS_CARRIED` > the troop (the owner,
+2026-12-01). A band's icon is a `BandIcon`: a good, one of the top bar's pictures
+(`art::pic_large`) or a troop (`art::troop_icon`: `assets/ui/troops/`, in `Arm` order, made
+64x64 from `tools/troop_icons.txt`, the command at its top).
 
 ### Site felling and the slower game (2026-11-26)
 
