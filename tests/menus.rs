@@ -458,7 +458,7 @@ fn the_new_game_page_picks_the_map_its_size_and_the_dead() {
     let ui = Frame::layer(320, 180, UI_DETAIL);
     let mut page = SetupPage { pick: SETUP_FIRST };
     let first = page.setup(7);
-    assert_eq!((first.layout, first.size, first.seed, first.wave_later), (Layout::Valley, 8192, 7, 0));
+    assert_eq!((first.layout, first.size, first.seed, first.wave_later), (Layout::Valley, 4096, 7, 0));
     for (row, k) in [(0, 2), (1, 0), (2, 2)] {
         let (x, y) = page.spot(&ui, SetupHit::Pick(row, k));
         assert!((0..320).contains(&x) && (0..180).contains(&y), "the plank is on the screen: {x}, {y}");
@@ -466,7 +466,7 @@ fn the_new_game_page_picks_the_map_its_size_and_the_dead() {
         page.pick[row] = k;
     }
     let picked = page.setup(7);
-    assert_eq!((picked.layout, picked.size, picked.wave_later), (Layout::Open, 4096, 12));
+    assert_eq!((picked.layout, picked.size, picked.wave_later), (Layout::Open, 3072, 12));
     for button in [SetupHit::Start, SetupHit::Back] {
         let (x, y) = page.spot(&ui, button);
         assert!((0..320).contains(&x) && (0..180).contains(&y), "the button is on the screen: {x}, {y}");

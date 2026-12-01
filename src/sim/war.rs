@@ -2662,9 +2662,14 @@ impl Game {
     /// them: `step_companies`). One whose way brings it within reach: it
     /// stands where it is. Else to the nearest place in its ground that
     /// has the nearest of them in reach, clear of the other companies
-    /// (`bow_place`). Looked at afresh every GUARD_RETHINK ticks.
+    /// (`bow_place`). Looked at afresh every GUARD_RETHINK ticks. Off its
+    /// post it stands, to shoot or to wait, only COMPANY_ROOM clear of the
+    /// other companies; else it goes on to its place. (One that stopped
+    /// on its way as the dead came in reach stood 30 px from the next,
+    /// 2026-12-01. At its post, where it was put, it stands all the same.)
     fn bow_aim(&mut self, k: usize, ground: &Ground, base: (f32, f32), anchor: (f32, f32)) -> Aim {
-        if let Some(d) = self.quarry(BOW_RANGE, anchor, true) {
+        let stands = (anchor.0 - base.0).hypot(anchor.1 - base.1) < 3.0 || self.roomy(k, anchor);
+        if stands && let Some(d) = self.quarry(BOW_RANGE, anchor, true) {
             return Aim::Fight(d);
         }
         let tick = self.clock.tick;
@@ -2672,19 +2677,32 @@ impl Game {
         if c.lie_at.is_some_and(|at| tick < at + GUARD_RETHINK) {
             return c.lie.filter(|l| l.base == base).map_or(Aim::None, Aim::Wait);
         }
-        let lie = self.bow_place(k, ground, base, anchor);
+        let lie = self.bow_place(k, ground, base, anchor, stands);
         let c = &mut self.companies[k];
         (c.lie, c.lie_at) = (lie, Some(tick));
         lie.map_or(Aim::None, Aim::Wait)
     }
 
-    /// `bow_aim`'s place: `anchor` if the way of one of the GUARD_TRACED
-    /// nearest of the dead runs within BOW_STAND of it; else the cell of the
+    /// Is `at` COMPANY_ROOM clear of the companies but `k` - where they
+    /// stand, and where they are going?
+    fn roomy(&self, k: usize, at: (f32, f32)) -> bool {
+        self.companies
+            .iter()
+            .enumerate()
+            .filter(|&(j, o)| j != k && o.formed)
+            .flat_map(|(_, o)| [Some(o.anchor), o.lie.map(|l| l.at)])
+            .flatten()
+            .all(|o| (o.0 - at.0).hypot(o.1 - at.1) >= COMPANY_ROOM)
+    }
+
+    /// `bow_aim`'s place: `anchor` if it `stands` there and the way of one
+    /// of the GUARD_TRACED nearest of the dead runs within BOW_STAND of it;
+    /// else the cell of the
     /// ground (walked no further than GUARD_REACH) nearest `anchor` with
     /// the nearest of the dead within BOW_STAND, none of the other
     /// companies out - where they stand, or where they are going - within
     /// COMPANY_ROOM of it. None: none of the dead near, or no such place.
-    fn bow_place(&self, k: usize, ground: &Ground, base: (f32, f32), anchor: (f32, f32)) -> Option<Lie> {
+    fn bow_place(&self, k: usize, ground: &Ground, base: (f32, f32), anchor: (f32, f32), stands: bool) -> Option<Lie> {
         let c = CELL as f32;
         let mut near: Vec<(f32, usize)> = (0..self.skeletons.len())
             .filter(|&i| !self.skeletons[i].kind.flies())
@@ -2696,7 +2714,7 @@ impl Game {
         let first = *near.first()?;
         let look = |i: usize| (self.skeletons[i].x, self.skeletons[i].y);
         // Coming into reach on its way: stand.
-        for &(_, i) in &near {
+        for &(_, i) in near.iter().filter(|_| stands) {
             let d = &self.skeletons[i];
             let (mut cx, mut cy) = ((d.x / c).floor() as i32, (d.y / c).floor() as i32);
             for _ in 0..GUARD_TRACE {
@@ -2712,6 +2730,15 @@ impl Game {
         let (tx, ty) = look(first.1);
         // (The others where they stand and where they are going.)
         let others: Vec<(f32, f32)> = self.companies.iter().enumerate().filter(|&(j, o)| j != k && o.formed).flat_map(|(_, o)| [Some(o.anchor), o.lie.map(|l| l.at)]).flatten().collect();
+        // (Nor one the straight way to which passes one of them by, where it
+        // stands, within COMPANY_ROOM: one sent on past the next, to the
+        // dead beyond it, went by it 29 px off - 2026-12-01.)
+        let standing: Vec<(f32, f32)> = self.companies.iter().enumerate().filter(|&(j, o)| j != k && o.formed).map(|(_, o)| o.anchor).collect();
+        let by = |to: (f32, f32), o: (f32, f32)| {
+            let (dx, dy) = (to.0 - anchor.0, to.1 - anchor.1);
+            let t = (((o.0 - anchor.0) * dx + (o.1 - anchor.1) * dy) / (dx * dx + dy * dy).max(0.01)).clamp(0.0, 1.0);
+            (anchor.0 + dx * t - o.0).hypot(anchor.1 + dy * t - o.1)
+        };
         let r = (BOW_STAND / c).ceil() as i32;
         let (mx, my) = ((tx / c).floor() as i32, (ty / c).floor() as i32);
         (-r..=r)
@@ -2719,6 +2746,7 @@ impl Game {
             .map(|(cx, cy)| (cx as f32 * c + c / 2.0, cy as f32 * c + c / 2.0))
             .filter(|&(x, y)| (x - tx).hypot(y - ty) < BOW_STAND && ground.walk(x, y).is_some_and(|w| w <= GUARD_REACH))
             .filter(|&(x, y)| others.iter().all(|o| (o.0 - x).hypot(o.1 - y) >= COMPANY_ROOM))
+            .filter(|&(x, y)| standing.iter().all(|&o| by((x, y), o) >= COMPANY_ROOM))
             .min_by(|a, b| (a.0 - anchor.0).hypot(a.1 - anchor.1).total_cmp(&(b.0 - anchor.0).hypot(b.1 - anchor.1)))
             .map(|at| Lie { at, look: (tx, ty), base })
     }

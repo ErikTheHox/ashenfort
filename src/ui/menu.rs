@@ -183,7 +183,7 @@ impl SetupPage {
             ["MOUNTAINS HERE AND THERE, ROADS FROM EVERY SIDE", "THE DEAD COME FROM THE EAST FIRST, THEN ANY SIDE"],
         ][self.pick[0]];
         let side = MAP_SIZES[self.pick[1]];
-        let size = ["A QUARTER OF THE NORMAL MAP", "ROOM FOR A GREAT TOWN", "FOUR TIMES THE NORMAL MAP, SLOW TO MAKE"][self.pick[1]];
+        let size = ["ABOUT HALF THE NORMAL MAP", "ROOM FOR A GREAT TOWN", "FOUR TIMES THE NORMAL MAP"][self.pick[1]];
         let size = if IN_BROWSER { "THE BROWSER DEMO'S ONLY MAP" } else { size };
         let dead = ["THE FIRST WAVE COMES IN MID-AUTUMN, YEAR 1", "THE DEAD COME 6 DAYS LATER: THE FIRST WAVE IN WINTER", "THE DEAD COME 12 DAYS LATER: THE FIRST WAVE IN YEAR 2"][self.pick[2]];
         [map[0].to_string(), map[1].to_string(), format!("{side} X {side} PIXELS: {size}"), dead.to_string()]
