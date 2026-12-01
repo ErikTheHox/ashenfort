@@ -350,9 +350,9 @@ pub const NPC_SPEED: f32 = 1.4;
 /// on a road worn as far as it goes. Faster paths draw more feet, which wears
 /// them further.
 pub const ROAD_PACE: f32 = 1.7;
-/// (30% fewer since 2026-11-26, the owner: "the game needs to slow down";
-/// 50 and 8 till then.)
-pub const START_SETTLERS: u32 = 35;
+/// (30 since 2026-12-01, the owner's; 35 from 2026-11-26, 30% fewer, the
+/// owner: "the game needs to slow down"; 50 and 8 till then.)
+pub const START_SETTLERS: u32 = 30;
 /// Every building but a house and a wall section costs this much more wood,
 /// stone and bricks than its table says (the owner, 2026-11-26: "20-40%").
 pub const COST_RAISE: f32 = 1.3;
