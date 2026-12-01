@@ -2081,6 +2081,12 @@ impl Game {
             // `nav::clearance`: in a tight place the column narrows, and
             // does not grind its flank along the rock.)
             let nearer = self.nav.clear_at(to.0, to.1) > self.nav.clear_at(at.0, at.1);
+            // (Nor, on the march away from the town, nearer rock or water
+            // no one wades than its wide berth: the column narrows there,
+            // its flank too keeps off the land - the owner, 2026-12-01.)
+            let marching = self.tide.as_ref().and_then(|tide| tide.near_at(s.x, s.y)).is_none_or(|d| d > WIDE_FADE_OUT);
+            let (room_to, room_at) = (self.nav.room_at(to.0, to.1) as f32, self.nav.room_at(at.0, at.1) as f32);
+            let nearer = nearer || marching && room_to < room_at && room_to < WIDE_KEEP && room_to < self.berth(s.x, s.y);
             // (Nor, before the horn, nearer the town than where it halts:
             // the push is across a straight line and the halt's line bends
             // with the wall - of a thousand halted before a round town,
@@ -2090,6 +2096,27 @@ impl Game {
             let inward = self.musters[m].storm.is_none() && near(nx, ny).zip(near(s.x, s.y)).is_some_and(|(to, from)| to < RAID_MUSTER + halt - 1.0 && to < from);
             if push.abs() > 0.01 && !other && !nearer && !inward && self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny) {
                 (s.x, s.y) = (nx, ny);
+            }
+        }
+        // (On the march, away from the town: one within its wide berth of
+        // rock or water no one wades steps away from it, the nearer the
+        // harder - up the room it has - so the column narrows there and
+        // its flank keeps off the land; the owner, 2026-12-01.)
+        if self.musters[m].storm.is_none() && self.tide.as_ref().and_then(|tide| tide.near_at(s.x, s.y)).is_none_or(|d| d > WIDE_FADE_OUT) {
+            let c = CELL as f32;
+            let room = |x: f32, y: f32| self.nav.room_at((x / c).floor() as i32, (y / c).floor() as i32) as f32;
+            let here = room(s.x, s.y);
+            let keep = if here < WIDE_KEEP { self.berth(s.x, s.y) } else { WIDE_KEEP };
+            if here < keep {
+                let (gx, gy) = (room(s.x + c, s.y) - room(s.x - c, s.y), room(s.x, s.y + c) - room(s.x, s.y - c));
+                let l = gx.hypot(gy);
+                let step = WIDE_REPEL * (keep - here) / keep;
+                let (nx, ny) = if l > 0.0 { (s.x + gx / l * step, s.y + gy / l * step) } else { (s.x, s.y) };
+                let cell = |x: f32, y: f32| ((x / c).floor() as i32, (y / c).floor() as i32);
+                let (to, at) = (cell(nx, ny), cell(s.x, s.y));
+                if l > 0.0 && self.world.inside(nx as i32, ny as i32) && !self.barred(s.kind, nx, ny) && self.way_at(to.0, to.1) != DIR_NONE && (to == at || self.way_at(to.0, to.1) == self.way_at(at.0, at.1) || room(nx, ny) > here) {
+                    (s.x, s.y) = (nx, ny);
+                }
             }
         }
         // (Before the horn, one that the press behind it has pushed inside
@@ -2133,6 +2160,16 @@ impl Game {
                         })
             }
         }
+    }
+
+    /// How many cells off rock and water no one wades one of the dead on the
+    /// march keeps (its wide berth, WIDE_KEEP): no more than WIDE_BERTH of
+    /// the room the middle of the ground it is on has (`Nav::ridge`) - in a
+    /// pass narrower than two berths the column keeps to its middle by as
+    /// much as there is, not all of it in one file down the middle.
+    fn berth(&self, x: f32, y: f32) -> f32 {
+        let c = CELL as f32;
+        WIDE_KEEP.min(self.nav.ridge_at((x / c).floor() as i32, (y / c).floor() as i32) as f32 * WIDE_BERTH)
     }
 
     /// How broad the open ground is where a raid coming by `from` will

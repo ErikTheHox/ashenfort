@@ -94,6 +94,7 @@ pub fn run(args: &Args) {
         "inspect" => return inspect(args),
         "raidmap" => return raid_map(args),
         "raidtrials" => return raid_trials(args),
+        "svalley" => return s_valley(args),
         "frames" => return frames(args),
         "title" => return title_scene(args),
         "tools" => return tools_shots(args),
@@ -5115,6 +5116,22 @@ struct RaidReport {
     on_rock: u32,
     in_water: u32,
     at_rock: usize,
+    /// On the march, far out (more than RAID_MUSTER + 150 px from the
+    /// works, before the halt; fliers left out): walker-ticks within 8, 16
+    /// and 32 px of rock or water no one wades, and of them all - how
+    /// cleanly it keeps off the land (the owner, 2026-12-01: "if the army
+    /// scrapes the mountain/wall then that is bad and should give a lower
+    /// score"). `scrape`.
+    near: [u64; 3],
+    marching: u64,
+    /// Of those on the march so: how many walkers ever touched (stood in a
+    /// cell beside) rock, and how many water no one wades.
+    rock_hits: usize,
+    lake_hits: usize,
+    /// Walker-ticks in each walking cell, all the way (`s_valley`'s picture).
+    heat: Vec<u32>,
+    /// Touches of rock or a lake where there was room to keep off, by cell.
+    touch: Vec<u32>,
     stuck: usize,
     /// Those that stood still 1,500 ticks on the way and came on all the same.
     held: usize,
@@ -5129,6 +5146,14 @@ struct RaidReport {
 }
 
 impl RaidReport {
+    /// Shares (per cent) of the march's walker-ticks within 8, 16 and 32 px
+    /// of rock or water no one wades, and the scrape score made of them -
+    /// the nearer, the dearer: 4, 2 and 1 times. 0 is clean.
+    fn scrape(&self) -> ([f32; 3], f32) {
+        let share = self.near.map(|k| 100.0 * k as f32 / self.marching.max(1) as f32);
+        (share, 4.0 * share[0] + 2.0 * share[1] + share[2])
+    }
+
     /// What is wrong with it, if anything.
     fn faults(&self) -> Vec<String> {
         let n = self.n.max(1) as f32;
@@ -5206,10 +5231,75 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
         })
     });
     let window = raid_window(game);
+    let every: u64 = std::env::var("AF_EVERY").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
     let map = |game: &Game, what: &str| {
         if let Some((out, name)) = maps {
             let _ = raid_plan(game, window, 1).save(Path::new(out).join(format!("{name}_{what}.png")));
         }
+    };
+    // How far each walking cell is from rock or water no one wades, in px
+    // (a chamfer pass down and one back up: 4 px a step, 5.66 on the slant).
+    let room = |what: u8| {
+        let n = game.nav.n;
+        let mut d: Vec<f32> = (0..n * n).map(|i| if game.nav.land_shut(i % n, i / n) == what { 0.0 } else { f32::MAX }).collect();
+        let c = CELL as f32;
+        let steps = [(-1i32, 0i32, c), (-1, -1, c * 1.414), (0, -1, c), (1, -1, c * 1.414)];
+        for pass in 0..2 {
+            for k in 0..n * n {
+                let i = if pass == 0 { k } else { n * n - 1 - k };
+                let (x, y) = ((i % n) as i32, (i / n) as i32);
+                for &(dx, dy, w) in &steps {
+                    let (dx, dy) = if pass == 0 { (dx, dy) } else { (-dx, -dy) };
+                    let (nx, ny) = (x + dx, y + dy);
+                    if nx >= 0 && ny >= 0 && (nx as usize) < n && (ny as usize) < n {
+                        let v = d[ny as usize * n + nx as usize] + w;
+                        if v < d[i] {
+                            d[i] = v;
+                        }
+                    }
+                }
+            }
+        }
+        d
+    };
+    let (rock_room, lake_room, cells) = (room(1), room(2), game.nav.n);
+    // (How far from rock, and from water no one wades.)
+    let room_at = |x: f32, y: f32| {
+        let (cx, cy, n) = ((x / CELL as f32) as usize, (y / CELL as f32) as usize, cells);
+        let i = cy.min(n - 1) * n + cx.min(n - 1);
+        (rock_room[i], lake_room[i])
+    };
+    let (mut rock_hit, mut lake_hit): (HashSet<u32>, HashSet<u32>) = Default::default();
+    r.heat = vec![0; cells * cells];
+    r.touch = vec![0; cells * cells];
+    // Where the land left room to keep off it: within 80 px (20 cells) a
+    // cell 48 px or more from rock and water. In a gorge narrower than
+    // that a touch is no fault of the way - not counted.
+    let roomy = {
+        let n = cells;
+        let free: Vec<bool> = (0..n * n).map(|i| rock_room[i].min(lake_room[i]) >= 48.0).collect();
+        let reach = 20usize;
+        let mut along = vec![false; n * n];
+        for y in 0..n {
+            let mut last = None::<usize>;
+            let row: Vec<Option<usize>> = (0..n).map(|x| { if free[y * n + x] { last = Some(x); } last }).collect();
+            let mut next = None::<usize>;
+            for x in (0..n).rev() {
+                if free[y * n + x] { next = Some(x); }
+                along[y * n + x] = row[x].is_some_and(|l| x - l <= reach) || next.is_some_and(|nx| nx - x <= reach);
+            }
+        }
+        let mut out = vec![false; n * n];
+        for x in 0..n {
+            let mut last = None::<usize>;
+            let col: Vec<Option<usize>> = (0..n).map(|y| { if along[y * n + x] { last = Some(y); } last }).collect();
+            let mut next = None::<usize>;
+            for y in (0..n).rev() {
+                if along[y * n + x] { next = Some(y); }
+                out[y * n + x] = col[y].is_some_and(|l| y - l <= reach) || next.is_some_and(|ny| ny - y <= reach);
+            }
+        }
+        out
     };
     // (Each walker: where it was, how long it has stood still, and how far from the town; and where it rose.)
     let mut last: HashMap<u32, (f32, f32, u32, f32)> = HashMap::new();
@@ -5241,6 +5331,10 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
         }
         if horn_at.is_some_and(|h| t == h + 600) {
             map(game, "storm");
+        }
+        // (And with `AF_EVERY`, every so many ticks.)
+        if every > 0 && t > 0 && t % every == 0 {
+            map(game, &format!("t{t:05}"));
         }
         let Some(tide) = game.tide.as_ref() else { continue };
         // Those of the raid there are: where, and how far from the town.
@@ -5293,6 +5387,27 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
             }
             // (Not where it rose, the raid still forming up there.)
             let gone = rose.get(&id).is_none_or(|r| (x - r.0).abs() + (y - r.1).abs() > 200.0);
+            if let Some(h) = r.heat.get_mut(((y / CELL as f32) as usize).min(cells - 1) * cells + ((x / CELL as f32) as usize).min(cells - 1)) {
+                *h += 1;
+            }
+            let i = ((y / CELL as f32) as usize).min(cells - 1) * cells + ((x / CELL as f32) as usize).min(cells - 1);
+            if !kind.flies() && !halted && gone && far > RAID_MUSTER + 150.0 && far < f32::MAX && roomy[i] {
+                let (rock, lake) = room_at(x, y);
+                let d = rock.min(lake);
+                // (Beside it: in the cell next to it, straight or aslant.)
+                if rock <= 6.0 {
+                    rock_hit.insert(id);
+                    r.touch[i] += 1;
+                }
+                if lake <= 6.0 {
+                    lake_hit.insert(id);
+                    r.touch[i] += 1;
+                }
+                r.marching += 1;
+                for (k, most) in [8.0, 16.0, 32.0].into_iter().enumerate() {
+                    r.near[k] += (d < most) as u64;
+                }
+            }
             if still >= 400 && !halted && gone {
                 let rock = |dx: f32, dy: f32| game.world.inside((x + dx) as i32, (y + dy) as i32) && game.world.ground[game.world.idx((x + dx) as usize, (y + dy) as usize)] == crate::world::G_MOUNTAIN;
                 if [(1.0, 0.0), (0.7, 0.7), (0.0, 1.0), (-0.7, 0.7), (-1.0, 0.0), (-0.7, -0.7), (0.0, -1.0), (0.7, -0.7)].iter().any(|&(ux, uy)| rock(ux * 6.0, uy * 6.0) || rock(ux * 12.0, uy * 12.0)) {
@@ -5374,6 +5489,7 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
             )
         })
         .collect();
+    (r.rock_hits, r.lake_hits) = (rock_hit.len(), lake_hit.len());
     r.inside = inside.len();
     r.came = came.values().copied().collect();
     r.came.sort_unstable();
@@ -5389,10 +5505,10 @@ fn follow_raid(game: &mut Game, cap: u64, maps: Option<(&str, &str)>) -> RaidRep
 /// from a garrison of their own up on it at each of the four. Stepped on
 /// till the soldiers are up and the ways mapped. None where the hall has
 /// no ground to stand on.
-fn trial_town(size: usize, seed: u64, kind: &crate::world::MapKind, houses: u32, wall: bool, bows: u8) -> Option<Game> {
+fn trial_town(size: usize, seed: u64, kind: &crate::world::MapKind, layout: crate::world::Layout, houses: u32, wall: bool, bows: u8) -> Option<Game> {
     use crate::sim::war::Arm;
     use crate::sim::Command;
-    let mut game = Game::with_world(World::generate_laid(size, seed, kind, crate::world::Layout::Open), seed);
+    let mut game = Game::with_world(World::generate_laid(size, seed, kind, layout), seed);
     let ((cx, cy), reach) = ready_town(&mut game, houses, true)?;
     (game.debug.instant_build, game.debug.instant_garrison, game.locks_off) = (true, true, true);
     let r = reach + 70.0;
@@ -5443,6 +5559,164 @@ fn trial_town(size: usize, seed: u64, kind: &crate::world::MapKind, houses: u32,
 /// with them (`rise`). `AF_MAPS=1`: maps of each raid as it halts, at the
 /// horn, 600 ticks on and at the end, and of any line on the march, into
 /// `--out`. Each raid is followed for `--ticks` at the most (16,000).
+/// The S valley (the owner, 2026-12-01: "create a valley like S curved, 2
+/// lakes in some parts close to north and one to the southern mountain wall
+/// and see how many times you hit them with the army and that will score
+/// that path finding algorithm"): a map 4,096 px across, all mountain but
+/// an open basin in the west - a town hall in a square of stone wall 640 px
+/// a side - and a valley 460 px broad winding from it to the east edge in
+/// one whole S, an 80 px gorge in it near the way in (a narrow pass must
+/// stay a way), two lakes against its north wall and one against its south
+/// wall, each taking a third of its breadth. Variant 2 is the same mirrored
+/// north to south. A mixed wave of each size in `AF_DEAD` (300, 1000, 3000)
+/// for each variant in `AF_SEEDS` (1, 2) risen at the east edge and
+/// followed (`follow_raid`, maps with `AF_MAPS=1`): a line each and the mean
+/// scrape score - 0 clean; the walkers that touched rock or a lake on the
+/// march; and how long it took to halt.
+fn s_valley(args: &Args) {
+    let list = |name: &str, or: &str| std::env::var(name).unwrap_or(or.to_string()).split(',').filter_map(|v| v.parse::<u32>().ok()).collect::<Vec<u32>>();
+    let cap = if args.ticks == 0 { 16_000 } else { args.ticks };
+    let maps = std::env::var("AF_MAPS").is_ok_and(|v| v != "0");
+    println!("variant  dead | halted   horn | touched rock, a lake | within 8/16/32 px %, scrape | on rock, in water | stood at rock, stuck | ms a tick");
+    let (mut scores, mut touched, mut faulty) = (Vec::new(), 0usize, 0);
+    for variant in list("AF_SEEDS", "1,2") {
+        for dead in list("AF_DEAD", "300,1000,3000") {
+            let mut game = s_valley_town(variant == 2);
+            // (All of it in sight, as to a player watching the march: out of
+            // sight and far out the dead are hurried on in file, `far_off`.)
+            (game.view, game.lod) = (Some(crate::sim::View::of(2048.0, 2048.0, 4096.0, 4096.0, 1)), true);
+            if let Err(why) = rise(&mut game, dead, 0, true, 1) {
+                println!("variant {variant}, {dead}: no wave ({why})");
+                continue;
+            }
+            let name = format!("svalley_{variant}_{dead}");
+            let r = follow_raid(&mut game, cap, maps.then_some((args.out.as_str(), name.as_str())));
+            let ((share, score), tick) = (r.scrape(), |t: Option<u64>| t.map_or("-".to_string(), |t| t.to_string()));
+            println!("{variant:>7} {dead:>5} | {:>6} {:>6} | {:>5} {:>5} | {:>4.1} {:>4.1} {:>4.1} {:>5.1} | {:>5} {:>5} | {:>4} {:>4} | {:.2}", tick(r.halted), tick(r.horn), r.rock_hits, r.lake_hits, share[0], share[1], share[2], score, r.on_rock, r.in_water, r.at_rock, r.stuck, r.ms);
+            let faults = r.faults();
+            if !faults.is_empty() {
+                faulty += 1;
+                println!("    FAULT: {}", faults.join("; "));
+            }
+            scores.push(score);
+            touched += r.rock_hits + r.lake_hits;
+            if maps {
+                // The whole march: a pixel a walking cell - rock grey, water
+                // blue, open ground green, and where they walked red, the
+                // more the brighter.
+                let n = game.nav.n;
+                let most = r.heat.iter().copied().max().unwrap_or(1).max(1) as f32;
+                let img = image::RgbImage::from_fn(n as u32, n as u32, |cx, cy| {
+                    let i = cy as usize * n + cx as usize;
+                    let h = r.heat[i];
+                    if r.touch[i] > 0 {
+                        return image::Rgb([255, 230, 0]);
+                    }
+                    if h > 0 {
+                        let v = (0.35 + 0.65 * (h as f32 / most).sqrt()).min(1.0);
+                        return image::Rgb([(255.0 * v) as u8, 30, 30]);
+                    }
+                    match game.nav.land_shut(cx as usize, cy as usize) {
+                        1 => image::Rgb([110, 110, 110]),
+                        2 => image::Rgb([40, 80, 200]),
+                        _ => image::Rgb([60, 120, 50]),
+                    }
+                });
+                let _ = img.save(Path::new(&args.out).join(format!("{name}_trail.png")));
+            }
+        }
+    }
+    println!("{} raids, {faulty} with a fault; scrape score mean {:.1}, worst {:.1}; {touched} walkers touched rock or a lake", scores.len(), scores.iter().sum::<f32>() / scores.len().max(1) as f32, scores.iter().copied().fold(0.0, f32::max));
+}
+
+/// The S valley's town (`s_valley`), mirrored north to south with `flip`:
+/// the ways mapped; dawn. (Also `tests/raid_march.rs`.)
+pub fn s_valley_town(flip: bool) -> Game {
+    use crate::sim::building::Pose;
+    use crate::sim::Command;
+    use crate::world::{G_DEEP, G_GRASS, G_MOUNTAIN};
+    const SIZE: usize = 4096;
+    let mid = SIZE as f32 / 2.0;
+    let (town, basin) = ((1100.0f32, mid), 1000.0f32);
+    let mut world = World::blank(SIZE);
+    world.ground.fill(G_MOUNTAIN);
+    // The valley's middle line, a point every 4 px: one whole S from the
+    // basin's edge to the map's east edge; how far each point is along it
+    // (0 to 1).
+    let (x0, amp) = (1900.0f32, 450.0f32);
+    let sign = if flip { -1.0 } else { 1.0 };
+    let line: Vec<(f32, f32, f32)> = (0..)
+        .map(|k| x0 - 40.0 + 4.0 * k as f32)
+        .take_while(|&x| x < SIZE as f32 + 40.0)
+        .map(|x| {
+            let t = ((x - x0) / (SIZE as f32 - x0)).clamp(0.0, 1.0);
+            (x, mid + sign * amp * (std::f32::consts::TAU * t).sin(), t)
+        })
+        .collect();
+    // (Half its breadth there: 230 px, 40 in the gorge.)
+    let half = |t: f32| if (0.86..0.92).contains(&t) { 40.0 } else { 230.0 };
+    // Each pixel's distance to the line and the point it is nearest:
+    // stamped out round each point as far as the valley is broad.
+    let mut near = vec![(f32::MAX, 0.0f32); SIZE * SIZE];
+    for &(lx, ly, t) in &line {
+        let r = 232.0f32;
+        for y in (ly - r).max(0.0) as usize..((ly + r) as usize).min(SIZE - 1) {
+            for x in (lx - r).max(0.0) as usize..((lx + r) as usize).min(SIZE - 1) {
+                let d = (x as f32 - lx).hypot(y as f32 - ly);
+                let c = &mut near[y * SIZE + x];
+                if d < c.0 {
+                    *c = (d, t);
+                }
+            }
+        }
+    }
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let (d, t) = near[y * SIZE + x];
+            if d < half(t) || (x as f32 - town.0).hypot(y as f32 - town.1) < basin {
+                world.ground[y * SIZE + x] = G_GRASS;
+            }
+        }
+    }
+    // The lakes: against the north wall at a third and three quarters of
+    // the way, against the south wall half way - each 95 px round, its
+    // middle 60 px in from the wall (so it runs into the rock).
+    let at = |t: f32| line.iter().min_by(|a, b| (a.2 - t).abs().total_cmp(&(b.2 - t).abs())).map(|&(x, y, _)| (x, y)).unwrap();
+    for (t, north) in [(0.3f32, true), (0.75, true), (0.52, false)] {
+        let ((ax, ay), (bx, by)) = (at(t - 0.01), at(t + 0.01));
+        let l = (bx - ax).hypot(by - ay).max(0.01);
+        // (The normal toward the north - up the map - mirrored with the map.)
+        let (mut nx, mut ny) = (-(by - ay) / l, (bx - ax) / l);
+        if ny > 0.0 {
+            (nx, ny) = (-nx, -ny);
+        }
+        let side = if north != flip { 1.0 } else { -1.0 };
+        let (cx, cy) = at(t);
+        let (lx, ly) = (cx + side * nx * (230.0 - 60.0), cy + side * ny * (230.0 - 60.0));
+        for y in (ly - 96.0) as usize..(ly + 96.0) as usize {
+            for x in (lx - 96.0) as usize..(lx + 96.0) as usize {
+                if (x as f32 - lx).hypot(y as f32 - ly) < 95.0 {
+                    world.ground[y * SIZE + x] = G_DEEP;
+                }
+            }
+        }
+    }
+    let mut game = Game::with_world(world, 1);
+    (game.autonomy, game.locks_off) = (false, true);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: town.0 + 0.5, y: town.1 + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.debug.instant_build = true;
+    let r = 320.0;
+    let corners = [(town.0 - r, town.1 - r), (town.0 + r, town.1 - r), (town.0 + r, town.1 + r), (town.0 - r, town.1 + r)];
+    for k in 0..4 {
+        game.apply(Command::PlaceLine(Kind::StoneWall, corners[k], None, corners[(k + 1) % 4], false)).unwrap();
+    }
+    for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
+        game.tick();
+    }
+    game.clock.tick = (game.clock.day() as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    game
+}
+
 fn raid_trials(args: &Args) {
     let list = |name: &str, or: &str| std::env::var(name).unwrap_or(or.to_string()).split(',').filter(|v| !v.is_empty()).map(str::to_string).collect::<Vec<String>>();
     let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
@@ -5451,13 +5725,15 @@ fn raid_trials(args: &Args) {
     let maps = env("AF_MAPS", 0) > 0;
     let mut faulty = 0;
     let mut runs = 0;
-    println!("town                  from  dead | halted   horn (together then, of) | at the works: a tenth, half, nine in ten | inside before the horn (at once) | slain: all, before the horn, alone, alone ahead | on the march: broad (column) | left, in the town | longest stood where it rose, held up 1,500 ticks on the way | ms a tick");
+    let mut scrapes: Vec<f32> = Vec::new();
+    println!("town                  from  dead | halted   horn (together then, of) | at the works: a tenth, half, nine in ten | inside before the horn (at once) | slain: all, before the horn, alone, alone ahead | on the march: broad (column) | within 8/16/32 px of rock or lake %, scrape | left, in the town | longest stood where it rose, held up 1,500 ticks on the way | ms a tick");
     let mut say = |name: &str, from: u32, dead: u32, r: &RaidReport| {
         let at = |share: f32| r.came.get(((r.came.len() as f32 * share) as usize).min(r.came.len().saturating_sub(1))).map_or("-".to_string(), |t| t.to_string());
         let tick = |t: Option<u64>| t.map_or("-".to_string(), |t| t.to_string());
-        println!("{name:<21} {:<5} {dead:>4} | {:>6} {:>6} ({:>4} of {:>4}) | {:>6} {:>6} {:>6} ({} came) | {:>4} ({:>3}) | {:>4} {:>4} {:>4} {:>4} | {:>5.0} ({:>3.0}) | {:>4} {:>4} | {:>5} {:>4} | {:.2}", ["next", "east", "south", "west", "north"][from.min(4) as usize], tick(r.halted), tick(r.horn), r.together, r.at_horn, at(0.1), at(0.5), at(0.9), r.came.len(), r.inside, r.inside_most, r.died, r.died_before, r.died_alone, r.died_ahead, r.march_broad, r.column, r.left, r.in_town, r.formed, r.held, r.ms);
+        println!("{name:<21} {:<5} {dead:>4} | {:>6} {:>6} ({:>4} of {:>4}) | {:>6} {:>6} {:>6} ({} came) | {:>4} ({:>3}) | {:>4} {:>4} {:>4} {:>4} | {:>5.0} ({:>3.0}) | {:>4.1} {:>4.1} {:>4.1} {:>5.1} | {:>4} {:>4} | {:>5} {:>4} | {:.2}", ["next", "east", "south", "west", "north"][from.min(4) as usize], tick(r.halted), tick(r.horn), r.together, r.at_horn, at(0.1), at(0.5), at(0.9), r.came.len(), r.inside, r.inside_most, r.died, r.died_before, r.died_alone, r.died_ahead, r.march_broad, r.column, r.scrape().0[0], r.scrape().0[1], r.scrape().0[2], r.scrape().1, r.left, r.in_town, r.formed, r.held, r.ms);
         let faults = r.faults();
         runs += 1;
+        scrapes.push(r.scrape().1);
         if !faults.is_empty() {
             faulty += 1;
             println!("    FAULT: {}", faults.join("; "));
@@ -5487,21 +5763,28 @@ fn raid_trials(args: &Args) {
         for kind in crate::world::MAP_KINDS.iter().filter(|k| kinds.iter().any(|key| key == k.key)) {
             for &seed in &seeds {
                 for &dead in &sizes {
-                    let Some(mut game) = trial_town(args.size, seed, kind, houses, wall, bows) else {
+                    let Some(mut game) = trial_town(args.size, seed, kind, args.layout, houses, wall, bows) else {
                         println!("{} seed {seed}: no ground for a town hall", kind.name);
                         continue;
                     };
-                    let from = 1 + (seed as u32 + dead / 100) % 4;
+                    // (`AF_FROM` one side for all - 0 where the map's next raid comes from, a valley's way in.)
+                    let from = std::env::var("AF_FROM").ok().and_then(|v| v.parse().ok()).unwrap_or(1 + (seed as u32 + dead / 100) % 4);
                     if let Err(why) = rise(&mut game, dead, 0, true, from) {
                         println!("{} seed {seed}, from {from}, {dead}: no wave ({why})", kind.name);
                         continue;
                     }
                     let name = format!("{}_{seed}_{dead}", kind.key);
+                    // (`AF_SEEN=1`: the whole map in sight, so far out the
+                    // march is walked, not hurried on in file - `far_off`.)
+                    if env("AF_SEEN", 0) > 0 {
+                        let size = game.world.size as f32;
+                        (game.view, game.lod) = (Some(crate::sim::View::of(size / 2.0, size / 2.0, size, size, 1)), true);
+                    }
                     let r = follow_raid(&mut game, cap, maps.then_some((args.out.as_str(), name.as_str())));
                     say(&format!("{} {seed}", kind.name), from, dead, &r);
                 }
             }
         }
     }
-    println!("{runs} raids followed, {faulty} with a fault");
+    println!("{runs} raids followed, {faulty} with a fault; scrape score mean {:.1}, worst {:.1} (0 clean)", scrapes.iter().sum::<f32>() / scrapes.len().max(1) as f32, scrapes.iter().copied().fold(0.0, f32::max));
 }

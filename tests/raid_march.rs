@@ -478,3 +478,49 @@ fn a_raid_gathered_is_ragged_not_on_a_ruler() {
     assert!(uneven >= 1.5, "not on a ruler: {uneven:.2} px");
     assert!((420.0..=560.0).contains(&broad), "as broad as it was: {broad:.0} px");
 }
+
+/// On the march the dead keep a wide berth from rock and lakes (the owner,
+/// 2026-12-01: "it would be better if they walked in the forest, even if it
+/// is slower, keeping away from the mountain should be promoted ... so the
+/// army does not scrape the walls"; `nav::wide`): on the S valley
+/// (`headless::s_valley_town` - one whole S, two lakes against its north
+/// wall and one against its south, an 80 px gorge near the way in) a raid
+/// of 300 marches from the east edge to the town, the whole map in sight.
+/// Of those that walked the valley out of the gorge, at most a few ever
+/// stood within 6 px of rock or a lake (none; 207 of 300 before); and
+/// every one came through the gorge.
+#[test]
+fn a_raid_keeps_a_wide_berth_from_rock_and_lakes() {
+    let mut game = ashenfort::headless::s_valley_town(false);
+    let size = game.world.size as f32;
+    (game.view, game.lod) = (Some(ashenfort::sim::View::of(size / 2.0, size / 2.0, size, size, 1)), true);
+    let mut mix = [0u32; 7];
+    mix[0] = 300;
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    // (Rock or deep water within 6 px, any way round.)
+    let near = |game: &Game, x: f32, y: f32| {
+        (-6i32..=6).flat_map(|dy| (-6i32..=6).map(move |dx| (dx, dy))).filter(|&(dx, dy)| dx * dx + dy * dy <= 36).any(|(dx, dy)| {
+            let (px, py) = (x as i32 + dx, y as i32 + dy);
+            game.world.inside(px, py) && matches!(game.world.ground[game.world.idx(px as usize, py as usize)], G_MOUNTAIN | G_DEEP)
+        })
+    };
+    let mut touched = std::collections::HashSet::new();
+    for _ in 0..14_000 {
+        game.tick();
+        // (In the valley between the basin and the gorge's mouth.)
+        for s in game.skeletons.iter().filter(|s| s.x > 2_150.0 && s.x < 3_700.0) {
+            if near(&game, s.x, s.y) {
+                touched.insert(s.id);
+            }
+        }
+        if game.musters.iter().any(|m| m.halted.is_some()) {
+            break;
+        }
+    }
+    let behind = game.skeletons.iter().filter(|s| s.x > 3_700.0).count();
+    println!("{} of 300 touched rock or a lake; {behind} still east of the gorge", touched.len());
+    assert!(game.musters.iter().any(|m| m.halted.is_some()), "the raid came to the town and halted");
+    assert_eq!(behind, 0, "all came through the gorge");
+    assert!(touched.len() <= 6, "{} of 300 touched rock or a lake on the march", touched.len());
+}
+

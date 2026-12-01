@@ -1075,6 +1075,25 @@ the dead are about; since 2026-11-25) and outside `Game::view` (while `lod`: in 
 is barred, a wall or moat (`climb_pace` under 1), beside a building, or no longer far off; from
 there the ordinary step goes on.
 
+**The wide berth (2026-12-01, [horde-plan.md](horde-plan.md), section 13).** The margin above
+is 12 px; a marching column is 336 px broad for a thousand and wider than a valley for three
+thousand, so its flank still ground along the rock. Beside it `Nav` keeps two more bytes a
+cell, worked out with the grid and again only where rock, a lake or a river changed (`reroom`:
+a chamfer pass down and back up, then the most along rows and columns, `window_max`):
+`room`, how many cells off the nearest rock or water nobody wades (`land_shut`), up to
+`ROOM_MOST`; and `ridge`, the most room within `RIDGE` cells, measured from water the dead
+wade as well - about how far the middle of the valley or pass a cell lies in is from its
+sides. `nav::wide` costs the dead more by it: `WIDE_PEAK` beside rock, nothing `WIDE_CELLS`
+(128 px) off, as the square of how near - but never more than the ridge, so the middle line
+of a narrow pass costs what it did and the way they take through the land is as it was; only
+where in a valley they walk is not. The map-wide field (`dead_costs`) has it whole; the tide
+(`TideAsk::make`) fades it out by the town, from `WIDE_FADE_OUT` px of its works and doors to
+`WIDE_FADE_IN`, so there they go for the stretch of wall they come to. On the march, beyond
+`WIDE_FADE_OUT` of the works, `keeps_rank` keeps the flank off too: no push across to its
+place nearer than its berth (`Game::berth`: `WIDE_KEEP` cells, at most `WIDE_BERTH` of the
+ridge), and one inside it steps up the room at up to `WIDE_REPEL` px a tick, the nearer the
+harder - the column narrows and runs deeper.
+
 **Clear of rock and water (2026-11-29, [siege-plan.md](siege-plan.md), R1).** Every open cell
 alike made each of the dead's ways a taut string round every corner of rock and shore, and
 close to what is shut `smooth_way` and the straight charge give up, so a walker there traced

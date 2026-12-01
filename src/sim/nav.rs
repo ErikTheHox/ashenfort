@@ -38,6 +38,19 @@ pub struct Nav {
     /// What the dead pay more to cross a cell for the rock or the water
     /// close by (`clearance`): their ways keep off natural hard ground.
     clear: Vec<u8>,
+    /// How many cells each cell is from the nearest a mountain's rock or
+    /// water no one wades shuts (`land_shut`), up to ROOM_MOST: the wide
+    /// berth the dead keep on the march (`wide`).
+    room: Vec<u8>,
+    /// The most room within RIDGE cells of each cell (a square round it),
+    /// measured from water the dead wade as well (a river, a stream) as
+    /// from rock and water no one wades: about how far the middle of the
+    /// valley or pass it lies in is from its sides - the wide berth is kept
+    /// within that (`wide`). (By rock alone, the strip between a mountain
+    /// and a river was broad, its rock side dear and the far bank free:
+    /// half a raid waded over to walk the far bank, and came strung out -
+    /// a valley's side gorge, 2026-12-01.)
+    ridge: Vec<u8>,
     /// The speed tests' switch (`PLAIN_ROUTE`): a way is traced into lists
     /// made anew for it, not into the thread's own kept between ways.
     pub plain: bool,
@@ -448,16 +461,57 @@ fn block_costs(base: &[u8], wear: &[u8], n: usize, xs: std::ops::Range<usize>, y
 /// living, its base cost and its wear - a shut cell's wear its mark - and
 /// what it costs more for the rock or water close by (`clearance`).
 #[inline]
-fn dead_cost(cost: u8, base: u8, wear: u8, clear: u8) -> u8 {
+fn dead_cost(cost: u8, base: u8, wear: u8, clear: u32) -> u8 {
+    // (Never as dear as a wall's: the tide tells a wall's cell by its cost.)
+    let open = |c: u32| (c + clear).min(COST_CLIMB - 1) as u8;
     match (base, wear) {
         (0, CLIMB_MARK) => COST_CLIMB as u8,
         (0, STONE_MARK) => COST_STONE as u8,
-        (0, WADE_MARK) => COST_WADE as u8 + clear,
-        (0, RIVER_MARK) => COST_RIVER as u8 + clear,
+        (0, WADE_MARK) => open(COST_WADE),
+        (0, RIVER_MARK) => open(COST_RIVER),
         (0, _) => cost,
         // (A moat, open to the living: to the dead as before.)
         (b, _) if b as u32 == COST_MOAT => COST_CLIMB as u8,
-        _ => COST_GRASS as u8 + clear,
+        _ => open(COST_GRASS),
+    }
+}
+
+/// The wide berth the dead keep from rock and water no one wades on the
+/// march (WIDE_CELLS, the owner, 2026-12-01): what a cell `room` cells off
+/// it costs them more - WIDE_PEAK beside it, falling away to nought
+/// WIDE_CELLS off, as the square of how near. Besides the near margin
+/// (`clearance`), which stays. Within a valley or pass narrower than two berths - `ridge`, the most
+/// room about - the berth is that room: its middle costs nothing more, so
+/// a narrow pass is as dear to go through as it was, and which way the dead
+/// take is as it was; only where in it they walk is not.
+#[inline]
+pub fn wide(room: u8, ridge: u8) -> u32 {
+    let span = WIDE_CELLS.min(ridge as f32);
+    let r = room as f32;
+    if span <= 0.0 || r >= span {
+        return 0;
+    }
+    let near = (span - r) / span;
+    (WIDE_PEAK * near * near).round() as u32
+}
+
+/// The most of `src` within `r` either way of each place, into `out`: by
+/// blocks of 2r + 1 (van Herk), the ends padded with nought.
+fn window_max(src: &[u8], r: usize, out: &mut [u8]) {
+    let (n, k) = (src.len(), 2 * r + 1);
+    let padded: Vec<u8> = std::iter::repeat_n(0, r).chain(src.iter().copied()).chain(std::iter::repeat_n(0, r + k)).collect();
+    let m = padded.len();
+    let (mut g, mut h) = (vec![0u8; m], vec![0u8; m]);
+    for i in 0..m {
+        g[i] = if i % k == 0 { padded[i] } else { g[i - 1].max(padded[i]) };
+    }
+    for i in (0..m).rev() {
+        h[i] = if i % k == k - 1 || i == m - 1 { padded[i] } else { h[i + 1].max(padded[i]) };
+    }
+    for i in 0..n {
+        // (The window over padded[i..i + k]: from its start to its block's
+        // end, and from the next block's start to its end.)
+        out[i] = h[i].max(g[i + k - 1]);
     }
 }
 
@@ -482,7 +536,7 @@ impl Nav {
     pub fn new(world: &World) -> Nav {
         let n = world.size / CELL;
         let nb = n.div_ceil(BLOCK);
-        let mut nav = Nav { n, cost: vec![0; n * n], wade: vec![0; n * n], base: vec![0; n * n], wear: vec![0; n * n], clear: vec![0; n * n], plain: false, blocks: vec![Block::default(); nb * nb], nb, refresh_from: 0 };
+        let mut nav = Nav { n, cost: vec![0; n * n], wade: vec![0; n * n], base: vec![0; n * n], wear: vec![0; n * n], clear: vec![0; n * n], room: vec![0; n * n], ridge: vec![0; n * n], plain: false, blocks: vec![Block::default(); nb * nb], nb, refresh_from: 0 };
         nav.rebuild(world);
         nav
     }
@@ -526,6 +580,7 @@ impl Nav {
         for c in reshaped {
             let (x0, y0) = origin(c);
             self.reclear(x0.saturating_sub(3), y0.saturating_sub(3), (x0 + cells + 2).min(n - 1), (y0 + cells + 2).min(n - 1));
+            self.reroom(x0, y0, (x0 + cells - 1).min(n - 1), (y0 + cells - 1).min(n - 1));
         }
         // Costs blur wear over the cells four either way, so include a four-cell border.
         let (base, wear) = (&self.base, &self.wear);
@@ -577,6 +632,7 @@ impl Nav {
                 *c = clearance(base, wear, n, cx, cy);
             }
         });
+        self.reroom(0, 0, n.saturating_sub(1), n.saturating_sub(1));
         self.reblock_all();
     }
 
@@ -587,6 +643,127 @@ impl Nav {
             for cx in x0..=x1 {
                 self.clear[cy * self.n + cx] = clearance(&self.base, &self.wear, self.n, cx, cy);
             }
+        }
+    }
+
+    /// `room` and `ridge` worked out again where the land has changed in
+    /// cells (x0, y0) to (x1, y1) - rock or water no one wades come or gone,
+    /// a bridge laid: room as far as ROOM_MOST from them, ridge RIDGE
+    /// further (each from what lies round it, a chamfer pass down and one
+    /// back up for the room, the most along rows and then down columns
+    /// for the ridge).
+    fn reroom(&mut self, x0: usize, y0: usize, x1: usize, y1: usize) {
+        let n = self.n;
+        if n == 0 {
+            return;
+        }
+        let (m, r) = (ROOM_MOST as usize, RIDGE);
+        let grow = |a: usize, b: usize, by: usize| (a.saturating_sub(by), (b + by).min(n - 1));
+        // (Ridge over this; room over it and RIDGE more, from a chamfer
+        // over that and ROOM_MOST more.)
+        let ((rx0, rx1), (ry0, ry1)) = (grow(x0, x1, m + r), grow(y0, y1, m + r));
+        let ((ox0, ox1), (oy0, oy1)) = (grow(rx0, rx1, r), grow(ry0, ry1, r));
+        let ((ax, bx), (ay, by)) = (grow(ox0, ox1, m), grow(oy0, oy1, m));
+        let (w, h) = (bx - ax + 1, by - ay + 1);
+        // (In tenths of a cell: 10 a step, 14 on the slant.)
+        let chamfer = |seed: &dyn Fn(usize, usize) -> bool| {
+            let mut d: Vec<u16> = (0..w * h).map(|k| if seed(ax + k % w, ay + k / w) { 0 } else { u16::MAX }).collect();
+            for pass in 0..2 {
+                for k in 0..w * h {
+                    let k = if pass == 0 { k } else { w * h - 1 - k };
+                    let (x, y) = ((k % w) as i32, (k / w) as i32);
+                    for (dx, dy, step) in [(-1i32, 0i32, 10u16), (-1, -1, 14), (0, -1, 10), (1, -1, 14)] {
+                        let (dx, dy) = if pass == 0 { (dx, dy) } else { (-dx, -dy) };
+                        let (nx, ny) = (x + dx, y + dy);
+                        if nx >= 0 && ny >= 0 && (nx as usize) < w && (ny as usize) < h {
+                            let v = d[ny as usize * w + nx as usize].saturating_add(step);
+                            if v < d[k] {
+                                d[k] = v;
+                            }
+                        }
+                    }
+                }
+            }
+            d
+        };
+        let d = chamfer(&|x, y| self.land_shut(x, y) != 0);
+        let sides = chamfer(&|x, y| self.side_of_way(x, y));
+        let cells = |d: &[u16], cx: usize, cy: usize| ((d[(cy - ay) * w + cx - ax] as u32 + 5) / 10).min(ROOM_MOST) as u8;
+        let mut wet = vec![0u8; (ox1 - ox0 + 1) * (oy1 - oy0 + 1)];
+        for cy in oy0..=oy1 {
+            for cx in ox0..=ox1 {
+                self.room[cy * n + cx] = cells(&d, cx, cy);
+                wet[(cy - oy0) * (ox1 - ox0 + 1) + cx - ox0] = cells(&sides, cx, cy);
+            }
+        }
+        // The ridge: the most room along each row within RIDGE, then down
+        // each column (`window_max`).
+        let (ow, oh) = (ox1 - ox0 + 1, oy1 - oy0 + 1);
+        let mut along = vec![0u8; ow * oh];
+        for y in 0..oh {
+            window_max(&wet[y * ow..(y + 1) * ow], r, &mut along[y * ow..(y + 1) * ow]);
+        }
+        let (mut col, mut out) = (vec![0u8; oh], vec![0u8; oh]);
+        for x in 0..ow {
+            for y in 0..oh {
+                col[y] = along[y * ow + x];
+            }
+            window_max(&col, r, &mut out);
+            for y in 0..oh {
+                let (cx, cy) = (ox0 + x, oy0 + y);
+                if (rx0..=rx1).contains(&cx) && (ry0..=ry1).contains(&cy) {
+                    self.ridge[cy * n + cx] = out[y];
+                }
+            }
+        }
+    }
+
+    /// The most room within RIDGE cells (`ridge`); ROOM_MOST off the map.
+    #[inline]
+    pub fn ridge_at(&self, cx: i32, cy: i32) -> u8 {
+        if cx < 0 || cy < 0 || cx >= self.n as i32 || cy >= self.n as i32 { ROOM_MOST as u8 } else { self.ridge[cy as usize * self.n + cx as usize] }
+    }
+
+    /// Is a cell one a valley or pass is measured across to (`ridge`): rock,
+    /// water no one wades, or water the dead wade - a river, a stream.
+    fn side_of_way(&self, cx: usize, cy: usize) -> bool {
+        let i = cy * self.n + cx;
+        self.base[i] == 0 && matches!(self.wear[i], ROCK_MARK | SHORE_MARK | WADE_MARK | RIVER_MARK)
+    }
+
+    /// Cells from the nearest rock or water no one wades (`room`), up to
+    /// ROOM_MOST; ROOM_MOST off the map.
+    #[inline]
+    pub fn room_at(&self, cx: i32, cy: i32) -> u8 {
+        if cx < 0 || cy < 0 || cx >= self.n as i32 || cy >= self.n as i32 { ROOM_MOST as u8 } else { self.room[cy as usize * self.n + cx as usize] }
+    }
+
+    /// The wide berth's cost on a cell the dead walk or wade (`wide`): what
+    /// it adds to their cost there, the margin aside; nought on any other.
+    #[inline]
+    fn wide_of(&self, i: usize) -> u32 {
+        let (b, w) = (self.base[i], self.wear[i]);
+        let walked = if b == 0 { matches!(w, WADE_MARK | RIVER_MARK) } else { b as u32 != COST_MOAT };
+        if walked { wide(self.room[i], self.ridge[i]) } else { 0 }
+    }
+
+    /// The wide berth over a window of the grid (`dead_costs_in`'s): what
+    /// the tide adds as it fades by the town (`tide::TideAsk::make`).
+    pub fn wide_in(&self, (x0, y0, w, h): (usize, usize, usize, usize)) -> Vec<u8> {
+        let n = self.n;
+        (0..w * h).map(|k| self.wide_of((y0 + k / w) * n + x0 + k % w) as u8).collect()
+    }
+
+    /// Is a cell shut by the land itself: 1 by a mountain's rock, 2 by water
+    /// no one wades (a lake, the sea, a river too broad for the dead), 0 not?
+    /// What the raid trials measure a march's room from
+    /// (`headless::follow_raid`).
+    pub fn land_shut(&self, cx: usize, cy: usize) -> u8 {
+        let i = cy * self.n + cx;
+        match (self.base[i], self.wear[i]) {
+            (0, ROCK_MARK) => 1,
+            (0, SHORE_MARK) => 2,
+            _ => 0,
         }
     }
 
@@ -732,11 +909,19 @@ impl Nav {
         let c = CELL as i32;
         let (cx0, cy0) = ((x0 / c - 1).max(0), (y0 / c - 1).max(0));
         let (cx1, cy1) = ((x1 / c + 1).min(n - 1), (y1 / c + 1).min(n - 1));
+        let mut land = false;
         for cy in cy0..=cy1 {
             for cx in cx0..=cx1 {
                 let i = (cy * n + cx) as usize;
+                let was = (self.land_shut(cx as usize, cy as usize), self.side_of_way(cx as usize, cy as usize));
                 (self.base[i], self.wear[i]) = scan_cell(world, cx as usize, cy as usize);
+                land |= was != (self.land_shut(cx as usize, cy as usize), self.side_of_way(cx as usize, cy as usize));
             }
+        }
+        // (A bridge over a lake or a river, a moat dug into a stream: the
+        // room the dead keep there is other.)
+        if land {
+            self.reroom(cx0 as usize, cy0 as usize, cx1 as usize, cy1 as usize);
         }
         let (ya, yb, xa, xb) = ((cy0 - 2).max(0), (cy1 + 2).min(n - 1), (cx0 - 2).max(0), (cx1 + 2).min(n - 1));
         for cy in ya..=yb {
@@ -758,7 +943,7 @@ impl Nav {
     /// shut by a stone wall COST_STONE, a stream's COST_WADE.
     pub fn dead_costs(&self) -> Vec<u8> {
         // (On every core: a map's 16 million cells took the tick some 10 ms.)
-        self.cost.par_iter().zip(self.base.par_iter().zip(self.wear.par_iter().zip(self.clear.par_iter()))).map(|(&c, (&b, (&w, &k)))| dead_cost(c, b, w, k)).collect()
+        (0..self.n * self.n).into_par_iter().map(|i| dead_cost(self.cost[i], self.base[i], self.wear[i], self.clear[i] as u32 + self.wide_of(i))).collect()
     }
 
     /// `dead_costs` over a window of the grid alone - `w` by `h` cells from
@@ -769,7 +954,7 @@ impl Nav {
         out.par_chunks_mut(w.max(1)).enumerate().for_each(|(ly, row)| {
             let from = (y0 + ly) * n + x0;
             for (lx, c) in row.iter_mut().enumerate() {
-                *c = dead_cost(self.cost[from + lx], self.base[from + lx], self.wear[from + lx], self.clear[from + lx]);
+                *c = dead_cost(self.cost[from + lx], self.base[from + lx], self.wear[from + lx], self.clear[from + lx] as u32);
             }
         });
         out
@@ -1442,7 +1627,7 @@ mod tests {
         for &(x, y) in decks {
             base[y * n + x] = COST_BRIDGE as u8;
         }
-        let dead = (0..n * n).map(|i| dead_cost(base[i], base[i], wear[i], clearance(&base, &wear, n, i % n, i / n))).collect();
+        let dead = (0..n * n).map(|i| dead_cost(base[i], base[i], wear[i], clearance(&base, &wear, n, i % n, i / n) as u32)).collect();
         (base, wear, dead)
     }
 
