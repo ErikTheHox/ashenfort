@@ -2560,57 +2560,35 @@ fn buildings_are_locked_until_what_they_need_stands() {
     }
 }
 
-/// Iron arms come with the waves (the owner, 2026-11-27: the weaponsmith
-/// "roughly same time or a few days after the first wave", no end tech
-/// "before first day of the next year"): an iron mine may be marked from
-/// the first day of the autumn the first wave comes in, a weaponsmith from
-/// the day it comes; the player is told when and in how many days. The
-/// ballista and mail wait for no wave (since 2026-12-01, the owner: "i dont
-/// like artificial locks"; the third wave's day before). With the raids
-/// off nothing waits.
+/// No building waits for a day (the owner, 2026-12-01: "no building
+/// should be locked to a timestamp"): on the first day of a game with the
+/// raids on, the iron mine and the weaponsmith ask only for what they need
+/// (till then they waited for the first wave's autumn and its day), the
+/// ballista for nothing, and mail is wanted at once (the third wave's day
+/// till earlier that day, the owner: "i dont like artificial locks").
 #[test]
-fn iron_arms_open_with_the_waves() {
+fn no_building_waits_for_a_day() {
     let mut game = bare_game(7);
     game.raids = true;
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-    assert_eq!((game.raid_day(0), game.raid_day(2)), (20, YEAR_DAYS), "the first wave in mid-autumn, the third on the first day of the second year");
-    let on = |game: &mut Game, day: u32| game.clock.tick = day as u64 * DAY_TICKS as u64 + 10;
-    let mine = pose(Kind::IronMine, 380.0, 380.0, 0.0, -1.0);
-    assert_eq!(game.locked(Kind::IronMine), Some("IRON MINE OPENS BEFORE THE FIRST WAVE - IN 16 DAYS"));
-    assert_eq!(game.place(mine), Err("IRON MINE OPENS BEFORE THE FIRST WAVE - IN 16 DAYS"), "refused when placed");
-    on(&mut game, 15);
-    assert_eq!(game.locked(Kind::IronMine), Some("IRON MINE OPENS BEFORE THE FIRST WAVE - IN 1 DAY"));
-    assert_eq!(game.locked(Kind::Weaponsmith), Some("WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5 DAYS"));
-    on(&mut game, 16);
-    assert_eq!(game.locked(Kind::IronMine), Some("BUILD A FORESTER BEFORE AN IRON MINE"), "its day come, what it needs is asked for");
-    on(&mut game, 19);
-    assert_eq!(game.locked(Kind::Weaponsmith), Some("WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 1 DAY"));
-    on(&mut game, 20);
+    assert_eq!(game.clock.day(), 0);
+    assert_eq!(game.locked(Kind::IronMine), Some("BUILD A FORESTER BEFORE AN IRON MINE"), "only what it needs is asked for");
     assert_eq!(game.locked(Kind::Weaponsmith), Some("BUILD A FORESTER BEFORE A WEAPONSMITH"));
-    // Mail and the ballista: no wave to wait for, the first wave's day as
-    // any other.
     game.place_built(pose(Kind::Garrison, 256.0, 400.0, 0.0, -1.0)).unwrap();
     let smith = game.place_built(pose(Kind::Weaponsmith, 120.0, 400.0, 0.0, -1.0)).unwrap();
     let mail = |game: &Game| game.arm_wants(Kind::Weaponsmith).iter().find(|w| w.0 == Cargo::Mail).map_or(0, |w| w.1);
     assert_eq!(game.locked(Kind::Ballista), None, "the ballista waits for no wave");
-    assert!(game.opens_in(Kind::Ballista).is_none());
     assert!(mail(&game) > 0, "mail wanted at once: {}", mail(&game));
     game.apply(Command::MakeOrder(smith, Cargo::Mail, 3)).unwrap();
     game.set_stock(Cargo::Iron, 20);
     game.set_stock(Cargo::Coal, 20);
     let b = game.buildings[smith as usize].as_ref().unwrap();
     assert_eq!(game.smithing_at(b), Some(Cargo::Mail), "and made to order");
-    // No raids, no waves to wait for.
-    on(&mut game, 0);
-    game.raids = false;
-    for kind in [Kind::IronMine, Kind::Weaponsmith, Kind::Ballista] {
-        assert!(game.opens_in(kind).is_none(), "{} waits for no wave with the raids off", kind.name());
-    }
 }
 
 /// The new game page's FIRST WAVE (the owner, 2026-11-28: "+6days and last
 /// is +12 days"): all the dead do comes that many days later - every
-/// wave's day, the iron mine's opening, and what each wave brings, their
+/// wave's day and what each wave brings, their
 /// growth by the years too - so it is the same game, the dead's clock
 /// started later. +6 brings the first wave in winter, +12 on the first
 /// day of the second year.
@@ -2631,7 +2609,6 @@ fn a_later_first_wave_moves_all_the_dead_do() {
             assert_eq!(late.raid_day(wave - 1), day + later, "wave {wave} {later} days later");
             assert_eq!(late.raid_mix(wave, day + later), normal.raid_mix(wave, day), "wave {wave} brings the same");
         }
-        assert_eq!(late.opens(Kind::IronMine).unwrap().0, normal.opens(Kind::IronMine).unwrap().0 + later);
     }
     assert_eq!((game(6).raid_day(0) / SEASON_DAYS) as usize % 4, ashenfort::time::WINTER, "+6: the first wave in winter");
     assert_eq!(game(12).raid_day(0), YEAR_DAYS, "+12: on the first day of the second year");
@@ -8509,11 +8486,14 @@ fn arms_town() -> Game {
 /// iron mine and smelter marked first, so that it is unlocked by then. (Till
 /// 2026-12-01 before the 7th began: the iron mine's 40 stone, the owner's,
 /// has it built a day later - day 14, not 13 - and the smelter and the
-/// weaponsmith with it.) (With the raids off: with them on the iron waits
-/// for the waves, the next test.)
+/// weaponsmith with it.) With the raids on: no day waited for since
+/// 2026-12-01 (the owner: "no building should be locked to a timestamp";
+/// the iron mine waited for autumn and the weaponsmith for the first wave
+/// from 2026-11-27, and this ran with the raids off).
 #[test]
 fn an_arrowsmith_and_a_weaponsmith_by_summer() {
     let mut game = arms_town();
+    game.raids = true;
     let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
     let mut arrows = None;
     while game.clock.day() < SEASON_DAYS + 7 {
@@ -8526,36 +8506,6 @@ fn an_arrowsmith_and_a_weaponsmith_by_summer() {
     assert!(arrows.is_some_and(|d| d < SEASON_DAYS + 4), "an arrowsmith before summer's 5th day: on day {arrows:?}");
     assert!(of(&game, Kind::Weaponsmith) > 0, "a weaponsmith by summer's 7th day: {kinds:?}");
     assert!(of(&game, Kind::IronMine) > 0 && of(&game, Kind::Smelter) > 0, "its iron mine and smelter: {kinds:?}");
-}
-
-/// With the raids on, the villagers' iron waits for the waves as the
-/// player's does (the owner, 2026-11-27): by summer's 7th day the fletcher
-/// and the woodwright are marked - the bows and the militia's wooden arms
-/// for the first wave - and no iron mine or weaponsmith; the iron mine is
-/// marked on the first day of autumn, the weaponsmith not before the day
-/// the first wave comes.
-#[test]
-fn the_villagers_iron_waits_for_the_waves() {
-    let mut game = arms_town();
-    game.raids = true;
-    let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
-    let wave = game.raid_day(0);
-    let (mut mine, mut smith) = (None, None);
-    while game.clock.day() < wave + 3 {
-        run(&mut game, 100);
-        let day = game.clock.day();
-        if day == SEASON_DAYS + 6 && mine.is_none() {
-            assert!(of(&game, Kind::Arrowsmith) > 0 && of(&game, Kind::Woodwright) > 0, "a fletcher and a woodwright by summer's 7th day");
-        }
-        if mine.is_none() && of(&game, Kind::IronMine) > 0 {
-            mine = Some(day);
-        }
-        if smith.is_none() && of(&game, Kind::Weaponsmith) > 0 {
-            smith = Some(day);
-        }
-    }
-    assert_eq!(mine, Some(wave - IRON_BEFORE_WAVE), "the iron mine marked the day it opens, the first of autumn");
-    assert!(smith.is_some_and(|d| d >= wave), "no weaponsmith before the first wave's day ({wave}): marked on day {smith:?}");
 }
 
 /// The villagers' first clay pit stands by the sixth day of spring, in a

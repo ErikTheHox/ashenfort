@@ -406,22 +406,14 @@ Where the needed building must be built, not only marked (a horse farm's hay cut
 iron mine, a smithy's smelter), the player with its site standing is told to finish it ("FINISH
 THE IRON MINE BEFORE A SMELTER", since 2026-11-27).
 
-**Iron arms come with the waves** (since 2026-11-27, the owner's: the weaponsmith "roughly same
-time or a few days after the first wave", so the first wave is met by the militia and the bowmen,
-and no end tech "before first day of the next year"). While the raids are on, two buildings wait
-for a day, for the player and the villagers alike; the button is dimmed as any
-locked one and says when and in how many days ("WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5
-DAYS"). The day comes before whatever else the building needs. With the first wave later (the new
-game's FIRST WAVE) each opens that many days later.
-
-| What | Opens | Day of a game begun in spring, DEFAULT |
-|---|---|---|
-| Iron mine | 4 days before the first wave (`IRON_BEFORE_WAVE`): on DEFAULT the first day of its autumn ("OPENS BEFORE THE FIRST WAVE"; "OPENS IN AUTUMN" till 2026-11-28) | 16 |
-| Weaponsmith | The day the first wave comes (`WEAPONSMITH_WAVE`) | 20 |
-
-The ballista and mail waited for the third wave's day (32, the first day of the second year) from
-2026-11-27 till 2026-12-01, when the owner took the lock off: "i dont like artificial locks". The
-ballista is open as soon as what it needs stands, and mail is wanted and made from the start.
+**No building waits for a day** (since 2026-12-01, the owner: "Iron mine should not be locked to
+a timestamp, no building should be locked to a timestamp"). Every building opens as soon as what it
+needs stands (the table below), for the player and the villagers alike, raids on or off. From
+2026-11-27 *iron arms came with the waves*: while the raids were on, an iron mine waited for 4
+days before the first wave (day 16 on DEFAULT, the first day of its autumn: "OPENS BEFORE THE FIRST
+WAVE") and a weaponsmith for the wave's day (20), the button dimmed and saying in how many days;
+the ballista and mail waited for the third wave's day (32) till earlier on 2026-12-01 ("i dont
+like artificial locks").
 
 The fletcher, the woodwright, the militia hall, the garrison and the ballista are open from the
 start. With the raids off (the headless scenes, most tests) nothing waits.
@@ -438,7 +430,7 @@ start. With the raids off (the headless scenes, most tests) nothing waits.
 | Pig farm | farm |
 | Smelter | forester, an iron mine built (since 2026-11-27; its site was enough before), a coal mine or charcoal burner, and a brick kiln (since 2026-11-25); 26 bricks (20 before the 30% rise, since 2026-11-26; 10 till then) |
 | Smithy | forester, a smelter built (since 2026-11-27; its site was enough before), and a brick kiln (since 2026-11-25) |
-| Weaponsmith | from the first wave's day (since 2026-11-27, above), forester, woodwright and brick kiln (since 2026-11-26, the owner's: the woodwright makes the militia's wooden arms; a forester alone earlier that day, a smelter and a brick kiln 2026-11-25 to 26) |
+| Weaponsmith | forester, woodwright and brick kiln (since 2026-11-26, the owner's: the woodwright makes the militia's wooden arms; a forester alone earlier that day, a smelter and a brick kiln 2026-11-25 to 26; and the first wave's day from 2026-11-27 to 2026-12-01, above) |
 | Woodwright, fletcher (the arrowsmith), carpenter | forester |
 | Armory | weaponsmith |
 | Arrow supply | arrowsmith |
@@ -687,7 +679,7 @@ faster houses). In order of urgency:
 | Grain in store | A mill by the farms, houses and food trades (on the water if it can be), then a bakery likewise; the first at any size, then a pair for every 200 people (100 till 2026-11-30, the owner's: "decrease the mills by 30%, first can stay unchanged"; past the first few the grain set how many, about one per 145 people in two towns grown 80 days, so the cap is set below that) |
 | Summer's 4th day, no arrowsmith yet (since 2026-11-26, the owner's) | The first arrowsmith, ahead of the other sites - by a garrison or tower it would serve, else with the industry - so it stands marked out before summer's 5th |
 | Summer's 6th day, no woodwright yet (since 2026-11-26) | The first woodwright, ahead of the other sites, so it stands marked out by the 7th: the militia's wooden arms for the first wave |
-| From the first day of summer, no weaponsmith yet (since 2026-11-26) | What the first weaponsmith needs, ahead of the other sites, each as it opens: a stone quarry (the coal and iron mines' lock), a coal mine (or from summer's 3rd a charcoal burner, if none could be marked); with the raids on, the iron mine from the first day of autumn, a smelter once that stands (the brick kilns come then too), and the weaponsmith from the day the first wave comes (since 2026-11-27, *Iron arms come with the waves*; with the raids off, as till then, all of it in summer). The player's own counted; stone waited for on site |
+| From the first day of summer, no weaponsmith yet (since 2026-11-26) | What the first weaponsmith needs, ahead of the other sites, each as it opens: a stone quarry (the coal and iron mines' lock), a coal mine (or from summer's 3rd a charcoal burner, if none could be marked); then the iron mine, a smelter once that stands (the brick kilns come then too), and the weaponsmith, all in summer (raids on or off since 2026-12-01, *No building waits for a day*; with the raids on from 2026-11-27 the iron mine waited for autumn and the weaponsmith for the first wave). The player's own counted; stone waited for on site |
 | 40 people | A stone quarry on a stone node first (60 people until 2026-11-26, 80 until 2026-11-24), then a coal mine and an iron mine, if there is a seam near enough: within 900 px of the town hall, iron (which is scarce) within 1600 px. No coal or iron mine until a stone quarry is marked, for the villagers or the player (since 2026-11-26, the owner's), and no iron mine until a coal mine is marked (since 2026-11-20) - for the plan's iron too |
 | Iron ore in store and an iron mine | A smelter by the iron mine, and a storage yard beside it at the same time. With a coal mine on the same bank within 300 px of the iron mine, midway between the two; else 40-100 px from the iron mine, as near it as there is room (since 2026-11-22, the owner's; before, anywhere 40-100 px from it) |
 | 20 people, less coal in store than 4 for every hearth, wood to spare | A charcoal burner at the forest's edge; one more for every 80 people |

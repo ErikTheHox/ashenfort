@@ -38,12 +38,14 @@ A year is 32 days; the waves come on days 20, 26 and 32.
 2. **Iron arms come with the waves** (`Game::opens`, `Game::mail_in`), for the player and the
    villagers, while the raids are on: iron mine day 16, weaponsmith day 20 (the first wave),
    ballista and mail day 32 (the third wave, the first day of the second year). *The ballista's
-   and mail's lock taken off on 2026-12-01 (the owner: "i dont like artificial locks").*
+   and mail's lock taken off on 2026-12-01 (the owner: "i dont like artificial locks"); the iron
+   mine's and the weaponsmith's later that day (the owner: "no building should be locked to a
+   timestamp"): no building waits for a day.*
 3. **Iron step by step**: a smelter needs an iron mine built, a smithy a smelter built.
 4. A garrison's company waiting for its kit holds no other back (swordsmen with no sword kept
    the same garrison's bowmen from being raised: `Game::enlist`).
 
-The figures after are in gameplay.md, *Iron arms come with the waves*, and the PR.
+The figures after are in gameplay.md, *No building waits for a day* (which keeps them since the lock went, 2026-12-01), and the PR.
 
 ## Not built - the other levers, for when these are not enough
 
