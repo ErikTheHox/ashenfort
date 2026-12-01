@@ -4694,6 +4694,8 @@ rework the "Stone circle" make the stones larger, even the site can be alot larg
   (Asked: 48 px across, eight hewn slabs each with its own rune, cost kept - the recommended answers, all three taken)
 Rename map sizes during creation to "default"/"large"/"mental"
   (Asked which to open on; the owner: "Actuall keep current name, but half the size "normal" is actually a large map to play on". A 2048 small map of open land had no iron on 2 seeds in 12 and no coal on 1; asked, the owner took the recommended SMALL 3072: small 3072, normal 4096, large 8192 - the normal map has no sea now)
+The yarn icon has disapered reintorudce the cone shape yarn icon again
+  (The cone of 2026-11-29 was only ever on the ui-touches branch, never merged; main still had the ball of yarn. Put back from there, with its PixelLab prompt. That branch's icons for ale, bread, hides and potatoes never reached main either)
 
 == Session 8ccd19c1 (2026-12-01) ==
 The construction of the hen house, after it is placed, keep the area of the pen stacked out se the player can see it while it is beeing constructed. And "Left of total" this is the oposite of what we want, make it "Materials required" 0/20 wood to start with so that the materials are deposited into it, just workign logic
@@ -5393,3 +5395,4 @@ Make it so that the garrison must have weapon smith or a fletcher built before i
 2026-12-01 20:17 UTC  PR #157: The town starts with 30 grown-ups (35 before), the 6 children as they were; camps never across a wall from their post (a company left facing into a walled town after a fight camped beyond the wall and walked out by the gatehouse to sleep among the dead); a bow company off its post stands, and goes, only 40 px clear of the other companies; eleven sim tests set right for the smaller start
 2026-12-01 20:25 UTC  PR #158: Map sizes halved - small 3072, normal 4096, large 8192 (4096, 8192, 16384 before; the small one not 2048, which may have no iron or coal); the page still opens on normal; only the large map has a sea now
 2026-12-01 20:31 UTC  PR #159: A workshop counts the room its input frees - with every barn full of food the room for flour was 0, the mill had no work and lost its millers after a day beside 300 grain; now the room for its output counts its input in a shared barn or yard (mill, bakery, smelter, spinner, tannery, leatherworker, tile kiln, potter)
+2026-12-01 20:37 UTC  PR #161: The yarn icon a cone of yarn on its spool again (it had only ever been on the ui-touches branch; main showed the ball of yarn)
