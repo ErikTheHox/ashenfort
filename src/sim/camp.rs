@@ -281,24 +281,36 @@ impl Game {
     }
 
     /// A camp for company `k`: within CAMP_REACH behind its line (on a wall,
-    /// on the inside), where the fewest trees stand, then the nearest. None
-    /// if nowhere fits.
+    /// on the inside), where the fewest trees stand, then the nearest - and
+    /// never across a wall from its post: with nowhere behind it on the
+    /// post's side, the other ways round. None if nowhere fits.
     fn plan_camp(&self, k: usize) -> Option<Camp> {
         let c = &self.companies[k];
         let (post, n) = (c.post, c.members.len());
         let back = (-c.facing.0, -c.facing.1);
         let side = (-back.1, back.0);
         let mut best: Option<(f32, (f32, f32), Vec<Pose>, Vec<((f32, f32), (f32, f32))>, f32)> = None;
-        for d in [40.0f32, 52.0, 64.0, 76.0, CAMP_REACH] {
-            // Straight behind, and turned up to 45 degrees either side.
-            for (ca, sa) in [0, 1, 15, 2, 14].map(|i| ROUND[i]) {
-                let dir = (back.0 * ca + side.0 * sa, back.1 * ca + side.1 * sa);
-                let centre = ((post.0 + dir.0 * d).floor() + 0.5, (post.1 + dir.1 * d).floor() + 0.5);
-                let Some((poses, posts, trees, ring)) = self.lay_camp(centre, back, n) else { continue };
-                let score = trees as f32 * 4.0 + d;
-                if best.as_ref().is_none_or(|b| score < b.0) {
-                    best = Some((score, centre, poses, posts, ring));
+        // Straight behind, and turned up to 45 degrees either side; then the
+        // rest of the way round. (A company left facing into a walled town
+        // after a fight there planned its camp behind it - beyond the wall -
+        // and went out by the gatehouse to sleep among the dead: 2026-12-01.)
+        for (ways, behind) in [(&[0, 1, 15, 2, 14][..], true), (&[3, 13, 4, 12, 5, 11, 6, 10, 7, 9, 8][..], false)] {
+            for d in [40.0f32, 52.0, 64.0, 76.0, CAMP_REACH] {
+                for (ca, sa) in ways.iter().map(|&i| ROUND[i]) {
+                    let dir = (back.0 * ca + side.0 * sa, back.1 * ca + side.1 * sa);
+                    let centre = ((post.0 + dir.0 * d).floor() + 0.5, (post.1 + dir.1 * d).floor() + 0.5);
+                    if self.wall_between(post, centre) {
+                        continue;
+                    }
+                    let Some((poses, posts, trees, ring)) = self.lay_camp(centre, if behind { back } else { dir }, n) else { continue };
+                    let score = trees as f32 * 4.0 + d;
+                    if best.as_ref().is_none_or(|b| score < b.0) {
+                        best = Some((score, centre, poses, posts, ring));
+                    }
                 }
+            }
+            if best.is_some() {
+                break;
             }
         }
         let (_, centre, poses, posts, ring) = best?;
@@ -306,6 +318,28 @@ impl Game {
         let (gx, gy) = (post.0 - centre.0, post.1 - centre.1);
         let gl = gx.hypot(gy).max(0.01);
         Some(Camp { company: c.id, centre, day: self.clock.day(), ring, gap: (gx / gl, gy / gl), pieces, posts, striking: false, lit: u32::MAX, left: u32::MAX, fence: false, towers: false, clutter: 0, rot: 0.0 })
+    }
+
+    /// Does the straight line from `a` to `b` meet a wall or gate - once
+    /// off any `a` stands on (a company posted on a wall camps off it)?
+    fn wall_between(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        let w = &self.world;
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let steps = dx.abs().max(dy.abs()).ceil().max(1.0) as u32;
+        let mut off = false;
+        for k in 0..=steps {
+            let t = k as f32 / steps as f32;
+            let (x, y) = ((a.0 + dx * t) as i32, (a.1 + dy * t) as i32);
+            if !w.inside(x, y) {
+                return false;
+            }
+            let wall = is_wall(w.cover[w.idx(x as usize, y as usize)]);
+            if wall && off {
+                return true;
+            }
+            off |= !wall;
+        }
+        false
     }
 
     /// A camp laid out round `centre` for `n` soldiers: the kitchen tent
