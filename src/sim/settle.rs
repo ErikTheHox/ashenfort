@@ -462,7 +462,9 @@ impl Game {
         // burner at the forest's edge.
         // (And, while ore waits at the furnaces with no coal for them, one
         // more for each smelter.)
-        let coal_short = self.coal < hearths as u32 * COAL_PER_HEARTH;
+        // (A bakery's oven counts as a hearth: it bakes only with coal,
+        // since 2026-12-01.)
+        let coal_short = self.coal < (hearths + of(Kind::Bakery)) as u32 * COAL_PER_HEARTH;
         let furnaces_wait = self.coal == 0 && self.iron_ore >= SMITHY_MIN_IRON && of(Kind::CharcoalBurner) <= of(Kind::Smelter);
         if afford(Kind::CharcoalBurner) && coal_short && spare >= KILN_WOOD * 2 && pop >= CHARCOAL_PEOPLE && (of(Kind::CharcoalBurner) * PEOPLE_PER_CHARCOAL <= pop || furnaces_wait) && self.seek(Kind::CharcoalBurner, |g| g.found_lodge(Kind::CharcoalBurner, centre, town)) {
             return;

@@ -746,7 +746,7 @@ pub fn recipes(kind: Kind) -> Vec<Recipe> {
 /// ticks of work per batch).
 pub fn recipe(kind: Kind) -> Option<Recipe> {
     match kind {
-        Kind::Mill => Some((Cargo::Grain, Cargo::Flour, 1, 1, MILL_TICKS)),
+        Kind::Mill => Some((Cargo::Grain, Cargo::Flour, MILL_BATCH, MILL_BATCH, MILL_TICKS * MILL_BATCH as u32)),
         // (Wool, or hemp when there is no wool: `Game::recipe_of`.)
         Kind::Spinner => Some((Cargo::Wool, Cargo::Yarn, 1, 1, SPIN_TICKS)),
         // (Coats first: `Game::recipe_of`.)
@@ -5184,9 +5184,10 @@ impl Game {
     }
 
     /// While there is no farm to mow and the horses are short of hay: one
-    /// tick of mowing the grass near the town, a pixel every SOW_TICKS and on
-    /// to the next close by, MOW_PX_PER_HAY of them making a unit, until the
-    /// load is full - then it goes to a store.
+    /// tick of mowing the grass near the town, a pixel every SOW_TICKS (a hay
+    /// cutter's mower CUTTER_MOW_TICKS) and on to the next close by,
+    /// MOW_PX_PER_HAY of them making a unit, until the load is full - then
+    /// it goes to a store.
     fn mow(&mut self, n: &mut Npc, phase: Phase, day: u32) {
         let cutter = self.kind_of(n.job) == Some(Kind::HayCutter) && n.state == State::Mow && n.dest == n.job;
         if phase != Phase::Day || n.carry >= HAY_CARRY || (n.carry > 0 && n.cargo != Cargo::Hay) || !(if cutter { self.cutting_hay() } else { self.hay_short() }) {
@@ -5214,7 +5215,7 @@ impl Game {
         match self.grass_near(n.x, n.y) {
             Some(spot) => {
                 (n.tx, n.ty) = spot;
-                n.timer = (SOW_TICKS as f32 / self.mood_pace(n)) as u32;
+                n.timer = ((if cutter { CUTTER_MOW_TICKS } else { SOW_TICKS }) as f32 / self.mood_pace(n)) as u32;
             }
             None => self.rethink(n, phase, day),
         }
@@ -6045,6 +6046,8 @@ pub fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
         Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
         Cargo::Iron => &[(Cargo::Coal, SMELT_BATCH as u32)],
         Cargo::Leather | Cargo::RoofTiles | Cargo::Pottery => &[(Cargo::Wood, 1)],
+        // The bakery's oven.
+        Cargo::Bread => &[(Cargo::Coal, BAKE_COAL)],
         // A coat's leather, at the weaver's.
         Cargo::Coats => &[(Cargo::Leather, 1)],
         // Black powder: coal and the barrel it is kept in; a batch of fire

@@ -4689,6 +4689,12 @@ rework the "Stone circle" make the stones larger, even the site can be alot larg
   (Asked: 48 px across, eight hewn slabs each with its own rune, cost kept - the recommended answers, all three taken)
 Rename map sizes during creation to "default"/"large"/"mental"
   (Asked which to open on; the owner: "Actuall keep current name, but half the size "normal" is actually a large map to play on". A 2048 small map of open land had no iron on 2 seeds in 12 and no coal on 1; asked, the owner took the recommended SMALL 3072: small 3072, normal 4096, large 8192 - the normal map has no sea now)
+make bakery take flour + coal to make bread
+  (Asked: 1 coal a batch of three loaves, and no bread without coal - the recommended answers; villagers count a bakery as a hearth when coal is short)
+Also make the mill batch produce flour in 5 instead of 1
+  (Asked: 5 grain into 5 flour, a batch five times as long - the recommended answer)
+Half the production of hay by the "hay cutter"
+  (Its mowers take twice as long over each pixel of grass: half the hay, the meadow lasting as long)
 
 == Session 8ccd19c1 (2026-12-01) ==
 The construction of the hen house, after it is placed, keep the area of the pen stacked out se the player can see it while it is beeing constructed. And "Left of total" this is the oposite of what we want, make it "Materials required" 0/20 wood to start with so that the materials are deposited into it, just workign logic
