@@ -5041,6 +5041,7 @@ impl Kind {
             Kind::MageTower => &[Kind::StoneCircle],
             Kind::ThunderMortar => &[Kind::MageTower, Kind::CannonMaker],
             Kind::Smithy => &[Kind::Smelter],
+            Kind::Garrison => &[Kind::Weaponsmith, Kind::Arrowsmith],
             _ => &[],
         }
     }
@@ -5087,7 +5088,9 @@ impl Kind {
             Woodwright => &[&[Woodcutter]],
             Arrowsmith => &[&[Woodcutter]],
             // (Archery and Swordsmen waited for a war stable 2026-11-24 to
-            // 26: every garrison is open from the start since, the owner's.)
+            // 26, open from the start till 2026-12-01; since, the owner's: a
+            // weaponsmith or a fletcher built first, `built_first`.)
+            Garrison => &[&[Weaponsmith, Arrowsmith]],
             Armory => &[&[Weaponsmith, Woodwright]],
             ArrowSupply => &[&[Arrowsmith]],
             Tannery => &[&[Woodcutter], &[Hunter, SheepFarm, PigFarm]],

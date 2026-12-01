@@ -4726,6 +4726,9 @@ just build the exe directly
   (The Windows build with 30, before the tests were through. Eleven sim tests and the tide's bowmen test failed on 30: the owner chose to fix them and merge, and to fix here the bug the tide test showed - a company left facing into a walled town after a fight camped beyond the wall and slept among the dead; another stopped 30 px from the next)
 pull latest and just build it now then continue your other tasks
 
+== Session e8a47373 (2026-12-01) ==
+Make it so that the garrison must have weapon smith or a fletcher built before it can be placed
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -5404,4 +5407,5 @@ pull latest and just build it now then continue your other tasks
 2026-12-01 20:31 UTC  PR #159: A workshop counts the room its input frees - with every barn full of food the room for flour was 0, the mill had no work and lost its millers after a day beside 300 grain; now the room for its output counts its input in a shared barn or yard (mill, bakery, smelter, spinner, tannery, leatherworker, tile kiln, potter)
 2026-12-01 20:37 UTC  PR #161: The yarn icon a cone of yarn on its spool again (it had only ever been on the ui-touches branch; main showed the ball of yarn)
 2026-12-01 20:44 UTC  PR #163: The build menu's tip for a garrison and a militia hall shows the troops they hire as a band, as the producing buildings: a villager and the kit > the troop by its new picture - sword and shield > swordsman, bow and 60 arrows > bowman, wooden spear > militiaman
+2026-12-01 20:51 UTC  PR #162: A garrison only once a weaponsmith or a fletcher is built (BUILD A WEAPONSMITH OR A FLETCHER BEFORE A GARRISON; FINISH THE ... while only a site stands); the tower and the militia hall still open from the start; the headless stand-in's garrisons wait for the villagers' first fletcher
 2026-12-01 20:52 UTC  PR #165: Bread takes coal - 2 flour and 1 coal into 3 loaves, no bread without coal, a bakery counted as a hearth for charcoal; the mill grinds 5 grain into 5 flour a batch, five times as long; the hay cutter makes half the hay (twice as long over each pixel)
