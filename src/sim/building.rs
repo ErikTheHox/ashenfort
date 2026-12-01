@@ -1640,13 +1640,15 @@ impl Kind {
     }
 
     /// How much faster its work goes with a tool for every place: TOOL_BOOST
-    /// on the farms, at the foresters' and the mines; WORKSHOP_TOOL_BOOST at
+    /// on the farms and at the mines; FORESTER_TOOL_BOOST at the foresters'
+    /// (the owner, 2026-12-01); WORKSHOP_TOOL_BOOST at
     /// the workshops that use them (the owner, 2026-11-30 - the smithy
     /// makes its own; the weaver's, spinner's, leatherworker's and tannery,
     /// and the food trades, have none).
     pub fn tool_boost(self) -> Option<f32> {
         match self {
-            Kind::Farm | Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => Some(TOOL_BOOST),
+            Kind::Woodcutter => Some(FORESTER_TOOL_BOOST),
+            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => Some(TOOL_BOOST),
             Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::Carpenter | Kind::Arrowsmith | Kind::Weaponsmith | Kind::Woodwright | Kind::Smelter | Kind::TileKiln | Kind::Potter => Some(WORKSHOP_TOOL_BOOST),
             _ => None,
         }

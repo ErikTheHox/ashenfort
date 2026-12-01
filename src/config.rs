@@ -1906,6 +1906,9 @@ pub const VILLAGER_RUN: f32 = 24.0;
 pub const HIDE_TICKS: u64 = 600;
 pub const BURN_STEP: u64 = 100;
 pub const TOOL_BOOST: f32 = 0.5;
+/// At the foresters', a tool for every place makes the work
+/// FORESTER_TOOL_BOOST faster (the owner, 2026-12-01: TOOL_BOOST before).
+pub const FORESTER_TOOL_BOOST: f32 = 0.15;
 /// At the workshops that use tools - the black powder maker, cannon maker,
 /// bomb forge, carpenter's, arrowsmith's, weaponsmith's, woodwright's,
 /// smelter, brick kiln and potter's (the owner, 2026-11-30; the smithy makes
