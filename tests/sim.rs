@@ -4561,6 +4561,18 @@ fn a_sulphur_quarry_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
     assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
 }
 
+/// The owner's figures (2026-12-01, as they are, not raised): a tower takes
+/// 10 iron ingots besides its wood and stone (a ballista none), an iron mine
+/// 40 stone besides its wood and bricks, a smithy 20 stone besides its wood
+/// and bricks.
+#[test]
+fn a_tower_takes_iron_and_an_iron_mine_and_a_smithy_stone() {
+    assert_eq!(Kind::Tower.build_costs().map(|(_, n)| n), [80, 40, 0, 10, 0, 0], "wood, stone, bricks, iron ingots");
+    assert_eq!(Kind::Ballista.build_costs().map(|(_, n)| n), [40, 40, 0, 0, 0, 0], "a ballista as it was");
+    assert_eq!(Kind::IronMine.build_costs().map(|(_, n)| n), [30, 40, 10, 0, 0, 0], "wood, stone, bricks");
+    assert_eq!(Kind::Smithy.build_costs().map(|(_, n)| n), [35, 20, 15, 0, 0, 0], "wood, stone, bricks");
+}
+
 /// Magic (the owner, 2026-12-01; magic-plan.md): a crystal mine waits for a
 /// black powder maker, built; stands only on a crystal vein, its middle on
 /// the vein's as a sulphur quarry's on its pit, and goes onto one within
@@ -8365,15 +8377,18 @@ fn arms_town() -> Game {
 
 /// Arms by summer (the owner, 2026-11-26): left to the villagers, with no
 /// garrison to arm, the first arrowsmith is marked before summer's 5th day,
-/// and by its 7th a weaponsmith - its stone quarry, coal mine, iron mine and
-/// smelter marked first, so that it is unlocked by then. (With the raids
-/// off: with them on the iron waits for the waves, the next test.)
+/// and by the end of its 7th a weaponsmith - its stone quarry, coal mine,
+/// iron mine and smelter marked first, so that it is unlocked by then. (Till
+/// 2026-12-01 before the 7th began: the iron mine's 40 stone, the owner's,
+/// has it built a day later - day 14, not 13 - and the smelter and the
+/// weaponsmith with it.) (With the raids off: with them on the iron waits
+/// for the waves, the next test.)
 #[test]
 fn an_arrowsmith_and_a_weaponsmith_by_summer() {
     let mut game = arms_town();
     let of = |g: &Game, k: Kind| g.buildings.iter().flatten().filter(|b| b.kind() == k).count();
     let mut arrows = None;
-    while game.clock.day() < SEASON_DAYS + 6 {
+    while game.clock.day() < SEASON_DAYS + 7 {
         run(&mut game, 100);
         if arrows.is_none() && of(&game, Kind::Arrowsmith) > 0 {
             arrows = Some(game.clock.day());
@@ -11305,6 +11320,8 @@ fn a_smithy_is_built_of_bricks_fired_for_it() {
     game.add_settlers(16);
     game.set_stock(Cargo::Food, 2_000);
     game.set_stock(Cargo::Wood, 500);
+    // (And its stone, since 2026-12-01: SMITH_STONE.)
+    game.set_stock(Cargo::Stone, 100);
     game.set_stock(Cargo::Clay, 60);
     game.set_stock(Cargo::RoofTiles, 0);
     for _ in 0..3 * DAY_TICKS / 100 {

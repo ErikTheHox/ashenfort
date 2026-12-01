@@ -1961,6 +1961,9 @@ pub const TOWER_ARCHERS: usize = 10;
 /// The stone a tower and a ballista are built of, besides their wood (the
 /// owner, 2026-11-30: of stone, so they do not burn), as it is.
 pub const TOWER_STONE: u32 = 40;
+/// And a tower's iron ingots (the owner, 2026-12-01: "Tower can cost 10
+/// iron ingots also"), as it is; a ballista none.
+pub const TOWER_IRON: u32 = 10;
 /// What a forester and a stone quarry cost in wood, a coal mine in stone
 /// and an iron mine in bricks besides their wood (the owner, 2026-11-30:
 /// the iron mine's bricks "just to slow it down"), as they are: not raised
@@ -1969,6 +1972,10 @@ pub const FORESTER_WOOD: u32 = 25;
 pub const QUARRY_WOOD: u32 = 40;
 pub const MINE_STONE: u32 = 40;
 pub const IRON_MINE_BRICKS: u32 = 10;
+/// An iron mine's stone and a smithy's (the owner, 2026-12-01: "iron mine can
+/// cost also 40 stone. smithy can const 20 stone also"), as they are.
+pub const IRON_MINE_STONE: u32 = 40;
+pub const SMITH_STONE: u32 = 20;
 pub const TOWER_ARROWS: u32 = 5 * TOWER_ARCHERS as u32 * ARROWS_CARRIED / ARROW_SHEAF;
 pub const TOWER_REACH: f32 = 1.95;
 /// A tower trains as it is staffed (the owner, 2026-11-30): every tick

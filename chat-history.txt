@@ -4640,6 +4640,9 @@ dont lock balista to wave, i dont like artificial locks. Lets start implement th
   Besides the ballista, three more things wait for a wave today (iron mine, weaponsmith, iron mail). Which wave locks should go? -> Ballista and mail (Recommended)
   How should building the mage tower work? -> 5 infused crystals (Recommended)
   What should the red, charged crystal be called in the game (the raw blue one is CRYSTALS)? -> RUNE STONES
+list price of the buildings
+  (The list, read from the code, given in the answer.)
+Tower can cost 10 "iron ingots" also.iron mine can cost also 40 stone. smithy can const 20 stone also.
 
 == Session 55301605 (2026-12-01) ==
 ashenfort-site optimize it for google, is there things we miss that will help us on google

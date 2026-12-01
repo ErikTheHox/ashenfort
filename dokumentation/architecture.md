@@ -3002,7 +3002,8 @@ Per frame:
    but `dead::tears` takes them in still - what the dead tear at and a giant clubs was what
    burns, and a tower that did not burn would have stood for good (as the cannon tower did,
    2026-11-30, till this). `Kind::stone_cost` gives the tower and the ballista `TOWER_STONE`
-   as it is. A tower on a wall (in a `wall::Line`'s `towers`) is the wall's from before it:
+   as it is (and the iron mine `IRON_MINE_STONE`, the smithy `SMITH_STONE`, since 2026-12-01);
+   `iron_cost` the tower `TOWER_IRON` (since 2026-12-01). A tower on a wall (in a `wall::Line`'s `towers`) is the wall's from before it:
    `Game::before_wall` (behind its outer face, by the tower's own v) keeps a skeleton there from
    tearing at it (`building_beside`) or being lured to it (`lure`, `to_lured`); a giant clubs
    it from anywhere. A ballista's footprint is one `building::Shape::Oct` - a regular octagon by the

@@ -1321,9 +1321,17 @@ impl Kind {
             return TOWER_STONE;
         }
         // (A coal mine's: the owner's figure, 2026-11-30, as it is. An iron
-        // mine is of bricks instead: `brick_cost`.)
+        // mine is of bricks besides: `brick_cost`.)
         if self == Kind::CoalMine {
             return MINE_STONE;
+        }
+        // (An iron mine's and a smithy's: the owner's figures, 2026-12-01,
+        // as they are.)
+        if self == Kind::IronMine {
+            return IRON_MINE_STONE;
+        }
+        if self == Kind::Smithy {
+            return SMITH_STONE;
         }
         self.raised(match self {
             Kind::TownHouse | Kind::Armory | Kind::StoneWall => 20,
@@ -1356,9 +1364,11 @@ impl Kind {
     }
 
     /// Iron ingots it takes to build one, besides the rest (the owner,
-    /// 2026-11-30: the sulphur mine and the cannon tower), as they are.
+    /// 2026-11-30: the sulphur mine and the cannon tower; a tower since
+    /// 2026-12-01), as they are.
     pub fn iron_cost(self) -> u32 {
-        self.powder_cost()[3]
+        // (A tower's: the owner, 2026-12-01, as it is.)
+        if self == Kind::Tower { TOWER_IRON } else { self.powder_cost()[3] }
     }
 
     /// Cannons it takes to build one: a cannon tower's, a thunder mortar's
