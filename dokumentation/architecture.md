@@ -3052,8 +3052,8 @@ Per frame:
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned
-   shells, bones and blood. `pen_stakes_pass` (since 2026-11-23): on an animal farm's or a
-   graveyard's site, its fence line to come (the `C_FENCE` pixels of `Pose::yard`, and a
+   shells, bones and blood. `pen_stakes_pass` (since 2026-11-23): on an animal farm's, a
+   henhouse's (since 2026-12-01) or a graveyard's site, its fence line to come (the `C_FENCE` pixels of `Pose::yard`, and a
    graveyard's posts) on bare ground - a stake every fourth pixel in the building's own terms
    (`Pose::local`, so at any angle), pale twine blended between; zoomed out past 2, the twine
    only. Render only: nothing is written into the world till the fence goes up. Then horses, carts,
