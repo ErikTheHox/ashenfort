@@ -155,11 +155,11 @@ till 2026-11-25, the first wave's day since 2026-11-28) of three, the one picked
 | Row | Picks | Opens on |
 |---|---|---|
 | MAP | VALLEY, PASSES, OPEN LAND (*Map layouts* in [gameplay.md](gameplay.md)) | VALLEY |
-| SIZE | SMALL 4096, NORMAL 8192, LARGE 16384 px a side | NORMAL |
+| SIZE | SMALL 3072, NORMAL 4096, LARGE 8192 px a side (4096, 8192 and 16384 till 2026-12-01) | NORMAL |
 | FIRST WAVE | DEFAULT (mid-autumn of Y1), +6 DAYS (Y1 winter 3), +12 DAYS (Y2 spring 1): all the dead do comes that many days later (*The dead* in [military.md](military.md)) | DEFAULT |
 
-- and START and BACK (`Esc` is BACK). START makes the world behind a loading screen (under 1 s,
-about 4 s and about 13 s by size; the bar moves with the work and names the stage in hand), on
+- and START and BACK (`Esc` is BACK). START makes the world behind a loading screen (under 1 s
+for the small and normal maps, about 4 s for the large; the bar moves with the work and names the stage in hand), on
 a new map every time, the town hall in hand to mark out (since 2026-11-26, the owner's: before,
 `1` took it up), the start message over it until it stands or OK is clicked. The page keeps its picks while the window is open; the game over page's
 NEW GAME opens it too. CONTINUE loads the

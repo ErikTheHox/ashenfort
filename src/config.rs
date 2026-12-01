@@ -23,7 +23,7 @@ pub const MAGIC: bool = BLACK_POWDER;
 /// In a browser there is one thread, and the flow fields are worked out on
 /// it a little each tick (`sim::work_fields`), never all at once: so many
 /// cells of the hubs' fields a tick, and so many of the map-wide ones. (A
-/// map-wide field on the small map is over a million cells, and three are
+/// map-wide field on the small map is some 600,000 cells, and three are
 /// made every FAR_REFRESH_TICKS: 3,000 a tick has them ready about when
 /// FAR_INSTALL_DELAY is up. A thousand cells take roughly a third of a
 /// millisecond.)
@@ -40,8 +40,11 @@ pub const BROWSER_FRAME_PX: f32 = 150_000.0;
 /// World edge length in pixels (default map).
 pub const WORLD_SIZE: usize = 16384;
 /// The map sizes a new game picks from, small, normal and large (the owner,
-/// 2026-11-23): each half the side of the next.
-pub const MAP_SIZES: [usize; 3] = [WORLD_SIZE / 4, WORLD_SIZE / 2, WORLD_SIZE];
+/// 2026-11-23): each half the side of the next, 4096 to 16384 till
+/// 2026-12-01, when the owner halved them ("normal is actually a large map
+/// to play on"). The small one is 3072, not 2048: a 2048 map of open land
+/// may have no iron or coal at all (2 seeds in 12 no iron, 1 no coal).
+pub const MAP_SIZES: [usize; 3] = [3072, WORLD_SIZE / 4, WORLD_SIZE / 2];
 /// Chunk edge in pixels; chunks carry the "has wear" flag.
 pub const CHUNK: usize = 64;
 /// Navigation cell edge in pixels.
