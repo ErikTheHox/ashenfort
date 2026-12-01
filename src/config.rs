@@ -207,6 +207,37 @@ pub const COST_WADE: u32 = 56;
 /// mountain, 5 px from a river - siege-plan.md, R1): by how many cells off
 /// the rock lies - one, two, three - and beside water.
 pub const CLEAR_ROCK: [u32; 3] = [120, 60, 30];
+/// How far out, in walking cells, the dead's nav measures each cell's room
+/// from rock and water no one wades (`nav::Nav::room`), and how far about
+/// a cell it looks for the most room - the middle of the valley or pass it
+/// lies in (`nav::Nav::ridge`).
+pub const ROOM_MOST: u32 = 40;
+pub const RIDGE: usize = WIDE_CELLS as usize;
+/// The wide berth the dead keep from rock and water no one wades on the
+/// march (the owner, 2026-12-01: "keeping away from the mountain should be
+/// promoted ... walk quite some distance so the army does not scrape the
+/// walls"; `nav::wide`, `dokumentation/horde-plan.md`, *The wide berth*):
+/// a cell WIDE_CELLS walking cells (128 px) off it costs them nothing more,
+/// one beside it WIDE_PEAK more, as the square of how near between. It
+/// fades by the town: whole beyond WIDE_FADE_OUT px of its works and doors,
+/// none within WIDE_FADE_IN (`tide::TideAsk::make`) - there they go for the
+/// stretch of wall they come to. And on the march, far from the town, one
+/// of a raid nearer it than WIDE_KEEP cells (96 px) - no more than
+/// WIDE_BERTH of the room the middle of its valley or pass has - is not
+/// pushed across to its place in the column, and steps away from it, up
+/// to WIDE_REPEL px a tick, the nearer the harder (`Game::keeps_rank`): the
+/// column narrows there and its flank keeps off the land. Picked on the S
+/// valley and the valleys of the raid trials (`svalley`, `raidtrials
+/// --layout valley`, 2026-12-01): a walker within 8/16/32 px of rock or a
+/// lake on the march 0.0/0.3/3.2% of the time on the S valley, 4.2/16.5/35%
+/// before.
+pub const WIDE_CELLS: f32 = 32.0;
+pub const WIDE_PEAK: f32 = 90.0;
+pub const WIDE_FADE_IN: f32 = 100.0;
+pub const WIDE_FADE_OUT: f32 = 400.0;
+pub const WIDE_KEEP: f32 = 24.0;
+pub const WIDE_BERTH: f32 = 0.5;
+pub const WIDE_REPEL: f32 = 0.3;
 pub const CLEAR_BANK: u32 = 60;
 /// Soldiers and the dead wade a stream (the owner, 2026-11-26: "giants, and
 /// soldiers should not have issues with these small streams"): water no

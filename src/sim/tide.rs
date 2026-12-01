@@ -122,8 +122,11 @@ impl Tide {
 pub struct TideAsk {
     /// The window: its corner and size, in cells.
     at: (usize, usize, usize, usize),
-    /// The dead's costs over it (`Nav::dead_costs_in`).
+    /// The dead's costs over it (`Nav::dead_costs_in`), and the wide berth
+    /// they keep from rock and water on the march (`Nav::wide_in`), which
+    /// fades by the town.
     cost: Vec<u8>,
+    wide: Vec<u8>,
     /// The cells of the window - row by row - that walls and gatehouses
     /// lie on, standing or not: what shuts the town off.
     ring: Vec<u32>,
@@ -212,7 +215,22 @@ impl TideAsk {
         // the owner's "stupid charge against the walls"; dear, as on the
         // way to the hall, the whole raid walked round it. A section down
         // or not yet up is open ground.
+        // (From the works and the doors alike: where no wall stands before
+        // the town its first houses are what a raid halts short of. Short
+        // of the works alone, the wings of a front broader than the wall
+        // walked on into the town while its middle waited for the horn.)
+        let near: Vec<u16> = nearest(self.works.iter().chain(&self.doors).copied(), w, h).into_iter().map(|v| if v == NOWHERE { u16::MAX } else { px(v).min(u16::MAX as f32 - 1.0) as u16 }).collect();
         let mut cost = self.cost;
+        // The wide berth from rock and water, fading by the town: whole
+        // beyond WIDE_FADE_OUT of its works and doors, none within
+        // WIDE_FADE_IN - so close to the town they go for the stretch of
+        // wall they come to, rock beside it or not (the owner, 2026-12-01).
+        for k in 0..n {
+            if self.wide[k] > 0 && cost[k] != 0 {
+                let f = ((near[k] as f32 - WIDE_FADE_IN) / (WIDE_FADE_OUT - WIDE_FADE_IN)).clamp(0.0, 1.0);
+                cost[k] = (cost[k] as u32 + (self.wide[k] as f32 * f).round() as u32).min(COST_CLIMB - 1) as u8;
+            }
+        }
         for &k in &self.ring {
             let k = k as usize;
             cost[k] = match (standing[k], cost[k]) {
@@ -279,11 +297,6 @@ impl TideAsk {
                 if v == NOWHERE || l == 0.0 { [0, 0] } else { [(v[0] as f32 / l * 127.0) as i8, (v[1] as f32 / l * 127.0) as i8] }
             })
             .collect();
-        // (From the works and the doors alike: where no wall stands before
-        // the town its first houses are what a raid halts short of. Short
-        // of the works alone, the wings of a front broader than the wall
-        // walked on into the town while its middle waited for the horn.)
-        let near = nearest(self.works.iter().chain(&self.doors).copied(), w, h).into_iter().map(|v| if v == NOWHERE { u16::MAX } else { px(v).min(u16::MAX as f32 - 1.0) as u16 }).collect();
         Tide { way, aim, near, side, mark: self.mark }
     }
 }
@@ -441,7 +454,7 @@ impl Game {
         let (cx0, cy0, cx1, cy1) = (lo(x0), lo(y0), hi(x1), hi(y1));
         let at = (cx0, cy0, cx1 - cx0 + 1, cy1 - cy0 + 1);
         let (w, h) = (at.2, at.3);
-        let cost = self.nav.dead_costs_in(at);
+        let (cost, wide) = (self.nav.dead_costs_in(at), self.nav.wide_in(at));
         // (The cell of the window under a pixel.)
         let cell = |x: i32, y: i32| {
             let (lx, ly) = (x.div_euclid(CELL as i32) - cx0 as i32, y.div_euclid(CELL as i32) - cy0 as i32);
@@ -491,7 +504,7 @@ impl Game {
                 doors.push(k);
             }
         }
-        Some(TideAsk { at, cost, ring, standing, works, doors, mark })
+        Some(TideAsk { at, cost, wide, ring, standing, works, doors, mark })
     }
 
     /// The tide kept while the dead are about: made anew - on another
