@@ -1682,7 +1682,7 @@ pub const GIANT_HP: u8 = 40;
 /// GIANT_CHANCE_GROW a raid, up to GIANT_CHANCE_MOST. From raid GIANT_ALWAYS
 /// on at least one comes.
 pub const GIANTS_FROM: u32 = 4;
-/// Hounds - the dead's dogs - run ahead of a raid at HOUND_SPEED (faster
+/// Hounds - the dead's dogs - run with a raid at HOUND_SPEED (faster
 /// than a villager on open ground, slower than one on a path), scent the
 /// living out in the open from
 /// HOUND_SIGHT, bite every HOUND_BITE ticks and fall to HOUND_HP blow; a
@@ -1704,6 +1704,16 @@ pub const HOUNDS_FROM: u32 = 2;
 pub const HOUND_PACK: u32 = 2;
 pub const HOUND_PACK_EVERY: u32 = 2;
 pub const HOUND_PACK_MOST: u32 = 8;
+/// A hound runs with the raid it rose with (`dead::Muster::hounds`; the
+/// owner, 2026-12-01: "follow the skeletons, make them hunt around the
+/// army it follows"; till then they ran on ahead): to a spot HOUND_RING px
+/// about its army's middle, another every HOUND_SNIFF ticks, and after the
+/// living it scents no further than HOUND_LEASH from that middle. Further
+/// from it than HOUND_LOST, or once its army has fallen, it runs free.
+pub const HOUND_RING: (f32, f32) = (40.0, 100.0);
+pub const HOUND_SNIFF: u64 = 90;
+pub const HOUND_LEASH: f32 = 120.0;
+pub const HOUND_LOST: f32 = 360.0;
 /// Carrion crows fly straight over anything at CROW_SPEED, a CROW_LIFT px
 /// up, and peck at the living out of doors - soldiers on the walls too -
 /// seen from CROW_SIGHT, every CROW_PECK ticks; with no one to peck they

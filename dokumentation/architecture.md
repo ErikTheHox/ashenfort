@@ -1290,8 +1290,13 @@ can go (`barred` for a skeleton, or a cell `dead_far` does not reach) - split ro
 mountain - has no front that tick (`keep_musters`): each walker goes its own way till the middle
 is on open ground again (since 2026-11-26: kept to a front out on a lake, both halves were held
 at its ends and pushed to its shores, a raid standing a day and more; `tests/pathing.rs`). A raid's prey (the living within sight) it goes
-for as before. Hounds and crows have no slot and run free; a save from before has no musters,
-and its dead march as they did.
+for as before. Hounds and crows have no slot; crows fly free. A raid's hounds are listed on its
+`Muster::hounds` (since 2026-12-01; `raise_body`, `array_raid`): `keep_musters` puts each with
+its raid's middle - the mean of its walkers standing - in `Arrays::packs`, and `step_skeleton`
+leashes such a hound's prey to HOUND_LEASH of that middle and, with none, sends it about it
+(`hunt_about`: a spot HOUND_RING out, by its id and the hour); its raid gone (the muster is
+dropped with its last walker) or HOUND_LOST away, it runs free as before. A save from before has
+no musters, and its dead march as they did.
 
 **A wave in several bodies (2026-11-29, [siege-plan.md](siege-plan.md), R2).** `Game::wave_bodies(wave,
 strength)` is a wave's plan: a `dead::Body` for each way it comes by - where it rises

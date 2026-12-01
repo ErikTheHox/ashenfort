@@ -150,8 +150,8 @@ pub struct Skeleton {
 /// and try to engage together"): its walkers in a front as broad as the
 /// town it comes on (`Muster::fronted`), each kept to its place; halted
 /// RAID_MUSTER short of the town's works till it is gathered, then
-/// storming together (`Game::keep_musters`). Hounds and crows run free, as
-/// before.
+/// storming together (`Game::keep_musters`). Its hounds hunt about it
+/// (`hounds`); crows fly free.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default)]
 pub struct Muster {
     /// The raid's number.
@@ -189,6 +189,10 @@ pub struct Muster {
     /// halt's line. Not saved: looked at anew after a load.
     #[serde(skip)]
     room: Option<(u64, f32, f32)>,
+    /// The hounds that rose with it, by id: they hunt about it (HOUND_RING).
+    /// None in a save from before 2026-12-01.
+    #[serde(default)]
+    pub hounds: Vec<u32>,
 }
 
 impl Muster {
@@ -352,6 +356,9 @@ struct Arrays {
     /// first rank its place in the front is, where it halts (`mustered`).
     slots: Vec<Option<(usize, f32, f32, u64, f32)>>,
     fronts: Vec<Option<Front>>,
+    /// Each hound running with a raid (`Muster::hounds`), by id, and the
+    /// middle of that raid's walkers.
+    packs: Vec<(u32, (f32, f32))>,
     /// The living out of doors, by square, when the dead are many
     /// (`Living`).
     living: Option<Living>,
@@ -857,7 +864,7 @@ impl Game {
         for k in 0..skeletons + armoured {
             raise(self, k, 6.0, if k < armoured { DeadKind::Armoured } else { DeadKind::Skeleton });
         }
-        // The giants walk at the back; the hounds run on ahead.
+        // The giants walk at the back; the hounds run about them all.
         for k in 0..giants {
             raise(self, k, 14.0, DeadKind::Giant);
         }
@@ -876,24 +883,27 @@ impl Game {
             raise(self, k, 20.0, DeadKind::Necromancer);
         }
         // All but the hounds and crows come on arrayed (`Muster`), in a
-        // front as broad as the town seen from here.
+        // front as broad as the town seen from here; the hounds hunt about
+        // it (`Muster::hounds`).
         let walkers: Vec<(u32, DeadKind)> = self.skeletons.iter().filter(|s| s.id >= first && !matches!(s.kind, DeadKind::Hound | DeadKind::Crow)).map(|s| (s.id, s.kind)).collect();
         if !walkers.is_empty() {
             // (From raid RAID_PACKS_FROM its front stands in packs, by its own dice.)
             let dice = if self.raids_sent >= RAID_PACKS_FROM { crate::rng::hash2(self.world.seed, self.waves_risen, 0x9AC5 + part as u32) | 1 } else { 0 };
-            self.musters.push(Muster { wave: self.waves_risen, part, ..Muster::fronted(raid, &walkers, self.breadth_from((x, y)), f32::MAX, dice) });
+            let hounds = self.skeletons.iter().filter(|s| s.id >= first && s.kind == DeadKind::Hound).map(|s| s.id).collect();
+            self.musters.push(Muster { wave: self.waves_risen, part, hounds, ..Muster::fronted(raid, &walkers, self.breadth_from((x, y)), f32::MAX, dice) });
         }
     }
 
     /// The dead with these ids arrayed as raid `raid` where they stand, as
-    /// a raid risen is (`raise_wave`): for a test or a picture that sets
-    /// its own dead down.
+    /// a raid risen is (`raise_wave`) - its hounds hunting about it: for a
+    /// test or a picture that sets its own dead down.
     pub fn array_raid(&mut self, raid: u32, ids: &[u32]) {
-        let walkers: Vec<(u32, DeadKind, f32, f32)> = self.skeletons.iter().filter(|s| ids.contains(&s.id)).map(|s| (s.id, s.kind, s.x, s.y)).collect();
+        let walkers: Vec<(u32, DeadKind, f32, f32)> = self.skeletons.iter().filter(|s| ids.contains(&s.id) && s.kind != DeadKind::Hound).map(|s| (s.id, s.kind, s.x, s.y)).collect();
+        let hounds = self.skeletons.iter().filter(|s| ids.contains(&s.id) && s.kind == DeadKind::Hound).map(|s| s.id).collect();
         let n = walkers.len().max(1) as f32;
         let middle = (walkers.iter().map(|w| w.2).sum::<f32>() / n, walkers.iter().map(|w| w.3).sum::<f32>() / n);
         let kinds: Vec<(u32, DeadKind)> = walkers.iter().map(|w| (w.0, w.1)).collect();
-        self.musters.push(Muster::fronted(raid, &kinds, self.breadth_from(middle), f32::MAX, 0));
+        self.musters.push(Muster { hounds, ..Muster::fronted(raid, &kinds, self.breadth_from(middle), f32::MAX, 0) });
     }
 
     /// How broad the town is, seen from (x, y): its buildings within
@@ -1452,6 +1462,8 @@ impl Game {
             return;
         }
         let (giant, hound) = (s.kind == DeadKind::Giant, s.kind == DeadKind::Hound);
+        // (A hound running with a raid: that raid's middle.)
+        let pack = if hound { arrays.packs.iter().find(|p| p.0 == s.id).map(|p| p.1) } else { None };
         let (swing, reach) = match s.kind {
             DeadKind::Giant => (GIANT_SWING, GIANT_REACH),
             DeadKind::Hound => (HOUND_BITE, STRIKE_REACH),
@@ -1486,7 +1498,9 @@ impl Game {
             Some(t) => !hound && ((t.side(s.x, s.y) == super::tide::OUTSIDE) != (t.side(px, py) == super::tide::OUTSIDE)) && t.side(px, py) != super::tide::ON_WORKS,
             None => cut_off && self.wade_far.as_ref().is_some_and(|f| f.reaches(px, py)),
         };
-        if let Some((px, py)) = at.filter(|&(px, py)| !apart(px, py)) {
+        // (A hound with its raid: those within HOUND_LEASH of its middle.)
+        let leashed = |px: f32, py: f32| pack.is_none_or(|(cx, cy)| (px - cx).hypot(py - cy) <= HOUND_LEASH);
+        if let Some((px, py)) = at.filter(|&(px, py)| !apart(px, py) && leashed(px, py)) {
             s.look = (px, py);
             let d = (px - s.x).hypot(py - s.y);
             if d <= reach {
@@ -1510,6 +1524,11 @@ impl Game {
             if self.shamble(s, (px, py)) {
                 return;
             }
+        }
+        // A hound with its raid hunts about it - unless it has lost it
+        // (HOUND_LOST), when it goes on by the dead's way, as one running free.
+        if let Some(middle) = pack.filter(|&(cx, cy)| (cx - s.x).hypot(cy - s.y) < HOUND_LOST) {
+            return self.hunt_about(s, middle);
         }
         // Else on along the way to the town hall, setting fire to what it passes.
         let c = CELL as f32;
@@ -1738,7 +1757,7 @@ impl Game {
     /// that all came up together; then for a few hours the skeletons at
     /// once and the rest later). And where each raid's front is.
     fn keep_musters(&mut self) -> Arrays {
-        let mut arrays = Arrays { slots: vec![None; self.skeletons.len()], fronts: Vec::new(), living: None };
+        let mut arrays = Arrays { slots: vec![None; self.skeletons.len()], fronts: Vec::new(), packs: Vec::new(), living: None };
         if self.musters.is_empty() {
             return arrays;
         }
@@ -1749,6 +1768,13 @@ impl Game {
         let by_id: std::collections::HashMap<u32, usize> = if sorted { Default::default() } else { self.skeletons.iter().enumerate().map(|(i, s)| (s.id, i)).collect() };
         let index = Places { sorted, ids: self.skeletons.iter().map(|s| s.id).collect(), by_id };
         self.musters.retain(|m| m.slots.iter().any(|&(id, ..)| index.get(id).is_some()));
+        // (Each raid's middle, where its walkers stand, for its hounds.)
+        for m in self.musters.iter().filter(|m| !m.hounds.is_empty()) {
+            let at: Vec<(f32, f32)> = m.slots.iter().filter_map(|&(id, ..)| index.get(id)).map(|i| (self.skeletons[i].x, self.skeletons[i].y)).collect();
+            let n = at.len() as f32;
+            let middle = (at.iter().map(|p| p.0).sum::<f32>() / n, at.iter().map(|p| p.1).sum::<f32>() / n);
+            arrays.packs.extend(m.hounds.iter().map(|&id| (id, middle)));
+        }
         // (A raid arrayed by a build before 2026-11-29 - one rank as broad
         // as the town - and still on the march: its front made anew, deep
         // before broad, round where it is.)
@@ -2475,6 +2501,34 @@ impl Game {
                 (s.x, s.y, s.look) = (nx, ny, (nx + mx * 4.0, ny + my * 4.0));
                 return;
             }
+        }
+    }
+
+    /// A hound with its raid, the raid's middle at (cx, cy): to its spot
+    /// about it - HOUND_RING px out, another every HOUND_SNIFF ticks, by its
+    /// id and the hour (no dice: the same game on every machine) - nosing
+    /// along a wall in its way (`prowl`); there, it stands scenting,
+    /// outward. Far out of sight, as much faster as the raid (DEAD_FAR_PACE).
+    fn hunt_about(&self, s: &mut Skeleton, (cx, cy): (f32, f32)) {
+        // (Its way out from the middle by plain arithmetic, no sin or cos:
+        // two of the hash's figures, -1 to 1, as a unit; a third how far.)
+        let h = crate::rng::hash2(s.id, ((self.clock.tick + s.id as u64 * 29) / HOUND_SNIFF) as u32, 0x40E);
+        let part = |shift: u32| (h >> shift & 0x3FF) as f32 / 1023.0;
+        let (a, b) = (part(0) * 2.0 - 1.0, part(10) * 2.0 - 1.0);
+        let l = (a * a + b * b).sqrt().max(0.01);
+        let r = HOUND_RING.0 + part(20) * (HOUND_RING.1 - HOUND_RING.0);
+        let (tx, ty) = (cx + a / l * r, cy + b / l * r);
+        let pace = self.pace(s) * if self.far_off(s.x, s.y) { DEAD_FAR_PACE } else { 1.0 };
+        let d = (tx - s.x).hypot(ty - s.y);
+        if d <= pace {
+            s.look = (tx + (tx - cx), ty + (ty - cy));
+            return;
+        }
+        let (ux, uy) = ((tx - s.x) / d, (ty - s.y) / d);
+        if self.barred(s.kind, s.x + ux * pace, s.y + uy * pace) {
+            self.prowl(s, (ux, uy));
+        } else {
+            (s.x, s.y, s.look) = (s.x + ux * pace, s.y + uy * pace, (tx, ty));
         }
     }
 

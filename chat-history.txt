@@ -4801,6 +4801,11 @@ In window "statistics" allow the player to set a number field for minimum target
 Answered:
   Effect: Steer workers
   Period: it is how much is in storage currently named "available", if bellow "min target" then we want to allow more work to be done, this is so the player can set what he thinks are good targets
+make the enemy hounds  follow the skeletons, make them hunt around the army it follows
+Answered:
+  Range: About 120 px (Recommended)
+  Army gone: Run free as today (Recommended)
+  In town: Keep with the army (Recommended)
 
 == Session 504c4b06 (2026-12-01) ==
 pull latest and build it
@@ -5517,3 +5522,4 @@ disbanded troops walks over mountins to go hom literly
 2026-12-01 23:02 UTC  PR #181: Foresters' tools make them 15% faster (half as fast again before); farms and mines keep 50%, the workshops 15%
 2026-12-01 23:07 UTC  PR #183: A tower's training is its own crew's - each of the crew a tenth, those let go take their share (cut from 10 to 1 a fully trained tower keeps 10%, empty none, new crew untrained); guards, villagers and posted bowmen add none
 2026-12-01 23:14 UTC  PR #184: Orders at the black powder maker, cannon maker and bomb forge, as at the carpenter's - powder, cannons, fire and thunder shells made past what the town keeps, one of each in turn; a good's name switches it off there
+2026-12-01 23:23 UTC  PR #185: Hounds keep with their raid and hunt about it - a spot 40 to 100 px from its walkers' middle, another every 90 ticks, the living run down within 120 px of it; their raid fallen, they run free (till then they ran on ahead)

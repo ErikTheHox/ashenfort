@@ -1593,10 +1593,10 @@ pub fn run(args: &Args) {
             println!("archers: {} of the dead left, {} slain, {} killed, {left} arrows left in hand", game.skeletons.len(), game.slain, game.killed);
         }
         "horde" => {
-            // A raid of thirty and a giant coming in on a town through a band
-            // of forest, arrayed in bands: spread out on the way, the giant's
-            // cut through the trees, halted before the town, and the trodden
-            // way they leave behind.
+            // A raid of thirty, a giant and three hounds coming in on a town
+            // through a band of forest, arrayed in bands: spread out on the
+            // way, the giant's cut through the trees, halted before the town,
+            // and the trodden way they leave behind.
             let mut world = World::blank(768);
             for y in (200..300usize).step_by(5) {
                 for x in (0..768usize).step_by(5) {
@@ -1613,6 +1613,10 @@ pub fn run(args: &Args) {
                 game.skeletons.push(crate::sim::dead::Skeleton::new(k, 384.0 + (k % 6) as f32, 60.0 + (k / 6) as f32, crate::sim::dead::DeadKind::Skeleton));
             }
             game.skeletons.push(crate::sim::dead::Skeleton::new(99, 384.0, 40.0, crate::sim::dead::DeadKind::Giant));
+            // (And three hounds, hunting about it: since 2026-12-01.)
+            for k in 0..3 {
+                game.skeletons.push(crate::sim::dead::Skeleton::new(100 + k, 370.0 + k as f32 * 14.0, 50.0, crate::sim::dead::DeadKind::Hound));
+            }
             // (Arrayed, as a raid comes: `dead::Muster`.)
             let ids: Vec<u32> = game.skeletons.iter().map(|s| s.id).collect();
             game.array_raid(1, &ids);
@@ -1620,9 +1624,11 @@ pub fn run(args: &Args) {
                 for _ in 0..ticks {
                     game.tick();
                 }
-                let (n, cx, cy) = game.skeletons.iter().filter(|s| !s.giant()).fold((0.0f32, 0.0f32, 0.0f32), |(n, x, y), s| (n + 1.0, x + s.x, y + s.y));
-                let xs: Vec<f32> = game.skeletons.iter().filter(|s| !s.giant()).map(|s| s.x).collect();
-                let ys: Vec<f32> = game.skeletons.iter().filter(|s| !s.giant()).map(|s| s.y).collect();
+                // (The skeletons' spread, the giant and the hounds left out.)
+                let foot = |s: &&crate::sim::dead::Skeleton| s.kind == crate::sim::dead::DeadKind::Skeleton;
+                let (n, cx, cy) = game.skeletons.iter().filter(foot).fold((0.0f32, 0.0f32, 0.0f32), |(n, x, y), s| (n + 1.0, x + s.x, y + s.y));
+                let xs: Vec<f32> = game.skeletons.iter().filter(foot).map(|s| s.x).collect();
+                let ys: Vec<f32> = game.skeletons.iter().filter(foot).map(|s| s.y).collect();
                 let near: Vec<f32> = game.skeletons.iter().map(|a| game.skeletons.iter().filter(|b| b.id != a.id).map(|b| (a.x - b.x).hypot(a.y - b.y)).fold(f32::MAX, f32::min)).collect();
                 println!("{name}: x {:.0}..{:.0}, y {:.0}..{:.0}, nearest neighbour mean {:.1}", xs.iter().cloned().fold(f32::MAX, f32::min), xs.iter().cloned().fold(f32::MIN, f32::max), ys.iter().cloned().fold(f32::MAX, f32::min), ys.iter().cloned().fold(f32::MIN, f32::max), near.iter().sum::<f32>() / near.len().max(1) as f32);
                 shot(&game, &mut renderer, cx / n.max(1.0), cy / n.max(1.0), 1, name, &args.out);
