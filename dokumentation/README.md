@@ -27,6 +27,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [stone-towers/](stone-towers/README.md) | The towers of stone (2026-11-30), and a fire shell's blast ringed on the dead coming on, at the wall, and at the burst |
 | [black-powder-plan.md](black-powder-plan.md) | Black powder (2026-11-30, `config::BLACK_POWDER`): sulphur pits and mines, black powder, cannons, fire shells, the cannon tower - the chain, the balance and the phases; screenshots in [black-powder/](black-powder/README.md) |
 | [magic-plan.md](magic-plan.md) | Plan (2026-12-01, not built; `config::MAGIC`): crystal veins blasted with black powder, a stone circle charging them with ale by night, the mage tower's lightning (necromancers and crows first), and the thunder mortar, the top weapon, behind the wall - the chain, the balance and the phases |
+| [saltpetre-plan.md](saltpetre-plan.md) | Plan (2026-12-01, not built): saltpetre, black powder's main ingredient - the pig, sheep and horse farms heap manure, a saltpetre works boils it down, the powder maker takes 4 a barrel; decisions left to the owner |
 | [prototype-x2/](prototype-x2/README.md) | Screenshots of the twice-the-scale prototype, before and after |
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
 | [mountains/](mountains/README.md) | The mountains' own height map, for drawing only (2026-11-27): why the ranges looked bad, how they are made now, before and after; the lowland's light turned to the north-west |
