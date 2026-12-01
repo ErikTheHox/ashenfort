@@ -425,7 +425,8 @@ other castle-building games; the rules are our own.
     garrison keeps swords too, each bowman is handed one a day at a time, and the weaponsmith
     counts a sword for every bowman without. With one of the dead within a sword's reach - one
     climbed up onto the wall beside them, or come up to them on the ground - a bowman with a
-    sword holds his place and strikes it (two blows to put a skeleton down, as a swordsman's),
+    sword holds his place and strikes it (three blows to put a skeleton down, as a swordsman's;
+    two till 2026-12-01),
     shooting none; further off he shoots as before. He does not break from his place to chase.
   - A swordsman: a sword and a shield.
   - Armour if any is in store: bowmen prefer leather, swordsmen iron. Iron
@@ -639,8 +640,12 @@ other castle-building games; the rules are our own.
   round its own, `CROW_GROUP`), so a company 60 px off goes before a lone villager 20 px off;
   with no one in sight they fly to the biggest group of soldiers out anywhere on the map, walls
   too (`Game::crow_prey`). Only with no soldier out at all do they wheel round the town 90 px
-  out (before, always when no one was in sight). Swords cannot reach them: only arrows and bolts bring them down
-  (one does), and only a company with bowmen in it goes after them. While crows are about, a
+  out (before, always when no one was in sight). Swords cannot reach them aloft: arrows and bolts bring them down
+  (one does) - and **for 3 seconds after a crow pecks a soldier** it is down low among them, where
+  any blade within its reach - a swordsman's, the militia's spear, a bowman's sword - may strike it
+  (`CROW_LOW`; since 2026-12-01, the owner: "after a bird attacks a swordsmen they are attackable
+  for 3s by swordsmen"; drawn low, as while pecking, for those 3 seconds). Till then only shots
+  reached a crow, and only a company with bowmen in it goes after them. While crows are about, a
   villager running to hide passes by a nearer shelter for one under a manned tower's bows (within
   175 px of it), if its door is no more than 100 px off (`COVER_RUN`, 2026-11-24): the crows after them
   fly into the tower's arrows, so a tower among the workshops is the town's standing guard against

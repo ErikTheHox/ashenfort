@@ -1064,7 +1064,10 @@ pub const ARROW_SHEAF: u32 = 20;
 pub const MAIL_TICKS: u32 = 900;
 /// A sword, from two units of iron and one of coal, takes SWORD_TICKS.
 /// Swordsmen are the front line: they strike within SWORD_REACH, for
-/// SWORD_HIT blows every SWORD_SWING ticks.
+/// SWORD_HIT blows every SWORD_SWING ticks (1 every 36 since 2026-12-01,
+/// the owner: "Make swordsmen weaker right now they tear thru the enemy
+/// like paper" - 2 every 28 till then, and a drilled swordsman's 3 felled a
+/// skeleton at every swing; measured with the `swords` scenario).
 pub const SWORD_TICKS: u32 = 900;
 pub const SWORD_REACH: f32 = 5.0;
 /// A swordsman or a rider with a blade breaks from the line for the dead
@@ -1072,14 +1075,18 @@ pub const SWORD_REACH: f32 = 5.0;
 /// none is that near; his company halts with the dead half that from it and
 /// does not wheel about (the owner, 2026-11-24).
 pub const ENGAGE_RANGE: f32 = 40.0;
-pub const SWORD_HIT: u8 = 2;
+pub const SWORD_HIT: u8 = 1;
 /// The militia (`Kind::MilitiaHall`, the owner, 2026-11-26): a weaker front
-/// line - MILITIA_HIT blow every SWORD_SWING, its spear reaching
+/// line - MILITIA_HIT blow every MILITIA_SWING, its spear reaching
 /// MILITIA_REACH - and a wooden shield takes WOOD_SHIELD_WOUNDS more blows.
+/// (Its own swing, half as long again as a sword's, since 2026-12-01, the
+/// owner's, so that it stays the weaker with a sword's blow down to one;
+/// SWORD_SWING till then.)
 pub const MILITIA_HIT: u8 = 1;
 pub const MILITIA_REACH: f32 = 6.5;
 pub const WOOD_SHIELD_WOUNDS: u8 = 1;
-pub const SWORD_SWING: u16 = 28;
+pub const SWORD_SWING: u16 = 36;
+pub const MILITIA_SWING: u16 = 54;
 pub const LEATHER_TICKS: u32 = 600;
 /// A tannery's batch: 3 hides and a unit of wood (the bark) make 3 leather,
 /// in TAN_TICKS; it tans every hide there is while there is room for the
@@ -1644,7 +1651,7 @@ pub const TIDE_INSTALL: u64 = 20;
 /// A skeleton shambles at SKELETON_SPEED, sees the living within
 /// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
 /// blow kills a villager; a soldier falls to SOLDIER_WOUNDS. It takes
-/// SKELETON_HP blows (an arrow is one, a sword two) to put it down.
+/// SKELETON_HP blows (an arrow or a sword's blow is one) to put it down.
 pub const SKELETON_SPEED: f32 = 0.35;
 pub const SKELETON_SIGHT: f32 = 48.0;
 pub const STRIKE_REACH: f32 = 4.0;
@@ -1688,13 +1695,19 @@ pub const HOUND_PACK_MOST: u32 = 8;
 /// up, and peck at the living out of doors - soldiers on the walls too -
 /// seen from CROW_SIGHT, every CROW_PECK ticks; with no one to peck they
 /// wheel round the town CROW_CIRCLE px out. One arrow brings one down;
-/// swords cannot reach them. A flock comes with raid CROWS_FROM:
+/// blades reach one only while it is down low (CROW_LOW). A flock comes with raid CROWS_FROM:
 /// CROW_FLOCK of them, one more every CROW_FLOCK_EVERY raids, up to
 /// CROW_FLOCK_MOST.
 pub const CROW_SPEED: f32 = 1.2;
 pub const CROW_LIFT: i32 = 5;
 pub const CROW_SIGHT: f32 = 100.0;
 pub const CROW_PECK: u16 = 90;
+/// A crow that pecks a soldier stays down low for CROW_LOW ticks after it,
+/// and any blade within reach may strike it then - a swordsman's, the
+/// militia's, a bowman's sword (3 s; the owner, 2026-12-01: "after a bird
+/// attacks a swordsmen they are attackable for 3s by swordsmen"; till then
+/// only shots reached a crow).
+pub const CROW_LOW: u16 = 3 * TICKS_PER_SEC as u16;
 pub const CROW_CIRCLE: f32 = 90.0;
 pub const CROW_HP: u8 = 1;
 pub const CROWS_FROM: u32 = 5;
