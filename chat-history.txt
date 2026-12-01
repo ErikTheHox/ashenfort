@@ -4822,6 +4822,9 @@ pull latest and just build it now then continue your other tasks
 pull latest and build it
 Add orders like carpetener has for its production to "black powder maker" "cannon maker" "bomb forge"
   (Answers: the bomb forge both shells, fire and thunder; clicking a good's name switches it off there, as at the carpenter's)
+Check also my current save and adjust the spawn position of crystal mines, as it right now my map have 2 location of 4 that are not buildable
+and, when you solve that allow construction on any crystal mine garanteed. but solve the underlying problem first
+  (Two of the save's seven crystal veins took no quarry in any of 16 turns - one in rock ringed by mountain, one between mountain and a stream - placed at the middle of a square's rock, never checked. Answer: move bad veins - new maps place pits and veins only where a quarry fits any way, a save's are moved when loaded, and a test on generated maps holds it; sulphur pits the same)
 
 == Session e8a47373 (2026-12-01) ==
 Make it so that the garrison must have weapon smith or a fletcher built before it can be placed
@@ -5520,3 +5523,4 @@ disbanded troops walks over mountins to go hom literly
 2026-12-01 23:07 UTC  PR #183: A tower's training is its own crew's - each of the crew a tenth, those let go take their share (cut from 10 to 1 a fully trained tower keeps 10%, empty none, new crew untrained); guards, villagers and posted bowmen add none
 2026-12-01 23:14 UTC  PR #184: Orders at the black powder maker, cannon maker and bomb forge, as at the carpenter's - powder, cannons, fire and thunder shells made past what the town keeps, one of each in turn; a good's name switches it off there
 2026-12-01 23:23 UTC  PR #185: Hounds keep with their raid and hunt about it - a spot 40 to 100 px from its walkers' middle, another every 90 ticks, the living run down within 120 px of it; their raid fallen, they run free (till then they ran on ahead)
+2026-12-01 23:37 UTC  PR #187: Sulphur pits and crystal veins lie where their quarry fits, turned any way (no mountain, water or stream within 32 px); a save's that fit no quarry are moved on loading - on the owner's map two crystal veins of seven could take none

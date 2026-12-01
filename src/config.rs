@@ -2684,6 +2684,12 @@ pub const NODE_REACH: f32 = 24.0;
 /// rounded, and at least one; none this near a node of another ore.
 pub const SULPHUR_SHARE: f32 = 0.4;
 pub const SULPHUR_CLEAR: f32 = 96.0;
+/// A sulphur pit or crystal vein lies where its quarry fits turned any way
+/// (`World::pit_fits`): its middle in the rock and everything within PIT_FIT
+/// of it ground a building may stand on, clear (the owner, 2026-12-01: two
+/// of a map's crystal veins on mountain and a stream, never to be built on).
+/// A pit quarry's footprint reaches 31.2 px from its middle.
+pub const PIT_FIT: f32 = 32.0;
 /// A sulphur mine's cost (the owner, 2026-11-30, as they are): wood, stone,
 /// bricks, iron ingots. Its miners dig while the town holds fewer than
 /// SULPHUR_KEEP of sulphur.

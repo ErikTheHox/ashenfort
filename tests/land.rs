@@ -2,6 +2,7 @@
 //! edges, and the mountains wall off little of it.
 
 use ashenfort::config::{RAID_SMALL_WAY, RAID_WAYS_APART};
+use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::world::*;
 
 /// The 4 px cells reachable from the start, a cell open where `open` says of
@@ -254,6 +255,18 @@ fn no_quarry_in_the_starting_opening() {
                 let near = w.nodes.iter().filter(|n| n.2 != ashenfort::world::ORE_CRYSTAL).map(|n| (n.0 - x).hypot(n.1 - y)).fold(f32::MAX, f32::min);
                 assert!(near >= ashenfort::config::SULPHUR_CLEAR, "{} seed {seed}: a crystal vein {near:.0} px from another node", layout.name());
                 assert!((x - sx).hypot(y - sy) > START_OPENING, "{} seed {seed}: a crystal vein in the opening", layout.name());
+            }
+            // Every pit and vein takes its quarry, turned any way and
+            // flipped or not (the owner, 2026-12-01: two crystal veins of
+            // seven on mountain and a stream, never to be built on).
+            for &(x, y, ore) in w.nodes.iter().filter(|n| n.2 == ORE_SULPHUR || n.2 == ORE_CRYSTAL) {
+                let kind = if ore == ORE_CRYSTAL { Kind::CrystalMine } else { Kind::SulphurMine };
+                for (dx, dy) in [(1.0, 0.0), (0.6, 0.8), (0.0, 1.0), (-0.8, 0.6), (-1.0, 0.0), (-0.6, -0.8), (0.0, -1.0), (0.8, -0.6)] {
+                    for mirror in [false, true] {
+                        let fits = Pose { mirror, span: 0, kind, x, y, dx, dy }.can_place_over(&w, &[], false, &[]);
+                        assert!(fits.is_ok(), "{} seed {seed}: a {kind:?} at ({x:.0}, {y:.0}) turned ({dx}, {dy}): {fits:?}", layout.name());
+                    }
+                }
             }
         }
     }

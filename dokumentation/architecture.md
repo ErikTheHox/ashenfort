@@ -2980,6 +2980,13 @@ Per frame:
    node whose ore is `world::ORE_CRYSTAL`, placed by `find_nodes` in the same loop as the
    sulphur pits after them, with a roll of its own, `CRYSTAL_SHARE` of the iron nodes; drawn by
    `cracks_pass` as a sulphur pit in its own colours; added to an older save by `save::decode`.
+   Both lie where their quarry fits turned any way (since 2026-12-01): `World::pit_fits` asks
+   of the disc of `PIT_FIT` round a spot what `Pose::can_place_over` asks of a footprint (on
+   the map, `can_build`, and - choosing a spot - nothing built, the middle in the rock), and
+   `World::pit_spot` finds the nearest such spot on a 4 px grid. `find_nodes` takes a square's
+   spot from it (within half a square), passing over a square with none; `save::decode` moves a
+   saved pit or vein whose ground fails it, and with no pit quarry on it, by `pit_spot` within
+   two squares.
    **The crystal mine** (`Kind::CrystalMine`) is a `Kind::pit_quarry` as the sulphur quarry is:
    its parts, spots, gin, track, `fit_pit` and the pit drawn in `Pose::pit` (`M_CRYSTAL_PIT`,
    its yard `M_CRYSTAL`) are the sulphur quarry's. It differs in one thing: `npc::dig` lets its
