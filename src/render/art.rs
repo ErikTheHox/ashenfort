@@ -703,6 +703,16 @@ pub fn pic_large(frame: &mut Frame, which: Pic, x: i32, y: i32) {
     icon(frame, &fitted(&PIECES, &PICS, ICON_FINE)[which as usize], x, y, ICON);
 }
 
+/// The troops' pictures, in `war::Arm` order (`assets/ui/troops/`, from
+/// `tools/troop_icons.txt`; the owner, 2026-12-01).
+const TROOPS: [&[u8]; 3] = [include_bytes!("../../assets/ui/troops/bowman.png"), include_bytes!("../../assets/ui/troops/swordsman.png"), include_bytes!("../../assets/ui/troops/militia.png")];
+
+/// A troop's picture (by `war::Arm`), at a good's icon's size, `ICON` square.
+pub fn troop_icon(frame: &mut Frame, arm: usize, x: i32, y: i32) {
+    static PIECES: OnceLock<Vec<Sprite>> = OnceLock::new();
+    icon(frame, &fitted(&PIECES, &TROOPS, ICON_FINE)[arm], x, y, ICON);
+}
+
 /// `s` drawn `size` pixels square, its top left at (x, y), into the finer pixels.
 fn icon(frame: &mut Frame, s: &Sprite, x: i32, y: i32, size: i32) {
     icon_faded(frame, s, x, y, size, 255);

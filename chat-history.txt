@@ -4704,6 +4704,10 @@ The construction of the hen house, after it is placed, keep the area of the pen 
 Answered:
   Wall card: Both cards (Recommended)
   Count: Stays at delivered (Recommended)
+For garison/militia hall in the building menu at the bottom, list the armys it can hire like the producing buildings with costs = product
+Answered:
+  Product pic: New troop icons (Recommended)
+  Villager: Yes, person icon (Recommended)
 
 == Session 504c4b06 (2026-12-01) ==
 pull latest and build it
@@ -5395,3 +5399,4 @@ pull latest and just build it now then continue your other tasks
 2026-12-01 20:25 UTC  PR #158: Map sizes halved - small 3072, normal 4096, large 8192 (4096, 8192, 16384 before; the small one not 2048, which may have no iron or coal); the page still opens on normal; only the large map has a sea now
 2026-12-01 20:31 UTC  PR #159: A workshop counts the room its input frees - with every barn full of food the room for flour was 0, the mill had no work and lost its millers after a day beside 300 grain; now the room for its output counts its input in a shared barn or yard (mill, bakery, smelter, spinner, tannery, leatherworker, tile kiln, potter)
 2026-12-01 20:37 UTC  PR #161: The yarn icon a cone of yarn on its spool again (it had only ever been on the ui-touches branch; main showed the ball of yarn)
+2026-12-01 20:44 UTC  PR #163: The build menu's tip for a garrison and a militia hall shows the troops they hire as a band, as the producing buildings: a villager and the kit > the troop by its new picture - sword and shield > swordsman, bow and 60 arrows > bowman, wooden spear > militiaman
