@@ -128,23 +128,6 @@ pub fn order_goods(kind: Kind) -> &'static [Cargo] {
     }
 }
 
-/// The kinds that wait for a day (`Game::opens`).
-pub const WAVE_LOCKED: [Kind; 2] = [Kind::IronMine, Kind::Weaponsmith];
-
-/// "WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5 DAYS": what the player is
-/// told of something that waits for its day (`Game::opens`), made once for
-/// each count of days and kept.
-pub fn waits(what: &'static str, when: &'static str, days: u32) -> &'static str {
-    static MADE: std::sync::Mutex<Vec<((&'static str, &'static str, u32), &'static str)>> = std::sync::Mutex::new(Vec::new());
-    let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(&(_, why)) = made.iter().find(|(k, _)| *k == (what, when, days)) {
-        return why;
-    }
-    let why: &'static str = Box::leak(format!("{what} {when} - IN {days} DAY{}", if days == 1 { "" } else { "S" }).into_boxed_str());
-    made.push(((what, when, days), why));
-    why
-}
-
 pub enum Command {
     Place(Pose),
     Bulldoze(f32, f32),
@@ -2608,35 +2591,10 @@ impl Game {
         if self.locks_off {
             return None;
         }
-        // (Its day first - `opens` - which nothing built brings nearer.)
-        if let Some((days, when)) = self.opens_in(kind) {
-            return Some(waits(kind.name(), when, days));
-        }
         // (Built, where it must be: `Kind::built_first`.)
         let stands = |k: &Kind| self.buildings.iter().flatten().any(|b| b.kind() == *k && (b.built || !kind.built_first().contains(k)));
         let marked = |k: &Kind| self.buildings.iter().flatten().any(|b| b.kind() == *k);
         kind.requires().iter().position(|any| !any.iter().any(stands)).map(|g| kind.missing(g, kind.requires()[g].iter().any(marked)))
-    }
-
-    /// The day a kind may first be marked, by the player or the villagers,
-    /// where it waits for one (`WAVE_LOCKED`; `config::IRON_BEFORE_WAVE`:
-    /// iron arms come with the waves) - and the words for when. None while the raids are
-    /// off: there are no waves to wait for.
-    pub fn opens(&self, kind: Kind) -> Option<(u32, &'static str)> {
-        if !self.raids || self.locks_off {
-            return None;
-        }
-        match kind {
-            Kind::IronMine => Some((self.raid_day(0).saturating_sub(IRON_BEFORE_WAVE), "OPENS BEFORE THE FIRST WAVE")),
-            Kind::Weaponsmith => Some((self.raid_day(WEAPONSMITH_WAVE - 1), "OPENS WITH THE FIRST WAVE")),
-            _ => None,
-        }
-    }
-
-    /// The days till a kind opens, and when that is, while it still waits.
-    pub fn opens_in(&self, kind: Kind) -> Option<(u32, &'static str)> {
-        let today = self.clock.day();
-        self.opens(kind).filter(|&(day, _)| today < day).map(|(day, when)| (day - today, when))
     }
 
     /// Why this building cannot go here, if it cannot.
