@@ -37,7 +37,8 @@ A year is 32 days; the waves come on days 20, 26 and 32.
    wood, and the owner had asked for faster farm clearing on 2026-11-26.
 2. **Iron arms come with the waves** (`Game::opens`, `Game::mail_in`), for the player and the
    villagers, while the raids are on: iron mine day 16, weaponsmith day 20 (the first wave),
-   ballista and mail day 32 (the third wave, the first day of the second year).
+   ballista and mail day 32 (the third wave, the first day of the second year). *The ballista's
+   and mail's lock taken off on 2026-12-01 (the owner: "i dont like artificial locks").*
 3. **Iron step by step**: a smelter needs an iron mine built, a smithy a smelter built.
 4. A garrison's company waiting for its kit holds no other back (swordsmen with no sword kept
    the same garrison's bowmen from being raised: `Game::enlist`).

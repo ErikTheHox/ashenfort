@@ -1875,7 +1875,7 @@ impl Game {
         let after = goods.iter().position(|&c| c == b.making).map_or(0, |k| k + 1);
         (0..goods.len())
             .map(|k| (after + k) % goods.len())
-            .find(|&k| b.orders[k] > 0 && self.made_yet(goods[k]) && self.stock(goods[k]) < self.capacity(goods[k]) && self.metal_for(b, goods[k]))
+            .find(|&k| b.orders[k] > 0 && self.stock(goods[k]) < self.capacity(goods[k]) && self.metal_for(b, goods[k]))
             .map(|k| goods[k])
     }
 
@@ -2036,8 +2036,9 @@ impl Game {
                 // (And a sword for every bowman without one, no shield: since
                 // 2026-11-26.)
                 let bowmen = self.soldiers.iter().filter(|s| s.arm == war::Arm::Bow && !s.sword && !s.merc).count() as u32;
-                // (No mail before its day: `mail_in`.)
-                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, if self.made_yet(Cargo::Mail) { front } else { 0 })]
+                // (Mail from the start since 2026-12-01, the owner: "i dont
+                // like artificial locks"; from the third wave before.)
+                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
             }
             // The militia's wooden arms, the woodwright's since 2026-11-26:
             // a wooden spear for each place free, and a wooden shield for
@@ -2567,7 +2568,6 @@ impl Game {
         match kind {
             Kind::IronMine => Some((self.raid_day(0).saturating_sub(IRON_BEFORE_WAVE), "OPENS BEFORE THE FIRST WAVE")),
             Kind::Weaponsmith => Some((self.raid_day(WEAPONSMITH_WAVE - 1), "OPENS WITH THE FIRST WAVE")),
-            Kind::Ballista => Some((self.raid_day(LATE_WAVE - 1), "OPENS WITH THE THIRD WAVE")),
             _ => None,
         }
     }
@@ -2576,17 +2576,6 @@ impl Game {
     pub fn opens_in(&self, kind: Kind) -> Option<(u32, &'static str)> {
         let today = self.clock.day();
         self.opens(kind).filter(|&(day, _)| today < day).map(|(day, when)| (day - today, when))
-    }
-
-    /// The days till mail is made (`config::LATE_WAVE`), while none is yet.
-    pub fn mail_in(&self) -> Option<u32> {
-        let (today, day) = (self.clock.day(), self.raid_day(LATE_WAVE - 1));
-        (self.raids && !self.locks_off && today < day).then(|| day - today)
-    }
-
-    /// Whether a smith makes this good yet: mail only from `mail_in`'s day.
-    pub fn made_yet(&self, c: Cargo) -> bool {
-        c != Cargo::Mail || self.mail_in().is_none()
     }
 
     /// Why this building cannot go here, if it cannot.

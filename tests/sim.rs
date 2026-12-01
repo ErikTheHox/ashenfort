@@ -2564,10 +2564,10 @@ fn buildings_are_locked_until_what_they_need_stands() {
 /// "roughly same time or a few days after the first wave", no end tech
 /// "before first day of the next year"): an iron mine may be marked from
 /// the first day of the autumn the first wave comes in, a weaponsmith from
-/// the day it comes, a ballista from the third wave's - the first day of
-/// the second year - and no mail is wanted or made to order before that
-/// day; the player is told when and in how many days. With the raids off
-/// nothing waits.
+/// the day it comes; the player is told when and in how many days. The
+/// ballista and mail wait for no wave (since 2026-12-01, the owner: "i dont
+/// like artificial locks"; the third wave's day before). With the raids
+/// off nothing waits.
 #[test]
 fn iron_arms_open_with_the_waves() {
     let mut game = bare_game(7);
@@ -2587,22 +2587,17 @@ fn iron_arms_open_with_the_waves() {
     assert_eq!(game.locked(Kind::Weaponsmith), Some("WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 1 DAY"));
     on(&mut game, 20);
     assert_eq!(game.locked(Kind::Weaponsmith), Some("BUILD A FORESTER BEFORE A WEAPONSMITH"));
-    // Mail and the ballista: the third wave's day.
+    // Mail and the ballista: no wave to wait for, the first wave's day as
+    // any other.
     game.place_built(pose(Kind::Garrison, 256.0, 400.0, 0.0, -1.0)).unwrap();
     let smith = game.place_built(pose(Kind::Weaponsmith, 120.0, 400.0, 0.0, -1.0)).unwrap();
     let mail = |game: &Game| game.arm_wants(Kind::Weaponsmith).iter().find(|w| w.0 == Cargo::Mail).map_or(0, |w| w.1);
-    on(&mut game, 31);
-    assert_eq!(game.locked(Kind::Ballista), Some("BALLISTA OPENS WITH THE THIRD WAVE - IN 1 DAY"));
-    assert_eq!((game.mail_in(), mail(&game)), (Some(1), 0), "no mail wanted yet");
-    // (Ordered all the same, with the iron and coal for it: not made.)
+    assert_eq!(game.locked(Kind::Ballista), None, "the ballista waits for no wave");
+    assert!(game.opens_in(Kind::Ballista).is_none());
+    assert!(mail(&game) > 0, "mail wanted at once: {}", mail(&game));
     game.apply(Command::MakeOrder(smith, Cargo::Mail, 3)).unwrap();
     game.set_stock(Cargo::Iron, 20);
     game.set_stock(Cargo::Coal, 20);
-    let b = game.buildings[smith as usize].as_ref().unwrap();
-    assert_ne!(game.smithing_at(b), Some(Cargo::Mail), "nor made to order");
-    on(&mut game, 32);
-    assert_eq!(game.locked(Kind::Ballista), None);
-    assert!(game.mail_in().is_none() && mail(&game) > 0, "mail wanted from the third wave's day: {}", mail(&game));
     let b = game.buildings[smith as usize].as_ref().unwrap();
     assert_eq!(game.smithing_at(b), Some(Cargo::Mail), "and made to order");
     // No raids, no waves to wait for.
@@ -2611,7 +2606,6 @@ fn iron_arms_open_with_the_waves() {
     for kind in [Kind::IronMine, Kind::Weaponsmith, Kind::Ballista] {
         assert!(game.opens_in(kind).is_none(), "{} waits for no wave with the raids off", kind.name());
     }
-    assert!(game.mail_in().is_none());
 }
 
 /// The new game page's FIRST WAVE (the owner, 2026-11-28: "+6days and last

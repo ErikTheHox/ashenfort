@@ -1316,10 +1316,6 @@ impl Session {
                 let typing = self.typing.as_ref().filter(|t| (t.0, t.1) == (ORDER_TYPING, k as u8)).map(|t| t.2.clone());
                 out.push(Row::Order { cargo: c, have: g.count(c), ordered: b.orders[k], off: b.off & (1 << c as u64) != 0, typing });
             }
-            // (Mail waits for its day, ordered or not: `Game::mail_in`.)
-            if let Some(days) = g.mail_in().filter(|_| orderable.contains(&Cargo::Mail)) {
-                out.push(Row::Line(crate::sim::waits("MAIL", "IS MADE FROM THE THIRD WAVE", days).to_string(), WARN));
-            }
         }
         let (mut makes, needs): (Vec<Cell>, Vec<Cell>) = cells.into_iter().partition(|c| made.contains(&c.cargo) || c.off.is_some());
         // (Each product listed, though none of it waits here now - but what

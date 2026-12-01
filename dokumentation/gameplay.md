@@ -407,8 +407,8 @@ THE IRON MINE BEFORE A SMELTER", since 2026-11-27).
 
 **Iron arms come with the waves** (since 2026-11-27, the owner's: the weaponsmith "roughly same
 time or a few days after the first wave", so the first wave is met by the militia and the bowmen,
-and no end tech "before first day of the next year"). While the raids are on, three buildings and
-one good wait for a day, for the player and the villagers alike; the button is dimmed as any
+and no end tech "before first day of the next year"). While the raids are on, two buildings wait
+for a day, for the player and the villagers alike; the button is dimmed as any
 locked one and says when and in how many days ("WEAPONSMITH OPENS WITH THE FIRST WAVE - IN 5
 DAYS"). The day comes before whatever else the building needs. With the first wave later (the new
 game's FIRST WAVE) each opens that many days later.
@@ -417,11 +417,13 @@ game's FIRST WAVE) each opens that many days later.
 |---|---|---|
 | Iron mine | 4 days before the first wave (`IRON_BEFORE_WAVE`): on DEFAULT the first day of its autumn ("OPENS BEFORE THE FIRST WAVE"; "OPENS IN AUTUMN" till 2026-11-28) | 16 |
 | Weaponsmith | The day the first wave comes (`WEAPONSMITH_WAVE`) | 20 |
-| Ballista | The day the third wave comes (`LATE_WAVE`) | 32, the first day of the second year |
-| Mail | The same day: none is wanted, and none made to order, before it; the weaponsmith's card says "MAIL IS MADE FROM THE THIRD WAVE - IN 12 DAYS" | 32 |
 
-The fletcher, the woodwright, the militia hall and the garrison are open from the start. With
-the raids off (the headless scenes, most tests) nothing waits.
+The ballista and mail waited for the third wave's day (32, the first day of the second year) from
+2026-11-27 till 2026-12-01, when the owner took the lock off: "i dont like artificial locks". The
+ballista is open as soon as what it needs stands, and mail is wanted and made from the start.
+
+The fletcher, the woodwright, the militia hall, the garrison and the ballista are open from the
+start. With the raids off (the headless scenes, most tests) nothing waits.
 
 | Building | Needs one of |
 |---|---|
