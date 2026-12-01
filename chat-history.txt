@@ -4685,6 +4685,8 @@ build it
   (The Windows build)
 make town start with 30 and then build the game
   (Answers: 30 grown-ups and the 6 children; into main)
+just build the exe directly
+  (The Windows build with 30, before the tests were through. Eleven sim tests and the tide's bowmen test failed on 30: the owner chose to fix them and merge, and to fix here the bug the tide test showed - a company left facing into a walled town after a fight camped beyond the wall and slept among the dead; another stopped 30 px from the next)
 
 == What came of it: pull requests merged into main ==
 

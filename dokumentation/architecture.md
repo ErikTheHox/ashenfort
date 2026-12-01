@@ -870,6 +870,9 @@ each company that may camp (`may_camp`: out, at its post, done mustering, none o
 reach; mercenaries too since 2026-11-21, their camp's pieces - `merc_camp_pieces` - set to keep
 every good in `haul.rs` and left out of the soldiers' food rule, so nothing is carried to them)
 and has none: `plan_camp` tries centres 40 to 90 px behind the line in five directions,
+none across a wall from the post (`wall_between`: a wall or gate met on the straight line once
+off any the post stands on), and with none of those the other eleven of `ROUND` (since
+2026-12-01: a company left facing into a walled town after a fight there camped beyond the wall),
 `lay_camp` lays the kitchen tent (`Kind::FieldCamp`) and wood pile beyond the fires, the fires in
 a honeycomb (`hive`: its middle cell, then ring after ring round it, in axial cells; as few as
 hold the tents with the hollows, `hive_gaps`), a ring of tents round each facing in at
@@ -2664,7 +2667,7 @@ apart by `Ground::gated`), so it never routes out through one; any of the dead w
 (`hold` infinite for a company keeping its ground with no front line); `bow_place` stands it
 where it is when one of the `GUARD_TRACED` nearest of the dead has its way within `BOW_STAND`
 of the anchor, else takes it to the cell of its ground nearest the anchor that has the nearest
-of the dead within `BOW_STAND`, none of the other companies - where they stand or are going (their `lie`) - within `COMPANY_ROOM`. A camp's
+of the dead within `BOW_STAND`, none of the other companies - where they stand or are going (their `lie`) - within `COMPANY_ROOM`, nor its straight way there passing one where it stands within it. Off its post (3 px), a company stands - to shoot (`Aim::Fight`) or to wait - only `roomy`, `COMPANY_ROOM` clear of the others; else it goes on to its place (since 2026-12-01: one stopped on its way as the dead came in reach, 30 px from the next). A camp's
 watch posts go through `near_side` from its centre (`lay_camp`).
 A blade breaks from the line only for the dead he can walk straight to (`nearest_on_foot`,
 `open_walk`: every cell on the line open on the soldiers' grid) - not one in a river or over it,

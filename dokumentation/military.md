@@ -172,10 +172,12 @@ other castle-building games; the rules are our own.
     they can move inside the wall, but should not move if it is not realy needed, if the enemy is
     pathing into there range then just hold where they stand"): its ground stops at the
     gatehouses - it never goes out through one, and behind a wall keeps inside it; with any of the
-    dead within its bows' reach (90 px) it stands where it is and shoots, no step toward them;
+    dead within its bows' reach (90 px) it stands where it is and shoots, no step toward them
+    (off its post only 40 px clear of the other companies, else it goes on to its place first);
     with one whose way comes within 76 px of it (`BOW_STAND`), it stands and lets them come; else
     it goes along its ground to the nearest place that has the nearest of the dead within 76 px,
-    never within 40 px of another company, where it stands or is going (`COMPANY_ROOM`) - so behind a wall it stays put while
+    never within 40 px of another company, where it stands or is going (`COMPANY_ROOM`), nor
+    one its way there passes another by within 40 px (since 2026-12-01) - so behind a wall it stays put while
     the dead are at the wall before it, and goes inside to those who come over. Its night watch's
     posts are kept on the camp's side of a wall, as a formation's places are. With swordsmen in
     it, a company keeps its ground as follows. **A way that runs through its post** (within 32
@@ -265,7 +267,9 @@ other castle-building games; the rules are our own.
     - **When:** from the evening (and through the night, for a company that gets there late), at
       its post, with none of the dead within 500 px of it - on `ATTACK`, none on the map at all.
     - **Where:** behind its line, 40 to 90 px back and up to 45 degrees to either side (on a wall,
-      on its inside). Of the places where it fits - off buildings, water, rock and old roads - the
+      on its inside), never across a wall from its post; with nowhere there, the other ways round
+      (since 2026-12-01: a company left facing into a walled town after a fight there pitched its
+      camp beyond the wall, and walked out by the gatehouse to sleep among the dead). Of the places where it fits - off buildings, water, rock and old roads - the
       one with the fewest trees on and round it wins, then the nearest: a clearing near by beats
       the middle of a wood. Never in an animal farm's pen (since
       2026-11-21): no tent, fire or pen of its own inside a horse, sheep or pig farm's pen, and its
