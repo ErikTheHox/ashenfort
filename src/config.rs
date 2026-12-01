@@ -813,27 +813,22 @@ pub const CLAY_KEEP: u32 = 40;
 pub const BRICK_KILNS: usize = 2;
 /// Arms by summer (the owner, 2026-11-26): the villagers mark the first
 /// arrowsmith from ARROWSMITH_DAY (summer's 4th), the first woodwright
-/// from WOODWRIGHT_DAY (summer's 6th; the weaponsmith too till 2026-11-27,
-/// which now waits for the first wave: below) - each the day before the
-/// one named, so it stands marked out by then - and from the first day of
-/// summer what the weaponsmith needs: a stone quarry (the coal and iron
-/// mines' lock), a coal mine (a charcoal burner from CHARCOAL_DAY if none
-/// could be marked), then as each opens an iron mine, a smelter once the
-/// iron mine stands, and the weaponsmith. The player's own counted.
+/// from WOODWRIGHT_DAY (summer's 6th; the weaponsmith too till 2026-11-27)
+/// - each the day before the one named, so it stands marked out by then -
+/// and from the first day of summer what the weaponsmith needs: a stone
+/// quarry (the coal and iron mines' lock), a coal mine (a charcoal burner
+/// from CHARCOAL_DAY if none could be marked), then an iron mine, a smelter
+/// once the iron mine stands, and the weaponsmith. The player's own counted.
 pub const ARROWSMITH_DAY: u32 = SEASON_DAYS + 3;
 pub const WOODWRIGHT_DAY: u32 = SEASON_DAYS + 5;
 pub const CHARCOAL_DAY: u32 = SEASON_DAYS + 2;
-/// Iron arms come with the waves (the owner, 2026-11-27: the weaponsmith
-/// "roughly same time or a few days after the first wave", so the first is
-/// met by the militia and the bowmen, and no end tech "before first day of
-/// the next year"): an iron mine may be marked from IRON_BEFORE_WAVE days
-/// before the first wave - the first day of that autumn - and a
-/// weaponsmith from the day wave WEAPONSMITH_WAVE comes. For the player and
-/// the villagers alike (`Game::opens`), while the raids are on. (The
-/// ballista and mail waited for the third wave till 2026-12-01, the owner:
-/// "i dont like artificial locks".)
-pub const IRON_BEFORE_WAVE: u32 = SEASON_DAYS / 2;
-pub const WEAPONSMITH_WAVE: u32 = 1;
+// No building waits for a day (the owner, 2026-12-01: "Iron mine should
+// not be locked to a timestamp, no building should be locked to a
+// timestamp"). From 2026-11-27 an iron mine waited for the first day of
+// the first wave's autumn and a weaponsmith for that wave's day, the
+// ballista and mail for the third wave's till earlier that day ("i dont
+// like artificial locks").
+
 /// A brick kiln (the tile kiln, and its roof tiles bricks, until 2026-11-25:
 /// the owner) fires 2 clay into 2 bricks, with a unit of wood, every
 /// TILE_TICKS, while the stores hold fewer than the houses roofing in tiles

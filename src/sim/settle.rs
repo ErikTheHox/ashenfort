@@ -148,9 +148,7 @@ impl Game {
         };
         // (Nor one still locked, `Game::locked`: what it needs stands nowhere.)
         let locks_off = self.locks_off;
-        // (Nor one whose day has not come, `Game::opens`.)
-        let closed: Vec<Kind> = super::WAVE_LOCKED.into_iter().filter(|&k| self.opens_in(k).is_some()).collect();
-        let unlocked = |kind: Kind| locks_off || (!closed.contains(&kind) && kind.requires().iter().all(|any| any.iter().any(|k| count[*k as usize] > if kind.built_first().contains(k) { pending[*k as usize] } else { 0 })));
+        let unlocked = |kind: Kind| locks_off || kind.requires().iter().all(|any| any.iter().any(|k| count[*k as usize] > if kind.built_first().contains(k) { pending[*k as usize] } else { 0 }));
         let afford = |kind: Kind| spare >= kind.wood_cost() && !waiting(kind) && unlocked(kind);
 
         // Burnt down: marked out again as it stood, first of all, once the
@@ -199,9 +197,10 @@ impl Game {
         // Arms by summer, ahead of the other sites too (the owner,
         // 2026-11-26): the first arrowsmith from ARROWSMITH_DAY, the first
         // woodwright from WOODWRIGHT_DAY - and from the first day of summer
-        // what the weaponsmith needs, each as it opens (`Game::opens`: the
-        // iron mine in autumn, the weaponsmith with the first wave, since
-        // 2026-11-27): a stone quarry (the coal
+        // what the weaponsmith needs, each as what it needs stands (no day
+        // waited for since 2026-12-01, the owner: "no building should be
+        // locked to a timestamp"; the iron mine waited for autumn and the
+        // weaponsmith for the first wave from 2026-11-27): a stone quarry (the coal
         // and iron mines' lock), coal (a coal mine, or from CHARCOAL_DAY a
         // charcoal burner where none could be marked), an iron mine, and a
         // smelter by it once it stands (the brick kilns: above). The
