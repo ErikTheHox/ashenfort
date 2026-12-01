@@ -1514,7 +1514,7 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
         if s.kind == crate::sim::dead::DeadKind::Crow {
             let beat = ((time + (hash2(s.id, 0, 31) & 255) as f32 / 64.0) * 7.0) as u32;
-            draw_carrion_crow(frame, fx, fy, face, beat % 2 == 0, s.striking, z);
+            draw_carrion_crow(frame, fx, fy, face, beat % 2 == 0, s.striking || s.low > 0, z);
             continue;
         }
         if s.kind == crate::sim::dead::DeadKind::Bloated {

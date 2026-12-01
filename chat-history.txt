@@ -4676,6 +4676,12 @@ is sulphur, coal to make bombs in the game good enough, or should i have another
 do a plan for it no implementation, a proccessing building will be needed to convert manour to saltpetre i guess would be agood step
   (The plan: dokumentation/saltpetre-plan.md)
 
+== Session 2af0f295 (2026-12-01) ==
+Make swordsmen weaker right now they tear thru the enemy like paper, do simulation of 60 swords agains 4 giant and 200 skeletons. also make it so that after a bird attacks a swordmen they are attackable for 3s by swordsmen
+  (Measured with a new swords scenario: 60 iron, drilled swordsmen beat 200 skeletons and 4 giants in some 10 s, 54-59 standing - a drilled swordsman's 3 felled a skeleton at every swing. Answers, all recommended: a sword hits 1 every 36 ticks (2 every 28 before): 21-33 stand after 34-40 s; the militia its own swing, half as long again (54), to stay the weaker front line; a crow that pecks any soldier is down low 3 s, and any blade in reach may strike it)
+do test 10 militia vs 20 skeleton
+  (10 drilled militia in leather with wooden shields against 20 skeletons: 9-10 stood after 7 s before, 6-7 after 13 s now; raw, all fall, 11 skeletons with them before, 4 now)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
