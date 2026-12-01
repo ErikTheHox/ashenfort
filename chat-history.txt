@@ -4650,6 +4650,15 @@ its now on google search console. can we make a swedish version of the website, 
 i want one verision of the website if user have swedish in there language! or what do you think is good?
   (Answers: Swedish pages at /sv/, a Swedish browser sent there once, a Svenska/English link; Å Ä Ö in the game's font; the vote on every page; the play page in Swedish too)
 
+== Session d5281cdd (2026-12-01) ==
+can you by ads from google without having a company?
+its just a add for the game ashenfort, was thinking of throwing like 200sek to see if i can get some traffic, i mean i have put 1000sek on  ai for it already :D
+  (Answers: yes, as an Individual account; a YouTube campaign with the trailer rather than search ads, the site's own stats to be checked first, free posts on Reddit)
+is sulphur, coal to make bombs in the game good enough, or should i have another recipe?
+  (Answer: real black powder is about 75% saltpetre; the recipe has the two small parts and not the main one)
+do a plan for it no implementation, a proccessing building will be needed to convert manour to saltpetre i guess would be agood step
+  (The plan: dokumentation/saltpetre-plan.md)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

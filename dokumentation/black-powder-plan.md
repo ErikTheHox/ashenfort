@@ -120,3 +120,6 @@ where 83 did, 6.9 felled a shell). Now each of the dead counts as one.
 
 Villagers founding any of it; cannons anywhere but towers; stores that blow up; harm to one's
 own; a ground of its own for sulphur (a pit is a node, drawn where it is).
+
+Saltpetre, the main ingredient of real black powder and missing from this chain: a plan in
+[saltpetre-plan.md](saltpetre-plan.md) (2026-12-01, not built).
