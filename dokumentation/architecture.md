@@ -525,7 +525,7 @@ tier 2; `supplies`, `claim_errand`, `roofed` and the house card all go by it. `p
 roofing house's supply full rather than topping it up at half. `Game::tiles_wanted` (recounted
 every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay` -> 2
 `RoofTiles`, `TILE_TICKS`, a unit of wood in `extras`, wood hauled by `supplies`) works while
-`roof_tiles < tiles_wanted + TILES_KEEP`. A `ClayPit` (recipe 0 -> `CLAY_BATCH` `Clay` in `CLAY_BATCH` x
+`roof_tiles < tiles_wanted + TILES_KEEP`, and at least `BRICKS_LEAST` (80, since 2026-12-01) - `Game::stock_aim`. A `ClayPit` (recipe 0 -> `CLAY_BATCH` `Clay` in `CLAY_BATCH` x
 `CLAY_TICKS`, five at a time since 2026-11-26) digs while `clay < CLAY_KEEP`; `Pose::can_place` refuses one with no water within
 `CLAY_WATER` of its footprint. `settle` founds a pit (first, since the kiln and potter are locked
 till one stands) and then kilns - `BRICK_KILNS` from the first day of summer, one before once

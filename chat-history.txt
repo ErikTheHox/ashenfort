@@ -4688,6 +4688,8 @@ Mill workers need to fill there inventory first if they work, and there is resou
 If i dont priorityze the building they dont work in it, 2830 food in storage (18D)
 36 free workers
   (The mill's card: 0 workers, empty. Cause: every barn full of food left 0 room for flour, so the mill had no work and after a day its places went, though grinding the barn's grain frees the room. Fix for every workshop whose input and output share a barn's or yard's room, the owner's choice)
+We want more bricks produced by default, like atleast 80
+  (The kiln fired to what roofs and sites want plus 30, or 40 at least. Answer, recommended: a floor of 80)
 
 == Session 96847a2d (2026-12-01) ==
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity
