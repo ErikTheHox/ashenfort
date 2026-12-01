@@ -628,8 +628,16 @@ other castle-building games; the rules are our own.
     wall 640 px long cover all of it (15% before), nine in ten at the wall within 93 ticks of
     the first (483); with a gatehouse 1,000 cover all of it, 141 of them before the gate (a
     third to half of those at the wall before).
-- **Hounds** (since 2026-11-19, [enemies-plan.md](enemies-plan.md)) run ahead of every raid from
-  the second on: 2 of them, one more every second raid, up to 8. They run at 1.6 px a tick -
+- **Hounds** (since 2026-11-19, [enemies-plan.md](enemies-plan.md)) come with every raid from
+  the second on: 2 of them, one more every second raid, up to 8. Since 2026-12-01 (the owner's:
+  "make the enemy hounds follow the skeletons, make them hunt around the army it follows"; till
+  then they ran on ahead of it) they keep with the raid they rose with - its body, where a wave
+  comes in several - hunting about it: each runs to a spot 40 to 100 px from the middle of the
+  raid's walkers, another every 90 ticks, and stands there scenting outward; the living it scents
+  it runs down only within 120 px of that middle (`HOUND_RING`, `HOUND_SNIFF`, `HOUND_LEASH`).
+  They keep with it on the march, halted before the town and once it has stormed in, wherever
+  its walkers are. A hound more than 360 px from its raid (`HOUND_LOST`: held at a wall) goes on
+  by the dead's way, and once every walker of its raid has fallen it runs free, as below. They run at 1.6 px a tick -
   faster than a villager on open ground or in the woods, slower than one on a worn path - and
   scent the living out in the open from 120 px (a skeleton sees 48). A bite every 40 ticks kills
   a villager or wounds a soldier once; one blow or arrow fells a hound. They burn nothing and

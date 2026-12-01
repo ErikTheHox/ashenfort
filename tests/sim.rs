@@ -7407,6 +7407,61 @@ fn a_raid_does_not_wait_for_its_stuck() {
     assert!(near >= 15, "the raid came on without its stuck: {near} of 20 near the town after a day");
 }
 
+/// A raid's hounds hunt about it (the owner, 2026-12-01: "make the enemy
+/// hounds follow the skeletons, make them hunt around the army it
+/// follows"; till then they ran on ahead): on the march every hound keeps
+/// within HOUND_LEASH of the raid's middle - never on ahead to the town -
+/// going round it; its raid fallen, it runs free on to the town.
+#[test]
+fn a_raids_hounds_hunt_about_it() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    let mut game = Game::with_world(World::blank(2048), 61);
+    game.autonomy = false;
+    game.settlers_due = -1000.0;
+    let hall = game.place_built(pose(Kind::TownHall, 1024.5, 1600.5, 0.0, -1.0)).unwrap();
+    for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
+        game.tick();
+    }
+    let at = game.buildings[hall as usize].as_ref().unwrap().pose;
+    let mut ids = Vec::new();
+    for k in 0..20u32 {
+        game.skeletons.push(Skeleton::new(k, 1000.0 + (k % 5) as f32 * 8.0, 600.0 + (k / 5) as f32 * 8.0, DeadKind::Skeleton));
+        ids.push(k);
+    }
+    for k in 50..53u32 {
+        game.skeletons.push(Skeleton::new(k, 1020.0 + (k - 50) as f32 * 6.0, 650.0, DeadKind::Hound));
+        ids.push(k);
+    }
+    game.array_raid(1, &ids);
+    let hounds = |g: &Game| g.skeletons.iter().filter(|s| s.kind == DeadKind::Hound).map(|s| (s.id, s.x, s.y)).collect::<Vec<_>>();
+    let middle = |g: &Game| {
+        let w: Vec<&Skeleton> = g.skeletons.iter().filter(|s| s.kind != DeadKind::Hound).collect();
+        let n = w.len() as f32;
+        (w.iter().map(|s| s.x).sum::<f32>() / n, w.iter().map(|s| s.y).sum::<f32>() / n)
+    };
+    // (Which quarters round the middle each hound has been in.)
+    let mut quarters = [[false; 4]; 3];
+    for t in 0..DAY_TICKS {
+        game.tick();
+        if game.musters.first().is_none_or(|m| m.storm.is_some()) {
+            break;
+        }
+        let (cx, cy) = middle(&game);
+        for (id, x, y) in hounds(&game).into_iter().filter(|_| t >= 60) {
+            let d = (x - cx).hypot(y - cy);
+            assert!(d < HOUND_LEASH + 30.0, "tick {t}: hound {id} {d:.0} px from its raid's middle");
+            quarters[(id - 50) as usize][(x > cx) as usize * 2 + (y > cy) as usize] = true;
+        }
+    }
+    assert!(quarters.iter().all(|q| q.iter().filter(|&&b| b).count() >= 3), "each hound round its raid: {quarters:?}");
+    // Its raid gone, a hound runs free: on to the town.
+    game.skeletons.retain(|s| s.kind == DeadKind::Hound);
+    let from = hounds(&game).iter().map(|&(_, x, y)| (x - at.x).hypot(y - at.y)).fold(f32::MAX, f32::min);
+    run(&mut game, DAY_TICKS / 4);
+    let now = hounds(&game).iter().map(|&(_, x, y)| (x - at.x).hypot(y - at.y)).fold(f32::MAX, f32::min);
+    assert!(now < 250.0 && now < from, "on to the town: {from:.0} px from the hall, then {now:.0}");
+}
+
 /// A raid comes on arrayed: spread across a broad front, halting short of
 /// the town - out of a tower's bowshot - till it is gathered, then storming
 /// together: the skeletons first, at their giant's pace, and the giant

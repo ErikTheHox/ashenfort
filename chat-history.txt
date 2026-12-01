@@ -4797,6 +4797,11 @@ In window "statistics" allow the player to set a number field for minimum target
 Answered:
   Effect: Steer workers
   Period: it is how much is in storage currently named "available", if bellow "min target" then we want to allow more work to be done, this is so the player can set what he thinks are good targets
+make the enemy hounds  follow the skeletons, make them hunt around the army it follows
+Answered:
+  Range: About 120 px (Recommended)
+  Army gone: Run free as today (Recommended)
+  In town: Keep with the army (Recommended)
 
 == Session 504c4b06 (2026-12-01) ==
 pull latest and build it
