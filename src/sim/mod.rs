@@ -2867,6 +2867,7 @@ impl Game {
             winding: 0,
             aim: (0.0, 0.0),
             drilled: 0,
+            crew_was: 0,
             aimed: (0, 0),
             progress: 0,
             builders: 0,

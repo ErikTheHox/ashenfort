@@ -11219,6 +11219,52 @@ fn a_tower_shoots_at_once_and_trains_as_it_is_staffed() {
     assert!(!game.arrows_flying.is_empty() && game.arrows_flying.iter().all(|a| a.more == TRAIN_MOST), "its arrows TRAIN_MOST harder");
 }
 
+/// A tower's training is its own crew's (the owner, 2026-12-01: "if you
+/// remove staff from arrow tower then that tower will lose that training
+/// level, if completely emypty all training is lost, if 1 stay max training
+/// will be 10% if it was 100% when fully staffed"): trained to the full with
+/// all ten, cut to one it keeps a tenth; ten again, it is no more than that
+/// at first; let go, none; guards up on it add nothing.
+#[test]
+fn a_towers_training_goes_with_its_crew() {
+    let mut game = Game::with_world(World::blank(2048), 99);
+    game.autonomy = false;
+    game.camping = false;
+    game.debug.instant_garrison = true;
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    let t = game.place_built(pose(Kind::Tower, 760.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
+    game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
+    game.apply(Command::Crew(t, TOWER_ARCHERS as u8)).unwrap();
+    run(&mut game, 20);
+    let crew = |g: &Game| g.companies.iter().find(|c| c.home == t).map_or(0, |c| c.members.len());
+    assert_eq!(crew(&game), TOWER_ARCHERS, "a full crew");
+    let drilled = |g: &Game| g.buildings[t as usize].as_ref().unwrap().drilled;
+    game.buildings[t as usize].as_mut().unwrap().drilled = TOWER_TRAIN_TICKS;
+    game.tick();
+    assert_eq!(game.tower_drill(t), TRAIN_MOST, "a full crew a year: all of it");
+    game.apply(Command::Crew(t, 1)).unwrap();
+    game.tick();
+    assert_eq!(drilled(&game), TOWER_TRAIN_TICKS / TOWER_ARCHERS as u32, "one left: a tenth of it");
+    run(&mut game, 100);
+    assert_eq!(drilled(&game), TOWER_TRAIN_TICKS / TOWER_ARCHERS as u32, "and no more, however long");
+    game.apply(Command::Crew(t, TOWER_ARCHERS as u8)).unwrap();
+    run(&mut game, 20);
+    assert_eq!(crew(&game), TOWER_ARCHERS, "ten again");
+    assert!(drilled(&game) <= TOWER_TRAIN_TICKS / TOWER_ARCHERS as u32 + 20, "the new nine untrained: {}", drilled(&game));
+    game.apply(Command::Crew(t, 0)).unwrap();
+    game.tick();
+    assert_eq!((drilled(&game), game.tower_drill(t)), (0, 0.0), "let go, none of it left");
+    // Guards up on it with no crew of its own add nothing.
+    run(&mut game, DAY_TICKS);
+    assert_eq!(drilled(&game), 0, "guards and villagers add none");
+}
+
 /// What a tower's crew fells is counted to the tower, a day at a time as a
 /// workplace's goods (the owner, 2026-11-30: its kills charted on its panel):
 /// so far today, then into its record of the year at dawn.
@@ -13203,7 +13249,7 @@ fn tools_are_carried_to_the_forester_and_worn_out_there() {
     }
     assert_eq!(tools(&game), keep, "its tools carried to it");
     assert_eq!(game.stock(Cargo::Tools), 20 - keep, "out of the stores");
-    assert!((game.buildings[hut as usize].as_ref().unwrap().tool_pace() - (1.0 + TOOL_BOOST)).abs() < 1e-6, "a tool a place: full pace");
+    assert!((game.buildings[hut as usize].as_ref().unwrap().tool_pace() - (1.0 + FORESTER_TOOL_BOOST)).abs() < 1e-6, "a tool a place: full pace");
     // Nearly worn: a little work wears one out, and it is gone for good.
     game.set_stock(Cargo::Tools, 0);
     let jobs = game.buildings[hut as usize].as_ref().unwrap().jobs() as u32;
@@ -13223,16 +13269,17 @@ fn tools_are_carried_to_the_forester_and_worn_out_there() {
 /// every place makes the work WORKSHOP_TOOL_BOOST faster - a potter's with
 /// its tools carried to it makes its first 20 sooner than one without.
 /// The smithy makes its own; the weaver's, spinner's, leatherworker's,
-/// tannery and the food trades use none; the farms, foresters and mines
-/// keep TOOL_BOOST.
+/// tannery and the food trades use none; the farms and mines keep
+/// TOOL_BOOST, the foresters FORESTER_TOOL_BOOST (the owner, 2026-12-01).
 #[test]
 fn a_workshops_tools_make_it_work_faster() {
     for kind in [Kind::Smithy, Kind::Weaver, Kind::Spinner, Kind::Leatherworker, Kind::Tannery, Kind::Bakery, Kind::Mill, Kind::Brewery] {
         assert_eq!(kind.tool_boost(), None, "{} uses no tools", kind.name());
     }
-    for kind in [Kind::Farm, Kind::Woodcutter, Kind::Mine, Kind::SulphurMine] {
+    for kind in [Kind::Farm, Kind::Mine, Kind::SulphurMine] {
         assert_eq!(kind.tool_boost(), Some(TOOL_BOOST), "{} as before", kind.name());
     }
+    assert_eq!(Kind::Woodcutter.tool_boost(), Some(FORESTER_TOOL_BOOST), "the foresters' 15%");
     for kind in [Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::Carpenter, Kind::Arrowsmith, Kind::Weaponsmith, Kind::Woodwright, Kind::Smelter, Kind::TileKiln, Kind::Potter] {
         assert_eq!(kind.tool_boost(), Some(WORKSHOP_TOOL_BOOST), "{} with tools", kind.name());
     }
