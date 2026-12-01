@@ -132,7 +132,12 @@ impl Game {
         // that stops with enough in store (`stocked_up`: a clay pit's
         // workers stood a day by one with its clay kept, the season test,
         // 2026-11-27, once no more than three might go for stones).
-        if (kind == Kind::Smithy && self.tools >= self.stock_aim(Cargo::Tools)) || self.stocked_up(kind) {
+        // (A black powder workshop: nothing ordered either, `powder_next`.)
+        let unwanted = match kind {
+            Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge => self.powder_next(b).is_none(),
+            _ => self.stocked_up(kind),
+        };
+        if (kind == Kind::Smithy && self.tools >= self.stock_aim(Cargo::Tools)) || unwanted {
             return Some(Why::NotWanted);
         }
         // A hay cutter with as much hay in store as the horses want (none
