@@ -24,7 +24,7 @@ Ranked by how much text they hold and how often they are opened:
 | War panel | `ui.rs` `war_lines` | 15-20 rows: soldiers, spare, next raid, the dead, out, under arms, raids, losses, map, alerts, spawn point, companies | None (the war map draws alert glyphs, the panel spells them out) |
 | Trade panels (draft, deal) | `army.rs` `trade_panel` | Two tables of goods by name with Has/Price/Sell/Buy columns, then 2-3 sentences | Small goods icons beside the names |
 | Statistics panel | `ui.rs` `draw_stats` | A table: good name, in store, yesterday, past year | None |
-| Construction card | `card.rs` `site_card` | `UNDER CONSTRUCTION`, `BUILDERS 0/3`, `BUILT 99%`, `PRIORITY`, `LEFT OF TOTAL`, `WAITING FOR ...` | The materials' icons |
+| Construction card | `card.rs` `site_card` | `UNDER CONSTRUCTION`, `BUILDERS 0/3`, `BUILT 99%`, `PRIORITY`, `MATERIALS REQUIRED` (`LEFT OF TOTAL` until 2026-12-01), `WAITING FOR ...` | The materials' icons |
 | House card | `card.rs` `home_card` | `GROWN-UPS 1/2`, `CHILDREN 0/3`, `TIER 1 - THATCH`, `HOUSEHOLD HAPPY 80`, `WANTS ...`, `UNHAPPY FOR ...`, `NO FOOD`, `COLD` | Its pantry's goods |
 | Town plan panel | `army.rs` `plan_panel` | Per zone: `FOOD 20%`, then `663/1683 -10 WORK 0/0` under each slider | The sliders |
 | Garrison panel, company panel | `army.rs` | Fairly lean: `0 OF 60 HOUSED - ROOM FOR 60`, `28 WITHOUT WORK`, `GUARD - AT ITS POST` | Arms with counts, order buttons |

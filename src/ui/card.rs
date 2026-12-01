@@ -20,7 +20,7 @@ pub(super) struct Cell {
     pub flow: Option<Flow>,
     /// A workshop's product the player can switch off (true: switched off).
     pub off: Option<bool>,
-    /// Shown as "have/room" (what a site has left to use of all it costs).
+    /// Shown as "have/room" (what a site has been brought of all it costs).
     pub of: bool,
 }
 
@@ -976,7 +976,8 @@ impl Session {
     }
 
     /// A building site: who is building it, how far along, and its wood and
-    /// stone left to use against all it costs.
+    /// stone brought to it (built in or lying there) against all it costs
+    /// (the owner, 2026-12-01: none at first, filling as it is delivered).
     fn site_card(&self, b: &Building, i: u16) -> Card {
         let kind = b.kind();
         let work = kind.build_work().max(1);
@@ -991,7 +992,7 @@ impl Session {
             rows.push(Row::Marks(vec![(Mark::Rank, (k + 1).to_string(), GOOD, format!("BUILT FIRST - NUMBER {} OF THE SITES STARRED", k + 1))]));
         }
         let mut signs = Vec::new();
-        let left = |cost: u32| cost - b.progress.min(work) * cost / work;
+        let used = |cost: u32| b.progress.min(work) * cost / work;
         let mut cells = Vec::new();
         for (c, cost) in kind.build_costs() {
             if cost == 0 {
@@ -1000,10 +1001,10 @@ impl Session {
             let felled = if c == Cargo::Wood { b.felled as u32 } else { 0 };
             // (The town hall builds from what it holds.)
             let have = b.goods[c as usize] + felled + if self.game.hall == Some(i) { self.game.held_at(i, c) } else { 0 };
-            if have == 0 && left(cost) > 0 {
+            if have == 0 && used(cost) < cost {
                 signs.push((Trouble::Short(c), format!("WAITING FOR {}", c.name())));
             }
-            cells.push(Cell { cargo: c, have: left(cost), room: cost, flow: None, off: None, of: true });
+            cells.push(Cell { cargo: c, have: (used(cost) + have).min(cost), room: cost, flow: None, off: None, of: true });
         }
         if self.game.why(i) == Some(crate::sim::why::Why::NoBuilder) {
             signs.push((Trouble::Sign(art::Sign::NoWorkers), crate::sim::why::Why::NoBuilder.line()));
@@ -1013,16 +1014,16 @@ impl Session {
         }
         rows.push(Row::Rule);
         if !cells.is_empty() {
-            rows.push(Row::Heading("LEFT OF TOTAL".to_string()));
+            rows.push(Row::Heading("MATERIALS REQUIRED".to_string()));
         }
         Card { title: kind.name().to_string(), rows, cells, per_row: 1, pinned: false, star: None, off: None, groups: Vec::new() }
     }
 
     /// A wall's (or a moat's) card, for its whole line (the owner,
     /// 2026-11-27: walls clickable, their priority while they go up): how
-    /// many of its pieces stand, its builders, how far it is built, what is
-    /// left of all it takes; pinned, while any of it goes up, the star - for
-    /// the whole line (`Command::Star`).
+    /// many of its pieces stand, its builders, how far it is built, what has
+    /// been brought of all it takes; pinned, while any of it goes up, the
+    /// star - for the whole line (`Command::Star`).
     fn line_card(&self, l: usize, pinned: bool) -> Card {
         let g = &self.game;
         let Some(line) = g.lines[l].as_ref() else { return Card { title: String::new(), rows: Vec::new(), cells: Vec::new(), per_row: 1, pinned, star: None, off: None, groups: Vec::new() } };
@@ -1043,8 +1044,10 @@ impl Session {
         if let Some(k) = rank {
             rows.push(Row::Marks(vec![(Mark::Rank, (k + 1).to_string(), GOOD, format!("BUILT FIRST - NUMBER {} OF THE SITES STARRED", k + 1))]));
         }
-        // What is left of all it takes, the pieces still going up (each
-        // good any of them takes: a gatehouse's wood with a wall's stone).
+        // What has been brought of all it takes (each good any of its
+        // pieces takes: a gatehouse's wood with a wall's stone) - a piece
+        // standing has all of it, one going up what is built in and lying
+        // there, as a site's card (the owner, 2026-12-01).
         let mut goods: Vec<Cargo> = Vec::new();
         for (_, b) in &parts {
             for (c, _) in b.kind().build_costs() {
@@ -1055,21 +1058,24 @@ impl Session {
         }
         let mut cells = Vec::new();
         for c in goods {
-            let (mut left, mut total) = (0u32, 0u32);
+            let (mut brought, mut total) = (0u32, 0u32);
             for (_, b) in &parts {
                 let (work, cost) = (b.kind().build_work().max(1), b.kind().build_costs().iter().find(|&&(k, _)| k == c).map_or(0, |&(_, n)| n));
                 total += cost;
-                if !up(b) {
-                    left += cost - b.progress.min(work) * cost / work;
-                }
+                brought += if up(b) {
+                    cost
+                } else {
+                    let felled = if c == Cargo::Wood { b.felled as u32 } else { 0 };
+                    (b.progress.min(work) * cost / work + b.goods[c as usize] + felled).min(cost)
+                };
             }
             if total > 0 {
-                cells.push(Cell { cargo: c, have: left, room: total, flow: None, off: None, of: true });
+                cells.push(Cell { cargo: c, have: brought, room: total, flow: None, off: None, of: true });
             }
         }
         rows.push(Row::Rule);
         if !cells.is_empty() {
-            rows.push(Row::Heading("LEFT OF TOTAL".to_string()));
+            rows.push(Row::Heading("MATERIALS REQUIRED".to_string()));
         }
         let star = (pinned && standing < parts.len()).then(|| parts.iter().filter(|(_, b)| !up(b)).all(|(j, _)| g.starred.contains(j)));
         Card { title: line.kind.name().to_string(), rows, cells, per_row: 1, pinned, star, off: None, groups: Vec::new() }
