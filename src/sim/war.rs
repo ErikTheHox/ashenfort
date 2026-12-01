@@ -3405,7 +3405,8 @@ impl Game {
             Arm::Bow if on_wall => BOW_RANGE * WALL_REACH,
             Arm::Bow => BOW_RANGE,
         };
-        // (A blade cannot reach the dead in the air; only shots do.)
+        // (A blade cannot reach the dead in the air - only a crow come down
+        // low on a soldier it pecked; shots reach them all.)
         let shoots = s.arm.bow() && !sword;
         // A bowman up on a tower their company is posted by shoots as its
         // own crew does (`man_tower`): on the beat of their place, at one
@@ -3446,7 +3447,7 @@ impl Game {
                 let d = &mut self.skeletons[k];
                 d.hp = d.hp.saturating_sub(hit);
                 self.hear(Noise::Sword, tx, ty);
-                (s.cool, s.fought) = (SWORD_SWING, 0);
+                (s.cool, s.fought) = (MILITIA_SWING, 0);
             }
             Arm::Bow if s.arrows > 0 => {
                 let aim = self.lead(k, (s.x, s.y), ARROW_SPEED);
@@ -3647,10 +3648,11 @@ impl Game {
     }
 
     /// The nearest of the dead within `r` - those in the air only with
-    /// `fliers` (for a shot).
+    /// `fliers` (for a shot; a crow down low on a soldier it pecked is
+    /// within a blade's reach too).
     pub(super) fn nearest_dead(&self, x: f32, y: f32, r: f32, fliers: bool) -> Option<usize> {
         (0..self.skeletons.len())
-            .filter(|&k| fliers || !self.skeletons[k].kind.flies())
+            .filter(|&k| fliers || !self.skeletons[k].aloft())
             .map(|k| ((self.skeletons[k].x - x).powi(2) + (self.skeletons[k].y - y).powi(2), k))
             .filter(|&(d, _)| d < r * r)
             .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -4014,7 +4016,7 @@ mod tests {
             game.tick();
         }
         assert!(game.wade_far.as_ref().unwrap().reaches(400.0, 400.0), "not shut out");
-        let dead = |id: u32, x: f32, kind: DeadKind| Skeleton { id, x, y: 400.0, hp: 99, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 400.0), striking: false, kind, step: (0.0, 0.0), climb: 0, lured: None };
+        let dead = |id: u32, x: f32, kind: DeadKind| Skeleton { id, x, y: 400.0, hp: 99, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 400.0), striking: false, kind, step: (0.0, 0.0), climb: 0, lured: None, low: 0 };
         game.skeletons = vec![dead(1, 380.0, DeadKind::Giant), dead(2, 400.0, DeadKind::Skeleton)];
         let mut highest = 400.0f32;
         for _ in 0..2_000 {

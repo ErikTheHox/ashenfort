@@ -140,6 +140,10 @@ pub struct Skeleton {
     /// Ticks it has been climbing the stone wall it stands at the foot of
     /// (WALL_CLIMB_TICKS takes it up; forgotten again as it crosses).
     pub climb: u16,
+    /// A crow: the ticks it stays down low after pecking a soldier, within
+    /// reach of blades (CROW_LOW).
+    #[serde(default)]
+    pub low: u16,
 }
 
 /// A raid come arrayed (the owner, 2026-11-25: "spread out, hold together,
@@ -437,11 +441,17 @@ impl Skeleton {
             DeadKind::Armoured => ARMOURED_HP,
             DeadKind::Bloated => BLOATED_HP,
         };
-        Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0), climb: 0, lured: None }
+        Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0), climb: 0, lured: None, low: 0 }
     }
 
     pub fn giant(&self) -> bool {
         self.kind == DeadKind::Giant
+    }
+
+    /// Up in the air, out of reach of blades: a crow but while it is down
+    /// low after a peck at a soldier (CROW_LOW).
+    pub fn aloft(&self) -> bool {
+        self.kind.flies() && self.low == 0
     }
 }
 
@@ -2423,6 +2433,7 @@ impl Game {
     /// town. Straight over anything, a step of CROW_SPEED.
     fn fly(&mut self, s: &mut Skeleton) {
         s.wait = s.wait.saturating_sub(1);
+        s.low = s.low.saturating_sub(1);
         s.striking = s.wait > CROW_PECK - 6;
         if (self.clock.tick + s.id as u64).is_multiple_of(10) {
             s.prey = self.crow_prey(s.x, s.y);
@@ -2439,6 +2450,10 @@ impl Game {
                     s.look = (px, py);
                     if s.wait == 0 {
                         s.wait = CROW_PECK;
+                        // (Down among the soldiers, a blade can reach it.)
+                        if matches!(s.prey, Prey::Soldier(_)) {
+                            s.low = CROW_LOW;
+                        }
                         self.strike(s.prey, s.kind);
                     }
                     return;

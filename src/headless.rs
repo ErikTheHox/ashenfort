@@ -99,6 +99,7 @@ pub fn run(args: &Args) {
         "title" => return title_scene(args),
         "tools" => return tools_shots(args),
         "assault" => return assault(args),
+        "swords" => return swords(args),
         "wave" => return wave(args),
         "promo" => return crate::promo::run(args),
         #[cfg(not(target_arch = "wasm32"))]
@@ -1035,7 +1036,7 @@ pub fn run(args: &Args) {
             // The war map, zoomed out: a raid party coming in from the east.
             for k in 0..14 {
                 let a = k as f32 * 2.4;
-                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, kind: crate::sim::dead::DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None });
+                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, kind: crate::sim::dead::DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None, low: 0 });
             }
             // What the war map flags: a wall east of the town with a section
             // knocked down, a tower with no arrows, a garrison out of food.
@@ -1656,7 +1657,7 @@ pub fn run(args: &Args) {
             for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
                 game.tick();
             }
-            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: if giant { DeadKind::Giant } else { DeadKind::Skeleton }, step: (0.0, 0.0), climb: 0, lured: None };
+            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: if giant { DeadKind::Giant } else { DeadKind::Skeleton }, step: (0.0, 0.0), climb: 0, lured: None, low: 0 };
             game.skeletons.push(dead(0, 256.0, 170.0, true));
             for k in 0..4 {
                 game.skeletons.push(dead(1 + k, 240.0 + k as f32 * 9.0, 158.0, false));
@@ -3736,6 +3737,26 @@ fn ui_shots(game: Game, args: &Args) {
         session.pick(Tool::Build(tool));
         snap(&mut session, Input { mx, my, ..Default::default() }, name);
     }
+    session.tool = Tool::None;
+    // A henhouse site going up, pinned: its run staked out, its card's
+    // materials brought of all it takes (the owner, 2026-12-01).
+    {
+        let (hx, hy) = session.game.centre();
+        let spot = (0..64).map(|k| Pose { mirror: false, span: 0, kind: Kind::Henhouse, x: (hx - 60.0 + (k % 8 * 24) as f32).floor() + 0.5, y: (hy + 70.0 + (k / 8 * 24) as f32).floor() + 0.5, dx: 0.0, dy: 1.0 }).find(|p| session.game.check_place(p).is_ok());
+        if let Some(i) = spot.and_then(|p| session.game.place(p).ok()) {
+            let pose = session.game.buildings[i as usize].as_ref().map(|b| b.pose).unwrap();
+            let was = (session.cam.x, session.cam.y, session.cam.zoom);
+            (session.cam.x, session.cam.y, session.cam.zoom) = (pose.x, pose.y, 1);
+            snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "henhouse_site");
+            session.pinned = Some(i);
+            snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "henhouse_site_card");
+            session.pinned = None;
+            let _ = session.game.bulldoze(pose.x, pose.y);
+            (session.cam.x, session.cam.y, session.cam.zoom) = was;
+        } else {
+            println!("  no room for a henhouse site");
+        }
+    }
     // A mine in hand over the stone nodes nearest the hall (the owner,
     // 2026-11-27): one free, one with a mine site going up, one worked by a
     // mine half its decline old - each a rocky patch in its own colour, the
@@ -4476,6 +4497,88 @@ fn tools_shots(args: &Args) {
 /// its middle); with either it prints the most of the dead at the wall
 /// within 96 px of their post and of the spot as far south of the middle
 /// (the dead's slight pull toward the soldiers).
+/// A field battle (the owner, 2026-12-01: "swordsmen tear thru the enemy
+/// like paper"): `AF_MEN` soldiers (60) of an instant company - armed,
+/// armoured and drilled, as the debug tools raise them; `AF_RAW=1` without
+/// the armour and the drill - swordsmen of a garrison, or militia of a
+/// militia hall with `AF_ARM=militia`, formed up in the open 160 px east of
+/// a town hall, and a wave of `AF_DEAD` skeletons (200), `AF_GIANTS` giants
+/// (4) and `AF_CROWS` crows (0) risen at the east edge coming on them.
+/// Every 200 ticks a line; at the end who is left and how long it took.
+fn swords(args: &Args) {
+    use crate::sim::Command;
+    use crate::sim::dead::{DeadKind, RaidMix};
+    use crate::sim::debug::Side;
+    use crate::sim::war::Arm;
+    let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
+    let (men, dead, giants, crows, raw) = (env("AF_MEN", 60), env("AF_DEAD", 200), env("AF_GIANTS", 4), env("AF_CROWS", 0), env("AF_RAW", 0) != 0);
+    let militia = std::env::var("AF_ARM").is_ok_and(|a| a == "militia");
+    let (arm, hall, name) = if militia { (Arm::Militia, Kind::MilitiaHall, "militia") } else { (Arm::Sword, Kind::Garrison, "swordsmen") };
+    let size = 2048;
+    let mut game = Game::with_world(World::blank(size), args.seed);
+    (game.autonomy, game.locks_off) = (false, true);
+    let c = size as f32 / 2.0;
+    let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c + 0.5, y: c + 0.5, dx: 0.0, dy: 1.0 });
+    game.debug.instant_garrison = true;
+    let g = game.place_built(Pose { mirror: false, span: 0, kind: hall, x: c - 80.5, y: c + 100.5, dx: 0.0, dy: -1.0 });
+    match g.and_then(|g| game.apply(Command::Hire(g, men.min(GARRISON_SIZE) as u8, arm))) {
+        Ok(()) => {
+            let company = game.companies.last().map_or(0, |co| co.id);
+            let _ = game.apply(Command::Move(company, (c + 160.0, c)));
+        }
+        Err(why) => return println!("no {name}: {why}"),
+    }
+    if raw {
+        for s in game.soldiers.iter_mut() {
+            (s.armour, s.shield, s.trained) = (0, false, 0.0);
+        }
+    }
+    let raised = game.soldiers.len();
+    let toughness = game.soldiers.first().map_or(0, |s| s.toughness());
+    for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
+        game.tick();
+    }
+    game.clock.tick = (game.clock.day() as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    let mut mix = [0u32; 7];
+    (mix[0], mix[2], mix[4]) = (dead, giants, crows);
+    if let Err(why) = game.spawn_wave(RaidMix::of(mix), Side::East) {
+        return println!("no wave: {why}");
+    }
+    println!("{raised} {name} (fell to {toughness} blows{}) against {dead} skeletons, {giants} giants, {crows} crows", if raw { ", no armour, no drill" } else { ", armoured, drilled" });
+    let left = |game: &Game, kind: DeadKind| game.skeletons.iter().filter(|s| s.kind == kind).count();
+    let (start, (killed0, slain0)) = (game.clock.tick, (game.killed, game.slain));
+    let mut first = None;
+    println!("  tick   soldiers  skeletons  giants (hp)  crows");
+    let most = if args.ticks > 0 { args.ticks } else { 12_000 };
+    while game.clock.tick - start < most {
+        game.tick();
+        let tick = game.clock.tick - start;
+        if first.is_none() && game.soldiers.iter().any(|s| game.skeletons.iter().any(|d| !d.kind.flies() && (d.x - s.x).hypot(d.y - s.y) < 8.0)) {
+            first = Some(tick);
+        }
+        let ground = game.skeletons.iter().filter(|s| !s.kind.flies()).count();
+        if tick.is_multiple_of(200) || ground == 0 || game.soldiers.is_empty() {
+            let hp: u32 = game.skeletons.iter().filter(|s| s.giant()).map(|s| s.hp as u32).sum();
+            println!("{tick:>6}  {:>9}  {:>9}  {:>6} ({hp:>3})  {:>5}", game.soldiers.len(), left(&game, DeadKind::Skeleton), left(&game, DeadKind::Giant), left(&game, DeadKind::Crow));
+        }
+        if ground == 0 || game.soldiers.is_empty() {
+            break;
+        }
+    }
+    let tick = game.clock.tick - start;
+    let from = first.unwrap_or(tick);
+    println!(
+        "after {tick} ticks ({} s of fighting from first contact at tick {from}): {} of {raised} {name} stand; skeletons {} of {dead} left, giants {} of {giants}, crows {} of {crows}; {} villagers killed, {} of the dead slain",
+        (tick - from) / TICKS_PER_SEC as u64,
+        game.soldiers.len(),
+        left(&game, DeadKind::Skeleton),
+        left(&game, DeadKind::Giant),
+        left(&game, DeadKind::Crow),
+        game.killed - killed0,
+        game.slain - slain0
+    );
+}
+
 fn assault(args: &Args) {
     use crate::sim::dead::RaidMix;
     use crate::sim::debug::Side;

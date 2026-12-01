@@ -4676,6 +4676,22 @@ is sulphur, coal to make bombs in the game good enough, or should i have another
 do a plan for it no implementation, a proccessing building will be needed to convert manour to saltpetre i guess would be agood step
   (The plan: dokumentation/saltpetre-plan.md)
 
+== Session 2af0f295 (2026-12-01) ==
+Make swordsmen weaker right now they tear thru the enemy like paper, do simulation of 60 swords agains 4 giant and 200 skeletons. also make it so that after a bird attacks a swordmen they are attackable for 3s by swordsmen
+  (Measured with a new swords scenario: 60 iron, drilled swordsmen beat 200 skeletons and 4 giants in some 10 s, 54-59 standing - a drilled swordsman's 3 felled a skeleton at every swing. Answers, all recommended: a sword hits 1 every 36 ticks (2 every 28 before): 21-33 stand after 34-40 s; the militia its own swing, half as long again (54), to stay the weaker front line; a crow that pecks any soldier is down low 3 s, and any blade in reach may strike it)
+do test 10 militia vs 20 skeleton
+  (10 drilled militia in leather with wooden shields against 20 skeletons: 9-10 stood after 7 s before, 6-7 after 13 s now; raw, all fall, 11 skeletons with them before, 4 now)
+
+== Session 96847a2d (2026-12-01) ==
+rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity
+  (Asked: 48 px across, eight hewn slabs each with its own rune, cost kept - the recommended answers, all three taken)
+
+== Session 8ccd19c1 (2026-12-01) ==
+The construction of the hen house, after it is placed, keep the area of the pen stacked out se the player can see it while it is beeing constructed. And "Left of total" this is the oposite of what we want, make it "Materials required" 0/20 wood to start with so that the materials are deposited into it, just workign logic
+Answered:
+  Wall card: Both cards (Recommended)
+  Count: Stays at delivered (Recommended)
+
 == Session 504c4b06 (2026-12-01) ==
 pull latest and build it
 what is on dead forest
@@ -4687,6 +4703,7 @@ make town start with 30 and then build the game
   (Answers: 30 grown-ups and the 6 children; into main)
 just build the exe directly
   (The Windows build with 30, before the tests were through. Eleven sim tests and the tide's bowmen test failed on 30: the owner chose to fix them and merge, and to fix here the bug the tide test showed - a company left facing into a walled town after a fight camped beyond the wall and slept among the dead; another stopped 30 px from the next)
+pull latest and just build it now then continue your other tasks
 
 == What came of it: pull requests merged into main ==
 
@@ -5357,3 +5374,6 @@ just build the exe directly
 2026-12-01 14:22 UTC  PR #145: A tower takes 10 iron ingots, an iron mine 40 stone, a smithy 20 stone (the owner's figures, as they are); a villagers' iron mine built a day later, day 14 not 13
 2026-12-01 14:37 UTC  PR #147: The dead keep a wide berth from rock and lakes on the march - up to 90 more beside rock or a lake, nothing at 128 px, never wider than the pass (a gorge's way unchanged), fading by the town; the flank steps off too; the S valley trial (svalley) and its scrape score: 94 to 3.3, the trials' valleys 17.3 to 0.2
 2026-12-01 15:12 UTC  PR #148: Pulled down, a stack - a building the player pulls down leaves a stack at its middle: three quarters of what it was built of (of a site, of what was built in; what was brought, whole) and all it held, whole; the haulers carry it off at a medium call; a site over one is begun only once it is carried off
+2026-12-01 18:53 UTC  PR #150: Swordsmen weaker - a sword hits 1 every 1.8 s (2 every 1.4 s: a drilled swordsman felled a skeleton at every swing); the militia every 2.7 s; a crow that pecks a soldier is down low 3 s and any blade may strike it; the swords field-battle scenario: 60 iron, drilled swordsmen against 200 skeletons and 4 giants, 21-33 stand (54-59 before), 10 militia against 20 skeletons, 6-7 stand (9-10 before)
+2026-12-01 19:18 UTC  PR #152: The stone circle made larger - 48 px across (30 before), eight hewn standing stones about 7 x 6 px, lit and shaded, each with its own red rune; the altar a slab with a red crystal; cost unchanged, 20 rune stones in 3 days on its own
+2026-12-01 19:35 UTC  PR #153: A henhouse's run staked out while it is built, as the pens are; site and wall cards show MATERIALS REQUIRED - what has been brought of all it costs, 0/15 on a new henhouse, filling as it is delivered (LEFT OF TOTAL before)
