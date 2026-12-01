@@ -109,6 +109,9 @@ pub enum Errand {
     /// An upgrade's materials: after the starred sites and the soldiers'
     /// loads, before any other (2026-11-30).
     UpgradeLoad,
+    /// A stack on the ground where a building was pulled down, carried off
+    /// at a medium call (2026-12-01).
+    Stack,
 }
 
 use super::building::{Kind, NONE};
@@ -331,6 +334,7 @@ impl Game {
             Errand::Roof => "A HOUSE HAS EARNED A NEW ROOF AND ITS MATERIAL IS THERE".to_string(),
             Errand::Upgrade => "AN UPGRADE IS ORDERED AND ITS MATERIALS ARE THERE".to_string(),
             Errand::Pickup => format!("GOODS WAIT AT {} FOR A STORE", place(n.site)),
+            Errand::Stack => "A STACK LIES WHERE A BUILDING WAS PULLED DOWN: CARRIED OFF BEFORE BUILDING AND OTHER LOADS".to_string(),
             Errand::UrgentHaul => format!("{to} IS OUT OF {cargo}: AN URGENT LOAD ON THE HAULERS' LIST"),
             Errand::Haul => format!("{to} WANTS {cargo}: A LOAD ON THE HAULERS' LIST"),
             Errand::Arms => format!("ARMS WAIT AT {}: FETCHED FOR THE SOLDIERS BEFORE ANY CIVIL LOAD", place(n.site)),

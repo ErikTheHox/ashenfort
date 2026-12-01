@@ -4643,6 +4643,8 @@ dont lock balista to wave, i dont like artificial locks. Lets start implement th
 list price of the buildings
   (The list, read from the code, given in the answer.)
 Tower can cost 10 "iron ingots" also.iron mine can cost also 40 stone. smithy can const 20 stone also.
+on destroying/removing abuilding with delete are any of the material recovered?
+On "deletion" of a building place the material on the ground for it, in its center. return 75% of the building cost/value, all storage materials are kept and placed on the grounds. new buildings can be placed on these stacks, but they must be cleared before the building can be built, these stack will have a medium priority by the haulers.
 
 == Session 55301605 (2026-12-01) ==
 ashenfort-site optimize it for google, is there things we miss that will help us on google

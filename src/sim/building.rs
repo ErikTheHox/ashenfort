@@ -192,6 +192,12 @@ pub enum Kind {
     /// shells over it (`Game::fire_mortar`, `Game::thunder_blast`). Built
     /// with two cannons and five rune stones.
     ThunderMortar,
+    /// A stack of goods on the ground where the player pulled a building
+    /// down (`Game::salvage`): what it was built of, three quarters, and
+    /// all it held. Never stamped on the map - walked over, built over -
+    /// drawn by `render::stacks_pass`; the haulers carry it off and it is
+    /// gone once empty.
+    Stack,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -221,7 +227,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 74;
+pub const KINDS: usize = 75;
 /// The goods a building may be built of (`Kind::build_costs`).
 pub const BUILD_GOODS: usize = 6;
 
@@ -964,6 +970,8 @@ const BALLISTA: [Part; 1] = [oct(0.0, 0.0, 12.5)];
 // A cannon tower: round, of stone, as broad as a wooden tower's platform
 // and its bastions.
 const CANNON_TOWER: [Part; 1] = [disc(0.0, 0.0, 13.0)];
+// A stack of goods on the ground (`Kind::Stack`): no more than its middle.
+const STACK: [Part; 1] = [disc(0.0, 0.0, STACK_R)];
 // A thunder mortar: a round emplacement of stone, as broad as a cannon
 // tower, low, the mortar in its middle.
 const THUNDER_MORTAR: [Part; 1] = [disc(0.0, 0.0, 13.0)];
@@ -1023,6 +1031,7 @@ impl Kind {
             Kind::StoneCircle => "STONE CIRCLE",
             Kind::MageTower => "MAGE TOWER",
             Kind::ThunderMortar => "THUNDER MORTAR",
+            Kind::Stack => "STACK",
             Kind::Warehouse => "BARN",
             Kind::Tavern => "TAVERN",
             Kind::Alehouse => "ALEHOUSE",
@@ -1098,6 +1107,7 @@ impl Kind {
             Kind::StoneCircle => &STONE_CIRCLE,
             Kind::MageTower => &MAGE_TOWER,
             Kind::ThunderMortar => &THUNDER_MORTAR,
+            Kind::Stack => &STACK,
             Kind::PowderMaker => &POWDER_MAKER,
             Kind::CannonMaker => &CANNON_MAKER,
             Kind::BombForge => &BOMB_FORGE,
@@ -1237,7 +1247,7 @@ impl Kind {
             Kind::TownHouse => 8000,
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
             Kind::StoneWall => 7680,
-            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::Rampart => 1280,
+            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::Rampart | Kind::Stack => 1280,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
             Kind::Well => 1600,
@@ -1282,7 +1292,7 @@ impl Kind {
         match self {
             // (Soldiers carry their own tents; a moat is only dug.)
             // (A fire pit is a ring of stones: the owner, 2026-11-27.)
-            Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::FirePit => 0,
+            Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::FirePit | Kind::Stack => 0,
             Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
             // (A gatehouse is of stone, as its wall: `stone_cost`.)
             Kind::Gate => 0,
@@ -2822,6 +2832,8 @@ impl Pose {
             (Kind::Graveyard, _) => M_STONE,
             // (Drawn above, before the outline: `circle`.)
             (Kind::StoneCircle, _) => circle(pu, pv),
+            // (Never stamped: `Kind::Stack`.)
+            (Kind::Stack, _) => M_YARD,
             // The tower's platform, of stone since 2026-11-30 (the owner;
             // of planks within a parapet of stakes, on log bastions, till
             // then): flagstones within battlements, a merlon at each corner,
@@ -3485,8 +3497,9 @@ impl Pose {
         // Do not wall in a neighbour's door.
         let c = CELL as i32;
         for b in buildings.iter().flatten() {
-            // (A wall's "door" is only where its builders stand.)
-            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && b.kind().laid()) || (self.kind.sits_on_wall() && b.kind().wall_line()) {
+            // (A wall's "door" is only where its builders stand; a stack's
+            // is where it lies, and may be built over: `Kind::Stack`.)
+            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && b.kind().laid()) || (self.kind.sits_on_wall() && b.kind().wall_line()) || b.kind() == Kind::Stack {
                 continue;
             }
             let (cx, cy) = (b.door.0 as i32 / c * c, b.door.1 as i32 / c * c);
@@ -3509,6 +3522,10 @@ impl Pose {
     /// felled: `Game::site_tree`; any left when it is finished go then,
     /// `clear_canopy`.)
     pub fn clear_ground(&self, world: &mut World, door: (u16, u16)) {
+        // (A stack lies on the ground, stamped on nothing: `Kind::Stack`.)
+        if self.kind == Kind::Stack {
+            return;
+        }
         // A gate's way is worn in on both sides.
         if self.kind == Kind::Gate {
             for side in [-1.0f32, 1.0] {
@@ -3536,6 +3553,10 @@ impl Pose {
     /// The canopy over it and SITE_MARGIN round it, gone: for a building put
     /// up whole, or finished with a crown still over it.
     pub fn clear_canopy(&self, world: &mut World) {
+        // (A stack lies on the ground, stamped on nothing: `Kind::Stack`.)
+        if self.kind == Kind::Stack {
+            return;
+        }
         self.pixels(SITE_MARGIN, |x, y, _, _| {
             if world.inside(x, y) {
                 let i = world.idx(x as usize, y as usize);
@@ -3548,6 +3569,10 @@ impl Pose {
     /// stands: the rest shows as bare earth inside a timber frame. `slots` is
     /// how many of a mine's storage slots are full.
     pub fn stamp(&self, world: &mut World, style: u8, progress: f32, slots: u8) {
+        // (A stack lies on the ground, stamped on nothing: `Kind::Stack`.)
+        if self.kind == Kind::Stack {
+            return;
+        }
         let parts = self.parts();
         self.pixels(0.0, |x, y, u, v| {
             let i = world.idx(x as usize, y as usize);
@@ -4398,6 +4423,10 @@ impl Pose {
     /// As `unstamp`; `trodden` false for a site nobody worked on: the ground
     /// goes back as it was, no bare footprint left.
     pub fn unstamp_as(&self, world: &mut World, trodden: bool) {
+        // (A stack lies on the ground, stamped on nothing: `Kind::Stack`.)
+        if self.kind == Kind::Stack {
+            return;
+        }
         self.pixels(0.0, |x, y, _, _| {
             let i = world.idx(x as usize, y as usize);
             if world.cover[i] >= C_BUILDING || is_bridge(world.cover[i]) {

@@ -4573,6 +4573,118 @@ fn a_tower_takes_iron_and_an_iron_mine_and_a_smithy_stone() {
     assert_eq!(Kind::Smithy.build_costs().map(|(_, n)| n), [35, 20, 15, 0, 0, 0], "wood, stone, bricks");
 }
 
+/// The stacks on the ground (`Kind::Stack`), and what is in each.
+fn stacks(game: &Game) -> Vec<(u16, (f32, f32), Vec<(Cargo, u32)>)> {
+    (0..game.buildings.len() as u16)
+        .filter_map(|i| game.buildings[i as usize].as_ref().filter(|b| b.kind() == Kind::Stack).map(|b| (i, (b.pose.x, b.pose.y), Cargo::ALL.iter().map(|&c| (c, b.goods[c as usize])).filter(|&(_, n)| n > 0).collect())))
+        .collect()
+}
+
+/// Pulled down by the player (the owner, 2026-12-01): a building leaves a
+/// stack at its middle of three quarters of what it was built of - a
+/// house's 20 wood, 15 - and a store everything it held besides, whole; a
+/// stone quarry what waits in its yard. Nothing goes into a store by
+/// itself: the stack is counted where it lies, the haulers carry it off,
+/// and it is gone once empty - nothing lost on the way.
+#[test]
+fn a_building_pulled_down_leaves_a_stack_of_three_quarters() {
+    let mut game = bare_game(66);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 120.0, 330.0, 0.0, -1.0)).unwrap();
+    let at = game.buildings[house as usize].as_ref().unwrap().pose;
+    run(&mut game, 1);
+    let wood = game.count(Cargo::Wood);
+    game.apply(Command::Bulldoze(at.x, at.y)).unwrap();
+    run(&mut game, 1);
+    let st = stacks(&game);
+    assert_eq!(st.len(), 1, "one stack: {st:?}");
+    assert!((st[0].1 .0 - at.x).hypot(st[0].1 .1 - at.y) < 1.0, "at its middle");
+    assert_eq!(st[0].2, vec![(Cargo::Wood, 15)], "three quarters of its 20 wood");
+    assert_eq!(game.count(Cargo::Wood), wood + 15, "counted where it lies");
+    // A storage yard with 50 stone in it: the stone, whole, and three
+    // quarters of its own wood.
+    let yard = game.place_built(pose(Kind::StorageYard, 380.0, 330.0, 0.0, -1.0)).unwrap();
+    game.put(yard, Cargo::Stone, 50);
+    let at = game.buildings[yard as usize].as_ref().unwrap().pose;
+    let cost = Kind::StorageYard.wood_cost();
+    run(&mut game, 1);
+    let (stone, wood) = (game.count(Cargo::Stone), game.count(Cargo::Wood));
+    game.apply(Command::Bulldoze(at.x, at.y)).unwrap();
+    run(&mut game, 1);
+    let yard_stack = stacks(&game).into_iter().find(|s| (s.1 .0 - at.x).hypot(s.1 .1 - at.y) < 1.0).expect("its stack");
+    assert!(yard_stack.2.contains(&(Cargo::Stone, 50)) && yard_stack.2.contains(&(Cargo::Wood, (cost * 3 + 2) / 4)), "its stone whole, its wood three quarters: {:?}", yard_stack.2);
+    assert_eq!((game.count(Cargo::Stone), game.stock(Cargo::Stone)), (stone, 0), "the stone out of the stores, still counted");
+    assert_eq!(game.count(Cargo::Wood), wood + (cost * 3 + 2) / 4);
+    // A stone quarry with ten stone in its yard.
+    game.world.nodes.push((380.0, 120.0, Kind::Mine.quarries().unwrap()));
+    let mine = game.place_built(pose(Kind::Mine, 380.0, 120.0, 0.0, 1.0)).unwrap();
+    game.buildings[mine as usize].as_mut().unwrap().stored = 10;
+    run(&mut game, 1);
+    let stone = game.count(Cargo::Stone);
+    game.apply(Command::Bulldoze(380.0, 120.0)).unwrap();
+    run(&mut game, 1);
+    assert_eq!(game.count(Cargo::Stone), stone, "its yard's stone lies in its stack");
+    // The haulers carry it all to a store; the stacks are gone.
+    let total: Vec<u32> = [Cargo::Wood, Cargo::Stone].iter().map(|&c| game.count(c)).collect();
+    game.place_built(pose(Kind::StorageYard, 256.0, 420.0, 0.0, -1.0)).unwrap();
+    for x in [150.0, 190.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(stacks(&game).is_empty(), "every stack carried off: {:?}", stacks(&game));
+    let now: Vec<u32> = [Cargo::Wood, Cargo::Stone].iter().map(|&c| game.count(c)).collect();
+    assert!(now[1] >= total[1], "no stone lost: {} of {}", now[1], total[1]);
+}
+
+/// A site marked over a stack (the owner, 2026-12-01: "new buildings can be
+/// placed on these stacks, but they must be cleared before the building can
+/// be built"): it is placed, but nobody builds it till the haulers have
+/// carried the stack off; then it goes up. A site pulled down leaves what
+/// was brought to it whole and three quarters of what was built in.
+#[test]
+fn a_site_over_a_stack_waits_till_it_is_carried_off() {
+    let mut game = bare_game(67);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    // A site half built, ten wood brought to it: pulled down.
+    let site = game.place(pose(Kind::House, 120.0, 330.0, 0.0, -1.0)).unwrap();
+    {
+        let b = game.buildings[site as usize].as_mut().unwrap();
+        b.progress = Kind::House.build_work() / 2;
+        b.goods[Cargo::Wood as usize] = 10;
+    }
+    game.apply(Command::Bulldoze(120.0, 330.0)).unwrap();
+    run(&mut game, 1);
+    let st = stacks(&game);
+    assert_eq!(st.len(), 1);
+    assert_eq!(st[0].2, vec![(Cargo::Wood, 10 + (10 * 3 + 2) / 4)], "the ten brought whole, three quarters of the half built in");
+    // A house marked over it.
+    let over = game.place(pose(Kind::House, 120.0, 330.0, 0.0, -1.0)).expect("a building may be placed over a stack");
+    game.place_built(pose(Kind::StorageYard, 380.0, 330.0, 0.0, -1.0)).unwrap();
+    for x in [300.0, 340.0, 380.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 200);
+    let mut cleared = None;
+    for t in 0..2 * DAY_TICKS / 20 {
+        run(&mut game, 20);
+        let stacked = !stacks(&game).is_empty();
+        let b = game.buildings[over as usize].as_ref().unwrap();
+        assert!(!stacked || b.progress == 0, "nothing built while the stack lies there");
+        if !stacked && cleared.is_none() {
+            cleared = Some(t);
+        }
+        if b.built {
+            break;
+        }
+    }
+    assert!(cleared.is_some(), "the stack carried off");
+    assert!(game.buildings[over as usize].as_ref().unwrap().built, "and the house built after");
+}
+
 /// Magic (the owner, 2026-12-01; magic-plan.md): a crystal mine waits for a
 /// black powder maker, built; stands only on a crystal vein, its middle on
 /// the vein's as a sulphur quarry's on its pit, and goes onto one within

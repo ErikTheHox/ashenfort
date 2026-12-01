@@ -2991,6 +2991,21 @@ Per frame:
    `Building::making`, which a bomb forge sets as it begins a batch (`process`), so the haulers
    bring it its rune stones. `RAID_MUSTER` is the longer of the cannon's and the mortar's reach -
    the same, `MORTAR_RANGE` being the cannon's.
+   **Pulled down, a stack** (2026-12-01): `Command::Bulldoze` (and `pull_down_stairs` for
+   ramparts) calls `Game::salvage`, not `bulldoze`: it adds up `SALVAGE_QUARTERS` of
+   `build_costs` (of a site, by `progress`) and everything the building holds - `goods` (a store's
+   taken out of the stock), `input`, `stored`, `yard`, `felled`, `stone_pile`, `up_goods` - empties
+   them so `pull_down` moves nothing, pulls it down, and `stack_at` sets the goods down: into a
+   `Kind::Stack` within `STACK_MERGE`, else a new one placed by `place_with` with its door given
+   (no `check_place`). A stack's `Pose::stamp`, `unstamp_as`, `clear_ground` and `clear_canopy` do
+   nothing, so it is walked and built over; `can_place_by` leaves its door out of BLOCKS A DOOR.
+   `take_stock` lists stacks with goods in `Game::stacks` (not saved) and those a store has room
+   for in `pickups`; `waiting` and `count_the_rest` see their `goods`; `fetch_least` is 1 for
+   them; `ToFetch` takes from `goods`. `claim_errand` takes the nearest stack at `best_d` -0.25
+   (`Errand::Stack`) after `UrgentInto`, so no site but a forester's hut beats it. `can_build`
+   is false while `stacked(site)`: a stack's middle within `STACK_R` of the site's footprint. An
+   empty stack nobody is bound for is taken away every 20 ticks (`pull_down`, not whole).
+   `render::stacks_pass` draws it; `dead::burns` leaves it out.
    The explosive storage is a military
    store as the arrow supply is (`store_room_plain`, its policy Pull for shells and powder);
    what it holds shows as `building::EXPLOSIVE_PILES` in its yard, the cannons cast as

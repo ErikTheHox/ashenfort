@@ -1240,6 +1240,40 @@ pub fn run(args: &Args) {
             println!("{dead} of the dead, a necromancer and 6 crows came; {bolts} bolts felled {} of them, {} left ({} crows), {left} rune stones left: {each:?}", game.slain - before, game.skeletons.len(), crows(&game));
             println!("the necromancer fell to bolt {}", necro_at.map_or("none".to_string(), |b| b.to_string()));
         }
+        "salvage" => {
+            // Pulled down by the player (the owner, 2026-12-01): a storage
+            // yard full of goods and a smithy pulled down - their stacks at
+            // their middles, three quarters of what they were built of and
+            // all the yard held (`salvage_stacks`); then a house marked over
+            // the smithy's stack (`salvage_site`).
+            let mut game = Game::with_world(World::blank(512), args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 160.5, dx: 0.0, dy: 1.0 });
+            let yard = game.place_built(Pose { mirror: false, span: 0, kind: Kind::StorageYard, x: 220.5, y: 300.5, dx: 0.0, dy: 1.0 }).expect("a yard");
+            for (c, n) in [(Cargo::Wood, 40), (Cargo::Stone, 30), (Cargo::Coal, 20), (Cargo::IronOre, 12), (Cargo::Clay, 8)] {
+                game.put(yard, c, n);
+            }
+            let smithy = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Smithy, x: 300.5, y: 300.5, dx: 0.0, dy: 1.0 }).expect("a smithy");
+            let (a, b) = [yard, smithy].map(|i| game.buildings[i as usize].as_ref().map(|b| (b.pose.x, b.pose.y)).unwrap_or_default()).into();
+            let _ = game.apply(crate::sim::Command::Bulldoze(a.0, a.1));
+            let _ = game.apply(crate::sim::Command::Bulldoze(b.0, b.1));
+            game.tick();
+            for b in game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Stack) {
+                let goods: Vec<String> = Cargo::ALL.iter().filter(|&&c| b.goods[c as usize] > 0).map(|&c| format!("{} {}", b.goods[c as usize], c.name())).collect();
+                println!("a stack at ({:.0}, {:.0}): {}", b.pose.x, b.pose.y, goods.join(", "));
+            }
+            let snap = |game: &Game, renderer: &mut Renderer, name: &str| {
+                let mut frame = Frame::new(140, 80);
+                renderer.render(game, &Camera { x: 260.0, y: 300.0, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
+            };
+            snap(&game, &mut renderer, "salvage_stacks");
+            if let Err(why) = game.place(Pose { mirror: false, span: 0, kind: Kind::House, x: b.0, y: b.1, dx: 0.0, dy: 1.0 }) {
+                println!("no house over the stack: {why}");
+            }
+            game.tick();
+            snap(&game, &mut renderer, "salvage_site");
+        }
         "mortar" => {
             // Magic, the top weapon (`config::MAGIC`, magic-plan.md): a
             // thunder mortar 60 px behind a wall, its crew of six at it,

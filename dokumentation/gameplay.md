@@ -380,7 +380,8 @@ place of its card - since 2026-11-24, the owner's: it was missed; over the town 
 HALL STAYS. While the tool is in hand a bold red cross is drawn on the cursor itself, wherever
 it is over the world, larger over a building a click pulls down; and its button is red, with
 that cross for its picture, deeper red once it is in hand - the owner, 2026-11-24: the pick's
-picture beside the cursor was too discreet, "a strong X at least") - arms - the
+picture beside the cursor was too discreet, "a strong X at least"; what a building pulled down
+leaves: *Pulled down, a stack*, below) - arms - the
 weapon makers and the leatherworker - and military; the war stable, first there from
 2026-11-21, dropped 2026-11-26 with its riders), each
 with a picture; when the screen is too narrow for them all at full width, each tab is only as
@@ -572,6 +573,28 @@ the first town stands in. A pit shows as a dark hole with a brown wall and a rag
 yellow, specks of yellow round it, and steam rising from it - not as cracks. It is no ground of
 its own: the rock about it is plain rock. A save from before has its map's pits added when it is
 loaded.
+
+**Pulled down, a stack** (since 2026-12-01, the owner: "On deletion of a building place the
+material on the ground for it, in its center. return 75% of the building cost/value, all storage
+materials are kept and placed on the grounds. new buildings can be placed on these stacks, but they
+must be cleared before the building can be built, these stack will have a medium priority by the
+haulers"). A building the player pulls down with CLEAR leaves a stack of goods on the ground at its
+middle (by its door if its middle is in water): three quarters of each good it was built of,
+rounded - a house's 20 wood 15, a smithy's 35 wood, 20 stone and 15 bricks 26, 15 and 11, a cannon
+tower's cannon still 1, a mage tower's 5 rune stones 4 - and of a site, three quarters of what was
+built in so far, with what was brought to it and not yet built in whole; and everything it held,
+whole: a store's goods, what a workshop made and what it works with, a mine's or a farm's yard,
+logs felled on it. A stack within 6 px of another goes into that one. Nothing goes into a store by
+itself: the stack is counted where it lies (the count), and the haulers carry it off - a medium
+call, after the starred sites, the soldiers' loads, an upgrade's materials, a crew's own output and
+the urgent loads into workplaces, before any building and any other load (only the forester's hut
+is built before it) - every last one of it, not only full loads. Empty, it is gone. A stack is
+drawn as a heap of each good in its colours, the most in the middle; it stamps nothing on the map:
+it is walked over, and a building may be placed over it, but its site is not built till the stack
+on it is carried off (its sign on the status overlay: A STACK LIES ON IT - WAITING FOR CARRIERS TO
+CLEAR IT). Ramparts leave theirs too. Burnt down or smashed by the dead, a building leaves
+nothing, as before, and a store's goods are lost with it; a camp struck or a building the game
+pulls down itself puts a store's goods into the other stores, as before.
 
 **Crystal veins** (magic, since 2026-12-01; the owner: "crystal mines can be blue"): a fifth kind
 of node, for the crystal mine, placed as the sulphur pits are - in the rock, a quarter as many as

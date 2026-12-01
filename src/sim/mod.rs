@@ -746,6 +746,10 @@ pub struct Game {
     /// out what to pull and what to empty; `usize::MAX` to do it again.
     layout: (usize, usize),
     pub(crate) pickups: Vec<u16>,
+    /// The stacks on the ground with anything in them (`Kind::Stack`), made
+    /// anew each tick by `take_stock`.
+    #[serde(skip)]
+    pub(crate) stacks: Vec<u16>,
     /// The stores' room for each good, as worked out by `take_stock` this
     /// tick: `capacity` adds up every building, too slow for the hot paths.
     #[serde(with = "crate::save::by_good")]
@@ -1093,6 +1097,7 @@ impl Game {
             hauls: Vec::new(),
             layout: (usize::MAX, 0),
             pickups: Vec::new(),
+            stacks: Vec::new(),
             rooms: [0; GOODS],
             market_food: 0,
             town_reach: None,
@@ -1283,6 +1288,7 @@ impl Game {
         self.hearths = 0;
         self.stores.clear();
         self.pickups.clear();
+        self.stacks.clear();
         self.taverns.clear();
         self.wells.clear();
         self.graveyards.clear();
@@ -1377,9 +1383,27 @@ impl Game {
             if (output_of(b).is_some_and(|c| fetch(c, b.stored, npc::fetch_least(b.kind()))) && !own_cart) || fetch(Cargo::Wood, b.felled, SLOT_UNITS) || fetch(Cargo::Stone, b.stone_pile, SLOT_UNITS) || YARD_GOODS.iter().zip(b.yard).any(|(&c, y)| fetch(c, y, SLOT_UNITS)) {
                 self.pickups.push(i as u16);
             }
+            // (A stack on the ground: any of it, while a store has room.)
+            if b.kind() == Kind::Stack && Cargo::ALL.iter().any(|&c| b.goods[c as usize] > 0) {
+                self.stacks.push(i as u16);
+                if Cargo::ALL.iter().any(|&c| fetch(c, b.goods[c as usize].min(255) as u8, 1)) {
+                    self.pickups.push(i as u16);
+                }
+            }
         }
         self.cheer_pace = 1.0 + ALE_CHEER * self.cheer;
         self.tool_demand = tools_short;
+        // A stack carried off to the last is gone - once nobody is on the
+        // way to it, or at it.
+        if self.clock.tick.is_multiple_of(20) {
+            let empty: Vec<u16> = (0..self.buildings.len() as u16)
+                .filter(|&i| self.buildings[i as usize].as_ref().is_some_and(|b| b.kind() == Kind::Stack && b.goods.iter().all(|&n| n == 0) && b.builders == 0))
+                .filter(|&i| !self.npcs.iter().any(|n| n.site == i || n.dest == i || n.at == i))
+                .collect();
+            for i in empty {
+                let _ = self.pull_down(i, false);
+            }
+        }
     }
 
     /// How much of something is in store.
@@ -2208,6 +2232,12 @@ impl Game {
             }
             waiting[Cargo::Wood as usize] += b.felled as u32;
             waiting[Cargo::Stone as usize] += b.stone_pile as u32;
+            // (A stack on the ground: all of it, waiting to be fetched.)
+            if b.kind() == Kind::Stack {
+                for c in 0..GOODS {
+                    waiting[c] += b.goods[c];
+                }
+            }
         }
         for n in self.npcs.iter().filter(|n| n.carry > 0 && !n.home_load && !n.guest) {
             carried[n.cargo as usize] += n.carry as u32;
@@ -2289,9 +2319,12 @@ impl Game {
     /// there is most of - if there is a full load and a store has room for it.
     pub(crate) fn waiting(&self, b: &Building) -> Option<(Cargo, u8)> {
         let own = output_of(b).map(|cargo| (cargo, b.stored));
+        // (A stack's goods, a load at most at a time.)
+        let stack = Cargo::ALL.into_iter().filter(|_| b.kind() == Kind::Stack).map(|c| (c, b.goods[c as usize].min(255) as u8));
         own.into_iter()
             .chain(YARD_GOODS.into_iter().zip(b.yard))
             .chain([(Cargo::Wood, b.felled), (Cargo::Stone, b.stone_pile)])
+            .chain(stack)
             .filter(|&(cargo, amount)| amount >= npc::fetch_least(b.kind()) && self.stock(cargo) < self.rooms[cargo as usize])
             .max_by_key(|&(_, amount)| amount)
     }
@@ -2524,7 +2557,9 @@ impl Game {
                 }
                 // (A wall's piece pulled down: what is left of its line, `trim_line`.)
                 let line = self.building_at(x, y).and_then(|i| self.lines.iter().position(|l| l.as_ref().is_some_and(|l| l.sections.iter().chain(&l.gates).chain(&l.towers).any(|&j| j == i))));
-                self.bulldoze(x, y)?;
+                // (What it was built of and what it held left in a stack: `salvage`.)
+                let idx = self.building_at(x, y).ok_or("NOTHING TO REMOVE HERE")?;
+                self.salvage(idx)?;
                 if let Some(id) = line {
                     self.trim_line(id as u16);
                 }
@@ -3280,6 +3315,100 @@ impl Game {
     /// Removes a building by its index, and everything that leans on it.
     pub(super) fn demolish(&mut self, idx: u16) -> Result<(), &'static str> {
         self.pull_down(idx, true)
+    }
+
+    /// The player pulls a building down (the owner, 2026-12-01): what it was
+    /// built of comes back - SALVAGE_QUARTERS quarters of each good, rounded;
+    /// of a site, of what was built in so far - and every good it held whole:
+    /// a store's, what it made and what it works with, a site's materials
+    /// not yet built in, logs felled on it. All of it is set down in a stack
+    /// at its middle (`Kind::Stack`, `stack_at`), for the haulers to carry
+    /// off; nothing goes into a store by itself.
+    pub fn salvage(&mut self, idx: u16) -> Result<(), &'static str> {
+        if Some(idx) == self.hall {
+            return Err("THE TOWN HALL STAYS");
+        }
+        let Some(b) = self.buildings.get(idx as usize).and_then(|b| b.as_ref()) else { return Err("NOTHING TO REMOVE HERE") };
+        if b.kind() == Kind::Stack {
+            return Err("NOTHING TO REMOVE HERE");
+        }
+        let mut goods = [0u32; GOODS];
+        // What it was built of: three quarters, rounded.
+        let work = b.kind().build_work().max(1);
+        let done = if b.built { work } else { b.progress.min(work) };
+        for (c, cost) in b.kind().build_costs() {
+            goods[c as usize] += (cost * done / work * SALVAGE_QUARTERS + 2) / 4;
+        }
+        // What it held, whole.
+        for c in Cargo::ALL {
+            goods[c as usize] += b.goods[c as usize];
+        }
+        if let Some((from, ..)) = self.recipe_of(idx).filter(|_| b.built) {
+            goods[from as usize] += b.input as u32;
+        }
+        if let Some(c) = output_of(b).filter(|_| b.stored > 0) {
+            goods[c as usize] += b.stored as u32;
+        }
+        for (c, n) in YARD_GOODS.into_iter().zip(b.yard) {
+            goods[c as usize] += n as u32;
+        }
+        goods[Cargo::Wood as usize] += b.felled as u32;
+        goods[Cargo::Stone as usize] += b.stone_pile as u32;
+        for (&(c, _), &n) in b.kind().upgrade_cost().iter().zip(b.up_goods.iter()).filter(|_| b.kind().upgradable()) {
+            goods[c as usize] += n as u32;
+        }
+        // (Where it lay: its middle, on dry ground - else by its door.)
+        let at = (b.pose.x, b.pose.y);
+        let i = self.world.idx((at.0 as usize).min(self.world.size - 1), (at.1 as usize).min(self.world.size - 1));
+        let at = if is_water(self.world.ground[i]) { let d = b.door_px(); (d.0, d.1) } else { at };
+        // A store's goods leave the stock for the stack (`pull_down` would
+        // put them into the other stores); nothing else it held was counted.
+        let store = b.kind().is_store() && b.built;
+        let held = match self.buildings.get_mut(idx as usize) {
+            Some(Some(b)) => {
+                (b.input, b.stored, b.yard, b.felled, b.stone_pile) = (0, 0, [0; 5], 0, 0);
+                std::mem::replace(&mut b.goods, [0; GOODS])
+            }
+            _ => [0; GOODS],
+        };
+        if store {
+            for c in Cargo::ALL {
+                *self.stock_mut(c) -= held[c as usize];
+            }
+        }
+        self.pull_down(idx, true)?;
+        self.stack_at(at, &goods);
+        Ok(())
+    }
+
+    /// Sets `goods` down in a stack at `at`: into one already lying within
+    /// STACK_MERGE, else a new one.
+    pub(crate) fn stack_at(&mut self, at: (f32, f32), goods: &[u32; GOODS]) {
+        if goods.iter().all(|&n| n == 0) {
+            return;
+        }
+        let near = (0..self.buildings.len()).find(|&i| self.buildings[i].as_ref().is_some_and(|b| b.kind() == Kind::Stack && (b.pose.x - at.0).hypot(b.pose.y - at.1) < STACK_MERGE));
+        let idx = match near {
+            Some(i) => i as u16,
+            None => {
+                let pose = Pose { mirror: false, span: 0, kind: Kind::Stack, x: at.0, y: at.1, dx: 0.0, dy: 1.0 };
+                let Ok(i) = self.place_with(pose, Some((at.0 as u16, at.1 as u16)), None) else { return };
+                self.finish(i);
+                i
+            }
+        };
+        if let Some(Some(b)) = self.buildings.get_mut(idx as usize) {
+            for c in 0..GOODS {
+                b.goods[c] += goods[c];
+            }
+        }
+    }
+
+    /// Is a stack of goods still lying on site `site` (`Kind::Stack`)? Its
+    /// builders wait till the haulers have carried it off.
+    pub(crate) fn stacked(&self, site: u16) -> bool {
+        let Some(Some(b)) = self.buildings.get(site as usize) else { return false };
+        self.stacks.iter().any(|&s| self.buildings[s as usize].as_ref().is_some_and(|k| b.pose.contains(k.pose.x, k.pose.y, STACK_R)))
     }
 
     /// `demolish`; not `whole`, a building of a kind the game has no more

@@ -326,6 +326,7 @@ impl Renderer {
         sails_pass(game, cam, self.time, frame);
         yards_pass(game, cam, frame);
         piles_pass(game, cam, frame);
+        stacks_pass(game, cam, frame);
         ballistas_pass(game, cam, frame);
         cannons_pass(game, cam, frame);
         kilns_pass(game, cam, self.time, frame);
@@ -1096,6 +1097,51 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
 /// Stock you can see (`Pose::piles`): each pile's cells filled by what it
 /// counts, back row first, in the colour of what is in it - a store's in the
 /// colours of the goods it holds, by their shares.
+/// The stacks of goods lying where the player pulled a building down
+/// (`Kind::Stack`): a heap of each good it holds, in the good's own colours
+/// (`load_colour`), the more of it the bigger - two to six pixels across -
+/// gathered round its middle, the most first, with a shadow to the
+/// south-east.
+fn stacks_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    if cam.zoom > 2 {
+        return;
+    }
+    // (Where each heap lies from the middle, the first there.)
+    const PLACES: [(f32, f32); 9] = [(0.0, 0.0), (7.0, 1.0), (-7.0, 0.0), (1.0, 7.0), (-1.0, -7.0), (7.0, -6.0), (-6.0, 7.0), (7.0, 7.0), (-7.0, -7.0)];
+    for &s in &game.stacks {
+        let Some(b) = game.buildings[s as usize].as_ref() else { continue };
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, b.pose.x, b.pose.y);
+        if fx < -16 || fy < -16 || fx > frame.w as i32 + 16 || fy > frame.h as i32 + 16 {
+            continue;
+        }
+        let mut goods: Vec<(u32, Cargo)> = Cargo::ALL.iter().map(|&c| (b.goods[c as usize], c)).filter(|&(n, _)| n > 0).collect();
+        goods.sort_by(|a, c| c.0.cmp(&a.0).then((a.1 as usize).cmp(&(c.1 as usize))));
+        for (k, &(n, cargo)) in goods.iter().take(PLACES.len()).enumerate() {
+            let side = ((n as f32).sqrt().round() as i32).clamp(2, 6);
+            let (ox, oy) = PLACES[k];
+            let (x0, y0) = (b.pose.x + ox - side as f32 / 2.0, b.pose.y + oy - side as f32 / 2.0);
+            for dy in 0..=side {
+                for dx in 0..=side {
+                    let (wx, wy) = (x0 + dx as f32, y0 + dy as f32);
+                    let (px, py) = cam.to_frame(frame.w, frame.h, wx, wy);
+                    // (Its shadow: the pixel past its south-east edge.)
+                    if dx == side || dy == side {
+                        if dx > 0 && dy > 0 {
+                            frame.blend(px, py, [12, 10, 8], 90);
+                        }
+                        continue;
+                    }
+                    // (A heap, not a block: its corners cut.)
+                    let corner = (dx == 0 || dx == side - 1) && (dy == 0 || dy == side - 1) && side > 2;
+                    if !corner {
+                        frame.put(px, py, load_colour(cargo, wx, wy));
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn piles_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     use crate::sim::building::Count;
     if cam.zoom > 2 {
