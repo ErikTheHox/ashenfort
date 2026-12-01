@@ -4687,6 +4687,8 @@ Iron mine should not be locked to a timestamp, no building should be locked to a
 == Session 96847a2d (2026-12-01) ==
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity
   (Asked: 48 px across, eight hewn slabs each with its own rune, cost kept - the recommended answers, all three taken)
+Rename map sizes during creation to "default"/"large"/"mental"
+  (Asked which to open on; the owner: "Actuall keep current name, but half the size "normal" is actually a large map to play on". A 2048 small map of open land had no iron on 2 seeds in 12 and no coal on 1; asked, the owner took the recommended SMALL 3072: small 3072, normal 4096, large 8192 - the normal map has no sea now)
 
 == Session 8ccd19c1 (2026-12-01) ==
 The construction of the hen house, after it is placed, keep the area of the pen stacked out se the player can see it while it is beeing constructed. And "Left of total" this is the oposite of what we want, make it "Materials required" 0/20 wood to start with so that the materials are deposited into it, just workign logic
@@ -5381,3 +5383,4 @@ pull latest and just build it now then continue your other tasks
 2026-12-01 19:35 UTC  PR #153: A henhouse's run staked out while it is built, as the pens are; site and wall cards show MATERIALS REQUIRED - what has been brought of all it costs, 0/15 on a new henhouse, filling as it is delivered (LEFT OF TOTAL before)
 2026-12-01 19:51 UTC  PR #155: No building waits for a day - the iron mine (day 16) and the weaponsmith (the first wave's day) open as soon as what they need stands, for the player and the villagers; the villagers found the iron mine, smelter and weaponsmith from summer by what stands
 2026-12-01 20:17 UTC  PR #157: The town starts with 30 grown-ups (35 before), the 6 children as they were; camps never across a wall from their post (a company left facing into a walled town after a fight camped beyond the wall and walked out by the gatehouse to sleep among the dead); a bow company off its post stands, and goes, only 40 px clear of the other companies; eleven sim tests set right for the smaller start
+2026-12-01 20:25 UTC  PR #158: Map sizes halved - small 3072, normal 4096, large 8192 (4096, 8192, 16384 before; the small one not 2048, which may have no iron or coal); the page still opens on normal; only the large map has a sea now

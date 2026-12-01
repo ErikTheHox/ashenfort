@@ -83,10 +83,10 @@ what is in the stores and on the stalls: what is on a shelf across the map feeds
 ## The land
 
 A new game picks its map (since 2026-11-23): how the mountains stand (*Map layouts* below), its
-size - small 4096, normal 8192 or large 16384 pixels a side, each a quarter of the next - and
+size - small 3072, normal 4096 or large 8192 pixels a side (4096, 8192 and 16384 till 2026-12-01, the owner: "normal is actually a large map to play on"; the small one not 2048, which may have no iron or coal on open land) - and
 when the first wave comes (since 2026-11-28; how hard the dead press from 2026-11-23 to
 2026-11-25): DEFAULT, +6 DAYS or +12 DAYS, all the dead do that many days later
-([military.md](military.md), *The dead*). It opens on a valley of the normal size, DEFAULT. A small map of open land is too small for a sea.
+([military.md](military.md), *The dead*). It opens on a valley of the normal size, DEFAULT. Only a large map of open land has room for a sea (a half of at least `COAST_MIN`, 2600 px: since 2026-12-01 the normal map, 4096, has none).
 
 Forest is the land's default state: dense, closed forest covers more than half of the
 map, with open land where it happens to fall - nothing special about the middle, where the
@@ -203,7 +203,7 @@ on the map.
 
 ### The fjord coast
 
-On a fjord coast or river plains map large enough (8192 and 16384 across) the sea lies along
+On a fjord coast or river plains map large enough (8192 and 16384 across: the large map, since 2026-12-01) the sea lies along
 the south or the west edge (the map's own), since 2026-11-18:
 
 - **The coast:** the shore some 380 px in from the edge, swinging in long and short bays, with a

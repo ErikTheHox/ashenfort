@@ -176,7 +176,7 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
   own does not:
   - *A session being made* (`app::loading`): there it waits till the loading screen has been
     shown for two frames, and is then made on the frame's thread; the page stands still while it
-    is (a new world on the small map: 3.4 s measured).
+    is (a new world on the small map: 3.4 s measured at 4096 px, the small map's size till 2026-12-01; 3072 since, not measured).
   - *The flow fields* (`sim::field_in_background`): natively a pool of their own threads. In a
     browser they wait in two lines - the hubs' fields and the map-wide ones - and each tick
     works through so many cells of each (`sim::work_fields`, `FIELD_CELLS_NEAR`,
