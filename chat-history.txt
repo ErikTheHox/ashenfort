@@ -4889,6 +4889,14 @@ COMPANY_PACE set to 0.9 STRAGGLE_PACE set 0.95 . Now for SKELETON_SPEEd change i
 Answered:
   Speed 0.5: Merge pace, re-tune (Recommended)
   (Re-tuned at 0.5: the raid column's step aside to its place now goes with the pace - fixed at 0.25 it left the column one file broad; a raid keeps its stretch of the wall when the town grows out past it; all tests pass)
+can we give the slower skeelton a speed boost to catch up, or balans it again to make it more a ball a again
+  (Measured: at 0.5 a raid is already rounder than at 0.35 - 300 march 105x117 px, at 0.35 a 72x144 px column with a tail to 250 px)
+Answered:
+  Where: ohh, just your previous comment, else just ignore
+  Fix: Catch-up boost (Recommended)
+  (The boost made a giant come to the wall with the first skeleton: since 2026-11-30 none is slower, so the storm's "skeletons first" never came into it)
+Answered:
+  Giant order: Rest set off later (Recommended)
 
 == Session 005d0de3 (2026-12-02) ==
 Now show me base production/resource production building and how many buildings next in the chain they can fead, in test / simulations / with optimal performance
@@ -4912,6 +4920,14 @@ Answered:
   (A right click on one of the dead sends the picked companies against its army: the dead linked by gaps of 10 px or less; the company's flag rides on the one clicked and moves to the nearest left as each falls; they fight what they meet within a bow's reach on the way; all down, they hold where they stand)
 the flag should move to the closest enemy in the group if killed 16px might be a better number then 10. if the last enemy dies and there is no withing 16px then the garisons stand there ground like that are where they are supposed to be placed, like the flag is where they stand
   (ARMY_LINK 16: the army is the dead linked by 16 px or less, and the flag goes on only to the nearest of it within 16 px of the one that fell; none that near, they hold where they stand, their flag there)
+Lets rework the inventory of the storage yard window. this window should have a tighter design more like the top menus list of items, can use up to 2 columns to fit things. We also need a way to disable input of resouces, like i would like to be able to have a button to disable/allow all, then ability to disable individual input. reserch how other game does it like banished and whiskerwood and do something similar. We also ofcourse need to do the same thing to the barn.
+  (Research: Banished's barns and stockpiles have no filter, only limits on what is made; Whiskerwood's wiki refused to be read. Asked:)
+Answered:
+  Forbidden: Hauled away (Recommended)
+  Old setting: Keep both (Recommended)
+  Rows: All it can hold (Recommended)
+  Layout: Grouped (Recommended)
+  (A yard's or barn's goods as lines two side by side under their groups - box, small icon, name, figure, mark; ALLOW ALL / FORBID ALL over them; a forbidden good has no room there and what is held is sent away)
 
 == Session 9065508d (2026-12-02) ==
 what is there in the game that has lowest game play impact / what can potentially be removed?
@@ -5641,3 +5657,5 @@ Answered:
 2026-12-02 12:47 UTC  PR #214: A right click on one of the dead sends the picked companies against its army - the dead linked by gaps of 10 px or less; their flag rides on the one clicked and moves to the nearest left as each falls; they fight what they meet on the way, and hold where they stand once the army is down
 2026-12-02 12:59 UTC  PR #216: The dead walk at 0.5 px a tick (0.35 before), the armoured, bloated, giants and necromancers too; a raid's column keeps its breadth on the march (its step aside to its place goes with the pace) and a raid keeps its stretch of the wall when the town grows out past it
 2026-12-02 13:14 UTC  PR #218: An enemy army is the dead linked by 16 px or less (10 before); when the one the flag is on falls, the flag goes on only to the nearest of it within 16 px - none that near, the companies hold where they stand, their flag there
+2026-12-02 14:08 UTC  PR #220: A storage yard or barn can be forbidden any good (a box on each) or all at once (ALLOW ALL / FORBID ALL): nothing comes in, what it holds is sent away; its card lists the goods as lines two side by side under their groups, as the top bar's table
+2026-12-02 14:28 UTC  PR #222: Stragglers of a raid catch up - one more than two ranks behind its place walks at 1.2 times its pace till it is back; at the horn the armoured, giants, bloated and necromancers set off 100 ticks after the skeletons (some 50 px behind), as a giant at a skeleton's pace came to the wall with the first of them

@@ -4549,6 +4549,13 @@ pub struct Building {
     pub policy: [Flow; GOODS],
     #[serde(with = "crate::save::by_good")]
     pub flow: [Flow; GOODS],
+    /// The goods a yard or barn is barred from taking in (the owner,
+    /// 2026-12-02: "a way to disable input of resources"): none of them is
+    /// brought or handed in there - it has no room for them (`room`) - and
+    /// what it holds of them is sent away (`Game::plan_flows`). Taken out
+    /// as ever. All false: it takes everything it keeps.
+    #[serde(with = "crate::save::by_good")]
+    pub barred: [bool; GOODS],
     /// A wall's or moat's section: its own pixels along the line (`wall.rs`).
     pub line: Option<Box<super::wall::Piece>>,
     /// A fishery's deck along the water's edge, laid when it is finished:
@@ -4670,6 +4677,10 @@ impl Building {
     #[inline(always)]
     fn room_given(&self, cargo: usize, held: Option<u32>) -> u32 {
         use super::npc::Cargo;
+        // (Barred by the player: no room for it at all.)
+        if self.barred[cargo] {
+            return 0;
+        }
         let mut base = self.kind().store_room(cargo);
         // A yard or a barn: its whole room, less what the other goods in it
         // take up.
