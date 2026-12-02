@@ -1132,6 +1132,13 @@ their line of text.
   and the one after). Sheep farm, which grazes and eats nothing: WOOL > tonight's shearing,
   LAMBS > +head (today in spring, else the ring to spring), CULL > meat (the ring over the year
   to the first night of autumn). Each tip says when.
+  Horse farm (since 2026-12-02, the owner: "you know when the next horse is gonna be produced"):
+  hay (a unit a horse a day, none while they graze) > +1, the ring how far the next foal is
+  raised - it comes of the breeders' work, not at midnight: one for every 16 hours of a
+  breeder's (`HORSE_TICKS`) - and the tip when it comes, from the work left shared by the
+  breeders over today's working hours left and then whole working days (TODAY, TOMORROW, IN 3
+  DAYS); no ring, and why, while nobody works there, the pen is still to clear, the horses are
+  unfed or no horse is wanted at a mine or for a cart.
 - **A store** (town hall, barn, storage yard, logistics center, armory, arrow supply, tower,
   garrisons, field camp): "On fire", or "Nearly full: wood, stone" in red; then its goods as
   icons, each with the amount, a bar for how full its room is (amber when nine tenths full), and a
