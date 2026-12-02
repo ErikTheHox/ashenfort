@@ -793,9 +793,10 @@ impl Session {
         let Some(b) = self.game.buildings.get(planner as usize).and_then(|b| b.as_ref()) else { return };
         let inner = p.inner();
         let label_w = text_width("BUILD AREA 100%") + CHAR_W;
-        // (The zones by the build menu's tabs - homes, food, industry,
-        // storage - their names in tips: since 2026-11-23.)
-        const TABS: [usize; 4] = [0, 1, 3, 4];
+        // (The zones by the build menu's tabs - homes, harvest, industry,
+        // storage - their names in tips: since 2026-11-23; the food two
+        // tabs since 2026-12-02.)
+        const TABS: [usize; 4] = [0, 1, 4, 5];
         // Its "auto build" box (the owner, 2026-11-26): unticked, the
         // villagers found nothing of their own in its area. Ticked to begin with.
         let on = !b.auto_off;

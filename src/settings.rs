@@ -61,8 +61,10 @@ impl Action {
 /// The key list's layout, written to `settings.txt`: 2 since the build
 /// menu's tabs had digits, the buildings no keys and the speed F
 /// (2026-11-23); 3 since the tabs are the bottom row, < Z X C V B N M, the
-/// speeds 1 to 4 and F flips (2026-11-24).
-const KEY_LAYOUT: u32 = 3;
+/// speeds 1 to 4 and F flips (2026-11-24); 4 since the food is two tabs,
+/// HARVEST and KITCHENS, and every tab after them a key further along -
+/// the military on , (2026-12-02).
+const KEY_LAYOUT: u32 = 4;
 
 /// How many keys an action may have: a main key and a second one.
 pub const SLOTS: usize = 2;
@@ -114,6 +116,8 @@ pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
         (Action::Game(Key::Category(5)), "B"),
         (Action::Game(Key::Category(6)), "N"),
         (Action::Game(Key::Category(7)), "M"),
+        // (A ninth since 2026-12-02, the food in two: the next key along.)
+        (Action::Game(Key::Category(8)), "COMMA"),
     ];
     list.iter()
         .map(|&(a, k)| {

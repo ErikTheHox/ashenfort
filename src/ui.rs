@@ -257,7 +257,7 @@ impl Draft {
 
 /// The build menu: a row of categories, and above it the buildings of the
 /// one that is open. Before there is a town hall only that is offered.
-const MENU: [(&str, &[Tool]); 8] = [
+const MENU: [(&str, &[Tool]); 9] = [
     (
         "HOMES",
         &[
@@ -269,20 +269,25 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Market),
         ],
     ),
+    // The food in two tabs since 2026-12-02 (the owner's; FOOD till then):
+    // what is taken from the land and the water with nothing brought, and
+    // what turns something brought into more food. (The hay cutter in
+    // RESOURCES since 2026-12-01, the sheep farm since 2026-12-02.)
     (
-        "FOOD",
+        "HARVEST",
         &[
             Tool::Build(Kind::Farm),
             Tool::Build(Kind::Forager),
             Tool::Build(Kind::Hunter),
-            // (The hay cutter in RESOURCES since 2026-12-01, the sheep farm
-            // since 2026-12-02: ten to a tab. The mushroom farm took the
-            // sheep farm's place, so every other building here keeps its
-            // digit.)
+            Tool::Build(Kind::Dock),
+        ],
+    ),
+    (
+        "KITCHENS",
+        &[
             Tool::Build(Kind::MushroomFarm),
             Tool::Build(Kind::PigFarm),
             Tool::Build(Kind::Henhouse),
-            Tool::Build(Kind::Dock),
             Tool::Build(Kind::Mill),
             Tool::Build(Kind::Bakery),
             Tool::Build(Kind::Brewery),
@@ -5522,7 +5527,7 @@ impl Session {
         let (mx, my, mw, mh) = war_map_button(fw);
         let (on, lit) = (self.renderer.war_map, (mx..mx + mw).contains(&self.mouse.0) && (my..my + mh).contains(&self.mouse.1));
         art::button_box(frame, mx, my, mw, mh, if lit { art::Tone::Lit } else { art::Tone::Pressed });
-        art::tab_icon_sized(frame, 6, mx + (mw - 12) / 2, my + (mh - 12) / 2, 12);
+        art::tab_icon_sized(frame, 7, mx + (mw - 12) / 2, my + (mh - 12) / 2, 12);
         if !on {
             frame.rect_blend(mx + 1, my + 1, mw - 2, mh - 2, [20, 14, 10], 170);
         }

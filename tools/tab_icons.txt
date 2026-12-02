@@ -1,7 +1,8 @@
 # The build menu's tab pictures, in the menu's order: name|description.
 # python3 tools/pixellab.py pixflux assets/ui/tabs/NAME.png 32 32 "pixel art game icon of a DESCRIPTION, single subject, large, centered, dark outline, no background, no text" 7
 homes|small house with an orange roof and a door, front view
-food|fork and knife crossed, silver
+harvest|sheaf of golden wheat tied with a cord
+kitchens|fork and knife crossed, silver
 resources|grey stone block and a log crossed with a pickaxe
 industry|iron hammer with a wooden handle, tilted
 storage|wooden crate with metal corners

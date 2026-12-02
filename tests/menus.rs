@@ -65,9 +65,9 @@ fn a_rebound_key_is_swapped_and_kept() {
     s.master = 4;
     let back = Settings::from_text(&s.to_text());
     assert!(back == s, "read back as written:\n{}", s.to_text());
-    let odd = Settings::from_text("key layout = 3\nkey BUILD NOTHING = Q\npixel size = 99\nnonsense\nkey PAUSE =\n");
+    let odd = Settings::from_text("key layout = 4\nkey BUILD NOTHING = Q\npixel size = 99\nnonsense\nkey PAUSE =\n");
     assert!(odd == Settings::default());
-    let one = Settings::from_text("key layout = 3\nkey MOVE THE VIEW UP = I\n");
+    let one = Settings::from_text("key layout = 4\nkey MOVE THE VIEW UP = I\n");
     assert_eq!(keys(&one, Action::Pan(0)), ["I", "UP"], "a one-key line keeps the second");
     let old = Settings::from_text("key layout = 2\nmusic volume = 3\nkey REMOVE A BUILDING = X, DELETE\nkey WAR MAP = M\n");
     assert_eq!((keys(&old, clear), old.key(war), old.music), (vec!["DELETE".to_string(), "G".to_string()], Some("T"), 3), "an old layout's keys are left, the rest kept");
