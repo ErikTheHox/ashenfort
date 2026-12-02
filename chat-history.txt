@@ -4868,6 +4868,13 @@ Answered:
   Out of range: Walk far once quiet (Recommended)
   In the way: Within 24 px of the line
   Mid-run: Turn back (Recommended)
+Make brick kiln use coal instead of weed to burn
+same for pottery
+Answered:
+  Coal/batch: 1 coal a batch (Recommended)
+  Coal demand: Count them (Recommended)
+  Lock: No lock (Recommended)
+  (Measured on generated towns over two seasons: with a coal mine by day 9, bricks as before; on a map with no coal seam in reach - one charcoal burner, short of wood till day 14 - the first bricks on day ~17 instead of ~10, about 100 by day 20 against 160 by day 12)
 
 == Session 005d0de3 (2026-12-02) ==
 Now show me base production/resource production building and how many buildings next in the chain they can fead, in test / simulations / with optimal performance

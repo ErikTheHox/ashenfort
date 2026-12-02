@@ -6076,13 +6076,16 @@ pub(super) fn fetch_least(kind: Kind) -> u8 {
 /// from the smelter's furnace takes a unit of coal; a sheaf of
 /// arrows a unit of iron for its heads, and a shield one for its boss and
 /// rim (the owner, 2026-11-25); iron armour two of iron and one of
-/// coal; a tannery's batch a unit of wood, its bark for the liquor.
+/// coal; a tannery's batch a unit of wood, its bark for the liquor; a
+/// brick kiln's or a potter's a unit of coal for the firing (the owner,
+/// 2026-12-02: "use coal instead of weed to burn"; a unit of wood before).
 pub fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
     match to {
         Cargo::Arrows | Cargo::Bolts | Cargo::Shields => &[(Cargo::Iron, 1)],
         Cargo::Mail | Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
         Cargo::Iron => &[(Cargo::Coal, SMELT_BATCH as u32)],
-        Cargo::Leather | Cargo::RoofTiles | Cargo::Pottery => &[(Cargo::Wood, 1)],
+        Cargo::Leather => &[(Cargo::Wood, 1)],
+        Cargo::RoofTiles | Cargo::Pottery => &[(Cargo::Coal, 1)],
         // The bakery's oven.
         Cargo::Bread => &[(Cargo::Coal, BAKE_COAL)],
         // A coat's leather, at the weaver's.

@@ -843,7 +843,8 @@ pub const CHARCOAL_DAY: u32 = SEASON_DAYS + 2;
 // like artificial locks").
 
 /// A brick kiln (the tile kiln, and its roof tiles bricks, until 2026-11-25:
-/// the owner) fires 2 clay into 2 bricks, with a unit of wood, every
+/// the owner) fires 2 clay into 2 bricks, with a unit of coal (of wood till
+/// 2026-12-02, the owner: "use coal instead of weed to burn"), every
 /// TILE_TICKS, while the stores hold fewer than the houses roofing in tiles
 /// and the sites built of bricks still want, and TILES_KEEP more. A tiled
 /// roof takes ROOF_TILES; a smithy, smelter or weaponsmith SMITH_BRICKS to
@@ -862,9 +863,10 @@ pub const SMITH_BRICKS: u32 = 10;
 /// "increase the brick usage of the weaponsmith and smelter"), before
 /// COST_RAISE.
 pub const ARMS_BRICKS: u32 = 20;
-/// A potter throws and fires 2 clay into 2 pottery, with a unit of wood,
-/// every POT_TICKS, while the stores hold fewer than the houses of tier 2
-/// or more whose pottery is gone or will be within a season, and
+/// A potter throws and fires 2 clay into 2 pottery, with a unit of coal
+/// (of wood till 2026-12-02), every POT_TICKS, while the stores hold fewer
+/// than the houses of tier 2 or more whose pottery is gone or will be
+/// within a season, and
 /// POTTERY_KEEP more. A household's pottery lasts POTTERY_DAYS.
 pub const POT_TICKS: u32 = 360;
 pub const POTTERY_KEEP: u32 = 5;
