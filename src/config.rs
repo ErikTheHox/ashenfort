@@ -294,8 +294,9 @@ pub const LATE_FEED_TICKS: u64 = 150;
 /// garrisons or not: the smiths make them whenever there are fewer.
 pub const ARMS_FLOOR: u32 = 10;
 /// Villagers found a hay cutter while the horses want more hay, and another for every so many horses
-/// (12 till 2026-11-30, the owner's: "decrease them by 50%, first one can stay").
-pub const HORSES_PER_HAY_CUTTER: u32 = 24;
+/// (12 till 2026-11-30, the owner's: "decrease them by 50%, first one can stay";
+/// 24 till 2026-12-02, the owner: one in a town of 350 "produced far more than i needed").
+pub const HORSES_PER_HAY_CUTTER: u32 = 96;
 /// Sunrise and sunset as fractions of the day, the same in every season:
 /// 03:12 and 20:48 (an hour earlier and an hour later since 2026-11-20, the
 /// owner: a longer day, at both ends).
@@ -861,7 +862,8 @@ pub const CHARCOAL_DAY: u32 = SEASON_DAYS + 2;
 /// the town holds BRICKS_LEAST at least (the owner, 2026-12-01: "We want
 /// more bricks produced by default, like atleast 80"; MIN_STOCK's 40 till
 /// then).
-pub const TILE_TICKS: u32 = 360;
+/// (720 since 2026-12-02, the owner: "brick kiln, half the production speed"; 360 before.)
+pub const TILE_TICKS: u32 = 720;
 pub const TILES_KEEP: u32 = 30;
 pub const BRICKS_LEAST: u32 = 80;
 pub const ROOF_TILES: u32 = 10;
@@ -896,7 +898,7 @@ pub const COAT_DAYS: i32 = 3 * YEAR_DAYS as i32;
 pub const COAT_WARMTH: u8 = 1;
 /// A sheep farm starts with FLOCK_START ewes. Each spring day, while it has
 /// a shepherd, a lamb for every three head, up to FLOCK_SIZE; every sheep is
-/// shorn of WOOL_PER_HEAD every WOOL_DAYS, all year, each on its own day of
+/// shorn of WOOL_PER_HEAD WOOL_SHEARS times in WOOL_ROUND days, all year, each on its own days of
 /// the round (since 2026-11-25, the owner: "the game lasts like 3 years";
 /// before, once a year from the first day of summer), as the shed has room
 /// for the wool; on the first day of
@@ -906,8 +908,11 @@ pub const FLOCK_START: u8 = 4;
 pub const FLOCK_SIZE: u8 = 16;
 /// (Wool and meat twice since 2026-11-27, the owner: "2x the sheep farm".)
 pub const WOOL_PER_HEAD: u8 = 2;
-/// (6 since 2026-11-27, the owner: "wool every 6 days for sheep farms"; 7 before.)
-pub const WOOL_DAYS: u32 = 6;
+/// Twice in 9 days - every 4.5 days, 4 and 5 apart in turn (since 2026-12-02,
+/// the owner: "2 wool every 4.5 days"; every 6 days till then, 7 before
+/// 2026-11-27).
+pub const WOOL_ROUND: u32 = 9;
+pub const WOOL_SHEARS: u32 = 2;
 pub const FLOCK_KEEP: u8 = 12;
 pub const MEAT_PER_SHEEP: u8 = 6;
 /// A shepherd's round of the pen takes SHEEP_ROUND ticks.
@@ -976,7 +981,8 @@ pub const PEOPLE_PER_MILL: usize = 200;
 /// ice, WINTER_FISH_SLOWER times as long), and fishes whenever the stores have room. Villagers found
 /// a dock for every PEOPLE_PER_DOCK of them, on a bank within DOCK_SEARCH
 /// pixels of the hall.
-pub const FISH_TICKS: u32 = 300;
+/// (214 since 2026-12-02, the owner: "fishery increase its catch by 40%"; 300 before.)
+pub const FISH_TICKS: u32 = 214;
 pub const FISH_CATCH: u8 = 1;
 /// In winter the water is frozen: the fishers fish through a hole in the
 /// ice off the pier's end, no boat out, a catch every WINTER_FISH_SLOWER
@@ -1077,7 +1083,8 @@ pub const SMELT_BATCH: u8 = 5;
 /// "make charcoal burner produce coal in 2 days, but same output"; four
 /// before.)
 pub const KILN_WOOD: u32 = 50;
-pub const KILN_COAL: u32 = 25;
+/// (50 since 2026-12-02, the owner: "make wood to coal 1 to 1 ratio"; 25 before.)
+pub const KILN_COAL: u32 = 50;
 pub const KILN_DAYS: u32 = 2;
 
 // --- Arms ---------------------------------------------------------------------
