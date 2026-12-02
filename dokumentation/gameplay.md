@@ -1105,10 +1105,29 @@ built, marked out or removed.
 | A building site | Wood, and stone if it takes any |
 
 So the yard beside a forester out in the forest empties its wood toward the houses, and the
-warehouse beside a mill gathers wheat. Click a store to pin its card, and click a good on it to
+warehouse beside a mill gathers wheat.
+
+**Forbidden goods** (since 2026-12-02, the owner: "a way to disable input of resources ... a
+button to disable/allow all, then ability to disable individual input"; Banished has no such
+filter on its barns and stockpiles, only limits on what is made, so this is the stockpile
+filters of other builders). A storage yard or a barn can be forbidden any good it keeps, or all
+of them at once. A forbidden good has no room there: nobody brings it or hands it in, and
+working out what a store gathers looks past it to the nearest store that is not forbidden it.
+What the store already holds of it is sent away (SENDS AWAY), to a store that gathers it or one
+nearer the middle of the village; it can still be taken out as ever. Allowed again, all is as
+before (`Building::barred`, `Command::Bar`).
+
+Click a store to pin its card, and click a good on it to
 change what the store does with it: gather (pull), send away (empty), keep, and back to auto. The
 mouse over a good names it with its setting, "(auto)" if the store worked it out, "(set)" if you
-did. The town hall has no card since 2026-11-29: what it stored is its barn's and yard's, each
+did. **A yard's or barn's card** (since 2026-12-02, the owner: "a tighter design more like the
+top menus list of items, can use up to 2 columns") lists its goods as lines under their groups,
+two side by side, as the top bar's table: a box, the top bar's small icon, the name, what is
+here, and the mark for what it does with the good. The box is ticked while the good is allowed
+and empty while it is forbidden (the line dimmed); a click on the box forbids it or allows it
+again, a click on the rest of the line sets what the store does with it as before. Over the
+goods, ALLOW ALL and FORBID ALL: pressed in when all are allowed or all forbidden, neither when
+some are. Its health is under its capacity. The town hall has no card since 2026-11-29: what it stored is its barn's and yard's, each
 clicked for its own; clicked, the hall opens only the town plan. `Esc` or a second click closes it.
 
 ### Building cards
