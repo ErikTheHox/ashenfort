@@ -4810,6 +4810,11 @@ Answered:
   Range: About 120 px (Recommended)
   Army gone: Run free as today (Recommended)
   In town: Keep with the army (Recommended)
+merge into main if not done already
+in the top menu swap order of wepon and storage so it is, food, storage, wepons... Wen clicking on "people" most left option make it aligned with the screen border for large screens, looks strange on high resolutions.
+Answered:
+  Storage: Yes, barrel group
+  People card: Flush when clear (Recommended)
 
 == Session 504c4b06 (2026-12-01) ==
 pull latest and build it
@@ -5678,3 +5683,4 @@ Answered:
 2026-12-02 14:58 UTC  PR #224: Hops, barley, water, the well, gold and mercenaries, children's chores, the graveyard (the dead lie a day and are gone), the henhouse and eggs, the tavern and travellers, and pottery taken out; the alehouse is the town's inn - the first by the hall at 100 people - and seats 24 (16 before), two more tables and lanterns down its free side; a shingled house needs clothes, a market and a fire pit
 2026-12-02 19:25 UTC  PR #226: The statistics' min targets get a - and a + either side - 10 a click, Shift 100, Ctrl 1,000, never under 0; still clicked to type
 2026-12-02 19:41 UTC  PR #229: A horse farm's card shows its next foal as a pig farm's shows its piglets - hay > +1, the ring how far the foal is raised, the tip when it comes (today, tomorrow, in N days) or why it does not (unfed, no horse wanted, no breeders)
+2026-12-02 19:42 UTC  PR #228: The top bar's goods read food, the other goods (barrel), the arms (shield), then wood, stone, coal, iron and arrows; the people's card is flush with the bar's left edge when it ends above the left-hand buttons (a tall screen), beside them as before on a short one

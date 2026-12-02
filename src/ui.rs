@@ -5498,12 +5498,13 @@ impl Session {
             ];
             people.push((TopPic::Pic(art::Pic::Necromancer), necros.len().to_string(), LOSS, Tip::Lines(lines)));
         }
-        // The stores: all the food as one figure; the arms and the
-        // other goods, each group as its icon and total - pointing at one lists
-        // all its goods; then the basics (TOP_BASICS), always. (The groups
-        // before the basics, so a narrow screen never cuts them off.) A
-        // figure turns amber when the store for it is nearly full; a group
-        // shows its goods' total, amber when one of them is.
+        // The stores: all the food as one figure; the other goods and the
+        // arms (that order since 2026-12-02, the owner's), each group as its
+        // icon and total - pointing at one lists all its goods; then the
+        // basics (TOP_BASICS), always. (The groups before the basics, so a
+        // narrow screen never cuts them off.) A figure turns amber when the
+        // store for it is nearly full; a group shows its goods' total, amber
+        // when one of them is.
         let mut goods = Vec::new();
         // (A store nearly full shows amber, before the day's change.)
         let full = |have: u32, room: u32| have * 10 >= room * 9;
@@ -5519,7 +5520,7 @@ impl Session {
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         // (The black powder goods only while that feature is on.)
         let on = |c: &Cargo| c.in_game();
-        for (icon, group) in [(Cargo::Shields, TOP_ARMS.into_iter().filter(on).collect::<Vec<_>>()), (Cargo::Barrels, TOP_OTHERS.into_iter().filter(on).collect())] {
+        for (icon, group) in [(Cargo::Barrels, TOP_OTHERS.into_iter().filter(on).collect::<Vec<_>>()), (Cargo::Shields, TOP_ARMS.into_iter().filter(on).collect())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.count(c), g.capacity(c)));
             let total: u32 = group.iter().map(|&c| g.count(c)).sum();
             goods.push((TopPic::Good(icon as usize), total.to_string(), if warn { WARN } else { by_change(change(&group)) }, Tip::Goods(group)));
@@ -5985,13 +5986,18 @@ impl Session {
     /// The top bar's tips (`TopTips`), over everything else: the goods table
     /// of a good pointed at, a plaque's lines, the wave timer's.
     fn draw_top_tips(&self, frame: &mut Frame, tips: TopTips) {
-        let fw = frame.w as i32;
+        let (fw, fh) = (frame.w as i32, frame.h as i32);
         // The top bar's card open, under its figure, and its marks' tips.
         let open = self.top_card.map(|c| {
             let card = self.top_card_of(c);
             let (w, h) = card.size();
-            // (Clear of the left-hand buttons, as the goods' tables.)
-            let (x, y) = ((self.top_card_x.get() - 4).clamp(beside_side_buttons(), (fw - w - 1).max(beside_side_buttons())), TOP_BAR + 1);
+            // (Clear of the left-hand buttons, as the goods' tables - unless
+            // it ends above them; the people's then flush with the plaque's
+            // left edge: the owner, 2026-12-02.)
+            let clear = TOP_BAR + 1 + h < side_buttons(fh)[0].1;
+            let left = if clear { 2 } else { beside_side_buttons() };
+            let at = if c == TopCard::People { left } else { self.top_card_x.get() - 4 };
+            let (x, y) = (at.clamp(left, (fw - w - 1).max(left)), TOP_BAR + 1);
             self.draw_card(frame, &card, x, y, None);
             if let Some(lines) = self.card_tip(&card, x, y, self.mouse.0, self.mouse.1) {
                 draw_tip(frame, self.mouse.0, self.mouse.1, &lines);
@@ -6568,6 +6574,12 @@ mod tests {
         go(&mut s, people, true, vec![]);
         go(&mut s, (300, 200), true, vec![]);
         assert!(s.top_card.is_none(), "a click elsewhere too");
+        // On a tall screen (a 4K one's UI) it ends above those buttons:
+        // flush with the bar's left edge (the owner, 2026-12-02).
+        let (mut world, mut ui) = (Frame::new(960, 540), Frame::layer(960, 540, crate::config::UI_DETAIL));
+        s.top_card = Some(TopCard::People);
+        s.frame(&Input { mx: 300, my: 200, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.top_card_box.get().map(|r| r.0), Some(2), "flush left on a tall screen");
     }
 
     /// The food's, the arms' and the other goods' tables and panels say

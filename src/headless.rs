@@ -3048,7 +3048,8 @@ fn ui_shots(game: Game, args: &Args) {
             groups.push((mx, goods));
         }
     }
-    for ((mx, _), name) in groups.iter().zip(["top_arms", "top_goods"]) {
+    for (mx, goods) in &groups {
+        let name = if goods[0] == crate::ui::TOP_ARMS[0] { "top_arms" } else { "top_goods" };
         snap(&mut session, Input { mx: *mx, my: 8, ..Default::default() }, name);
     }
     // The food, pointed at: what of it there is, and how long it lasts.
