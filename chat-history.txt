@@ -4909,6 +4909,8 @@ Answered:
   On the way: Fight whatever they meet
   Feedback: keep the flag on the enemy(group) targetd, like when right click on the map a blue flat is placed. the flag can move to the next closes enemy if in like 10px to move the target
   (A right click on one of the dead sends the picked companies against its army: the dead linked by gaps of 10 px or less; the company's flag rides on the one clicked and moves to the nearest left as each falls; they fight what they meet within a bow's reach on the way; all down, they hold where they stand)
+the flag should move to the closest enemy in the group if killed 16px might be a better number then 10. if the last enemy dies and there is no withing 16px then the garisons stand there ground like that are where they are supposed to be placed, like the flag is where they stand
+  (ARMY_LINK 16: the army is the dead linked by 16 px or less, and the flag goes on only to the nearest of it within 16 px of the one that fell; none that near, they hold where they stand, their flag there)
 
 == What came of it: pull requests merged into main ==
 

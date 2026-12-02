@@ -7098,9 +7098,10 @@ fn a_company_sent_somewhere_goes_there_first() {
 /// A right click on one of the dead sends the picked companies against its
 /// army (the owner, 2026-12-02): the dead linked to it by gaps of ARMY_LINK
 /// or less, not one standing off to the side. A company on hold goes out
-/// after them, its flag on one of them and moving on to the next as each
-/// falls; with all of them down it holds where it stands, and the one off
-/// to the side is left alone.
+/// after them, its flag on one of them and moving on to the nearest within
+/// ARMY_LINK as each falls; with none of the army that near - all down, or
+/// the last walked off - it holds where it stands, its flag there, and the
+/// one off to the side is left alone.
 #[test]
 fn a_company_attacks_the_enemy_army_clicked() {
     use ashenfort::sim::dead::{DeadKind, Skeleton};
@@ -7135,11 +7136,14 @@ fn a_company_attacks_the_enemy_army_clicked() {
     game.apply(Command::Target(c, 1)).unwrap();
     let mut flags = Vec::new();
     for _ in 0..1_500 {
-        // (They stay where they are put.)
+        // (They stay where they are put; the third, of the army when it
+        // was clicked, walks 100 px off from the other two.)
         for d in game.skeletons.iter_mut() {
             d.wait = u16::MAX;
-            if d.id == 4 {
-                (d.x, d.y) = (900.0, 1324.0);
+            match d.id {
+                3 => (d.x, d.y) = (1316.0, 1024.0),
+                4 => (d.x, d.y) = (900.0, 1324.0),
+                _ => {}
             }
         }
         game.tick();
@@ -7152,9 +7156,11 @@ fn a_company_attacks_the_enemy_army_clicked() {
         }
     }
     let co = &game.companies[0];
-    assert!(co.hunt.is_empty(), "the army is down");
-    assert!(game.skeletons.iter().all(|d| d.id == 4), "all of the army down, the one off to the side left: {:?}", game.skeletons.iter().map(|d| d.id).collect::<Vec<_>>());
-    assert!(flags.len() > 1 && flags[0] == 1, "the flag on the one clicked, then on to the next: {flags:?}");
+    assert!(co.hunt.is_empty(), "the hunt is over");
+    let mut left: Vec<u32> = game.skeletons.iter().map(|d| d.id).collect();
+    left.sort();
+    assert_eq!(left, vec![3, 4], "the two near each other down; the one walked off and the one to the side left");
+    assert_eq!(flags, vec![1, 2], "the flag on the one clicked, then on to the nearest within {ARMY_LINK} px");
     assert!(co.order == Order::Hold && (co.post.0 - co.anchor.0).hypot(co.post.1 - co.anchor.1) < 1.0 && co.anchor.0 > 1100.0, "it holds where it stands: {:?} {:?}", co.post, co.anchor);
     // A move calls the hunt off.
     game.apply(Command::Target(c, 4)).unwrap();
