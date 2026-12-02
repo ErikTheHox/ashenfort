@@ -1203,10 +1203,10 @@ impl Session {
             rows.push(Row::Recipe { from, to, work: Work::Herd { label: h.label, figure: h.figure, tip: h.tip }, progress: h.progress });
         }
         // A mine's horses as its tools are (the owner, 2026-11-24): the hay
-        // they eat, a unit a horse a day, of what it keeps; how much faster
-        // a fed pair at the gin digs; the ring the day their feed lasts.
+        // they eat, MINE_HAY_PER_HORSE a horse a day, of what it keeps; how
+        // much faster a fed pair at the gin digs; the ring the day their feed lasts.
         if kind.quarries().is_some() {
-            let hay = Stock { cargo: Cargo::Hay, per: b.horses as u32, have: b.goods[Cargo::Hay as usize], most: crate::sim::haul::supplies(b).iter().find(|s| s.0 == Cargo::Hay).map_or(0, |s| s.1) };
+            let hay = Stock { cargo: Cargo::Hay, per: b.horses as u32 * crate::config::MINE_HAY_PER_HORSE, have: b.goods[Cargo::Hay as usize], most: crate::sim::haul::supplies(b).iter().find(|s| s.0 == Cargo::Hay).map_or(0, |s| s.1) };
             let fed = g.horsed(b);
             let pace = if fed { ((crate::config::HORSE_BOOST - 1.0) * 100.0).round() as u32 } else { 0 };
             let grazing = matches!(g.clock.season(), crate::time::SPRING | crate::time::SUMMER) && g.grazes(b);
