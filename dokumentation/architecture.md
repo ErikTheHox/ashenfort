@@ -1348,8 +1348,14 @@ where the raid's way meets the line, a line cell within `RAID_AIM_REACH` is pick
 over a window `RAID_AIM_REACH + RAID_AIM_BAND` round it. `Game::aim_step`, before `keeps_rank`:
 one on the band further than the front's half breadth (`RAID_AIM_NEAR` at the least) from the
 spot steps across the tide's slope on the side the counts fall (keeping its distance out),
-else down the counts. Come to it, `keeps_rank` keeps it to a front anchored at the spot (its
-heading the way to the town there), and only those come to it count as gathered. The open
+else down the counts. Come to it, `keeps_rank` keeps it to a front anchored at the spot, facing
+straight in there (`Game::inward`: down the slope of `Tide::near_at`; the dead's own way there
+till 2026-12-02 - by rock the wide berth led it off along the line, and all come up from that
+side stood as ahead of the front, 80 px short of the line). Come to it but not yet where it
+halts (`mustered`), one whose own way leads off more than 60° from straight in still steps in,
+by `aim_step` (2026-12-02: in the owner's save, by a spur of rock, the way led away from the
+spot; each went its way out of the spot's reach and was brought back, a step each tick, and
+the raid stood for good, never halting). Only those come to it count as gathered. The open
 ground is looked at from the spot (`room_before`). `raise_dead` asks for the plan, notes the rests and hands it to `raise_bodies`: the horn
 once, `waves_risen` up by one, `raid_from` (the largest body's spot) and `raid_spots` (all of
 them) set, the mix dealt out by `RaidMix::split` (largest remainder: to the head), each body
