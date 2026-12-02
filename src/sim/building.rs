@@ -1665,7 +1665,8 @@ impl Kind {
     }
 
     /// How much faster its work goes with a tool for every place: TOOL_BOOST
-    /// on the farms and at the mines; FORESTER_TOOL_BOOST at the foresters'
+    /// on the farms; MINE_TOOL_BOOST at the mines and quarries (the owner,
+    /// 2026-12-02); FORESTER_TOOL_BOOST at the foresters'
     /// (the owner, 2026-12-01); WORKSHOP_TOOL_BOOST at
     /// the workshops that use them (the owner, 2026-11-30 - the smithy
     /// makes its own; the weaver's, spinner's, leatherworker's and tannery,
@@ -1673,7 +1674,8 @@ impl Kind {
     pub fn tool_boost(self) -> Option<f32> {
         match self {
             Kind::Woodcutter => Some(FORESTER_TOOL_BOOST),
-            Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => Some(TOOL_BOOST),
+            Kind::Farm => Some(TOOL_BOOST),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => Some(MINE_TOOL_BOOST),
             Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::Carpenter | Kind::Arrowsmith | Kind::Weaponsmith | Kind::Woodwright | Kind::Smelter | Kind::TileKiln | Kind::Potter => Some(WORKSHOP_TOOL_BOOST),
             _ => None,
         }
@@ -5000,9 +5002,11 @@ impl Building {
     }
 
     /// How many ticks of its full crew's work wear out one of its tools:
-    /// each tool lasts TOOL_LIFE days of work (WORK_SHARE of a day).
+    /// each tool lasts TOOL_LIFE days of work (WORK_SHARE of a day), at a
+    /// mine or quarry MINE_TOOL_WEAR times less.
     pub fn tool_life(&self) -> u32 {
-        (TOOL_LIFE as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 * self.jobs().max(1) as u32
+        let wear = if self.kind().quarries().is_some() { MINE_TOOL_WEAR } else { 1 };
+        (TOOL_LIFE as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 * self.jobs().max(1) as u32 / wear
     }
 
     /// How far the tool wearing out next has gone, 0..1.

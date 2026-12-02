@@ -1967,7 +1967,14 @@ pub const FORESTER_TOOL_BOOST: f32 = 0.15;
 /// its own) - a tool for every place makes the work WORKSHOP_TOOL_BOOST
 /// faster.
 pub const WORKSHOP_TOOL_BOOST: f32 = 0.15;
-pub const TOOL_LIFE: u32 = 16;
+/// A tool wears out after TOOL_LIFE days of a worker's work (16 till
+/// 2026-12-02, the owner's), MINE_TOOL_WEAR times as fast at a mine or
+/// quarry - 6 days there.
+pub const TOOL_LIFE: u32 = 12;
+pub const MINE_TOOL_WEAR: u32 = 2;
+/// At a mine or quarry a tool for every place makes the digging
+/// MINE_TOOL_BOOST faster (the owner, 2026-12-02: TOOL_BOOST before).
+pub const MINE_TOOL_BOOST: f32 = 0.3;
 pub const TOOLS_PER_JOB: u32 = 2;
 pub const TOOL_HAUL_WEIGHT: f32 = 2.0;
 /// A hauler's load into a workshop that is not out of it weighs this much
