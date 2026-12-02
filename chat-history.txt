@@ -4842,6 +4842,11 @@ can we spread them out against the wall, pick parts that is not "fastest" to wal
 pull latest and build it
 Check why my enemy army got stuck on my latest save
   (Raid 5, 44 skeletons and a giant, stood 80 px short of its halt's line, stepping to and fro, never halting, never storming: its spot lay by a spur of rock, where the dead's own way runs along the line to keep off the rock; come near the spot one walked its way out of the spot's reach and was brought back, each tick. Now one come to its spot steps straight in, and the front there faces straight in; the raid halts and storms within 500 ticks)
+build it
+now did you create a test for this
+  (One test, of the front's facing; the stall of the save itself was checked on the save only - no generated map had walked a raid into it. Offered a test that sets the raid down where the save's stood)
+yes
+  (A ridge of rock inside the line, the raid set down by its spot where its way leads 135° off: it halts in 29 ticks, and without the fix not in 1,500)
 
 == Session e8a47373 (2026-12-01) ==
 Make it so that the garrison must have weapon smith or a fletcher built before it can be placed
