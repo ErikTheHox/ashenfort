@@ -2477,6 +2477,14 @@ lists what can be ordered at each kind (`CARPENTRY`, `WEAPONRY`, `FLETCHING`; `B
 by the same places, four long), `Game::ordered_next` picks the next ordered good (skipping one
 without its metal, `metal_for`), and `Game::smithing_at` is the smiths' `carpentry_at` (else
 `armament_but`). `Game::plan_places` gives a workshop with an order it can make all its places.
+
+**Stores against what they serve, lodges in hamlets** (`settle.rs`, 2026-12-01,
+[town-layout-study.md](town-layout-study.md)). `best_scored` builds a storage yard tight too
+(`snug`; it was left loose); `found_warehouse` snugs each spot it looks at. In both a store's
+spot with no neighbour to snug against counts `STORE_ALONE` less. `found_lodge` counts a spot
+with another outlying trade (a lodge, mine, charcoal burner, barn or yard) within `HAMLET_REACH`
+`HAMLET_WORTH` more, snugged against it while no home is within `LODGE_FROM_HOMES` - the
+forest threshold (a quarter of the ring wooded) still asked of the forest alone.
 Since 2026-12-01 the black powder maker, cannon maker and bomb forge take orders too
 (`order_goods`: powder, cannons, `SHELLS` - fire shells, and thunder shells with `MAGIC`; the
 card's switchable products, `card::products`, are the same list). `Game::powder_next` is their

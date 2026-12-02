@@ -2296,6 +2296,20 @@ pub const DOOR_LANE: u32 = 6;
 /// far from every home (`found_lodge`, the owner, 2026-11-23: one went up
 /// beside a house in the town).
 pub const LODGE_FROM_HOMES: f32 = 48.0;
+/// Out of the town, a lodge the villagers found (`found_lodge`) goes in
+/// with the other trades out there - another lodge, a mine, a store - while
+/// one stands within HAMLET_REACH of a spot with forest enough: worth as
+/// much as HAMLET_WORTH more of its ring wooded, and set in tight beside it
+/// (the owner's town, 2026-12-01: its foragers, hunters and stores out on
+/// the roads stood in little hamlets, 11 px from the next building in the
+/// mean; the villagers' lodges stood alone, 29 px).
+pub const HAMLET_REACH: f32 = 90.0;
+/// A store the villagers found stands against a neighbour (`snug`) where
+/// any spot they look at lets it: one with nothing near enough to stand
+/// against counts STORE_ALONE less (more than any path's traffic), so it is
+/// put out on its own only when no spot looked at has a neighbour.
+pub const STORE_ALONE: f32 = 50_000.0;
+pub const HAMLET_WORTH: f32 = 0.25;
 pub const ROW_STREET: f32 = 34.0;
 /// A block's row holds at most ROW_LENGTH cottages (TOWN_ROW_LENGTH town
 /// houses); then a gap of ROW_GAP is left for a cross street before the next
