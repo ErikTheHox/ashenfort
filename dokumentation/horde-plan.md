@@ -701,6 +701,27 @@ Highlands 2 at three thousand now came strung out (nine in ten 864 ticks after t
 as Highlands 1 and 3 at three thousand were already. Where a gorge opens the column still
 brushes its mouth; it is narrower than the column there.
 
+## 14. A stretch of their own (2026-12-01)
+
+The owner, of his valley: "can we spread them out against the wall, pick parts that is not
+fastest to walk by, but are possible to attack. that the attack path does not make sense,
+makes it behave better". Every raid met his town where its way met the halt's line - and the
+ways in a valley are few - so all of them stood at one of two places, before the south end of
+his wall or beside the rock island south of it. Moving the front aside over the open ground
+(the first try: `aside` rolled by the dice) changed nothing: a walker's place is kept from the
+front's own middle, so the whole front moved with it, and where they halted was still where
+the first of them met the line (the halts of eight raids within 10 px of before).
+
+**As built** (walled maps only; military.md, architecture.md): each body picks a spot on its
+halt's line, by its dice, within 800 px along the town of where its way meets the line; on
+the 320 px of ground outside the line it walks along the town to it, each at its own distance
+out (down the counts of a walk over that band only where that is barred - so the raid does not
+come along in one file down the line's edge, as the first try of it did); come to it, its front
+stands there, and it storms from there. On open land nothing changed - the tide tests and the
+march's are as they were: there a raid comes from a side of its own, and the drop before the
+town is the owner's of 2026-11-29. On the owner's valley the raids halted 100 to 600 px from
+where they did.
+
 ## Sources
 
 - Treuille, Cooper, Popović, "Continuum Crowds", ACM Transactions on Graphics 25(3), SIGGRAPH

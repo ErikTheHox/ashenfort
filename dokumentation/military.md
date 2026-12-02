@@ -499,6 +499,19 @@ other castle-building games; the rules are our own.
   every path from it went through his wall at one point): of the next 30 waves half through
   the wall, a quarter round the south of the rock island beside it, a quarter up the far south
   corridor. Where the war map's skull stands is still where it rises.
+  **A stretch of the town of its own** (since 2026-12-01, the owner: "spread them out against
+  the wall, pick parts that is not fastest to walk by, but are possible to attack. that the
+  attack path does not make sense, makes it behave better"). On a walled map each body of a
+  raid picks a spot on its halt's line by its dice - anywhere the dead can stand, out of
+  bowshot, up to 800 px along the town from where its way meets that line (clear of the rock's
+  and water's margin where there is such) - and walks along the town to it over the 320 px of
+  ground outside that line, each at the distance out it is, then gathers there and storms from
+  there at the horn: so it may strike the north end of a wall though the south end lies
+  nearer. Only those come to its spot count as gathered. On the owner's valley the raids that
+  had all halted at one of two places came to stretches up to 900 px apart; on a valley of
+  4,096 px four raids of 120 picked spots 640 px apart and stood, 116 to 118 of each, within
+  150 px of their own at the horn. On open land, where each raid comes from a side of its
+  own, a raid stands before the town as one drop where its way meets it, as before.
 - **They come spread out** (since 2026-11-23, the owner: so the player sees how many are
   coming). Each of the dead is pushed away from every other within 8 px (16 from a giant; 12 and 24 until
   2026-11-24, when the owner had them come a little closer together),

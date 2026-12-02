@@ -1584,6 +1584,16 @@ pub const RAID_COLUMN_DEEP: usize = 24;
 pub const RAID_FAN: f32 = 2.0;
 pub const RAID_FAN_MAX: f32 = 480.0;
 pub const RAID_ROOM_TICKS: u64 = 64;
+/// A raid goes for a stretch of the town's works of its own (`dead::Aim`;
+/// the owner, 2026-12-01: "spread them out against the wall, pick parts
+/// that is not fastest to walk by, but are possible to attack"): a spot on
+/// the halt's line picked by its dice, no further along the ground before
+/// the town than RAID_AIM_REACH from where its way meets that line, walked
+/// to over the band RAID_AIM_BAND deep outside it; it gathers within its
+/// front's half breadth of the spot, and RAID_AIM_NEAR at the least.
+pub const RAID_AIM_BAND: f32 = 320.0;
+pub const RAID_AIM_REACH: f32 = 800.0;
+pub const RAID_AIM_NEAR: f32 = 48.0;
 pub const RAID_LANE_PUSH: f32 = 0.25;
 /// One of the dead that moved less than this last tick on the march stood
 /// still: DEAD_STUCK_BEHIND ranks or more behind its rank, it is stuck, and

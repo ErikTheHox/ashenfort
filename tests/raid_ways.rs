@@ -220,3 +220,42 @@ fn a_valley_wave_comes_by_any_way_and_rises_anywhere_across_it() {
         assert!(spots.len() >= 12, "seed {seed}: the mouth's waves rise at {} spots only", spots.len());
     }
 }
+
+/// On a walled map each raid goes for a stretch of the town of its own
+/// (the owner, 2026-12-01: "spread them out against the wall, pick parts
+/// that is not fastest to walk by, but are possible to attack"; till then a
+/// raid met the town where its way did, and every raid by one way struck
+/// the same place): on a valley of 4,096 px, four raids of 120 each pick a
+/// spot on the halt's line by their dice - 250 px and more between the two
+/// furthest apart - and gather there, half of each within 150 px of its
+/// spot when the horn blows.
+#[test]
+fn on_a_walled_map_each_raid_goes_for_a_stretch_of_its_own() {
+    use ashenfort::sim::debug::Side;
+    let mut game = Game::start(&Setup { layout: Layout::Valley, ..Setup::plain(4096, 5) });
+    game.autonomy = false;
+    let (sx, sy) = game.world.start();
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: sx.floor() + 0.5, y: sy.floor() + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
+    while game.far.is_none() || game.dead_far.is_none() {
+        game.tick();
+    }
+    let mut spots: Vec<(f32, f32)> = Vec::new();
+    for raid in 4..8 {
+        (game.skeletons, game.musters) = (Vec::new(), Vec::new());
+        game.raids_sent = raid;
+        game.spawn_wave(RaidMix::of([120, 0, 0, 0, 0, 0, 0]), Side::Next).unwrap();
+        game.make_tide();
+        let stormed = (0..30_000).any(|_| {
+            game.tick();
+            game.musters.first().is_some_and(|m| m.storm.is_some())
+        });
+        assert!(stormed, "raid {raid}: the horn blew");
+        let at = game.musters[0].aim.as_ref().unwrap_or_else(|| panic!("raid {raid}: a stretch of its own")).at;
+        let near = game.skeletons.iter().filter(|s| (s.x - at.0).hypot(s.y - at.1) < 150.0).count();
+        println!("raid {raid}: its spot ({:.0}, {:.0}), {near} of {} within 150 px of it at the horn", at.0, at.1, game.skeletons.len());
+        assert!(near * 2 >= game.skeletons.len(), "raid {raid}: gathered at its spot ({:.0}, {:.0}): {near} of {}", at.0, at.1, game.skeletons.len());
+        spots.push(at);
+    }
+    let apart = spots.iter().flat_map(|a| spots.iter().map(move |b| (a.0 - b.0).hypot(a.1 - b.1))).fold(0.0f32, f32::max);
+    assert!(apart >= 250.0, "the raids' spots {spots:?}: {apart:.0} px apart at the most");
+}
