@@ -153,6 +153,9 @@ pub enum Command {
     /// A company to a point, drawn out in a line: so many across, facing
     /// the way given once there.
     Form(u32, (f32, f32), (f32, f32), u8),
+    /// A company against the enemy army a dead one stands in (by its id):
+    /// a right click on it (`Game::target_company`).
+    Target(u32, u32),
     /// A company back into its garrisons.
     Home(u32),
     /// The second company's soldiers join the first.
@@ -2645,6 +2648,7 @@ impl Game {
             Command::Order(company, order) => self.order_company(company, order),
             Command::Move(company, at) => self.move_company(company, at),
             Command::Form(company, at, facing, rank) => self.form_company(company, at, facing, rank),
+            Command::Target(company, dead) => self.target_company(company, dead),
             Command::Home(company) => self.call_home(company),
             Command::Join(into, from) => self.join_companies(into, from),
             Command::Rehire(company) => self.rehire(company),

@@ -988,6 +988,20 @@ impl Session {
         self.game.companies.iter().filter(|c| c.formed && c.out).find(|c| wx >= c.post.0 - 2.0 * z && wx <= c.post.0 + 5.0 * z && wy >= c.post.1 - 8.0 * z && wy <= c.post.1 + 2.0 * z).map(|c| c.id)
     }
 
+    /// The one of the dead under (wx, wy), if any: the nearest within a few
+    /// screen pixels.
+    pub(super) fn dead_at(&self, wx: f32, wy: f32) -> Option<u32> {
+        let reach = 4.0 * self.view().max(1.0);
+        self.game.skeletons.iter().map(|d| ((d.x - wx).hypot(d.y - wy), d.id)).filter(|&(r, _)| r < reach).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id)| id)
+    }
+
+    /// The picked companies against the enemy army `dead` stands in (the
+    /// owner, 2026-12-02): a right click on one of the dead.
+    pub(super) fn target_picked(&mut self, dead: u32) -> Result<(), &'static str> {
+        let picked = self.picked.clone();
+        picked.into_iter().map(|c| self.game.apply(Command::Target(c, dead))).fold(Ok(()), Result::and)
+    }
+
     /// Where a company is now: the middle of its soldiers out of doors, else
     /// where it stands formed up, else its post.
     fn company_now(&self, id: u32) -> Option<(f32, f32)> {

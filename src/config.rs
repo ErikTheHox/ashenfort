@@ -1438,6 +1438,10 @@ pub const ARROW_RUN_CLEAR: f32 = 24.0;
 /// company out.
 pub const BOW_STAND: f32 = BOW_RANGE * 0.85;
 pub const COMPANY_ROOM: f32 = 40.0;
+/// The dead linked by gaps of no more than this make one enemy army, as a
+/// right click on one of them sends the picked companies against it (the
+/// owner, 2026-12-02: "like 10px"; a raid's front stands RAID_FILE apart).
+pub const ARMY_LINK: f32 = 10.0;
 pub const SHOOT_TICKS: u16 = 50;
 /// (Since 2026-11-30, the owner: "make arrows move faster, too many misses!
 /// even some larger leniency": 6 px a tick and a hit within 4, 4 and 3

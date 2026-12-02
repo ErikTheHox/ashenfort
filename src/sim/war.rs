@@ -142,6 +142,16 @@ pub struct Company {
     /// owner, 2026-11-26: raiders rode on after flyers over a lake).
     #[serde(default)]
     pub marching: bool,
+    /// The enemy army it was sent against with a right click on one of them
+    /// (`Command::Target`, the owner, 2026-12-02): the dead linked to that
+    /// one by gaps of ARMY_LINK or less, by id, and the one its flag stands
+    /// on (its `post` kept on it). It fights whatever it meets on the way,
+    /// then goes on after them; with all of them down it holds where it
+    /// stands. Empty: none.
+    #[serde(default)]
+    pub hunt: Vec<u32>,
+    #[serde(default)]
+    pub hunted: u32,
     /// Posted up on a wall (`sim::walkway`): there it holds, whatever its order.
     pub wall: Option<WallPost>,
     /// How many stand side by side in each rank (and row of bowmen), and
@@ -291,6 +301,8 @@ impl Company {
             way: Vec::new(),
             way_sought: None,
             marching: false,
+            hunt: Vec::new(),
+            hunted: 0,
             wall: None,
             ground: None,
             lie: None,
@@ -2281,6 +2293,7 @@ impl Game {
         }
         let c = &mut self.companies[k];
         (c.out, c.order, c.mustering, c.marching) = (true, order, Some(tick), false);
+        c.hunt.clear();
         // Attacking, down off a wall and after the dead; else they stay up.
         if order == Order::Attack {
             c.wall = None;
@@ -2331,7 +2344,80 @@ impl Game {
         // (Moved without a line drawn: it faces the way it came.) On the
         // march till it is there, whatever the dead do.
         (c.out, c.post, c.wall, c.stand, c.marching) = (true, at, wall, None, true);
+        c.hunt.clear();
         Ok(())
+    }
+
+    /// The dead linked to `dead` by gaps of ARMY_LINK or less - those in a
+    /// raid's front stand RAID_FILE apart - by id: an enemy army, as a right
+    /// click on one of them picks it out (`Command::Target`). Empty when
+    /// `dead` is gone.
+    pub fn army_of(&self, dead: u32) -> Vec<u32> {
+        let Some(first) = self.skeletons.iter().position(|d| d.id == dead) else { return Vec::new() };
+        let mut taken = vec![false; self.skeletons.len()];
+        taken[first] = true;
+        let mut todo = vec![first];
+        let mut army = Vec::new();
+        while let Some(i) = todo.pop() {
+            let (x, y) = (self.skeletons[i].x, self.skeletons[i].y);
+            army.push(self.skeletons[i].id);
+            for (j, d) in self.skeletons.iter().enumerate() {
+                if !taken[j] && (d.x - x).hypot(d.y - y) <= ARMY_LINK {
+                    taken[j] = true;
+                    todo.push(j);
+                }
+            }
+        }
+        army
+    }
+
+    /// Sends a company against the enemy army `dead` stands in (`army_of`;
+    /// the owner, 2026-12-02: "right click an enemy army and get the
+    /// selected soldiers to attack that group"): out, down off a wall, its
+    /// flag on that one. An attack is called off as by a move: once the
+    /// army is down, it holds where it stands.
+    pub(super) fn target_company(&mut self, id: u32, dead: u32) -> Result<(), &'static str> {
+        if self.is_crew(id) {
+            return Err(CREW_STAYS);
+        }
+        let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
+        let army = self.army_of(dead);
+        let at = self.skeletons.iter().find(|d| d.id == dead).map(|d| (d.x, d.y)).ok_or("NO ENEMY THERE")?;
+        if !self.companies[k].formed {
+            let rally = self.rally_of(self.companies[k].home).ok_or("ITS GARRISON IS GONE")?;
+            self.call_out_to(k, rally);
+        }
+        let tick = self.clock.tick;
+        let c = &mut self.companies[k];
+        if c.order == Order::Attack {
+            c.order = Order::Hold;
+        }
+        (c.out, c.post, c.wall, c.stand, c.marching, c.mustering) = (true, at, None, None, false, Some(tick));
+        (c.hunt, c.hunted) = (army, dead);
+        Ok(())
+    }
+
+    /// Company `k`'s hunt (`target_company`) kept up: those of the army
+    /// fallen struck off, its flag on the one it stood on, or - that one
+    /// down - on the nearest left that the company can get at (a company
+    /// without bows not the dead in the air). Where to go after them, or
+    /// None: the army is down, and it holds where it stands.
+    fn keep_hunt(&mut self, k: usize, shoots: bool) -> Option<(f32, f32)> {
+        if self.companies[k].hunt.is_empty() {
+            return None;
+        }
+        let hunt = std::mem::take(&mut self.companies[k].hunt);
+        let living: Vec<(u32, f32, f32)> = self.skeletons.iter().filter(|d| (shoots || !d.kind.flies()) && hunt.contains(&d.id)).map(|d| (d.id, d.x, d.y)).collect();
+        let c = &mut self.companies[k];
+        let last = c.post;
+        let flag = living.iter().find(|d| d.0 == c.hunted).or_else(|| living.iter().min_by(|a, b| (a.1 - last.0).hypot(a.2 - last.1).total_cmp(&(b.1 - last.0).hypot(b.2 - last.1))));
+        let Some(&(id, x, y)) = flag else {
+            c.post = c.anchor;
+            return None;
+        };
+        c.hunt = living.iter().map(|d| d.0).collect();
+        (c.hunted, c.post) = (id, (x, y));
+        Some((x, y))
     }
 
     /// A company back into its garrisons. (There it turns out again only if
@@ -2339,6 +2425,7 @@ impl Game {
     pub(super) fn call_home(&mut self, id: u32) -> Result<(), &'static str> {
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         (self.companies[k].out, self.companies[k].wall, self.companies[k].marching) = (false, None, false);
+        self.companies[k].hunt.clear();
         if self.companies[k].formed && !self.strike_camp(k) {
             self.stand_down(k);
         }
@@ -2872,8 +2959,14 @@ impl Game {
             // nearest (`guard_aim`; the owner, 2026-11-29). On the march
             // where the player sent it: to its post, the dead or not (its
             // bows shoot in passing: `fight`).
+            // After an enemy army (`keep_hunt`): whatever of the dead it
+            // meets within a bow's reach first, then on after the army.
+            let hunt = if marching { None } else { self.keep_hunt(k, shoots) };
+            let hunting = hunt.is_some();
             let (target, lie) = if marching {
                 (None, None)
+            } else if let Some(army) = hunt {
+                (self.quarry(BOW_RANGE, anchor, shoots).or(Some(army)), None)
             } else if !out || order == Order::Guard {
                 match self.guard_aim(k, if out { post } else { door }, anchor, pace, shoots, bows) {
                     Aim::Fight(d) => (Some(d), None),
@@ -2927,7 +3020,7 @@ impl Game {
                 continue;
             };
             // Holding: they face the dead but do not move off their ground.
-            let holding = out && self.companies[k].order == Order::Hold;
+            let holding = out && self.companies[k].order == Order::Hold && !hunting;
             let (dx, dy) = (target.0 - anchor.0, target.1 - anchor.1);
             let d = dx.hypot(dy).max(0.01);
             if let Some(since) = self.companies[k].mustering {
@@ -2950,7 +3043,7 @@ impl Game {
             let blades = members.iter().any(|s| s.arm == Arm::Sword);
             // (Bowmen alone keeping their ground stand where the dead came
             // into reach: `bow_aim`; the owner, 2026-11-30.)
-            let keeping = !out || order == Order::Guard;
+            let keeping = (!out || order == Order::Guard) && !hunting;
             let hold = if blades { ENGAGE_RANGE / 2.0 } else if front { FRONT_HOLD } else if keeping { f32::INFINITY } else { BOW_RANGE * 0.7 };
             if !blades || d > ENGAGE_RANGE {
                 self.companies[k].facing = (dx / d, dy / d);

@@ -4901,6 +4901,14 @@ Make shield the same speed as sword and mail, but all take now 4h instead of 3h.
   (Shield, sword, mail and bow 1,200 ticks each, 5.4 a day for a full crew; a shield 1 leather, mail 2; haulers bring a weaponsmith leather, a town with one founds a tannery, the card says SHORT OF LEATHER)
 yes remove the leader requirement for the shield
   (A shield takes no leather again: 2 wood and 1 iron; mail keeps its 2 leather)
+new feature i want to select comapnies like now, one or many, then right click on the map moves them, right drag creates a battle line. i want to right click an enemy army and get the selected soldiers to attack that group
+most of it is implemented only the attack this enemy army is not
+Answered:
+  Army: Only those near it
+  After: Hold where they stand (Recommended)
+  On the way: Fight whatever they meet
+  Feedback: keep the flag on the enemy(group) targetd, like when right click on the map a blue flat is placed. the flag can move to the next closes enemy if in like 10px to move the target
+  (A right click on one of the dead sends the picked companies against its army: the dead linked by gaps of 10 px or less; the company's flag rides on the one clicked and moves to the nearest left as each falls; they fight what they meet within a bow's reach on the way; all down, they hold where they stand)
 
 == What came of it: pull requests merged into main ==
 
