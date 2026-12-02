@@ -1197,7 +1197,7 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
     // A mine's track from the shaft door to the ore yard: two rails on
     // sleepers.
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().quarries().is_some()) {
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().vein().is_some()) {
         let [a, z] = b.kind().track();
         let len = (z.0 - a.0).hypot(z.1 - a.1);
         let (tu, tv) = ((z.0 - a.0) / len, (z.1 - a.1) / len);

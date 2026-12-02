@@ -11,6 +11,8 @@ mod card;
 pub const ORDER_TYPING: u8 = 3;
 pub const CAP_TYPING: u8 = 4;
 pub const TARGET_TYPING: u8 = 5;
+/// A minimum target's - and + step (`Session::step`).
+const TARGET_STEP: u32 = 10;
 pub mod sounds;
 pub mod tools;
 pub mod status;
@@ -733,6 +735,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::ClayPit => format!("STANDS BY WATER, WITHIN {CLAY_WATER:.0} PX - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
             Kind::TileKiln => format!("AND A UNIT OF COAL A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
             Kind::MushroomFarm => format!("MUSHROOMS GROWN ON WOOD, ALL YEAR, WINTER TOO - {MUSHROOM_BATCHES} BATCHES A DAY - WHILE THE TOWN IS SHORT OF FOOD"),
+            Kind::CrystalMine => "BLASTED OUT OF THE ROCK, FOR THE STONE CIRCLE - GOES ONTO A CRYSTAL VEIN, OF WHICH THERE ARE FEW, AND TURNS ROUND IT".to_string(),
             _ => String::new(),
         };
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
@@ -757,7 +760,6 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::StoneCircle => &["INFUSES A BLUE CRYSTAL WITH ALE INTO A RED RUNE STONE - FOR THE MAGE TOWER AND THE THUNDER MORTAR", "ITS RUNES ARE PAINTED RED, AND GLOW AT NIGHT"],
         Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS AND 20 BARRELS OF BLACK POWDER WHERE THE CANNON TOWERS WANT THEM", "GATHERS THEM FROM THE STORES"],
         Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
-        Kind::CrystalMine => &["BLASTS BLUE CRYSTALS OUT OF THE ROCK - A BARREL OF BLACK POWDER FOR EVERY 5 - FOR THE STONE CIRCLE", "GOES ONTO A CRYSTAL VEIN, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
@@ -2168,14 +2170,27 @@ impl Session {
                 _ => bar.first,
             };
         }
-        // A good's minimum target clicked: typed in.
+        // A good's minimum target clicked: typed in; its - and + step it
+        // by TARGET_STEP (Shift ten times, Ctrl a hundred; both, - takes it
+        // off) - by the arrow, as typed (the owner, 2026-12-02).
         if input.left_pressed
             && on_stats
             && let Some((x, y, card, bar)) = &stats
-            && let Some(c) = card.target_at(*x, *y - bar.map_or(0, |b| b.first as i32), input.mx, input.my)
+            && let Some((c, hit)) = card.target_at(*x, *y - bar.map_or(0, |b| b.first as i32), input.mx, input.my)
         {
-            self.typing = Some((TARGET_TYPING, c as u8, String::new()));
-            self.say("TYPE THE MIN TARGET - ENTER SETS IT, ESCAPE LEAVES IT");
+            if hit == card::OrderHit::Field {
+                self.typing = Some((TARGET_TYPING, c as u8, String::new()));
+                self.say("TYPE THE MIN TARGET - ENTER SETS IT, ESCAPE LEAVES IT");
+            } else {
+                let now = c.shown(self.game.min_target[c as usize]);
+                let by = self.step(TARGET_STEP);
+                let to = match (hit == card::OrderHit::More, by) {
+                    (true, by) => now + by.unwrap_or(100 * TARGET_STEP),
+                    (false, Some(by)) => now.saturating_sub(by),
+                    (false, None) => 0,
+                };
+                let _ = self.game.apply(Command::MinTarget(c, c.unshown(to)));
+            }
         }
         let pinned = at.map(|k| {
             let (_, (x, y, card)) = &slots[k];
@@ -2775,7 +2790,7 @@ impl Session {
                     self.anchor = None;
                     match self.game.apply(Command::Place(pose)) {
                         // One town hall, and one mine to a node: the tool is put away.
-                        Ok(()) if kind == Kind::TownHall || kind.quarries().is_some() => self.tool = Tool::None,
+                        Ok(()) if kind == Kind::TownHall || kind.vein().is_some() => self.tool = Tool::None,
                         Ok(()) => self.shape_turn = self.shape_turn.wrapping_add(1),
                         Err(why) => self.say(why),
                     }
@@ -3052,7 +3067,7 @@ impl Session {
                 if pose.kind == Kind::ClayPit {
                     self.draw_clay_ground(target);
                 }
-                if pose.kind.quarries().is_some() {
+                if pose.kind.vein().is_some() {
                     self.draw_nodes(pose.kind, target);
                 }
                 // (Its own reach in gold; the others' are drawn while it is in hand.)
@@ -3668,7 +3683,7 @@ impl Session {
             Kind::Forager => format!("{workers} - FORAGE NEARBY {:.0}", g.forage_around(b.pose.x, b.pose.y)),
             Kind::HayCutter => format!("{workers}{held}"),
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}{held}", g.game_around(b.pose.x, b.pose.y)),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => {
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
                 let horse = if !b.yard_clear { " - CLEARING FOR THE HORSE GIN".to_string() } else if g.horsed(b) { " - HORSE-POWERED".to_string() } else { format!(" - {} OF 2 HORSES", b.horses) };
                 format!("{workers}{horse}{held}")
             }
@@ -3697,6 +3712,7 @@ impl Session {
             Kind::PowderMaker => format!("{workers} - {} SULPHUR TO WORK ON{held}", b.input),
             Kind::BombForge => format!("{workers} - {} IRON INGOTS TO WORK ON{held}", b.input),
             Kind::StoneCircle => format!("{workers} - {} CRYSTALS TO INFUSE{held}", b.input),
+            Kind::CrystalMine => format!("{workers} - {} BARRELS OF BLACK POWDER TO BLAST WITH{held}", b.input),
             Kind::CannonMaker => format!("{workers} - {} OF {} IRON INGOTS FOR A CANNON{held}", b.input, CANNON_IRON),
             Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Rampart => "RAMPARTS - STAIRS UP ONTO THE WALL".to_string(),
@@ -4163,7 +4179,7 @@ impl Session {
         let z = self.cam.zoom as f32;
         let r = (NODE_REACH / z).max(3.0);
         for &(x, y, ore) in &self.game.world.nodes {
-            if Some(ore) != kind.quarries() {
+            if Some(ore) != kind.vein() {
                 continue;
             }
             let (cx, cy) = self.cam.to_frame(fw, fh, x, y);
@@ -4637,9 +4653,14 @@ impl Session {
     /// A spot on a good's minimum target field in the statistics, if they
     /// are open and show it unscrolled (the tests, the ui shots).
     pub(crate) fn target_spot(&self, cargo: Cargo, fw: i32, fh: i32) -> Option<(i32, i32)> {
+        self.target_hit_spot(cargo, card::OrderHit::Field, fw, fh)
+    }
+
+    /// The same, on its -, field or +.
+    fn target_hit_spot(&self, cargo: Cargo, hit: card::OrderHit, fw: i32, fh: i32) -> Option<(i32, i32)> {
         let (x, y, card, _) = self.stats_panel(fw, fh)?;
         let (w, h) = card.size();
-        (y..y + h).flat_map(|my| (x..x + w).map(move |mx| (mx, my))).find(|&(mx, my)| card.target_at(x, y, mx, my) == Some(cargo))
+        (y..y + h).flat_map(|my| (x..x + w).map(move |mx| (mx, my))).find(|&(mx, my)| card.target_at(x, y, mx, my) == Some((cargo, hit)))
     }
 
     fn draw_stats(&self, frame: &mut Frame) {
@@ -5477,12 +5498,13 @@ impl Session {
             ];
             people.push((TopPic::Pic(art::Pic::Necromancer), necros.len().to_string(), LOSS, Tip::Lines(lines)));
         }
-        // The stores: all the food as one figure; the arms and the
-        // other goods, each group as its icon and total - pointing at one lists
-        // all its goods; then the basics (TOP_BASICS), always. (The groups
-        // before the basics, so a narrow screen never cuts them off.) A
-        // figure turns amber when the store for it is nearly full; a group
-        // shows its goods' total, amber when one of them is.
+        // The stores: all the food as one figure; the other goods and the
+        // arms (that order since 2026-12-02, the owner's), each group as its
+        // icon and total - pointing at one lists all its goods; then the
+        // basics (TOP_BASICS), always. (The groups before the basics, so a
+        // narrow screen never cuts them off.) A figure turns amber when the
+        // store for it is nearly full; a group shows its goods' total, amber
+        // when one of them is.
         let mut goods = Vec::new();
         // (A store nearly full shows amber, before the day's change.)
         let full = |have: u32, room: u32| have * 10 >= room * 9;
@@ -5498,7 +5520,7 @@ impl Session {
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         // (The black powder goods only while that feature is on.)
         let on = |c: &Cargo| c.in_game();
-        for (icon, group) in [(Cargo::Shields, TOP_ARMS.into_iter().filter(on).collect::<Vec<_>>()), (Cargo::Barrels, TOP_OTHERS.into_iter().filter(on).collect())] {
+        for (icon, group) in [(Cargo::Barrels, TOP_OTHERS.into_iter().filter(on).collect::<Vec<_>>()), (Cargo::Shields, TOP_ARMS.into_iter().filter(on).collect())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.count(c), g.capacity(c)));
             let total: u32 = group.iter().map(|&c| g.count(c)).sum();
             goods.push((TopPic::Good(icon as usize), total.to_string(), if warn { WARN } else { by_change(change(&group)) }, Tip::Goods(group)));
@@ -5964,13 +5986,18 @@ impl Session {
     /// The top bar's tips (`TopTips`), over everything else: the goods table
     /// of a good pointed at, a plaque's lines, the wave timer's.
     fn draw_top_tips(&self, frame: &mut Frame, tips: TopTips) {
-        let fw = frame.w as i32;
+        let (fw, fh) = (frame.w as i32, frame.h as i32);
         // The top bar's card open, under its figure, and its marks' tips.
         let open = self.top_card.map(|c| {
             let card = self.top_card_of(c);
             let (w, h) = card.size();
-            // (Clear of the left-hand buttons, as the goods' tables.)
-            let (x, y) = ((self.top_card_x.get() - 4).clamp(beside_side_buttons(), (fw - w - 1).max(beside_side_buttons())), TOP_BAR + 1);
+            // (Clear of the left-hand buttons, as the goods' tables - unless
+            // it ends above them; the people's then flush with the plaque's
+            // left edge: the owner, 2026-12-02.)
+            let clear = TOP_BAR + 1 + h < side_buttons(fh)[0].1;
+            let left = if clear { 2 } else { beside_side_buttons() };
+            let at = if c == TopCard::People { left } else { self.top_card_x.get() - 4 };
+            let (x, y) = (at.clamp(left, (fw - w - 1).max(left)), TOP_BAR + 1);
             self.draw_card(frame, &card, x, y, None);
             if let Some(lines) = self.card_tip(&card, x, y, self.mouse.0, self.mouse.1) {
                 draw_tip(frame, self.mouse.0, self.mouse.1, &lines);
@@ -6547,6 +6574,12 @@ mod tests {
         go(&mut s, people, true, vec![]);
         go(&mut s, (300, 200), true, vec![]);
         assert!(s.top_card.is_none(), "a click elsewhere too");
+        // On a tall screen (a 4K one's UI) it ends above those buttons:
+        // flush with the bar's left edge (the owner, 2026-12-02).
+        let (mut world, mut ui) = (Frame::new(960, 540), Frame::layer(960, 540, crate::config::UI_DETAIL));
+        s.top_card = Some(TopCard::People);
+        s.frame(&Input { mx: 300, my: 200, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.top_card_box.get().map(|r| r.0), Some(2), "flush left on a tall screen");
     }
 
     /// The food's, the arms' and the other goods' tables and panels say
@@ -6659,6 +6692,19 @@ mod tests {
         s.frame(&Input { mx, my, typed: vec!['7', '5'], keys: vec![Key::Confirm], ..Default::default() }, 0.0, &mut world, &mut ui);
         assert_eq!(s.game.min_target[Cargo::Wood as usize], 75, "typed in");
         assert!(s.typing.is_none());
+        // Its - and + (the owner, 2026-12-02): 10 a click.
+        let click = |s: &mut Session, hit: card::OrderHit, world: &mut Frame, ui: &mut Frame| {
+            let (mx, my) = s.target_hit_spot(Cargo::Wood, hit, w as i32, h as i32).expect("the wood's - and +");
+            s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx, my, ..Default::default() }, 0.0, world, ui);
+        };
+        click(&mut s, card::OrderHit::More, &mut world, &mut ui);
+        assert_eq!(s.game.min_target[Cargo::Wood as usize], 85, "+ adds 10");
+        for _ in 0..10 {
+            click(&mut s, card::OrderHit::Less, &mut world, &mut ui);
+        }
+        assert_eq!(s.game.min_target[Cargo::Wood as usize], 0, "- down to none, no lower");
+        assert!(s.typing.is_none(), "- and + type nothing");
     }
 
     /// A tower pointed at shows every tower's reach: its own in gold, the

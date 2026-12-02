@@ -1623,6 +1623,17 @@ impl Game {
     /// than its breeding pair, or one kept at a logistics center, a farm or
     /// the hall. Every morning (`feed_horses`).
     fn lead_horses(&mut self) {
+        // (A crystal mine's, from a save made while it was a mine - before
+        // 2026-12-02 - and the one its cart brings back: led to the hall.)
+        if let Some(hall) = self.hall {
+            for i in 0..self.buildings.len() {
+                let Some(b) = self.buildings[i].as_mut().filter(|b| b.kind() == Kind::CrystalMine && b.horses > 0) else { continue };
+                let (door, horses) = (b.door_px(), std::mem::take(&mut b.horses));
+                for _ in 0..horses {
+                    self.send_horse(door, hall);
+                }
+            }
+        }
         // Where horses are wanted: a pair at every mine whose gin is cleared
         // and one for its horse cart, and at a logistics center one for each
         // horse cart it keeps.
@@ -2731,7 +2742,7 @@ impl Game {
         let door = pose.can_place_over(&self.world, &self.buildings, false, over)?;
         // A mine stands on a node of what it digs, one mine to a node - a
         // sulphur quarry on its pit's very middle (`fit_pit`).
-        if pose.kind.quarries().is_some() {
+        if pose.kind.vein().is_some() {
             match self.node_at(pose.kind, pose.x, pose.y) {
                 Some(((nx, ny), _)) if pose.kind == Kind::SulphurMine && (nx - pose.x).hypot(ny - pose.y) > 0.5 => return Err("A SULPHUR QUARRY MUST STAND ON A SULPHUR PIT"),
                 Some(((nx, ny), _)) if pose.kind == Kind::CrystalMine && (nx - pose.x).hypot(ny - pose.y) > 0.5 => return Err("A CRYSTAL MINE MUST STAND ON A CRYSTAL VEIN"),
@@ -3555,6 +3566,19 @@ impl Game {
             }
             self.nav = nav::Nav::new(&self.world);
         }
+        // A crystal mine dug as a mine till 2026-12-02, and is a workshop
+        // since: the barrels in its store are what it works on, the units
+        // dug toward its batch the batch begun (its horses are led away:
+        // `lead_horses`).
+        let mut powder = 0;
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.kind() == Kind::CrystalMine && (b.dug > 0 || b.goods[Cargo::Powder as usize] > 0)) {
+            let barrels = std::mem::take(&mut b.goods[Cargo::Powder as usize]);
+            b.input = (b.input as u32 + barrels).min(u8::MAX as u32) as u8;
+            powder += barrels;
+            b.dig = ((b.dug as f32 + b.dig) / MINE_BATCH as f32).min(0.99);
+            b.dug = 0;
+        }
+        self.tally(Cargo::Powder, 0, powder);
         // A farm of a crop gone (hops or barley, before 2026-12-02) sows
         // wheat.
         for b in self.buildings.iter_mut().flatten() {

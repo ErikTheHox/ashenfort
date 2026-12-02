@@ -35,7 +35,7 @@ struct Run {
 fn at_work(kind: Kind, days: u32) -> Run {
     let mut world = World::blank(512);
     // Its seam under a mine; water beside a clay pit.
-    let ore = kind.quarries();
+    let ore = kind.vein();
     if let Some(g) = ore {
         for y in 330..430 {
             for x in 330..430 {

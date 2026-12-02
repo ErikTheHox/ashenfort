@@ -483,7 +483,7 @@ impl Audio {
                 match b.kind() {
                     _ if !b.built => None,
                     Kind::Mill if b.workers > 0 => Some("mill"),
-                    k if k.quarries().is_some() && b.workers > 0 => Some("mine"),
+                    k if k.vein().is_some() && b.workers > 0 => Some("mine"),
                     _ => None,
                 }
             };

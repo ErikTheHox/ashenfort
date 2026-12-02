@@ -3048,7 +3048,8 @@ fn ui_shots(game: Game, args: &Args) {
             groups.push((mx, goods));
         }
     }
-    for ((mx, _), name) in groups.iter().zip(["top_arms", "top_goods"]) {
+    for (mx, goods) in &groups {
+        let name = if goods[0] == crate::ui::TOP_ARMS[0] { "top_arms" } else { "top_goods" };
         snap(&mut session, Input { mx: *mx, my: 8, ..Default::default() }, name);
     }
     // The food, pointed at: what of it there is, and how long it lasts.
@@ -3268,6 +3269,23 @@ fn ui_shots(game: Game, args: &Args) {
         session.pinned = Some(farm);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, name);
         session.pinned = None;
+    }
+    // A horse farm's card (the owner, 2026-12-02): hay > the next foal, its
+    // ring the breeders' work toward it, its tip when it comes. Two
+    // breeders, half a foal raised, two horse carts wanting horses.
+    let spots = [(-300.0, 0.0), (300.0, 0.0), (0.0, 300.0), (0.0, -300.0), (300.0, 260.0), (-300.0, -260.0), (300.0, -260.0), (-300.0, 260.0)];
+    if let Some(farm) = spots.iter().find_map(|&(dx, dy)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Stable, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 }).ok()) {
+        if let Some(b) = session.game.buildings[farm as usize].as_mut() {
+            (b.workers, b.yard_clear, b.horsed) = (2, true, true);
+            b.goods[Cargo::Hay as usize] = 5;
+            b.stored = (crate::config::HORSE_TICKS / 120) as u8;
+        }
+        session.game.horse_carts = 2;
+        session.pinned = Some(farm);
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_horsefarm");
+        session.pinned = None;
+    } else {
+        println!("  no room for card_horsefarm");
     }
     // A farm marked out, picked: all of it marked - barn, silo and shed -
     // and its land (the owner, 2026-11-26).
@@ -3814,6 +3832,19 @@ fn ui_shots(game: Game, args: &Args) {
         (session.tool, session.menu, session.game.locks_off) = (Tool::Build(Kind::CrystalMine), None, true);
         session.notes.clear();
         snap(&mut session, Input { mx: 260, my: 155, ..Default::default() }, "crystal_mine_snapped");
+        // Its card, built: a workshop's since 2026-12-02 - a barrel of black
+        // powder > 5 crystals, the batch's ring - and crystals in its yard.
+        session.tool = Tool::None;
+        if let Ok(i) = session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::CrystalMine, x, y, dx: 0.0, dy: 1.0 }) {
+            if let Some(b) = session.game.buildings[i as usize].as_mut() {
+                (b.input, b.workers, b.stored, b.dig) = (3, 1, 5, 0.6);
+                let b = &*b;
+                b.restamp(&mut session.game.world);
+            }
+            session.pinned = Some(i);
+            snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_crystal_mine");
+            session.pinned = None;
+        }
         (session.cam.x, session.cam.y, session.cam.zoom, session.angle, session.game.locks_off) = was;
         session.tool = Tool::None;
     }
