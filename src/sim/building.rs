@@ -122,10 +122,6 @@ pub enum Kind {
     /// the town plan's till then). With none built, no road is paved. The
     /// player builds them (the headless stand-in too: `stand_in_defence`).
     PavingYard,
-    /// The henhouse (the owner, 2026-11-28): a small coop with a fenced run
-    /// behind it, its hens laying eggs every day of the year, winter too,
-    /// on the grain or forage carried to it (`Game::tend_hens`).
-    Henhouse,
     /// Ramparts (the owner, 2026-11-29: "this can only be built onto the
     /// wall. this will give soldiers a way up on the wall where none
     /// already exist"): a stair up to a wall's walkway, on its inside, the
@@ -222,7 +218,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 74;
+pub const KINDS: usize = 73;
 /// The goods a building may be built of (`Kind::build_costs`).
 pub const BUILD_GOODS: usize = 6;
 
@@ -856,13 +852,6 @@ const TANNERY: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(-15.5, 0.0, 4.5, 6.5
 const TANNERY_BARRELS: [((f32, f32), u8); 6] =
     [((-5.5, -10.5), M_LIME), ((-0.5, -10.5), M_LIME), ((-5.5, 0.0), M_BANNER), ((-0.5, 0.0), M_BANNER), ((-5.5, 10.5), M_RUST + 1), ((-0.5, 10.5), M_RUST + 1)];
 /// A sheep farm's shearing shed, and the fold beside it.
-/// A henhouse: a small coop under thatch; its fenced run behind it is
-/// ground it keeps (`Pose::owns`, HEN_RUN), not part of its body.
-/// (13 x 9, its run 19 x 17, since 2026-11-29, the owner's: 9 x 7 and
-/// 13 x 13 before.)
-const HENHOUSE: [Part; 1] = [rect(0.0, 0.0, 6.5, 4.5)];
-/// A henhouse's run, in its own terms: across u, and along v behind the coop.
-pub const HEN_RUN: ((f32, f32), (f32, f32)) = ((-9.5, 9.5), (-22.0, -5.0));
 const SHEEP_FARM: [Part; 2] = [rect(0.0, 0.0, 10.0, 7.0), rect(17.5, -2.0, 6.0, 8.0)];
 /// Where a sheep farm's hay rack and a pig farm's trough are set out from,
 /// inside the pen's gate.
@@ -1114,7 +1103,6 @@ impl Kind {
             Kind::HayCutter => "HAY CUTTER",
             Kind::SheepFarm => "SHEEP FARM",
             Kind::PigFarm => "PIG FARM",
-            Kind::Henhouse => "HENHOUSE",
             Kind::Gate => "GATEHOUSE",
             Kind::Tower => "TOWER",
             Kind::Moat => "MOAT",
@@ -1188,7 +1176,6 @@ impl Kind {
             Kind::Potter => &POTTER,
             Kind::HayCutter => &HAY_CUTTER,
             Kind::SheepFarm | Kind::PigFarm => &SHEEP_FARM,
-            Kind::Henhouse => &HENHOUSE,
             Kind::Gate => &GATEHOUSE,
             Kind::Tower => &TOWER,
             Kind::FieldCamp => &FIELD_CAMP,
@@ -1217,7 +1204,7 @@ impl Kind {
     pub fn zone(self) -> Option<Zone> {
         match self {
             k if k.is_home() => Some(Zone::Homes),
-            Kind::FirePit | Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::FireBrigade | Kind::Henhouse => Some(Zone::Homes),
+            Kind::FirePit | Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::FireBrigade => Some(Zone::Homes),
             Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::MushroomFarm => Some(Zone::Farmland),
             Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CrystalMine => Some(Zone::Workshops),
             Kind::Warehouse | Kind::StorageYard | Kind::Armory | Kind::ExplosiveStorage => Some(Zone::Stores),
@@ -1233,7 +1220,7 @@ impl Kind {
 
     /// Keeps ground clear beyond its footprint (`Pose::owns`).
     pub fn keeps_ground(self) -> bool {
-        matches!(self, Kind::Tavern | Kind::Alehouse | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Henhouse)
+        matches!(self, Kind::Tavern | Kind::Alehouse | Kind::SheepFarm | Kind::PigFarm | Kind::Stable)
     }
 
     /// How many travellers an inn lodges a night.
@@ -1296,7 +1283,6 @@ impl Kind {
             Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar => 9600,
             Kind::ExplosiveStorage => 2560,
             Kind::PigFarm => 9600,
-            Kind::Henhouse => 2400,
             Kind::MushroomFarm => 6400,
             Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Potter => 9600,
             Kind::Garrison => 12800,
@@ -1333,7 +1319,7 @@ impl Kind {
             Kind::StorageYard | Kind::ArrowSupply => 8,
             // (A gatehouse is of stone, as its wall: `stone_cost`.)
             Kind::Gate => 0,
-            Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter | Kind::Henhouse => 10,
+            Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
             Kind::Smelter => 25,
             // (A forester's and a stone quarry's, as they are: `raised`.)
             Kind::Woodcutter => FORESTER_WOOD,
@@ -1557,7 +1543,7 @@ impl Kind {
             Kind::StoneCircle => CIRCLE_KEEPERS,
             Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge => 2,
             Kind::CannonMaker => 3,
-            Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner | Kind::Henhouse => 1,
+            Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner => 1,
             _ => 0,
         }
     }
@@ -1606,7 +1592,6 @@ impl Kind {
             Kind::HayCutter => "HAY CUTTER",
             Kind::SheepFarm => "SHEPHERD",
             Kind::PigFarm => "SWINEHERD",
-            Kind::Henhouse => "HEN KEEPER",
             Kind::MushroomFarm => "MUSHROOM GROWER",
             _ => "WORKER",
         }
@@ -2108,7 +2093,6 @@ impl Pose {
             Kind::Tavern => u.abs() <= 25.0 && v >= front && v <= front + 16.0,
             Kind::Alehouse => u.abs() <= 13.5 && v >= front && v <= front + 8.0,
             Kind::SheepFarm | Kind::PigFarm | Kind::Stable => self.pen_box().is_some_and(|p| p.holds(u, v, 0.5) || p.lane(u, v)),
-            Kind::Henhouse => (HEN_RUN.0.0 - 0.5..=HEN_RUN.0.1 + 0.5).contains(&u) && (HEN_RUN.1.0 - 0.5..=HEN_RUN.1.1).contains(&v),
             _ => false,
         }
     }
@@ -2120,10 +2104,7 @@ impl Pose {
             let far = |u: f32| (u * u + p.v.0 * p.v.0).sqrt();
             return self.radius().max(far(p.u.0 - PEN_LANE)).max(far(p.u.1)) + 1.0;
         }
-        match self.kind {
-            Kind::Henhouse => HEN_RUN.0.1.max(-HEN_RUN.0.0).hypot(-HEN_RUN.1.0) + 1.0,
-            _ => self.radius(),
-        }
+        self.radius()
     }
 
     pub fn contains(&self, px: f32, py: f32, margin: f32) -> bool {
@@ -2775,7 +2756,6 @@ impl Pose {
             // The sty under planks, and its feed shed with the grain sacks
             // showing at the door.
             // The coop under thatch.
-            (Kind::Henhouse, _) => gable_u(0),
             (Kind::PigFarm, 0) => gable_u(1),
             (Kind::PigFarm, _) => {
                 if pu.abs() < 2.0 && pv > 5.5 {
@@ -3911,26 +3891,6 @@ impl Pose {
                     }
                 }
             }
-            Kind::Henhouse => {
-                // The run behind the coop, fenced all round, a perch across
-                // it and straw strewn about.
-                let ((u0, u1), (v0, v1)) = HEN_RUN;
-                let run = |a: f32, b: f32| (0..=((b - a) * 2.0) as u32).map(move |k| a + k as f32 * 0.5);
-                for u in run(u0, u1) {
-                    put(u, v0, C_FENCE);
-                    put(u, v1, C_FENCE);
-                }
-                for v in run(v0, v1) {
-                    put(u0, v, C_FENCE);
-                    put(u1, v, C_FENCE);
-                }
-                for u in run(-5.0, 5.0) {
-                    put(u, v0 + 3.0, M_FRAME);
-                }
-                for (u, v) in [(-6.0, -8.0), (3.0, -11.0), (6.0, -16.0), (-3.0, -14.0), (0.0, -7.0), (-6.0, -18.0), (4.0, -8.0)] {
-                    put(u, v, M_HAY);
-                }
-            }
             Kind::PigFarm => {
                 // The pen behind the sty, fenced, its ground trodden to mud,
                 // a trough inside the gate.
@@ -4210,7 +4170,7 @@ impl Pose {
     }
 
     /// The ground of its yard beyond its own parts, as world pixels: a
-    /// mine's horse gin and pen, an animal farm's pen, a henhouse's run.
+    /// mine's horse gin and pen, an animal farm's pen.
     /// Nothing for a building without one. Cleared of trees and
     /// loose stones with the rest of the site (`Game::site_tree`,
     /// `Game::site_stone`; the owner's, 2026-11-29).
@@ -4218,7 +4178,6 @@ impl Pose {
         let pen = self.pen_box();
         let ((u0, u1), (v0, v1)) = match (pen, self.kind) {
             (Some(p), _) => (p.u, p.v),
-            (None, Kind::Henhouse) => HEN_RUN,
             (None, k) if k.quarries().is_some() => {
                 let (gu, gv) = k.gin();
                 ((gu - 9.0, gu + 9.0), (gv - 9.0, gv + 21.0))

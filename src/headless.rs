@@ -2859,12 +2859,12 @@ fn title_scene(args: &Args) {
 }
 
 /// Every kind with places to work at (`Kind::jobs`).
-const WORKPLACES: [Kind; 33] = [
+const WORKPLACES: [Kind; 32] = [
     Kind::Farm, Kind::Logistics, Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Forager, Kind::Hunter,
     Kind::HayCutter, Kind::Mill, Kind::Bakery, Kind::Dock, Kind::Smithy, Kind::Smelter, Kind::Brewery, Kind::Stable,
     Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker, Kind::Tannery, Kind::Spinner, Kind::Weaver, Kind::SheepFarm, Kind::PigFarm,
     Kind::ClayPit, Kind::TileKiln, Kind::Potter, Kind::CharcoalBurner, Kind::Market, Kind::TownPlanner,
-    Kind::Henhouse, Kind::MushroomFarm,
+    Kind::MushroomFarm,
 ];
 
 /// The workplaces audited (the owner, 2026-11-24: "test each building"):
@@ -3254,9 +3254,9 @@ fn ui_shots(game: Game, args: &Args) {
         let _ = session.game.apply(crate::sim::Command::Staff(mill, None));
     }
     // The animal farms' cards (the owner, 2026-11-29): feed > what comes
-    // out, a ring to each next - eggs, piglets and slaughter, wool, lambs
-    // and cull. Each with its keeper, its pen cleared, a few days' feed.
-    for (kind, flock, name) in [(Kind::Henhouse, 8, "card_henhouse"), (Kind::PigFarm, 8, "card_pigfarm"), (Kind::SheepFarm, 14, "card_sheepfarm")] {
+    // out, a ring to each next - piglets and slaughter, wool, lambs and
+    // cull. Each with its keeper, its pen cleared, a few days' feed.
+    for (kind, flock, name) in [(Kind::PigFarm, 8, "card_pigfarm"), (Kind::SheepFarm, 14, "card_sheepfarm")] {
         let spots = [(220.0, 0.0), (-220.0, 0.0), (0.0, 220.0), (0.0, -220.0), (220.0, 200.0), (-220.0, -200.0), (220.0, -200.0), (-220.0, 200.0), (300.0, 0.0), (-300.0, 0.0)];
         let Some(farm) = spots.iter().find_map(|&(dx, dy)| session.game.place_built(Pose { mirror: false, span: 0, kind, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 }).ok()) else {
             println!("  no room for {name}");
@@ -3726,29 +3726,29 @@ fn ui_shots(game: Game, args: &Args) {
         (Kind::CoalMine, 230, 120, "coal_mine"),
         (Kind::Warehouse, 100, 60, "warehouse"),
         (Kind::Tavern, 260, 60, "tavern_yard"),
-        (Kind::Henhouse, 260, 90, "henhouse_run"),
     ] {
         session.pick(Tool::Build(tool));
         snap(&mut session, Input { mx, my, ..Default::default() }, name);
     }
     session.tool = Tool::None;
-    // A henhouse site going up, pinned: its run staked out, its card's
-    // materials brought of all it takes (the owner, 2026-12-01).
+    // A pig farm site going up, pinned: its pen staked out, its card's
+    // materials brought of all it takes (the owner, 2026-12-01; a
+    // henhouse's till it went on 2026-12-02).
     {
         let (hx, hy) = session.game.centre();
-        let spot = (0..64).map(|k| Pose { mirror: false, span: 0, kind: Kind::Henhouse, x: (hx - 60.0 + (k % 8 * 24) as f32).floor() + 0.5, y: (hy + 70.0 + (k / 8 * 24) as f32).floor() + 0.5, dx: 0.0, dy: 1.0 }).find(|p| session.game.check_place(p).is_ok());
+        let spot = (0..64).map(|k| Pose { mirror: false, span: 0, kind: Kind::PigFarm, x: (hx - 120.0 + (k % 8 * 40) as f32).floor() + 0.5, y: (hy + 90.0 + (k / 8 * 40) as f32).floor() + 0.5, dx: 0.0, dy: 1.0 }).find(|p| session.game.check_place(p).is_ok());
         if let Some(i) = spot.and_then(|p| session.game.place(p).ok()) {
             let pose = session.game.buildings[i as usize].as_ref().map(|b| b.pose).unwrap();
             let was = (session.cam.x, session.cam.y, session.cam.zoom);
             (session.cam.x, session.cam.y, session.cam.zoom) = (pose.x, pose.y, 1);
-            snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "henhouse_site");
+            snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "pigfarm_site");
             session.pinned = Some(i);
-            snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "henhouse_site_card");
+            snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "pigfarm_site_card");
             session.pinned = None;
             let _ = session.game.bulldoze(pose.x, pose.y);
             (session.cam.x, session.cam.y, session.cam.zoom) = was;
         } else {
-            println!("  no room for a henhouse site");
+            println!("  no room for a pig farm site");
         }
     }
     // A mine in hand over the stone nodes nearest the hall (the owner,
@@ -4130,7 +4130,7 @@ fn gallery(args: &Args) {
     if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 80.5, y: 820.5, dx: 0.0, dy: 1.0 }) {
         println!("  could not place TOWN HALL: {e}");
     }
-    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter, Kind::HayCutter, Kind::PigFarm, Kind::PavingYard, Kind::Henhouse];
+    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter, Kind::HayCutter, Kind::PigFarm, Kind::PavingYard];
     for (i, kind) in kinds.iter().enumerate() {
         for (row, degrees) in [90.0f32, 20.0, 200.0, 315.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();

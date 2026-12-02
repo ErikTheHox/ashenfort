@@ -1971,9 +1971,9 @@ scenario's last shots, `settle_houses` and `settle_houses_close`, are centred on
 
 ## Animal farms' cards
 
-`sim/herd.rs` (since 2026-11-29): `Game::herd_rows` gives a henhouse's, pig farm's or sheep
+`sim/herd.rs` (since 2026-11-29): `Game::herd_rows` gives a pig farm's or sheep
 farm's lines (feed, output, a figure for head added, the ring, the tip) from the clock and the
-rules of `tend_flocks`/`tend_pigs`/`tend_hens` (`pig_nights`, `wool_due` shared with
+rules of `tend_flocks`/`tend_pigs` (`tend_hens` till the henhouse went, 2026-12-02) (`pig_nights`, `wool_due` shared with
 `tend_flocks`); `ui/card.rs` draws each as a `Row::Recipe` with `Work::Herd` (its label in
 place of the feed when none goes in). `tests/sim.rs` `an_animal_farms_rings_come_true` holds
 them to the sim.
@@ -1999,8 +1999,8 @@ search (`Game::find_stones`) looks chunk by chunk outward only into chunks that 
 stone built over is found out (`stone_lies`) and taken off the map. A site's stamp leaves
 `C_STONES` pixels till it is finished (`Pose::stamp`), so `Game::site_stone` finds them and its
 builders mine them (`Building::stones`, `clear_stone`). Both `site_stone` and `site_tree` also
-look over the yard's ground beyond the parts (`Pose::yard_ground`: a pen, a horse gin, a
-henhouse's run; since 2026-11-29), so a site is cleared whole before it goes up; the
+look over the yard's ground beyond the parts (`Pose::yard_ground`: a pen, a horse gin;
+since 2026-11-29), so a site is cleared whole before it goes up; the
 workers' `clearing_yard` (`tree_in_gin`, then `stone_in_gin`) is the fallback for what is left.
 
 ## Stone roads
@@ -3122,8 +3122,8 @@ Per frame:
 2. **Clutter** (`render/life.rs`, `clutter_pass`): marks on the ground about the buildings
    (hashed specks on bare ground, blended so the light and shadows show through), woodboxes as
    full as the house's fuel, carts standing beside the stores that hold them, the stocks, burned
-   shells, bones and blood. `pen_stakes_pass` (since 2026-11-23): on an animal farm's, a
-   henhouse's (since 2026-12-01) site, its fence line to come (the `C_FENCE` pixels of `Pose::yard`) on bare ground - a stake every fourth pixel in the building's own terms
+   shells, bones and blood. `pen_stakes_pass` (since 2026-11-23): on an animal farm's
+   site, its fence line to come (the `C_FENCE` pixels of `Pose::yard`) on bare ground - a stake every fourth pixel in the building's own terms
    (`Pose::local`, so at any angle), pale twine blended between; zoomed out past 2, the twine
    only. Render only: nothing is written into the world till the fence goes up. Then horses, carts,
    sails, stalls, boats and flags.

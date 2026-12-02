@@ -2892,21 +2892,6 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             }
         }
     }
-    // Hens, white and brown, pecking about the run behind the coop - each
-    // scratching round a spot of its own, a quick step now and then.
-    for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Henhouse).enumerate() {
-        for k in 0..b.flock as u32 {
-            let h = hash2(k, s as u32, 97);
-            // (Clear of the fence by 2.5 px all round: `HEN_RUN`.)
-            let ((u0, u1), (v0, v1)) = crate::sim::building::HEN_RUN;
-            let (pu, pv) = ((u0 + u1) / 2.0 + ((h & 255) as f32 / 255.0 - 0.5) * (u1 - u0 - 5.0), (v0 + v1) / 2.0 + (((h >> 8) & 255) as f32 / 255.0 - 0.5) * (v1 - v0 - 5.0));
-            let t = time * 0.5 + (h >> 20) as f32;
-            let step = (t.floor() * 1.7).sin();
-            let (x, y) = b.pose.world(pu + step * 1.2, pv + (t.floor() * 2.3).cos() * 1.2);
-            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-            frame.put(fx, fy, if k % 3 == 0 { [150, 96, 58] } else { [228, 224, 212] });
-        }
-    }
     for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::SheepFarm).enumerate() {
         for k in 0..b.flock as u32 {
             let h = hash2(k, s as u32, 91);

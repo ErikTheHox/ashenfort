@@ -37,7 +37,6 @@ bricks|a small stack of red clay bricks, rectangular, laid in rows (seed 21; roo
 pottery|a red-brown clay jug beside a bowl and a small pot
 wood_spears|a long wooden spear with a fire-hardened sharpened point, plain wooden shaft, diagonal (seed 21)
 wood_shields|a round wooden shield of planks bound with a rope rim, no metal (seed 21)
-eggs|three pale brown hen's eggs in a little nest of straw
 sulphur|a heap of bright yellow sulphur crystals, rough lumps with pale yellow facets (seed 21)
 black_powder|a small dark oak barrel with iron hoops, its lid marked with a black flame, black powder spilled at its foot (seed 21)
 cannons|a short black iron cannon barrel on a low oak carriage with two small wheels, seen from the side (seed 21)

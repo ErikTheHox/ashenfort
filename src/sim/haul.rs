@@ -134,7 +134,6 @@ pub fn pig_feed(b: &Building) -> u32 {
     }
     match b.kind() {
         Kind::PigFarm => 3 * (b.flock as u32).div_ceil(2).max(1),
-        Kind::Henhouse => 3 * HEN_FEED,
         Kind::Farm => b.sweep.as_ref().filter(|s| s.fenced && s.animals == crate::world::PIGS).map_or(0, |s| 3 * (s.herd as u32 * 3).div_ceil(5).max(1)),
         _ => 0,
     }
@@ -173,7 +172,6 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Potter => (&[Clay, Coal], &[Pottery]),
         Kind::SheepFarm => (&[], &[Wool, Meat, Hides]),
         Kind::PigFarm => (&[Grain, Potatoes, Food, Flour, Fish, Bread], &[Meat, Hides]),
-        Kind::Henhouse => (&[Grain, Potatoes, Food, Flour, Fish, Bread], &[Eggs]),
         Kind::Tannery => (&[Hides, Wood], &[Leather]),
         Kind::Arrowsmith => (&[Wood, Iron], &[Bows, Arrows, WoodArrows, Bolts]),
         Kind::Stable => (&[Hay], &[]),

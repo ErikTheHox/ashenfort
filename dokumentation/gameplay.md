@@ -477,7 +477,6 @@ Each kind has its own outline so it can be recognised at a glance.
 | Hay cutter | `3 8` (`2 4` till 2026-12-01, in FOOD: the owner's, so that the brewery, the eleventh there, had a digit) | A small shed under shingles, and beside it a round stack of hay (since 2026-11-20) | 2 | 10 | Its mowers cut the open grass 25 to 140 px round it with scythes, 5 px of grass to a unit of hay, a pixel every 12 ticks - twice a farmer's, half the hay (since 2026-12-01, the owner's: "half the production of hay by the hay cutter") - and carry it to the stores in loads of five - spring to autumn, while the stores hold less hay than the horses want (`hay_target`). Villagers found one on open ground outside the town while the horses want more hay than there is, and another for every 24 horses (12 till 2026-11-30, the owner's: "decrease them by 50%, first one can stay"; three towns grown 40 days had 6 of them after their first, 14 before). One made some 50-75 hay a day before the halving; half that now, by its pace (not measured again). |
 | Mushroom farm (since 2026-12-02, the owner's) | `2 4` | A low log shed under thatch, dark inside, 19 x 15 px, where the mushrooms are grown; beside it a yard of trodden earth, 15 x 15 px: two racks across its back - a pole and logs leaned on it a pixel apart, white and brown caps growing out of them - and along its front the logs it grows on stacked (as many as it holds, up to 10) and baskets of the forage picked (one for every 2). Its growers go in at the shed's door to the beds (out of sight), take a log from the stack and pick at the racks | 4 | 25 | Grows forage (food) on wood, all year, winter too: 2 wood into 8 forage a batch, about 3 batches a day with its four growers (`MUSHROOM_*`): 24 forage from 6 wood a day, about 6 meals a worker-day, a forager's or a dock's. It grows while the town is short of food and the barns have room, as a forager gathers (or under the player's least kept of forage); its growers fetch the wood themselves, a day's worth, and the haulers bring it too. Needs a forester. The villagers found one by the food trades (48-140 px from the hall) while the food will not last to the harvest, from 60 people, another for every 90 more (60 till 2026-12-02, the owner's), while 30 wood is to spare |
 | Pig farm | `2 5` | A sty under planks and a feed shed with grain sacks at its door, as the sheep farm's; behind them a fenced pen of trodden ground, square to the farm (see the sheep farm), with a trough inside the gate, pink pigs rooting about it (since 2026-11-20) | 2 | 25 | Starts with 2 pigs. Each day its swineherds tend them, the pigs eat a unit of feed for every two head, carried to it - any food but meat (grain, potatoes, forage, flour, fish, bread; since 2026-11-20, before grain only), the haulers bringing whichever kind the stores hold most of, the plainest eaten first; fed, a piglet for every three head up to 12; at 12, two are slaughtered for 20 meat and a hide each (4 till 2026-11-27, the owner: "5x the pig farm" - a full pen ate more than it gave), left in its yard (which holds 60 meat) for the haulers. Unfed, the herd does not grow. Its card shows the pen: pigs 7/12. Villagers found one from 80 people, one more for every 80, while there is food but meat and the stores are short of meat. |
-| Henhouse (since 2026-11-28, the owner's) | `2 6` | A small coop under thatch, 13 x 9 px; behind it a run 19 x 17 px fenced all round, a perch across it and straw strewn about, its eight hens - white and brown - pecking about it (9 x 7 and 13 x 13 before 2026-11-29, the owner's). The run is ground it keeps: nothing else is built on it; it shows with the coop when placing, is staked out while the coop is built (since 2026-12-01, the owner's), and is cleared of trees and stones with the site | 1 | 10 | Eggs every day of the year, winter too: its hen keeper tends the hens on two rounds a day - the first two hours of the working day and the last hour before the evening (`HEN_ROUNDS`, since 2026-11-29, the owner's: all day before) - and between them is a free hand (sites, loads, felling, stones); fed 3 of what pigs eat (grain, potatoes or forage first - any food but meat and eggs), carried in by the haulers, they lay 8 eggs; unfed they lay nothing. About 5 meals a worker-day after the feed, level with a forager or a pig farm. Eggs are food, eaten as any, kept in a barn or the town hall. The villagers found one among the houses (40-140 px from the hall) while the food will not last to the harvest, from 40 people, another for every 40 more |
 | Horse farm | `4 0` | Stable with a barn for hay beside it; a large fenced pen behind, square to the farm (see the sheep farm; 42 px across, 44 deep), where its horses graze in pairs and go to the hay bales; a trough and hay in front | 2 | 25 | Starts with a breeding pair and never lets it go. Clears the trees from its pen first, then raises a horse every 4800 ticks of work while mines lack their pair or horse carts lack horses, and while its herd is fed. Each horse it can spare goes where it is wanted - a mine short of its pair - and stays there. Villagers raise one once there are 70 people and a mine. The breeders go round: hay from the stack before the stable, down the lane along the stable's side and in by the gate to fork it onto a bale, a horse groomed, and back out for water at the trough. |
 | Sheep farm | `3 9` (`2 4` till 2026-12-02, in FOOD: moved for the mushroom farm, which took its place, so that no other building's key changed) | A shearing shed under thatch and a plank fold beside it, hay at its loft door; a fenced pen behind, where the flock grazes, each sheep slowly round a spot of its own; a trough before the shed (since 2026-11-19). The pen (since 2026-11-22, round before) is as wide as the shed and fold together (35 px) and 40 deep, its near side against their backs and its far corners rounded; its gate is in its side at the shed's end, a hay rack inside it, and the lane along the shed's side, 6 px wide, is the way in | 2 | 25 | Starts with 4 ewes. Its shepherds clear the pen of trees first, then go round it all year (down the lane along the shed's side and in at the gate; before 2026-11-21 they stood at the front all day): hay to the rack, a sheep tended, water. While it has a shepherd, each spring day brings a lamb for every three head, up to 16; every sheep is shorn of 2 wool (1 till 2026-11-27, the owner: "2x the sheep farm") every 6 days (7 till 2026-11-27, the owner's), all year, each on a day of its own so a little comes every day (since 2026-11-25, the owner's: about 16 a week from a full flock; before, once a year from the first day of summer, 16 a year), as the shed has room, the wool left for the haulers; on the first day of autumn it is thinned to 12, each sheep culled giving 6 meat (3 till 2026-11-27) and a hide. Villagers found one on open ground outside the town from 60 people (one more for every 60 more) while the stores hold under 30 wool. The only sheep: farms keep none since 2026-11-19 |
 | Brewery | `2 0` | Planked brewhouse with a chimney and two copper vats, barrels in front | 2 | 25 | Brews 2 ale from 2 honey or potatoes, filling a barrel from the stores with every batch (no barrels, no ale); ale is drunk at the tavern first Its vats stand on a work floor that reaches out before the brewhouse: the brewers fetch barrels from the store by it and stir the vats from their far side. Two vats, or three in a row on a longer floor where there is room. Its barrel store shows the empty barrels waiting and the full ones brewed. |
@@ -690,7 +689,6 @@ faster houses). In order of urgency:
 | Homeless adults, more than the free beds, and the food will last to the harvest (since 2026-11-26) | A house, as below - before any new farm, lodge or dock |
 | Food will not last to the harvest | A hunter's lodge where there is game, or a forager's hut - whichever there are fewer of, the lodge first; in winter only the lodge |
 | 20 people (and every 20 more) | A fishery on a bank within 700 px, its pier straight out into the water |
-| Food will not last to the harvest, 40 people (and every 40 more), and feed in the stores | A henhouse among the houses, 40-140 px from the hall (since 2026-11-28) |
 | Food will not last to the harvest, 60 people (and every 90 more; every 60 till 2026-12-02), and 30 wood to spare | A mushroom farm by the food trades, 48-140 px from the hall (since 2026-12-02): it grows in winter too |
 | More people than farms, docks, lodges and foragers can feed | A farm where the land is green: six tenths or more of the ground directly round the barn (the 48 px disc a full field would fill) green in the farm aura - lush grass, open or under trees - as the land lies before the farm is marked, so that half and more is still green once the barn, its yard and the farmhouse stand on it; of the 16 places looked at the greenest round the barn, then the best field (since 2026-11-29, the owner: "at least half their area directly around the farm building ... the more the green directly around the farm building the better"; by the field's worth alone before, which let a field all dry grass pass: of 21 farms in four towns 5 had less than half green, one 8%). Open land first, soil under trees counting for a quarter (since 2026-11-28, the owner; by soil alone before, which put most farms in thick forest). Else a hunter's lodge or a forager's hut; and only if none of those can be founded either, a farm on poorer land - whatever green there is, the greenest still first |
 | More homeless adults, grown-ups on the road and 10 more (about a day's newcomers; since 2026-11-26, the homeless alone before) than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds six houses, then a gap is left for an alley; a house is never put between two rows where it would make one longer than six |
@@ -979,7 +977,7 @@ three years - hunter's lodge 5.1 to 7.0 (3.6 before), forager 5.7 to 5.9, dock 6
 farm 7.8 to 8.0 before its feed, farm 2.5 to 4.2 (410 to 650 a building a year). Still, 900 or
 more of each town had no work by then, and one ended its third winter with 1 food in store.
 
-**Henhouses** (2026-11-28, the same three maps, two years, no raids, with henhouses founded: 6 a
+**Henhouses** (gone since 2026-12-02, the owner's: "Drop henhouse"; 2026-11-28, the same three maps, two years, no raids, with henhouses founded: 6 a
 town on average): 7.4 to 8.0 meals a worker-day before their feed, about 5 after; 237 to 255 eggs
 a henhouse a year. Nobody starved. (`tests/town_food.rs` counted wrong until that day: a building's
 count made as the day turned - a henhouse's eggs, a pig farm's cull - read as nothing new when it
@@ -1004,7 +1002,7 @@ open land first, the town's reach counted right):
 The mushroom farm (since 2026-12-02) is not in these runs. On its own, fully staffed by a store
 of wood, it made 3 batches a day in spring and 3.5 in two winter days (`tests/workplaces.rs`,
 `tests/sim.rs`): 24 to 28 forage a day from 6 to 7 wood, 6 to 7 meals a worker-day, and the
-only food building but the henhouse that gives as much in winter. In a town the villagers built
+only food building that gives as much in winter (the henhouse did too, till 2026-12-02). In a town the villagers built
 (`tests/town_food.rs`, seed 1, 40 days, no raids) they founded the first on day 20 and had 5 by
 day 40, which gave 8.1 meals a worker-day - about 4 batches a day, 800 of their 2,136 meals in
 the winter - beside the hunter's lodge's 9.2, the forager's 7.1 and the dock's 5.8 in the same
@@ -1051,7 +1049,7 @@ stone, coal, iron ore and iron - have their own targets by the people (`PLAN_PER
 
 Goods are kept in the town hall, in barns and in storage yards. Each store holds its own
 goods, up to its room for each. A barn keeps food and its makings - forage, meat, fish, bread,
-potatoes, wheat, flour, honey, ale, hay, eggs, and the barrels food is kept in -
+potatoes, wheat, flour, honey, ale, hay, and the barrels food is kept in -
 and nothing else; a storage yard whatever a barn does not; no good fits in both (the owner,
 2026-11-22: until then a barn took every good and a yard all but what spoils). The town hall
 keeps what a barn does, less of it: 1,000 forage, 800 wheat, 600 potatoes, and a hundred each of
@@ -1109,16 +1107,15 @@ figure. A problem is one short red line; there are no hints, no descriptions and
 figures. Clicking a building pins its card at the right; pointing at one shows only its name, its
 first figure (workers, grown-ups, builders) and any problem. Walls, gates, moats and bridges keep
 their line of text.
-- **An animal farm** (henhouse, pig farm, sheep farm; since 2026-11-29, the owner's): a block
+- **An animal farm** (pig farm, sheep farm; a henhouse till 2026-12-02; since 2026-11-29, the owner's): a block
   for each thing it gives, as a workshop's - the feed eaten at midnight (the kind most kept there
   as its icon; a day's worth, here/most) > what comes out, and a ring to the midnight it comes on,
   by the clock, not by the people at work (empty with no keeper or the pen still to clear, or a
-  henhouse or pig farm short of feed). Henhouse: feed > eggs (today). Pig farm: feed > piglets
+  pig farm short of feed). Pig farm: feed > piglets
   (today; FULL at 12) and SLAUGHTER > 40 meat (the ring over the nights till the herd is full,
   and the one after). Sheep farm, which grazes and eats nothing: WOOL > tonight's shearing,
   LAMBS > +head (today in spring, else the ring to spring), CULL > meat (the ring over the year
-  to the first night of autumn). Each tip says when. A henhouse whose keeper is between rounds
-  reads as working.
+  to the first night of autumn). Each tip says when.
 - **A store** (town hall, barn, storage yard, logistics center, armory, arrow supply, tower,
   garrisons, field camp): "On fire", or "Nearly full: wood, stone" in red; then its goods as
   icons, each with the amount, a bar for how full its room is (amber when nine tenths full), and a
@@ -1137,7 +1134,7 @@ their line of text.
 - **A building site** (in pictures since 2026-11-23): its builders as people against how many it
   takes, a hammer and a bar for how far built; "waiting for wood" as the wood's sign, crossed;
   then **Materials required**: its wood and stone brought to it - built in or lying on the site -
-  against all it costs, "0/15" for a henhouse just marked, filling as the haulers set it down and staying full
+  against all it costs, "0/15" for a small site just marked, filling as the haulers set it down and staying full
   while the builders use it up (since 2026-12-01, the owner's; from 2026-11-21 **Left of total**,
   what was still to be used; before that, what was on the site against what it still took). Pinned, a star left of its name (since 2026-11-18; at the top right until 2026-11-23): clicked,
   the site is starred and its card shows a small green star with its place, 1, 2, ... in the
@@ -1597,7 +1594,7 @@ stops (night, a meal) another farmer takes their place the next morning. A field
 (built on or trodden into paths before the sowers got there) is picked again and the sowing goes
 on. As a farm's field is large, villagers found another farm for every 40 of them.
 No field is sown on ground another building keeps - an animal farm's pen and the lane to its
-gate, a henhouse's run, a tavern's yard - from the day its site is marked out
+gate, a tavern's yard - from the day its site is marked out
 (since 2026-11-30, the owner's: a pen's site was sown over before its fence went up). A farmer
 stopped by a building in the field - a house, a market, a stable - walks round it (since
 2026-11-30, the owner's: before, they stood against it stepping to and fro, some a whole day;
@@ -1700,7 +1697,7 @@ the lane along its shed to the pen's gate, from the day the site is marked out. 
 sheep farms side by side stand about 41 px apart, middle to middle. The ghost shows the pen's fence
 and, faintly, the pen and the lane. While the site is built, the fence line to come is staked out
 on the ground (since 2026-11-23, the owner's): a stake every 4 px with pale twine between, open at
-the gate - a henhouse's run too (since 2026-12-01, the owner's). Zoomed out
+the gate. Zoomed out
 further than 2, only the twine shows. The fence goes
 up in its place when the building is finished. Walls may still be drawn through any of it: a wall across a pen
 becomes part of its fence. Tents and camp fires keep off it too; a company's camp keeps its ring
@@ -2297,8 +2294,8 @@ A hand cart or a horse cart its hauler still has at nightfall stands parked in t
 categories along the bottom; clicking one opens a list rising from it, a row to each building:
 its picture, its name and its key. The food is two of them (since 2026-12-02, the owner's):
 HARVEST, what is gathered with nothing brought in - farm, forager, hunter's lodge, fishery - and
-KITCHENS, what turns something brought into more food - mushroom farm, pig farm, henhouse, mill,
-bakery, brewery. The row stands left of the minimap; where it does not fit there (a screen
+KITCHENS, what turns something brought into more food - mushroom farm, pig farm, mill, bakery,
+brewery (a henhouse too till 2026-12-02, when the owner dropped it, and its eggs with it). The row stands left of the minimap; where it does not fit there (a screen
 narrower than 1920 x 1080, or the minimap made larger) it takes the whole width and the minimap
 stands above its right end, and narrower still the tabs show their pictures and keys only, each
 name in a tip. The minimap's top left corner dragged makes it smaller or larger (kept in

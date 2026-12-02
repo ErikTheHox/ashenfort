@@ -296,17 +296,6 @@ impl Game {
         if afford(Kind::Dock) && docks * PEOPLE_PER_DOCK < pop && self.seek(Kind::Dock, |g| g.found_dock(centre)) {
             return;
         }
-        // A henhouse among the houses while the food will not last to the
-        // harvest: one from HEN_PEOPLE people, one more for every HEN_PEOPLE
-        // more - while there is feed for the hens (the owner, 2026-11-28).
-        if starving
-            && afford(Kind::Henhouse)
-            && pop >= HEN_PEOPLE * (of(Kind::Henhouse) + 1)
-            && super::npc::PIG_FEED.iter().any(|&c| self.stock(c) > 0)
-            && self.seek(Kind::Henhouse, |g| g.found_in_town(Kind::Henhouse, centre, (40.0, 140.0)))
-        {
-            return;
-        }
         // A mushroom farm by the food trades while the food will not last to
         // the harvest - it grows in winter too: one from MUSHROOM_PEOPLE
         // people, one more for every MUSHROOM_PEOPLE_MORE more, while there is

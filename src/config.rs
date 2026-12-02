@@ -930,22 +930,6 @@ pub const PIGS_CULLED: u8 = 2;
 pub const MEAT_PER_PIG: u8 = 20;
 pub const HERD_YARD: u8 = 60;
 pub const PIG_PEOPLE: usize = 80;
-/// A henhouse (the owner, 2026-11-28) keeps HENS hens, tended by one hen
-/// keeper: each day they eat HEN_FEED of what pigs eat (`npc::PIG_FEED`,
-/// the plainest first - grain, potatoes, forage) and, fed, lay HEN_EGGS
-/// eggs, winter too - about 5 meals a worker-day after the feed, level with
-/// a forager or a pig farm. Unfed, they lay nothing. Villagers found one
-/// from HEN_PEOPLE people, one more for every HEN_PEOPLE more, while the
-/// food will not last to the harvest.
-pub const HENS: u8 = 8;
-pub const HEN_FEED: u32 = 3;
-pub const HEN_EGGS: u8 = 8;
-pub const HEN_PEOPLE: usize = 40;
-/// The hen keeper's rounds at the coop (the owner, 2026-11-29: "does not
-/// need to work permanently"), as fractions of the day: the first of the
-/// working day and the last before evening. Between them they are free
-/// hands - sites, loads, felling, stones.
-pub const HEN_ROUNDS: (f32, f32) = (2.0 / 24.0, 1.0 / 24.0);
 pub const BAKE_TICKS: u32 = 240;
 /// The mushroom farm (the owner, 2026-12-02): mushrooms grown on wood in a
 /// dark log shed, all year, winter too - MUSHROOM_WOOD wood into
@@ -2174,7 +2158,7 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 47;
+pub const GOODS: usize = 46;
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
@@ -2210,7 +2194,7 @@ pub const fn is_cart(cargo: usize) -> bool {
 /// made of, the barrels it is kept in, and hay.
 pub const fn barn_takes(cargo: usize) -> bool {
     use crate::sim::npc::Cargo::*;
-    matches!(crate::sim::npc::Cargo::ALL[cargo], Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Honey | Ale | Hay | Barrels | Eggs)
+    matches!(crate::sim::npc::Cargo::ALL[cargo], Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Honey | Ale | Hay | Barrels)
 }
 
 /// What a yard keeps in its total: whatever a barn does not - carts aside

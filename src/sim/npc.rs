@@ -193,8 +193,6 @@ pub enum Cargo {
     /// of planks, the militia's if there is one.
     WoodSpears,
     WoodShields,
-    /// Laid at the henhouse (the owner, 2026-11-28): food, eaten as any.
-    Eggs,
     /// The black powder goods (the owner, 2026-11-30; `config::BLACK_POWDER`):
     /// sulphur dug at a sulphur mine; black powder, by the barrel, made of
     /// it with coal at the black powder maker; cannons cast at the cannon
@@ -255,7 +253,6 @@ impl Cargo {
         Cargo::Pottery,
         Cargo::WoodSpears,
         Cargo::WoodShields,
-        Cargo::Eggs,
         Cargo::Sulphur,
         Cargo::Powder,
         Cargo::Cannons,
@@ -289,7 +286,7 @@ impl Cargo {
     pub const QUIVER: [Cargo; 2] = [Cargo::Arrows, Cargo::WoodArrows];
 
     /// Everything that can be eaten.
-    pub const EDIBLE: [Cargo; 8] = [Cargo::Food, Cargo::Fish, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Bread, Cargo::Meat, Cargo::Eggs];
+    pub const EDIBLE: [Cargo; 7] = [Cargo::Food, Cargo::Fish, Cargo::Potatoes, Cargo::Grain, Cargo::Flour, Cargo::Bread, Cargo::Meat];
 
     /// The figure the player is shown for `n` of this good: arrows by the
     /// arrow, a unit being a sheaf of ARROW_SHEAF (the owner, 2026-11-24:
@@ -636,7 +633,6 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         // (The wool shorn, waiting in the shed.)
         Kind::SheepFarm => Some(Cargo::Wool),
         Kind::PigFarm => Some(Cargo::Meat),
-        Kind::Henhouse => Some(Cargo::Eggs),
         Kind::Carpenter => Some(b.making),
         // (Only ever arms: a smith that has made nothing yet holds the
         // default - barrels - which is never its.)
@@ -776,7 +772,7 @@ const SLOTS_FULL: u8 = MINE_SLOTS * SLOT_UNITS;
 /// What is eaten, in the order it is eaten: what keeps least first - meat
 /// and fish, then bread, then whatever else is in store - wheat and flour as
 /// porridge. (Honey is for the brewery, no longer eaten.)
-pub const MEALS: [Cargo; 8] = [Cargo::Meat, Cargo::Fish, Cargo::Eggs, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour];
+pub const MEALS: [Cargo; 7] = [Cargo::Meat, Cargo::Fish, Cargo::Bread, Cargo::Food, Cargo::Potatoes, Cargo::Grain, Cargo::Flour];
 
 /// What pigs eat: any food but meat (owner, 2026-11-20), in the order it is
 /// fed to them - the plainest first.
@@ -1992,15 +1988,6 @@ impl Game {
         self.buildings.get(job as usize).and_then(|b| b.as_ref()).is_some_and(|b| self.clock.tick < b.bare_till)
     }
 
-    /// Is it the hen keeper's round at the coop: the first HEN_ROUNDS.0 of
-    /// the working day, or the last HEN_ROUNDS.1 before the evening? Free
-    /// hands the rest of the day.
-    pub fn hen_round(&self) -> bool {
-        let (wake, evening, _) = self.clock.schedule();
-        let t = self.clock.day_frac();
-        (t >= wake && t < wake + HEN_ROUNDS.0) || (t >= evening - HEN_ROUNDS.1 && t < evening)
-    }
-
     /// `has_work`, whether or not anything is within reach to work on: what
     /// the plan goes by.
     pub fn work_wanted(&self, job: u16) -> bool {
@@ -2081,8 +2068,6 @@ impl Game {
             Kind::SheepFarm => !b.yard_clear || b.flock > 0,
             // Pigs are tended while there are pigs - fed or not.
             Kind::PigFarm => !b.yard_clear || b.flock > 0,
-            // Hens are kept all year, on the keeper's rounds (`hen_round`).
-            Kind::Henhouse => b.flock > 0 && self.hen_round(),
             // (A stall is minded all day; so is the planner's desk.)
             Kind::Market | Kind::TownPlanner => true,
             _ => false,
@@ -3832,7 +3817,7 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Henhouse | Kind::Brewery | Kind::Spinner | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::MushroomFarm | Kind::SheepFarm | Kind::PigFarm => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Brewery | Kind::Spinner | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::MushroomFarm | Kind::SheepFarm | Kind::PigFarm => {}
                     // In winter, in the barn.
                     Kind::Farm if self.clock.season() == WINTER => {}
                     _ => return self.pick_field_spot(n),
@@ -4510,21 +4495,6 @@ impl Game {
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
             // (And a town planner's clerk sits at the desk.)
-            // A hen keeper tends the hens at the coop on the rounds, and
-            // carries the eggs laid to a store with room for them.
-            Some(Kind::Henhouse) => {
-                let laid = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map_or(0, |b| b.stored);
-                if n.carry == 0 && laid > 0 && self.room_somewhere(Cargo::Eggs) {
-                    let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
-                    n.take_load(Cargo::Eggs, (b.stored as u32).min(n.capacity()) as u8);
-                    b.stored -= n.carry;
-                    return self.rethink(n, phase, day);
-                }
-                // (Off between the rounds, `hen_round`: free hands.)
-                if phase == Phase::Day && self.has_work(n.job) {
-                    return;
-                }
-            }
             Some(Kind::Market | Kind::TownPlanner) if phase == Phase::Day => return,
             _ => {}
         }

@@ -12753,7 +12753,7 @@ fn a_placed_building_keeps_its_blueprints_layout() {
 fn a_barn_keeps_food_and_a_yard_the_rest() {
     use Cargo::*;
     for c in Cargo::ALL.into_iter().filter(|&c| !matches!(c, Carts | HorseCarts)) {
-        let food = matches!(c, Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Honey | Ale | Hay | Barrels | Eggs);
+        let food = matches!(c, Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Honey | Ale | Hay | Barrels);
         assert_eq!((Kind::Warehouse.store_room(c as usize) > 0, Kind::StorageYard.store_room(c as usize) > 0), (food, !food), "{}", c.name());
         assert_eq!(Kind::TownHall.store_room(c as usize), 0, "the hall, {}", c.name());
     }
@@ -15149,68 +15149,6 @@ fn fishers_fish_through_the_ice_in_winter() {
     assert!(winter * 2 < summer, "a winter's catch is about a quarter of a summer's: winter {winter}, summer {summer}");
 }
 
-/// A henhouse's hens, fed, lay HEN_EGGS eggs a day - winter too - and eat
-/// HEN_FEED of the feed carried to it; unfed, they lay nothing (the owner,
-/// 2026-11-28).
-#[test]
-fn hens_lay_when_fed_winter_too() {
-    let laid = |feed: u32| {
-        let mut game = bare_game(9);
-        game.place_built(pose(Kind::TownHall, 256.5, 256.5, 0.0, 1.0)).unwrap();
-        let hen = game.place_built(pose(Kind::Henhouse, 330.5, 256.5, 0.0, 1.0)).unwrap();
-        // (Mid-winter, so it is laid in winter: the clock turned before anyone comes.)
-        game.clock.tick = (YEAR_TICKS as f32 * 0.8) as u64;
-        game.npcs.clear();
-        game.add_settlers(4);
-        game.npcs[0].job = hen;
-        let b = game.buildings[hen as usize].as_mut().unwrap();
-        b.goods[Cargo::Grain as usize] = feed;
-        b.workers = 1;
-        // (The people fed on meat, which hens do not eat: no feed in the
-        // stores for the haulers to bring.)
-        game.set_stock(Cargo::Food, 0);
-        game.set_stock(Cargo::Meat, 500);
-        run(&mut game, DAY_TICKS);
-        let b = game.buildings[hen as usize].as_ref().unwrap();
-        (b.made[0], b.goods[Cargo::Grain as usize])
-    };
-    let (eggs, left) = laid(HEN_FEED * 3);
-    assert_eq!(eggs, HEN_EGGS as u32, "a day's eggs, fed");
-    assert_eq!(left, HEN_FEED * 2, "a day's feed eaten");
-    assert_eq!(laid(0).0, 0, "unfed, they lay nothing");
-}
-
-/// A hen keeper is at the coop only on their rounds (the owner,
-/// 2026-11-29): the first hours of the working day and the last before the
-/// evening; in between they are free hands. The eggs are still carried in.
-#[test]
-fn a_hen_keeper_works_the_rounds_and_is_free_between() {
-    let mut game = bare_game(9);
-    game.place_built(pose(Kind::TownHall, 256.5, 256.5, 0.0, 1.0)).unwrap();
-    let hen = game.place_built(pose(Kind::Henhouse, 330.5, 256.5, 0.0, 1.0)).unwrap();
-    game.npcs.clear();
-    game.add_settlers(4);
-    game.npcs[0].job = hen;
-    let keeper = game.npcs[0].id;
-    let b = game.buildings[hen as usize].as_mut().unwrap();
-    b.goods[Cargo::Grain as usize] = HEN_FEED * 4;
-    b.workers = 1;
-    game.set_stock(Cargo::Food, 0);
-    game.set_stock(Cargo::Meat, 500);
-    let (mut on_round, mut between) = (0, 0);
-    for _ in 0..2 * DAY_TICKS {
-        game.tick();
-        let at_coop = game.npcs.iter().any(|n| n.id == keeper && n.job == hen && n.state == State::Work);
-        if at_coop {
-            if game.hen_round() { on_round += 1 } else { between += 1 }
-        }
-    }
-    assert!(on_round > 0, "the keeper tends the hens on the rounds");
-    assert!(between < DAY_TICKS / 50, "and is not at the coop between them: {between} ticks");
-    assert!(game.count(Cargo::Eggs) > 0 && game.buildings[hen as usize].as_ref().unwrap().made[0] >= HEN_EGGS as u32, "the hens lay");
-    assert!(game.stock(Cargo::Eggs) > 0 || game.npcs.iter().any(|n| n.cargo == Cargo::Eggs && n.carry > 0), "and the eggs are carried in");
-}
-
 /// Foresters clear the loose stones round their hut (the owner,
 /// 2026-11-29): after every eighth tree felled the next one out mines the
 /// nearest stone within FORESTER_STONE_REACH of the hut, till none is left
@@ -15356,7 +15294,7 @@ fn an_animal_farms_rings_come_true() {
 
 /// No farm sows on ground an animal farm keeps (the owner, 2026-11-30):
 /// a sheep farm's, a pig farm's and a horse farm's pen and the lane to its
-/// gate, a henhouse's run - built, and still sites with no fence up.
+/// gate - built, and still sites with no fence up.
 #[test]
 fn no_field_is_sown_in_a_pen() {
     for built in [true, false] {
@@ -15373,7 +15311,7 @@ fn no_field_is_sown_in_a_pen() {
         let farm = game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
         // Round the barn, each with its pen toward it, inside the field.
         let mut pens = Vec::new();
-        for (kind, x, y, dx, dy) in [(Kind::SheepFarm, 330.5, 175.5, 0.0, -1.0), (Kind::PigFarm, 330.5, 336.5, 0.0, 1.0), (Kind::Stable, 420.5, 256.5, 1.0, 0.0), (Kind::Henhouse, 300.5, 215.5, 0.0, -1.0)] {
+        for (kind, x, y, dx, dy) in [(Kind::SheepFarm, 330.5, 175.5, 0.0, -1.0), (Kind::PigFarm, 330.5, 336.5, 0.0, 1.0), (Kind::Stable, 420.5, 256.5, 1.0, 0.0)] {
             let p = (0..40).map(|k| pose(kind, x + (k % 7) as f32 * 3.0 - 9.0, y + (k / 7) as f32 * 3.0 - 9.0, dx, dy)).find(|p| game.check_place(p).is_ok()).unwrap_or_else(|| panic!("room for a {kind:?}"));
             let i = if built { game.place_built(p) } else { game.place(p) }.unwrap();
             pens.push((kind, i));

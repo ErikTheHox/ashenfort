@@ -287,7 +287,6 @@ const MENU: [(&str, &[Tool]); 9] = [
         &[
             Tool::Build(Kind::MushroomFarm),
             Tool::Build(Kind::PigFarm),
-            Tool::Build(Kind::Henhouse),
             Tool::Build(Kind::Mill),
             Tool::Build(Kind::Bakery),
             Tool::Build(Kind::Brewery),
@@ -609,7 +608,6 @@ fn gathered(kind: Kind) -> Vec<Batch> {
         Kind::HayCutter => vec![out(Cargo::Hay, HAY_CARRY as u32)],
         Kind::SheepFarm => vec![out(Cargo::Wool, 1), out(Cargo::Meat, MEAT_PER_SHEEP as u32), out(Cargo::Hides, 1)],
         Kind::PigFarm => vec![out(Cargo::Meat, MEAT_PER_PIG as u32), out(Cargo::Hides, 1)],
-        Kind::Henhouse => vec![out(Cargo::Eggs, HEN_EGGS as u32)],
         Kind::Farm => [Cargo::Grain, Cargo::Potatoes, Cargo::Hemp].map(|c| out(c, 0)).to_vec(),
         _ => Vec::new(),
     }
@@ -773,7 +771,6 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::TownPlanner => &["THE VILLAGERS BUILD OF THEIR OWN ONLY WITHIN ITS RING, OR THE TOWN HALL'S - SET HOW WIDE ON ITS PANEL", "AND HOW MUCH OF HOMES, FARMLAND, WORKSHOPS AND STORES GOES THERE - ONE CLERK"],
         Kind::FireBrigade => &["ONE WATER CART: THE NEAREST BRIGADE WITH ITS CART HOME TAKES IT TO ANY FIRE AND PUTS IT OUT - NO BUCKET LINE, NO WATER NEAR NEEDED", "NOBODY WORKS HERE - THOSE NEAREST IT RUN TO IT - A SECOND FIRE WHILE THE CART IS OUT GETS ANOTHER BRIGADE OR A BUCKET LINE"],
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
-        Kind::Henhouse => &["EGGS EVERY DAY OF THE YEAR, WINTER TOO - 8 HENS LAY 8", "THE HENS EAT 3 GRAIN, POTATOES OR FORAGE A DAY - UNFED, THEY LAY NOTHING"],
         Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
         Kind::Brewery => &["MAKES 2 ALE FROM 2 HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
@@ -872,7 +869,6 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::HayCutter => "hay_cutter",
         Kind::SheepFarm => "sheep_farm",
         Kind::PigFarm => "pig_farm",
-        Kind::Henhouse => "henhouse",
         Kind::Dock => "fishery",
         Kind::Mill => "mill",
         Kind::Bakery => "bakery",
@@ -3670,7 +3666,6 @@ impl Session {
             }
             Kind::Stable | Kind::SheepFarm | Kind::PigFarm if !b.yard_clear => format!("{workers} - CLEARING THE PEN"),
             Kind::PigFarm => format!("{workers} - {} PIGS{held}", b.flock),
-            Kind::Henhouse => format!("{workers} - {} HENS{held}", b.flock),
             Kind::SheepFarm => format!("{workers} - {} SHEEP{held}", b.flock),
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
             k @ (Kind::Tavern | Kind::Alehouse) => format!("{} - {} OF {} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", k.name(), b.residents, k.inn_beds(), g.guests()),
@@ -5236,27 +5231,6 @@ impl Session {
                     } else if p.holds(u, v, 0.0) || p.lane(u, v) {
                         frame.blend(fx, fy, color, 30);
                     }
-                }
-            }
-        }
-        // A henhouse's run comes with it (the owner, 2026-11-29): its fence
-        // and, faintly, the ground within it.
-        if pose.kind == Kind::Henhouse {
-            let ((u0, u1), (v0, v1)) = crate::sim::building::HEN_RUN;
-            let r = ((pose.reach_all() + 2.0) / z).ceil() as i32 + 1;
-            let w = 0.5 * z.max(1.0);
-            for fy in cy - r..=cy + r {
-                for fx in cx - r..=cx + r {
-                    let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
-                    if pose.contains(wx, wy, 0.0) {
-                        continue;
-                    }
-                    let (u, v) = pose.local(wx, wy);
-                    if u < u0 - w || u > u1 + w || v < v0 - w || v > v1 + w {
-                        continue;
-                    }
-                    let rim = u < u0 + w || u > u1 - w || v < v0 + w || v > v1 - w;
-                    frame.blend(fx, fy, color, if rim { 170 } else { 30 });
                 }
             }
         }

@@ -501,8 +501,7 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
     }
 }
 
-/// An animal farm's pen and a henhouse's run (since 2026-12-01, the
-/// owner's) staked out while the site is built (the
+/// An animal farm's pen staked out while the site is built (the
 /// owner, 2026-11-23; before, nothing showed of it till the fence went up):
 /// a stake every few pixels along the fence line to come, twine between,
 /// open at the gate. Drawn at every zoom (the twine alone, zoomed out
@@ -513,7 +512,7 @@ pub fn pen_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) 
     for b in game.buildings.iter().flatten().filter(|b| !b.built) {
         let p = &b.pose;
         // (A farm's other timber is its troughs and racks.)
-        if !matches!(b.kind(), Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Henhouse) {
+        if !matches!(b.kind(), Kind::SheepFarm | Kind::PigFarm | Kind::Stable) {
             continue;
         }
         if seen(cam, frame, p.x, p.y, (p.reach_all() / cam.zoom as f32) as i32 + 1).is_none() {
