@@ -934,6 +934,26 @@ pub const HEN_PEOPLE: usize = 40;
 /// hands - sites, loads, felling, stones.
 pub const HEN_ROUNDS: (f32, f32) = (2.0 / 24.0, 1.0 / 24.0);
 pub const BAKE_TICKS: u32 = 120;
+/// The mushroom farm (the owner, 2026-12-02): mushrooms grown on wood in a
+/// dark log shed, all year, winter too - MUSHROOM_WOOD wood into
+/// MUSHROOM_FOOD forage a batch, MUSHROOM_BATCHES batches a day for its
+/// MUSHROOM_GROWERS growers (each at the work WORK_SHARE of the day): 24
+/// forage from 6 wood a day, about 6 meals a worker-day, a forager's or a
+/// dock's. It grows while the town is short of food, as a forager gathers.
+/// Villagers found one by the food trades while the food will not last to
+/// the harvest, from MUSHROOM_PEOPLE people, one more for every
+/// MUSHROOM_PEOPLE more, while MUSHROOM_SPARE wood is to spare.
+pub const MUSHROOM_WOOD: u8 = 2;
+pub const MUSHROOM_FOOD: u8 = 8;
+pub const MUSHROOM_BATCHES: u32 = 3;
+pub const MUSHROOM_GROWERS: u8 = 4;
+pub const MUSHROOM_TICKS: u32 = (MUSHROOM_GROWERS as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 / MUSHROOM_BATCHES;
+pub const MUSHROOM_PEOPLE: usize = 60;
+pub const MUSHROOM_SPARE: u32 = 30;
+/// A mushroom grower's round of the farm's spots (`building::MUSHROOM_SPOTS`):
+/// once every MUSHROOM_ROUND ticks, a batch being most of a day's work -
+/// for the eye only, the work counts all the same.
+pub const MUSHROOM_ROUND: u32 = 600;
 pub const BAKE_COAL: u32 = 1;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_MILL: usize = 200;
@@ -2305,6 +2325,20 @@ pub const DOOR_LANE: u32 = 6;
 /// far from every home (`found_lodge`, the owner, 2026-11-23: one went up
 /// beside a house in the town).
 pub const LODGE_FROM_HOMES: f32 = 48.0;
+/// Out of the town, a lodge the villagers found (`found_lodge`) goes in
+/// with the other trades out there - another lodge, a mine, a store - while
+/// one stands within HAMLET_REACH of a spot with forest enough: worth as
+/// much as HAMLET_WORTH more of its ring wooded, and set in tight beside it
+/// (the owner's town, 2026-12-01: its foragers, hunters and stores out on
+/// the roads stood in little hamlets, 11 px from the next building in the
+/// mean; the villagers' lodges stood alone, 29 px).
+pub const HAMLET_REACH: f32 = 90.0;
+/// A store the villagers found stands against a neighbour (`snug`) where
+/// any spot they look at lets it: one with nothing near enough to stand
+/// against counts STORE_ALONE less (more than any path's traffic), so it is
+/// put out on its own only when no spot looked at has a neighbour.
+pub const STORE_ALONE: f32 = 50_000.0;
+pub const HAMLET_WORTH: f32 = 0.25;
 pub const ROW_STREET: f32 = 34.0;
 /// A block's row holds at most ROW_LENGTH cottages (TOWN_ROW_LENGTH town
 /// houses); then a gap of ROW_GAP is left for a cross street before the next

@@ -306,6 +306,18 @@ impl Game {
         {
             return;
         }
+        // A mushroom farm by the food trades while the food will not last to
+        // the harvest - it grows in winter too: one from MUSHROOM_PEOPLE
+        // people, one more for every MUSHROOM_PEOPLE more, while there is
+        // wood to spare for it (the owner, 2026-12-02).
+        if starving
+            && afford(Kind::MushroomFarm)
+            && pop >= MUSHROOM_PEOPLE * (of(Kind::MushroomFarm) + 1)
+            && spare >= MUSHROOM_SPARE
+            && self.seek(Kind::MushroomFarm, |g| g.found_in_town(Kind::MushroomFarm, centre, (48.0, 140.0)))
+        {
+            return;
+        }
         // Otherwise a farm where the soil is good, else a lodge or a forager where the forest is.
         if afford(Kind::Farm)
             // A dock counts for half: the water freezes in winter.
@@ -348,7 +360,7 @@ impl Game {
         }
         // (A drain mill's crew is there for a while only: it gets neither a
         // barn nor a house beside it.)
-        let food = |b: &&Building| matches!(b.kind(), Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::PigFarm | Kind::HayCutter);
+        let food = |b: &&Building| matches!(b.kind(), Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::PigFarm | Kind::HayCutter | Kind::MushroomFarm);
         let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(food).map(at).filter(far_off).collect();
         if afford(Kind::Warehouse) && stores_coming == 0 && !remote.is_empty() && self.seek(Kind::Warehouse, |g| g.found_warehouse(Kind::Warehouse, &remote, &stores)) {
             return;
@@ -979,18 +991,22 @@ impl Game {
             // square to it, some a little askew: every town building (the
             // owner, 2026-11-23; until then the bakery, smithy, brewery,
             // carpenter's, mill and barn) but a market stall, a well, a fire
-            // pit, a storage yard and a mill on its wheel.
-            let tight = !wheel && !matches!(kind, Kind::Market | Kind::Well | Kind::FirePit | Kind::StorageYard);
+            // pit and a mill on its wheel. (A storage yard too since
+            // 2026-12-01: in the owner's own town his yards stood against
+            // the mines and workshops they served, as his barns did.)
+            let tight = !wheel && !matches!(kind, Kind::Market | Kind::Well | Kind::FirePit);
             let snug = if tight { self.snug(pose) } else { None };
             // (A hauler is weighed where it was put too, if it stands there:
             // tight against a neighbour may take it off its road.)
             let as_put = (snug.is_none() || kind == Kind::Logistics) && self.free_ground(&pose);
-            let options = snug.map(|snug| (busy * 2 + 1, snug)).into_iter().chain(as_put.then_some((busy, pose)));
-            for (busy, pose) in options {
+            let options = snug.map(|snug| (busy * 2 + 1, snug, false)).into_iter().chain(as_put.then_some((busy, pose, snug.is_none())));
+            for (busy, pose, alone) in options {
                 // (A spot the pull rules out is no choice at all.) A hauler with
                 // a side along a road before any without (the owner, 2026-11-24).
                 let roadside = if roadside_worth(kind) > 0.0 && self.road_sides(&pose) > 0 { roadside_worth(kind) } else { 0.0 };
-                let worth = busy as f32 + pull(pose.x, pose.y) + roadside;
+                // (A store on its own only when no spot has a neighbour: `STORE_ALONE`.)
+                let lone = if alone && matches!(kind, Kind::Warehouse | Kind::StorageYard) { STORE_ALONE } else { 0.0 };
+                let worth = busy as f32 + pull(pose.x, pose.y) + roadside - lone;
                 if worth == f32::NEG_INFINITY {
                     continue;
                 }
@@ -1209,9 +1225,20 @@ impl Game {
             if self.over_water((ax, ay), (x, y)) {
                 continue;
             }
-            let nearest_store = stores.iter().map(|s| ((s.0 - x).powi(2) + (s.1 - y).powi(2)).sqrt()).fold(f32::MAX, f32::min);
-            let worth = self.traffic(x, y) as f32 + nearest_store.min(300.0) * 4.0;
-            if best.as_ref().is_none_or(|(most, _)| worth > *most) && self.free_ground(&pose) {
+            // Set in tight beside what stands nearest, as the town's other
+            // buildings are (`snug`; the owner's town, 2026-12-01: its
+            // stores stood 2 px from the next building in the mean, the
+            // villagers' 13 - three of nineteen with nothing within 80 px,
+            // out in the fields). Where nothing is near enough, where it
+            // was put.
+            let (pose, lone) = match self.snug(pose) {
+                Some(snug) => (snug, 0.0),
+                None if self.free_ground(&pose) => (pose, STORE_ALONE),
+                None => continue,
+            };
+            let nearest_store = stores.iter().map(|s| ((s.0 - pose.x).powi(2) + (s.1 - pose.y).powi(2)).sqrt()).fold(f32::MAX, f32::min);
+            let worth = self.traffic(pose.x, pose.y) as f32 + nearest_store.min(300.0) * 4.0 - lone;
+            if best.as_ref().is_none_or(|(most, _)| worth > *most) {
                 best = Some((worth, pose));
             }
         }
@@ -1594,8 +1621,10 @@ impl Game {
         // 2026-11-23.)
         let out = (town - 60.0).max(0.0);
         let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x, b.pose.y)).collect();
+        // (The trades out there it may go in with: a hamlet, `HAMLET_REACH`.)
+        let outlying: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::Warehouse | Kind::StorageYard) || b.kind().quarries().is_some()).map(|b| (b.pose.x, b.pose.y)).collect();
         for (near, far) in [(70.0, 200.0), (200.0, 380.0), (380.0, 600.0), (600.0, 900.0)] {
-            let mut best: Option<(f32, Pose)> = None;
+            let mut best: Option<(f32, f32, Pose)> = None;
             for _ in 0..10 {
                 let (ux, uy) = self.unit();
                 let r = self.rng.range(near + out, far + out);
@@ -1614,11 +1643,19 @@ impl Game {
                 fallback.get_or_insert(pose);
                 let forest = self.forest_around(x, y, 100);
                 let forest = if matches!(kind, Kind::SheepFarm | Kind::HayCutter | Kind::PigFarm) { 1.0 - forest } else { forest };
-                if best.as_ref().is_none_or(|(most, _)| forest > *most) {
-                    best = Some((forest, pose));
+                // (In a hamlet: tight beside another trade out there, while
+                // no home is nearer than LODGE_FROM_HOMES - a lodge the
+                // forest holds as well.)
+                let hamlet = matches!(kind, Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner) && outlying.iter().any(|o| (o.0 - x).hypot(o.1 - y) < HAMLET_REACH);
+                let (worth, pose) = match self.snug(pose).filter(|p| hamlet && !homes.iter().any(|h| (h.0 - p.x).hypot(h.1 - p.y) < LODGE_FROM_HOMES)) {
+                    Some(snug) => (forest + HAMLET_WORTH, snug),
+                    None => (forest, pose),
+                };
+                if best.as_ref().is_none_or(|(most, ..)| worth > *most) {
+                    best = Some((worth, forest, pose));
                 }
             }
-            if let Some((forest, pose)) = best
+            if let Some((_, forest, pose)) = best
                 && forest >= 0.25
             {
                 return self.place(pose).is_ok();
@@ -2172,7 +2209,7 @@ fn quarter(kind: Kind) -> Option<Quarter> {
     match kind {
         Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Potter | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
         Kind::Armory => Some(Quarter::Storage),
-        Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::Warehouse => Some(Quarter::Food),
+        Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::MushroomFarm | Kind::Warehouse => Some(Quarter::Food),
         _ => None,
     }
 }

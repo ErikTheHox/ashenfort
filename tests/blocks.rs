@@ -80,3 +80,36 @@ fn town(seed: u64) -> (usize, usize, usize, usize, usize) {
     assert!(shut.is_empty(), "doors shut (seed {seed}): {shut:?}");
     (n, in_row, backs, in_block, beside)
 }
+
+/// A storage yard the villagers mark stands against a neighbour, as the
+/// town's other buildings do (the owner's town, 2026-12-01: his stores 2 px
+/// from the next building in the mean, the villagers' 13, some alone in
+/// the fields; a yard was left loose till then): by a carpenter's and a
+/// weaponsmith's beside the hall, three yards marked one after another,
+/// each within 12 px of another building.
+#[test]
+fn a_storage_yard_the_villagers_mark_stands_against_a_neighbour() {
+    let mut game = Game::new(2048, 2);
+    game.autonomy = false;
+    let c = 1024.0;
+    game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 }).expect("the town hall");
+    game.plan_by_hall();
+    for kind in [Kind::Carpenter, Kind::Weaponsmith] {
+        let spots = [(150.0, 0.0), (0.0, 150.0), (-150.0, 0.0), (0.0, -150.0), (150.0, 150.0), (-150.0, -150.0)];
+        assert!(spots.iter().any(|&(dx, dy)| game.place_built(Pose { mirror: false, span: 0, kind, x: c + dx, y: c + dy, dx: 0.0, dy: 1.0 }).is_ok()), "a {kind:?}");
+    }
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+    }
+    for k in 0..3 {
+        let before = game.buildings.len();
+        assert!(game.found_in_town(Kind::StorageYard, (c, c), (40.0, 110.0)), "yard {k} marked");
+        let yard = game.buildings[before..].iter().flatten().find(|b| b.kind() == Kind::StorageYard).map(|b| b.pose).or_else(|| game.buildings.iter().flatten().filter(|b| b.kind() == Kind::StorageYard && !b.built).map(|b| b.pose).last()).expect("its site");
+        let mut beside = false;
+        yard.pixels(12.0, |x, y, _, _| {
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            beside |= game.buildings.iter().flatten().any(|o| (o.pose.x, o.pose.y) != (yard.x, yard.y) && !o.kind().laid() && o.pose.contains(px, py, 0.0));
+        });
+        assert!(beside, "yard {k} at ({:.0}, {:.0}) stands against a neighbour", yard.x, yard.y);
+    }
+}

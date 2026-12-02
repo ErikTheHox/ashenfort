@@ -600,6 +600,16 @@ short of their aim, and `WEAVER_YARN` more, so a weaver can be founded (`stocked
 Farms no longer choose sheep. Villagers found a sheep farm with `found_lodge`, scoring open
 ground instead of forest.
 
+The mushroom farm (`Kind::MushroomFarm`, 2026-12-02) is a plain workshop: `npc::recipe` gives
+`MUSHROOM_WOOD` wood -> `MUSHROOM_FOOD` food over `MUSHROOM_TICKS`, worked out in `config.rs`
+from `MUSHROOM_GROWERS`, `WORK_SHARE` and `MUSHROOM_BATCHES`, so the card's estimate is the batches
+a day asked for. It is one of the `FETCHERS`, its output `Cargo::Food` (forage); `stocked_up`
+holds it while the town is not `short_of(Aim::Food)` and not under the player's target of food,
+for `work_wanted` and `process` alike, as a forager is held - nothing in it looks at the season.
+Its yard (part 1, `floor_part`) is pixels only - the racks of logs and their caps in
+`Pose::material` - and `MUSHROOM_PILES` draws the wood on hand (`Count::Input`) and the forage
+made (`Count::Stored`). `settle` founds one in `Quarter::Food` with `found_in_town`.
+
 ## Forestry
 
 Each morning `Game::plan_forestry` sets `Building::planting` on every forester's hut: true one
@@ -2477,6 +2487,14 @@ lists what can be ordered at each kind (`CARPENTRY`, `WEAPONRY`, `FLETCHING`; `B
 by the same places, four long), `Game::ordered_next` picks the next ordered good (skipping one
 without its metal, `metal_for`), and `Game::smithing_at` is the smiths' `carpentry_at` (else
 `armament_but`). `Game::plan_places` gives a workshop with an order it can make all its places.
+
+**Stores against what they serve, lodges in hamlets** (`settle.rs`, 2026-12-01,
+[town-layout-study.md](town-layout-study.md)). `best_scored` builds a storage yard tight too
+(`snug`; it was left loose); `found_warehouse` snugs each spot it looks at. In both a store's
+spot with no neighbour to snug against counts `STORE_ALONE` less. `found_lodge` counts a spot
+with another outlying trade (a lodge, mine, charcoal burner, barn or yard) within `HAMLET_REACH`
+`HAMLET_WORTH` more, snugged against it while no home is within `LODGE_FROM_HOMES` - the
+forest threshold (a quarter of the ring wooded) still asked of the forest alone.
 Since 2026-12-01 the black powder maker, cannon maker and bomb forge take orders too
 (`order_goods`: powder, cannons, `SHELLS` - fire shells, and thunder shells with `MAGIC`; the
 card's switchable products, `card::products`, are the same list). `Game::powder_next` is their

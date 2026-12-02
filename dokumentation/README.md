@@ -23,6 +23,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [clothing-plan.md](clothing-plan.md) | Clothes and coats against the winter cold: the weaver, the sheep farm, wool, leather coats |
 | [happiness-plan.md](happiness-plan.md) | Contentment, unrest and house tiers by roof (thatch, shingles, tiles), the tile kiln and pottery |
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
+| [mushroom-farm/](mushroom-farm/README.md) | Screenshots of the mushroom farm (2026-12-02): its shed, the racks of mushroom logs, the log stack and the baskets of forage |
 | [salvage/](salvage/README.md) | Screenshots of buildings pulled down (2026-12-01): the stacks they leave at their middles, and a site marked over one |
 | [disable-building/](disable-building/README.md) | Screenshots of a workplace disabled (2026-11-30): its switch beside the star, and its sign on the status overlay |
 | [stone-towers/](stone-towers/README.md) | The towers of stone (2026-11-30), and a fire shell's blast ringed on the dead coming on, at the wall, and at the burst |
@@ -49,6 +50,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [alehouse/](alehouse/README.md) | Screenshots of the alehouse, the small tavern: its three shapes by day and at night |
 | [carts-and-camps-plan.md](carts-and-camps-plan.md) | Plan (2026-11-18): a bigger logistics center, timber, harvest and traders' wagons; travellers camping in clearings they find or fell |
 | [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18, built): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
+| [town-layout-study.md](town-layout-study.md) | The owner's town studied (2026-12-01): gaps between buildings, roads, what stands by what, against the villagers' own; built from it, stores against what they serve and lodges in hamlets; pictures in [town-layout/](town-layout/README.md) |
 | [valley-ways-plan.md](valley-ways-plan.md) | Plan (2026-11-30, built): side gorges beside the valley's east mouth, a fifth of a wave at the most (as likely as the mouth since 2026-12-01) - what the wall and way simulations found before and after, the owner's answers, what is open; pictures in [valley-ways/](valley-ways/README.md) |
 | [feathers-plan.md](feathers-plan.md) | Plan (2026-11-30, not built): the henhouse gives feathers, an iron arrow takes a bundle, wooden arrows without; decisions left to the owner |
 | [smiths-plan.md](smiths-plan.md) | Research and plan (2026-11-23, built): where smithies, weaponsmiths and arrowsmiths stand, why the smiths multiplied, and a reserve of arms by the people |
