@@ -334,3 +334,39 @@ fn a_valley_has_side_gorges_beside_its_mouth() {
         }
     }
 }
+
+/// The home hills (the owner, 2026-12-02: one of each mine "closer to the
+/// player spawn area, but not directly in his spawn area", and no
+/// resources within 100 px of the map's edge): on every layout and map
+/// size a node of each of the five ores out of the opening and within the
+/// villagers' mine search of the start, a mine of its kind placed on each;
+/// and no node within NODE_EDGE of the edge.
+#[test]
+fn every_ore_on_the_home_hills() {
+    use ashenfort::config::{MAP_SIZES, MINE_SEARCH, NODE_EDGE};
+    use ashenfort::sim::{Game, Setup};
+    let mines = [(Kind::Mine, G_ROCK), (Kind::CoalMine, G_COAL), (Kind::IronMine, G_IRON), (Kind::SulphurMine, ORE_SULPHUR), (Kind::CrystalMine, ORE_CRYSTAL)];
+    for (size, seeds) in [(MAP_SIZES[0], 1..=4u64), (MAP_SIZES[1], 5..=6), (MAP_SIZES[2], 7..=7)] {
+        for layout in LAYOUTS {
+            for seed in seeds.clone() {
+                let mut game = Game::start(&Setup { layout, size, seed, wave_later: 0 });
+                let (sx, sy) = game.world.start();
+                let n = size as f32;
+                let at = format!("{} {size} seed {seed}", layout.name());
+                game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: sx, y: sy, dx: 0.0, dy: 1.0 }).unwrap_or_else(|e| panic!("{at}: no town hall at the start: {e}"));
+                for &(x, y, _) in &game.world.nodes {
+                    assert!(x.min(y).min(n - x).min(n - y) >= NODE_EDGE, "{at}: a node at ({x:.0}, {y:.0}), by the edge");
+                    assert!((x - sx).hypot(y - sy) > START_OPENING, "{at}: a node at ({x:.0}, {y:.0}), in the opening");
+                }
+                for (kind, ore) in mines {
+                    let &(x, y, _) = game.world.nodes.iter().filter(|q| q.2 == ore).min_by(|a, b| (a.0 - sx).hypot(a.1 - sy).total_cmp(&(b.0 - sx).hypot(b.1 - sy))).unwrap_or_else(|| panic!("{at}: no {kind:?} node"));
+                    let d = (x - sx).hypot(y - sy);
+                    assert!(d < MINE_SEARCH, "{at}: the nearest {kind:?} node {d:.0} px from the start");
+                    let tries: Vec<_> = [(1.0f32, 0.0f32), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)].into_iter().map(|(dx, dy)| game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx, dy })).collect();
+                    let placed = tries.iter().any(|t| t.is_ok());
+                    assert!(placed, "{at}: no {kind:?} placed on its node at ({x:.0}, {y:.0}), {d:.0} px out: {tries:?}");
+                }
+            }
+        }
+    }
+}

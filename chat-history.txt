@@ -4980,6 +4980,12 @@ And make "Stone circkle" require 10 crystals to build
 Answered:
   Pace: ~11/day
   Powder in: Miners fetch, storage is 4 barrels for the crystal mine
+We need to have one of each main mines/quarys closer to the player spawn area, but not directly in his spawn area, also we dont want any resources to spawn 100px from the world edges. even if throw up a small mountain randomly orientated from him. plan how to make it a garantee that there is all resources available "relatively close, on take the smalest map size and take the open map style. the "mountain" or "hill" should be in 40% from the center of the map. can be multiple hills one placment is not required it is just a description
+Answered:
+  Distance: Fixed ~600 px (Recommended)
+  Layouts: All three (Recommended)
+  Ores: All five (Recommended)
+  Old saves: Remake the map (Recommended)
 
 == What came of it: pull requests merged into main ==
 

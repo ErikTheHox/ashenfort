@@ -122,7 +122,17 @@ ground behaves differently.
 | Mountain | - | Impassable | The crests and peaks of the ranges: nobody crosses them, nothing is built on them |
 | Sea | - | Impassable | Along the south or west edge and up its fjords; never freezes |
 
-There is always an outcrop with coal and one with iron a short walk from the start.
+**The home hills** (since 2026-12-02, the owner: one of each mine "closer to the player spawn
+area, but not directly in his spawn area"): five bare knolls of rock about 600 px from the start
+(40% of the way to the edge on the smallest map, the same walk on every map and layout), 120 px
+round their middle, each with a node of its own - stone, coal, iron, a sulphur pit and a crystal
+vein. The seed picks the direction; where water, mountain, a stream or an old road would be within
+72 px of a node, or a node would come within 100 px of the map's edge, the next of 24 directions
+round the start is tried, a little nearer or farther if need be. No tree grows on them. On 24
+small open maps looked at every ore had a node 322 to 720 px from the start (coal and iron till
+then up to 1,450, sulphur and crystal up to 1,820). Till then two outcrops of coal and iron lay
+230 to 300 px out, too small to make a node on most maps. Pictures in
+[home-hills/](home-hills/README.md).
 
 ### Map layouts
 
@@ -545,11 +555,13 @@ least 40 bricks (`UPGRADE_BRICKS`; the owner, 2026-11-27: "all upgrades require 
 none comes before a brick kiln.
 
 Mines stand on nodes: the richest spots of stone, coal and iron, found when the map is made,
-no two of a kind within 600 px of each other (so there are few), and always one of coal and one
-of iron near the start. None of stone lies in the opening the first town stands in (within 320
+no two of a kind within 600 px of each other (so there are few), and always one of each on the
+home hills near the start (above). None lies in the opening the first town stands in (within 320
 px of the start, where the forest's ragged edge has closed at its farthest; the owner,
-2026-11-29: the rock of the two outcrops by the start had put a quarry's spot in it on 8 maps of
-18 looked at) - the richest spot outside it stands for that rock. **Every node shows in the
+2026-11-29, for stone: the rock of the two outcrops by the start had put a quarry's spot in it on
+8 maps of 18 looked at; any ore since 2026-12-02) - the richest spot outside it stands for that
+ore. None lies within 100 px of the map's edge (since 2026-12-02, the owner's: `NODE_EDGE`);
+a seam there with no node shows as plain rock. **Every node shows in the
 ground as cracks** (since 2026-11-29, the owner: "a in game indication where the mines/quarry
 can be built"), whatever is in hand and at every zoom: a few dark fissures out from its middle,
 about 30 px long, wandering and forking, wide at the middle, a pale lip along each so they show

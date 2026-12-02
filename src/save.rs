@@ -33,8 +33,10 @@ use std::path::PathBuf;
 /// towns, and a save's own changed chunks are laid back as they were. 4: a
 /// valley's floor twice as wide and walled ranges lower (2026-11-25).
 /// 5: the stone map, stones under the trees too (2026-11-26).
-/// 7: side gorges beside a valley's mouth (2026-11-30).
-pub const MAP_TURN: u32 = 7;
+/// 7: side gorges beside a valley's mouth (2026-11-30). 8: the home hills,
+/// one node of each ore near the start, and none by the map's edge or in
+/// the opening (2026-12-02).
+pub const MAP_TURN: u32 = 8;
 /// A save's first bytes: those since 2026-11-24, CBOR; and those from
 /// before, bincode, which cannot be read.
 const MAGIC: &[u8; 8] = b"FDSAVE\x00\x02";
@@ -404,6 +406,15 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
     (world.stones, world.stone_count) = (made.stones, made.stone_count);
     world.peaks = made.peaks;
     (world.raid_ways, world.raid_sizes, world.raid_gorge) = (made.raid_ways, made.raid_sizes, made.raid_gorge);
+    world.home = made.home.clone();
+    // The map made anew: its nodes as made, and those the town's mines
+    // stand on kept.
+    if map_changed {
+        let mined = |&(x, y, ore): &(f32, f32, u8)| game.buildings.iter().flatten().any(|b| b.kind().vein() == Some(ore) && (b.pose.x - x).hypot(b.pose.y - y) < crate::config::NODE_REACH);
+        let kept: Vec<(f32, f32, u8)> = world.nodes.iter().copied().filter(mined).filter(|n| !made.nodes.contains(n)).collect();
+        world.nodes = made.nodes.clone();
+        world.nodes.extend(kept);
+    }
     // (A save from before the black powder feature has no sulphur pits, one
     // from before magic no crystal veins: those of its map made anew, as a
     // new game on it would have.)
