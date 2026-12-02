@@ -173,6 +173,9 @@ pub enum Command {
     SpawnPoint(Option<(f32, f32)>),
     /// Sets what a store does with a good.
     Flow(u16, Cargo, Flow),
+    /// Bars a yard or barn from taking a good in, or lets it again (true:
+    /// barred); None, every good it keeps at once (`Game::bar_good`).
+    Bar(u16, Option<Cargo>, bool),
     /// A wall or a moat from one point to another, bent through a third
     /// (else straight), its outside flipped to face the middle of the
     /// village if asked (`wall.rs`).
@@ -2328,7 +2331,7 @@ impl Game {
     /// the hall: the load is lost.
     pub(crate) fn over_store(&self, at: u16, pos: (f32, f32), cargo: Cargo) -> u16 {
         let store = |i: u16| self.hall != Some(i) && self.keeps_stock(i);
-        let keeps = |i: u16| store(i) && self.buildings[i as usize].as_ref().is_some_and(|b| b.kind().store_room(cargo as usize) > 0);
+        let keeps = |i: u16| store(i) && self.buildings[i as usize].as_ref().is_some_and(|b| b.kind().store_room(cargo as usize) > 0 && !b.barred[cargo as usize]);
         if keeps(at) {
             return at;
         }
@@ -2644,6 +2647,7 @@ impl Game {
                 Ok(())
             }
             Command::Flow(store, cargo, flow) => self.set_flow(store, cargo, flow),
+            Command::Bar(store, cargo, barred) => self.bar_good(store, cargo, barred),
             Command::Hire(garrison, size, arm) => self.hire(garrison, size, arm).map(|_| ()),
             Command::Order(company, order) => self.order_company(company, order),
             Command::Move(company, at) => self.move_company(company, at),
@@ -2966,6 +2970,7 @@ impl Game {
                 _ => Flow::Auto,
             }),
             flow: [Flow::Keep; GOODS],
+            barred: [false; GOODS],
             goods: [0; GOODS],
             trail: Vec::new(),
             planting: false,

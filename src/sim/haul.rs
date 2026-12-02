@@ -231,6 +231,25 @@ impl Game {
         Ok(())
     }
 
+    /// Bars yard or barn `store` from taking `cargo` in (`barred`), or lets
+    /// it again; with None, every good it keeps (the owner, 2026-12-02: "a
+    /// button to disable/allow all, then ability to disable individual
+    /// input"). What it holds of a barred good is sent away.
+    pub(super) fn bar_good(&mut self, store: u16, cargo: Option<Cargo>, barred: bool) -> Result<(), &'static str> {
+        let b = self.buildings.get_mut(store as usize).and_then(|b| b.as_mut()).filter(|b| b.kind().holds().is_some()).ok_or("ONLY A YARD OR A BARN")?;
+        match cargo {
+            Some(c) if b.kind().store_room(c as usize) == 0 => return Err("IT DOES NOT KEEP THAT"),
+            Some(c) => b.barred[c as usize] = barred,
+            None => {
+                for g in 0..GOODS {
+                    b.barred[g] = barred && b.kind().store_room(g) > 0;
+                }
+            }
+        }
+        self.layout.0 = usize::MAX;
+        Ok(())
+    }
+
     /// Works out what every store pulls, empties and keeps, where the player
     /// has left it to the store: it pulls a good if it is the nearest store
     /// (that keeps the good) to anyone who uses it, empties it if it is the
@@ -254,6 +273,8 @@ impl Game {
             .collect();
         let mut wants = vec![[false; GOODS]; stores.len()];
         let mut gives = vec![[false; GOODS]; stores.len()];
+        // (What each bars the player has barred: `Building::barred`.)
+        let barred: Vec<[bool; GOODS]> = stores.iter().map(|&(s, ..)| self.buildings[s as usize].as_ref().map_or([false; GOODS], |b| b.barred)).collect();
         for b in self.buildings.iter().flatten().filter(|b| !b.kind().is_store()) {
             let (uses, makes) = trades(b);
             if uses.is_empty() && makes.is_empty() {
@@ -269,7 +290,17 @@ impl Game {
             }
             let nearest = |c: Cargo| {
                 let keeps = |&k: &usize| near[k].0 != usize::MAX && STORE_KINDS[k].store_room(c as usize) > 0;
-                (0..STORE_KINDS.len()).filter(keeps).min_by(|&a, &b| near[a].1.total_cmp(&near[b].1)).map(|k| near[k].0)
+                let first = (0..STORE_KINDS.len()).filter(keeps).min_by(|&a, &b| near[a].1.total_cmp(&near[b].1)).map(|k| near[k].0);
+                match first {
+                    // That one barred from it (since 2026-12-02): the nearest
+                    // store that keeps it and is not.
+                    Some(s) if barred[s][c as usize] => {
+                        let far = |&(_, x, y, _): &(u16, f32, f32, usize)| (x - b.pose.x).powi(2) + (y - b.pose.y).powi(2);
+                        let open = |k: &usize| STORE_KINDS[stores[*k].3].store_room(c as usize) > 0 && !barred[*k][c as usize];
+                        (0..stores.len()).filter(open).min_by(|&a, &z| far(&stores[a]).total_cmp(&far(&stores[z])))
+                    }
+                    other => other,
+                }
             };
             for &c in uses {
                 // Hay is for horses: nobody wants it before there are any (a
@@ -315,6 +346,10 @@ impl Game {
                     // the audit, 2026-11-24.)
                     _ if b.kind().store_room(g) == 0 && b.goods[g] > 0 && b.kind() != Kind::TownHall => Flow::Empty,
                     _ if b.kind().store_room(g) == 0 => Flow::Keep,
+                    // Barred by the player: what it holds of it sent away,
+                    // nothing gathered (`Building::barred`).
+                    _ if b.barred[g] && b.goods[g] > 0 => Flow::Empty,
+                    _ if b.barred[g] => Flow::Keep,
                     Flow::Auto if wants[k][g] => Flow::Pull,
                     // The town hall is the middle of the village: it has nowhere to send things.
                     Flow::Auto if gives[k][g] && b.kind() != Kind::TownHall => Flow::Empty,
