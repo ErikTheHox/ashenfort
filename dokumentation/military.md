@@ -562,7 +562,30 @@ other castle-building games; the rules are our own.
   `RAID_DAYS_YEAR2`. From 2026-11-25 the second came 3 days after the first, then one every 2
   days, and from the second year one every day.) A raid rises at dawn, one a day at the most: a game
   saved before then, behind these days, has one each dawn till it has caught up.
-- **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the
+- **The main army by a fixed table** (since 2026-12-02, the owner: "By the last wave of year 2
+  we want 150 skeleton to attack. we dont need to scale army by population, a fixed wave size if
+  preferable. first attack can be 20 skeletons"; [main-army-and-raids-plan.md](main-army-and-raids-plan.md)):
+  a wave's plain skeletons go by its number alone, whatever the town - 20 at the first, 150 at
+  the twelfth, the last of Y2, each about 20% more than the last (`MAIN_FIRST`, `MAIN_Y2_LAST`,
+  `MAIN_Y2_WAVE`), and on at 20% a wave without end (some 2,700 by the end of Y3; the owner's
+  choice): 20, 24, 29, 35, 42, 50, 60, 72, 87, 104, 125, 150, 180. The armoured come on top of
+  them (a share *of* them before), and the other kinds on top as before. Everything below about
+  the skeletons' numbers by the people and by the year is how it was till then.
+- **Raiding parties** (since 2026-12-02, the owner: "smaller raiding parties, forcing the player
+  to keep his army up more of the time, raids can start after the second wave, can occure while
+  the current main army is attacking"): from the day after the main army's second wave, a party
+  rises on about every other day (`PARTY_CHANCE` 0.5, by the day's dice, the same for a map every
+  time), at an hour of its own, on a main army's day too. It is 15% of the last wave's plain
+  skeletons and 15% more times a roll of 0 to 1 (`PARTY_SHARE`; 4 to 7 after the second wave, 23
+  to 45 after Y2's last), with the armoured on top by the main army's share; no other kinds. **No
+  warning** (the owner's): no horn, no mark, no countdown. It goes for **the least defended**
+  building (`Game::least_defended`): of those that burn, the one farthest from every company (at
+  its post, else at its garrison) and every tower of any kind, those outside the works first; it
+  rises on the map's edge most in line with it (on a walled map by the way in nearest it) and
+  comes in with no muster or halt, on the dead's way, then straight for it from 300 px
+  (`PARTY_NEAR`). Once that is alight it goes for the next least defended from where it stands,
+  the nearer the better (`PARTY_DRIFT`). It fights soldiers that come at it, as all the dead do.
+- **Raids grow without end** (2026-11-19 to 2026-12-02, the owner: "at some point" a raid kills the
   town): 4 skeletons and one more for every 50 of the town's people, the first raid half as big
   again (since 2026-11-21, the owner: `FIRST_RAID` 1.5); **the second half as big again as the
   first and the third twice the first** (`RAID_RAMP`, since 2026-11-25, the owner: on easy the

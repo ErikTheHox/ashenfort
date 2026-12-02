@@ -329,7 +329,8 @@ pub fn run(args: &Args) {
                             game.soldiers.len(), game.soldiers_starved, bows.len(), game.stock(Cargo::Arrows) + game.stock(Cargo::WoodArrows), t0.elapsed().as_secs_f64() * 1000.0 / (game.clock.tick - start) as f64
                         );
                     }
-                    println!("   raids {} next raid {} | loads waiting {} urgent {} haulers {} jobless {} | fallen {:?}", game.raids_sent, game.raid_size(game.raids_sent + 1), loads, urgent, haulers, jobless, game.over);
+                    let party_walking = game.skeletons.iter().filter(|s| game.in_party(s.id)).count();
+                    println!("   raids {} next raid {} parties {} ({party_walking} walking) | loads waiting {} urgent {} haulers {} jobless {} | fallen {:?}", game.raids_sent, game.raid_size(game.raids_sent + 1), game.parties.len(), loads, urgent, haulers, jobless, game.over);
                 }
             }
         }

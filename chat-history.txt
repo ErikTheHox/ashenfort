@@ -4766,6 +4766,10 @@ merge into main if not done already
   (All of this session's PRs were merged already; local main pulled up to date)
 Add plus/minus to the min target for the statistics window
   (Answer, recommended: 10 a click, Shift 100, Ctrl 1,000)
+By the last wave of year 2 we want 150 skeleton to attack. we dont need to scale army by population, a fixed wave size if preferable. first attack can be 20 skeletons. this shall be considered the main army. Plan how we can do smaller raiding parties, forcing the player to keep his army  up more of the time, raids can start after the second wave, can occure while the current main army is attacking. See how other game handles large amount of attacking enemis, take some inspiration from they are billions.
+  (The plan: dokumentation/main-army-and-raids-plan.md - wave 12 is Y2's last; 20 to 150 by about 20% a wave; parties every other day from after wave 2, a fifth of the last main army, from another way, at the least defended place; six decisions left to the owner)
+1: only the base skeleton in that number. 2: sounds good. 3 every other day on average. 4: do 15%+(15% * randomfloat(0-1)) 5: party attacks the least defended 6: no warning
+  (Asked which Y3 rule "sounds good" meant: +20% every wave; and no warning: nothing at all, no horn or mark either. Phase 1, the main army by the table, built first)
 
 == Session 96847a2d (2026-12-01) ==
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity
@@ -5706,3 +5710,6 @@ Answered:
 2026-12-02 20:30 UTC  PR #234: A raid come to its spot goes straight in to its line - in the owner's save a raid whose spot lay by a spur of rock, where the dead's way runs along the line to keep off the rock, stood 80 px short of it for good, stepping to and fro, never storming; now one come to its spot but not at its halt steps straight in, and the front there faces straight in (it halts and storms within 500 ticks)
 2026-12-02 21:11 UTC  PR #236: A test of the owner's stalled raid - a ridge of rock inside the halt's line, the raid set down by its spot where its way leads 135 degrees off straight in: it halts in 29 ticks (without the fix not in 1,500)
 2026-12-02 21:20 UTC  PR #238: Production tuning from the owner's town of 350 - villagers found a hay cutter for every 96 horses (24 before); a fishery catches every 214 ticks of work (300, +40%); a sheep is shorn of 2 wool every 4.5 days (twice in 9, 5 and 4 apart; every 6 before); a charcoal kiln turns 50 wood into 50 coal (25); a brick kiln fires a batch every 720 ticks (360, half speed)
+2026-12-02 21:28 UTC  PR #240: The main army and raiding parties, the plan (not built) - the waves by a fixed table, 20 at the first to 150 at Y2's last (wave 12), not by the people; small raiding parties from after wave 2, during the main army's attacks too, from another way, at the least defended place; six decisions left to the owner
+2026-12-02 21:53 UTC  PR #242: The main army by a fixed table - 20 plain skeletons at the first wave to 150 at Y2's last (wave 12), some 20% a wave and on without end, whatever the town; the armoured on top; the people and year rules gone
+2026-12-02 22:08 UTC  PR #243: Raiding parties - from after the second wave, about every other day, 15% to 30% of the last wave, no horn, muster or mark, rising on the edge nearest the least defended building (farthest from every company and tower) and going for it
