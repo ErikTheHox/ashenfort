@@ -2632,9 +2632,9 @@ impl Game {
             s.look = (mx, my);
             return true;
         }
-        // (Of the town's dead, or of the fallen dead not yet in a mass grave:
-        // k past the town's dead is one of those.)
-        let lying = self.bodies.iter().map(|b| (b.x, b.y)).enumerate().filter(|&(_, p)| !self.brought(p)).chain(self.foes.iter().map(|b| (b.x, b.y)).enumerate().map(|(k, p)| (k + self.bodies.len(), p)));
+        // (Of the town's dead, or of the fallen dead: k past the town's dead
+        // is one of those.)
+        let lying = self.bodies.iter().map(|b| (b.x, b.y)).enumerate().chain(self.foes.iter().map(|b| (b.x, b.y)).enumerate().map(|(k, p)| (k + self.bodies.len(), p)));
         let body = lying.map(|(k, p)| (k, p, (p.0 - s.x).hypot(p.1 - s.y))).filter(|b| b.2 < NECRO_SEEK).min_by(|a, b| a.2.total_cmp(&b.2));
         let Some((k, at, d)) = body else { return false };
         s.look = at;
@@ -3683,14 +3683,14 @@ fn burns(kind: Kind) -> bool {
     // (Nor ramparts, which are of their wall as its own stairs are.)
     // (Nor the towers, of stone: `stone_tower`.)
     // (Nor a stack of goods on the ground, nothing standing: `Kind::Stack`.)
-    !stone_tower(kind) && !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Moat | Kind::Graveyard | Kind::Rampart | Kind::Stack)
+    !stone_tower(kind) && !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Moat | Kind::Rampart | Kind::Stack)
 }
 
-/// A place to hide from the dead in: a hub, but not among the graves
-/// (2026-11-24: seven villagers "hid" in a mass grave, one of the dead two
-/// pixels off, and starved there).
+/// A place to hide from the dead in: a hub. (Not among the graves till the
+/// graveyard went on 2026-12-02 - 2026-11-24: seven villagers "hid" in a
+/// mass grave, one of the dead two pixels off, and starved there.)
 fn shelters(kind: Kind) -> bool {
-    kind.is_hub() && kind != Kind::Graveyard
+    kind.is_hub()
 }
 
 /// The dead by square, as a tick began (`Game::keep_dead_by`).

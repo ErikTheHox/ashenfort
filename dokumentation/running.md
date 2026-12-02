@@ -135,7 +135,7 @@ owner's; `src/scene.rs`), built out the same day ("a lot more built out", "more 
 for buildings and roads"): a road swinging across it, six lanes and more off the road at their
 own angles, some sixty houses in rows turned along them, a tavern by a lake with its fishing
 dock, the hall with its market, a mill, a smithy, bakeries, a brewery, a weaver, stores, sheep
-and pigs in their pens, fire pits, watchtowers, a graveyard, a wood all round, and 180 villagers
+and pigs in their pens, fire pits, watchtowers, a wood all round, and 180 villagers
 about (the scene is run 110 s before it is shown: they are out from the first frame),
 horse carts passing on the road - and half the time a thunderstorm, rain and far thunder,
 never a strike. Since 2026-11-27 (the owner's "support 4k screens, so a slightly bigger
@@ -405,7 +405,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `carts` | A loaded horse cart on its way, and horses at a logistics center's rail |
 | `moment` | A house going up with people watching, and the moment it is finished: the crowd, the hearts, the flag |
 | `felled` | Trees standing and felled side by side, lying each way: a felled tree's crown is as wide as it stood |
-| `life` | Carts at nine headings; a graveyard scene and a fire scene (a bucket line, a forest fire; then a fire brigade, its water cart on the way and pumping: `life_fire_brigade`, `life_fire_cart_out`, `life_fire_cart`); a village with carts, ruts, its stone roads after a few days at 50 stone a day (`life_paved`), children at their games (autumn's watched for until winter comes; the snowball fight from the second day of winter, while the snow lies deep, and two children - one a side - are enough; kites are rare, so one up is enough), clutter and animals; rain, puddles, lightning and cloud shadows; the rain's heavy bands blowing over a pond dug for the shot, half a second apart (`life_rain_gust_0`..`3`), and the same zoomed out to one screen pixel a frame pixel at 1080p (`life_rain_fine`, 1920 x 1080); a raid's graves, bones and ashes (`--size 1024` is enough) |
+| `life` | Carts at nine headings; a scene of the dead (the town's own lying a day, `life_dead_village`; the fallen and their stained ground, `life_fallen`, `life_fallen_gone`; a graveyard scene till 2026-12-02) and a fire scene (a bucket line, a forest fire; then a fire brigade, its water cart on the way and pumping: `life_fire_brigade`, `life_fire_cart_out`, `life_fire_cart`); a village with carts, ruts, its stone roads after a few days at 50 stone a day (`life_paved`), children at their games (autumn's watched for until winter comes; the snowball fight from the second day of winter, while the snow lies deep, and two children - one a side - are enough; kites are rare, so one up is enough), clutter and animals; rain, puddles, lightning and cloud shadows; the rain's heavy bands blowing over a pond dug for the shot, half a second apart (`life_rain_gust_0`..`3`), and the same zoomed out to one screen pixel a frame pixel at 1080p (`life_rain_fine`, 1920 x 1080); a raid's graves, bones and ashes (`--size 1024` is enough) |
 | `trader` | A village three days old with a trading post, then the trader: `trader_road` (its train on the road in), `trader_camp` and `trader_camp_town` (its ring, at 1:1 and 1:2, with where it camped printed), `trader_leaving` |
 | `bench` | A ready-made town of about 10,000, round a town hall on the nearest ground to the map's middle where it can stand (the middle may be a lake); prints tick and frame times, and times the map-wide flow field from the hall's door. `AF_HOUSES=n` sets its size; `AF_WORK=1` puts stores and workplaces among the houses, so its people have work (`headless::ready_town`, since 2026-11-22: the idle town hid most of the cost) |
 | `peaceful` | The peaceful town (above, *The peaceful town*): two years of a town of the villagers' own with no raids, written as `peaceful.fd` with three pictures of it. |
@@ -539,13 +539,13 @@ size with the first wave on its default day, each plank and both buttons are fou
 42. Villagers set up market stalls in pairs: single stalls minded by one, side by side, close among the houses.
 43. A cart's wheels wear ruts; feet alone wear none.
 44. Children take up several games (their chores gone 2026-12-02).
-45. The dead lie where they died; the gravedigger fetches them and buries each in the graveyard under a mound with a cross; two years on the graves sink and are gone, their plots free again.
-46. Haulers with carts cart several of the dead at once to the graveyard's gate; the villagers found a graveyard well out of the town.
+45. The dead lie a day where they died and are gone (`the_dead_lie_a_day_and_are_gone`; till 2026-12-02 the gravedigger buried them in the graveyard).
+46. (Taken out 2026-12-02 with the graveyard: haulers carted the dead to its gate, and the villagers founded one.)
 47. Lightning strikes the ground about once a year.
 48. A bucket line puts out a house struck by lightning when there is a pond near; with no water in reach it burns down.
 49. A forest fire burns a small patch round the tree struck, and nothing beyond its reach.
 50. (Gone 2026-12-02: the town hall marks no well.)
-51. A graveyard holds about twenty graves.
+51. (Taken out 2026-12-02 with the graveyard: it held about twenty graves.)
 52. Nobody teleports: in a village with a dock, a farm and a mine, through two summer days, nobody moves more than a quick step in a tick (soldiers and horses on their way are checked in their own tests).
 53. Raids come from the east first, then the south or north, then any side.
 54. A company keeps its order: holding it stays; on guard it lets the dead 700 px off be, waits at its post for those 300 px off coming at it (since 2026-11-29; it went out against them before), goes out onto the way of those passing to the side, and comes back; attacking it stays on attack with none of the dead about, goes out after the dead anywhere, then stands where it is, still on attack; sent home its soldiers go in, and ordered out again they meet at the rally point; moved, it marches there.
@@ -770,7 +770,7 @@ size with the first wave on its default day, each plank and both buttons are fou
 274. The tower is open with nothing else built, the garrison is not (`the_tower_is_open_from_the_start`; every garrison locked till a war stable stood 2026-11-24 to 26, open from the start till 2026-12-01).
 275. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
 276. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
-277. Two of the dead lying 3,000 px from the only graveyard, twice as far as its field reaches, are carted in by way of the hall and buried within four days, by two carts at the most (`the_dead_far_from_any_graveyard_are_carted_in_and_buried`).
+277. (Taken out 2026-12-02 with the graveyard.) Two of the dead lying 3,000 px from the only graveyard, twice as far as its field reaches, are carted in by way of the hall and buried within four days, by two carts at the most (`the_dead_far_from_any_graveyard_are_carted_in_and_buried`).
 278. With a town planner or a tower in hand and the cursor off the map, a planner's site and a tower are ringed (`src/ui.rs`, unit test `rings_show_while_their_kind_is_in_hand`).
 279. A mine with four miners over four days and nights, tools coming and wearing: its ring is always there, never goes back, moves at most a sliver a tick, holds still while nobody digs, and goes from full to empty at the tick a whole batch comes up into the yard; the stone reaches the stores (`a_mines_ring_fills_steadily_with_many_miners_over_days`; on the old ring it failed, jumping back and forth).
 280. A war stable called to arms at ten in the morning has horses led over and its first raiders enlisted within four hours, the same day (`a_war_stable_called_to_arms_has_its_horses_the_same_day`).
@@ -1047,7 +1047,7 @@ size with the first wave on its default day, each plank and both buttons are fou
 552. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
 553. (Dropped 2026-11-26 with the war stable and its riders.)
 554. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
-555. Two of the dead lying 3,000 px from the only graveyard, twice as far as its field reaches, are carted in by way of the hall and buried within four days, by two carts at the most (`the_dead_far_from_any_graveyard_are_carted_in_and_buried`).
+555. (Taken out 2026-12-02 with the graveyard.) Two of the dead lying 3,000 px from the only graveyard, twice as far as its field reaches, are carted in by way of the hall and buried within four days, by two carts at the most (`the_dead_far_from_any_graveyard_are_carted_in_and_buried`).
 556. With a town planner or a tower in hand and the cursor off the map, a planner's site and a tower are ringed (`src/ui.rs`, unit test `rings_show_while_their_kind_is_in_hand`).
 557. A mine with four miners over four days and nights, tools coming and wearing: its ring is always there, never goes back, moves at most a sliver a tick, holds still while nobody digs, and goes from full to empty at the tick a whole batch comes up into the yard; the stone reaches the stores (`a_mines_ring_fills_steadily_with_many_miners_over_days`; on the old ring it failed, jumping back and forth).
 558. (Dropped 2026-11-26 with the war stable and its riders.)
@@ -1111,7 +1111,7 @@ size with the first wave on its default day, each plank and both buttons are fou
 616. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
 617. A war stable called to arms at ten in the morning has horses led over and its first raiders enlisted within four hours, the same day (`a_war_stable_called_to_arms_has_its_horses_the_same_day`).
 618. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
-619. Two of the dead lying 3,000 px from the only graveyard, twice as far as its field reaches, are carted in by way of the hall and buried within four days, by two carts at the most (`the_dead_far_from_any_graveyard_are_carted_in_and_buried`).
+619. (Taken out 2026-12-02 with the graveyard.) Two of the dead lying 3,000 px from the only graveyard, twice as far as its field reaches, are carted in by way of the hall and buried within four days, by two carts at the most (`the_dead_far_from_any_graveyard_are_carted_in_and_buried`).
 620. With a town planner or a tower in hand and the cursor off the map, a planner's site and a tower are ringed (`src/ui.rs`, unit test `rings_show_while_their_kind_is_in_hand`).
 621. A mine with four miners over four days and nights, tools coming and wearing: its ring is always there, never goes back, moves at most a sliver a tick, holds still while nobody digs, and goes from full to empty at the tick a whole batch comes up into the yard; the stone reaches the stores (`a_mines_ring_fills_steadily_with_many_miners_over_days`; on the old ring it failed, jumping back and forth).
 622. The count: in a town with a fletcher and a weaponsmith and no garrison or armory, five days, tick by tick - each kind of arms in the count is the stores', the shelves' and the carriers' added up, the count and what is in use never fall, and what was made was seen on a shelf and in someone's hands (`what_is_made_is_counted_until_its_user_has_it`).
@@ -1169,7 +1169,7 @@ size with the first wave on its default day, each plank and both buttons are fou
 674. The villagers' first tavern goes by the hall, inside a ring of houses 100 px out (`the_first_tavern_goes_by_the_hall`).
 675. (Dropped 2026-11-26 with the war stable and its riders.)
 676. A wall in hand shows its killing slits toward the dead: along a straight 60 px wall a white 2 x 2 dot before each slit, one every `BATTLEMENT` px, all on the dead's side (`src/ui.rs`, unit test `a_wall_shows_its_slits_toward_the_dead`).
-677. Two of the dead lying 3,000 px from the only graveyard, twice as far as its field reaches, are carted in by way of the hall and buried within four days, by two carts at the most (`the_dead_far_from_any_graveyard_are_carted_in_and_buried`).
+677. (Taken out 2026-12-02 with the graveyard.) Two of the dead lying 3,000 px from the only graveyard, twice as far as its field reaches, are carted in by way of the hall and buried within four days, by two carts at the most (`the_dead_far_from_any_graveyard_are_carted_in_and_buried`).
 678. With a town planner or a tower in hand and the cursor off the map, a planner's site and a tower are ringed (`src/ui.rs`, unit test `rings_show_while_their_kind_is_in_hand`).
 679. A mine with four miners over four days and nights, tools coming and wearing: its ring is always there, never goes back, moves at most a sliver a tick, holds still while nobody digs, and goes from full to empty at the tick a whole batch comes up into the yard; the stone reaches the stores (`a_mines_ring_fills_steadily_with_many_miners_over_days`; on the old ring it failed, jumping back and forth).
 680. The count: in a town with a fletcher and a weaponsmith and no garrison or armory, five days, tick by tick - each kind of arms in the count is the stores', the shelves' and the carriers' added up, the count and what is in use never fall, and what was made was seen on a shelf and in someone's hands (`what_is_made_is_counted_until_its_user_has_it`).

@@ -233,13 +233,11 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 40] = [
+pub const TRADES: [Kind; 39] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
     Kind::Farm,
-    // One hand each, who does other work while nobody waits to be buried.
-    Kind::Graveyard,
     Kind::Forager,
     Kind::Hunter,
     Kind::HayCutter,
@@ -555,11 +553,6 @@ pub struct Game {
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
-    /// The haulers out carting the dead (`State::Cart`), counted as the
-    /// villagers' tick begins and as each sets out: no more go than there
-    /// are dead lying out (`cart_the_dead`).
-    #[serde(skip)]
-    pub(crate) carting: u32,
     /// By building index, the training ground a garrison's soldiers drill
     /// at - the nearest within TRAIN_WALK_SECS' walk of its door - or NONE
     /// (`Game::find_grounds`, every TRAIN_LOOK_TICKS).
@@ -715,9 +708,10 @@ pub struct Game {
     /// picture (`Game::cast`): seen only, not saved.
     #[serde(skip)]
     pub zaps: Vec<war::Zap>,
-    /// What the village remembers (`remember.rs`): the dead waiting for the
-    /// gravedigger; the graves dug - the graveyard, the plot and the day;
-    /// remains where someone fell; buildings burned down, and when.
+    /// What the village remembers (`remember.rs`): the town's dead lying a
+    /// day where they died (`remember::fade_bones`) - or till a necromancer
+    /// raises them; remains where someone fell; buildings burned down, and
+    /// when.
     pub bodies: Vec<remember::Body>,
     /// The last LOSSES_KEPT lost to the town, why, when and where (`lose`).
     pub losses: Vec<remember::Lost>,
@@ -729,7 +723,6 @@ pub struct Game {
     /// STAIN_SQUARE px) and the day of the last to fall there.
     #[serde(default)]
     pub stains: Vec<(i16, i16, u32)>,
-    pub graves: Vec<(Pose, (f32, f32), u32)>,
     pub remains: Vec<remember::Remains>,
     /// Logs left lying where a group felled the trees to camp.
     pub logs_lying: Vec<remember::Logs>,
@@ -833,8 +826,6 @@ pub struct Game {
     #[serde(skip)]
     pub(crate) gang_spots: std::collections::HashMap<(u32, u64), (f32, f32)>,
     pub(crate) taverns: Vec<u16>,
-    /// The graveyards standing, and their gates.
-    pub(crate) graveyards: Vec<(u16, (f32, f32))>,
     /// Where people gather and the night watch passes: fires, taverns,
     /// markets, bakeries, stores.
     pub(crate) haunts: Vec<u16>,
@@ -1026,7 +1017,6 @@ impl Game {
             rune_stones: 0,
             thunder_shells: 0,
             carts_out: [0, 0],
-            carting: 0,
             ground_of: Vec::new(),
             stone_hands: 0,
             spare_horses: 0,
@@ -1090,7 +1080,6 @@ impl Game {
             losses: Vec::new(),
             foes: Vec::new(),
             stains: Vec::new(),
-            graves: Vec::new(),
             remains: Vec::new(),
             logs_lying: Vec::new(),
             ruins: Vec::new(),
@@ -1124,7 +1113,6 @@ impl Game {
             lod: false,
             markets: Vec::new(),
             taverns: Vec::new(),
-            graveyards: Vec::new(),
             haunts: Vec::new(),
             towers: Vec::new(),
             sounds: Vec::new(),
@@ -1291,7 +1279,6 @@ impl Game {
         self.pickups.clear();
         self.stacks.clear();
         self.taverns.clear();
-        self.graveyards.clear();
         self.haunts.clear();
         self.towers.clear();
         self.night_beat.clear();
@@ -1345,9 +1332,6 @@ impl Game {
             }
             if b.kind().is_inn() {
                 self.taverns.push(i as u16);
-            }
-            if b.kind() == Kind::Graveyard {
-                self.graveyards.push((i as u16, b.door_px()));
             }
             let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar);
             if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Alehouse | Kind::Market | Kind::Bakery) {
@@ -3084,7 +3068,7 @@ impl Game {
                 cells.push(c);
             }
         });
-        // (And on its yard's ground: a pen, a horse gin, a graveyard's.)
+        // (And on its yard's ground: a pen, a horse gin.)
         b.pose.yard_ground(|x, y| {
             if w.inside(x, y) && w.cover[w.idx(x as usize, y as usize)] == C_STONES && let Some(c) = w.stone_at(x, y) && !cells.contains(&c) {
                 cells.push(c);

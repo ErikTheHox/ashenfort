@@ -2178,8 +2178,9 @@ fn life(renderer: &mut Renderer, args: &Args) {
     renderer.render(&show, &Camera { x: 180.0, y: 120.0, zoom: 1 }, &mut frame, 0.0);
     save_png(&frame, &Path::new(&args.out).join("life_carts_headings.png"), 4);
 
-    // A graveyard on a summer's day: the dead lying about a small village,
-    // a hauler carting them to the gate, the gravedigger at a grave.
+    // The dead on a summer's day: the town's own lying about a small
+    // village, and the fallen dead (the enemy) where they were cut down -
+    // each a day, and gone (no graveyard since 2026-12-02, the owner's).
     let mut yard = Game::with_world(World::blank(512), args.seed);
     yard.autonomy = false;
     yard.clock.tick = (SEASON_DAYS as u64 + 2) * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
@@ -2187,18 +2188,16 @@ fn life(renderer: &mut Renderer, args: &Args) {
     for y in [150.5, 180.5, 330.5, 360.5] {
         yard.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 140.5, y, dx: 1.0, dy: 0.0 }).ok();
     }
-    let center = yard.place_built(Pose { mirror: false, span: 0, kind: Kind::Logistics, x: 300.5, y: 380.5, dx: 0.0, dy: -1.0 }).unwrap_or(NONE);
-    let gy = yard.place_built(Pose { mirror: false, span: 0, kind: Kind::Graveyard, x: 330.5, y: 220.5, dx: -1.0, dy: 0.0 }).unwrap_or(NONE);
     yard.npcs.clear();
     yard.add_settlers(8);
     yard.set_stock(Cargo::Food, 1_000);
-    yard.put(center, Cargo::Carts, 3);
-    for k in 0..9 {
-        yard.bodies.push(crate::sim::remember::Body { x: 170.0 + (k % 3) as f32 * 9.0, y: 300.0 + (k / 3) as f32 * 7.0, day: 0 });
-    }
-    // The fallen dead (the enemy), where they were cut down: their bones lie
-    // a day on ground stained black, and are gone; the stain fades after.
     let fell = yard.clock.tick;
+    for k in 0..9 {
+        yard.bodies.push(crate::sim::remember::Body { x: 170.0 + (k % 3) as f32 * 9.0, y: 300.0 + (k / 3) as f32 * 7.0, at: fell });
+    }
+    close(&yard, renderer, 180.0, 307.0, "life_dead_village", &args.out);
+    // Their bones lie a day on ground stained black, and are gone; the
+    // stain fades after.
     for k in 0..30 {
         let (x, y) = (390.0 + (k % 6) as f32 * 8.0, 320.0 + (k / 6) as f32 * 9.0);
         yard.foes.push(crate::sim::remember::Fallen { x, y, at: fell });
@@ -2208,32 +2207,18 @@ fn life(renderer: &mut Renderer, args: &Args) {
         }
     }
     close(&yard, renderer, 410.0, 340.0, "life_fallen", &args.out);
-    let mut seen = [false; 2];
     let mut bare = false;
     for _ in 0..DAY_TICKS * 2 / 20 {
         for _ in 0..20 {
             yard.tick();
         }
-        let day = (0.3..0.7).contains(&yard.clock.day_frac());
-        let carting = yard.npcs.iter().find(|n| n.state == State::Cart && n.corpses > 1 && n.next < n.path.len()).map(|n| (n.x, n.y));
-        let digging = yard.npcs.iter().find(|n| n.job == gy && n.state == State::Work && n.corpses > 0 && n.work > 300).map(|n| (n.x, n.y));
         // The bones gone after their day, the ground black still.
         if !bare && yard.foes.is_empty() {
             close(&yard, renderer, 410.0, 340.0, "life_fallen_gone", &args.out);
             bare = true;
         }
-        for (k, (name, at)) in [("life_carting", carting), ("life_digging", digging)].into_iter().enumerate() {
-            if let Some((x, y)) = at.filter(|_| day && !seen[k]) {
-                close(&yard, renderer, x, y, name, &args.out);
-                seen[k] = true;
-            }
-        }
     }
-    if let Some(b) = yard.buildings.get(gy as usize).and_then(|b| b.as_ref()) {
-        let (x, y) = b.pose.world(0.0, -14.0);
-        close(&yard, renderer, x, y, "life_graveyard", &args.out);
-    }
-    println!("graveyard scene: {} buried, {} waiting; {} of the fallen dead lying, {} squares of ground stained", yard.graves.len(), yard.bodies.len(), yard.foes.len(), yard.stains.len());
+    println!("the dead scene: {} of the town's dead lying, {} of the fallen, {} squares of ground stained", yard.bodies.len(), yard.foes.len(), yard.stains.len());
 
     // Fire on a summer's day: lightning in a house by a pond (by a well
     // till 2026-12-02), and in a wood.
@@ -2546,7 +2531,7 @@ fn life(renderer: &mut Renderer, args: &Args) {
         until(game, 3 * SEASON_DAYS + 1, 0.5);
         catch(game, renderer, &[Snowballs], 4);
     }
-    // One of the dead after a raid, lying out by day, till taken away.
+    // One of the dead after a raid, lying out by day, a day and gone.
     let end = game.clock.tick + 6 * DAY_TICKS as u64;
     while game.clock.tick < end {
         for _ in 0..20 {
@@ -2559,13 +2544,8 @@ fn life(renderer: &mut Renderer, args: &Args) {
     }
     shot(game, renderer, c, c, 1, "life_winter", &args.out);
     println!("  snowmen: {}", game.snowmen.len());
-    let graveyards: Vec<String> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Graveyard).map(|b| format!("{:.0} px out{} workers {} clear {} free {}", (b.pose.x - c).hypot(b.pose.y - c), if b.built { "" } else { " (site)" }, b.workers, b.yard_clear, game.free_plots(b))).collect();
     println!("  day {}: {} villagers ({} grown), {} homeless, food {}; died: old {} cold {} hunger {} killed {} fallen {}", game.clock.day(), game.npcs.len(), game.npcs.iter().filter(|n| n.adult(game.clock.day())).count(), game.npcs.iter().filter(|n| n.home == NONE && !n.guest).count(), game.edible(), game.died_old, game.frozen, game.starved, game.killed, game.fallen);
-    println!("  deaths {} (killed {}) graves {} waiting {} carried {} remains {} (bones {}) ruins {} slain {} graveyards {graveyards:?}", game.deaths(), game.killed, game.graves.len(), game.bodies.len(), game.npcs.iter().map(|n| n.corpses as u32).sum::<u32>(), game.remains.len(), game.remains.iter().filter(|r| r.bones).count(), game.ruins.len(), game.slain);
-    if let Some(b) = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Graveyard) {
-        let (x, y) = b.pose.world(crate::sim::building::GRAVE_PEN.0, crate::sim::building::GRAVE_PEN.1 + 6.0);
-        close(game, renderer, x, y, "life_graves", &args.out);
-    }
+    println!("  deaths {} (killed {}) lying {} remains {} (bones {}) ruins {} slain {}", game.deaths(), game.killed, game.bodies.len(), game.remains.len(), game.remains.iter().filter(|r| r.bones).count(), game.ruins.len(), game.slain);
     // The freshest bones and blood.
     for (bones, name) in [(true, "life_bones"), (false, "life_blood")] {
         if let Some(r) = game.remains.iter().rev().find(|r| r.bones == bones) {
@@ -2879,11 +2859,11 @@ fn title_scene(args: &Args) {
 }
 
 /// Every kind with places to work at (`Kind::jobs`).
-const WORKPLACES: [Kind; 34] = [
+const WORKPLACES: [Kind; 33] = [
     Kind::Farm, Kind::Logistics, Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Forager, Kind::Hunter,
     Kind::HayCutter, Kind::Mill, Kind::Bakery, Kind::Dock, Kind::Smithy, Kind::Smelter, Kind::Brewery, Kind::Stable,
     Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker, Kind::Tannery, Kind::Spinner, Kind::Weaver, Kind::SheepFarm, Kind::PigFarm,
-    Kind::ClayPit, Kind::TileKiln, Kind::Potter, Kind::Graveyard, Kind::CharcoalBurner, Kind::Market, Kind::TownPlanner,
+    Kind::ClayPit, Kind::TileKiln, Kind::Potter, Kind::CharcoalBurner, Kind::Market, Kind::TownPlanner,
     Kind::Henhouse, Kind::MushroomFarm,
 ];
 

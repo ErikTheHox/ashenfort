@@ -555,7 +555,6 @@ building_pictures!(
     "arrow_supply",
     "explosive_storage",
     "bridge",
-    "graveyard",
     "fire_brigade",
     "town_planner",
     "paving_yard",

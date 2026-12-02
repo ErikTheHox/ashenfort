@@ -101,7 +101,7 @@ src/sim/wild.rs        forest regrowth, game and forage, finding trees, hunting 
 src/sim/land.rs        what a spot promises a farm, a hunter, a mine
 src/sim/settle.rs      what villagers found on their own
 src/sim/war.rs         the military: soldiers, garrisons, the dead, fighting
-src/sim/remember.rs    graves, bones and blood, burned buildings
+src/sim/remember.rs    the dead, bones and blood, burned buildings
 src/sim/nav.rs         cost grid, flow fields, path smoothing
 src/render/            compositor, palettes, light, smoke, weather, font
 src/render/life.rs     clutter, animals and grit, only to look at

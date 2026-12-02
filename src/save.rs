@@ -417,9 +417,10 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
         if *at as usize >= world.made.len() || *layer >= 4 || px.len() != CHUNK * CHUNK {
             return Err(damaged());
         }
-        // (A field's pixel of a crop gone, stubble: `retired_crop`.)
-        if *layer == 1 && px.iter().any(|&c| crate::world::retired_crop(c)) {
-            let px: Vec<u8> = px.iter().map(|&c| if crate::world::retired_crop(c) { crate::world::C_STUBBLE } else { c }).collect();
+        // (A field's pixel of a crop gone, stubble; a grave's, bare ground:
+        // `retired_cover`.)
+        if *layer == 1 && px.iter().any(|&c| crate::world::retired_cover(c).is_some()) {
+            let px: Vec<u8> = px.iter().map(|&c| crate::world::retired_cover(c).unwrap_or(c)).collect();
             world.put_chunk_bytes(*at as usize, 1, &px);
             continue;
         }

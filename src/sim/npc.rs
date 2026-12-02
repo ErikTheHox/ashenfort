@@ -87,8 +87,6 @@ pub enum State {
     /// Standing to shoot at the dead with their bow (`archers.rs`).
     Shoot,
     Hide,
-    /// A hauler carting the dead: out to them, and on to a graveyard's gate.
-    Cart,
     /// In the bucket line at a burning building (`Npc::dest`), at place
     /// `Npc::work` along it.
     Fire,
@@ -443,9 +441,6 @@ pub struct Npc {
     pub from: u16,
     /// What is being carried goes home: fuel, or food for the pantry.
     pub home_load: bool,
-    /// The dead being carried to a graveyard: by a gravedigger, one at a
-    /// time; on a hauler's cart, as many as it holds.
-    pub corpses: u8,
     /// Why they do what they do: the last choice made, and the errand taken
     /// on (`explain.rs`). Not saved: made again at the next choice.
     #[serde(skip)]
@@ -525,7 +520,6 @@ impl Npc {
             from: NONE,
             ale_day: u32::MAX,
             home_load: false,
-            corpses: 0,
             bow: false,
             arrows: 0,
             iron_arrows: 0,
@@ -822,7 +816,6 @@ impl Game {
                 self.npcs[staff[k].2].rank = rank;
             }
         }
-        self.carting = self.npcs.iter().filter(|n| n.state == State::Cart).count() as u32;
         // (A forester at the stones round the hut is at its own work.)
         self.stone_hands = self.npcs.iter().filter(|n| matches!(n.state, State::ToStones | State::Stones) && n.site == NONE && self.kind_of(n.job) != Some(Kind::Woodcutter)).count() as u32;
         let mut npcs = std::mem::take(&mut self.npcs);
@@ -1488,7 +1481,6 @@ impl Game {
             }
             State::Chop => self.chop(n, phase, now.day),
             State::Buck => self.buck(n, phase, now.day),
-            State::Cart => self.cart_dead(n, phase, now.day),
             State::Shoot => {
                 if !self.shoot(n) {
                     self.rethink(n, phase, now.day);
@@ -2091,8 +2083,6 @@ impl Game {
             Kind::PigFarm => !b.yard_clear || b.flock > 0,
             // Hens are kept all year, on the keeper's rounds (`hen_round`).
             Kind::Henhouse => b.flock > 0 && self.hen_round(),
-            // The dead to bury, and room to bury them - once the ground is cleared.
-            Kind::Graveyard => !b.yard_clear || (!self.bodies.is_empty() && self.free_plot(b).is_some()),
             // (A stall is minded all day; so is the planner's desk.)
             Kind::Market | Kind::TownPlanner => true,
             _ => false,
@@ -2127,7 +2117,6 @@ impl Game {
             && n.carry == 0
             && n.cart == 0
             && n.mine_cart == NONE
-            && n.corpses == 0
             && self.skeletons.is_empty()
             && self.buildings.get(n.home as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.leaving)
             && let Some(exit) = self.way_out()
@@ -2158,12 +2147,6 @@ impl Game {
         // a day when the bakery was pulled down - the audit, 2026-11-24.)
         if n.cart > 0 && n.mine_cart != NONE && self.buildings.get(n.mine_cart as usize).and_then(|b| b.as_ref()).is_none() {
             n.mine_cart = NONE;
-        }
-        // Whoever was carrying the dead and was called away lays them down.
-        if n.corpses > 0 && !matches!(n.state, State::Work | State::Cart) {
-            for _ in 0..std::mem::take(&mut n.corpses) {
-                self.lay_out(n.x, n.y);
-            }
         }
         // At a store - the hall or a warehouse, whichever was nearest: hand in
         // what was gathered, and eat.
@@ -2374,7 +2357,7 @@ impl Game {
             && phase == Phase::Day
             && n.rank >= 1
             && !keeper
-            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::Graveyard | Kind::HayCutter | Kind::Market | Kind::TownHall));
+            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::HayCutter | Kind::Market | Kind::TownHall));
         let working = (adult || keeper) && !guard && !helping && self.has_work(n.job) && self.farm_hand(n);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.
@@ -2425,12 +2408,6 @@ impl Game {
         // Building and carrying are daytime work for whoever has no job to do.
         let resting = night_duty && n.home != NONE && !self.alarm;
         let free = phase == Phase::Day && adult && n.carry == 0 && !working && !guard;
-        // The dead lying out come before any load: a hauler with a cart
-        // carts them to the graveyard first.
-        if free && n.cart > 0 && self.cart_the_dead(n) {
-            self.leave_errand(n);
-            return;
-        }
         // A few free hands lay the day's road stone before any other errand
         // (the owner, 2026-11-24: in a growing town every free hand had a
         // site or a load, and nothing was paved after the first days).
@@ -3856,11 +3833,6 @@ impl Game {
                         return;
                     }
                     Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Henhouse | Kind::Brewery | Kind::Spinner | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::MushroomFarm | Kind::SheepFarm | Kind::PigFarm => {}
-                    // The gravedigger plans each walk as it comes.
-                    Kind::Graveyard => {
-                        n.path.clear();
-                        n.next = 0;
-                    }
                     // In winter, in the barn.
                     Kind::Farm if self.clock.season() == WINTER => {}
                     _ => return self.pick_field_spot(n),
@@ -4434,98 +4406,6 @@ impl Game {
         }
     }
 
-    /// One tick of the gravedigger's work, once the graveyard's ground is
-    /// cleared of trees: out to the nearest of the dead, back with them to
-    /// the foot of the next free plot (`Npc::tx`, `Npc::ty`), and their grave
-    /// dug there. Whoever is being carried is buried before the day's work ends.
-    fn bury(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        let Some(pose) = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.pose) else { return self.rethink(n, phase, day) };
-        if n.next < n.path.len() {
-            self.walk(n, self.clock.snow() > 0.5);
-            return;
-        }
-        if n.corpses == 0 && (phase != Phase::Day || !self.has_work(n.job)) {
-            return self.rethink(n, phase, day);
-        }
-        if n.corpses == 0 && self.clearing_yard(n) {
-            return;
-        }
-        let digging = n.corpses > 0 && (n.tx - n.x).hypot(n.ty - n.y) < 2.0;
-        if digging && n.work + 1 < DIG_TICKS {
-            n.work += 1;
-            return;
-        }
-        let plot = self.buildings[n.job as usize].as_ref().and_then(|b| self.free_plot(b));
-        let Some((pu, pv)) = plot else {
-            // No room left: whoever is carried is laid down again for another graveyard.
-            for _ in 0..std::mem::take(&mut n.corpses) {
-                self.lay_out(n.x, n.y);
-            }
-            return self.rethink(n, phase, day);
-        };
-        if digging {
-            (n.work, n.corpses) = (0, 0);
-            self.dig_grave(&pose, (pu, pv));
-            if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                b.made[0] += 1;
-            }
-            return;
-        }
-        // Lifted, if one of the dead lies here, and off to the foot of the
-        // grave, on the gate side; else off to the nearest one within the
-        // graveyard's reach.
-        if n.corpses == 0
-            && let Some(k) = self.bodies.iter().position(|d| (d.x - n.x).hypot(d.y - n.y) < 4.0)
-        {
-            self.bodies.swap_remove(k);
-            (n.corpses, n.work) = (1, 0);
-        }
-        if n.corpses > 0 {
-            let spot = pose.world(pu + GRAVE.0 / 2.0, pv + GRAVE.1 + 2.0);
-            (n.tx, n.ty, n.look) = (spot.0, spot.1, pose.world(pu + GRAVE.0 / 2.0, pv + GRAVE.1 / 2.0));
-            if !self.plan_via_door(n, spot) {
-                n.corpses = 0;
-                self.lay_out(n.x, n.y);
-                return self.rethink(n, phase, day);
-            }
-            return;
-        }
-        let Some(Some(field)) = self.fields.get(n.job as usize) else { return self.rethink(n, phase, day) };
-        let nearest = self.bodies.iter().filter(|d| field.reaches(d.x, d.y)).min_by(|a, b| (a.x - n.x).hypot(a.y - n.y).total_cmp(&(b.x - n.x).hypot(b.y - n.y))).map(|d| (d.x, d.y));
-        if !nearest.is_some_and(|to| self.plan_via_door(n, to)) {
-            self.rethink(n, phase, day);
-        }
-    }
-
-    /// The nearest graveyard with room, and its gate.
-    fn graveyard_gate(&self, (x, y): (f32, f32)) -> Option<(u16, (f32, f32))> {
-        self.graveyards.iter().copied().filter(|&(g, _)| self.buildings[g as usize].as_ref().is_some_and(|b| self.free_plot(b).is_some())).min_by(|a, b| (a.1.0 - x).hypot(a.1.1 - y).total_cmp(&(b.1.0 - x).hypot(b.1.1 - y)))
-    }
-
-    /// One of the dead already brought to a graveyard's gate.
-    pub(super) fn brought(&self, (x, y): (f32, f32)) -> bool {
-        self.graveyards.iter().any(|&(_, gate)| (gate.0 - x).hypot(gate.1 - y) < 18.0)
-    }
-
-    /// The nearest of the dead lying out, not yet at a graveyard's gate.
-    fn nearest_body(&self, (x, y): (f32, f32)) -> Option<(f32, f32)> {
-        self.bodies.iter().map(|d| (d.x, d.y)).filter(|&d| !self.brought(d)).min_by(|a, b| (a.0 - x).hypot(a.1 - y).total_cmp(&(b.0 - x).hypot(b.1 - y)))
-    }
-
-    /// A way for a cart from `from` to graveyard `g`'s gate, into `out`: by
-    /// the graveyard's own field where that reaches, else by the town
-    /// hall's, which covers the whole map - in to the hall and out again to
-    /// the gate. (A hub's field is a window about the hub: the dead may lie
-    /// well outside every graveyard's.)
-    fn way_to_gate(&self, from: (f32, f32), (g, gate): (u16, (f32, f32)), seed: u32, out: &mut Vec<(f32, f32)>) -> bool {
-        if let Some(Some(f)) = self.fields.get(g as usize)
-            && self.nav.route(f, from, gate, false, seed, CART_STRAY, out)
-        {
-            return true;
-        }
-        self.way_by_hall(from, gate, seed, CART_STRAY, out)
-    }
-
     /// A way from `from` to `to` by the town hall's field over
     /// the whole map (`Game::far`): in to the hall's door, and out again.
     pub(super) fn way_by_hall(&self, from: (f32, f32), to: (f32, f32), seed: u32, stray: f32, out: &mut Vec<(f32, f32)>) -> bool {
@@ -4537,102 +4417,6 @@ impl Game {
         ok
     }
 
-    /// A hauler with a cart and nothing to haul sets out for the nearest of
-    /// the dead lying out, if there is a graveyard with room to take them
-    /// to and a way there from where they lie (`way_to_gate`): by the
-    /// way-field of the hub where the hauler stands, else a graveyard's,
-    /// else the hall's. No more carts go than there are dead lying out:
-    /// the rest have loads to haul. (Until 2026-11-24 every free cart went
-    /// for the same nearest of the dead, and where no graveyard's field
-    /// reached them each lifted them, found no way to a gate, laid them
-    /// down again and left them to the next - 29 carts at a time after two
-    /// of the dead, all day, in the owner's town.)
-    fn cart_the_dead(&mut self, n: &mut Npc) -> bool {
-        if self.bodies.is_empty() {
-            return false;
-        }
-        let lying = self.bodies.iter().filter(|d| !self.brought((d.x, d.y))).count();
-        if self.carting as usize >= lying {
-            return false;
-        }
-        let (Some(body), Some((g, gate))) = (self.nearest_body((n.x, n.y)), self.graveyard_gate((n.x, n.y))) else { return false };
-        let seed = hash2(n.id, self.clock.tick as u32, 11);
-        // (Only the dead who can be brought on from where they lie.)
-        if !self.way_to_gate(body, (g, gate), seed, &mut n.path) {
-            n.path.clear();
-            return false;
-        }
-        let here = self.fields.get(n.at as usize).and_then(|f| f.as_ref()).is_some_and(|f| f.reaches(body.0, body.1) && self.nav.route(f, body, body, true, seed, CART_STRAY, &mut n.path));
-        let ok = here
-            || {
-                let mut there = Vec::new();
-                let ok = self.fields.get(g as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, (n.x, n.y), gate, false, seed, CART_STRAY, &mut n.path) && self.nav.route(f, body, body, true, seed, CART_STRAY, &mut there));
-                n.path.extend(there);
-                ok
-            }
-            || self.way_by_hall((n.x, n.y), body, seed, CART_STRAY, &mut n.path);
-        if ok {
-            (n.state, n.at, n.next) = (State::Cart, NONE, 0);
-            self.carting += 1;
-        } else {
-            n.path.clear();
-        }
-        ok
-    }
-
-    /// One tick of carting the dead: walking; at one of them, lifting them
-    /// onto the cart and going on to the next close by while there is room;
-    /// then to the gate of a graveyard with room, where they are laid down
-    /// for the gravedigger. Whoever is on the cart is brought in before the
-    /// day's work ends.
-    fn cart_dead(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        if n.next < n.path.len() {
-            self.walk(n, self.clock.snow() > 0.5);
-            return;
-        }
-        let here = (n.x, n.y);
-        let gate = self.graveyard_gate(here);
-        if n.corpses > 0
-            && let Some((g, _)) = gate.filter(|(_, at)| (at.0 - n.x).hypot(at.1 - n.y) < 6.0)
-        {
-            if let Some(pose) = self.buildings[g as usize].as_ref().map(|b| b.pose) {
-                for k in 0..std::mem::take(&mut n.corpses) as u32 {
-                    let (x, y) = pose.world(-8.0 - (k % 3) as f32 * 4.0, 2.5 + (k / 3) as f32 * 4.0);
-                    self.lay_out(x, y);
-                }
-            }
-            return self.rethink(n, phase, day);
-        }
-        if let Some(k) = self.bodies.iter().position(|d| (d.x - n.x).hypot(d.y - n.y) < 4.0 && !self.brought((d.x, d.y))) {
-            self.bodies.swap_remove(k);
-            n.corpses += 1;
-        }
-        // Another close by, while the cart has room - if the way to them is clear.
-        let room = [1, CART_LOADS, HORSE_CART_LOADS][n.cart as usize] as u8;
-        if n.corpses < room
-            && phase == Phase::Day
-            && let Some(next) = self.nearest_body(here).filter(|d| (d.0 - n.x).hypot(d.1 - n.y) < CART_GATHER)
-            && self.line_open(here, next)
-        {
-            (n.path, n.next) = (vec![next], 0);
-            return;
-        }
-        if n.corpses > 0 {
-            let seed = hash2(n.id, self.clock.tick as u32, 12);
-            if let Some(gate) = gate
-                && self.way_to_gate(here, gate, seed, &mut n.path)
-            {
-                n.next = 0;
-                return;
-            }
-            // Nowhere to take them: laid down again.
-            for _ in 0..std::mem::take(&mut n.corpses) {
-                self.lay_out(n.x, n.y);
-            }
-        }
-        self.rethink(n, phase, day);
-    }
-
     /// Can one walk straight from one point to the other?
     pub(super) fn line_open(&self, a: (f32, f32), b: (f32, f32)) -> bool {
         let steps = (b.0 - a.0).hypot(b.1 - a.1) as i32 + 1;
@@ -4640,21 +4424,6 @@ impl Game {
             let f = k as f32 / steps as f32;
             self.open_px(a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f)
         })
-    }
-
-    /// Plans a walk by the graveyard's way-field: from here to its gate, and
-    /// from the gate to `to`.
-    fn plan_via_door(&mut self, n: &mut Npc, to: (f32, f32)) -> bool {
-        let (Some(Some(f)), Some(Some(b))) = (self.fields.get(n.job as usize), self.buildings.get(n.job as usize)) else { return false };
-        let seed = hash2(n.id, self.clock.tick as u32, 10);
-        let mut there = Vec::new();
-        if !self.nav.route(f, (n.x, n.y), b.door_px(), false, seed, STRAY, &mut n.path) || !self.nav.route(f, to, to, true, seed, STRAY, &mut there) {
-            n.path.clear();
-            return false;
-        }
-        n.path.extend(there);
-        n.next = 0;
-        true
     }
 
     /// One tick of fishing from the pier.
@@ -4738,7 +4507,6 @@ impl Game {
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
             Some(Kind::SheepFarm | Kind::PigFarm) => return self.shepherd(n, phase, day),
-            Some(Kind::Graveyard) => return self.bury(n, phase, day),
             Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
             // (And a town planner's clerk sits at the desk.)

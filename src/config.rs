@@ -2436,12 +2436,11 @@ pub const KITE_SPREAD: f32 = 4.0;
 pub const KITE_CLEAR: f32 = KITE_MEADOW / 2.0 - 1.5 * KITE_SPREAD;
 pub const SNOWMEN: usize = 40;
 /// What the village remembers: bones and blood lie REMAINS_DAYS where
-/// someone fell, a burned building's shell stands RUIN_DAYS, and a grave
-/// grows over GRAVE_GREEN_DAYS after it is dug and is gone after
-/// GRAVE_DAYS (sinking in its last season), its plot free again.
+/// someone fell, and a burned building's shell stands RUIN_DAYS.
 pub const REMAINS_DAYS: u32 = 4;
 /// The fallen dead (the enemy) lie BONES_TICKS - a day - and are gone by
-/// themselves: nobody carts them off (a play tester, 2026-11-29: "Stop
+/// themselves, and the town's own dead too since 2026-12-02 (the owner:
+/// the graveyard "does not rely carry a purpose any more"): nobody carts them off (a play tester, 2026-11-29: "Stop
 /// cleaning up enemy skeletons, make them disapear after 24h, make the
 /// ground black, darker"; the owner: the mass grave goes - siege-plan.md,
 /// C). Where one fell the ground is stained dark, a square of STAIN_SQUARE
@@ -2450,17 +2449,6 @@ pub const BONES_TICKS: u64 = DAY_TICKS as u64;
 pub const STAIN_DAYS: u32 = 8;
 pub const STAIN_SQUARE: f32 = 16.0;
 pub const RUIN_DAYS: u32 = 16;
-pub const GRAVE_GREEN_DAYS: u32 = 8;
-pub const GRAVE_DAYS: u32 = 2 * YEAR_DAYS;
-/// A gravedigger takes DIG_TICKS at the plot to dig a grave and fill it in.
-/// Villagers found a graveyard GRAVEYARD_OUT pixels or more beyond the
-/// houses' reach.
-pub const DIG_TICKS: u32 = 900;
-pub const GRAVEYARD_OUT: f32 = 120.0;
-/// A hauler carting the dead picks up another lying within CART_GATHER, while
-/// the cart has room (a hand cart holds CART_LOADS of the dead, a horse cart
-/// HORSE_CART_LOADS).
-pub const CART_GATHER: f32 = 60.0;
 /// Lightning: in LIGHTNING_ODDS of thunderstorms - about one a year - it strikes
 /// once, somewhere within LIGHTNING_REACH of the town hall, hitting whatever
 /// building or tree stands within LIGHTNING_PULL of there.

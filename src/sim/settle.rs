@@ -267,12 +267,6 @@ impl Game {
         if self.years_in(day) >= 0.75 && afford(Kind::Tower) && of(Kind::Tower) < homes / TOWER_HOUSES && self.seek(Kind::Tower, |g| g.found_tower()) {
             return;
         }
-        // The dead are buried: a graveyard when they lie waiting and none has
-        // room for them, well out of the town.
-        let room_to_bury = self.buildings.iter().flatten().any(|b| b.kind() == Kind::Graveyard && (!b.built || self.free_plot(b).is_some()));
-        if afford(Kind::Graveyard) && !self.bodies.is_empty() && !room_to_bury && self.seek(Kind::Graveyard, |g| g.found_graveyard(centre, town)) {
-            return;
-        }
         // Shelter before food for those already without a roof (the owner,
         // 2026-11-26) - unless the stores will not last to the harvest.
         // A town house once the village is large and there is stone for it.
@@ -384,7 +378,7 @@ impl Game {
             .buildings
             .iter()
             .flatten()
-            .filter(|b| b.kind().jobs() > 0 && !matches!(b.kind(), Kind::Farm | Kind::Market | Kind::Graveyard | Kind::Logistics))
+            .filter(|b| b.kind().jobs() > 0 && !matches!(b.kind(), Kind::Farm | Kind::Market | Kind::Logistics))
             .map(at)
             .filter(|p| (p.0 - centre.0).hypot(p.1 - centre.1) > town + REMOTE_HOME && homes_at.iter().all(|h| (h.0 - p.0).hypot(h.1 - p.1) > REMOTE_HOME_NEAR))
             .collect();
@@ -1552,68 +1546,6 @@ impl Game {
             }
         }
         true
-    }
-
-    /// A graveyard out beyond the houses, GRAVEYARD_OUT or more, its gate
-    /// toward the town and its fenced ground behind: on open land, off the
-    /// roads and fields, with as few trees to clear as can be found.
-    fn found_graveyard(&mut self, centre: (f32, f32), town: f32) -> bool {
-        self.found_graveyard_kind(Kind::Graveyard, centre, town)
-    }
-
-    /// A graveyard of this kind, well out of the town (see
-    /// `found_graveyard`).
-    fn found_graveyard_kind(&mut self, kind: Kind, centre: (f32, f32), town: f32) -> bool {
-        let mut best: Option<(f32, Pose)> = None;
-        for k in 0..60 {
-            // Further out if there is no room nearer.
-            if k == 40 && best.is_some() {
-                break;
-            }
-            let (near, far) = if k < 40 { (0.0, 200.0) } else { (200.0, 480.0) };
-            let (ux, uy) = self.unit();
-            let r = self.rng.range(town + GRAVEYARD_OUT + near, town + GRAVEYARD_OUT + far);
-            let (x, y) = ((centre.0 + ux * r).floor() + 0.5, (centre.1 + uy * r).floor() + 0.5);
-            let pose = Pose { mirror: false, span: 0, kind, x, y, dx: -ux, dy: -uy };
-            if !self.free_ground(&pose) {
-                continue;
-            }
-            let trees = if kind == Kind::Graveyard {
-                let Some(trees) = self.open_pen(&pose) else { continue };
-                trees
-            } else {
-                0
-            };
-            let cost = trees as f32 + r;
-            if best.as_ref().is_none_or(|(least, _)| cost < *least) {
-                best = Some((cost, pose));
-            }
-        }
-        best.is_some_and(|(_, pose)| self.place(pose).is_ok())
-    }
-
-    /// Whether a graveyard's fenced ground is open land, nothing built or
-    /// sown on it and no road across it - and if so, how many pixels of it
-    /// are under trees.
-    fn open_pen(&self, pose: &Pose) -> Option<u32> {
-        let (pu, pv) = GRAVE_PEN;
-        let r = GRAVE_PEN_HALF + 2.0;
-        let mut trees = 0;
-        for v in (pv - r) as i32..=(pv + r) as i32 {
-            for u in (pu - r) as i32..=(pu + r) as i32 {
-                let (x, y) = pose.world(u as f32, v as f32);
-                if !self.world.inside(x as i32, y as i32) {
-                    return None;
-                }
-                let i = self.world.idx(x as usize, y as usize);
-                let g = self.world.ground[i];
-                if self.world.cover[i] != C_NONE || !can_build(g) || is_laid(g) || self.world.wear[i] >= WEAR_DIRT {
-                    return None;
-                }
-                trees += (self.world.canopy[i] != 0) as u32;
-            }
-        }
-        Some(trees)
     }
 
     /// A woodcutter's or hunter's hut at the forest's edge: outside the town,

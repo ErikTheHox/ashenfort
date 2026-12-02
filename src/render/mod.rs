@@ -2191,8 +2191,6 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 Some(Kind::Dock) => (hair, [62 + tint, 96 + tint, 124]),
                 Some(Kind::Smithy) => (hair, [70 + tint, 54 + tint, 44]),
                 Some(Kind::Market) => (hair, [150 + tint, 70 + tint, 60]),
-                // The gravedigger in black.
-                Some(Kind::Graveyard) => (hair, [48 + tint / 2, 46 + tint / 2, 50]),
                 _ => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
             },
             // The homeless in rags.
@@ -2205,7 +2203,6 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
         // both shrink with the world as the view zooms out.
         let size = (if n.adult(day) { 4 } else { 2 }) / z;
         if size >= 4 {
-            // A gravedigger walks the way planned while at work, and digs at the plot.
             // A farmer out in the fields, and what the farm is doing there.
             let field = (trade == Some(Kind::Farm) && n.state == State::Work).then(|| game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref())).flatten();
             // At a work yard: which spot they are making for, and whether
@@ -2214,11 +2211,8 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 let s = b.pose.spot_at(n.tx, n.ty)?;
                 Some((s.labour, (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6))
             });
-            let digging = trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0;
-            let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state) || (n.state == State::Work && trade == Some(Kind::Graveyard))) {
+            let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state)) {
                 (Act::Walk, Some(p))
-            } else if digging {
-                (Act::Dig, Some(n.look))
             } else if chopping {
                 (Act::Chop, None)
             } else if let Some(h) = field.filter(|s| s.task == Task::Sow && s.sowers.contains(&n.id)).map(|s| s.heading) {
@@ -2286,9 +2280,6 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             let bucket = n.state == State::Fire && n.next >= n.path.len() && (n.tx - n.x).hypot(n.ty - n.y) <= 1.0 && ((time * 2.0) as u32 + n.work) % 2 == 0;
             let load = if bucket {
                 Some([96, 140, 180])
-            } else if n.corpses > 0 && n.cart == 0 && !digging {
-                // One of the dead, wrapped in a shroud.
-                Some([206, 200, 184])
             } else if n.bundle && n.carry == 0 {
                 Some([198, 170, 120])
             } else if yard_work.is_some_and(|(_, at)| !at) {
@@ -2492,7 +2483,7 @@ fn face_toward(dx: f32, dy: f32) -> Option<u8> {
 fn walking(s: State) -> bool {
     matches!(
         s,
-        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToPave | State::ToMow | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee | State::Cart | State::Fire
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToPave | State::ToMow | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee | State::Fire
     )
 }
 
@@ -3174,7 +3165,7 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
     for n in game.npcs.iter().filter(|n| (n.cart > 0 || n.wagon) && n.visible()) {
         let load = (n.carry > 0).then_some(n.cargo);
-        let cloth = n.wagon || n.corpses > 0;
+        let cloth = n.wagon;
         if n.cart == 1 && !n.wagon {
             let (x, y, a) = trail(n, 5.5);
             let water = game.with_water_cart(n);

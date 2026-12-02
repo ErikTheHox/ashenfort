@@ -215,7 +215,7 @@ impl Game {
     /// home, not guests, nor whoever is running from the dead or carrying
     /// them, in camp or on the road in or out.
     fn fights_fires(n: &Npc, day: u32) -> bool {
-        n.adult(day) && !n.guest && n.corpses == 0 && !matches!(n.state, State::Fire | State::Flee | State::Hide | State::Gone | State::Arrive | State::Leave | State::Camp | State::Cart)
+        n.adult(day) && !n.guest && !matches!(n.state, State::Fire | State::Flee | State::Hide | State::Gone | State::Arrive | State::Leave | State::Camp)
     }
 
     /// Calls a fire brigade to a burning building: the nearest one whose

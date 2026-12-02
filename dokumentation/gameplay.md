@@ -523,10 +523,10 @@ a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to w
 | Smithy | `4 1` | Soot-banded workshop with a glowing stone forge at its side, and before the forge a work yard of trodden earth with a low rail, open toward the door: the anvil in the middle, the quenching trough at the far side, coal by the forge, the rack for bars and tools along the front. The smiths go round it - a bar from the rack, the bellows, the anvil (sparks fly), the trough, the rack - the second half a round behind, striking at the anvil's other side. The walking is only to look at: tools are made as fast as ever | 2 | 25 and 10 bricks (since 2026-11-25), and 20 stone (since 2026-12-01, the owner's, as it is) | Forges two tools from an iron ingot, while the stores hold fewer than the places of work want, or than the least kept (see *The least kept in store*) Its work yard stands before the forge, or beyond it where there is room (chosen by free ground when placed). Bars of iron to work and tools made lie on the rack. |
 | Smelter | `4 3` | A soot-banded plank workshop and a round furnace of coursed stone at its side, the glow at its mouth; before the furnace a railed work floor with heaps of ore, coal and slag. The smelters go round it: ore from its heap, the bellows, coal from its heap, the bellows | 2 | 25 wood, 15 stone, 10 bricks (the bricks since 2026-11-25) | Smelts an iron ingot from a unit of iron ore and one of coal (the coal carried to it), five at a batch (since 2026-11-21: five ore and five coal in, five ingots out, at the same pace as before). Out of either, its smelters fetch it themselves from the nearest store - or straight from a mine's yard or a charcoal burner's kiln, as do all workshops for their input and supplies (iron for the smiths, wood for the tannery). Ingots are the iron every smith works Ingots made are stacked by the slag. |
 | Charcoal burner | `4 4` | A canvas tent, and behind it the kiln: a wide circle of blackened earth, the wood stacked on it as high as it is filled; once lit a smouldering mound of turf with embers breathing through and smoke rising for days; burned out, a heap of coal | 1 | 10 | Its burner fells the trees about it and stacks the wood in the kiln, 50 wood. Full, the kiln is lit and burns on its own for 2 days (4 till 2026-12-02, the owner: "produce coal in 2 days, but same output"), then leaves 25 coal, which waits at the kiln for carts to fetch. While it burns or holds coal it wants nobody: its burner is let go to other work |
-| Fire brigade | `6 4` | A cart house under red clay tiles, a round stone cistern at its side, and before it its fire wagon - a red horse cart with a water tank, its horse in the shafts - while it is home (a hand cart with a barrel till it has a horse) | 0 | 20 | One fire wagon for any fire - the nearest brigade with its wagon home goes, however far (since 2026-11-30; within 400 px till then; see *Fire*): the 15 nearest the brigade run to it, one drives it there, all put the fire out from it, no bucket line and no water near needed. Keeps one horse, fed hay. Nobody works there. (Pointed at when placing, the reach of every brigade was ringed from 2026-11-22 till 2026-11-30.) |
+| Fire brigade | `6 3` (`6 4` till the graveyard went, 2026-12-02) | A cart house under red clay tiles, a round stone cistern at its side, and before it its fire wagon - a red horse cart with a water tank, its horse in the shafts - while it is home (a hand cart with a barrel till it has a horse) | 0 | 20 | One fire wagon for any fire - the nearest brigade with its wagon home goes, however far (since 2026-11-30; within 400 px till then; see *Fire*): the 15 nearest the brigade run to it, one drives it there, all put the fire out from it, no bucket line and no water near needed. Keeps one horse, fed hay. Nobody works there. (Pointed at when placing, the reach of every brigade was ringed from 2026-11-22 till 2026-11-30.) |
 | Town planner | `6 1` | A square office of stone under a hipped tile roof, and out of the middle of its back wall a round room under a cap tiled in rings, a banner at its top | 1 | 20 | The villagers mark out buildings of their own only inside its build area - the hall has none since 2026-11-27 (see *The build area and its zones*): how wide, and how much of homes, farmland, workshops and stores goes there, are set on its panel - its site's too, pinned, so everything can be set in one go before it is built, though nothing takes hold until it is (since 2026-11-25, the owner's; the panel says TAKES HOLD ONCE BUILT). One clerk sits in it, last in the work order - for the look of it: the area counts as soon as the office stands. Only the player builds one (since 2026-11-23, the owner's). |
 | Bridge | `6 2` | Plank deck 17 pixels wide with rails, as wide as a busy road | — | 50 | The only way over water |
-| Paving yard | `6 5` (the demolish tool `6 6` since 2026-11-27; it has Delete and G too) | A tool shed under shingles, and behind it a railed yard of trodden earth: three stacks of setts in coursed rows and a heap of sand; menu picture by PixelLab | — | 30, and 15 stone (as it costs, raised) | Sets stone a day aside for the stone roads on its panel, 10 to begin with, 0 to 100 (since 2026-11-27, the owner's: the town plan's ROADS slider till then); no roads are paved without one. Its card charts the stone it used each of the last seven days, today's so far last (since 2026-12-01, the owner's). The player's alone (see *Stone roads*) |
+| Paving yard | `6 4` (`6 5` till 2026-12-02; the demolish tool `6 5` since, `6 6` from 2026-11-27; it has Delete and G too) | A tool shed under shingles, and behind it a railed yard of trodden earth: three stacks of setts in coursed rows and a heap of sand; menu picture by PixelLab | — | 30, and 15 stone (as it costs, raised) | Sets stone a day aside for the stone roads on its panel, 10 to begin with, 0 to 100 (since 2026-11-27, the owner's: the town plan's ROADS slider till then); no roads are paved without one. Its card charts the stone it used each of the last seven days, today's so far last (since 2026-12-01, the owner's). The player's alone (see *Stone roads*) |
 | Forester | `3 1` | Shingled cabin, and beside it the cutting line: logs laid end to end between rows of poles; a woodpile behind the cabin and a round chopping block before it | 4 (2 before 2026-11-19) | 25 (the owner's figure since 2026-11-30, no `COST_RAISE`; 20 before; free before 2026-11-21, the owner's; idle villagers fell trees for it meanwhile) | Fells trees, as far away as it takes, and replants; its foresters fell and chop up 30% slower than other work goes (since 2026-11-25, the owner's: about 28% less wood from a hut, its walks unhurried as before); chops up only trees lying in its own felling - within 160 px of the hut, or no farther than its nearest standing tree (since 2026-11-19; before, every forester went for the nearest felled tree within 1,500 px, so all crowded into the first forester's area): two days felling, then a day planting (since 2026-11-18; the huts' days staggered). Felling leaves the ground bare; the hut remembers its last 40 spots felled, and on the planting day its foresters set three saplings round each and fell nothing - done once all are planted. It plants instead of felling while the wood would have nowhere to go (the stores full of wood, or those within 240 px of the hut), and fells instead of planting while the town has under half the wood it aims for. Once the town has the wood it aims for, a hut with felled ground left keeps its foresters planting it, day after day, though the plan wants no more wood; once all of it is planted they are let go to other work (since 2026-11-19; before, the plan let them go and the ground stayed bare). Its hand cart carries the logs in: once ten wait, a forester pushes up to three loads to a store. No horse. **Its foresters clear the loose stones round it** (since 2026-11-29, the owner's): after every 8 trees they fell (`FORESTER_STONE_EVERY`), the next one out mines the nearest stone within 150 px of the hut (`FORESTER_STONE_REACH`) instead - one at a time, the turn kept till the stone is mined - and carries it to a store; with no room for stone in any store, onto a pile at the hut (up to 40) for the haulers. Once none lies within reach, they only fell. **Two modes on its card** (since 2026-11-30, the owner's): CUT & PLANT, every hut's at first and all the above, or CLEAR CUT: it fells as the town wants wood and never plants - no planting day, and once the wood is in its foresters go to other work and the ground stays bare (trees still seed themselves on it, as anywhere). The hut keeps noting its last 40 spots felled either way, so set back to CUT & PLANT it plants those |
 | Forager | `2 2` | Thatched round hut and a tent of hides, two baskets by the door - berries and mushrooms | 2 | 10 | Roams the woods within 250 px of the hut for mushrooms, berries and roots (food); not in winter, when there is nothing to gather. They grow only under trees, so a hut among fields, grass or houses finds little or nothing. Huts whose 250 px areas overlap share what grows there, as docks share their water: a second hut beside the first adds little (the owner, 2026-11-20). Placing one, or pointing at one, shows its area as a gold ring, and the other foragers' areas paler; placing one also says how good the spot is (since 2026-11-21): EFFICIENCY 63% - the share of its area under trees, woods another hut also works counted at its share, so 100% is all woods and its own - and how many others it shares with. A hunter's lodge the same |
 | Hunter's lodge | `2 3` | A log cabin under shingles, a frame of hides stretched to dry beside it, and by the door a rack of meat smoking over a low fire | 2 | 10 | Its hunters hunt within 250 px of the lodge, all year, under trees only: game lives in the woods, so a lodge among fields, grass or houses brings in little or nothing, and lodges whose areas overlap share the game (the owner, 2026-11-20: hunters do not stack; three side by side make about 1.25 times one). Placing one, or pointing at one, shows its area as a gold ring, and the other lodges' areas paler (a fishery likewise, 200 px round its pier's tip). Small game: 3 meat a kill, and a hide from about every other kill. They carry their kills home to the lodge, where the meat and hides wait for the haulers, and stop while 36 meat waits there |
@@ -547,7 +547,6 @@ on working meanwhile. Its card shows UPGRADING with the work as a bar, and BRING
 what it takes while anything is still missing. Done, it is upgraded as before. Every upgrade takes at
 least 40 bricks (`UPGRADE_BRICKS`; the owner, 2026-11-27: "all upgrades require at least 40 bricks"), so
 none comes before a brick kiln.
-| Graveyard | `6 3` | A standing stone beside a gate, and behind it a square fenced ground (40 px across, a post at each corner; round until 2026-11-22) where the graves lie in straight rows | 1 | 8 | Its gravedigger first clears the trees from the fenced ground, then fetches the dead from where they lie and buries them, the far rows first. 21 graves, three rows of seven; then another graveyard is wanted. On the build menu under *Town*, with no key |
 
 Mines stand on nodes: the richest spots of stone, coal and iron, found when the map is made,
 no two of a kind within 600 px of each other (so there are few), and always one of coal and one
@@ -698,7 +697,7 @@ faster houses). In order of urgency:
 | A forester, mine or charcoal kiln more than 240 px from any store | A storage yard 30-70 px from it, on the busiest ground - one for all it brings within reach - set in against what stands nearest (since 2026-12-01, *Built tight*) |
 | People bringing in food more than 240 px from any store - a farm, forager, hunter, fishery, mill, bakery, brewery, pig farm or hay cutter | A barn by the workplaces (a small barn until 2026-11-22), beside a path, on the same bank (never across water from what it serves) |
 | Any other workplace that makes goods, more than 240 px from any store (since 2026-11-22: a small barn before, which no longer keeps what they make) | A storage yard, placed the same way (a small yard until 2026-11-22; and until then a mine with no store within 90 px got a small yard 24-50 px from it) |
-| A workplace (not a farm, market or graveyard) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
+| A workplace (not a farm or market) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
 | Too little room for the harvest | A barn by the farms, houses and food trades, toward the town hall |
 | A good's stores nine tenths full, or a load of it waiting at its maker with no room for it (since 2026-11-20) | The store that holds the most of it - a storage yard (whatever it keeps) or a barn (food and its makings) - beside its makers, else in town; one of a kind at a time |
 | 100 people, then 400 (and every 200 more) | The first tavern as near the town hall as it fits (since 2026-11-24, the owner's), before any alehouse; the others where the village is busiest |
@@ -774,7 +773,6 @@ pixels wide, from the front wall out past the cell the door opens onto and six m
 put with its own door facing into another (storage yards, walked into from any side, have no lane). A farm's own house obeys it too, and nothing of a building's own yard - an alehouse's tables, a forager's racks - is laid on the cell its door opens onto (since 2026-11-24: at some headings they shut the door, and nobody could walk in).
 | A home with no fire within 110 px | A fire pit nearby, while there are fewer than one per 50 villagers |
 | 100 people, and 6 houses or more outside every fire brigade's reach (400 px) | A fire brigade where the most such houses are within its reach (since 2026-11-22) |
-| The dead lying waiting, and no graveyard with room (comes right after water, before food) | A graveyard well out of the town: 120 to 320 px beyond the houses' reach (to 600 if there is no room nearer), on open ground off the roads and fields, with as few trees on its fenced ground as can be found, its gate toward the town |
 | 40 people (and every 150 more) | A bridge where it opens up land they cannot reach yet: ground to walk on at its far end, not water or a shore's edge (since 2026-11-24; a second bridge was marked out beside the first, out into the bay) |
 | The town plan short (since 2026-11-18): an industry holding under half its aim, every place in it filled and none a site, and free hands to work another | Another of its workplaces: a forester (within the cap of one for every 60 people and 12.5 homes and sites, since 2026-11-30), a hunter's lodge or forager's hut, a stone, coal or iron mine (or a charcoal burner for coal), a smelter by the iron mine - only while every smelter that stands has ore to smelt and the stores hold a day's ore (27) for another (since 2026-11-23) - or the weaponsmith's, arrowsmith's or leatherworker's whose arms are short: short of what the stores hold the metal for, and only while every one of its kind that stands has work, a weaponsmith's for every 100 people and an arrowsmith's for every 150 at most (since 2026-11-23) |
 
@@ -801,7 +799,7 @@ the foresters and mines its goods come from, and the rest beside it. The food tr
 and barns - mill, bakery, brewery - go by the farms, the houses and each other. Each pull is soft:
 a site counts for more the nearer it is to its own kind and to the town hall, weighed with how
 busy the ground is, so a very busy road can still win. What has a reason to be out stays out:
-lodges and mines, farms, docks and the graveyard; the yards and barns by far-off work; the
+lodges and mines, farms and docks; the yards and barns by far-off work; the
 smelter by its iron mine. Villagers build storage yards only by far-off work, so in the town only
 the armory joins the industry. The smiths go where their work is wanted (since 2026-11-23, the
 owner's; for a day before, all beside a smelter): the smithy by a store among the farms,
@@ -1324,7 +1322,7 @@ owner). What you mark yourself goes anywhere, as before.
   the hall. One whose area holds the hall plans about the hall and its town, as the hall did.
 - **What it does not cover**: mines, fisheries, clay pits and bridges still go only where the
   ore or the water is - so only if that lies inside an area; a farm's own house goes with the
-  farm whatever the homes' weight; anything of no zone (graveyards, bridges) goes anywhere
+  farm whatever the homes' weight; anything of no zone (bridges, towers) goes anywhere
   inside an area. The tents the homeless pitch and the roads are not planned.
 - A small area fills up, and then the villagers stop building there. That is the point of it.
 
@@ -1375,10 +1373,10 @@ gathers carts, horse carts and hay from the other stores.
 
 **A site is cleared whole before anything goes up** (the owner's, 2026-11-29): its builders fell
 every tree and mine every loose stone on all of its ground - its buildings and, beyond them, a
-mine's horse gin and pen, a sheep, pig or horse farm's pen, a graveyard's fenced ground (only
+mine's horse gin and pen, a sheep, pig or horse farm's pen (only
 the buildings themselves before; a pen's stones were never mined). What they leave (a stone
 they cannot get to), a building put up whole, and an old save's are cleared by its people
-first: a new mine's miners, a shepherd, a horse breeder, a gravedigger fell the trees there and
+first: a new mine's miners, a shepherd, a horse breeder fell the trees there and
 then mine the stones (carried to a store) before their own work, and the trees are wood for the
 village.
 
@@ -1599,7 +1597,7 @@ stops (night, a meal) another farmer takes their place the next morning. A field
 (built on or trodden into paths before the sowers got there) is picked again and the sowing goes
 on. As a farm's field is large, villagers found another farm for every 40 of them.
 No field is sown on ground another building keeps - an animal farm's pen and the lane to its
-gate, a henhouse's run, a graveyard, a tavern's yard - from the day its site is marked out
+gate, a henhouse's run, a tavern's yard - from the day its site is marked out
 (since 2026-11-30, the owner's: a pen's site was sown over before its fence went up). A farmer
 stopped by a building in the field - a house, a market, a stable - walks round it (since
 2026-11-30, the owner's: before, they stood against it stepping to and fro, some a whole day;
@@ -1698,12 +1696,11 @@ from the nearest point of its road with a clear way.
 Since 2026-11-22 (the owner's: a house could be built in a sheep farm's pen while the farm went up,
 its fence standing only once it was finished; and two sheep farms side by side had their pens over
 each other, a shepherd stuck against the other's fold) a sheep, pig or horse farm keeps its pen and
-the lane along its shed to the pen's gate, and a graveyard its fenced ground, from the day the site
-is marked out. No pen goes on another's, nor on a tavern's yard; two
+the lane along its shed to the pen's gate, from the day the site is marked out. No pen goes on another's, nor on a tavern's yard; two
 sheep farms side by side stand about 41 px apart, middle to middle. The ghost shows the pen's fence
 and, faintly, the pen and the lane. While the site is built, the fence line to come is staked out
 on the ground (since 2026-11-23, the owner's): a stake every 4 px with pale twine between, open at
-the gate - the graveyard's too, and a henhouse's run (since 2026-12-01, the owner's). Zoomed out
+the gate - a henhouse's run too (since 2026-12-01, the owner's). Zoomed out
 further than 2, only the twine shows. The fence goes
 up in its place when the building is finished. Walls may still be drawn through any of it: a wall across a pen
 becomes part of its fence. Tents and camp fires keep off it too; a company's camp keeps its ring
@@ -1751,7 +1748,7 @@ near sites); the rest by how near they are. A builder on a wall's site works on 
 While more building sites want hands (their material there or on its way) than there are
 villagers without work, the workmates beyond the first of every workplace leave their work to
 build and carry for the sites - all but those who make food (farms, foragers, hunters, fishers,
-millers, bakers, hay cutters), the logistics haulers and the gravediggers
+millers, bakers, hay cutters) and the logistics haulers
 (since 2026-11-20; before, only villagers without work built, and a fast-growing town's sites
 waited on a handful of them).
 
@@ -1854,23 +1851,13 @@ else in the village minds the weather: it is for the eye.
 ## What the village remembers
 
 - **The dead** lie where they died, wrapped in a shroud - at the door, if they died at home -
-  until someone takes them to a graveyard. Crows wheel over them.
-- **The gravedigger** of a graveyard fetches the nearest of them, carries them in through the
-  gate and digs their grave in the next free plot, which takes about three hours.
-  Whoever is carried is buried before the day's work ends. With no graveyard, or none with room,
-  the dead wait.
-- **Haulers cart the dead.** A hauler with a cart and nothing to haul - most often one of the
-  logistics center's - goes out for the nearest of the dead not yet at a graveyard, lifts on any
-  others lying within 60 px while the cart has room (three on a hand cart, six on a horse cart),
-  and lays them down outside the gate of the nearest graveyard with room, for its gravedigger.
-  No more carts go than there are dead lying out, and however far from a graveyard they lie
-  they are brought in - by way of the town hall, where no graveyard's own roads reach (since
-  2026-11-24: before, every free cart went for the same nearest of the dead, and those lying
-  beyond a graveyard's reach were lifted, laid down again and left to the next cart, for good).
-- **Graves** are mounds of earth with a wooden cross at the head, in rows across the fenced
-  ground, all lying head to the back. A grave grows over in a season. In its last season, two
-  years after it was dug, its cross is gone and the mound sinks to a strip; then the grave is
-  gone and its plot free for another. Graves are walked round, and nothing is built over them.
+  **a day**, as the enemy's bones do, and are gone; a necromancer may raise them meanwhile.
+  Crows wheel over them. (Since 2026-12-02, the owner: the graveyard "does not rely carry a
+  purpose any more". Till then a graveyard's gravedigger fetched them and buried them in rows of
+  graves that grew over and sank in two years, haulers with carts and nothing to haul carted
+  them to its gate, and the villagers founded a graveyard well out of the town when the dead
+  waited. A save's graveyards are pulled down as it loads, its graves' mounds laid back as bare
+  ground.)
 - **Bones and blood.** Where one of the dead is cut down its bones lie **a day** and are gone
   by themselves - nobody carts them off (since 2026-11-29, a play tester's ask and the owner's
   ruling; till then they lay till a mass grave's diggers buried them, and that building is
@@ -1885,7 +1872,7 @@ else in the village minds the weather: it is for the eye.
 
 - **Lightning** strikes the ground in a little under half the thunderstorms, about once a year,
   somewhere within 800 px of the town hall. It hits the nearest building within 30 px of there,
-  which catches fire if it can burn (the town hall, the armory, fire pits and graveyards
+  which catches fire if it can burn (the town hall, the armory and fire pits
   cannot); else the nearest tree,
   which starts a forest fire; else the bare ground, which is only scorched.
 - **A forest fire** burns out from the tree to a radius of 12 to 28 px over one to three hours,
@@ -1958,7 +1945,7 @@ None of this changes what anyone does.
 - **Animals:** hens pecking before a third of the houses by day; a dog at every fifth house, at the
   heels of its children at play or lying on the porch; a cat's eyes in the dark at every seventh;
   crows on the stubble in autumn and winter, lifting now and then to settle elsewhere, and wheeling
-  over graves and bones.
+  over the dead and bones.
 - **The stocks** stand before the town hall, someone in them on one day in three.
 - **People:** the homeless go in rags; whoever had ale that evening weaves on the way home.
 
@@ -2273,7 +2260,7 @@ the next raid while the dead are on the map. Cards and panels at the right open 
 no note: the ghost is green or red, and a refused site says why when clicked. The ghost keeps
 one shape wherever it is moved, and the building is built as it shows (since 2026-11-21: a
 brewery's, smithy's or fishery's ghost changed between its layouts as it was moved about); the
-buildings the villagers found themselves still take whichever layout fits the ground. A tavern's ghost shows its drinking yard of benches before it as a dotted area. A trading post's ghost shows its ring, the traders' compound (since 2026-11-21, the owner): the fence circle, open by the shed and at the wagon gate, with the ground inside faintly tinted - green, or red where the post cannot go - so its size is plain before it is marked. A horse farm's, a sheep or pig farm's and a graveyard's show their pen's fence the same way. Clicking a villager with a hand cart or a horse cart shows, at the top left, what it carries, where it set out from and where it is going (and where after, if it is carrying a load on), the building it came from marked red and the one it goes to green with a dotted line to it; `Esc` or a click elsewhere lets it go.
+buildings the villagers found themselves still take whichever layout fits the ground. A tavern's ghost shows its drinking yard of benches before it as a dotted area. A trading post's ghost shows its ring, the traders' compound (since 2026-11-21, the owner): the fence circle, open by the shed and at the wagon gate, with the ground inside faintly tinted - green, or red where the post cannot go - so its size is plain before it is marked. A horse farm's and a sheep or pig farm's show their pen's fence the same way. Clicking a villager with a hand cart or a horse cart shows, at the top left, what it carries, where it set out from and where it is going (and where after, if it is carrying a load on), the building it came from marked red and the one it goes to green with a dotted line to it; `Esc` or a click elsewhere lets it go.
 
 **Badges** (2026-11-19): a round badge with a ring that fills clockwise from the top. Over the
 trader, from the moment its caravan comes into sight until it sets off home, a sack of coin: the

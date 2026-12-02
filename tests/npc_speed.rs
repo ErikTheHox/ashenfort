@@ -289,7 +289,7 @@ fn a_good_waiting_where_it_was_made_is_looked_for_among_its_makers() {
 }
 
 /// Whether a building fits a spot asks only the few buildings that keep
-/// ground clear before them - taverns, alehouses, graveyards, picked
+/// ground clear before them - taverns, alehouses, animal farms, picked
 /// out once - whether the spot is theirs, not every building for every
 /// pixel of the footprint: the same answer for every spot tried across a
 /// town, at least ten times as fast.
@@ -297,7 +297,7 @@ fn a_good_waiting_where_it_was_made_is_looked_for_among_its_makers() {
 fn a_spot_is_checked_against_the_few_that_keep_ground() {
     let mut game = town(2048, 500, 0);
     stand(&mut game, Kind::Tavern);
-    stand(&mut game, Kind::Graveyard);
+    stand(&mut game, Kind::PigFarm);
     let hall = game.buildings[game.hall.unwrap() as usize].as_ref().unwrap().pose;
     let spots: Vec<Pose> = (0..900)
         .map(|k| Pose { mirror: false, span: 0, kind: [Kind::House, Kind::Farm, Kind::Tavern, Kind::Tent][k % 4], x: hall.x - 600.0 + (k % 30) as f32 * 40.0 + 3.0, y: hall.y - 600.0 + (k / 30) as f32 * 40.0 + 5.0, dx: 0.0, dy: 1.0 })

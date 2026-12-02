@@ -215,7 +215,6 @@ impl Game {
             State::Arrive => return (s("WALKING IN FROM THE EDGE OF THE MAP"), v(if n.guest { "A TRAVELLER ON THE ROAD" } else { "A NEWCOMER COME TO LIVE HERE" })),
             State::Leave => return (s("WALKING ON, OUT OF THE MAP"), v("A TRAVELLER MOVING ON")),
             State::Camp => return (s("IN CAMP FOR THE NIGHT"), v("ON THE ROAD WHEN NIGHT FELL")),
-            State::Cart => return (s("CARTING THE DEAD"), v("BODIES LIE OUT: THEY GO TO THE GRAVEYARD BEFORE ANY LOAD")),
             State::Play => return (s("PLAYING ROUND THE HOUSE"), v("A CHILD: PLAY, AND HOME TO EAT")),
             State::Gone => return (s("GONE"), Vec::new()),
             _ => {}

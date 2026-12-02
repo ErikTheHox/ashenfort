@@ -2097,8 +2097,8 @@ impl Game {
             let mut near_by: Vec<(f32, usize)> = npcs
                 .iter()
                 .enumerate()
-                .filter(|(_, n)| n.adult(day) && !n.guest && n.up.is_none() && self.hall != Some(n.job) && !n.on_the_way() && n.carry == 0 && n.cart == 0 && n.corpses == 0)
-                .filter(|(_, n)| !matches!(n.state, npc::State::Gone | npc::State::Fire | npc::State::Cart | npc::State::Arrive | npc::State::Leave))
+                .filter(|(_, n)| n.adult(day) && !n.guest && n.up.is_none() && self.hall != Some(n.job) && !n.on_the_way() && n.carry == 0 && n.cart == 0)
+                .filter(|(_, n)| !matches!(n.state, npc::State::Gone | npc::State::Fire | npc::State::Arrive | npc::State::Leave))
                 .map(|(i, n)| ((n.x - door.0).hypot(n.y - door.1), i))
                 .filter(|&(d, _)| d < TOWER_CALL)
                 .collect();

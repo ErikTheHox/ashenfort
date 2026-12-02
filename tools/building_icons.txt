@@ -42,7 +42,6 @@ armory|thick-walled stone armory with a tiled roof, shields and swords on a rack
 arrow_supply|large wooden box full of arrows under a small plank roof on posts
 explosive_storage|low stone shed with a red tiled roof and a heavy door, and beside it a small fenced yard with stacked dark powder barrels and a pile of round black iron bombs
 bridge|short wooden plank bridge with railings over a little stream
-graveyard|small graveyard with wooden grave markers inside a low stone wall, a bare dead tree
 fire_brigade|small medieval fire station: a stone cart house with a red tiled roof and wide open doors, a brass bell on a post, and a wooden hand cart carrying a large water barrel with buckets before it
 town_planner|grey stone office with a red tiled roof and a round stone tower room with a red conical roof in the middle of its front, a red banner on the tower, a large parchment town map on a wooden easel before it
 paving_yard|small paving yard: a small wooden tool shed with a shingled roof at the back, in front of it large neat stacks of grey square cobblestones and a stretch of freshly laid grey cobbled road, a low wooden rail
