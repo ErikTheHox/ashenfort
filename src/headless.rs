@@ -3269,6 +3269,23 @@ fn ui_shots(game: Game, args: &Args) {
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, name);
         session.pinned = None;
     }
+    // A horse farm's card (the owner, 2026-12-02): hay > the next foal, its
+    // ring the breeders' work toward it, its tip when it comes. Two
+    // breeders, half a foal raised, two horse carts wanting horses.
+    let spots = [(-300.0, 0.0), (300.0, 0.0), (0.0, 300.0), (0.0, -300.0), (300.0, 260.0), (-300.0, -260.0), (300.0, -260.0), (-300.0, 260.0)];
+    if let Some(farm) = spots.iter().find_map(|&(dx, dy)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Stable, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 }).ok()) {
+        if let Some(b) = session.game.buildings[farm as usize].as_mut() {
+            (b.workers, b.yard_clear, b.horsed) = (2, true, true);
+            b.goods[Cargo::Hay as usize] = 5;
+            b.stored = (crate::config::HORSE_TICKS / 120) as u8;
+        }
+        session.game.horse_carts = 2;
+        session.pinned = Some(farm);
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_horsefarm");
+        session.pinned = None;
+    } else {
+        println!("  no room for card_horsefarm");
+    }
     // A farm marked out, picked: all of it marked - barn, silo and shed -
     // and its land (the owner, 2026-11-26).
     let farm = [(-200.0, 160.0), (200.0, 160.0), (-200.0, -160.0), (200.0, -160.0)].iter().find_map(|&(dx, dy)| {
