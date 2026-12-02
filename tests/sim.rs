@@ -8800,7 +8800,9 @@ fn the_first_clay_pit_stands_by_the_sixth_day_of_spring() {
 /// iron mine, no house of tier 2 and no kiln, nobody marks a clay pit; an
 /// iron mine placed, the villagers mark a clay pit by the water - some 600
 /// px off, beyond the 320 they looked before - and a brick kiln, with no
-/// stone in store; from the first day of summer a second kiln.
+/// stone in store, and with it the first charcoal burner for its coal (the
+/// owner, 2026-12-02; no coal mine marked); from the first day of summer a
+/// second kiln.
 #[test]
 fn bricks_are_started_by_an_iron_mine_and_by_summer() {
     let mut world = World::blank(2048);
@@ -8821,6 +8823,9 @@ fn bricks_are_started_by_an_iron_mine_and_by_summer() {
     game.set_stock(Cargo::Food, 3_000);
     game.set_stock(Cargo::Wood, 3_000);
     game.set_stock(Cargo::Stone, 0);
+    // (Coal enough that none is short: a charcoal burner comes with the
+    // kiln, not for want of coal.)
+    game.set_stock(Cargo::Coal, 100);
     game.autonomy = true;
     // (Past the first days, which are the player's: GRACE_DAYS.)
     game.clock.tick = (GRACE_DAYS + 1) as u64 * DAY_TICKS as u64;
@@ -8828,12 +8833,14 @@ fn bricks_are_started_by_an_iron_mine_and_by_summer() {
     run(&mut game, FAR_INSTALL_DELAY as u32 + DAY_TICKS / 2);
     // (The first clay pit comes in any case, since 2026-11-26; no kiln yet.)
     assert_eq!(of(&game, Kind::TileKiln), 0, "no bricks wanted yet in spring");
+    assert_eq!(of(&game, Kind::CharcoalBurner), 0, "nor coal for them");
     game.world.nodes = vec![(1024.0, 1420.0, G_IRON)];
     game.place_built(pose(Kind::IronMine, 1024.5, 1420.5, 0.0, -1.0)).unwrap();
     run(&mut game, DAY_TICKS);
     let pit = game.buildings.iter().flatten().find(|b| b.kind() == Kind::ClayPit).map(|b| (b.pose.x, b.pose.y));
     assert!(pit.is_some_and(|p| p.0 - 1024.0 > 320.0), "a clay pit by the water, beyond 320 px: {pit:?}");
     assert_eq!(of(&game, Kind::TileKiln), 1, "a brick kiln for the iron mine, no stone in store");
+    assert_eq!(of(&game, Kind::CharcoalBurner), 1, "and the first charcoal burner with it, for its coal");
     assert!(game.clock.day() < SEASON_DAYS, "still spring");
     let summer = SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
     let left = (summer - game.clock.tick) as u32;

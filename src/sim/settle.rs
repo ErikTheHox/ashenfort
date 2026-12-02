@@ -206,6 +206,13 @@ impl Game {
                 return;
             }
         }
+        // The first charcoal burner with the first brick kiln, whose bricks
+        // it fires (the owner, 2026-12-02: "vilagers found the first charcoal
+        // burner at the same time as a kiln is built") - unless a coal mine
+        // is marked already. The player's own counted.
+        if of(Kind::TileKiln) > 0 && of(Kind::CharcoalBurner) + of(Kind::CoalMine) == 0 && afford(Kind::CharcoalBurner) && self.seek(Kind::CharcoalBurner, |g| g.found_lodge(Kind::CharcoalBurner, centre, town)) {
+            return;
+        }
         // Arms by summer, ahead of the other sites too (the owner,
         // 2026-11-26): the first arrowsmith from ARROWSMITH_DAY, the first
         // woodwright from WOODWRIGHT_DAY - and from the first day of summer

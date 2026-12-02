@@ -4842,6 +4842,8 @@ think of the menu for it as well so it does not get same key as another building
   (FOOD holds ten, one to a digit: the mushroom farm took the sheep farm's place, 2 4, so no other food building's key moved; the sheep farm went last in RESOURCES, 3 9)
 do one more per 90 instead
   (The first still from 60 people, then one more for every 90 more: 60, 150, 240)
+lets look into splitting food bottom menu (builder menu) into 2 groups, the base production, not requiering inputs, and the "food refinerys" thake some input and multiplyes the production. give me name for these 2 bottom menus, we might have to move the map up above this menu now on smaller screens, allow the map to change size. also sugest names for the new food catagorze
+  (Answers: HARVEST - farm, forager, hunter's lodge, fishery - and KITCHENS - mushroom farm, pig farm, henhouse, mill, bakery, brewery; KITCHENS right after HARVEST, every tab after a key along, the military on the comma; the minimap moves up above the tabs only where they do not fit beside it, and narrower still the tabs show their pictures alone, the names in tips; the minimap sized by dragging its corner, kept in settings.txt. At 1920 x 1080 the tabs still fit beside it: 6 px each side of a name, not 8, and the minimap 90 px, not 94)
 
 == Session 595179bf (2026-12-02) ==
 Lets talk how much hey does a mine with full horses use per day
@@ -4875,6 +4877,11 @@ Answered:
   Coal demand: Count them (Recommended)
   Lock: No lock (Recommended)
   (Measured on generated towns over two seasons: with a coal mine by day 9, bricks as before; on a map with no coal seam in reach - one charcoal burner, short of wood till day 14 - the first bricks on day ~17 instead of ~10, about 100 by day 20 against 160 by day 12)
+make charcoal burner produce coal in 2 days, but same output. vilagers found the first charcoal burner at the same time as a kiln is built
+Answered:
+  Trigger: When the kiln is marked (Recommended)
+  Coal mine: Skip it (Recommended)
+  (Measured on the same two towns: seed 1 marks a coal mine on day 5 - no change; on seed 2 the coal-short rule had marked a burner a day before the kiln, and the two-day burn brings the first bricks to day ~15-16 from ~17-18. What holds them now is the filling: one burner fells and carries the 50 wood, about five days)
 
 == Session 005d0de3 (2026-12-02) ==
 Now show me base production/resource production building and how many buildings next in the chain they can fead, in test / simulations / with optimal performance
@@ -5595,3 +5602,5 @@ yes remove the leader requirement for the shield
 2026-12-02 09:55 UTC  PR #201: A tool wears out as much sooner as it speeds the work up: 12 days at a forester's or workshop (15%), 6 at a mine or quarry (30%), 3.6 on a farm (50%)
 2026-12-02 10:16 UTC  PR #203: Brick kilns and potters fire with coal instead of wood - a unit a batch; each counts as a hearth when coal is short, so the villagers found charcoal burners for them; on a map with no coal seam in reach the first bricks come a week later
 2026-12-02 10:32 UTC  PR #205: A shield, a sword, a mail shirt and a bow each take 4 hours of work (5.4 a day for a full crew); a shield takes a leather and mail two - brought to the weaponsmith, a tannery founded for it, SHORT OF LEATHER on its card
+2026-12-02 10:52 UTC  PR #207: The food in two build tabs, HARVEST (farm, forager, hunter's lodge, fishery) and KITCHENS (mushroom farm, pig farm, henhouse, mill, bakery, brewery), each tab after a key along, the military on the comma; the minimap above the tabs where they do not fit beside it (below 1920 x 1080), the tabs pictures alone with names in tips below about 1500 px; the minimap sized by dragging its corner, kept in settings.txt
+2026-12-02 11:05 UTC  PR #208: A charcoal kiln burns two days, not four, for the same 25 coal; with the first brick kiln marked and no charcoal burner or coal mine yet, the villagers mark the first charcoal burner at once
