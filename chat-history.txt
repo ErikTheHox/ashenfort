@@ -4841,6 +4841,12 @@ Lets introduce a new food building "mushroom farm, it produces "forage" from woo
 think of the menu for it as well so it does not get same key as another building
   (FOOD holds ten, one to a digit: the mushroom farm took the sheep farm's place, 2 4, so no other food building's key moved; the sheep farm went last in RESOURCES, 3 9)
 
+== Session 595179bf (2026-12-02) ==
+Lets talk how much hey does a mine with full horses use per day
+  (3 a day: the gin pair and the cart horse, a unit each; none while they graze in spring and summer. Found: short of a full feed, the hay there was eaten and the mine still unfed)
+take all or nothing, and we want it to consume 2x in all the mines / quarrys.
+  (Two a horse at every mine and quarry, six a day for the three; all or none, short of a full feed nothing is eaten)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

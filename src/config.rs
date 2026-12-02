@@ -622,12 +622,15 @@ pub const BREW_TICKS: u32 = 480;
 /// A horse farm raises a horse every HORSE_TICKS of work, while there are
 /// fewer than HORSES_PER_MINE for every mine and its horses are fed. Each
 /// mine's pair walks its capstan, which then digs HORSE_BOOST times as fast
-/// - on days the pair has been fed: a unit of hay, or else of grain, a horse
-/// a day. Villagers found a horse farm by the stores once they have a mine
-/// and HORSE_PEOPLE people.
+/// - on days the pair has been fed: a unit of hay a horse a day (hay only),
+/// MINE_HAY_PER_HORSE at a mine. Villagers found a horse farm by the stores
+/// once they have a mine and HORSE_PEOPLE people.
 pub const HORSE_TICKS: u32 = 4800;
 pub const HORSE_BOOST: f32 = 1.5;
 pub const HORSES_PER_MINE: u32 = 2;
+/// The hay a horse at a mine or quarry eats a day, gin and cart horses alike
+/// (the owner, 2026-12-02: "2x in all the mines / quarrys"); 1 elsewhere.
+pub const MINE_HAY_PER_HORSE: u32 = 2;
 /// A smith walks a round of the work yard's spots (`building::FORGE_SPOTS`)
 /// once a batch, but never quicker than WORK_ROUND_MIN ticks: for the eye
 /// only, the work counts all the same.
