@@ -81,6 +81,12 @@ fn at_work(kind: Kind, days: u32) -> Run {
     let _ = game.apply(Command::Prioritise(i, true));
     game.add_settlers(16);
     game.set_stock(Cargo::Food, 3_000);
+    // (A mushroom farm grows while the town is short of food - by the
+    // player's minimum target here - and the barns have room for it.)
+    if kind == Kind::MushroomFarm {
+        game.set_stock(Cargo::Food, 300);
+        let _ = game.apply(Command::MinTarget(Cargo::Food, 50_000));
+    }
     // What it works on, and what it uses besides.
     let b = game.buildings[i as usize].as_ref().unwrap();
     let mut wants: Vec<Cargo> = haul::supplies(b).into_iter().map(|(c, _)| c).collect();
@@ -111,7 +117,7 @@ fn at_work(kind: Kind, days: u32) -> Run {
 fn every_workplace_makes_its_goods() {
     let kinds = [
         Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::SulphurMine, Kind::CrystalMine, Kind::StoneCircle, Kind::PowderMaker, Kind::BombForge, Kind::CannonMaker, Kind::Mill, Kind::Bakery, Kind::Smelter, Kind::Smithy, Kind::Tannery,
-        Kind::Leatherworker, Kind::Spinner, Kind::Weaver, Kind::ClayPit, Kind::TileKiln, Kind::Potter,
+        Kind::Leatherworker, Kind::Spinner, Kind::Weaver, Kind::ClayPit, Kind::TileKiln, Kind::Potter, Kind::MushroomFarm,
     ];
     let mut wrong = Vec::new();
     for kind in kinds.into_iter().filter(|k| k.in_game()) {

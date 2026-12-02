@@ -306,6 +306,18 @@ impl Game {
         {
             return;
         }
+        // A mushroom farm by the food trades while the food will not last to
+        // the harvest - it grows in winter too: one from MUSHROOM_PEOPLE
+        // people, one more for every MUSHROOM_PEOPLE more, while there is
+        // wood to spare for it (the owner, 2026-12-02).
+        if starving
+            && afford(Kind::MushroomFarm)
+            && pop >= MUSHROOM_PEOPLE * (of(Kind::MushroomFarm) + 1)
+            && spare >= MUSHROOM_SPARE
+            && self.seek(Kind::MushroomFarm, |g| g.found_in_town(Kind::MushroomFarm, centre, (48.0, 140.0)))
+        {
+            return;
+        }
         // Otherwise a farm where the soil is good, else a lodge or a forager where the forest is.
         if afford(Kind::Farm)
             // A dock counts for half: the water freezes in winter.
@@ -348,7 +360,7 @@ impl Game {
         }
         // (A drain mill's crew is there for a while only: it gets neither a
         // barn nor a house beside it.)
-        let food = |b: &&Building| matches!(b.kind(), Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::PigFarm | Kind::HayCutter);
+        let food = |b: &&Building| matches!(b.kind(), Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::PigFarm | Kind::HayCutter | Kind::MushroomFarm);
         let remote: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(food).map(at).filter(far_off).collect();
         if afford(Kind::Warehouse) && stores_coming == 0 && !remote.is_empty() && self.seek(Kind::Warehouse, |g| g.found_warehouse(Kind::Warehouse, &remote, &stores)) {
             return;
@@ -2197,7 +2209,7 @@ fn quarter(kind: Kind) -> Option<Quarter> {
     match kind {
         Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Potter | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
         Kind::Armory => Some(Quarter::Storage),
-        Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::Warehouse => Some(Quarter::Food),
+        Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::MushroomFarm | Kind::Warehouse => Some(Quarter::Food),
         _ => None,
     }
 }

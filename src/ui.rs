@@ -275,8 +275,11 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Farm),
             Tool::Build(Kind::Forager),
             Tool::Build(Kind::Hunter),
-            // (The hay cutter in RESOURCES since 2026-12-01: ten to a tab.)
-            Tool::Build(Kind::SheepFarm),
+            // (The hay cutter in RESOURCES since 2026-12-01, the sheep farm
+            // since 2026-12-02: ten to a tab. The mushroom farm took the
+            // sheep farm's place, so every other building here keeps its
+            // digit.)
+            Tool::Build(Kind::MushroomFarm),
             Tool::Build(Kind::PigFarm),
             Tool::Build(Kind::Henhouse),
             Tool::Build(Kind::Dock),
@@ -299,6 +302,9 @@ const MENU: [(&str, &[Tool]); 8] = [
             // (From FOOD, 2026-12-01, the owner's: the brewery was the
             // eleventh there, with no digit of its own.)
             Tool::Build(Kind::HayCutter),
+            // (From FOOD, 2026-12-02, for the mushroom farm: wool is what
+            // it is for.)
+            Tool::Build(Kind::SheepFarm),
         ],
     ),
     (
@@ -725,6 +731,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::ClayPit => format!("STANDS BY WATER, WITHIN {CLAY_WATER:.0} PX - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
             Kind::TileKiln => format!("AND A UNIT OF WOOD A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
             Kind::Potter => format!("AND A UNIT OF WOOD A BATCH - A HOUSE OF TIER 2 OR MORE WANTS POTTERY, WHICH LASTS {} YEARS", POTTERY_DAYS / YEAR_DAYS as i32),
+            Kind::MushroomFarm => format!("MUSHROOMS GROWN ON WOOD, ALL YEAR, WINTER TOO - {MUSHROOM_BATCHES} BATCHES A DAY - WHILE THE TOWN IS SHORT OF FOOD"),
             _ => String::new(),
         };
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
@@ -855,6 +862,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Market => "market",
         Kind::Farm => "farm",
         Kind::Forager => "forager",
+        Kind::MushroomFarm => "mushroom_farm",
         Kind::Hunter => "hunter",
         Kind::HayCutter => "hay_cutter",
         Kind::SheepFarm => "sheep_farm",
@@ -3651,6 +3659,7 @@ impl Session {
             Kind::Weaver => format!("{workers} - {} YARN TO WORK ON{held}", b.input),
             Kind::Spinner => format!("{workers} - {} WOOL OR HEMP TO WORK ON{held}", b.input),
             Kind::TileKiln | Kind::Potter => format!("{workers} - {} CLAY TO WORK ON{held}", b.input),
+            Kind::MushroomFarm => format!("{workers} - {} WOOD TO GROW ON{held}", b.input),
             Kind::ClayPit => format!("{workers}{held}"),
             Kind::Ballista => {
                 let at = g.soldiers.iter().filter(|s| s.visible() && g.ballista_at(s.x, s.y) == index).count();

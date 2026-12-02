@@ -4835,6 +4835,12 @@ can we spread them out against the wall, pick parts that is not "fastest" to wal
 Make it so that the garrison must have weapon smith or a fletcher built before it can be placed
 disbanded troops walks over mountins to go hom literly
 
+== Session c530e3f5 (2026-12-02) ==
+Lets introduce a new food building "mushroom farm, it produces "forage" from wood", works year around, takes takes wood to produce mushroom, can do say 3 batches aday, 4 workers, can have a wood storage on the outside. mushrooms can be grown outside for visual flare
+  (Answers: 2 wood into 8 forage a batch, about 6 meals a worker-day; the villagers found one too, while the food will not last to the harvest, from 60 people; the mushrooms outside fixed, on two racks of logs)
+think of the menu for it as well so it does not get same key as another building
+  (FOOD holds ten, one to a digit: the mushroom farm took the sheep farm's place, 2 4, so no other food building's key moved; the sheep farm went last in RESOURCES, 3 9)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -5531,3 +5537,4 @@ disbanded troops walks over mountins to go hom literly
 2026-12-01 23:38 UTC  PR #187: Sulphur pits and crystal veins lie where their quarry fits, turned any way (no mountain, water or stream within 32 px); a save's that fit no quarry are moved on loading - on the owner's map two crystal veins of seven could take none
 2026-12-02 07:01 UTC  PR #188: Raids rise anywhere across a way in, rolled each wave; in a valley the side gorges lead a wave as often as the mouth from the fifth raid, a gorge the whole of it - on the owner's map half through his wall, a quarter round the rock island, a quarter up the south corridor
 2026-12-02 08:11 UTC  PR #189: On a walled map each raid goes for a stretch of the town of its own - a spot on its halt's line by its dice, up to 800 px along the town from where its way meets it, walked to along the town and stormed from; open land keeps its drop
+2026-12-02 08:32 UTC  PR #190: The mushroom farm (FOOD 2 4): four growers turn 2 wood into 8 forage a batch, about 3 a day, all year - winter too - while the town is short of food; the villagers found one from 60 people while the food will not last to the harvest; the sheep farm to RESOURCES (3 9), so no other key moved
