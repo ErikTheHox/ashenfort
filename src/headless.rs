@@ -3832,6 +3832,19 @@ fn ui_shots(game: Game, args: &Args) {
         (session.tool, session.menu, session.game.locks_off) = (Tool::Build(Kind::CrystalMine), None, true);
         session.notes.clear();
         snap(&mut session, Input { mx: 260, my: 155, ..Default::default() }, "crystal_mine_snapped");
+        // Its card, built: a workshop's since 2026-12-02 - a barrel of black
+        // powder > 5 crystals, the batch's ring - and crystals in its yard.
+        session.tool = Tool::None;
+        if let Ok(i) = session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::CrystalMine, x, y, dx: 0.0, dy: 1.0 }) {
+            if let Some(b) = session.game.buildings[i as usize].as_mut() {
+                (b.input, b.workers, b.stored, b.dig) = (3, 1, 5, 0.6);
+                let b = &*b;
+                b.restamp(&mut session.game.world);
+            }
+            session.pinned = Some(i);
+            snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_crystal_mine");
+            session.pinned = None;
+        }
         (session.cam.x, session.cam.y, session.cam.zoom, session.angle, session.game.locks_off) = was;
         session.tool = Tool::None;
     }

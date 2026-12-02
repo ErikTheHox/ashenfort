@@ -84,8 +84,8 @@ All figures are first guesses, to be measured as black powder's were (*Balance*,
 
 | Building | Cost | Needs first | Jobs | Does |
 |---|---|---|---|---|
-| Crystal mine | 60 wood, 80 stone, 80 bricks, 30 iron ingots | a built powder maker | 2 | On a crystal vein. Spends a barrel of black powder on each batch of 5 crystals it brings up - the blast. Tools and hay as any mine. *Built: 50 crystals in 3 days with its horses fed, 10 barrels* |
-| Stone circle | 20 wood, 120 stone | a built crystal mine | 4 keepers | 1 crystal + 1 ale → 1 rune stone, about 6 a day. Its stones' runes are painted red and glow by night. *Built: 20 in 3 days on its own (19 at 30 px); by day, not by night (below)* |
+| Crystal mine | 60 wood, 80 stone, 80 bricks, 30 iron ingots | a built powder maker | 2 | On a crystal vein. A workshop since 2026-12-02 (the owner's): 1 barrel of black powder → 5 crystals, the blast, about 11 a day; its miners fetch the powder and keep 4 barrels. Tools as any mine, no horses (till 2026-12-02 a mine: tools and hay, the barrel spent on each batch it brought up). *Built: 50 crystals in 3 days with its horses fed, 10 barrels* |
+| Stone circle | 20 wood, 120 stone, 10 crystals (since 2026-12-02, the owner's) | a built crystal mine | 4 keepers | 1 crystal + 1 ale → 1 rune stone, about 6 a day. Its stones' runes are painted red and glow by night. *Built: 20 in 3 days on its own (19 at 30 px); by day, not by night (below)* |
 | Mage tower | 30 wood, 50 stone, 30 bricks, 10 iron ingots, 5 rune stones | a stone circle | crew 1, the mage | Lightning: below |
 | Bomb forge (a second recipe) | - | a mage tower | - | 4 iron ingots + 1 barrel of powder + 1 rune stone → 2 thunder shells |
 | Thunder mortar | 40 wood, 60 stone, 80 bricks, 20 iron ingots, 2 cannons, 5 rune stones | a mage tower and a cannon maker | crew 6 | Below |
@@ -113,7 +113,13 @@ start.
 ### Crystal mine
 
 The first mine with an input of its own: no blast without a barrel of powder in its store, and
-the barrel is used up at the blast (the count: its user has it). *Built:* the sulphur quarry's
+the barrel is used up at the blast (the count: its user has it). Since 2026-12-02 a workshop,
+as the smithy (the owner: "Make Crystal mines production of crystal like a producer, like
+smithy \"black power\" > crystals"): its card's band reads 1 black powder > 5 crystals, its
+miners fetch the powder and keep 4 barrels (the owner's), a batch takes `CRYSTAL_TICKS` - the
+mine's pace without horses (the owner's pick of two: about 11 a day, 2 barrels; with the fed
+horses' pace about 16) - and it has no horses, no hay and no horse cart; the gin and its pen
+stand empty. *Built:* the sulphur quarry's
 shape (`Kind::pit_quarry`) in its own colours - grey rock, blue crystal round the pit and in the
 yard; two miners (`CRYSTAL_MINERS`), who dig while the town holds fewer than 40 crystals; each
 batch of 5 spends a barrel, raises a cloud of rock dust from the pit and is heard (`mine_blast`,
@@ -201,7 +207,8 @@ Measured as black powder was, with the `assault` scenario (new switches beside `
 - **Thunder mortar:** the case black powder could not hold - 1,000 of the dead and 13 giants -
   with two mortars behind the wall: they are still shooting after the giants have brought the
   wall's towers down, and the giants fall. A shell aims at some 20 felled at a wall.
-- **Supply:** one crystal mine (2 barrels a day, a third of a powder maker) feeds one stone
+- **Supply:** one crystal mine (2 barrels a day, a third of a powder maker; some 11 crystals a
+  day as a workshop since 2026-12-02) feeds one stone
   circle; one circle (6 rune stones a night) feeds one mage tower shooting the whole day (30
   bolts), or 12 thunder shells - with a powder maker's whole day (6 barrels) and 24 iron ingots
   besides. (Measured, phase 1: a crystal mine with its horses fed makes some 17 crystals a day

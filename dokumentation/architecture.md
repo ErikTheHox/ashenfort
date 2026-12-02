@@ -2109,7 +2109,7 @@ entry still stands (one taken down since is passed over) - in no set order, so o
 counts and "is there any". What asks after every garrison, smith, brewery or store each tick
 (`arm_wants`, `arming`, `carpentry_but`, `capacity`) reads these, not every building. After a
 load the lists are not made till the first tick (`kinds_ready`): until then, and with the speed
-tests' switch (`Game::plain`, `PLAIN_KINDS`), every building is looked at. The same lists answer where a good waits at its maker (`producer_with`, `nearest_source`: the five kinds in `PRODUCERS`). `Kind::store_room` is a
+tests' switch (`Game::plain`, `PLAIN_KINDS`), every building is looked at. The same lists answer where a good waits at its maker (`producer_with`, `nearest_source`: the six kinds in `PRODUCERS`; the crystal mine is a workshop since 2026-12-02). `Kind::store_room` is a
 table made of `store_room_plain`, the rules, the first time a kind is asked after.
 
 Every store - the town hall, warehouses, storage yards - holds its own goods (`Building::goods`), up
@@ -3026,11 +3026,20 @@ Per frame:
    two squares.
    **The crystal mine** (`Kind::CrystalMine`) is a `Kind::pit_quarry` as the sulphur quarry is:
    its parts, spots, gin, track, `fit_pit` and the pit drawn in `Pose::pit` (`M_CRYSTAL_PIT`,
-   its yard `M_CRYSTAL`) are the sulphur quarry's. It differs in one thing: `npc::dig` lets its
-   miners dig only while a barrel of powder is in its `goods` (`haul::supplies`:
-   `CRYSTAL_POWDER`), and when a batch comes up takes one (`tally` as used), stamps
-   `Building::blasted` (seen only: `particles` raises rock dust from the pit for
-   `BLAST_DUST_TICKS`) and is heard (`Noise::MineBlast`). Their costs are `powder_cost` too.
+   its yard `M_CRYSTAL`) are the sulphur quarry's. Since 2026-12-02 it is no mine but a
+   workshop and a `FETCHER` (the owner's: "like a producer, like smithy"): `Kind::quarries` is
+   None for it and `Kind::vein` gives the node it must stand on (`node_at`, `fit_pit`, the
+   placing, the nodes drawn in hand, the track and the ground cleared for its gin and pen use
+   `vein`; the horses, the gin's hay, the own horse cart, `mines`, `yard_room` and
+   `PRODUCERS` go by `quarries`, so it has none of them). `npc::recipe` a barrel of powder into
+   `MINE_BATCH` crystals in `CRYSTAL_TICKS` (the mine's pace without horses), `input_target`
+   `CRYSTAL_POWDER`, `stocked_up` at `Game::crystals_kept`; its miners `process` round the
+   sulphur quarry's spots, and at each batch done `process` stamps `Building::blasted` (seen
+   only: `particles` raises rock dust from the pit for `BLAST_DUST_TICKS`), restamps the yard's
+   blocks (`made` is `stored`) and is heard (`Noise::MineBlast`). A save from before:
+   `Game::after_load` makes its barrels its input and its units dug its batch begun;
+   `lead_horses` leads its horses (and the one its cart brings back, `park_mine_cart` putting no
+   hand cart down for it) to the hall. Their costs are `powder_cost` too.
    **The stone circle** (`Kind::StoneCircle`) is a plain workshop and a `FETCHER`: `npc::recipe`
    a crystal into a rune stone in `INFUSE_TICKS`, `npc::extras(RuneStones)` a unit of ale,
    `haul::supplies` a day's ale, `stocked_up` at `RUNE_KEEP`. Its one part is a disc; every
@@ -3057,7 +3066,9 @@ Per frame:
    rune stones are parts 1 to 5 of `building::MAGE_TOWER`. **Rune stones are a sixth build good**
    (`BUILD_GOODS` 6, `Kind::rune_cost`): a site of one is brought them as any other (`haul`), and
    the stone circle keeps rune stones for every mage tower's store and site besides `RUNE_KEEP`
-   (`stocked_up`).
+   (`stocked_up`). **Crystals are a seventh** (`BUILD_GOODS` 7, `Kind::crystal_cost`, since
+   2026-12-02): a stone circle's `STONE_CIRCLE_CRYSTALS`, and the crystal mine keeps them for
+   every stone circle site besides `CRYSTAL_KEEP` (`Game::crystals_kept`).
    **The thunder mortar** (`Kind::ThunderMortar`) is a `gun` and in the lists of the towers'
    kinds but two: it is no `sits_on_wall` (never set onto one) and no `work` (the dead muster
    against the walls and towers, not it). `man_towers` has it `fire_mortar`, `fire_cannon`'s twin:

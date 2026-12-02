@@ -735,6 +735,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::ClayPit => format!("STANDS BY WATER, WITHIN {CLAY_WATER:.0} PX - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
             Kind::TileKiln => format!("AND A UNIT OF COAL A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
             Kind::MushroomFarm => format!("MUSHROOMS GROWN ON WOOD, ALL YEAR, WINTER TOO - {MUSHROOM_BATCHES} BATCHES A DAY - WHILE THE TOWN IS SHORT OF FOOD"),
+            Kind::CrystalMine => "BLASTED OUT OF THE ROCK, FOR THE STONE CIRCLE - GOES ONTO A CRYSTAL VEIN, OF WHICH THERE ARE FEW, AND TURNS ROUND IT".to_string(),
             _ => String::new(),
         };
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
@@ -759,7 +760,6 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::StoneCircle => &["INFUSES A BLUE CRYSTAL WITH ALE INTO A RED RUNE STONE - FOR THE MAGE TOWER AND THE THUNDER MORTAR", "ITS RUNES ARE PAINTED RED, AND GLOW AT NIGHT"],
         Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS AND 20 BARRELS OF BLACK POWDER WHERE THE CANNON TOWERS WANT THEM", "GATHERS THEM FROM THE STORES"],
         Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
-        Kind::CrystalMine => &["BLASTS BLUE CRYSTALS OUT OF THE ROCK - A BARREL OF BLACK POWDER FOR EVERY 5 - FOR THE STONE CIRCLE", "GOES ONTO A CRYSTAL VEIN, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
@@ -2790,7 +2790,7 @@ impl Session {
                     self.anchor = None;
                     match self.game.apply(Command::Place(pose)) {
                         // One town hall, and one mine to a node: the tool is put away.
-                        Ok(()) if kind == Kind::TownHall || kind.quarries().is_some() => self.tool = Tool::None,
+                        Ok(()) if kind == Kind::TownHall || kind.vein().is_some() => self.tool = Tool::None,
                         Ok(()) => self.shape_turn = self.shape_turn.wrapping_add(1),
                         Err(why) => self.say(why),
                     }
@@ -3067,7 +3067,7 @@ impl Session {
                 if pose.kind == Kind::ClayPit {
                     self.draw_clay_ground(target);
                 }
-                if pose.kind.quarries().is_some() {
+                if pose.kind.vein().is_some() {
                     self.draw_nodes(pose.kind, target);
                 }
                 // (Its own reach in gold; the others' are drawn while it is in hand.)
@@ -3683,7 +3683,7 @@ impl Session {
             Kind::Forager => format!("{workers} - FORAGE NEARBY {:.0}", g.forage_around(b.pose.x, b.pose.y)),
             Kind::HayCutter => format!("{workers}{held}"),
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}{held}", g.game_around(b.pose.x, b.pose.y)),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => {
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
                 let horse = if !b.yard_clear { " - CLEARING FOR THE HORSE GIN".to_string() } else if g.horsed(b) { " - HORSE-POWERED".to_string() } else { format!(" - {} OF 2 HORSES", b.horses) };
                 format!("{workers}{horse}{held}")
             }
@@ -3712,6 +3712,7 @@ impl Session {
             Kind::PowderMaker => format!("{workers} - {} SULPHUR TO WORK ON{held}", b.input),
             Kind::BombForge => format!("{workers} - {} IRON INGOTS TO WORK ON{held}", b.input),
             Kind::StoneCircle => format!("{workers} - {} CRYSTALS TO INFUSE{held}", b.input),
+            Kind::CrystalMine => format!("{workers} - {} BARRELS OF BLACK POWDER TO BLAST WITH{held}", b.input),
             Kind::CannonMaker => format!("{workers} - {} OF {} IRON INGOTS FOR A CANNON{held}", b.input, CANNON_IRON),
             Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Rampart => "RAMPARTS - STAIRS UP ONTO THE WALL".to_string(),
@@ -4178,7 +4179,7 @@ impl Session {
         let z = self.cam.zoom as f32;
         let r = (NODE_REACH / z).max(3.0);
         for &(x, y, ore) in &self.game.world.nodes {
-            if Some(ore) != kind.quarries() {
+            if Some(ore) != kind.vein() {
                 continue;
             }
             let (cx, cy) = self.cam.to_frame(fw, fh, x, y);

@@ -2746,20 +2746,27 @@ pub const SULPHUR_KEEP: u32 = 60;
 /// are, none within SULPHUR_CLEAR of another node.
 pub const CRYSTAL_SHARE: f32 = 0.25;
 /// A crystal mine (magic-plan.md): wood, stone, bricks, iron ingots. A quarry
-/// on a vein with CRYSTAL_MINERS (half a sulphur quarry's), which digs only
-/// with a barrel of black powder in its store, and spends one on each batch
-/// it brings up - the blast that breaks the crystals out: MINE_BATCH
-/// crystals a barrel, some 10 a day. It digs while the town holds fewer
-/// than CRYSTAL_KEEP, and keeps CRYSTAL_POWDER barrels in hand.
+/// on a vein with CRYSTAL_MINERS (half a sulphur quarry's); a workshop since
+/// 2026-12-02 (the owner's: "like a producer, like smithy"): a barrel of
+/// black powder blasts out a batch of MINE_BATCH crystals in CRYSTAL_TICKS
+/// of work - the mine's pace without horses, MINE_TICKS a crystal, some 11
+/// a day with both miners. It works while the town holds fewer than
+/// CRYSTAL_KEEP (and a stone circle's crystals for every one still to be
+/// built); its miners fetch the powder and keep CRYSTAL_POWDER barrels (the
+/// owner's, 2026-12-02: 2 haulers' barrels before).
 pub const CRYSTAL_MINE_COST: [u32; 4] = [60, 80, 80, 30];
 pub const CRYSTAL_MINERS: u32 = 2;
 pub const CRYSTAL_KEEP: u32 = 40;
-pub const CRYSTAL_POWDER: u32 = 2;
+pub const CRYSTAL_POWDER: u32 = 4;
+pub const CRYSTAL_TICKS: u32 = MINE_TICKS * MINE_BATCH as u32;
 /// The stone circle (magic-plan.md): wood, stone, bricks, iron ingots. Its
 /// CIRCLE_KEEPERS infuse a crystal and a unit of ale into a rune stone in
 /// INFUSE_TICKS of work - some 6 a day with all of them - while the town
-/// holds fewer than RUNE_KEEP rune stones.
+/// holds fewer than RUNE_KEEP rune stones. Built with STONE_CIRCLE_CRYSTALS
+/// crystals besides (the owner, 2026-12-02: "make Stone circkle require 10
+/// crystals to build").
 pub const STONE_CIRCLE_COST: [u32; 4] = [20, 120, 0, 0];
+pub const STONE_CIRCLE_CRYSTALS: u32 = 10;
 pub const CIRCLE_KEEPERS: u8 = 4;
 pub const INFUSE_TICKS: u32 = 2160;
 pub const RUNE_KEEP: u32 = 20;

@@ -4956,6 +4956,15 @@ Answered:
   24 seats: more tables can be filled on another side of the ale house and add more lights, 2 sides of the buildign can be tables
   Bucket line: Keep from shores (Recommended)
 
+== Session 80e31ed9 (2026-12-02) ==
+Make Crystal mines production of crystal like a producer, like smity "black power" > crystals
+Answered:
+  Scope: Full workshop
+And make "Stone circkle" require 10 crystals to build
+Answered:
+  Pace: ~11/day
+  Powder in: Miners fetch, storage is 4 barrels for the crystal mine
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
