@@ -1289,7 +1289,8 @@ once `RAID_MUSTER_SHARE` of it and all its giants are there, `RAID_MUSTER_TICKS`
 halted, or `RAID_MUSTER_LOSS` of it lost since. At the horn every walker's tick to set off
 is the horn's (each had its own till 2026-11-29: *After the horn it comes on at the pace of
 its slowest*, above). In `step_skeleton`, an arrayed walker on the march in
-sight and not yet at the town takes a step of at most `RAID_LANE_PUSH` across toward its place
+sight and not yet at the town takes a step of at most `RAID_LANE_PUSH` (5/7 of `SKELETON_SPEED`,
+since 2026-12-02: a fixed 0.25 left the column on the march one file broad at a pace of 0.5) across toward its place
 (`keeps_rank`) - only while its own way (`heading` at itself) is within sixty degrees of the
 front's: since 2026-11-26, when a giant whose way led round a stream, the raid beyond it, was
 pushed back as far as it walked and stood for good - and stands this tick if it is ahead of its rank by `RAID_RANK` (only
@@ -1333,7 +1334,9 @@ side gorges (`World::raid_gorge`, `Body::gorge`; 2026-11-30) came after its mout
 to a fifth of a wave (`RAID_GORGE_SHARE_MOST`) till 2026-12-01. **A raid's own stretch**
 (since 2026-12-01, walled maps only): `Muster::aim` (`dead::Aim`, not saved) is made by
 `Game::make_aim` when the raid's open ground is looked at (`keep_musters`) and again with each
-new tide (`Tide::mark`), keeping its spot while the band still holds it. The band is the cells
+new tide (`Tide::mark`), keeping its spot while the band still holds it or a cell within four of
+it - and the aim it had when none can be made (2026-12-02: the town grown out past its spot, the
+raid already on the line, it was dropped and the raid stormed with none). The band is the cells
 outside the works (`Tide::side`) from 12 px inside the halt's line to `RAID_AIM_BAND` beyond it,
 standable and with a way down the tide; it is walked out (8 neighbours, a count a cell) from
 where the raid's way meets the line, a line cell within `RAID_AIM_REACH` is picked by the dice
