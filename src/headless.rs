@@ -3400,23 +3400,13 @@ fn ui_shots(game: Game, args: &Args) {
     session.help = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "help");
     session.help = false;
-    // The build menu's homes (the alehouse after the tavern), resources,
-    // industry, storage, arms and military tabs.
-    session.menu = Some(0);
-    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_homes");
-    session.menu = Some(2);
-    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_resources");
-    session.menu = Some(3);
-    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_industry");
-    session.menu = Some(4);
-    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_storage");
-    // (The town tab: CLEAR, the demolish tool, in red.)
-    session.menu = Some(5);
-    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_town");
-    session.menu = Some(6);
-    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_arms");
-    session.menu = Some(7);
-    snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, "menu_military");
+    // The build menu's tabs, each open: homes (the alehouse after the
+    // tavern), harvest, kitchens, resources, industry, storage, town, arms
+    // and military.
+    for (tab, name) in ["homes", "harvest", "kitchens", "resources", "industry", "storage", "town", "arms", "military"].into_iter().enumerate() {
+        session.menu = Some(tab);
+        snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, &format!("menu_{name}"));
+    }
     session.menu = None;
     // A hauler with a cart, clicked on: where from, where to.
     session.game.set_stock(Cargo::Carts, 3);
@@ -3655,7 +3645,7 @@ fn ui_shots(game: Game, args: &Args) {
         // And over open ground, its button's list open: the cross still on
         // the cursor, the button red.
         // (The town tab: where CLEAR is.)
-        session.menu = Some(5);
+        session.menu = Some(6);
         let (input, _) = aim(&mut session, pose.x + 60.0, pose.y - 30.0);
         snap(&mut session, input, "demolish_tool");
         session.menu = None;

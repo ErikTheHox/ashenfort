@@ -3540,6 +3540,19 @@ and `decide` keeps them there till `up` is cleared (no flyer within FLYER_CALL *
 anchored on the four homes (any tier) with most homes within 80 px, out to 140 px (the thick of
 a town has no room within 50), the spot nearest them first, none within TOWER_APART of a tower.
 
+### The bottom bar: the build menu's tabs and the minimap (2026-12-02)
+
+`Layout::tabs` lays the tabs out on one row and says whether the minimap stands beside them:
+named tabs left of the minimap; else named across the whole width; else `TAB_BARE` (picture and
+key, the name in a tip drawn by `draw_hud`) beside, then across; in rows only as a last resort.
+`Session::bar` gives the tabs and the minimap's rect together - in the corner, or just above the
+tabs' panel - and every caller that kept clear of either asks it (`minimap_rect`, `card_foot`,
+the order menu, `dock_y`, `list_layout`'s `map_x`). The minimap's side is `Session::map_side`,
+shown as `map_side()` (MINIMAP_MIN to MINIMAP_MAX, no more than a third of the screen's height);
+`map_grip` is its top left corner, where a press starts `map_drag` and the drag sets the side
+from the press, the bottom right kept. The window's loop writes a new side to `settings.txt`
+(`Settings::minimap`) once the corner is let go; a session takes it from there when it starts.
+
 ### The build menu's tip (2026-11-26)
 
 A building pointed at in the build menu gets a tip of `MenuTip` rows: its name, its costs by
@@ -3547,7 +3560,7 @@ icon (`Cost`), what it makes as its card's recipe band (`Band`, from `npc::recip
 A building that brings goods in rather than making them (forager, hunter's lodge, fishery, hay
 cutter, sheep and pig farms, farm) has no recipe: `ui::gathered` gives its band instead - each
 good and how much a trip or a head, a farm's crops by icon alone (figure 0 is drawn without a
-number) - so the food tab's tips read as the resources tab's (the owner, 2026-11-26). A
+number) - so the harvest tab's tips read as the resources tab's (the owner, 2026-11-26). A
 garrison's band is `ui::hired`: for each arm it raises - swordsmen, bowmen and militia (the
 militia hall's till 2026-11-30) - the people picture (the villager a recruit is), `war::kit`
 and a bowman's `ARROWS_CARRIED` > the troop (the owner, 2026-12-01). A band's icon is a

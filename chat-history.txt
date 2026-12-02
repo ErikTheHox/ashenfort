@@ -4842,6 +4842,8 @@ think of the menu for it as well so it does not get same key as another building
   (FOOD holds ten, one to a digit: the mushroom farm took the sheep farm's place, 2 4, so no other food building's key moved; the sheep farm went last in RESOURCES, 3 9)
 do one more per 90 instead
   (The first still from 60 people, then one more for every 90 more: 60, 150, 240)
+lets look into splitting food bottom menu (builder menu) into 2 groups, the base production, not requiering inputs, and the "food refinerys" thake some input and multiplyes the production. give me name for these 2 bottom menus, we might have to move the map up above this menu now on smaller screens, allow the map to change size. also sugest names for the new food catagorze
+  (Answers: HARVEST - farm, forager, hunter's lodge, fishery - and KITCHENS - mushroom farm, pig farm, henhouse, mill, bakery, brewery; KITCHENS right after HARVEST, every tab after a key along, the military on the comma; the minimap moves up above the tabs only where they do not fit beside it, and narrower still the tabs show their pictures alone, the names in tips; the minimap sized by dragging its corner, kept in settings.txt. At 1920 x 1080 the tabs still fit beside it: 6 px each side of a name, not 8, and the minimap 90 px, not 94)
 
 == Session 595179bf (2026-12-02) ==
 Lets talk how much hey does a mine with full horses use per day
@@ -5593,3 +5595,4 @@ Make shield the same speed as sword and mail, but all take now 4h instead of 3h.
 2026-12-02 09:55 UTC  PR #201: A tool wears out as much sooner as it speeds the work up: 12 days at a forester's or workshop (15%), 6 at a mine or quarry (30%), 3.6 on a farm (50%)
 2026-12-02 10:16 UTC  PR #203: Brick kilns and potters fire with coal instead of wood - a unit a batch; each counts as a hearth when coal is short, so the villagers found charcoal burners for them; on a map with no coal seam in reach the first bricks come a week later
 2026-12-02 10:32 UTC  PR #205: A shield, a sword, a mail shirt and a bow each take 4 hours of work (5.4 a day for a full crew); a shield takes a leather and mail two - brought to the weaponsmith, a tannery founded for it, SHORT OF LEATHER on its card
+2026-12-02 10:52 UTC  PR #207: The food in two build tabs, HARVEST (farm, forager, hunter's lodge, fishery) and KITCHENS (mushroom farm, pig farm, henhouse, mill, bakery, brewery), each tab after a key along, the military on the comma; the minimap above the tabs where they do not fit beside it (below 1920 x 1080), the tabs pictures alone with names in tips below about 1500 px; the minimap sized by dragging its corner, kept in settings.txt

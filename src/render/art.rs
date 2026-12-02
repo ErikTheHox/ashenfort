@@ -588,9 +588,10 @@ building_pictures!(
 pub const BUILDING_ICON: i32 = 14;
 
 /// The build menu's tab pictures (`assets/ui/tabs/`, `tools/tab_icons.txt`), in its order.
-const TABS: [&[u8]; 8] = [
+const TABS: [&[u8]; 9] = [
     include_bytes!("../../assets/ui/tabs/homes.png"),
-    include_bytes!("../../assets/ui/tabs/food.png"),
+    include_bytes!("../../assets/ui/tabs/harvest.png"),
+    include_bytes!("../../assets/ui/tabs/kitchens.png"),
     include_bytes!("../../assets/ui/tabs/resources.png"),
     include_bytes!("../../assets/ui/tabs/industry.png"),
     include_bytes!("../../assets/ui/tabs/storage.png"),
