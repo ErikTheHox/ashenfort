@@ -11,6 +11,8 @@ mod card;
 pub const ORDER_TYPING: u8 = 3;
 pub const CAP_TYPING: u8 = 4;
 pub const TARGET_TYPING: u8 = 5;
+/// A minimum target's - and + step (`Session::step`).
+const TARGET_STEP: u32 = 10;
 pub mod sounds;
 pub mod tools;
 pub mod status;
@@ -2168,14 +2170,27 @@ impl Session {
                 _ => bar.first,
             };
         }
-        // A good's minimum target clicked: typed in.
+        // A good's minimum target clicked: typed in; its - and + step it
+        // by TARGET_STEP (Shift ten times, Ctrl a hundred; both, - takes it
+        // off) - by the arrow, as typed (the owner, 2026-12-02).
         if input.left_pressed
             && on_stats
             && let Some((x, y, card, bar)) = &stats
-            && let Some(c) = card.target_at(*x, *y - bar.map_or(0, |b| b.first as i32), input.mx, input.my)
+            && let Some((c, hit)) = card.target_at(*x, *y - bar.map_or(0, |b| b.first as i32), input.mx, input.my)
         {
-            self.typing = Some((TARGET_TYPING, c as u8, String::new()));
-            self.say("TYPE THE MIN TARGET - ENTER SETS IT, ESCAPE LEAVES IT");
+            if hit == card::OrderHit::Field {
+                self.typing = Some((TARGET_TYPING, c as u8, String::new()));
+                self.say("TYPE THE MIN TARGET - ENTER SETS IT, ESCAPE LEAVES IT");
+            } else {
+                let now = c.shown(self.game.min_target[c as usize]);
+                let by = self.step(TARGET_STEP);
+                let to = match (hit == card::OrderHit::More, by) {
+                    (true, by) => now + by.unwrap_or(100 * TARGET_STEP),
+                    (false, Some(by)) => now.saturating_sub(by),
+                    (false, None) => 0,
+                };
+                let _ = self.game.apply(Command::MinTarget(c, c.unshown(to)));
+            }
         }
         let pinned = at.map(|k| {
             let (_, (x, y, card)) = &slots[k];
@@ -4637,9 +4652,14 @@ impl Session {
     /// A spot on a good's minimum target field in the statistics, if they
     /// are open and show it unscrolled (the tests, the ui shots).
     pub(crate) fn target_spot(&self, cargo: Cargo, fw: i32, fh: i32) -> Option<(i32, i32)> {
+        self.target_hit_spot(cargo, card::OrderHit::Field, fw, fh)
+    }
+
+    /// The same, on its -, field or +.
+    fn target_hit_spot(&self, cargo: Cargo, hit: card::OrderHit, fw: i32, fh: i32) -> Option<(i32, i32)> {
         let (x, y, card, _) = self.stats_panel(fw, fh)?;
         let (w, h) = card.size();
-        (y..y + h).flat_map(|my| (x..x + w).map(move |mx| (mx, my))).find(|&(mx, my)| card.target_at(x, y, mx, my) == Some(cargo))
+        (y..y + h).flat_map(|my| (x..x + w).map(move |mx| (mx, my))).find(|&(mx, my)| card.target_at(x, y, mx, my) == Some((cargo, hit)))
     }
 
     fn draw_stats(&self, frame: &mut Frame) {
@@ -6659,6 +6679,19 @@ mod tests {
         s.frame(&Input { mx, my, typed: vec!['7', '5'], keys: vec![Key::Confirm], ..Default::default() }, 0.0, &mut world, &mut ui);
         assert_eq!(s.game.min_target[Cargo::Wood as usize], 75, "typed in");
         assert!(s.typing.is_none());
+        // Its - and + (the owner, 2026-12-02): 10 a click.
+        let click = |s: &mut Session, hit: card::OrderHit, world: &mut Frame, ui: &mut Frame| {
+            let (mx, my) = s.target_hit_spot(Cargo::Wood, hit, w as i32, h as i32).expect("the wood's - and +");
+            s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx, my, ..Default::default() }, 0.0, world, ui);
+        };
+        click(&mut s, card::OrderHit::More, &mut world, &mut ui);
+        assert_eq!(s.game.min_target[Cargo::Wood as usize], 85, "+ adds 10");
+        for _ in 0..10 {
+            click(&mut s, card::OrderHit::Less, &mut world, &mut ui);
+        }
+        assert_eq!(s.game.min_target[Cargo::Wood as usize], 0, "- down to none, no lower");
+        assert!(s.typing.is_none(), "- and + type nothing");
     }
 
     /// A tower pointed at shows every tower's reach: its own in gold, the
