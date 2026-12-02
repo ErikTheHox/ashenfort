@@ -2399,9 +2399,10 @@ impl Game {
 
     /// Company `k`'s hunt (`target_company`) kept up: those of the army
     /// fallen struck off, its flag on the one it stood on, or - that one
-    /// down - on the nearest left that the company can get at (a company
-    /// without bows not the dead in the air). Where to go after them, or
-    /// None: the army is down, and it holds where it stands.
+    /// down - on the nearest left within ARMY_LINK of where it fell that the
+    /// company can get at (a company without bows not the dead in the air).
+    /// Where to go after them, or None: none of the army that near, and it
+    /// holds where it stands, its flag there (the owner, 2026-12-02).
     fn keep_hunt(&mut self, k: usize, shoots: bool) -> Option<(f32, f32)> {
         if self.companies[k].hunt.is_empty() {
             return None;
@@ -2410,7 +2411,8 @@ impl Game {
         let living: Vec<(u32, f32, f32)> = self.skeletons.iter().filter(|d| (shoots || !d.kind.flies()) && hunt.contains(&d.id)).map(|d| (d.id, d.x, d.y)).collect();
         let c = &mut self.companies[k];
         let last = c.post;
-        let flag = living.iter().find(|d| d.0 == c.hunted).or_else(|| living.iter().min_by(|a, b| (a.1 - last.0).hypot(a.2 - last.1).total_cmp(&(b.1 - last.0).hypot(b.2 - last.1))));
+        let near = |d: &&(u32, f32, f32)| (d.1 - last.0).hypot(d.2 - last.1);
+        let flag = living.iter().find(|d| d.0 == c.hunted).or_else(|| living.iter().filter(|d| near(d) <= ARMY_LINK).min_by(|a, b| near(a).total_cmp(&near(b))));
         let Some(&(id, x, y)) = flag else {
             c.post = c.anchor;
             return None;

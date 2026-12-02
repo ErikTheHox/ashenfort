@@ -4918,6 +4918,8 @@ Answered:
   On the way: Fight whatever they meet
   Feedback: keep the flag on the enemy(group) targetd, like when right click on the map a blue flat is placed. the flag can move to the next closes enemy if in like 10px to move the target
   (A right click on one of the dead sends the picked companies against its army: the dead linked by gaps of 10 px or less; the company's flag rides on the one clicked and moves to the nearest left as each falls; they fight what they meet within a bow's reach on the way; all down, they hold where they stand)
+the flag should move to the closest enemy in the group if killed 16px might be a better number then 10. if the last enemy dies and there is no withing 16px then the garisons stand there ground like that are where they are supposed to be placed, like the flag is where they stand
+  (ARMY_LINK 16: the army is the dead linked by 16 px or less, and the flag goes on only to the nearest of it within 16 px of the one that fell; none that near, they hold where they stand, their flag there)
 
 == What came of it: pull requests merged into main ==
 
@@ -5631,3 +5633,4 @@ Answered:
 2026-12-02 12:20 UTC  PR #212: Companies march at 0.9 of a soldier's pace (0.8 before), 0.95 of that while one straggles (0.9) - 1.26 px a tick formed up; the skeletons' 0.5 asked with it held back for its own work
 2026-12-02 12:47 UTC  PR #214: A right click on one of the dead sends the picked companies against its army - the dead linked by gaps of 10 px or less; their flag rides on the one clicked and moves to the nearest left as each falls; they fight what they meet on the way, and hold where they stand once the army is down
 2026-12-02 12:59 UTC  PR #216: The dead walk at 0.5 px a tick (0.35 before), the armoured, bloated, giants and necromancers too; a raid's column keeps its breadth on the march (its step aside to its place goes with the pace) and a raid keeps its stretch of the wall when the town grows out past it
+2026-12-02 13:14 UTC  PR #218: An enemy army is the dead linked by 16 px or less (10 before); when the one the flag is on falls, the flag goes on only to the nearest of it within 16 px - none that near, the companies hold where they stand, their flag there
