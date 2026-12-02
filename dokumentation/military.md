@@ -815,6 +815,10 @@ other castle-building games; the rules are our own.
        the horn blows a few hundred ticks after the first halts. (Till then the skeletons were
        there 1,500 ticks before a giant, waited out their time, stormed without it, and the
        giant came on alone.)
+     - *Stragglers catch up* (since 2026-12-02, the owner: "give the slower skeleton a speed
+       boost to catch up"): one more than two ranks behind its place walks at 1.2 times its
+       pace till it is back (`DEAD_CATCH_UP`), and those ahead still hold for it - a tail left
+       at a ford or a bridge closes up, and a raid gathers before the town sooner.
      - *The skeletons go in first* (since 2026-11-29, the owner: "high end units should not
        go first ... make the base skeleton hit the meat grinder first"): in the ranks the
        skeletons stand before the armoured, the giants, the bloated and the necromancers
@@ -823,9 +827,12 @@ other castle-building games; the rules are our own.
      - *After the horn it comes on as one, at the pace of its slowest* (since 2026-11-29, the
        owner: "the skeletons can keep the same speed as the giants stay with them while
        getting closer"): the skeletons go no faster than the raid's giants (with none, its
-       bloated; else its armoured), a short way ahead of the rest - some 200 ticks' walk
-       more than their ranks give them - so they are at the wall first and the giants right
-       behind them, not a thousand ticks later. One fallen behind runs to come up; if the
+       bloated; else its armoured), a short way ahead of the rest - some 100 ticks' walk
+       more than their ranks give them (200 till 2026-12-02) - so they are at the wall first
+       and the giants right behind them, not a thousand ticks later. With every kind at a
+       skeleton's pace (since 2026-11-30) none is slower, so since 2026-12-02 the rest set off
+       those 100 ticks after the skeletons at the horn: some 50 px behind them, where a giant
+       had come to the wall with the first skeleton. One fallen behind runs to come up; if the
        slowest are held up far behind (200 px and more), nobody waits for them. A raid with
        giants so takes twice as long over the last 300 px, under the bows and ballistae the
        whole way: easier to shoot down, and all of it at the wall at once if it gets there.

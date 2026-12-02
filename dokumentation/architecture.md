@@ -1204,7 +1204,11 @@ skeletons were at the halt 1,500 ticks before a giant that had 1,700 px to walk,
 giants close behind and the horn blows a few hundred ticks later. A raid just risen has its
 giants in its midst: while they are two ranks and more behind their place (`Front::hurry`)
 they go as fast as its fastest (`Game::hurry`), where else the whole raid stood where it rose
-till they had walked there.
+till they had walked there. And any of it more than two ranks behind its place before the horn
+goes `DEAD_CATCH_UP` (1.2) times its pace at the least (since 2026-12-02, the owner: "give the
+slower skeleton a speed boost to catch up"): every kind walks at a skeleton's pace since
+2026-11-30, so `Front::hurry` - the slowest at the fastest's pace - no longer came into it, and a
+tail left at a ford or a bridge never closed up.
 
 *The skeletons go in first* (since 2026-11-29, the owner: "high end units should not go
 first ... make the base skeleton hit the meat grinder first"). In the front `fronted` puts
@@ -1217,14 +1221,17 @@ of the skeletons are at the wall before any of the rest.
 
 *After the horn it comes on at the pace of its slowest* (since later on 2026-11-29, the owner:
 "the skeletons can keep the same speed as the giants stay with them while getting closer").
-All of a body sets off at the one tick - the horn's, or for a wave in several bodies as
-much later as brings them all to the works at once (*One horn*, below). `Game::hurry` - the factor on a walker's pace in
+All of a body's skeletons set off at the one tick - the horn's, or for a wave in several bodies
+as much later as brings them all to the works at once (*One horn*, below) - and the rest of it
+`RAID_AFTER` ticks after them (since 2026-12-02: with every kind at a skeleton's pace since
+2026-11-30 none was slower, the hold below never came into it, and a giant came to the works
+with the first skeleton). `Game::hurry` - the factor on a walker's pace in
 `step_skeleton` - is then, for one faster than the raid's slowest still on the way
 (`Front::storm`: their own pace, and how far from the town's works they are in the mean, by
 `Tide::near_at`), `least / own`: no faster than they. That holds while the walker is as far
 ahead of the slowest as its place in the front is (`by - rank`, the slowest's mean rank less
 its own) or further, measured by the tide - so round a bend of the wall as well - and for a
-skeleton `RAID_AFTER` (200) ticks' walk at that pace more: the skeletons open that much
+skeleton `RAID_AFTER` (100; 200 till 2026-12-02) ticks' walk at that pace more: the skeletons open that much
 ground before the rest and keep it, and are at the works first by it. One behind its place
 goes at its own pace and comes up. Not capped: one more than `RAID_APART` (200 px) ahead of
 its place (the slowest held up far behind: nobody to stay with), one within two ranks of the

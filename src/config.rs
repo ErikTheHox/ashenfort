@@ -1660,6 +1660,14 @@ pub const RAID_AIM_NEAR: f32 = 48.0;
 /// must keep up or the column narrows to a file. 0.25 till 2026-12-02,
 /// tuned on a pace of 0.35; at 0.5 the column stood 42 px broad, not 72.)
 pub const RAID_LANE_PUSH: f32 = SKELETON_SPEED * 5.0 / 7.0;
+/// One of a raid more than two ranks behind its place before the horn
+/// walks DEAD_CATCH_UP times its pace till it is back (the owner,
+/// 2026-12-02: "give the slower skeleton a speed boost to catch up"):
+/// every kind walks at a skeleton's pace since 2026-11-30, so none was
+/// faster for one left behind to catch up with (`Front::hurry`), and a
+/// tail left behind at a ford or a bridge stayed behind. Those ahead still
+/// hold for it (`Game::hurry`).
+pub const DEAD_CATCH_UP: f32 = 1.2;
 /// One of the dead that moved less than this last tick on the march stood
 /// still: DEAD_STUCK_BEHIND ranks or more behind its rank, it is stuck, and
 /// left out of its raid's front (`keep_musters`).
@@ -1687,9 +1695,13 @@ pub const RAID_MUSTER_LOSS: f32 = 0.1;
 /// after them.) On the march a giant goes no nearer the column's head
 /// than RAID_VAN ranks behind it. (RAID_STORM_WAIT: the longest one
 /// waited its turn after the horn, till then; none waits now. The tests'
-/// measure of how long one of the dead may stand still.)
+/// measure of how long one of the dead may stand still.) Since every kind
+/// walks at a skeleton's pace (2026-11-30) none is slower to keep behind,
+/// so the rest set off RAID_AFTER ticks after the skeletons at the horn
+/// (2026-12-02: a giant came to the wall with the first skeleton) - 100,
+/// 50 px at 0.5; 200 till then, tuned on a giant's 0.18.
 pub const RAID_STORM_WAIT: u64 = 900;
-pub const RAID_AFTER: u64 = 200;
+pub const RAID_AFTER: u64 = 100;
 pub const RAID_APART: f32 = 200.0;
 /// The horn does not wait for a giant nearer than this to where it halts.
 pub const RAID_GIANT_NEAR: f32 = 100.0;

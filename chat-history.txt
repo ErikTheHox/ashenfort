@@ -4889,6 +4889,14 @@ COMPANY_PACE set to 0.9 STRAGGLE_PACE set 0.95 . Now for SKELETON_SPEEd change i
 Answered:
   Speed 0.5: Merge pace, re-tune (Recommended)
   (Re-tuned at 0.5: the raid column's step aside to its place now goes with the pace - fixed at 0.25 it left the column one file broad; a raid keeps its stretch of the wall when the town grows out past it; all tests pass)
+can we give the slower skeelton a speed boost to catch up, or balans it again to make it more a ball a again
+  (Measured: at 0.5 a raid is already rounder than at 0.35 - 300 march 105x117 px, at 0.35 a 72x144 px column with a tail to 250 px)
+Answered:
+  Where: ohh, just your previous comment, else just ignore
+  Fix: Catch-up boost (Recommended)
+  (The boost made a giant come to the wall with the first skeleton: since 2026-11-30 none is slower, so the storm's "skeletons first" never came into it)
+Answered:
+  Giant order: Rest set off later (Recommended)
 
 == Session 005d0de3 (2026-12-02) ==
 Now show me base production/resource production building and how many buildings next in the chain they can fead, in test / simulations / with optimal performance
