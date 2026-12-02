@@ -2882,12 +2882,12 @@ fn title_scene(args: &Args) {
 }
 
 /// Every kind with places to work at (`Kind::jobs`).
-const WORKPLACES: [Kind; 33] = [
+const WORKPLACES: [Kind; 34] = [
     Kind::Farm, Kind::Logistics, Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Forager, Kind::Hunter,
     Kind::HayCutter, Kind::Mill, Kind::Bakery, Kind::Dock, Kind::Smithy, Kind::Smelter, Kind::Brewery, Kind::Stable,
     Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker, Kind::Tannery, Kind::Spinner, Kind::Weaver, Kind::SheepFarm, Kind::PigFarm,
     Kind::ClayPit, Kind::TileKiln, Kind::Potter, Kind::Graveyard, Kind::CharcoalBurner, Kind::Market, Kind::TownPlanner,
-    Kind::Henhouse,
+    Kind::Henhouse, Kind::MushroomFarm,
 ];
 
 /// The workplaces audited (the owner, 2026-11-24: "test each building"):
@@ -4326,6 +4326,21 @@ fn gallery(args: &Args) {
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
         save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 3);
     }
+    // The mushroom farm (2026-12-02), facing south and turned: its log stack
+    // full and baskets of forage picked, close up.
+    for (x, degrees) in [(300.5, 90.0f32), (400.5, 20.0)] {
+        let (s, c) = degrees.to_radians().sin_cos();
+        match game.place_built(Pose { mirror: false, span: 0, kind: Kind::MushroomFarm, x, y: 700.5, dx: c, dy: s }) {
+            Ok(i) => {
+                let b = game.buildings[i as usize].as_mut().unwrap();
+                (b.input, b.stored) = (10, 12);
+            }
+            Err(e) => println!("  could not place {}: {e}", Kind::MushroomFarm.name()),
+        }
+    }
+    let mut frame = Frame::new(200, 70);
+    renderer.render(&game, &Camera { x: 355.0, y: 700.0, zoom: 1 }, &mut frame, 0.0);
+    save_png(&frame, &Path::new(&args.out).join("gallery_mushroom_farm.png"), 6);
     // At night: lit roof windows and doors.
     game.clock.tick = DAY_TICKS as u64 * 93 / 100;
     let mut frame = Frame::new(240, 70);

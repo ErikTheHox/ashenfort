@@ -8,6 +8,7 @@ alehouse|small medieval alehouse with a round stone tower at one corner capped b
 market|single market stall with a red and white striped awning, crates and barrels of goods
 farm|wooden barn with a tall round grain silo beside it and hay bales by its door
 forager|small hut woven of branches with baskets of berries and mushrooms before it
+mushroom_farm|low dark log shed with a mossy thatched roof, clusters of big pale and orange-brown mushrooms growing on logs leaning against its wall, a small stack of firewood
 hunter|small log hut with a deer hide stretched on a frame and a bow leaning by the door
 hay_cutter|small wooden shed with a round haystack beside it and a scythe and a wooden hay rake leaning against the wall
 sheep_farm|thatched shearing shed beside a round wooden pen of white woolly sheep, a fleece over the fence

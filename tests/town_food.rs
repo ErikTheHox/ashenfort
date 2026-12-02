@@ -201,10 +201,10 @@ fn town_food() {
                 let n = |k: Kind| game.buildings.iter().flatten().filter(|b| b.kind() == k && b.built).count();
                 let jobless = game.npcs.iter().filter(|p| !p.guest && p.job == NONE).count();
                 eprintln!(
-                    "DAY {today:>3} people {:>4} (children {:>3} homeless {:>3} jobless {:>3}) soldiers {:>3} dead {:>3} | food {:>5} wood {:>4} stone {:>4} tools {:>3} | farms {} foragers {} hunters {} docks {} pigs {} sheep {} mills {} bakeries {} houses {} | arrived {} born {} starved {} frozen {} killed {} fallen {} moved away {} over {:?}",
+                    "DAY {today:>3} people {:>4} (children {:>3} homeless {:>3} jobless {:>3}) soldiers {:>3} dead {:>3} | food {:>5} wood {:>4} stone {:>4} tools {:>3} | farms {} foragers {} hunters {} docks {} pigs {} sheep {} mills {} bakeries {} mushrooms {} houses {} | arrived {} born {} starved {} frozen {} killed {} fallen {} moved away {} over {:?}",
                     game.villagers(), game.children(), game.homeless(), jobless, game.soldiers.len(), game.skeletons.len(),
                     game.edible(), game.wood, game.stone, game.tools,
-                    n(Kind::Farm), n(Kind::Forager), n(Kind::Hunter), n(Kind::Dock), n(Kind::PigFarm), n(Kind::SheepFarm), n(Kind::Mill), n(Kind::Bakery),
+                    n(Kind::Farm), n(Kind::Forager), n(Kind::Hunter), n(Kind::Dock), n(Kind::PigFarm), n(Kind::SheepFarm), n(Kind::Mill), n(Kind::Bakery), n(Kind::MushroomFarm),
                     game.buildings.iter().flatten().filter(|b| b.kind().is_home() && b.built).count(),
                     game.arrived, game.born, game.starved, game.frozen, game.killed, game.fallen, game.moved_away, game.over
                 );
