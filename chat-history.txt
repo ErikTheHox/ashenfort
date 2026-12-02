@@ -4838,6 +4838,9 @@ can we spread them out against the wall, pick parts that is not "fastest" to wal
 == Session e8a47373 (2026-12-01) ==
 Make it so that the garrison must have weapon smith or a fletcher built before it can be placed
 disbanded troops walks over mountins to go hom literly
+merge into main if not done already
+  (All four PRs of the session were merged already)
+Make horse farms window look like a pig farms in the sens you can now when the next horse is gonna be produced
 
 == Session c530e3f5 (2026-12-02) ==
 Lets introduce a new food building "mushroom farm, it produces "forage" from wood", works year around, takes takes wood to produce mushroom, can do say 3 batches aday, 4 workers, can have a wood storage on the outside. mushrooms can be grown outside for visual flare

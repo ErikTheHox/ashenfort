@@ -15462,3 +15462,43 @@ fn a_bigger_tool_boost_wears_the_tool_out_sooner() {
     assert!((days(per_worker(farm)) - farm_days).abs() < 0.01, "a farm's: {farm_days} days, {}", days(per_worker(farm)));
     assert!((MINE_TOOL_BOOST / TOOL_LIFE_BOOST - 2.0).abs() < 1e-6, "a mine's wear out twice as fast");
 }
+
+/// A horse farm's card shows its next foal as a pig farm's shows its
+/// piglets (the owner, 2026-12-02: "you know when the next horse is gonna
+/// be produced"): hay > +1, the ring the breeders' work toward the foal,
+/// the tip when it comes - or why it does not.
+#[test]
+fn a_horse_farms_card_says_when_the_next_foal_comes() {
+    let mut game = bare_game(7);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Stable, 300.5, 420.5, 0.0, 1.0)).unwrap();
+    {
+        let b = game.buildings[farm as usize].as_mut().unwrap();
+        (b.workers, b.yard_clear, b.horsed) = (2, true, true);
+        b.stored = (HORSE_TICKS / 120) as u8;
+    }
+    game.horse_carts = 2;
+    let foal = |game: &Game| game.herd_rows(farm).into_iter().find(|r| r.label == "FOAL").expect("a FOAL row");
+    // Half raised by two breeders: some 1.3 hours of work left - in the
+    // morning, today; after the day's work, tomorrow.
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    let r = foal(&game);
+    assert_eq!((r.figure.as_str(), r.progress), ("+1", Some(0.5)), "+1, half the ring");
+    assert!(r.feed.is_some_and(|f| f.0 == Cargo::Hay), "hay goes in");
+    assert_eq!(r.tip[1], "NEXT FOAL TODAY - 2 BREEDERS AT WORK");
+    game.clock.tick = (DAY_TICKS as f32 * 0.9) as u64;
+    assert_eq!(foal(&game).tip[1], "NEXT FOAL TOMORROW - 2 BREEDERS AT WORK");
+    // Just begun, by one breeder: more than a working day.
+    {
+        let b = game.buildings[farm as usize].as_mut().unwrap();
+        (b.workers, b.stored) = (1, 0);
+    }
+    assert!(foal(&game).tip[1].starts_with("NEXT FOAL IN 2 DAYS"), "{}", foal(&game).tip[1]);
+    // Unfed, or no horse wanted: no ring, and the reason.
+    game.buildings[farm as usize].as_mut().unwrap().horsed = false;
+    assert_eq!((foal(&game).progress, foal(&game).tip[1].as_str()), (None, "THE HORSES ARE NOT FED: NO FOAL TILL THEY HAVE HAY"));
+    game.buildings[farm as usize].as_mut().unwrap().horsed = true;
+    game.horse_carts = 0;
+    assert_eq!(foal(&game).progress, None, "no horse wanted, no ring");
+    assert!(foal(&game).tip[1].starts_with("NO HORSE WANTED"));
+}
