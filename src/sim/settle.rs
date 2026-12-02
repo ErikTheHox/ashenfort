@@ -189,7 +189,7 @@ impl Game {
         // Bricks, ahead of the other sites (the owner, 2026-11-26): from the
         // end of the first spring - or sooner, once there is an iron mine,
         // for the smelter and the smiths are built of bricks, a house of
-        // tier 2 earning tiles, or a kiln or potter wanting clay - a clay pit
+        // tier 2 earning tiles, or a kiln wanting clay - a clay pit
         // and brick kilns, BRICK_KILNS from summer on and one before; the
         // player's own counted. A kiln's site waits for its stone if there is
         // none yet; both kilns may be sites at once.
@@ -200,7 +200,7 @@ impl Game {
         }
         let shingled = self.buildings.iter().flatten().any(|b| b.built && b.kind().is_home() && b.tier >= 2);
         let summer = day >= SEASON_DAYS;
-        if summer || shingled || of(Kind::IronMine) + of(Kind::TileKiln) + of(Kind::Potter) > 0 {
+        if summer || shingled || of(Kind::IronMine) + of(Kind::TileKiln) > 0 {
             let kilns = if summer { BRICK_KILNS } else { 1 };
             if spare >= Kind::TileKiln.wood_cost() && unlocked(Kind::TileKiln) && of(Kind::TileKiln) < kilns && self.seek(Kind::TileKiln, |g| g.found_in_town(Kind::TileKiln, centre, (48.0, 120.0))) {
                 return;
@@ -473,9 +473,9 @@ impl Game {
         // (And, while ore waits at the furnaces with no coal for them, one
         // more for each smelter.)
         // (A bakery's oven counts as a hearth: it bakes only with coal,
-        // since 2026-12-01; a brick kiln and a potter's kiln too, firing
-        // with coal since 2026-12-02.)
-        let coal_short = self.coal < (hearths + of(Kind::Bakery) + of(Kind::TileKiln) + of(Kind::Potter)) as u32 * COAL_PER_HEARTH;
+        // since 2026-12-01; a brick kiln too, firing with coal since
+        // 2026-12-02.)
+        let coal_short = self.coal < (hearths + of(Kind::Bakery) + of(Kind::TileKiln)) as u32 * COAL_PER_HEARTH;
         let furnaces_wait = self.coal == 0 && self.iron_ore >= SMITHY_MIN_IRON && of(Kind::CharcoalBurner) <= of(Kind::Smelter);
         if afford(Kind::CharcoalBurner) && coal_short && spare >= KILN_WOOD * 2 && pop >= CHARCOAL_PEOPLE && (of(Kind::CharcoalBurner) * PEOPLE_PER_CHARCOAL <= pop || furnaces_wait) && self.seek(Kind::CharcoalBurner, |g| g.found_lodge(Kind::CharcoalBurner, centre, town)) {
             return;
@@ -541,11 +541,6 @@ impl Game {
             return;
         }
         // (The clay pit and brick kilns: up at the top, with the bricks.)
-        // A potter, for the pottery a house of tier 2 wants (once the clay
-        // pit stands: it is locked till then).
-        if afford(Kind::Potter) && of(Kind::Potter) == 0 && shingled && self.seek(Kind::Potter, |g| g.found_in_town(Kind::Potter, centre, (48.0, 120.0))) {
-            return;
-        }
         // A tannery once a leatherworker stands, or a weaver and people with
         // nothing warm to wear (the leather for coats), and hides to tan:
         // the leatherworker is locked till it does (`Kind::requires`).
@@ -2130,7 +2125,7 @@ enum Quarter {
 /// the rest of the trades out where their work is.)
 fn quarter(kind: Kind) -> Option<Quarter> {
     match kind {
-        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Potter | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
+        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
         Kind::Armory => Some(Quarter::Storage),
         Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::MushroomFarm | Kind::Warehouse => Some(Quarter::Food),
         _ => None,

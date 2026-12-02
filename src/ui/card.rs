@@ -947,7 +947,6 @@ impl Session {
                     HouseNeed::Food => Some(Trouble::Short(Cargo::Food)),
                     HouseNeed::Warmth => Some(Trouble::Sign(art::Sign::Cold)),
                     HouseNeed::Clothes => Some(Trouble::Short(Cargo::Clothes)),
-                    HouseNeed::Pottery => Some(Trouble::Short(Cargo::Pottery)),
                     HouseNeed::Ale => Some(Trouble::Short(Cargo::Ale)),
                     _ => None,
                 };

@@ -45,7 +45,7 @@ pub enum Reason {
     /// Paving a busy path with the day's road stone (`roads.rs`).
     Pave,
     // Of an evening.
-    /// Fuel, food or pottery in hand going home.
+    /// Fuel or food in hand going home.
     HomeLoad,
     /// Food from the workplace or the catch going home to the pantry.
     FoodHome,
@@ -55,7 +55,6 @@ pub enum Reason {
     SupperOut,
     Fuel,
     Clothes,
-    Pottery,
     /// A bow of their own, or arrows for it (`archers.rs`).
     Bow,
     Arrows,
@@ -285,7 +284,6 @@ impl Game {
             Reason::SupperOut => (format!("GOING TO {} FOR SUPPER", place(n.dest)), v("EVENING, NOT EATEN TODAY, AND NO FOOD AT HOME")),
             Reason::Fuel => (format!("GOING TO {} FOR FUEL", place(n.dest)), v("THE HOUSE IS LOW ON FIREWOOD")),
             Reason::Clothes => (format!("GOING TO {} FOR CLOTHES", place(n.dest)), v("NOTHING WARM TO WEAR BEFORE WINTER")),
-            Reason::Pottery => (format!("GOING TO {} FOR POTTERY", place(n.dest)), v("THE HOUSE HAS NONE LEFT")),
             Reason::Bow => (format!("GOING TO {} FOR A BOW", place(n.dest)), v("THE TOWN HAS BOWS TO SPARE: ONE FOR EVERY GROWN-UP")),
             Reason::Arrows => (format!("GOING TO {} FOR ARROWS", place(n.dest)), v("THEIR BOW HAS NO ARROWS LEFT")),
             Reason::Pantry => (format!("GOING TO {} FOR FOOD FOR THE PANTRY", place(n.dest)), v("THE PANTRY HAS ROOM AND THE STORES FOOD TO SPARE")),

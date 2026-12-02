@@ -855,14 +855,6 @@ pub const SMITH_BRICKS: u32 = 10;
 /// "increase the brick usage of the weaponsmith and smelter"), before
 /// COST_RAISE.
 pub const ARMS_BRICKS: u32 = 20;
-/// A potter throws and fires 2 clay into 2 pottery, with a unit of coal
-/// (of wood till 2026-12-02), every POT_TICKS, while the stores hold fewer
-/// than the houses of tier 2 or more whose pottery is gone or will be
-/// within a season, and
-/// POTTERY_KEEP more. A household's pottery lasts POTTERY_DAYS.
-pub const POT_TICKS: u32 = 360;
-pub const POTTERY_KEEP: u32 = 5;
-pub const POTTERY_DAYS: i32 = 3 * YEAR_DAYS as i32;
 /// The least the stores are kept stocked with of what a workshop makes as
 /// it is wanted - pottery, roof tiles, clothes and coats (`Game::stock_aim`):
 /// its makers work on, whatever is wanted now, until the stores hold
@@ -2143,7 +2135,7 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 46;
+pub const GOODS: usize = 45;
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100

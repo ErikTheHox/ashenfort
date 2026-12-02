@@ -34,7 +34,6 @@ clothes|a folded plain tunic of undyed linen with a brown leather belt
 coats|a brown leather coat lined with cream sheepskin wool at the collar and cuffs, closed with wooden toggles
 clay|a lump of wet red-brown clay, smooth and glistening
 bricks|a small stack of red clay bricks, rectangular, laid in rows (seed 21; roof tiles until 2026-11-25)
-pottery|a red-brown clay jug beside a bowl and a small pot
 wood_spears|a long wooden spear with a fire-hardened sharpened point, plain wooden shaft, diagonal (seed 21)
 wood_shields|a round wooden shield of planks bound with a rope rim, no metal (seed 21)
 sulphur|a heap of bright yellow sulphur crystals, rough lumps with pale yellow facets (seed 21)

@@ -84,8 +84,6 @@ pub enum Kind {
     /// The brick kiln (the tile kiln until 2026-11-25): fires clay into
     /// bricks, with wood - for tier-3 roofs and the smiths' buildings.
     TileKiln,
-    /// Throws pots, jugs and bowls of clay and fires them in its own small kiln.
-    Potter,
     /// Mows the open grass round it for hay, spring to autumn, and stacks it
     /// beside its shed.
     HayCutter,
@@ -219,7 +217,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 72;
+pub const KINDS: usize = 71;
 /// The goods a building may be built of (`Kind::build_costs`).
 pub const BUILD_GOODS: usize = 6;
 
@@ -736,8 +734,8 @@ pub const RAIL_OUT: f32 = 9.0;
 // Before the lean-to, the work floor: the sawhorse, a bench, the cart being built.
 const CARPENTER: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5), rect(-18.0, 12.0, 6.5, 5.5)];
 /// The workshops that fetch their own (`Kind::fetches`).
-pub const FETCHERS: [Kind; 20] = [
-    Kind::Mill, Kind::Bakery, Kind::MushroomFarm, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::StoneCircle,
+pub const FETCHERS: [Kind; 19] = [
+    Kind::Mill, Kind::Bakery, Kind::MushroomFarm, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::StoneCircle,
 ];
 
 // The stone circle (magic, `config::MAGIC`): a ring of trodden earth
@@ -953,14 +951,6 @@ pub const CLAY_SPOTS: [Spot; 4] = [
 /// A tile kiln's workshop, its round kiln at one side and the racks where
 /// the tiles dry at the other.
 const TILE_KILN: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), disc(17.0, -1.0, 7.0), rect(-15.0, 0.0, 4.5, 6.5)];
-/// A potter's workshop with an open porch before it where the wheel
-/// stands, its small round kiln behind it and the shelves where the pots
-/// dry along one side (owner, 2026-11-21: unlike the tile kiln, whose kiln
-/// and racks stand at its sides). The porch is the front of the first part,
-/// so the door is at the porch's edge.
-const POTTER: [Part; 3] = [rect(0.0, 0.0, 8.5, 8.5), disc(0.0, -13.0, 5.0), rect(11.5, -2.5, 2.5, 6.0)];
-/// Where the potter's roof ends and its porch begins, from the middle.
-const POTTER_PORCH: f32 = 2.5;
 const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5), rect(16.5, 12.5, 6.5, 5.5)];
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
@@ -1098,7 +1088,6 @@ impl Kind {
             Kind::Spinner => "SPINNER",
             Kind::ClayPit => "CLAY PIT",
             Kind::TileKiln => "BRICK KILN",
-            Kind::Potter => "POTTER",
             Kind::HayCutter => "HAY CUTTER",
             Kind::SheepFarm => "SHEEP FARM",
             Kind::PigFarm => "PIG FARM",
@@ -1171,7 +1160,6 @@ impl Kind {
             Kind::Spinner => &SPINNER,
             Kind::ClayPit => &CLAY_PIT,
             Kind::TileKiln => &TILE_KILN,
-            Kind::Potter => &POTTER,
             Kind::HayCutter => &HAY_CUTTER,
             Kind::SheepFarm | Kind::PigFarm => &SHEEP_FARM,
             Kind::Gate => &GATEHOUSE,
@@ -1204,7 +1192,7 @@ impl Kind {
             k if k.is_home() => Some(Zone::Homes),
             Kind::FirePit | Kind::Market | Kind::Alehouse | Kind::FireBrigade => Some(Zone::Homes),
             Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::MushroomFarm => Some(Zone::Farmland),
-            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CrystalMine => Some(Zone::Workshops),
+            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CrystalMine => Some(Zone::Workshops),
             Kind::Warehouse | Kind::StorageYard | Kind::Armory | Kind::ExplosiveStorage => Some(Zone::Stores),
             _ => None,
         }
@@ -1271,7 +1259,7 @@ impl Kind {
             Kind::ExplosiveStorage => 2560,
             Kind::PigFarm => 9600,
             Kind::MushroomFarm => 6400,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Potter => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::Spinner | Kind::TileKiln => 9600,
             Kind::Garrison => 12800,
             Kind::Dock => 8000,
             Kind::Market | Kind::ClayPit => 6400,
@@ -1312,7 +1300,7 @@ impl Kind {
             Kind::Woodcutter => FORESTER_WOOD,
             Kind::Mine => QUARRY_WOOD,
             Kind::House | Kind::TownHouse | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter | Kind::MushroomFarm => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::MushroomFarm => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
             Kind::Garrison => 50,
             Kind::Bridge | Kind::Logistics => 50,
@@ -1527,7 +1515,7 @@ impl Kind {
             Kind::CrystalMine => CRYSTAL_MINERS as u8,
             Kind::MushroomFarm => MUSHROOM_GROWERS,
             Kind::StoneCircle => CIRCLE_KEEPERS,
-            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge => 2,
+            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::PowderMaker | Kind::BombForge => 2,
             Kind::CannonMaker => 3,
             Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner => 1,
             _ => 0,
@@ -1574,7 +1562,6 @@ impl Kind {
             Kind::Spinner => "SPINNER",
             Kind::ClayPit => "CLAY DIGGER",
             Kind::TileKiln => "BRICK MAKER",
-            Kind::Potter => "POTTER",
             Kind::HayCutter => "HAY CUTTER",
             Kind::SheepFarm => "SHEPHERD",
             Kind::PigFarm => "SWINEHERD",
@@ -1617,7 +1604,7 @@ impl Kind {
             Kind::Woodcutter => Some(FORESTER_TOOL_BOOST),
             Kind::Farm => Some(TOOL_BOOST),
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => Some(MINE_TOOL_BOOST),
-            Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::Carpenter | Kind::Arrowsmith | Kind::Weaponsmith | Kind::Woodwright | Kind::Smelter | Kind::TileKiln | Kind::Potter => Some(WORKSHOP_TOOL_BOOST),
+            Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::Carpenter | Kind::Arrowsmith | Kind::Weaponsmith | Kind::Woodwright | Kind::Smelter | Kind::TileKiln => Some(WORKSHOP_TOOL_BOOST),
             _ => None,
         }
     }
@@ -3112,50 +3099,6 @@ impl Pose {
                     roof(2, 0.5)
                 }
             }
-            // The potter's under shingles, and before it the porch: planks,
-            // a post at each front corner, and the wheel with clay on it.
-            // Behind, its small round kiln, the fire mouth at the back;
-            // along the side, shelves of pots drying.
-            (Kind::Potter, 0) if pv > POTTER_PORCH => {
-                let wheel = pu * pu + (pv - 5.5) * (pv - 5.5);
-                if wheel < 1.2 {
-                    M_RUST
-                } else if wheel < 5.0 {
-                    M_STONE
-                } else if pu.abs() > 7.0 && pv > 7.0 {
-                    M_FRAME
-                } else if (pu.round() as i32).rem_euclid(3) == 0 {
-                    M_FRAME
-                } else {
-                    M_LOGS
-                }
-            }
-            (Kind::Potter, 0) => {
-                // (The ridge midway between the back wall and the porch.)
-                let rv = pv + (8.5 - POTTER_PORCH) / 2.0;
-                if rv.abs() < 0.5 { M_RIDGE } else { texture(roof(1, front * rv.signum()), 1, rv.abs(), pu, 0) }
-            }
-            (Kind::Potter, 1) => {
-                let r2 = pu * pu + pv * pv;
-                if pv < -2.5 && pu.abs() < 1.0 {
-                    M_EMBER
-                } else if r2 > 14.0 {
-                    M_STONE
-                } else if r2 < 2.0 {
-                    M_ASH
-                } else {
-                    M_RUST
-                }
-            }
-            (Kind::Potter, _) => {
-                if (pv.round() as i32).rem_euclid(3) == 0 {
-                    M_FRAME
-                } else if (pu.round() as i32).rem_euclid(2) == 0 {
-                    M_RUST
-                } else {
-                    M_RUST + 1
-                }
-            }
             // The leatherworker's under shingles; a rack of poles with cut leather hung on it.
             (Kind::Leatherworker, 0) => gable_u(1),
             (Kind::Leatherworker, _) => {
@@ -4583,8 +4526,6 @@ pub struct Building {
     pub happy_since: i32,
     pub roofing: bool,
     pub roof_work: u32,
-    /// Until when (day) the household's pottery lasts (`HouseNeed::Pottery`).
-    pub pots_until: i32,
     /// Since when (day) the household has been unhappy (-1: not now), and
     /// whether it is packing up to leave (`npc::decide`).
     pub unhappy_since: i32,
@@ -5004,7 +4945,6 @@ impl Kind {
             Spinner => &[&[Woodcutter], &[SheepFarm]],
             Weaver => &[&[Woodcutter], &[Spinner]],
             TileKiln => &[&[Woodcutter], &[ClayPit]],
-            Potter => &[&[Woodcutter], &[ClayPit]],
             Carpenter => &[&[Woodcutter]],
             _ => &[],
         }

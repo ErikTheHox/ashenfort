@@ -85,7 +85,6 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::Bakery => vec![(Coal, b.day_units(BAKE_COAL, BAKE_TICKS))],
         Kind::Tannery => vec![(Wood, b.day_units(1, TAN_TICKS))],
         Kind::TileKiln => vec![(Coal, b.day_units(1, TILE_TICKS))],
-        Kind::Potter => vec![(Coal, b.day_units(1, POT_TICKS))],
         // The black powder workshops: a day's coal and barrels; a day's
         // powder; the wood and coal of CANNON_HELD cannons.
         Kind::PowderMaker => vec![(Coal, b.day_units(POWDER_COAL, POWDER_TICKS)), (Barrels, b.day_units(1, POWDER_TICKS))],
@@ -167,7 +166,6 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Weaver => (&[Yarn, Leather], &[Clothes, Coats]),
         Kind::ClayPit => (&[], &[Clay]),
         Kind::TileKiln => (&[Clay, Coal], &[RoofTiles]),
-        Kind::Potter => (&[Clay, Coal], &[Pottery]),
         Kind::SheepFarm => (&[], &[Wool, Meat, Hides]),
         Kind::PigFarm => (&[Grain, Potatoes, Food, Flour, Fish, Bread], &[Meat, Hides]),
         Kind::Tannery => (&[Hides, Wood], &[Leather]),

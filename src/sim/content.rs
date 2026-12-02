@@ -7,14 +7,14 @@ use super::Game;
 use crate::config::*;
 
 /// What a household needs, by the tier of its house: a cottage the first
-/// two, a shingled house the next four as well, a tiled one all. (Water
-/// was one until 2026-11-20, when nobody needed it any more.)
+/// two, a shingled house the next three as well, a tiled one all. (Water
+/// was one until 2026-11-20, when nobody needed it any more; pottery, a
+/// shingled house's, until 2026-12-02, when the owner took the potter out.)
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum HouseNeed {
     Food,
     Warmth,
     Clothes,
-    Pottery,
     Market,
     FirePit,
     Ale,
@@ -23,14 +23,13 @@ pub enum HouseNeed {
 }
 
 /// How many needs there are (`HouseNeed::ALL`).
-pub const NEEDS: usize = 9;
+pub const NEEDS: usize = 8;
 
 impl HouseNeed {
     pub const ALL: [HouseNeed; NEEDS] = [
         HouseNeed::Food,
         HouseNeed::Warmth,
         HouseNeed::Clothes,
-        HouseNeed::Pottery,
         HouseNeed::Market,
         HouseNeed::FirePit,
         HouseNeed::Ale,
@@ -42,7 +41,7 @@ impl HouseNeed {
     pub fn tier(self) -> u8 {
         match self {
             HouseNeed::Food | HouseNeed::Warmth => 1,
-            HouseNeed::Clothes | HouseNeed::Pottery | HouseNeed::Market | HouseNeed::FirePit => 2,
+            HouseNeed::Clothes | HouseNeed::Market | HouseNeed::FirePit => 2,
             HouseNeed::Ale | HouseNeed::Variety | HouseNeed::Safe => 3,
         }
     }
@@ -52,7 +51,6 @@ impl HouseNeed {
             HouseNeed::Food => "FOOD",
             HouseNeed::Warmth => "WARMTH",
             HouseNeed::Clothes => "CLOTHES",
-            HouseNeed::Pottery => "POTTERY",
             HouseNeed::Market => "A MARKET",
             HouseNeed::FirePit => "A FIRE PIT",
             HouseNeed::Ale => "ALE",
@@ -223,7 +221,6 @@ impl Game {
                 HouseNeed::Food => !h.hungry,
                 HouseNeed::Warmth => !cold || b.heat > 0,
                 HouseNeed::Clothes => !h.bare,
-                HouseNeed::Pottery => b.pots_until > day as i32,
                 HouseNeed::Market => near(&markets, b, MARKET_REACH),
                 HouseNeed::FirePit => near(&pits, b, FIRE_REACH),
                 HouseNeed::Ale => h.ale,

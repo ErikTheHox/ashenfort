@@ -233,7 +233,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 38] = [
+pub const TRADES: [Kind; 37] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -277,7 +277,6 @@ pub const TRADES: [Kind; 38] = [
     Kind::Weaver,
     Kind::ClayPit,
     Kind::TileKiln,
-    Kind::Potter,
     // The planner's clerk last: nothing waits on it.
     Kind::TownPlanner,
 ];
@@ -461,11 +460,6 @@ pub struct Game {
     /// such sites waited days while every free hand was off felling).
     #[serde(skip)]
     pub builders_wanted: bool,
-    /// Houses of tier 2 or more whose pottery is gone or will be within a
-    /// season, recounted every 20 ticks: the potter works while the stores
-    /// hold fewer.
-    #[serde(skip)]
-    pub pots_wanted: u32,
     /// Logistics haulers waiting for a load, recounted every 20 ticks: while
     /// any wait, the jobless leave the loads to them (`claim_errand`).
     #[serde(skip)]
@@ -528,7 +522,6 @@ pub struct Game {
     pub coats: u32,
     pub clay: u32,
     pub roof_tiles: u32,
-    pub pottery: u32,
     #[serde(default)]
     pub wood_spears: u32,
     #[serde(default)]
@@ -962,7 +955,6 @@ impl Game {
             undressed: 0,
             tiles_wanted: 0,
             builders_wanted: false,
-            pots_wanted: 0,
             food: 0,
             wood: 0,
             stone: 0,
@@ -999,7 +991,6 @@ impl Game {
             coats: 0,
             clay: 0,
             roof_tiles: 0,
-            pottery: 0,
             wood_spears: 0,
             wood_shields: 0,
             sulphur: 0,
@@ -1173,8 +1164,6 @@ impl Game {
             self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop | State::Buck) && n.site == NONE && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
             let spring = self.clock.next_spring();
             self.undressed = self.npcs.iter().filter(|n| !n.guest && n.worn_out < spring).count();
-            let soon = (self.clock.day() + SEASON_DAYS) as i32;
-            self.pots_wanted = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.tier >= 2 && b.pots_until <= soon).count() as u32;
             self.builders_wanted = self.sites.iter().any(|&s| self.buildings[s as usize].as_ref().is_some_and(|b| !b.built && b.builders == 0) && self.can_build(s) && self.safe_to_build(s));
             self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.joining.is_none() && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum::<u32>()
                 // (And the bricks the sites built of them have yet to use.)
@@ -1411,7 +1400,6 @@ impl Game {
             Cargo::Coats => self.coats,
             Cargo::Clay => self.clay,
             Cargo::RoofTiles => self.roof_tiles,
-            Cargo::Pottery => self.pottery,
             Cargo::WoodSpears => self.wood_spears,
             Cargo::WoodShields => self.wood_shields,
             Cargo::Sulphur => self.sulphur,
@@ -1462,7 +1450,6 @@ impl Game {
             Cargo::Coats => &mut self.coats,
             Cargo::Clay => &mut self.clay,
             Cargo::RoofTiles => &mut self.roof_tiles,
-            Cargo::Pottery => &mut self.pottery,
             Cargo::WoodSpears => &mut self.wood_spears,
             Cargo::WoodShields => &mut self.wood_shields,
             Cargo::Sulphur => &mut self.sulphur,
@@ -1844,7 +1831,6 @@ impl Game {
     pub fn stock_aim(&self, cargo: Cargo) -> u32 {
         let least = |(floor, per_head): (u32, f32)| floor.max((per_head * self.pop as f32) as u32);
         let aim = match cargo {
-            Cargo::Pottery => (self.pots_wanted + POTTERY_KEEP).max(least(MIN_STOCK)),
             Cargo::RoofTiles => (self.tiles_wanted + TILES_KEEP).max(least(MIN_STOCK)).max(BRICKS_LEAST),
             // (Coats and clothes together: one aim, the weaver's - the
             // owner, 2026-11-30: "dont produce cloth because there is
@@ -2874,7 +2860,6 @@ impl Game {
             happy_since: -1,
             roofing: false,
             roof_work: 0,
-            pots_until: 0,
             unhappy_since: -1,
             leaving: false,
             cart_away: false,

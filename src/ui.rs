@@ -321,7 +321,6 @@ const MENU: [(&str, &[Tool]); 9] = [
             Tool::Build(Kind::Spinner),
             Tool::Build(Kind::Weaver),
             Tool::Build(Kind::TileKiln),
-            Tool::Build(Kind::Potter),
             Tool::Build(Kind::Stable),
         ],
     ),
@@ -733,7 +732,6 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Weaver => "OR A COAT FROM 2 YARN AND 1 LEATHER, COATS FIRST - COATS AND CLOTHES TOGETHER FOR THOSE WITH NOTHING WARM BY SPRING, AND A STOCK BY THE PEOPLE - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
             Kind::ClayPit => format!("STANDS BY WATER, WITHIN {CLAY_WATER:.0} PX - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
             Kind::TileKiln => format!("AND A UNIT OF COAL A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
-            Kind::Potter => format!("AND A UNIT OF COAL A BATCH - A HOUSE OF TIER 2 OR MORE WANTS POTTERY, WHICH LASTS {} YEARS", POTTERY_DAYS / YEAR_DAYS as i32),
             Kind::MushroomFarm => format!("MUSHROOMS GROWN ON WOOD, ALL YEAR, WINTER TOO - {MUSHROOM_BATCHES} BATCHES A DAY - WHILE THE TOWN IS SHORT OF FOOD"),
             _ => String::new(),
         };
@@ -885,7 +883,6 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Spinner => "spinner",
         Kind::Weaver => "weaver",
         Kind::TileKiln => "tile_kiln",
-        Kind::Potter => "potter",
         Kind::Stable => "horse_farm",
         Kind::Logistics => "logistics",
         Kind::Warehouse => "barn",
@@ -1005,7 +1002,7 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
 pub const TOP_ARMS: [Cargo; 15] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields, Cargo::Cannons, Cargo::FireShells, Cargo::Powder, Cargo::RuneStones, Cargo::ThunderShells];
-pub const TOP_OTHERS: [Cargo; 20] = [
+pub const TOP_OTHERS: [Cargo; 19] = [
     Cargo::Hemp,
     Cargo::Honey,
     Cargo::Hay,
@@ -1020,7 +1017,6 @@ pub const TOP_OTHERS: [Cargo; 20] = [
     Cargo::Coats,
     Cargo::Clay,
     Cargo::RoofTiles,
-    Cargo::Pottery,
     Cargo::Ale,
     Cargo::Tools,
     Cargo::Barrels,
@@ -3701,7 +3697,7 @@ impl Session {
             Kind::Tannery => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Weaver => format!("{workers} - {} YARN TO WORK ON{held}", b.input),
             Kind::Spinner => format!("{workers} - {} WOOL OR HEMP TO WORK ON{held}", b.input),
-            Kind::TileKiln | Kind::Potter => format!("{workers} - {} CLAY TO WORK ON{held}", b.input),
+            Kind::TileKiln => format!("{workers} - {} CLAY TO WORK ON{held}", b.input),
             Kind::MushroomFarm => format!("{workers} - {} WOOD TO GROW ON{held}", b.input),
             Kind::ClayPit => format!("{workers}{held}"),
             Kind::Ballista => {
@@ -4312,7 +4308,6 @@ impl Session {
                         HouseNeed::Food => Mark::Good(Cargo::Bread),
                         HouseNeed::Warmth => Mark::Good(Cargo::Wood),
                         HouseNeed::Clothes => Mark::Good(Cargo::Clothes),
-                        HouseNeed::Pottery => Mark::Good(Cargo::Pottery),
                         HouseNeed::Market => Mark::Pic(art::Pic::Market),
                         HouseNeed::FirePit => Mark::Glyph(&FLAME),
                         HouseNeed::Ale => Mark::Good(Cargo::Ale),

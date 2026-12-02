@@ -100,7 +100,7 @@ const ROWS: [(usize, f32, f32, f32, Kind); 28] = [
 /// The town's other buildings: the kind, where, and the way its front
 /// faces in degrees (0 east, 90 south, 270 north) - none square to the
 /// frame but the alehouse's neighbour the dock, which the shore sets.
-const TOWN: [(Kind, f32, f32, f32); 34] = [
+const TOWN: [(Kind, f32, f32, f32); 33] = [
     // The alehouse between the road and the water, its door to the road.
     (Kind::Alehouse, 196.0, 316.0, 285.0),
     (Kind::FirePit, 236.0, 258.0, 100.0),
@@ -117,7 +117,6 @@ const TOWN: [(Kind, f32, f32, f32); 34] = [
     (Kind::Brewery, 612.0, 290.0, 200.0),
     (Kind::Weaver, 632.0, 414.0, 280.0),
     (Kind::Tannery, 676.0, 300.0, 210.0),
-    (Kind::Potter, 156.0, 296.0, 280.0),
     // Stores by the road.
     (Kind::Warehouse, 372.0, 220.0, 150.0),
     (Kind::StorageYard, 548.0, 318.0, 285.0),

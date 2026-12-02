@@ -1447,8 +1447,8 @@ pub fn run(args: &Args) {
         }
         "tiles" => {
             // A clay pit at a river, its pit toward the water; a tile kiln -
-            // the workshop under its tiles, the round kiln, the racks - and a
-            // potter, its small kiln and its shelves of pots.
+            // the workshop under its tiles, the round kiln, the racks. (And a
+            // potter till 2026-12-02.)
             let mut world = World::blank(512);
             for y in 0..512usize {
                 for x in 309..380usize {
@@ -1460,8 +1460,7 @@ pub fn run(args: &Args) {
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 150.5, y: 420.5, dx: 0.0, dy: -1.0 });
             let pit = game.place_built(Pose { mirror: false, span: 0, kind: Kind::ClayPit, x: 277.5, y: 245.5, dx: -1.0, dy: 0.0 });
             let kiln = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TileKiln, x: 215.5, y: 235.5, dx: 0.0, dy: 1.0 });
-            let potter = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Potter, x: 215.5, y: 268.5, dx: 0.0, dy: 1.0 });
-            println!("clay pit {pit:?}, tile kiln {kiln:?}, potter {potter:?}");
+            println!("clay pit {pit:?}, tile kiln {kiln:?}");
             game.clock.tick = DAY_TICKS as u64 * 9 + DAY_TICKS as u64 / 2;
             let mut frame = Frame::new(160, 90);
             renderer.render(&game, &Camera { x: 250.0, y: 245.0, zoom: 1 }, &mut frame, 0.0);
@@ -2857,11 +2856,11 @@ fn title_scene(args: &Args) {
 }
 
 /// Every kind with places to work at (`Kind::jobs`).
-const WORKPLACES: [Kind; 32] = [
+const WORKPLACES: [Kind; 31] = [
     Kind::Farm, Kind::Logistics, Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Forager, Kind::Hunter,
     Kind::HayCutter, Kind::Mill, Kind::Bakery, Kind::Dock, Kind::Smithy, Kind::Smelter, Kind::Brewery, Kind::Stable,
     Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker, Kind::Tannery, Kind::Spinner, Kind::Weaver, Kind::SheepFarm, Kind::PigFarm,
-    Kind::ClayPit, Kind::TileKiln, Kind::Potter, Kind::CharcoalBurner, Kind::Market, Kind::TownPlanner,
+    Kind::ClayPit, Kind::TileKiln, Kind::CharcoalBurner, Kind::Market, Kind::TownPlanner,
     Kind::MushroomFarm,
 ];
 

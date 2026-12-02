@@ -21,7 +21,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [architecture.md](architecture.md) | How the code works |
 | [roadmap.md](roadmap.md) | Decisions taken and what comes next |
 | [clothing-plan.md](clothing-plan.md) | Clothes and coats against the winter cold: the weaver, the sheep farm, wool, leather coats |
-| [happiness-plan.md](happiness-plan.md) | Contentment, unrest and house tiers by roof (thatch, shingles, tiles), the tile kiln and pottery |
+| [happiness-plan.md](happiness-plan.md) | Contentment, unrest and house tiers by roof (thatch, shingles, tiles), the tile kiln and pottery (pottery taken out 2026-12-02) |
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [mushroom-farm/](mushroom-farm/README.md) | Screenshots of the mushroom farm (2026-12-02): its shed, the racks of mushroom logs, the log stack and the baskets of forage |
 | [bottom-bar/](bottom-bar/README.md) | Screenshots of the bottom bar (2026-12-02): the build menu's nine tabs, the food in two, and the minimap at 1920, 1600 and 1366 wide |

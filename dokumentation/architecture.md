@@ -527,9 +527,9 @@ every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay`
 `RoofTiles`, `TILE_TICKS`, a unit of wood in `extras`, wood hauled by `supplies`) works while
 `roof_tiles < tiles_wanted + TILES_KEEP`, and at least `BRICKS_LEAST` (80, since 2026-12-01) - `Game::stock_aim`. A `ClayPit` (recipe 0 -> `CLAY_BATCH` `Clay` in `CLAY_BATCH` x
 `CLAY_TICKS`, five at a time since 2026-11-26) digs while `clay < CLAY_KEEP`; `Pose::can_place` refuses one with no water within
-`CLAY_WATER` of its footprint. `settle` founds a pit (first, since the kiln and potter are locked
+`CLAY_WATER` of its footprint. `settle` founds a pit (first, since the kiln is locked
 till one stands) and then kilns - `BRICK_KILNS` from the first day of summer, one before once
-there is an iron mine, a home of tier 2 or a potter - ahead of the open-sites limit, with
+there is an iron mine or a home of tier 2 - ahead of the open-sites limit, with
 `found_clay_pit`: shore pixels inside every planner's build area (`plan_reach`), one to each
 `CLAY_SHORE_CELL` square, the `CLAY_SHORE_TRIES` nearest the hall tried, the pit's middle
 `CLAY_INLAND` (30, then 36) px inland of one, turned to the water - its dug end reaches 27 px
@@ -540,13 +540,10 @@ map's grid): the distance to water for every frame pixel of the view and a margi
 chamfer (3 straight, 4 aslant) on one ground sample a pixel, then green where the ground can
 build and water is within `CLAY_WATER` + 2.5 (the pit's middle to its nearest side), faint red
 on other land. About 1.3 ms a frame at 480x270 (the ring of samples round each dot it
-replaced took 5-7 ms). Pottery (5b): a `Potter` (recipe 2 `Clay` -> 2 `Pottery`,
-`POT_TICKS`, wood in `extras`) works while `pottery < pots_wanted + POTTERY_KEEP`; `pots_wanted`
-counts lived-in homes of tier 2+ whose `Building::pots_until` falls within a season.
-`HouseNeed::Pottery` (tier 2) is `pots_until > day`; `content::NEEDS` sizes the needs and
-`Daily::wants`. `npc::needs_pottery` sends a grown-up of such a house with none to a store of an
-evening (`Need::Pottery`); taking a piece sets `pots_until` (`POTTERY_DAYS`) and it is carried home
-as a `home_load`, set down on arrival.
+replaced took 5-7 ms). `content::NEEDS` sizes the needs and `Daily::wants`. (Pottery (5b) - a
+`Potter`, `Cargo::Pottery` and `HouseNeed::Pottery`, a tier 2 need fetched from a store of an
+evening - was taken out on 2026-12-02, the owner's; a save's pottery and potter are passed over
+and pulled down on loading.)
 
 Unrest: `tend_contentment` keeps `Building::unhappy_since` while a household is unhappy; after
 `LEAVE_DAYS`, with no skeletons on the map, the house is `leaving`. In `npc::decide`, a villager of
@@ -3449,7 +3446,7 @@ line the player is told: one of each group must stand, built or a site. `Game::l
 gives the first unmet line, or None. `Game::place` refuses a locked kind with it, so it holds for
 the player's `Command::Place` and for every site `settle` marks; `settle`'s `afford` also skips a
 locked kind before searching for ground, and founds a hay cutter, a clay pit or a tannery when
-the horse farm, kiln or potter, or leatherworker that waits on it is wanted. `place_built` (set-ups,
+the horse farm, kiln or leatherworker that waits on it is wanted. `place_built` (set-ups,
 tests) is not held to it, and `Game::locks_off` (not saved) turns the locks off for tests of other
 things. In the build menu (`ui.rs`) a locked button is drawn as the unaffordable one, its card
 gets the line in red, and `Session::pick` says the line instead of taking the tool.

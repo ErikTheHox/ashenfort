@@ -8839,33 +8839,6 @@ fn a_clay_pit_and_a_tile_kiln_roof_a_house_in_tiles() {
     assert_eq!((b.tier, b.style), (3, 2), "the house a tier up under tiles: clay {} tiles {} at the house {}", game.clay, game.roof_tiles, b.goods[Cargo::RoofTiles as usize]);
 }
 
-/// Pottery: a potter makes it of clay, and a household of tier 2 with none
-/// fetches a piece of an evening and carries it home - a need of its tier
-/// met for three years. A cottage does not need any.
-#[test]
-fn a_potter_makes_pottery_that_a_tier_two_house_fetches() {
-    use ashenfort::sim::content::HouseNeed;
-    let mut game = bare_game(64);
-    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
-    let potter = game.place_built(pose(Kind::Potter, 330.0, 340.0, 0.0, 1.0)).unwrap();
-    let house = game.place_built(pose(Kind::House, 180.0, 140.0, 0.0, 1.0)).unwrap();
-    let cottage = game.place_built(pose(Kind::House, 330.0, 140.0, 0.0, 1.0)).unwrap();
-    game.npcs.clear();
-    game.add_settlers(10);
-    game.set_stock(Cargo::Food, 3_000);
-    game.set_stock(Cargo::Wood, 300);
-    // (Coal to fire with: since 2026-12-02, not wood.)
-    game.set_stock(Cargo::Coal, 100);
-    game.set_stock(Cargo::Clay, 40);
-    game.buildings[house as usize].as_mut().unwrap().tier = 2;
-    run(&mut game, 2 * DAY_TICKS);
-    let day = game.clock.day() as i32;
-    let b = game.buildings[house as usize].as_ref().unwrap();
-    assert!(b.pots_until > day && b.need_met(HouseNeed::Pottery), "pottery fetched home: until {} on day {day}, made {}", b.pots_until, game.buildings[potter as usize].as_ref().unwrap().made[0]);
-    let c = game.buildings[cottage as usize].as_ref().unwrap();
-    assert!(c.pots_until == 0 && !c.wants().contains(&HouseNeed::Pottery), "a cottage needs none");
-}
-
 /// A mushroom farm grows forage on wood in winter too, when the woods give
 /// nothing (the owner, 2026-12-02): MUSHROOM_WOOD wood into MUSHROOM_FOOD
 /// forage a batch, about MUSHROOM_BATCHES batches a day for its growers
@@ -8903,28 +8876,6 @@ fn a_mushroom_farm_grows_forage_from_wood_in_winter() {
     let used = wood - game.count(Cargo::Wood);
     eprintln!("mushroom farm in winter: {batches} batches in two days, {} forage, {used} wood", batches * MUSHROOM_FOOD as u32);
     assert!(used.abs_diff(batches * MUSHROOM_WOOD as u32) <= MUSHROOM_WOOD as u32, "{used} wood used for {batches} batches");
-}
-
-/// With nothing wanted, a potter works on until the stores hold MIN_STOCK
-/// pottery - not stopping at a dozen, as it did with POTTERY_KEEP over what
-/// the houses wanted (the owner, 2026-11-25) - and no further.
-#[test]
-fn a_potter_keeps_the_stores_stocked_with_nothing_wanted() {
-    let mut game = bare_game(64);
-    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
-    game.place_built(pose(Kind::Potter, 330.0, 340.0, 0.0, 1.0)).unwrap();
-    game.npcs.clear();
-    game.add_settlers(10);
-    game.set_stock(Cargo::Food, 3_000);
-    game.set_stock(Cargo::Wood, 300);
-    // (Coal to fire with: since 2026-12-02, not wood.)
-    game.set_stock(Cargo::Coal, 100);
-    game.set_stock(Cargo::Clay, 200);
-    game.set_stock(Cargo::Pottery, 12);
-    assert_eq!(game.stock_aim(Cargo::Pottery), MIN_STOCK.0, "a small town: the floor");
-    run(&mut game, 6 * DAY_TICKS);
-    let pots = game.stock(Cargo::Pottery);
-    assert!((MIN_STOCK.0..MIN_STOCK.0 + 6).contains(&pots), "pottery made up to the least kept, and no more: {pots}");
 }
 
 /// A wall's builders work on past the evening, two hours (WALL_OVERTIME),
@@ -13341,26 +13292,27 @@ fn a_workshops_tools_make_it_work_faster() {
         assert_eq!(kind.tool_boost(), Some(MINE_TOOL_BOOST), "{}'s 30%", kind.name());
     }
     assert_eq!(Kind::Woodcutter.tool_boost(), Some(FORESTER_TOOL_BOOST), "the foresters' 15%");
-    for kind in [Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::Carpenter, Kind::Arrowsmith, Kind::Weaponsmith, Kind::Woodwright, Kind::Smelter, Kind::TileKiln, Kind::Potter] {
+    for kind in [Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::Carpenter, Kind::Arrowsmith, Kind::Weaponsmith, Kind::Woodwright, Kind::Smelter, Kind::TileKiln] {
         assert_eq!(kind.tool_boost(), Some(WORKSHOP_TOOL_BOOST), "{} with tools", kind.name());
     }
-    let potter = |tools: u32| {
+    // (A brick kiln's: a potter's till it went on 2026-12-02.)
+    let kiln = |tools: u32| {
         let mut game = bare_game(31);
         game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
         for x in [150.0, 180.0, 330.0, 360.0] {
             game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
         }
-        let at = game.place_built(pose(Kind::Potter, 256.0, 330.0, 0.0, -1.0)).unwrap();
+        let at = game.place_built(pose(Kind::TileKiln, 256.0, 330.0, 0.0, -1.0)).unwrap();
         game.add_settlers(8);
         game.set_stock(Cargo::Food, 2_000);
         // (Coal to fire with, not wood, since 2026-12-02 - kept in a yard,
-        // as a town keeps it: in the hall it took the pottery's room.)
+        // as a town keeps it: in the hall it took the bricks' room.)
         game.place_built(pose(Kind::StorageYard, 256.0, 265.0, 0.0, 1.0)).unwrap();
         for (c, n) in [(Cargo::Clay, 300), (Cargo::Coal, 300), (Cargo::Tools, tools)] {
             game.set_stock(c, n);
         }
-        // (The ticks to make 20 - short of the pottery kept in store,
-        // MIN_STOCK, at which it stops.)
+        // (The ticks to make 20 - short of the bricks kept in store,
+        // BRICKS_LEAST, at which it stops.)
         let made = |game: &Game| game.buildings[at as usize].as_ref().unwrap().made[0];
         let mut ticks = 0;
         while made(&game) < 20 && ticks < 3 * DAY_TICKS {
@@ -13369,7 +13321,7 @@ fn a_workshops_tools_make_it_work_faster() {
         }
         (ticks, game.buildings[at as usize].as_ref().unwrap().tool_pace())
     };
-    let ((plain, bare), (tooled, pace)) = (potter(0), potter(20));
+    let ((plain, bare), (tooled, pace)) = (kiln(0), kiln(20));
     assert_eq!(bare, 1.0, "no tools: no faster");
     assert!((pace - (1.0 + WORKSHOP_TOOL_BOOST)).abs() < 1e-6, "a tool a place carried to it: {pace}");
     assert!((tooled as f32) < plain as f32 * 0.95, "20 made sooner with its tools: {tooled} ticks against {plain}");
