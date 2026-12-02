@@ -230,8 +230,6 @@ impl Pal {
         mat[M_WALK as usize] = [150, 112, 70];
         mat[M_GATE as usize] = [128, 102, 72];
         mat[M_STAKE_LIT as usize] = [146, 108, 66];
-        mat[M_GRAVE as usize] = [92, 70, 50];
-        mat[M_GRAVE_OLD as usize] = scale(mix(grass, [92, 70, 50], 0.35), 0.92);
         mat[M_MOAT as usize] = [46, 70, 86];
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
@@ -254,10 +252,6 @@ impl Pal {
             grown([86, 112, 60], [58, 96, 52], [70, 104, 60], [96, 124, 84]),
             // Hemp: tall and blue-green.
             grown([84, 124, 84], [50, 104, 78], [44, 96, 74], [58, 112, 96]),
-            // Hops: bright bines turning yellow-green with cones.
-            grown([118, 142, 70], [102, 148, 58], [140, 160, 64], [174, 178, 78]),
-            // Barley: pale green to a whitish straw.
-            grown([126, 138, 82], [110, 140, 70], [176, 168, 104], [214, 196, 140]),
         ];
         let stubble_a = key([[98, 80, 56], [108, 100, 62], [152, 134, 86], [122, 110, 90]], yf);
         let stubble_b = key([[108, 90, 62], [96, 80, 56], [98, 82, 58], [100, 90, 76]], yf);

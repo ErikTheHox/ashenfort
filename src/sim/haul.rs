@@ -68,7 +68,6 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
     }
     let mut v = match b.kind() {
         Kind::FirePit => vec![(Wood, 6)],
-        Kind::Tavern => vec![(Ale, 2 * load), (Hay, 4)],
         Kind::Alehouse => vec![(Ale, load)],
         Kind::Brewery => vec![(Barrels, b.day_units(1, BREW_TICKS))],
         // A day's work of each (`Building::day_units`, the owner,
@@ -86,7 +85,6 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::Bakery => vec![(Coal, b.day_units(BAKE_COAL, BAKE_TICKS))],
         Kind::Tannery => vec![(Wood, b.day_units(1, TAN_TICKS))],
         Kind::TileKiln => vec![(Coal, b.day_units(1, TILE_TICKS))],
-        Kind::Potter => vec![(Coal, b.day_units(1, POT_TICKS))],
         // The black powder workshops: a day's coal and barrels; a day's
         // powder; the wood and coal of CANNON_HELD cannons.
         Kind::PowderMaker => vec![(Coal, b.day_units(POWDER_COAL, POWDER_TICKS)), (Barrels, b.day_units(1, POWDER_TICKS))],
@@ -134,7 +132,6 @@ pub fn pig_feed(b: &Building) -> u32 {
     }
     match b.kind() {
         Kind::PigFarm => 3 * (b.flock as u32).div_ceil(2).max(1),
-        Kind::Henhouse => 3 * HEN_FEED,
         Kind::Farm => b.sweep.as_ref().filter(|s| s.fenced && s.animals == crate::world::PIGS).map_or(0, |s| 3 * (s.herd as u32 * 3).div_ceil(5).max(1)),
         _ => 0,
     }
@@ -152,7 +149,6 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
     match b.kind() {
         Kind::House | Kind::TownHouse => (&[Food, Bread, Fish, Meat, Potatoes, Wood, Coal], &[]),
         Kind::Market => (&[Food, Bread, Fish, Meat, Potatoes], &[]),
-        Kind::Tavern => (&[Ale, Hay], &[]),
         Kind::Alehouse => (&[Ale], &[]),
         Kind::FirePit => (&[Wood], &[]),
         Kind::Mill => (&[Grain], &[Flour]),
@@ -161,7 +157,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Smithy => (&[Iron], &[Tools]),
         Kind::Smelter => (&[IronOre, Coal], &[Iron]),
         Kind::CharcoalBurner => (&[], &[Coal]),
-        Kind::Brewery => (&[Barley, Honey, Potatoes, Barrels], &[Ale]),
+        Kind::Brewery => (&[Honey, Potatoes, Barrels], &[Ale]),
         Kind::Carpenter => (&[Wood], &[Barrels, Carts, HorseCarts]),
         Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Shields, Swords, Mail]),
         Kind::Woodwright => (&[Wood], &[WoodSpears, WoodShields]),
@@ -170,10 +166,8 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Weaver => (&[Yarn, Leather], &[Clothes, Coats]),
         Kind::ClayPit => (&[], &[Clay]),
         Kind::TileKiln => (&[Clay, Coal], &[RoofTiles]),
-        Kind::Potter => (&[Clay, Coal], &[Pottery]),
         Kind::SheepFarm => (&[], &[Wool, Meat, Hides]),
         Kind::PigFarm => (&[Grain, Potatoes, Food, Flour, Fish, Bread], &[Meat, Hides]),
-        Kind::Henhouse => (&[Grain, Potatoes, Food, Flour, Fish, Bread], &[Eggs]),
         Kind::Tannery => (&[Hides, Wood], &[Leather]),
         Kind::Arrowsmith => (&[Wood, Iron], &[Bows, Arrows, WoodArrows, Bolts]),
         Kind::Stable => (&[Hay], &[]),
@@ -192,9 +186,8 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::HayCutter => (&[], &[Hay]),
         Kind::Hunter => (&[], &[Meat, Hides]),
         Kind::Dock => (&[], &[Fish]),
-        Kind::Well => (&[], &[Water]),
         // (Hemp is spun at the spinner's, not the farm, since 2026-11-29.)
-        Kind::Farm => (&[Tools], &[Grain, Potatoes, Hemp, Hops, Barley, Hay, Meat, Hides, Honey]),
+        Kind::Farm => (&[Tools], &[Grain, Potatoes, Hemp, Hay, Meat, Hides, Honey]),
         _ => (&[], &[]),
     }
 }
@@ -303,9 +296,8 @@ impl Game {
                 }
             };
             for &c in uses {
-                // Hay is for horses: nobody wants it before there are any (a
-                // tavern's are travellers').
-                if let Some(k) = nearest(c).filter(|_| c != Cargo::Hay || self.horses > 0 || b.kind() == Kind::Tavern) {
+                // Hay is for horses: nobody wants it before there are any.
+                if let Some(k) = nearest(c).filter(|_| c != Cargo::Hay || self.horses > 0) {
                     wants[k][c as usize] = true;
                 }
             }
@@ -318,14 +310,8 @@ impl Game {
         // A logistics center gathers carts, horse carts and hay for its
         // haulers; an armory arms and armour, an arrow supply arrows, a
         // ballista bolts, and a garrison its soldiers' kit and food.
-        // (A mercenaries' camp keeps what it has and asks for nothing.)
-        let mercs = self.merc_camp_pieces();
-        for (i, b) in self.buildings.iter_mut().enumerate() {
+        for b in self.buildings.iter_mut() {
             let Some(b) = b.as_mut().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar | Kind::Garrison | Kind::FieldCamp | Kind::WoodPile)) else { continue };
-            if mercs.contains(&(i as u16)) {
-                b.flow = [Flow::Keep; GOODS];
-                continue;
-            }
             for g in 0..GOODS {
                 b.flow[g] = match b.policy[g] {
                     // (What it has no room for and holds all the same - the
@@ -506,8 +492,7 @@ impl Game {
         // once it has none. (By kind alone, a store had to hold three loads
         // of one before it gave any, and companies starved beside full
         // stores.)
-        let mercs = self.merc_camp_pieces();
-        for &(t, tb) in stores.iter().filter(|(t, b)| matches!(b.kind(), Kind::Garrison | Kind::FieldCamp) && !mercs.contains(t)) {
+        for &(t, tb) in stores.iter().filter(|(_, b)| matches!(b.kind(), Kind::Garrison | Kind::FieldCamp)) {
             let room = tb.room(Cargo::Food as usize);
             let due: u32 = super::npc::MEALS.iter().map(|&c| tb.goods[c as usize] + coming(t, c)).sum();
             if room == 0 || due * 2 >= room {

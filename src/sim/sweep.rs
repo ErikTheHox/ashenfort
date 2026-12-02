@@ -68,8 +68,7 @@ pub struct Sweep {
     radius: i32,
     others: Vec<(f32, f32)>,
     /// The buildings near that keep ground of their own (`Pose::owns`: an
-    /// animal farm's pen and the lane to its gate, a henhouse's run, a
-    /// graveyard, a tavern's yard), sites too: never sown (the owner,
+    /// animal farm's pen and the lane to its gate, a tavern's yard), sites too: never sown (the owner,
     /// 2026-11-30 - a pen marked out had a field sown over it before its
     /// fence went up). Set at each look at the calendar, not saved.
     #[serde(skip)]

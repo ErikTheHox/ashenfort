@@ -257,7 +257,7 @@ fn group_of(c: Cargo) -> usize {
         2
     } else if crate::ui::TOP_ARMS.contains(&c) {
         4
-    } else if matches!(c, Cargo::Wood | Cargo::Stone | Cargo::Clay | Cargo::Hemp | Cargo::Hops | Cargo::Barley | Cargo::Grain | Cargo::Hides | Cargo::Wool | Cargo::Hay | Cargo::Water) {
+    } else if matches!(c, Cargo::Wood | Cargo::Stone | Cargo::Clay | Cargo::Hemp | Cargo::Grain | Cargo::Hides | Cargo::Wool | Cargo::Hay) {
         1
     } else {
         3
@@ -950,7 +950,7 @@ impl Session {
 
     /// A logistics center's own rows: its haulers like any workplace's
     /// workers - pinned, the most allowed set with - and +, and its upgrade
-    /// for gold to twice the haulers - and, pinned, the hauling the whole
+    /// to twice the haulers - and, pinned, the hauling the whole
     /// town wants (owner, 2026-11-21): the loads waiting, and its haulers
     /// at work and waiting. Loads waiting with none waiting for one: more
     /// haulers are wanted.
@@ -992,7 +992,7 @@ impl Session {
         // Its troubles as signs (their words in the tips), words for the rest.
         let mut signs: Vec<(Trouble, String)> = Vec::new();
         // Its tier, by its roof, and how its household feels: the needs of
-        // its tier it goes without, and a tavern near by.
+        // its tier it goes without, and an alehouse near by.
         if b.residents > 0 {
             use crate::sim::content::{HouseNeed, Mood, TAVERN_BIT};
             let roof = ["THATCH", "SHINGLES", "TILES"][(b.tier.clamp(1, 3) - 1) as usize];
@@ -1036,7 +1036,6 @@ impl Session {
                     HouseNeed::Food => Some(Trouble::Short(Cargo::Food)),
                     HouseNeed::Warmth => Some(Trouble::Sign(art::Sign::Cold)),
                     HouseNeed::Clothes => Some(Trouble::Short(Cargo::Clothes)),
-                    HouseNeed::Pottery => Some(Trouble::Short(Cargo::Pottery)),
                     HouseNeed::Ale => Some(Trouble::Short(Cargo::Ale)),
                     _ => None,
                 };
@@ -1216,7 +1215,6 @@ impl Session {
         let pen = match kind {
             Kind::SheepFarm => Some(("SHEEP", b.flock as u32, FLOCK_SIZE as u32)),
             Kind::PigFarm => Some(("PIGS", b.flock as u32, PIG_HERD as u32)),
-            Kind::Henhouse => Some(("HENS", b.flock as u32, HENS as u32)),
             Kind::Farm => b.sweep.as_ref().filter(|s| s.fenced && s.crop >= crate::world::CATTLE).map(|s| (crate::world::FARM_NAMES[s.animals as usize], s.herd as u32, HERD_MAX[(s.animals - crate::world::CATTLE) as usize] as u32)),
             _ => None,
         };

@@ -21,7 +21,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [architecture.md](architecture.md) | How the code works |
 | [roadmap.md](roadmap.md) | Decisions taken and what comes next |
 | [clothing-plan.md](clothing-plan.md) | Clothes and coats against the winter cold: the weaver, the sheep farm, wool, leather coats |
-| [happiness-plan.md](happiness-plan.md) | Contentment, unrest and house tiers by roof (thatch, shingles, tiles), the tile kiln and pottery |
+| [happiness-plan.md](happiness-plan.md) | Contentment, unrest and house tiers by roof (thatch, shingles, tiles), the tile kiln and pottery (pottery taken out 2026-12-02) |
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [mushroom-farm/](mushroom-farm/README.md) | Screenshots of the mushroom farm (2026-12-02): its shed, the racks of mushroom logs, the log stack and the baskets of forage |
 | [bottom-bar/](bottom-bar/README.md) | Screenshots of the bottom bar (2026-12-02): the build menu's nine tabs, the food in two, and the minimap at 1920, 1600 and 1366 wide |
@@ -49,7 +49,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [town-houses/](town-houses/README.md) | Town houses in a town of the villagers' own: the joined rows as they were, and a block with one turned across its end |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
 | [debug-tools/](debug-tools/README.md) | Screenshots of the debug tools (F8, 2026-11-29): COMMANDS and ENEMIES, a garrison, a wall and a company there at once, a wave spawned by hand |
-| [alehouse/](alehouse/README.md) | Screenshots of the alehouse, the small tavern: its three shapes by day and at night |
+| [alehouse/](alehouse/README.md) | Screenshots of the alehouse, the town's inn: its three shapes, its tables on two sides, by day and at night |
 | [carts-and-camps-plan.md](carts-and-camps-plan.md) | Plan (2026-11-18): a bigger logistics center, timber, harvest and traders' wagons; travellers camping in clearings they find or fell |
 | [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18, built): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
 | [town-layout-study.md](town-layout-study.md) | The owner's town studied (2026-12-01): gaps between buildings, roads, what stands by what, against the villagers' own; built from it, stores against what they serve and lodges in hamlets; pictures in [town-layout/](town-layout/README.md) |
@@ -102,7 +102,7 @@ src/sim/wild.rs        forest regrowth, game and forage, finding trees, hunting 
 src/sim/land.rs        what a spot promises a farm, a hunter, a mine
 src/sim/settle.rs      what villagers found on their own
 src/sim/war.rs         the military: soldiers, garrisons, the dead, fighting
-src/sim/remember.rs    graves, bones and blood, burned buildings
+src/sim/remember.rs    the dead, bones and blood, burned buildings
 src/sim/nav.rs         cost grid, flow fields, path smoothing
 src/render/            compositor, palettes, light, smoke, weather, font
 src/render/life.rs     clutter, animals and grit, only to look at

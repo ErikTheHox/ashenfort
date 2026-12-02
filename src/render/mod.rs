@@ -423,7 +423,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
         } else if is_crop(cov) {
             // Each crop is laid out its own way, so fields can be told apart:
             // wheat in close furrows, potatoes in ridged rows with bare earth
-            // between, hemp in tall lines up and down, hops on a grid of poles.
+            // between, hemp in tall lines up and down.
             let (crop, stage) = (crop_of(cov), (cov & 7) as usize);
             let color = pal.crop[crop as usize][stage];
             let up = stage > 2;
@@ -433,8 +433,6 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
                     f = (f * 200) >> 8;
                     color
                 }
-                HOPS if up && x.is_multiple_of(3) && y.is_multiple_of(3) => pal.mat[M_RIDGE as usize],
-                HOPS if up && (x.is_multiple_of(3) || y.is_multiple_of(3)) => pal.soil,
                 WHEAT if y & 1 == 0 => {
                     f = (f * 232) >> 8;
                     color
@@ -2083,21 +2081,17 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             continue;
         }
         let tint = (hash2(s.id, 0, 17) & 7) as u8;
-        let (mut head, mut body, kit): (Rgb, Rgb, Kit) = match s.arm {
+        let (head, mut body, kit): (Rgb, Rgb, Kit) = match s.arm {
             Arm::Bow => ([70, 96, 58], [62 + tint, 92 + tint, 58], Kit::Bow),
             Arm::Sword => ([150, 152, 160], [128 + tint, 50 + tint, 46], Kit::Sword),
             // The militia: bare-headed, in undyed homespun.
             Arm::Militia => ([104, 70, 42], [150 + tint, 132 + tint, 98], Kit::Spear(s.shield)),
         };
-        // Armour over it: mail grey, leather brown. A hired sword keeps the
-        // traveller's hood.
+        // Armour over it: mail grey, leather brown.
         match s.armour {
             2 => body = [128 + tint, 130 + tint, 138],
             1 => body = [118 + tint, 82 + tint, 50],
             _ => {}
-        }
-        if s.merc {
-            head = [176, 150, 116];
         }
         if 4 / z >= 4 {
             let walking = s.path.get(s.next).filter(|_| !s.drilling);
@@ -2179,7 +2173,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
         let trade = game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.kind());
         let watch = game.hall == Some(n.job);
         let (head, body): (Rgb, Rgb) = match n.state {
-            // Travellers: a grey-green cloak. Guards: a red tabard.
+            // Those leaving for good: a grey-green cloak. Guards: a red tabard.
             _ if n.guest => ([176, 150, 116], [84 + tint, 100 + tint, 84]),
             _ if watch => ([150, 150, 160], [140 + tint, 40 + tint, 36]),
             State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
@@ -2197,8 +2191,6 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 Some(Kind::Dock) => (hair, [62 + tint, 96 + tint, 124]),
                 Some(Kind::Smithy) => (hair, [70 + tint, 54 + tint, 44]),
                 Some(Kind::Market) => (hair, [150 + tint, 70 + tint, 60]),
-                // The gravedigger in black.
-                Some(Kind::Graveyard) => (hair, [48 + tint / 2, 46 + tint / 2, 50]),
                 _ => ([196, 170, 104], [118 + tint, 86 + tint, 54]),
             },
             // The homeless in rags.
@@ -2211,7 +2203,6 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
         // both shrink with the world as the view zooms out.
         let size = (if n.adult(day) { 4 } else { 2 }) / z;
         if size >= 4 {
-            // A gravedigger walks the way planned while at work, and digs at the plot.
             // A farmer out in the fields, and what the farm is doing there.
             let field = (trade == Some(Kind::Farm) && n.state == State::Work).then(|| game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).and_then(|b| b.sweep.as_ref())).flatten();
             // At a work yard: which spot they are making for, and whether
@@ -2220,11 +2211,8 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 let s = b.pose.spot_at(n.tx, n.ty)?;
                 Some((s.labour, (n.tx - n.x).abs() < 0.6 && (n.ty - n.y).abs() < 0.6))
             });
-            let digging = trade == Some(Kind::Graveyard) && n.state == State::Work && n.corpses > 0 && n.work > 0;
-            let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state) || (n.state == State::Work && trade == Some(Kind::Graveyard))) {
+            let (act, toward) = if let Some(&p) = n.path.get(n.next).filter(|_| walking(n.state)) {
                 (Act::Walk, Some(p))
-            } else if digging {
-                (Act::Dig, Some(n.look))
             } else if chopping {
                 (Act::Chop, None)
             } else if let Some(h) = field.filter(|s| s.task == Task::Sow && s.sowers.contains(&n.id)).map(|s| s.heading) {
@@ -2245,7 +2233,6 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                         Labour::Saw => Act::Saw,
                         Labour::Stir => Act::Stir,
                         Labour::Scrape => Act::Scrape,
-                        Labour::Wind => Act::Crank,
                         Labour::Whittle => Act::Whittle,
                         Labour::Peel => Act::Peel,
                         Labour::Knead => Act::Knead,
@@ -2293,9 +2280,6 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             let bucket = n.state == State::Fire && n.next >= n.path.len() && (n.tx - n.x).hypot(n.ty - n.y) <= 1.0 && ((time * 2.0) as u32 + n.work) % 2 == 0;
             let load = if bucket {
                 Some([96, 140, 180])
-            } else if n.corpses > 0 && n.cart == 0 && !digging {
-                // One of the dead, wrapped in a shroud.
-                Some([206, 200, 184])
             } else if n.bundle && n.carry == 0 {
                 Some([198, 170, 120])
             } else if yard_work.is_some_and(|(_, at)| !at) {
@@ -2369,15 +2353,13 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
 }
 
 /// What the children at play have with them: a ball thrown between two
-/// lines, snowballs, kites on the wind, splashes in the puddles, and what
-/// a chore brings home - sticks, a bucket, a handful of grain.
+/// lines, snowballs, kites on the wind, splashes in the puddles.
 fn play_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     use crate::sim::npc::Play;
     if cam.zoom > 1 {
         return;
     }
     let w = &game.world;
-    let day = game.clock.day();
     let wet = game.clock.weather().wet;
     let (strength, toward) = game.clock.wind();
     let (wx, wy) = ((toward * std::f32::consts::TAU).cos(), (toward * std::f32::consts::TAU).sin());
@@ -2418,15 +2400,6 @@ fn play_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                     let h = hash2(n.id, (time * 8.0) as u32, k);
                     frame.blend(fx + (h & 3) as i32 - 2, fy + ((h >> 2) & 3) as i32 - 1, [214, 226, 236], 170);
                 }
-            }
-            Play::Kindling | Play::Water | Play::Gleaning if n.chore_day == day => {
-                let colour = match play {
-                    Play::Kindling => [120, 86, 52],
-                    Play::Water => [96, 140, 180],
-                    _ => [214, 178, 84],
-                };
-                frame.put(fx + 1, fy, colour);
-                frame.put(fx + 1, fy - 1, if play == Play::Kindling { colour } else { [70, 60, 50] });
             }
             _ => {}
         }
@@ -2510,7 +2483,7 @@ fn face_toward(dx: f32, dy: f32) -> Option<u8> {
 fn walking(s: State) -> bool {
     matches!(
         s,
-        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToPave | State::ToMow | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee | State::Cart | State::Fire
+        State::ToWork | State::ToSpot | State::ToForage | State::ToStones | State::ToPave | State::ToMow | State::ToStore | State::ToFetch | State::ToPier | State::ToLoiter | State::ToHome | State::ToBuild | State::Arrive | State::Leave | State::Flee | State::Fire
     )
 }
 
@@ -2828,14 +2801,12 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         let (tx, ty) = h.path.get(h.next).copied().unwrap_or((h.x + 1.0, h.y));
         horse(frame, h.x, h.y, (ty - h.y).atan2(tx - h.x));
     }
-    // A traveller rides their horse (drawn under them); a settler leads
-    // theirs, behind them.
+    // A settler leads their horse, behind them.
     for n in game.npcs.iter().filter(|n| n.horse == 1 && n.visible() && n.state != State::Home) {
         let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
         let d = (tx - n.x).hypot(ty - n.y).max(0.001);
         let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
-        let back = if n.guest { 0.0 } else { 6.0 };
-        horse(frame, n.x - ux * back, n.y - uy * back, uy.atan2(ux));
+        horse(frame, n.x - ux * 6.0, n.y - uy * 6.0, uy.atan2(ux));
     }
     // Horses kept at a logistics center stand at its rail, nose to the hay,
     // eight at most (those out with a horse cart are drawn with it).
@@ -2845,19 +2816,6 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         for &u in &crate::sim::building::RAIL_SPOTS[..tied as usize] {
             let (x, y) = b.pose.world(u + 0.5, b.kind().front() + crate::sim::building::RAIL_OUT);
             horse(frame, x, y, heading(b, 0.0, -1.0));
-        }
-    }
-    // Travellers' horses at a tavern's rail, nose to the hay.
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Tavern && b.tied > 0) {
-        use crate::sim::building::{TAVERN_HORSES, TAVERN_HORSE_V};
-        for &u in &TAVERN_HORSES[..(b.tied as usize).min(TAVERN_HORSES.len())] {
-            let (x, y) = b.pose.world(u, TAVERN_HORSE_V);
-            horse(frame, x, y, heading(b, 0.0, -1.0));
-            for (du, dv) in [(0.0, -6.0), (1.0, -6.0), (0.0, -7.0), (1.0, -7.0)] {
-                let (hx, hy) = b.pose.world(u + du - 0.5, TAVERN_HORSE_V + dv);
-                let (fx, fy) = cam.to_frame(frame.w, frame.h, hx, hy);
-                frame.put(fx, fy, [212, 178, 96]);
-            }
         }
     }
     // Spare horses kept at a farm, in its pen by the barn.
@@ -2917,21 +2875,6 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
                 frame.put(fx - head, fy, [206, 136, 136]);
                 frame.put(fx + head, fy, [176, 102, 104]);
             }
-        }
-    }
-    // Hens, white and brown, pecking about the run behind the coop - each
-    // scratching round a spot of its own, a quick step now and then.
-    for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Henhouse).enumerate() {
-        for k in 0..b.flock as u32 {
-            let h = hash2(k, s as u32, 97);
-            // (Clear of the fence by 2.5 px all round: `HEN_RUN`.)
-            let ((u0, u1), (v0, v1)) = crate::sim::building::HEN_RUN;
-            let (pu, pv) = ((u0 + u1) / 2.0 + ((h & 255) as f32 / 255.0 - 0.5) * (u1 - u0 - 5.0), (v0 + v1) / 2.0 + (((h >> 8) & 255) as f32 / 255.0 - 0.5) * (v1 - v0 - 5.0));
-            let t = time * 0.5 + (h >> 20) as f32;
-            let step = (t.floor() * 1.7).sin();
-            let (x, y) = b.pose.world(pu + step * 1.2, pv + (t.floor() * 2.3).cos() * 1.2);
-            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-            frame.put(fx, fy, if k % 3 == 0 { [150, 96, 58] } else { [228, 224, 212] });
         }
     }
     for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::SheepFarm).enumerate() {
@@ -3093,7 +3036,7 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
             if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }
         }
         Cargo::Hay => lump([214, 178, 84], [176, 144, 66]),
-        Cargo::Water | Cargo::Ale | Cargo::Barrels => lump([110, 80, 52], [146, 110, 70]),
+        Cargo::Ale | Cargo::Barrels => lump([110, 80, 52], [146, 110, 70]),
         Cargo::Meat | Cargo::Fish => lump([150, 62, 52], [170, 184, 192]),
         Cargo::Leather => lump([150, 96, 56], [118, 72, 42]),
         _ => lump([206, 186, 140], [170, 150, 108]),
@@ -3192,7 +3135,7 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
     for n in game.npcs.iter().filter(|n| (n.cart > 0 || n.wagon) && n.visible()) {
         let load = (n.carry > 0).then_some(n.cargo);
-        let cloth = n.wagon || n.corpses > 0;
+        let cloth = n.wagon;
         if n.cart == 1 && !n.wagon {
             let (x, y, a) = trail(n, 5.5);
             let water = game.with_water_cart(n);

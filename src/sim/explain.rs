@@ -45,7 +45,7 @@ pub enum Reason {
     /// Paving a busy path with the day's road stone (`roads.rs`).
     Pave,
     // Of an evening.
-    /// Fuel, food or pottery in hand going home.
+    /// Fuel or food in hand going home.
     HomeLoad,
     /// Food from the workplace or the catch going home to the pantry.
     FoodHome,
@@ -55,13 +55,12 @@ pub enum Reason {
     SupperOut,
     Fuel,
     Clothes,
-    Pottery,
     /// A bow of their own, or arrows for it (`archers.rs`).
     Bow,
     Arrows,
     /// Food for the pantry.
     Pantry,
-    /// The evening at the fire or the tavern.
+    /// The evening at the fire or the alehouse.
     EveningFire,
     /// A child, back to play.
     ChildHome,
@@ -164,7 +163,7 @@ impl Game {
     /// A villager's title: their trade (`Kind::worker`), or what else they are.
     pub fn who(&self, n: &Npc) -> String {
         if n.guest {
-            return "TRAVELLER".to_string();
+            return "MOVING AWAY".to_string();
         }
         if !n.adult(self.clock.day()) {
             return "CHILD".to_string();
@@ -212,10 +211,9 @@ impl Game {
             State::Cheer => return (s("LOOKING AT A BUILDING JUST FINISHED"), v("A SHORT STOP, THEN ON WITH WHAT THEY WERE DOING")),
             State::Rest => return (s("ON A BREAK ON THE BENCH"), v("A REST BETWEEN SPELLS OF WORK")),
             State::Wait => return (s("STANDING STILL"), v("NO WAY FOUND TO WHERE THEY WANT TO GO: TRYING AGAIN SOON")),
-            State::Arrive => return (s("WALKING IN FROM THE EDGE OF THE MAP"), v(if n.guest { "A TRAVELLER ON THE ROAD" } else { "A NEWCOMER COME TO LIVE HERE" })),
-            State::Leave => return (s("WALKING ON, OUT OF THE MAP"), v("A TRAVELLER MOVING ON")),
+            State::Arrive => return (s("WALKING IN FROM THE EDGE OF THE MAP"), v("A NEWCOMER COME TO LIVE HERE")),
+            State::Leave => return (s("WALKING ON, OUT OF THE MAP"), v("LEAVING THE TOWN FOR GOOD")),
             State::Camp => return (s("IN CAMP FOR THE NIGHT"), v("ON THE ROAD WHEN NIGHT FELL")),
-            State::Cart => return (s("CARTING THE DEAD"), v("BODIES LIE OUT: THEY GO TO THE GRAVEYARD BEFORE ANY LOAD")),
             State::Play => return (s("PLAYING ROUND THE HOUSE"), v("A CHILD: PLAY, AND HOME TO EAT")),
             State::Gone => return (s("GONE"), Vec::new()),
             _ => {}
@@ -286,7 +284,6 @@ impl Game {
             Reason::SupperOut => (format!("GOING TO {} FOR SUPPER", place(n.dest)), v("EVENING, NOT EATEN TODAY, AND NO FOOD AT HOME")),
             Reason::Fuel => (format!("GOING TO {} FOR FUEL", place(n.dest)), v("THE HOUSE IS LOW ON FIREWOOD")),
             Reason::Clothes => (format!("GOING TO {} FOR CLOTHES", place(n.dest)), v("NOTHING WARM TO WEAR BEFORE WINTER")),
-            Reason::Pottery => (format!("GOING TO {} FOR POTTERY", place(n.dest)), v("THE HOUSE HAS NONE LEFT")),
             Reason::Bow => (format!("GOING TO {} FOR A BOW", place(n.dest)), v("THE TOWN HAS BOWS TO SPARE: ONE FOR EVERY GROWN-UP")),
             Reason::Arrows => (format!("GOING TO {} FOR ARROWS", place(n.dest)), v("THEIR BOW HAS NO ARROWS LEFT")),
             Reason::Pantry => (format!("GOING TO {} FOR FOOD FOR THE PANTRY", place(n.dest)), v("THE PANTRY HAS ROOM AND THE STORES FOOD TO SPARE")),

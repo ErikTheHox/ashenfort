@@ -1,6 +1,6 @@
 //! What an animal farm's card shows of its work (the owner, 2026-11-29):
 //! the feed going in, what comes out, and how far along to the next of it
-//! - a henhouse's eggs, a pig farm's piglets and slaughter, a sheep farm's
+//! - a pig farm's piglets and slaughter, a sheep farm's
 //! wool, lambs and cull. Everything there happens at midnight
 //! (`Game::tend_flocks`), so each ring is time to the midnight it falls on,
 //! worked out from the clock and the rules - not from the people at work.
@@ -85,23 +85,16 @@ impl Game {
     pub fn herd_rows(&self, i: u16) -> Vec<HerdRow> {
         const FULL: u32 = (MINE_SLOTS * SLOT_UNITS) as u32;
         let Some(Some(b)) = self.buildings.get(i as usize) else { return Vec::new() };
-        if !b.built || !matches!(b.kind(), Kind::Henhouse | Kind::PigFarm | Kind::SheepFarm) {
+        if !b.built || !matches!(b.kind(), Kind::PigFarm | Kind::SheepFarm) {
             return Vec::new();
         }
         // (Nothing comes of midnight without a keeper, or with the pen to clear.)
-        let keeper = b.workers > 0 && (b.kind() == Kind::Henhouse || b.yard_clear);
+        let keeper = b.workers > 0 && b.yard_clear;
         let why_not = if b.workers == 0 { "NOBODY WORKS HERE: NOTHING COMES OF IT" } else { "THE PEN IS STILL BEING CLEARED" };
         let tonight = self.clock.day_frac();
         let (feed_c, feed_have) = self.feed_here(i);
         let keep = super::haul::pig_feed(b);
         match b.kind() {
-            Kind::Henhouse => {
-                let fed = feed_have >= HEN_FEED;
-                let mut tip = vec![format!("THE HENS EAT {HEN_FEED} FEED AT MIDNIGHT (GRAIN, POTATOES, FOOD...) AND LAY {HEN_EGGS} EGGS")];
-                tip.push(if !keeper { why_not.to_string() } else if fed { format!("NEXT EGGS TONIGHT - THE DAY {}% GONE", (tonight * 100.0) as u32) } else { "NOT ENOUGH FEED HERE: NO EGGS TONIGHT".to_string() });
-                tip.push(format!("FEED: {feed_have} HERE, KEEPS UP TO {keep} - EGGS: {} WAITING", b.stored));
-                vec![HerdRow { label: "EGGS", feed: Some((feed_c, HEN_FEED, feed_have, keep)), out: Some((Cargo::Eggs, HEN_EGGS as u32, b.stored as u32, FULL)), figure: String::new(), progress: (keeper && fed).then_some(tonight), tip }]
-            }
             Kind::PigFarm => {
                 let need = (b.flock as u32).div_ceil(2);
                 let fed = feed_have >= need;

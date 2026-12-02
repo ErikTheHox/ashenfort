@@ -409,7 +409,7 @@ fn audit() {
                 // door, the front or the drill yard's, wherever they went in.)
                 if d > 8.0 && seen && s.visible() {
                     let key = format!("soldier jump: {was:?} -> {:?}", s.duty);
-                    log.hit(&key, today, || format!("soldier {} {:.1}px ({:.0},{:.0})->({:.0},{:.0}) arm {:?} recruit {} merc {} company {} garrison {:?}", s.id, d, lx, ly, s.x, s.y, s.arm, s.recruit, s.merc, s.company, game.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map(|b| (b.kind(), b.pose.x, b.pose.y, b.door))));
+                    log.hit(&key, today, || format!("soldier {} {:.1}px ({:.0},{:.0})->({:.0},{:.0}) arm {:?} recruit {} company {} garrison {:?}", s.id, d, lx, ly, s.x, s.y, s.arm, s.recruit, s.company, game.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).map(|b| (b.kind(), b.pose.x, b.pose.y, b.door))));
                 }
             }
             slast.insert(s.id, (s.x, s.y, s.visible(), s.duty));
@@ -596,7 +596,7 @@ fn audit() {
                 log.hit(&format!("soldier on open water: {:?}", s.duty), today, || format!("soldier {} at ({:.0},{:.0})", s.id, s.x, s.y));
             }
             if s.hunger >= 2 && game.edible() > game.npcs.len() as u32 * 3 {
-                log.hit(&format!("soldier hungry 2+ days beside food: {:?}", s.duty), today, || format!("soldier {} hunger {} at ({:.0},{:.0}) merc {}", s.id, s.hunger, s.x, s.y, s.merc));
+                log.hit(&format!("soldier hungry 2+ days beside food: {:?}", s.duty), today, || format!("soldier {} hunger {} at ({:.0},{:.0})", s.id, s.hunger, s.x, s.y));
             }
         }
         for c in &game.companies {

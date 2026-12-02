@@ -107,8 +107,6 @@ pub struct Company {
     /// (till it has them; again only when the player rehires).
     pub size: u8,
     pub filling: bool,
-    /// Travellers hired for a fight: never filled again, gone when they are.
-    pub hired: bool,
     /// Its soldiers, the front line first; each one's place is their order
     /// here. And how many of them stand in the front line.
     pub members: Vec<u32>,
@@ -266,15 +264,15 @@ enum Aim {
 }
 
 impl Company {
-    /// Short of soldiers and taking recruits: any company but hired swords
-    /// below the size it was raised to - a new one, or one that lost some
+    /// Short of soldiers and taking recruits: any company below the size it
+    /// was raised to - a new one, or one that lost some
     /// (since 2026-11-24, the owner's: a replacement joins when one dies;
     /// before, only till first full, and again when rehired).
     pub fn short(&self) -> bool {
-        !self.hired && self.members.len() < self.size as usize
+        self.members.len() < self.size as usize
     }
 
-    fn new(id: u32, number: u16, home: u16, arm: Arm, size: u8, post: (f32, f32), hired: bool) -> Company {
+    fn new(id: u32, number: u16, home: u16, arm: Arm, size: u8, post: (f32, f32)) -> Company {
         Company {
             id,
             number,
@@ -282,17 +280,15 @@ impl Company {
             arm,
             size,
             filling: size > 0,
-            hired,
             members: Vec::new(),
             front: 0,
             rank: COMPANY_RANK as u8,
             stand: None,
             order: Order::Guard,
-            // A new company is called out to its post at once; hired swords
-            // wait in the garrison for the dead to come near.
-            out: !hired,
+            // A new company is called out to its post at once.
+            out: true,
             post,
-            formed: !hired,
+            formed: true,
             anchor: post,
             facing: (0.0, 1.0),
             mustering: None,
@@ -310,19 +306,8 @@ impl Company {
         }
     }
 
-    /// Mercenaries bought from the trader: a company with no garrison.
-    pub fn free(&self) -> bool {
-        self.home == NONE
-    }
-
-    /// "3RD SWORDSMEN", the mercenaries, or the hired swords.
+    /// "3RD SWORDSMEN".
     pub fn name(&self) -> String {
-        if self.free() {
-            return "MERCENARIES".to_string();
-        }
-        if self.hired {
-            return "HIRED SWORDS".to_string();
-        }
         let n = self.number;
         let th = match (n % 100, n % 10) {
             (11..=13, _) => "TH",
@@ -453,12 +438,6 @@ pub struct Soldier {
     pub store: u16,
     /// Armour worn: 0 none, 1 leather, 2 iron.
     pub armour: u8,
-    /// A traveller hired for the fight, who walks on after it.
-    pub merc: bool,
-    /// A mercenary bought from the trader (garrison NONE): paid already,
-    /// and staying until this day, then marching off the map.
-    #[serde(default)]
-    pub stay: Option<u32>,
     /// Just enlisted: on the way to the garrison for their arrows and armour.
     pub recruit: bool,
     /// The kit a recruit has still to fetch, one piece each, from any store
@@ -521,8 +500,6 @@ impl Soldier {
             fought: u16::MAX,
             store: NONE,
             armour: 0,
-            merc: false,
-            stay: None,
             recruit: true,
             kit_due: Vec::new(),
             sword: false,
@@ -755,7 +732,7 @@ impl Game {
         self.numbers[arm as usize] += 1;
         self.next_company += 1;
         let (id, number) = (self.next_company, self.numbers[arm as usize]);
-        self.companies.push(Company::new(id, number, g, arm, size as u8, post, false));
+        self.companies.push(Company::new(id, number, g, arm, size as u8, post));
         let k = self.companies.len() - 1;
         if tower {
             // A tower's or a ballista's crew is never called out: it goes to its post.
@@ -963,15 +940,12 @@ impl Game {
 
     /// A soldier at their garrison is let go: a villager again, at the age
     /// they were, coming out of its door; their kit goes back into its
-    /// store, a rider's horse into the stable. A hired sword walks on.
+    /// store, a rider's horse into the stable.
     fn dismiss(&mut self, i: usize) {
         let s = self.soldiers.swap_remove(i);
         self.discharge(&s);
         let g = s.garrison;
         let Some(door) = self.buildings.get(g as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else { return };
-        if s.merc {
-            return;
-        }
         // All their gear is handed in (owner, 2026-11-21): the kit, a
         // bowman's sword if issued one, the armour worn, and the arrows left
         // in the quiver, by the sheaf.
@@ -1029,13 +1003,9 @@ impl Game {
         }
     }
 
-    /// Sets the soldier walking to their garrison's door; a mercenary of
-    /// the trader's, with none, off the map (`march_off`).
+    /// Sets the soldier walking to their garrison's door.
     fn route_soldier(&mut self, s: &mut Soldier, g: u16) {
-        if g == NONE {
-            return self.march_off(s);
-        }
-        let Some(b) = self.buildings[g as usize].as_ref() else { return };
+        let Some(Some(b)) = self.buildings.get(g as usize) else { return };
         let door = b.door_px();
         let mut path = std::mem::take(&mut s.path);
         // (Beyond its field - a company let go far out - by way of the hall:
@@ -1081,18 +1051,8 @@ impl Game {
     /// garrison. Those with nothing to eat for STARVE_DAYS die.
     pub(super) fn keep_soldiers(&mut self) {
         self.issue_swords();
-        let day = self.clock.day();
         let mut soldiers = std::mem::take(&mut self.soldiers);
         soldiers.retain_mut(|s| {
-            // The trader's mercenaries want nothing but the gold paid; their
-            // time up, they leave their company to march off.
-            if let Some(until) = s.stay {
-                if day >= until && s.company != NO_COMPANY {
-                    s.company = NO_COMPANY;
-                }
-                s.hunger = 0;
-                return true;
-            }
             // Out with their company at its post, they live on its camp's
             // kitchen tent: a meal and water a day, or they go hungry.
             let out = (s.duty != Duty::Garrison && self.company(s.company).is_some_and(|c| c.formed && c.out)).then_some(s.company);
@@ -1164,7 +1124,7 @@ impl Game {
     /// a time.
     fn issue_swords(&mut self) {
         for i in 0..self.soldiers.len() {
-            let (g, wants) = (self.soldiers[i].garrison, self.soldiers[i].arm == Arm::Bow && !self.soldiers[i].sword && !self.soldiers[i].merc);
+            let (g, wants) = (self.soldiers[i].garrison, self.soldiers[i].arm == Arm::Bow && !self.soldiers[i].sword );
             if wants && self.take(g, Cargo::Swords, 1) == 1 {
                 self.tally(Cargo::Swords, 0, 1);
                 self.soldiers[i].sword = true;
@@ -1186,7 +1146,7 @@ impl Game {
         let depots: Vec<u16> = (0..self.buildings.len() as u16).filter(|&i| matches!(self.kind_of(i), Some(Kind::Armory | Kind::ArrowSupply))).collect();
         let mut claimed: Vec<(u16, Cargo, u32)> = Vec::new();
         let mut soldiers = std::mem::take(&mut self.soldiers);
-        for s in soldiers.iter_mut().filter(|s| !s.merc && s.work.is_none() && s.up.is_none() && matches!(s.duty, Duty::Garrison | Duty::Line)) {
+        for s in soldiers.iter_mut().filter(|s| s.work.is_none() && s.up.is_none() && matches!(s.duty, Duty::Garrison | Duty::Line)) {
             let home = s.duty == Duty::Garrison;
             if home {
                 self.better_kit(s, s.garrison);
@@ -1218,9 +1178,9 @@ impl Game {
     }
 
     /// The soldier betters their kit from `store` (`kit_from`), handing in
-    /// what they change it for. (A hired sword keeps to their own.)
+    /// what they change it for.
     fn better_kit(&mut self, s: &mut Soldier, store: u16) {
-        let Some(b) = self.buildings.get(store as usize).and_then(|b| b.as_ref()).filter(|b| b.built && !s.merc) else { return };
+        let Some(b) = self.buildings.get(store as usize).and_then(|b| b.as_ref()).filter(|b| b.built) else { return };
         for (c, n) in kit_from(s, |c| b.goods[c as usize]) {
             let got = self.take(store, c, n);
             self.tally(c, 0, got);
@@ -1240,31 +1200,6 @@ impl Game {
                 }
             }
         }
-    }
-
-    /// A mercenary whose time is up (or whose company was disbanded) marches
-    /// off the map: by the town hall's way-finding to the gate of the old
-    /// road nearest them, and is gone there (`step_soldiers`).
-    fn march_off(&mut self, s: &mut Soldier) {
-        // (The nearest gate the way-finding reaches, else the nearest.)
-        let near = |g: &(f32, f32)| (g.0 - s.x).hypot(g.1 - s.y);
-        let gates: Vec<(f32, f32)> = (0..self.world.roads()).map(|r| self.world.gate(r)).collect();
-        let reached = gates.iter().copied().filter(|g| self.far.as_ref().is_some_and(|f| f.reaches(g.0, g.1))).min_by(|a, b| near(a).total_cmp(&near(b)));
-        let gate = reached.or_else(|| gates.iter().copied().min_by(|a, b| near(a).total_cmp(&near(b)))).unwrap_or((s.x, s.y));
-        let mut path = std::mem::take(&mut s.path);
-        path.clear();
-        // To the hall's way out, then out along it; else straight there.
-        let mut out = Vec::new();
-        if let Some(far) = self.far.as_ref().filter(|f| self.nav.route(f, gate, gate, true, s.id, STRAY, &mut out)) {
-            let mut to = Vec::new();
-            if self.nav.route(far, (s.x, s.y), out[0], false, s.id, STRAY, &mut to) {
-                path.extend(to);
-            }
-            path.extend(out);
-        } else {
-            path.push(gate);
-        }
-        (s.path, s.next, s.duty, s.company) = (path, 0, Duty::ToGarrison, NO_COMPANY);
     }
 
     /// The soldier's place at the garrison is free again.
@@ -1313,17 +1248,6 @@ impl Game {
     /// against the dead, soldiers walking, drilling, standing in line and
     /// fighting, and the arrows in the air.
     pub(super) fn step_soldiers(&mut self) {
-        if self.clock.tick.is_multiple_of(20) {
-            let (cx, cy) = self.centre();
-            if !self.dead_near(cx, cy, THREAT_RADIUS) {
-                // Hired swords back at a garrison with the dead gone walk on.
-                let gone: Vec<usize> = (0..self.soldiers.len()).rev().filter(|&k| self.soldiers[k].merc && self.soldiers[k].duty == Duty::Garrison && self.soldiers[k].stay.is_none()).collect();
-                for k in gone {
-                    let s = self.soldiers.swap_remove(k);
-                    self.discharge(&s);
-                }
-            }
-        }
         if self.clock.tick % RECRUIT_TICKS == 37 {
             self.better_kits();
         }
@@ -1396,11 +1320,6 @@ impl Game {
             match s.duty {
                 Duty::ToGarrison => {
                     if walk(s, s.speed()) {
-                        // A mercenary at the map's edge: gone.
-                        if s.garrison == NONE {
-                            leaving.push(s.id);
-                            continue;
-                        }
                         (s.duty, s.recruit) = (Duty::Garrison, false);
                         // (One who gave up is only handing in.)
                         if s.company != NO_COMPANY {
@@ -1436,7 +1355,7 @@ impl Game {
                     // ground, while it has room and there is more to learn
                     // (those at drill in the yard stay there till evening).
                     let ground = self.ground_of.get(s.garrison as usize).copied().unwrap_or(NONE);
-                    if daytime && !called && !s.drilling && !s.merc && !s.trained_up() && on_ground.get(ground as usize).is_some_and(|&n| n < TRAIN_PLACES) && self.to_ground(s, ground) {
+                    if daytime && !called && !s.drilling && !s.trained_up() && on_ground.get(ground as usize).is_some_and(|&n| n < TRAIN_PLACES) && self.to_ground(s, ground) {
                         on_ground[ground as usize] += 1;
                         continue;
                     }
@@ -2178,8 +2097,8 @@ impl Game {
             let mut near_by: Vec<(f32, usize)> = npcs
                 .iter()
                 .enumerate()
-                .filter(|(_, n)| n.adult(day) && !n.guest && n.up.is_none() && self.hall != Some(n.job) && !n.on_the_way() && n.carry == 0 && n.cart == 0 && n.corpses == 0)
-                .filter(|(_, n)| !matches!(n.state, npc::State::Gone | npc::State::Fire | npc::State::Cart | npc::State::Arrive | npc::State::Leave))
+                .filter(|(_, n)| n.adult(day) && !n.guest && n.up.is_none() && self.hall != Some(n.job) && !n.on_the_way() && n.carry == 0 && n.cart == 0)
+                .filter(|(_, n)| !matches!(n.state, npc::State::Gone | npc::State::Fire | npc::State::Arrive | npc::State::Leave))
                 .map(|(i, n)| ((n.x - door.0).hypot(n.y - door.1), i))
                 .filter(|&(d, _)| d < TOWER_CALL)
                 .collect();
@@ -2445,7 +2364,6 @@ impl Game {
         if a == b {
             return Err("PICK ANOTHER COMPANY TO JOIN");
         }
-        let (into, from) = if self.companies[a].hired && !self.companies[b].hired { (from, into) } else { (into, from) };
         let gone = self.companies.remove(self.company_at(from).unwrap_or(b));
         let k = self.company_at(into).ok_or("NO SUCH COMPANY")?;
         for s in self.soldiers.iter_mut().filter(|s| s.company == from) {
@@ -2466,9 +2384,6 @@ impl Game {
     pub(super) fn rehire(&mut self, id: u32) -> Result<(), &'static str> {
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         let c = &mut self.companies[k];
-        if c.hired {
-            return Err("HIRED SWORDS ARE NOT REHIRED");
-        }
         if c.members.len() >= c.size as usize {
             return Err("IT IS AT FULL STRENGTH");
         }
@@ -2895,22 +2810,15 @@ impl Game {
         let mut k = 0;
         while k < self.companies.len() {
             let c = &mut self.companies[k];
-            // (A mercenary whose time is up has left their company.)
-            let free = c.free();
-            c.members.retain(|id| index.get(id).is_some_and(|&i| !free || self.soldiers[i].company == c.id));
+            c.members.retain(|id| index.contains_key(id));
             c.front = c.members.iter().filter(|id| self.soldiers[index[id]].arm.front()).count();
-            if c.members.is_empty() && c.hired {
-                self.companies.remove(k);
-                continue;
-            }
             // (A tower's or a ballista's crew keeps to it: `step_soldiers`.)
             let home = c.home;
             if self.buildings.get(home as usize).and_then(|b| b.as_ref()).is_some_and(|b| crew_post(b.kind())) {
                 k += 1;
                 continue;
             }
-            // (Mercenaries have no garrison: always out, where they stand.)
-            let door = if c.free() { Some(c.anchor) } else { self.buildings.get(c.home as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) };
+            let door = self.buildings.get(c.home as usize).and_then(|b| b.as_ref()).map(|b| b.door_px());
             let Some(door) = door else {
                 k += 1;
                 continue;
@@ -3727,7 +3635,7 @@ impl Game {
         })
     }
 
-    /// Does this soldier's garrison have a tavern or alehouse within a walk
+    /// Does this soldier's garrison have an alehouse within a walk
     /// (marked daily, `Game::tend_contentment`): they fight TAVERN_FIGHT harder.
     pub fn rallied(&self, s: &Soldier) -> bool {
         self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).is_some_and(|b| is_garrison(b.kind()) && b.needs & super::content::TAVERN_BIT != 0)

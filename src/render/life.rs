@@ -9,13 +9,12 @@ use super::palette::{Pal, Rgb};
 use super::{figure, hand_cart, sprite, wagon, Camera, Frame};
 use crate::config::{DAY_TICKS, REMAINS_DAYS, RUIN_DAYS, SCORCH_DAYS, STAIN_DAYS, STAIN_SQUARE};
 use crate::rng::hash2;
-use crate::sim::building::{Kind, Pose, Shape, CART_YARD_ROWS, CART_YARD_U, GRAVE_PEN, RAIL_OUT};
+use crate::sim::building::{Kind, Pose, Shape, CART_YARD_ROWS, CART_YARD_U, RAIL_OUT};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::world::*;
 use std::f32::consts::TAU;
 
-const MUD: &[Rgb] = &[[66, 54, 44], [58, 48, 40], [76, 62, 50]];
 const STRAW: &[Rgb] = &[[200, 170, 90], [176, 146, 74], [92, 70, 44]];
 const CHIPS: &[Rgb] = &[[204, 176, 126], [178, 148, 102], [150, 120, 80]];
 const ASH: &[Rgb] = &[[96, 92, 88], [70, 66, 64], [122, 118, 112]];
@@ -55,7 +54,6 @@ fn half_width(pose: &Pose) -> f32 {
 /// terms, and from and to how far out), how much of it, and its colours.
 fn marks(kind: Kind, front: f32) -> Option<((f32, f32), (f32, f32), u32, &'static [Rgb])> {
     Some(match kind {
-        Kind::Well => ((0.0, 0.0), (4.0, 10.0), 60, MUD),
         Kind::Stable | Kind::Farm => ((0.0, front + 3.0), (2.0, 13.0), 45, STRAW),
         Kind::Logistics => ((0.0, front + RAIL_OUT - 2.0), (2.0, 16.0), 50, STRAW),
         Kind::Woodcutter => ((4.0, front + 2.0), (1.5, 8.0), 50, CHIPS),
@@ -68,7 +66,6 @@ fn marks(kind: Kind, front: f32) -> Option<((f32, f32), (f32, f32), u32, &'stati
         Kind::SulphurMine => ((0.0, front + 4.0), (2.0, 20.0), 60, SULPHUR),
         Kind::CrystalMine => ((0.0, front + 4.0), (2.0, 20.0), 60, SPOIL),
         Kind::Hunter => ((-3.0, front + 2.0), (1.0, 6.0), 25, BLOOD),
-        Kind::Tavern => ((0.0, front + 6.0), (2.0, 14.0), 30, STRAW),
         Kind::Alehouse => ((0.0, front + 4.0), (1.5, 8.0), 20, STRAW),
         Kind::Dock => ((0.0, front + 2.0), (1.0, 8.0), 20, GUTS),
         Kind::Market => ((0.0, front + 4.0), (2.0, 14.0), 40, SCRAPS),
@@ -104,8 +101,7 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
                     continue;
                 }
                 let Some((fx, fy)) = seen(cam, frame, x, y, 0) else { continue };
-                // By a well after rain, the mud holds water.
-                let colour = if b.kind() == Kind::Well && pal.wet > 0.2 && h >> 28 < 5 { pal.puddle } else { colours[(h >> 20) as usize % colours.len()] };
+                let colour = colours[(h >> 20) as usize % colours.len()];
                 frame.blend(fx, fy, colour, 110 + (h >> 24) % 80);
             }
         }
@@ -224,13 +220,13 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
             }
         }
     }
-    // The dead, lying where they died till the gravedigger comes: wrapped
-    // in a shroud, the head end darker, each lying its own way.
+    // The dead, lying a day where they died: wrapped in a shroud, the head
+    // end darker, each lying its own way.
     for (k, d) in game.bodies.iter().enumerate() {
         if seen(cam, frame, d.x, d.y, 6).is_none() {
             continue;
         }
-        let a = (hash2(k as u32, d.day, 0x63) & 1023) as f32 / 1023.0 * TAU;
+        let a = (hash2(k as u32, d.at as u32, 0x63) & 1023) as f32 / 1023.0 * TAU;
         sprite(frame, cam, d.x, d.y, a, 3.5, |u, v| {
             if u.abs() > 2.6 || v.abs() > 1.1 {
                 None
@@ -488,13 +484,11 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
             }
         }
     }
-    // And wheeling high over the graveyard and where the dead
-    // were fought.
+    // And wheeling high over where the dead lie and were fought.
     let mut over: Vec<(f32, f32)> = game.remains.iter().map(|r| (r.x, r.y)).collect();
     over.extend(game.bodies.iter().map(|b| (b.x, b.y)));
     // (Over one in four of the fallen dead: they may lie long.)
     over.extend(game.foes.iter().step_by(4).map(|b| (b.x, b.y)));
-    over.extend(game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Graveyard).map(|b| b.pose.world(GRAVE_PEN.0, GRAVE_PEN.1)));
     for (k, &(x, y)) in over.iter().enumerate() {
         for j in 0..3u32 {
             let a = time * 0.5 + j as f32 * 2.1 + k as f32;
@@ -506,8 +500,7 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
     }
 }
 
-/// An animal farm's pen, a henhouse's run (since 2026-12-01, the owner's)
-/// and a graveyard's fenced ground staked out while the site is built (the
+/// An animal farm's pen staked out while the site is built (the
 /// owner, 2026-11-23; before, nothing showed of it till the fence went up):
 /// a stake every few pixels along the fence line to come, twine between,
 /// open at the gate. Drawn at every zoom (the twine alone, zoomed out
@@ -517,19 +510,16 @@ pub fn pen_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) 
     let mut line = Vec::new();
     for b in game.buildings.iter().flatten().filter(|b| !b.built) {
         let p = &b.pose;
-        // (A graveyard's corner posts are its fence; a farm's other timber
-        // is its troughs and racks.)
-        let posts = match b.kind() {
-            Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Henhouse => false,
-            Kind::Graveyard => true,
-            _ => continue,
-        };
+        // (A farm's other timber is its troughs and racks.)
+        if !matches!(b.kind(), Kind::SheepFarm | Kind::PigFarm | Kind::Stable) {
+            continue;
+        }
         if seen(cam, frame, p.x, p.y, (p.reach_all() / cam.zoom as f32) as i32 + 1).is_none() {
             continue;
         }
         line.clear();
         p.yard(|x, y, m| {
-            if m == C_FENCE || (posts && m == M_FRAME) {
+            if m == C_FENCE {
                 line.push((x, y));
             }
         });

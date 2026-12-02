@@ -204,7 +204,7 @@ impl Game {
 
     /// Roughly how much a building would make in a year, worked by a full
     /// crew, as things stand: for those where it can be told - a farm by its
-    /// fields, the mines, wells, docks and workshops by their rates. A
+    /// fields, the mines, docks and workshops by their rates. A
     /// workshop's figure is if it never lacks what it works on.
     pub fn expected_year(&self, b: &Building, index: u16) -> Option<u32> {
         let worked = |ticks: f32| b.kind().jobs() as f32 * WORK_SHARE * DAY_TICKS as f32 / ticks * YEAR_DAYS as f32;
@@ -215,7 +215,6 @@ impl Game {
                 (fields as f32 * (100 + s.bonus) as f32 / 100.0).max(0.0)
             }
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => worked(MINE_TICKS as f32 / (self.mine_pace(b) * b.tool_pace() * self.cheer_pace)),
-            Kind::Well => worked(WELL_TICKS as f32) * if b.water <= WELL_SOURCE { SOURCE_FACTOR as f32 } else { 1.0 },
             Kind::Dock => {
                 // Three seasons on open water: the salmon run at three times
                 // the catch; the rest of it no more than its waters grow back

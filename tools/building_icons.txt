@@ -3,7 +3,6 @@
 house|small medieval timber cottage with a steep thatched roof and a stone chimney
 town_house|two-storey medieval town house with a red tiled roof, two chimneys and lit windows
 fire_pit|ring of grey stones with a glowing campfire inside and four wooden benches around it
-tavern|thatched medieval inn with two chimneys and lit windows, a hanging sign, a bench and a lantern before it
 alehouse|small medieval alehouse with a round stone tower at one corner capped by a red conical roof, a thatched gable roof, a hanging tankard sign and two small tables with benches before its door
 market|single market stall with a red and white striped awning, crates and barrels of goods
 farm|wooden barn with a tall round grain silo beside it and hay bales by its door
@@ -13,7 +12,6 @@ hunter|small log hut with a deer hide stretched on a frame and a bow leaning by 
 hay_cutter|small wooden shed with a round haystack beside it and a scythe and a wooden hay rake leaning against the wall
 sheep_farm|thatched shearing shed beside a round wooden pen of white woolly sheep, a fleece over the fence
 pig_farm|small wooden pigsty with a muddy fenced pen, two pink pigs and a feeding trough
-henhouse|small thatched wooden chicken coop with a fenced run, white hens and a straw nest of eggs
 fishery|small wooden fishing hut at the water's edge with a short pier and a net drying on poles
 mill|round stone windmill tower with a red cap roof and four white canvas sails, grain sacks at its door
 bakery|small shingled bakery house with a domed stone bread oven glowing orange behind it and stacked firewood
@@ -33,17 +31,14 @@ tannery|long plank shed with open barrels of white, red and brown tanning liquor
 spinner|small thatched cottage with a large wooden spinning wheel standing in front of its door under a lean-to, a basket of white raw wool beside the wheel
 weaver|small thatched cottage with a wooden loom under a lean-to at its side, undyed cloth on the loom and skeins of yarn
 tile_kiln|round brick kiln with a glowing fire mouth beside a small workshop roofed in red clay tiles, stacks of red roof tiles
-potter|small potter's workshop under wooden shingles with a potter's wheel, clay pots, jugs and bowls on shelves, a small round brick kiln
 horse_farm|large brown horse standing in front of a wooden stable, a small fenced paddock beside it
 logistics|wooden depot with a horse-drawn cart and a hand cart loaded with crates before its wide doors
 barn|long planked storage barn with a wide door, crates and barrels stacked by the door
-trading_post|small wooden trading post shed with a striped red and white awning over its counter, crates, sacks and a barrel stacked before it
 yard|fenced storage yard of trodden earth full of stacked wooden crates inside a low rail
 armory|thick-walled stone armory with a tiled roof, shields and swords on a rack by its iron-bound door
 arrow_supply|large wooden box full of arrows under a small plank roof on posts
 explosive_storage|low stone shed with a red tiled roof and a heavy door, and beside it a small fenced yard with stacked dark powder barrels and a pile of round black iron bombs
 bridge|short wooden plank bridge with railings over a little stream
-graveyard|small graveyard with wooden grave markers inside a low stone wall, a bare dead tree
 fire_brigade|small medieval fire station: a stone cart house with a red tiled roof and wide open doors, a brass bell on a post, and a wooden hand cart carrying a large water barrel with buckets before it
 town_planner|grey stone office with a red tiled roof and a round stone tower room with a red conical roof in the middle of its front, a red banner on the tower, a large parchment town map on a wooden easel before it
 paving_yard|small paving yard: a small wooden tool shed with a shingled roof at the back, in front of it large neat stacks of grey square cobblestones and a stretch of freshly laid grey cobbled road, a low wooden rail

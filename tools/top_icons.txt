@@ -3,6 +3,5 @@ no_work|a simple wooden-handled iron hammer, tilted, seen from the side
 bed|a simple wooden bed with a straw mattress and a grey wool blanket
 homeless|a small wooden house with a red roof and a big red cross over it
 skull|a white human skull, slightly cracked
-gold|a small pile of shiny gold coins
 content|a plump red heart with a small highlight
 necromancer|a hooded necromancer in a dark purple robe, face hidden in shadow with two glowing green eyes, holding a wooden staff topped with a glowing green orb

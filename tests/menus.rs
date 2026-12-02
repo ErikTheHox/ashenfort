@@ -121,10 +121,10 @@ fn letters_pick_a_tab_and_digits_a_building() {
     press(&mut s, f, vec![Key::Cancel], Vec::new());
     press(&mut s, f, vec![Key::Cancel], Vec::new());
     assert!(s.menu.is_none() && s.tool == Tool::None && !s.game_menu, "Esc puts the building away, and again shuts the list");
-    // The tavern, the homes' fourth, wants a brewery first.
+    // The alehouse, the homes' fourth, wants a brewery first.
     tab(&mut s, f, 0);
     digit(&mut s, f, 4);
-    assert!(s.game.locked(Kind::Tavern).is_some() && s.tool == Tool::None && s.menu == Some(0) && s.speed == 2, "a locked building refused, its list open, no speed change");
+    assert!(s.game.locked(Kind::Alehouse).is_some() && s.tool == Tool::None && s.menu == Some(0) && s.speed == 2, "a locked building refused, its list open, no speed change");
 }
 
 
