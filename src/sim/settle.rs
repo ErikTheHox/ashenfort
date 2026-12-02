@@ -308,11 +308,11 @@ impl Game {
         }
         // A mushroom farm by the food trades while the food will not last to
         // the harvest - it grows in winter too: one from MUSHROOM_PEOPLE
-        // people, one more for every MUSHROOM_PEOPLE more, while there is
+        // people, one more for every MUSHROOM_PEOPLE_MORE more, while there is
         // wood to spare for it (the owner, 2026-12-02).
         if starving
             && afford(Kind::MushroomFarm)
-            && pop >= MUSHROOM_PEOPLE * (of(Kind::MushroomFarm) + 1)
+            && pop >= MUSHROOM_PEOPLE + MUSHROOM_PEOPLE_MORE * of(Kind::MushroomFarm)
             && spare >= MUSHROOM_SPARE
             && self.seek(Kind::MushroomFarm, |g| g.found_in_town(Kind::MushroomFarm, centre, (48.0, 140.0)))
         {
