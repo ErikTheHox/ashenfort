@@ -528,7 +528,11 @@ other castle-building games; the rules are our own.
   had all halted at one of two places came to stretches up to 900 px apart; on a valley of
   4,096 px four raids of 120 picked spots 640 px apart and stood, 116 to 118 of each, within
   150 px of their own at the horn. On open land, where each raid comes from a side of its
-  own, a raid stands before the town as one drop where its way meets it, as before.
+  own, a raid stands before the town as one drop where its way meets it, as before. Come to
+  its spot, a raid goes straight in to its line there, whatever way the land leads it (since
+  2026-12-02: in the owner's save a raid whose spot lay by a spur of rock, where the dead's
+  way runs along the line to keep off the rock, stood 80 px short of the line for good,
+  stepping to and fro, and never stormed; now it halts and storms within 500 ticks).
 - **They come spread out** (since 2026-11-23, the owner: so the player sees how many are
   coming). Each of the dead is pushed away from every other within 8 px (16 from a giant; 12 and 24 until
   2026-11-24, when the owner had them come a little closer together),
