@@ -1158,7 +1158,9 @@ pub const GARRISON_KIT: u32 = 20;
 pub const KIT_REACH: f32 = STORE_REACH;
 pub const GARRISON_FOOD: u32 = 40;
 /// The dead come from the east the first RAIDS_EAST times, then from the
-/// south or the north until RAIDS_SIDES, then from any side.
+/// south or the north until RAIDS_SIDES, then from any side (on a walled
+/// map by its first way in, then its second, then any: `Game::lead_way`).
+/// A small way rests (RAID_WAY_RESTS) from RAIDS_SIDES on.
 pub const RAIDS_EAST: u32 = 2;
 pub const RAIDS_SIDES: u32 = 4;
 /// A wave comes by one way till it is RAID_WAYS_FROM[0] strong, by two from
@@ -1179,10 +1181,6 @@ pub const RAID_BODY_LEAST: f32 = 12.0;
 /// 2026-11-29: "on small paths, dont send thing there every time having
 /// 2-4 wave holds on small paths is logical").
 pub const RAID_SMALL_WAY: f32 = 0.2;
-/// A valley's side gorge (`World::raid_gorge`) never carries a whole wave,
-/// and RAID_GORGE_SHARE_MOST of one at the most (the owner, 2026-11-30:
-/// "never the entire army"; dokumentation/valley-ways-plan.md).
-pub const RAID_GORGE_SHARE_MOST: f32 = 0.2;
 pub const RAID_WAY_RESTS: (u32, u32) = (2, 4);
 /// One horn for a wave in several bodies: blown RAID_MUSTER_TICKS after the
 /// last of them came to its halt, and no later than RAID_WAVE_TICKS after

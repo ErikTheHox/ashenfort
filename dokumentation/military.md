@@ -489,7 +489,16 @@ other castle-building games; the rules are our own.
   [gameplay.md](gameplay.md)) they come by its ways in: in the valley from the east, every
   raid, and never from the west (a rule of the map, 2026-11-23: the town holds the valley for
   the safe land behind it); through the passes by the eastmost for the first two raids, the next for two more, then
-  any of them.
+  any of them. **Anywhere across a way, and a valley's gorges as its mouth** (since 2026-12-01,
+  the owner: "make the spawn location random and not fixed on the east side, this will make
+  the enemy attack different parts of the wall"): in the valley the first two raids come by the
+  mouth and the next two by a side gorge, the whole wave; from the fifth each way in is as
+  likely to lead as the others - a gorge carries a whole wave as often as the mouth - and
+  a wave rises at a spot of its own anywhere across the way's opening, by the dice, not at one
+  spot for every wave. On the owner's valley (the mouth's spot was the same for every wave, and
+  every path from it went through his wall at one point): of the next 30 waves half through
+  the wall, a quarter round the south of the rock island beside it, a quarter up the far south
+  corridor. Where the war map's skull stands is still where it rises.
 - **They come spread out** (since 2026-11-23, the owner: so the player sees how many are
   coming). Each of the dead is pushed away from every other within 8 px (16 from a giant; 12 and 24 until
   2026-11-24, when the owner had them come a little closer together),
@@ -852,6 +861,7 @@ other castle-building games; the rules are our own.
      small way - under a fifth of the ways' breadths together. A raid that came by one leaves
      it out of the next two to four raids (by the dice) and takes the next way round; then it
      may come by it again. The first four raids keep to their ways in turn, resting or not.
+     A way rests by its opening: a wave that rose anywhere in it (since 2026-12-01).
    - **Fighting:** they turn on anyone within 48 px and strike every 3 seconds. A blow kills a
      villager; a soldier falls to 3.
    - **Tearing down** (since 2026-11-29, a play tester's list and the owner's rulings:

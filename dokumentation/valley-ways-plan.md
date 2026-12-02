@@ -12,6 +12,10 @@ phase 1 alone (the shares not yet capped): see *Phase 1, measured* below.
 **Built: phase 2** (2026-11-30; architecture.md, *A wave in several bodies*), as planned: a
 gorge comes after the mouth in a wave's ways, so a wave under 200 comes by the mouth alone,
 and a gorge's share is cut to `RAID_GORGE_SHARE_MOST` (a fifth), the rest to the mouth.
+**Undone 2026-12-01** (the owner: "make the spawn location random and not fixed on the east
+side, this will make the enemy attack different parts of the wall"; asked, "mouth and gorges
+equal"): the third and fourth raids come by a gorge, the whole wave, and from the fifth a gorge
+leads a wave as often as the mouth and may carry the whole of it, and a wave rises anywhere across its way's opening (military.md, *Skeletons*).
 **Phase 3, measured** (below): the code does what was ruled, but with the town at the valley's
 start the gorges do not reliably make the player defend more of the wall - the mouth's own
 body already strikes two sectors there. What to do about it is the owner's (*Open*, below).
