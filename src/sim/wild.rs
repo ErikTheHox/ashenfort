@@ -491,7 +491,8 @@ impl Game {
             let seasons = (crate::time::SUMMER + 4 - season - 1) % 4 + 1;
             seasons as u32 * SEASON_DAYS - self.clock.day_of_season() + HAY_DAYS
         };
-        (self.horses * days).min(self.capacity(super::npc::Cargo::Hay))
+        // (Before the first feeding after a load, a unit a horse.)
+        (self.hay_daily.max(self.horses) * days).min(self.capacity(super::npc::Cargo::Hay))
     }
 
     /// A pixel of grass that can be mown: open, unworn ground that grows

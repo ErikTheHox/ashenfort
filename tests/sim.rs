@@ -1905,10 +1905,10 @@ fn a_store_by_a_mill_pulls_grain() {
     assert!(b(mill).made[0] > 0, "and the mill should have ground some");
 }
 
-/// A mine's pair of horses eats a unit of hay each a day, or grain when
-/// there is no hay; with neither, the pair does not walk the capstan and the
-/// mine digs no faster for it. In spring and summer they graze their pen
-/// instead, while it is grass.
+/// A mine's pair of horses eats MINE_HAY_PER_HORSE hay each a day - all of
+/// it or none: short of enough for both, none is eaten. Unfed (grain is no
+/// feed), the pair does not walk the capstan and the mine digs no faster
+/// for it. In spring and summer they graze their pen instead, while it is grass.
 #[test]
 fn horses_eat_only_hay() {
     let mut world = World::blank(512);
@@ -1945,7 +1945,12 @@ fn horses_eat_only_hay() {
     keep(&mut game, Cargo::Hay, 10);
     next_day(&mut game);
     assert!(horsed(&game), "fed on hay, the pair walks the capstan");
-    assert_eq!(kept(&game, Cargo::Hay), 10 - HORSES_PER_MINE);
+    assert_eq!(kept(&game, Cargo::Hay), 10 - HORSES_PER_MINE * MINE_HAY_PER_HORSE);
+    // One short of a full feed: none eaten, the pair unfed.
+    keep(&mut game, Cargo::Hay, HORSES_PER_MINE * MINE_HAY_PER_HORSE - 1);
+    next_day(&mut game);
+    assert!(!horsed(&game), "short of a full feed, the pair does not work");
+    assert_eq!(kept(&game, Cargo::Hay), HORSES_PER_MINE * MINE_HAY_PER_HORSE - 1, "and nothing is eaten");
     keep(&mut game, Cargo::Hay, 0);
     keep(&mut game, Cargo::Grain, 10);
     next_day(&mut game);

@@ -54,12 +54,13 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         let left = |cost: u32| cost - b.progress.min(work) * cost / work;
         return b.kind().build_costs().into_iter().map(|(c, cost)| (c, left(cost))).filter(|&(_, n)| n > 0).map(|(c, n)| (c, n.min(3 * load))).collect();
     }
-    // Hay for its horses: their only feed.
+    // Hay for its horses: their only feed (a mine's eat MINE_HAY_PER_HORSE).
     let horses = |most: u32| if most > 0 { vec![(Hay, 2 + 2 * most)] } else { Vec::new() };
+    let mine_horses = || horses((HORSES_PER_MINE + MINE_CART_HORSES) * MINE_HAY_PER_HORSE);
     // Switched off (`Building::disabled`): only its horses' hay.
     if b.disabled {
         return match b.kind() {
-            k if k.quarries().is_some() => horses(HORSES_PER_MINE + MINE_CART_HORSES),
+            k if k.quarries().is_some() => mine_horses(),
             Kind::Stable | Kind::Farm => horses(b.horses as u32),
             Kind::FireBrigade => horses(BRIGADE_HORSES),
             _ => Vec::new(),
@@ -94,8 +95,8 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::StoneCircle => vec![(Ale, b.day_units(1, INFUSE_TICKS))],
         Kind::Stable => horses(b.horses as u32),
         // (A crystal mine's powder too: CRYSTAL_POWDER barrels in hand.)
-        Kind::CrystalMine => [horses(HORSES_PER_MINE + MINE_CART_HORSES), vec![(Powder, CRYSTAL_POWDER)]].concat(),
-        k if k.quarries().is_some() => horses(HORSES_PER_MINE + MINE_CART_HORSES),
+        Kind::CrystalMine => [mine_horses(), vec![(Powder, CRYSTAL_POWDER)]].concat(),
+        k if k.quarries().is_some() => mine_horses(),
         // A fire brigade's wagon horse.
         Kind::FireBrigade => horses(BRIGADE_HORSES),
         // A mass grave's cart horse (since 2026-11-27).

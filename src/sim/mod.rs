@@ -574,6 +574,10 @@ pub struct Game {
     pub spare_horses: u32,
     /// Horses raised: each one powers a mine.
     pub horses: u32,
+    /// The hay all the horses eat a day when none grazes, as of this
+    /// morning's feeding (`feed_horses`): a mine's eat MINE_HAY_PER_HORSE.
+    #[serde(skip)]
+    pub hay_daily: u32,
     /// The share of the grown-ups who had ale yesterday: it cheers the work.
     pub(crate) cheer: f32,
     /// The work order: trades from the one filled first to the one filled
@@ -1034,6 +1038,7 @@ impl Game {
             stone_hands: 0,
             spare_horses: 0,
             horses: 0,
+            hay_daily: 0,
             cheer: 0.0,
             order: TRADES.to_vec(),
             plan: plan::GROWTH,
@@ -1719,8 +1724,9 @@ impl Game {
     /// Each morning, first the horses are sent where they are wanted: a mine
     /// short of its pair is given one from the nearest horse farm with more
     /// than its breeding pair, or one that came with a wagon - and keeps it
-    /// for good. Then every horse is fed where it stands: a unit of hay, or
-    /// of grain if there is no hay, from the stores nearest. A mine's pair
+    /// for good. Then every horse is fed where it stands: a unit of hay
+    /// (MINE_HAY_PER_HORSE at a mine), of what is kept there - all of them
+    /// or none: short of enough for every horse there, none is eaten. A mine's pair
     /// walks its capstan today only if both were fed; a horse farm breeds
     /// only while its herd is fed; fed horses beyond the pairs may draw the
     /// horse carts.
@@ -1728,16 +1734,20 @@ impl Game {
         self.lead_horses();
         // (Counting the horses on their way, and those drawing horse carts.)
         let (mut total, mut spare) = (self.led.len() as u32 + self.carts_out[1], 0);
+        let mut daily = total;
         for i in 0..self.buildings.len() {
             let Some((kind, horses)) = self.buildings[i].as_ref().filter(|b| b.built && b.horses > 0).map(|b| (b.kind(), b.horses as u32)) else { continue };
             // In spring and summer they graze their pen while it is grass
             // (a horse farm's or a mine's, or a farm's pasture); else hay -
             // their only feed - kept where they stand, carried there.
             let grazing = matches!(self.clock.season(), SPRING | SUMMER) && self.buildings[i].as_ref().is_some_and(|b| self.grazes(b));
-            let hay = if grazing { 0 } else { self.take_here(i as u16, Cargo::Hay, horses) };
+            let need = horses * if kind.quarries().is_some() { MINE_HAY_PER_HORSE } else { 1 };
+            let enough = self.buildings[i].as_ref().is_some_and(|b| b.goods[Cargo::Hay as usize] >= need);
+            let hay = if grazing || !enough { 0 } else { self.take_here(i as u16, Cargo::Hay, need) };
             self.tally(Cargo::Hay, 0, hay);
-            let fed = grazing || hay == horses;
+            let fed = grazing || hay == need;
             total += horses;
+            daily += need;
             if fed && kind.own_cart().is_none() {
                 spare += horses.saturating_sub(if kind == Kind::Stable { STABLE_KEEPS as u32 } else { 0 });
             }
@@ -1749,7 +1759,7 @@ impl Game {
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Stable && b.horses == 0) {
             b.horsed = true;
         }
-        (self.horses, self.spare_horses) = (total, spare);
+        (self.horses, self.spare_horses, self.hay_daily) = (total, spare, daily);
     }
 
 
