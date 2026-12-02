@@ -219,7 +219,7 @@ impl Flow {
 /// How many kinds of building there are.
 pub const KINDS: usize = 71;
 /// The goods a building may be built of (`Kind::build_costs`).
-pub const BUILD_GOODS: usize = 6;
+pub const BUILD_GOODS: usize = 7;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -734,8 +734,8 @@ pub const RAIL_OUT: f32 = 9.0;
 // Before the lean-to, the work floor: the sawhorse, a bench, the cart being built.
 const CARPENTER: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5), rect(-18.0, 12.0, 6.5, 5.5)];
 /// The workshops that fetch their own (`Kind::fetches`).
-pub const FETCHERS: [Kind; 19] = [
-    Kind::Mill, Kind::Bakery, Kind::MushroomFarm, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::StoneCircle,
+pub const FETCHERS: [Kind; 20] = [
+    Kind::Mill, Kind::Bakery, Kind::MushroomFarm, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::StoneCircle, Kind::CrystalMine,
 ];
 
 // The stone circle (magic, `config::MAGIC`): a ring of trodden earth
@@ -1438,9 +1438,15 @@ impl Kind {
     }
 
     /// What it takes to build one, good by good: wood, stone, bricks, iron
-    /// ingots, cannons, rune stones (BUILD_GOODS of them).
+    /// ingots, cannons, rune stones, crystals (BUILD_GOODS of them).
     pub fn build_costs(self) -> [(Cargo, u32); BUILD_GOODS] {
-        [(Cargo::Wood, self.wood_cost()), (Cargo::Stone, self.stone_cost()), (Cargo::RoofTiles, self.brick_cost()), (Cargo::Iron, self.iron_cost()), (Cargo::Cannons, self.cannon_cost()), (Cargo::RuneStones, self.rune_cost())]
+        [(Cargo::Wood, self.wood_cost()), (Cargo::Stone, self.stone_cost()), (Cargo::RoofTiles, self.brick_cost()), (Cargo::Iron, self.iron_cost()), (Cargo::Cannons, self.cannon_cost()), (Cargo::RuneStones, self.rune_cost()), (Cargo::Crystals, self.crystal_cost())]
+    }
+
+    /// Crystals it takes to build one: a stone circle's STONE_CIRCLE_CRYSTALS
+    /// (the owner, 2026-12-02).
+    pub fn crystal_cost(self) -> u32 {
+        if self == Kind::StoneCircle { STONE_CIRCLE_CRYSTALS } else { 0 }
     }
 
     /// Rune stones it takes to build one: a mage tower's five, set in the
@@ -1655,16 +1661,24 @@ impl Kind {
         if self.pit_quarry() { SULPHUR_TRACK } else { MINE_TRACK }
     }
 
-    /// The ground a mine digs out, if this is a mine.
+    /// The ground a mine digs out, if this is a mine: its miners dig, its
+    /// horses walk the gin, its own horse cart takes what it dug away.
     pub fn quarries(self) -> Option<u8> {
         match self {
             Kind::Mine => Some(G_ROCK),
             Kind::CoalMine => Some(G_COAL),
             Kind::IronMine => Some(G_IRON),
             Kind::SulphurMine => Some(ORE_SULPHUR),
-            Kind::CrystalMine => Some(ORE_CRYSTAL),
             _ => None,
         }
+    }
+
+    /// The node it must stand on: a mine's (`quarries`), or a crystal
+    /// mine's vein - a workshop since 2026-12-02 (the owner's: "like a
+    /// producer, like smithy"), black powder into crystals, with no horses
+    /// and no dig of its own.
+    pub fn vein(self) -> Option<u8> {
+        if self == Kind::CrystalMine { Some(ORE_CRYSTAL) } else { self.quarries() }
     }
 
     /// Where the bench outside a workplace stands: the first of its four
@@ -4055,7 +4069,8 @@ impl Pose {
         let pen = self.pen_box();
         let ((u0, u1), (v0, v1)) = match (pen, self.kind) {
             (Some(p), _) => (p.u, p.v),
-            (None, k) if k.quarries().is_some() => {
+            // (A crystal mine's too: its gin and pen stand, empty.)
+            (None, k) if k.vein().is_some() => {
                 let (gu, gv) = k.gin();
                 ((gu - 9.0, gu + 9.0), (gv - 9.0, gv + 21.0))
             }

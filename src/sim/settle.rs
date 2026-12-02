@@ -1540,7 +1540,7 @@ impl Game {
         let out = (town - 60.0).max(0.0);
         let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| (b.pose.x, b.pose.y)).collect();
         // (The trades out there it may go in with: a hamlet, `HAMLET_REACH`.)
-        let outlying: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::Warehouse | Kind::StorageYard) || b.kind().quarries().is_some()).map(|b| (b.pose.x, b.pose.y)).collect();
+        let outlying: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::Warehouse | Kind::StorageYard) || b.kind().vein().is_some()).map(|b| (b.pose.x, b.pose.y)).collect();
         for (near, far) in [(70.0, 200.0), (200.0, 380.0), (380.0, 600.0), (600.0, 900.0)] {
             let mut best: Option<(f32, f32, Pose)> = None;
             for _ in 0..10 {

@@ -692,12 +692,11 @@ pub fn recipes(kind: Kind) -> Vec<Recipe> {
         Kind::Brewery => [Cargo::Honey, Cargo::Potatoes].map(|from| (from, Cargo::Ale, 2, 2, BREW_TICKS)).to_vec(),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => super::order_goods(kind).iter().map(|&to| ordered(kind, to)).collect(),
         Kind::Weaver => vec![weave(Cargo::Coats), weave(Cargo::Clothes)],
-        Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => {
+        Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
             let c = match kind {
                 Kind::Mine => Cargo::Stone,
                 Kind::CoalMine => Cargo::Coal,
                 Kind::SulphurMine => Cargo::Sulphur,
-                Kind::CrystalMine => Cargo::Crystals,
                 _ => Cargo::IronOre,
             };
             vec![(c, c, 0, MINE_BATCH, MINE_TICKS * MINE_BATCH as u32)]
@@ -734,6 +733,9 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         Kind::BombForge => Some((Cargo::Iron, Cargo::FireShells, SHELL_BATCH, SHELL_BATCH, SHELL_TICKS)),
         // (A crystal infused with a unit of ale: `extras`.)
         Kind::StoneCircle => Some((Cargo::Crystals, Cargo::RuneStones, 1, 1, INFUSE_TICKS)),
+        // (A crystal mine: a barrel of black powder blasts a batch of
+        // crystals out of its vein - a workshop since 2026-12-02.)
+        Kind::CrystalMine => Some((Cargo::Powder, Cargo::Crystals, 1, MINE_BATCH, CRYSTAL_TICKS)),
         Kind::CannonMaker => Some((Cargo::Iron, Cargo::Cannons, CANNON_IRON, 1, CANNON_TICKS)),
         _ => None,
     }
@@ -1642,6 +1644,14 @@ impl Game {
         self.count(Cargo::FireShells) < SHELL_KEEP + CANNON_SHELLS * self.built_of(Kind::CannonTower).count() as u32
     }
 
+    /// The crystals the town keeps: CRYSTAL_KEEP, or the player's minimum
+    /// target, and STONE_CIRCLE_CRYSTALS for every stone circle still to be
+    /// built.
+    pub(super) fn crystals_kept(&self) -> u32 {
+        let sites = self.buildings.iter().flatten().filter(|b| !b.built && b.kind() == Kind::StoneCircle).count() as u32;
+        self.kept(Cargo::Crystals, CRYSTAL_KEEP) + STONE_CIRCLE_CRYSTALS * sites
+    }
+
     /// Thunder shells wanted: a thunder mortar marked, and fewer than
     /// THUNDER_KEEP and every built one's store besides.
     pub(super) fn thunder_wanted(&self) -> bool {
@@ -1663,7 +1673,7 @@ impl Game {
     pub fn batch(&self, i: u16) -> Option<(Recipe, Option<f32>)> {
         let b = self.buildings.get(i as usize)?.as_ref()?;
         match b.kind() {
-            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => {
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
                 // The batch: the units dug toward it and the work toward
                 // the next - the mine's own, so steady and kept overnight.
                 let c = output_of(b)?;
@@ -1734,6 +1744,8 @@ impl Game {
             // (A cannon maker: the iron of CANNON_HELD cannons - the owner,
             // 2026-11-30: "can hold material for 2 cannons at a time".)
             Some(_) if b.kind() == Kind::CannonMaker => CANNON_HELD * CANNON_IRON as u32,
+            // (A crystal mine CRYSTAL_POWDER barrels: the owner, 2026-12-02.)
+            Some(_) if b.kind() == Kind::CrystalMine => CRYSTAL_POWDER,
             Some((_, _, need, _, ticks)) if need > 0 => b.day_units(need as u32, shop_ticks(b, ticks, &self.clock)).clamp(CARRY_MAX as u32, u8::MAX as u32),
             _ => 0,
         }
@@ -1908,9 +1920,6 @@ impl Game {
             // (A sulphur mine: no aim of the plan's - while the town holds
             // less sulphur than SULPHUR_KEEP.)
             Kind::SulphurMine => b.stored + b.dug < b.yard_room() && self.count(Cargo::Sulphur) < self.kept(Cargo::Sulphur, SULPHUR_KEEP),
-            // (A crystal mine: the same, CRYSTAL_KEEP - and only with a
-            // barrel of powder in hand for the blast.)
-            Kind::CrystalMine => b.stored + b.dug < b.yard_room() && self.count(Cargo::Crystals) < self.kept(Cargo::Crystals, CRYSTAL_KEEP) && b.goods[Cargo::Powder as usize] > 0,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < b.yard_room() && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
             Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.count(Cargo::Wood) < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
@@ -1946,7 +1955,7 @@ impl Game {
             // The black powder workshops, each while it has an order or the
             // town holds less than is kept of what it makes (`powder_next`).
             Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker => self.powder_next(b).is_some() && self.can_process(b, recipe(b.kind())),
-            Kind::StoneCircle => !self.stocked_up(b.kind()) && self.can_process(b, recipe(b.kind())),
+            Kind::StoneCircle | Kind::CrystalMine => !self.stocked_up(b.kind()) && self.can_process(b, recipe(b.kind())),
             // A kiln wants wood only while it is neither burning nor full of coal.
             Kind::CharcoalBurner => b.kiln == 0 && b.stored == 0 && (b.input as u32) < KILN_WOOD,
             // A brewery needs a barrel, brought to it, for every batch.
@@ -3465,7 +3474,7 @@ impl Game {
                         _ => {
                             b.stored -= take;
                             // A mine's yard shows how many blocks are left.
-                            if b.kind().quarries().is_some() {
+                            if b.kind().vein().is_some() {
                                 let b = &*b;
                                 b.restamp(&mut self.world);
                             }
@@ -3753,7 +3762,7 @@ impl Game {
                 None => true,
                 Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
             }),
-            Some(kind @ (Kind::Weaver | Kind::Spinner | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::StoneCircle | Kind::MushroomFarm)) => self.stocked_up(kind),
+            Some(kind @ (Kind::Weaver | Kind::Spinner | Kind::Tannery | Kind::ClayPit | Kind::TileKiln | Kind::StoneCircle | Kind::CrystalMine | Kind::MushroomFarm)) => self.stocked_up(kind),
             Some(Kind::Leatherworker) => b_stored(self, n.job) == 0 && self.recipe_of(n.job).is_none(),
             _ => false,
         };
@@ -3784,6 +3793,11 @@ impl Game {
                 let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
                 n.take_load(to, (b.made() as u32).min(n.capacity()) as u8);
                 *b.made_mut() -= n.carry;
+                // (A crystal mine's yard shows the blocks left.)
+                if b.kind() == Kind::CrystalMine {
+                    let b = &*b;
+                    b.restamp(&mut self.world);
+                }
             }
             // (Its cart out with another founder: waited for, not gone by
             // hand - the owner, 2026-11-30.)
@@ -3838,6 +3852,16 @@ impl Game {
             *b.made_mut() += gives - keep;
             b.count_made(to, gives as u32);
             b.making = to;
+            // (A crystal mine's batch is broken out by a blast: a cloud of
+            // dust, the bang, the crystals in its yard.)
+            if kind == Kind::CrystalMine {
+                b.blasted = self.clock.tick;
+                let (x, y) = (b.pose.x, b.pose.y);
+                let b = &*b;
+                b.restamp(&mut self.world);
+                self.hear(super::noise::Noise::MineBlast, x, y);
+            }
+            let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
             // (Made on order: that much less still ordered.)
             if let Some(k) = super::order_goods(kind).iter().position(|&c| c == to) {
                 b.orders[k] = b.orders[k].saturating_sub(gives as u16);
@@ -3870,6 +3894,8 @@ impl Game {
             Kind::TileKiln => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
             Kind::MushroomFarm => !self.short_of(plan::Aim::Food) && !self.under_target(Cargo::Food),
             Kind::PowderMaker => self.count(Cargo::Powder) >= self.kept(Cargo::Powder, POWDER_KEEP),
+            // (And the crystals of every stone circle still to be built.)
+            Kind::CrystalMine => self.count(Cargo::Crystals) >= self.crystals_kept(),
             // (Fire shells for every cannon tower's store besides, and a
             // cannon for every cannon tower still to be built.)
             // (And thunder shells, while a thunder mortar wants them.)
@@ -3972,10 +3998,7 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return self.rethink(n, phase, day) };
-        // (A crystal mine digs only with a barrel of powder in hand for the
-        // blast its batch comes up with.)
-        let no_powder = b.kind() == Kind::CrystalMine && b.goods[Cargo::Powder as usize] == 0;
-        if phase != Phase::Day || b.stored + b.dug >= b.yard_room() || no_powder {
+        if phase != Phase::Day || b.stored + b.dug >= b.yard_room() {
             return self.rethink(n, phase, day);
         }
         // The first work at a new mine: felling the trees where the horse gin
@@ -4000,24 +4023,12 @@ impl Game {
             b.dig -= 1.0;
             b.dug += 1;
             if b.dug >= MINE_BATCH {
-                // (A crystal mine's batch is broken out by a blast: a barrel
-                // of black powder spent, a cloud of dust, the bang.)
-                let blast = b.kind() == Kind::CrystalMine;
-                if blast {
-                    b.goods[Cargo::Powder as usize] = b.goods[Cargo::Powder as usize].saturating_sub(1);
-                    b.blasted = self.clock.tick;
-                }
                 b.stored += b.dug;
                 let ore = output_of(b).unwrap_or(Cargo::Stone);
                 b.count_made(ore, b.dug as u32);
                 b.dug = 0;
-                let (x, y) = (b.pose.x, b.pose.y);
                 let b = &*b;
                 b.restamp(&mut self.world);
-                if blast {
-                    self.tally(Cargo::Powder, 0, 1);
-                    self.hear(super::noise::Noise::MineBlast, x, y);
-                }
             }
         }
     }
@@ -4081,8 +4092,9 @@ impl Game {
         if let Some(Some(b)) = self.buildings.get_mut(n.mine_cart as usize) {
             b.horses = b.horses.saturating_add((n.cart == 2) as u8);
             b.cart_away = false;
-            // (A workshop's hand cart stands there again.)
-            if b.kind().fetches() {
+            // (A workshop's hand cart stands there again - not a crystal
+            // mine's horse cart from a save made while it was a mine.)
+            if b.kind().fetches() && n.cart == 1 {
                 b.goods[Cargo::Carts as usize] += 1;
             }
         }
@@ -4348,11 +4360,11 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::ClayPit | Kind::TileKiln | Kind::MushroomFarm | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker | Kind::StoneCircle) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::ClayPit | Kind::TileKiln | Kind::MushroomFarm | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker | Kind::StoneCircle | Kind::CrystalMine) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
             Some(Kind::SheepFarm | Kind::PigFarm) => return self.shepherd(n, phase, day),
-            Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine) => return self.dig(n, phase, day),
+            Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine) => return self.dig(n, phase, day),
             // A stall is minded until evening.
             // (And a town planner's clerk sits at the desk.)
             Some(Kind::Market | Kind::TownPlanner) if phase == Phase::Day => return,
@@ -5743,7 +5755,7 @@ fn producer(b: &Building) -> bool {
 }
 
 /// The kinds of workplace whose output is fetched from them (`producer`).
-const PRODUCERS: [Kind; 7] = [Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::SulphurMine, Kind::CrystalMine, Kind::CharcoalBurner, Kind::Woodcutter];
+const PRODUCERS: [Kind; 6] = [Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::SulphurMine, Kind::CharcoalBurner, Kind::Woodcutter];
 
 /// Ticks from day fraction `t` to the next time the day reaches `at`.
 fn ticks_to(t: f32, at: f32) -> u64 {

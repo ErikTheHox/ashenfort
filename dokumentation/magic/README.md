@@ -40,3 +40,10 @@ See [magic-plan.md](../magic-plan.md).
 - `thunder_burst_and_fire.png` - that shell's burst among 96 skeletons and 2 giants: the white-hot
   blast, its ring of fire and four forks of red lightning running out through the dead (left);
   the wave of fire half grown (right).
+
+## The crystal mine a workshop; crystals to build a stone circle (2026-12-02)
+
+- `crystal_mine_card.png` - a crystal mine's card in the `ui` scenario (`card_crystal_mine`):
+  its band as a smithy's, 1 barrel of black powder (3 of the 4 it keeps) > 5 crystals (5 in
+  its yard, of 15), the batch's ring at 60%; its tools' row; no horses' row; the hand cart its
+  miners fetch the powder with.

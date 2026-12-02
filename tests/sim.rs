@@ -4616,7 +4616,7 @@ fn a_sulphur_quarry_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
     let far = pose(Kind::SulphurMine, 380.0 + PIT_SNAP + 2.0, 380.0, 0.0, -1.0);
     assert_eq!((game.fit_pit(far).x, game.fit_pit(far).y), (far.x, far.y), "too far off: no pit");
     game.place(fitted).unwrap();
-    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
+    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
 }
 
 /// The owner's figures (2026-12-01, as they are, not raised): a tower takes
@@ -4625,10 +4625,10 @@ fn a_sulphur_quarry_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
 /// and bricks.
 #[test]
 fn a_tower_takes_iron_and_an_iron_mine_and_a_smithy_stone() {
-    assert_eq!(Kind::Tower.build_costs().map(|(_, n)| n), [80, 40, 0, 10, 0, 0], "wood, stone, bricks, iron ingots");
-    assert_eq!(Kind::Ballista.build_costs().map(|(_, n)| n), [40, 40, 0, 0, 0, 0], "a ballista as it was");
-    assert_eq!(Kind::IronMine.build_costs().map(|(_, n)| n), [30, 40, 10, 0, 0, 0], "wood, stone, bricks");
-    assert_eq!(Kind::Smithy.build_costs().map(|(_, n)| n), [35, 20, 15, 0, 0, 0], "wood, stone, bricks");
+    assert_eq!(Kind::Tower.build_costs().map(|(_, n)| n), [80, 40, 0, 10, 0, 0, 0], "wood, stone, bricks, iron ingots");
+    assert_eq!(Kind::Ballista.build_costs().map(|(_, n)| n), [40, 40, 0, 0, 0, 0, 0], "a ballista as it was");
+    assert_eq!(Kind::IronMine.build_costs().map(|(_, n)| n), [30, 40, 10, 0, 0, 0, 0], "wood, stone, bricks");
+    assert_eq!(Kind::Smithy.build_costs().map(|(_, n)| n), [35, 20, 15, 0, 0, 0, 0], "wood, stone, bricks");
 }
 
 /// The stacks on the ground (`Kind::Stack`), and what is in each.
@@ -4746,9 +4746,11 @@ fn a_site_over_a_stack_waits_till_it_is_carried_off() {
 /// Magic (the owner, 2026-12-01; magic-plan.md): a crystal mine waits for a
 /// black powder maker, built; stands only on a crystal vein, its middle on
 /// the vein's as a sulphur quarry's on its pit, and goes onto one within
-/// PIT_SNAP in hand; is built of wood, stone, bricks and iron ingots; and
-/// digs only with a barrel of black powder in hand, spending one on each
-/// batch of MINE_BATCH crystals it brings up - the blast.
+/// PIT_SNAP in hand; is built of wood, stone, bricks and iron ingots; and,
+/// a workshop since 2026-12-02 (the owner's: "like a producer, like
+/// smithy"), blasts a batch of MINE_BATCH crystals out with each barrel of
+/// black powder its miners fetch, CRYSTAL_POWDER at most, while the town
+/// holds fewer than CRYSTAL_KEEP and a stone circle site's crystals besides.
 #[test]
 fn a_crystal_mine_blasts_crystals_out_with_black_powder() {
     if !MAGIC {
@@ -4769,7 +4771,7 @@ fn a_crystal_mine_blasts_crystals_out_with_black_powder() {
     assert_eq!(game.place(near).err(), Some("A CRYSTAL MINE MUST STAND ON A CRYSTAL VEIN"), "off the vein's middle");
     let fitted = game.fit_pit(near);
     assert_eq!((fitted.x, fitted.y), (380.0, 380.0), "onto the vein");
-    assert_eq!(Kind::CrystalMine.build_costs().map(|(_, n)| n), [60, 80, 80, 30, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
+    assert_eq!(Kind::CrystalMine.build_costs().map(|(_, n)| n), [60, 80, 80, 30, 0, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
     let mine = game.place_built(fitted).unwrap();
     game.buildings[mine as usize].as_mut().unwrap().yard_clear = true;
     for x in [120.0, 150.0, 180.0, 330.0] {
@@ -4777,16 +4779,56 @@ fn a_crystal_mine_blasts_crystals_out_with_black_powder() {
     }
     game.add_settlers(12);
     game.set_stock(Cargo::Food, 1_000);
+    // Its card's band as a smithy's: a barrel of black powder > 5 crystals.
+    let ((from, to, need, gives, _), _) = game.batch(mine).unwrap();
+    assert_eq!((from, to, need, gives), (Cargo::Powder, Cargo::Crystals, 1, MINE_BATCH), "black powder into crystals");
+    assert_eq!(game.input_target(mine), CRYSTAL_POWDER, "the barrels it keeps");
     // No powder: no blast, no crystals.
     run(&mut game, 2 * DAY_TICKS);
     let made = |game: &Game| game.buildings[mine as usize].as_ref().unwrap().made[0];
-    assert_eq!(made(&game), 0, "nothing dug without black powder");
-    // Two barrels in hand: a batch of crystals for each, each spending one.
-    game.buildings[mine as usize].as_mut().unwrap().goods[Cargo::Powder as usize] = 2;
-    run(&mut game, 3 * DAY_TICKS);
-    let left = game.buildings[mine as usize].as_ref().unwrap().goods[Cargo::Powder as usize];
-    assert!(left < 2, "a barrel spent: {left} left, {} crystals", made(&game));
-    assert_eq!(made(&game), (2 - left) * MINE_BATCH as u32, "{} crystals to each barrel spent", MINE_BATCH);
+    assert_eq!(made(&game), 0, "nothing blasted without black powder");
+    // Six barrels in store: its miners fetch them and blast a batch of
+    // crystals out with each.
+    let barrels = 6;
+    game.set_stock(Cargo::Powder, barrels);
+    run(&mut game, 4 * DAY_TICKS);
+    let b = game.buildings[mine as usize].as_ref().unwrap();
+    let used = barrels - game.count(Cargo::Powder) - b.input as u32;
+    assert!(used >= 3, "barrels blasted: {used}, {} crystals", made(&game));
+    assert_eq!(made(&game), used * MINE_BATCH as u32, "{} crystals to each barrel", MINE_BATCH);
+    assert_eq!(b.horses, 0, "no horses at a crystal mine");
+    // It stops at CRYSTAL_KEEP, and goes on for a stone circle site's.
+    game.buildings[mine as usize].as_mut().unwrap().input = 1;
+    let held = game.count(Cargo::Crystals) - game.stock(Cargo::Crystals);
+    game.set_stock(Cargo::Crystals, CRYSTAL_KEEP - held);
+    assert!(!game.work_wanted(mine), "the town holds its {CRYSTAL_KEEP}");
+    let spots = [(120.0, 330.0), (200.0, 330.0), (260.0, 440.0), (120.0, 440.0)];
+    assert!(spots.iter().any(|&(x, y)| game.place(pose(Kind::StoneCircle, x, y, 0.0, -1.0)).is_ok()), "a stone circle site");
+    assert!(game.work_wanted(mine), "and {STONE_CIRCLE_CRYSTALS} more for the stone circle to be built");
+}
+
+/// A crystal mine from a save made while it dug as a mine (before
+/// 2026-12-02): the barrels in its store become what it works on, the units
+/// dug toward its batch the batch begun, and its horses are led to the
+/// hall the next morning.
+#[test]
+fn a_crystal_mine_from_an_old_save_is_a_workshop() {
+    if !MAGIC {
+        return;
+    }
+    let mut game = bare_game(44);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.world.nodes.push((380.0, 380.0, ORE_CRYSTAL));
+    game.locks_off = true;
+    let mine = game.place_built(pose(Kind::CrystalMine, 380.0, 380.0, 0.0, -1.0)).unwrap();
+    let b = game.buildings[mine as usize].as_mut().unwrap();
+    (b.goods[Cargo::Powder as usize], b.dug, b.dig, b.horses) = (2, 3, 0.5, 2);
+    game.after_load(&[], false);
+    let b = game.buildings[mine as usize].as_ref().unwrap();
+    assert_eq!((b.input, b.goods[Cargo::Powder as usize], b.dug), (2, 0, 0), "its barrels to work on");
+    assert!((b.dig - 3.5 / MINE_BATCH as f32).abs() < 1e-4, "its batch begun: {}", b.dig);
+    run(&mut game, DAY_TICKS);
+    assert_eq!(game.buildings[mine as usize].as_ref().unwrap().horses, 0, "its horses led away");
 }
 
 /// Magic, the stone circle (2026-12-01; magic-plan.md): it waits for a
@@ -4811,7 +4853,7 @@ fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
     assert_eq!(game.locked(Kind::StoneCircle), Some("FINISH THE CRYSTAL MINE BEFORE A STONE CIRCLE"), "its site is not enough");
     game.finish(mine);
     assert_eq!(game.locked(Kind::StoneCircle), None);
-    assert_eq!(Kind::StoneCircle.build_costs().map(|(_, n)| n), [20, 120, 0, 0, 0, 0], "wood and stone, as they are");
+    assert_eq!(Kind::StoneCircle.build_costs().map(|(_, n)| n), [20, 120, 0, 0, 0, 0, 10], "wood and stone, as they are, and 10 crystals");
     let circle = game.place_built(pose(Kind::StoneCircle, 260.0, 320.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::StorageYard, 380.0, 330.0, 0.0, -1.0)).unwrap();
     game.add_settlers(24);
@@ -4842,7 +4884,7 @@ fn a_mage_tower_strikes_the_necromancer_first_and_its_bolt_jumps() {
     if !MAGIC {
         return;
     }
-    assert_eq!(Kind::MageTower.build_costs().map(|(_, n)| n), [30, 50, 30, 10, 0, 5], "wood, stone, bricks, iron ingots, no cannon, rune stones");
+    assert_eq!(Kind::MageTower.build_costs().map(|(_, n)| n), [30, 50, 30, 10, 0, 5, 0], "wood, stone, bricks, iron ingots, no cannon, rune stones");
     let mut game = bare_game(63);
     game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
     assert_eq!(game.locked(Kind::MageTower), Some("BUILD A STONE CIRCLE BEFORE A MAGE TOWER"));
@@ -4907,7 +4949,7 @@ fn a_thunder_mortar_lobs_a_thunder_shell_into_the_mass() {
     if !MAGIC {
         return;
     }
-    assert_eq!(Kind::ThunderMortar.build_costs().map(|(_, n)| n), [40, 60, 80, 20, 2, 5], "wood, stone, bricks, iron ingots, cannons, rune stones");
+    assert_eq!(Kind::ThunderMortar.build_costs().map(|(_, n)| n), [40, 60, 80, 20, 2, 5, 0], "wood, stone, bricks, iron ingots, cannons, rune stones");
     assert!(!Kind::ThunderMortar.sits_on_wall(), "never on a wall");
     let mut game = bare_game(64);
     game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
@@ -5063,7 +5105,7 @@ fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
     game.place_built(pose(Kind::BombForge, 260.0, 300.0, 0.0, -1.0)).unwrap();
     let store = game.place_built(pose(Kind::ExplosiveStorage, 350.0, 300.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::StorageYard, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 0, 0, 0], "the owner's figures, as they are");
+    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 0, 0, 0, 0], "the owner's figures, as they are");
     game.add_settlers(24);
     game.set_stock(Cargo::Food, 1_000);
     for (c, n) in [(Cargo::Sulphur, 60), (Cargo::Coal, 120), (Cargo::Barrels, 30), (Cargo::Iron, 120)] {
@@ -5088,7 +5130,7 @@ fn a_cannon_tower_shells_the_densest_of_the_dead() {
     if !BLACK_POWDER {
         return;
     }
-    assert_eq!(Kind::CannonTower.build_costs().map(|(_, n)| n), [40, 40, 0, 10, 1, 0], "wood, stone, bricks, iron ingots, cannons");
+    assert_eq!(Kind::CannonTower.build_costs().map(|(_, n)| n), [40, 40, 0, 10, 1, 0, 0], "wood, stone, bricks, iron ingots, cannons");
     for mass in [true, false] {
         let mut game = bare_game(61);
         game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
