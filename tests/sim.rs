@@ -15650,3 +15650,23 @@ fn soldiers_let_go_far_out_walk_round_a_mountain() {
     }
     assert!(game.soldiers.is_empty(), "all home round the ridge and let go: {} still out", game.soldiers.len());
 }
+
+/// A tool lasts TOOL_LIFE days of a worker's work where it makes the work
+/// TOOL_LIFE_BOOST faster, and as much less where it does more - a farm's
+/// (50%) 15/50 as long as a forester's (the owner, 2026-12-02).
+#[test]
+fn a_bigger_tool_boost_wears_the_tool_out_sooner() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let hut = game.place_built(pose(Kind::Woodcutter, 120.0, 120.0, 0.0, 1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Farm, 380.0, 380.0, 0.0, -1.0)).unwrap();
+    let per_worker = |i: u16| {
+        let b = game.buildings[i as usize].as_ref().unwrap();
+        b.tool_life() as f32 / b.jobs() as f32
+    };
+    let days = |life: f32| life / (WORK_SHARE * DAY_TICKS as f32);
+    assert!((days(per_worker(hut)) - TOOL_LIFE as f32).abs() < 0.01, "a forester's: TOOL_LIFE days, {}", days(per_worker(hut)));
+    let farm_days = TOOL_LIFE as f32 * TOOL_LIFE_BOOST / TOOL_BOOST;
+    assert!((days(per_worker(farm)) - farm_days).abs() < 0.01, "a farm's: {farm_days} days, {}", days(per_worker(farm)));
+    assert!((MINE_TOOL_BOOST / TOOL_LIFE_BOOST - 2.0).abs() < 1e-6, "a mine's wear out twice as fast");
+}
