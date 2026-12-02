@@ -173,6 +173,10 @@ pub enum Kind {
     /// quarry is on its pit, which blasts the crystals out with black powder
     /// - a barrel for each batch.
     CrystalMine,
+    /// The mushroom farm (the owner, 2026-12-02): a dark log shed where
+    /// mushrooms are grown on wood all year, winter too, its log stack and
+    /// a rack of mushroom logs out beside it.
+    MushroomFarm,
     /// The stone circle: a ring of standing stones with runes cut in them
     /// and painted red, an altar stone in the middle, where its keepers
     /// infuse a crystal with ale into a rune stone. By night the runes glow.
@@ -222,7 +226,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 74;
+pub const KINDS: usize = 75;
 /// The goods a building may be built of (`Kind::build_costs`).
 pub const BUILD_GOODS: usize = 6;
 
@@ -516,6 +520,9 @@ const fn pile(at: (f32, f32), cols: u8, rows: u8, count: Count, per: u32, cargo:
 const MILL_PILES: [Pile; 2] = [pile((-4.0, -2.0), 4, 2, Count::Input, 1, Cargo::Grain), pile((1.0, -2.0), 4, 2, Count::Stored, 1, Cargo::Flour)];
 /// The bakery's: loaves on the cooling rack, flour sacks by the oven.
 const BAKERY_PILES: [Pile; 2] = [pile((-2.0, 4.0), 6, 2, Count::Stored, 1, Cargo::Bread), pile((-5.0, -4.0), 2, 2, Count::Input, 2, Cargo::Flour)];
+/// The mushroom farm's: the wood it grows on, stacked, and baskets of
+/// forage picked.
+const MUSHROOM_PILES: [Pile; 2] = [pile((-6.0, 4.0), 5, 2, Count::Input, 1, Cargo::Wood), pile((1.0, 4.0), 5, 2, Count::Stored, 2, Cargo::Food)];
 /// The brewery's barrel store: empty barrels waiting, full ones made.
 const BREWERY_PILES: [Pile; 2] = [pile((7.0, 8.0), 2, 2, Count::Goods(Cargo::Barrels), 1, Cargo::Barrels), pile((7.0, 11.0), 2, 2, Count::Stored, 1, Cargo::Ale)];
 const BREWERY3_PILES: [Pile; 2] = [pile((7.0, 10.5), 2, 2, Count::Goods(Cargo::Barrels), 1, Cargo::Barrels), pile((7.0, 13.5), 2, 2, Count::Stored, 1, Cargo::Ale)];
@@ -544,6 +551,14 @@ pub const BREWERY3_SPOTS: [Spot; 8] = [
     spot((5.0, -1.5), (-2.0, -1.5), Labour::Stir),
     spot((5.0, 7.5), (-2.0, 7.5), Labour::Stir),
     spot((6.5, 13.5), (8.0, 14.5), Labour::Fetch),
+];
+/// The mushroom grower's: in at the shed's door to the beds (out of
+/// sight), a log from the stack, and the caps picked at the racks.
+pub const MUSHROOM_SPOTS: [Spot; 4] = [
+    spot((-17.5, 9.0), (-17.5, 7.0), Labour::Inside),
+    spot((-4.0, 2.5), (-4.0, 4.5), Labour::Fetch),
+    spot((-3.0, 1.5), (-3.0, -0.5), Labour::Fetch),
+    spot((3.0, 1.5), (3.0, -0.5), Labour::Fetch),
 ];
 /// The baker's: loaves set on the rack, wood from the pile into the oven,
 /// the peel at its mouth, the dough kneaded at the table, the peel again.
@@ -686,6 +701,11 @@ const MILL: [Part; 3] = [disc(0.0, 0.0, 10.0), rect(-16.0, 2.0, 4.5, 6.0), rect(
 // A house with a round oven behind it.
 // The oven beside the bakehouse, a work floor before its mouth.
 const BAKERY: [Part; 3] = [rect(0.0, 0.0, 10.5, 8.5), disc(18.0, -3.0, 6.5), rect(18.0, 9.0, 6.5, 5.5)];
+/// A mushroom farm (the owner, 2026-12-02): a low log shed under thatch,
+/// dark inside, where the mushrooms are grown on wood; beside it a yard of
+/// trodden earth with two racks of mushroom logs, the logs it grows on
+/// stacked and the baskets of what was picked.
+const MUSHROOM_FARM: [Part; 2] = [rect(0.0, 0.0, 9.5, 7.5), rect(17.5, 0.0, 7.5, 7.5)];
 // A market stall: one, minded by one; the villagers set them up in pairs,
 // side by side.
 const MARKET: [Part; 1] = [rect(0.0, 0.0, 6.0, 4.5)];
@@ -743,8 +763,8 @@ pub const RAIL_OUT: f32 = 9.0;
 // Before the lean-to, the work floor: the sawhorse, a bench, the cart being built.
 const CARPENTER: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5), rect(-18.0, 12.0, 6.5, 5.5)];
 /// The workshops that fetch their own (`Kind::fetches`).
-pub const FETCHERS: [Kind; 19] = [
-    Kind::Mill, Kind::Bakery, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::StoneCircle,
+pub const FETCHERS: [Kind; 20] = [
+    Kind::Mill, Kind::Bakery, Kind::MushroomFarm, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::StoneCircle,
 ];
 
 // The stone circle (magic, `config::MAGIC`): a ring of trodden earth
@@ -1072,6 +1092,7 @@ impl Kind {
             Kind::ExplosiveStorage => "EXPLOSIVE STORAGE",
             Kind::CannonTower => "CANNON TOWER",
             Kind::CrystalMine => "CRYSTAL MINE",
+            Kind::MushroomFarm => "MUSHROOM FARM",
             Kind::StoneCircle => "STONE CIRCLE",
             Kind::MageTower => "MAGE TOWER",
             Kind::ThunderMortar => "THUNDER MORTAR",
@@ -1147,6 +1168,7 @@ impl Kind {
             Kind::Ballista => &BALLISTA,
             Kind::Mine | Kind::CoalMine | Kind::IronMine => &MINE,
             Kind::SulphurMine | Kind::CrystalMine => &SULPHUR_QUARRY,
+            Kind::MushroomFarm => &MUSHROOM_FARM,
             Kind::StoneCircle => &STONE_CIRCLE,
             Kind::MageTower => &MAGE_TOWER,
             Kind::ThunderMortar => &THUNDER_MORTAR,
@@ -1223,7 +1245,7 @@ impl Kind {
         match self {
             k if k.is_home() => Some(Zone::Homes),
             Kind::FirePit | Kind::Well | Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::FireBrigade | Kind::Henhouse => Some(Zone::Homes),
-            Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery => Some(Zone::Farmland),
+            Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::MushroomFarm => Some(Zone::Farmland),
             Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CrystalMine => Some(Zone::Workshops),
             Kind::Warehouse | Kind::StorageYard | Kind::Armory | Kind::ExplosiveStorage => Some(Zone::Stores),
             _ => None,
@@ -1303,6 +1325,7 @@ impl Kind {
             Kind::ExplosiveStorage => 2560,
             Kind::PigFarm => 9600,
             Kind::Henhouse => 2400,
+            Kind::MushroomFarm => 6400,
             Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Potter => 9600,
             Kind::Garrison => 12800,
             Kind::Dock => 8000,
@@ -1344,7 +1367,7 @@ impl Kind {
             Kind::Woodcutter => FORESTER_WOOD,
             Kind::Mine => QUARRY_WOOD,
             Kind::House | Kind::TownHouse | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter | Kind::MushroomFarm => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
             Kind::Tavern => 35,
             Kind::Garrison => 50,
@@ -1558,6 +1581,7 @@ impl Kind {
             // (4 since 2026-11-24, the owner's; 3 before.)
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => 4,
             Kind::CrystalMine => CRYSTAL_MINERS as u8,
+            Kind::MushroomFarm => MUSHROOM_GROWERS,
             Kind::StoneCircle => CIRCLE_KEEPERS,
             Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge => 2,
             Kind::CannonMaker => 3,
@@ -1612,6 +1636,7 @@ impl Kind {
             Kind::SheepFarm => "SHEPHERD",
             Kind::PigFarm => "SWINEHERD",
             Kind::Henhouse => "HEN KEEPER",
+            Kind::MushroomFarm => "MUSHROOM GROWER",
             Kind::Graveyard => "GRAVEDIGGER",
             _ => "WORKER",
         }
@@ -1623,7 +1648,7 @@ impl Kind {
             Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Mill | Kind::Bakery => Some(2),
             Kind::Brewery => Some(3),
             Kind::Tannery => Some(2),
-            Kind::Arrowsmith => Some(1),
+            Kind::Arrowsmith | Kind::MushroomFarm => Some(1),
             _ => None,
         }
     }
@@ -2035,6 +2060,7 @@ impl Pose {
             (Kind::Brewery, _) => &BREWERY_SPOTS,
             (Kind::Arrowsmith, _) => &ARROW_SPOTS,
             (Kind::Bakery, _) => &BAKERY_SPOTS,
+            (Kind::MushroomFarm, _) => &MUSHROOM_SPOTS,
             (Kind::Stable, _) => &STABLE_SPOTS,
             (Kind::SulphurMine | Kind::CrystalMine, _) => &SULPHUR_SPOTS,
             (Kind::StoneCircle, _) => &CIRCLE_SPOTS,
@@ -2050,6 +2076,7 @@ impl Pose {
             (Kind::CannonMaker, _) => &CANNON_PILES,
             (Kind::ExplosiveStorage, _) => &EXPLOSIVE_PILES,
             (Kind::Bakery, _) => &BAKERY_PILES,
+            (Kind::MushroomFarm, _) => &MUSHROOM_PILES,
             (Kind::Brewery, 1) => &BREWERY3_PILES,
             (Kind::Brewery, _) => &BREWERY_PILES,
             (Kind::Smithy | Kind::Weaponsmith, _) => &FORGE_PILES,
@@ -3111,6 +3138,29 @@ impl Pose {
             // frame round the warp and the cloth woven so far.
             // The spinner's cottage under thatch; in the lean-to the wheel,
             // its rim and spokes, and the raw wool heaped before it.
+            // The mushroom farm's shed under thatch; its yard of trodden
+            // earth, and on it two racks: a pole, and the logs leaned on it
+            // a pixel apart, white and brown caps growing out of them.
+            (Kind::MushroomFarm, 0) => gable_u(0),
+            (Kind::MushroomFarm, _) => {
+                let (au, av) = (pu.round() as i32, pv.round() as i32);
+                let rack = match av {
+                    -6 | -2 => Some(true),
+                    -5 | -4 | -1 | 0 => Some(false),
+                    _ => None,
+                };
+                match rack {
+                    Some(_) if au.abs() > 6 => M_YARD,
+                    Some(true) => M_FRAME,
+                    Some(false) if au.rem_euclid(2) == 1 => M_YARD,
+                    Some(false) => match hash2((self.x as i32 * 64 + au) as u32, (self.y as i32 * 64 + av) as u32, 0x3B) % 5 {
+                        0 => M_LIME,
+                        1 => M_RUST,
+                        _ => M_LOGS,
+                    },
+                    None => M_YARD,
+                }
+            }
             (Kind::Spinner, 0) => gable_u(0),
             (Kind::Spinner, _) => {
                 let (wu, wv) = (pu, pv + 1.5);
@@ -5068,7 +5118,8 @@ impl Kind {
         use Kind::*;
         match self {
             // The industry starts with a forester (owner, 2026-11-21).
-            Mine | CharcoalBurner | ClayPit => &[&[Woodcutter]],
+            // (And a mushroom farm, grown on wood: 2026-12-02.)
+            Mine | CharcoalBurner | ClayPit | MushroomFarm => &[&[Woodcutter]],
             // A stone quarry before coal and iron (the owner, 2026-11-26).
             CoalMine => &[&[Woodcutter], &[Mine]],
             // (A coal mine placed before it - a site will do: the owner,

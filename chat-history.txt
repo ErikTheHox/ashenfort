@@ -4832,6 +4832,12 @@ CHeck my current save. the enemy can spawn in the east because it runs on valley
 Make it so that the garrison must have weapon smith or a fletcher built before it can be placed
 disbanded troops walks over mountins to go hom literly
 
+== Session c530e3f5 (2026-12-02) ==
+Lets introduce a new food building "mushroom farm, it produces "forage" from wood", works year around, takes takes wood to produce mushroom, can do say 3 batches aday, 4 workers, can have a wood storage on the outside. mushrooms can be grown outside for visual flare
+  (Answers: 2 wood into 8 forage a batch, about 6 meals a worker-day; the villagers found one too, while the food will not last to the harvest, from 60 people; the mushrooms outside fixed, on two racks of logs)
+think of the menu for it as well so it does not get same key as another building
+  (FOOD holds ten, one to a digit: the mushroom farm took the sheep farm's place, 2 4, so no other food building's key moved; the sheep farm went last in RESOURCES, 3 9)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

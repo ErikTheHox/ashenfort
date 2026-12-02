@@ -8943,6 +8943,45 @@ fn a_potter_makes_pottery_that_a_tier_two_house_fetches() {
     assert!(c.pots_until == 0 && !c.wants().contains(&HouseNeed::Pottery), "a cottage needs none");
 }
 
+/// A mushroom farm grows forage on wood in winter too, when the woods give
+/// nothing (the owner, 2026-12-02): MUSHROOM_WOOD wood into MUSHROOM_FOOD
+/// forage a batch, about MUSHROOM_BATCHES batches a day for its growers
+/// (fewer in the short winter days, as all work follows the light) - while
+/// the town is short of food.
+#[test]
+fn a_mushroom_farm_grows_forage_from_wood_in_winter() {
+    let mut game = bare_game(64);
+    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::MushroomFarm, 330.0, 360.0, 0.0, 1.0)).unwrap();
+    for x in [140.0, 180.0, 330.0, 370.0] {
+        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
+    }
+    game.npcs.clear();
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Wood, 300);
+    // (Short of food by the player's minimum target.)
+    game.apply(Command::MinTarget(Cargo::Food, 50_000)).unwrap();
+    let _ = game.apply(Command::Prioritise(farm, true));
+    while game.clock.season() != ashenfort::time::WINTER {
+        game.clock.tick += DAY_TICKS as u64;
+    }
+    run(&mut game, DAY_TICKS);
+    let b = game.buildings[farm as usize].as_ref().unwrap();
+    let (made, wood) = (b.made[0], game.count(Cargo::Wood));
+    run(&mut game, 2 * DAY_TICKS);
+    let b = game.buildings[farm as usize].as_ref().unwrap();
+    let batches = (b.made[0] - made) / MUSHROOM_FOOD as u32;
+    assert_eq!(game.clock.season(), ashenfort::time::WINTER);
+    assert_eq!(b.workers, MUSHROOM_GROWERS, "a full crew");
+    assert!((3..=2 * MUSHROOM_BATCHES + 1).contains(&batches), "about {MUSHROOM_BATCHES} batches a day, fewer in winter: {batches} in two days");
+    // (The wood it grew on gone from the count, MUSHROOM_WOOD a batch -
+    // give or take what lies at the farm for the next.)
+    let used = wood - game.count(Cargo::Wood);
+    eprintln!("mushroom farm in winter: {batches} batches in two days, {} forage, {used} wood", batches * MUSHROOM_FOOD as u32);
+    assert!(used.abs_diff(batches * MUSHROOM_WOOD as u32) <= MUSHROOM_WOOD as u32, "{used} wood used for {batches} batches");
+}
+
 /// With nothing wanted, a potter works on until the stores hold MIN_STOCK
 /// pottery - not stopping at a dozen, as it did with POTTERY_KEEP over what
 /// the houses wanted (the owner, 2026-11-25) - and no further.

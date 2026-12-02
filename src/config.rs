@@ -934,6 +934,22 @@ pub const HEN_PEOPLE: usize = 40;
 /// hands - sites, loads, felling, stones.
 pub const HEN_ROUNDS: (f32, f32) = (2.0 / 24.0, 1.0 / 24.0);
 pub const BAKE_TICKS: u32 = 120;
+/// The mushroom farm (the owner, 2026-12-02): mushrooms grown on wood in a
+/// dark log shed, all year, winter too - MUSHROOM_WOOD wood into
+/// MUSHROOM_FOOD forage a batch, MUSHROOM_BATCHES batches a day for its
+/// MUSHROOM_GROWERS growers (each at the work WORK_SHARE of the day): 24
+/// forage from 6 wood a day, about 6 meals a worker-day, a forager's or a
+/// dock's. It grows while the town is short of food, as a forager gathers.
+/// Villagers found one by the food trades while the food will not last to
+/// the harvest, from MUSHROOM_PEOPLE people, one more for every
+/// MUSHROOM_PEOPLE more, while MUSHROOM_SPARE wood is to spare.
+pub const MUSHROOM_WOOD: u8 = 2;
+pub const MUSHROOM_FOOD: u8 = 8;
+pub const MUSHROOM_BATCHES: u32 = 3;
+pub const MUSHROOM_GROWERS: u8 = 4;
+pub const MUSHROOM_TICKS: u32 = (MUSHROOM_GROWERS as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 / MUSHROOM_BATCHES;
+pub const MUSHROOM_PEOPLE: usize = 60;
+pub const MUSHROOM_SPARE: u32 = 30;
 pub const BAKE_COAL: u32 = 1;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_MILL: usize = 200;

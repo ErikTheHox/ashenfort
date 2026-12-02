@@ -524,6 +524,7 @@ building_pictures!(
     "market",
     "farm",
     "forager",
+    "mushroom_farm",
     "hunter",
     "hay_cutter",
     "sheep_farm",
