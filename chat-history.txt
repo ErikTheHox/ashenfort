@@ -4856,6 +4856,8 @@ now talk smelter, how much iron per day vs a smithy
   (Two smelters' hands about 27 iron a day, 31 with tools, from as much ore and coal; a smithy at full work uses 13.5: one smelter for two smithies)
 how much iron ore does an iron mine dig per day per 4
   (Four miners about 22 ore a day bare, 32 with a fed pair, 28 with tools, 42 with both - about 1.4 smelters' worth)
+the logic for tool is 15% will follow the TOOL_LIFE. because mines are 30% they will consume the tool 2x faster
+  (Asked: farms, at 50%, broke that rule. Answer: derive the wear from the boost - 12 days at 15%, 6 at a mine, 3.6 on a farm)
 
 == Session 5641f795 (2026-12-02) ==
 behind a wall, will bowmen run and pick up arrows if it is close by if they run out
@@ -4866,6 +4868,13 @@ Answered:
   Out of range: Walk far once quiet (Recommended)
   In the way: Within 24 px of the line
   Mid-run: Turn back (Recommended)
+Make brick kiln use coal instead of weed to burn
+same for pottery
+Answered:
+  Coal/batch: 1 coal a batch (Recommended)
+  Coal demand: Count them (Recommended)
+  Lock: No lock (Recommended)
+  (Measured on generated towns over two seasons: with a coal mine by day 9, bricks as before; on a map with no coal seam in reach - one charcoal burner, short of wood till day 14 - the first bricks on day ~17 instead of ~10, about 100 by day 20 against 160 by day 12)
 
 == Session 005d0de3 (2026-12-02) ==
 Now show me base production/resource production building and how many buildings next in the chain they can fead, in test / simulations / with optimal performance
@@ -5581,3 +5590,5 @@ Make shield the same speed as sword and mail, but all take now 4h instead of 3h.
 2026-12-02 09:07 UTC  PR #195: Bowmen out of arrows run for more to the nearest store within 1.5 bow ranges while none of the dead is within 24 px of the way - off a wall too, mid-fight, with a camp or without; none of the dead within 500 px, the nearest anywhere; the way blocked on the run, they turn back (before: never from a wall, a camp's only to its kitchen tent)
 2026-12-02 09:33 UTC  PR #197: Tools at a mine or quarry make it dig 30% faster (50% before) and wear out twice as fast; a tool lasts 12 days of work (16 before), 6 at a mine
 2026-12-02 09:43 UTC  PR #199: A bakery bakes half as much a day: a batch takes 240 ticks, not 120 - the same 2 flour and a coal into 3 loaves, a full bakery 81 loaves a day of 54 flour and 27 coal, so a mill keeps two busy
+2026-12-02 09:55 UTC  PR #201: A tool wears out as much sooner as it speeds the work up: 12 days at a forester's or workshop (15%), 6 at a mine or quarry (30%), 3.6 on a farm (50%)
+2026-12-02 10:16 UTC  PR #203: Brick kilns and potters fire with coal instead of wood - a unit a batch; each counts as a hearth when coal is short, so the villagers found charcoal burners for them; on a map with no coal seam in reach the first bricks come a week later
