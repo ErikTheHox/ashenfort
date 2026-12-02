@@ -4901,6 +4901,14 @@ Make shield the same speed as sword and mail, but all take now 4h instead of 3h.
   (Shield, sword, mail and bow 1,200 ticks each, 5.4 a day for a full crew; a shield 1 leather, mail 2; haulers bring a weaponsmith leather, a town with one founds a tannery, the card says SHORT OF LEATHER)
 yes remove the leader requirement for the shield
   (A shield takes no leather again: 2 wood and 1 iron; mail keeps its 2 leather)
+new feature i want to select comapnies like now, one or many, then right click on the map moves them, right drag creates a battle line. i want to right click an enemy army and get the selected soldiers to attack that group
+most of it is implemented only the attack this enemy army is not
+Answered:
+  Army: Only those near it
+  After: Hold where they stand (Recommended)
+  On the way: Fight whatever they meet
+  Feedback: keep the flag on the enemy(group) targetd, like when right click on the map a blue flat is placed. the flag can move to the next closes enemy if in like 10px to move the target
+  (A right click on one of the dead sends the picked companies against its army: the dead linked by gaps of 10 px or less; the company's flag rides on the one clicked and moves to the nearest left as each falls; they fight what they meet within a bow's reach on the way; all down, they hold where they stand)
 
 == What came of it: pull requests merged into main ==
 
@@ -5612,3 +5620,4 @@ yes remove the leader requirement for the shield
 2026-12-02 11:05 UTC  PR #208: A charcoal kiln burns two days, not four, for the same 25 coal; with the first brick kiln marked and no charcoal burner or coal mine yet, the villagers mark the first charcoal burner at once
 2026-12-02 11:20 UTC  PR #210: A shield takes no leather again - 2 wood and 1 iron, still 4 hours; mail keeps its 2 leather
 2026-12-02 12:20 UTC  PR #212: Companies march at 0.9 of a soldier's pace (0.8 before), 0.95 of that while one straggles (0.9) - 1.26 px a tick formed up; the skeletons' 0.5 asked with it held back for its own work
+2026-12-02 12:47 UTC  PR #214: A right click on one of the dead sends the picked companies against its army - the dead linked by gaps of 10 px or less; their flag rides on the one clicked and moves to the nearest left as each falls; they fight what they meet on the way, and hold where they stand once the army is down

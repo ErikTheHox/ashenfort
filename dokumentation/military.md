@@ -228,6 +228,18 @@ other castle-building games; the rules are our own.
     line is drawn **each soldier's spot shows** as a dot - white and gold company by company -
     where it will stand, pulled back onto its own side of a house or water as the soldiers
     will be (`Session::line_out`, `Game::spot_in_line`).
+  - **Against an enemy army** (since 2026-12-02, the owner: "right click an enemy army and get
+    the selected soldiers to attack that group"): with one company or several picked, a right
+    click on one of the dead sends all of them against its army - the dead linked to the one
+    clicked by gaps of 10 px or less (`ARMY_LINK`; a raid's front stands 8 px apart), not those
+    further off (`Game::army_of`). Each company's flag stands on the one clicked and goes with
+    it; when it falls, the flag moves to the nearest of the army left (a company without bows:
+    the nearest not in the air). On the way they fight whatever of the dead they meet within a
+    bow's reach (90 px), then go on after the army, whatever their order - a company on hold or
+    on a wall goes out too, down its stair. Once the whole army is down, they hold where they
+    stand under their order (an attack is called off, as by a move). A move, a line drawn, an
+    order pressed or sending them home calls the attack off (`Company::hunt`,
+    `Game::keep_hunt`). A right drag that starts on one of the dead still draws a line.
   - A move onto a built wall puts the company **up on the wall**. It marches to the foot of the
     nearest stair to where the wall was clicked (on the same unbroken stretch of wall), and its
     soldiers climb the stair one after another, at half their pace, and walk along the walkway
