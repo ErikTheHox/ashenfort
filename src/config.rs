@@ -2733,6 +2733,19 @@ pub const NODE_CELL: usize = 128;
 pub const NODE_SHARE: f32 = 0.2;
 pub const NODE_SPACING: f32 = 600.0;
 pub const NODE_REACH: f32 = 24.0;
+/// No node within NODE_EDGE px of the map's edge (the owner, 2026-12-02:
+/// "we dont want any resources to spawn 100px from the world edges").
+pub const NODE_EDGE: f32 = 100.0;
+/// The home hills (`World::home_hills`; the owner, 2026-12-02: one of each
+/// mine "closer to the player spawn area, but not directly in his spawn
+/// area"): five rocky knolls HOME_SPREAD px round a middle HOME_HILLS px
+/// from the start - 40% of the way to the edge on the smallest map, the
+/// same walk on every map - each with a node of its own: stone, coal,
+/// iron, a sulphur pit and a crystal vein. All within HOME_CLEAR of each
+/// node is dry, open land, and no tree grows there.
+pub const HOME_HILLS: f32 = 600.0;
+pub const HOME_SPREAD: f32 = 120.0;
+pub const HOME_CLEAR: f32 = 72.0;
 /// Sulphur pits (`World::find_nodes`): this share of the coal nodes' number,
 /// rounded, and at least one; none this near a node of another ore.
 pub const SULPHUR_SHARE: f32 = 0.4;

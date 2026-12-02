@@ -321,7 +321,7 @@ directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go
   as it is read and taken away once loaded (`Game::after_load`, `pull_down` not whole: its
   ground and the stock left as they are), and the player told in a notice. `after_load` also
   puts every trade in the work order once and sizes the searches by kind.
-- **The map maker's turn** (`save::MAP_TURN`, 3): a save keeps its map as a seed, so a change to
+- **The map maker's turn** (`save::MAP_TURN`, 8 since 2026-12-02): a save keeps its map as a seed, so a change to
   what a seed makes (the mountains of 2026-11-23) raises it by hand. A save of an older turn
   loads on the map made anew from its seed: its changed chunks and tree edits are not laid back,
   the buildings that no longer fit (`Pose::can_place` on the bare map) are pulled down and the
@@ -937,8 +937,8 @@ in `generate_laid`:
 - `World::gates` are the road ways and `World::raid_ways` the dead's (both saved);
 - the lines kept clear of ranges, lakes and fjords (`roads`) are every way's line to the start
   (`Layout::start`, `World::start`: the middle of the map, but in a valley `VALLEY_START` of
-  the side in from the west - the camera opens there, the old roads meet there, the coal and
-  iron outcrops lie round it);
+  the side in from the west - the camera opens there, the old roads meet there, the home hills
+  lie round it);
 - `land_height` adds `wall_lift` (taking the higher of it and `range_lift`): a band along each
   walled side (`Layout::walled`), `WALL_DEEP` of the side deep - swinging slowly along its
   length, `WALL_RAGGED` of spurs and bays on that - cut within a way's half width of its line
@@ -2993,9 +2993,22 @@ Per frame:
    (`World::nodes`) as cracks: fissures walked out from the node pixel by pixel, their turns and
    forks hashed from its place, blended only on a pixel with no cover, no crown and no water. It
    is drawn, not stamped into the map: a save's map and its chunk hashes are as they were, and a
-   save from before shows them too. (`World::find_nodes` passes over a stone spot within
-   `START_OPENING` of the start before it thins the spots to `NODE_SPACING`, so the next
-   richest outside takes its place; it changes no ground, so `MAP_TURN` stays.)
+   save from before shows them too. (`World::find_nodes` passes over a spot of any ore within
+   `START_OPENING` of the start or `NODE_EDGE` of the map's edge before it thins the spots to
+   `NODE_SPACING`, so the next richest outside takes its place.)
+   **The home hills** (`World::home_hills`, since 2026-12-02; `MAP_TURN` 8): after the old
+   roads are laid and before the forest grows, five knolls (`outcrop`, which since then leaves
+   any ground a building cannot stand on as it is) `HOME_SPREAD` round a middle `HOME_HILLS`
+   from the start, turned by the seed, one ore each: stone, coal, iron, a sulphur pit, a crystal
+   vein. The middle tries 24 directions from the seed's at `HOME_HILLS` and at 0.85 and 1.15 of
+   it, taking the first where no point within `HOME_CLEAR` of any knoll's node (a 3 px grid) is
+   ground no building may stand on, and every node keeps `NODE_EDGE` from the edge - else the
+   one with fewest such points. Their nodes are kept in `World::home` (not saved: made with the
+   map, and copied from the map made anew when a save loads); `find_nodes` puts them first, so
+   no richer node near them takes their place, and counts the home pit and vein among the
+   sulphur pits and crystal veins it places. `forest_chance` is nought within `HOME_CLEAR` of
+   them, so the forest neither grows nor seeds there. A save of an older `MAP_TURN` takes the
+   remade map's nodes, keeping those its mines stand on (`save::decode`).
    **A sulphur pit** (black powder, `config::BLACK_POWDER`, since 2026-11-30) is a node whose
    ore is `world::ORE_SULPHUR` - a tag, not a ground byte, so nothing about the ground, the
    palette or a save's chunks changes. `find_nodes` rolls each square with enough rock by the
