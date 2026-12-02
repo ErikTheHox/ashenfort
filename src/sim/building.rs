@@ -5002,11 +5002,11 @@ impl Building {
     }
 
     /// How many ticks of its full crew's work wear out one of its tools:
-    /// each tool lasts TOOL_LIFE days of work (WORK_SHARE of a day), at a
-    /// mine or quarry MINE_TOOL_WEAR times less.
+    /// each tool lasts TOOL_LIFE days of work (WORK_SHARE of a day) at a
+    /// boost of TOOL_LIFE_BOOST, less in proportion to a bigger boost.
     pub fn tool_life(&self) -> u32 {
-        let wear = if self.kind().quarries().is_some() { MINE_TOOL_WEAR } else { 1 };
-        (TOOL_LIFE as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 * self.jobs().max(1) as u32 / wear
+        let wear = self.kind().tool_boost().map_or(1.0, |b| b / TOOL_LIFE_BOOST);
+        (((TOOL_LIFE as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 * self.jobs().max(1) as u32) as f32 / wear) as u32
     }
 
     /// How far the tool wearing out next has gone, 0..1.
