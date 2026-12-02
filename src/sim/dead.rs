@@ -2014,7 +2014,11 @@ impl Game {
                 let mark = self.tide.as_ref().map(|t| t.mark);
                 if !self.world.raid_ways.is_empty() && self.musters[m].aim.as_ref().is_none_or(|a| Some(a.mark) != mark) {
                     let (raid, part, kept) = (self.musters[m].raid, self.musters[m].part, self.musters[m].aim.as_ref().map(|a| a.at));
-                    self.musters[m].aim = self.make_aim(raid, part, f.c, fold.width, kept).map(Box::new);
+                    // (None to be made - the town grown out past its spot,
+                    // the raid already on the line with no way down to it:
+                    // the stretch it had. It was dropped, and the raid
+                    // stormed with none, `tests/raid_ways.rs`, 2026-12-02.)
+                    self.musters[m].aim = self.make_aim(raid, part, f.c, fold.width, kept).map(Box::new).or(self.musters[m].aim.take());
                 }
                 let from = self.musters[m].aim.as_ref().map_or(f.c, |a| a.at);
                 if let Some((left, right)) = self.room_before(from, town.max(fold.width) / 2.0 + RAID_FILE) {
@@ -2295,8 +2299,9 @@ impl Game {
     /// one by its dice (one clear of the margin they keep from rock and
     /// water, while there are such). Then each cell of the band counted
     /// from that spot. With a spot `kept` from before (a tide made anew, a
-    /// wall gone up), that spot, while the band still holds it: the raid
-    /// does not turn about for every house the villagers build. None with
+    /// wall gone up), that spot, while the band still holds it or a cell
+    /// within four of it: the raid does not turn about for every house the
+    /// villagers build. None with
     /// no tide, or no way to the line.
     pub(super) fn make_aim(&self, raid: u32, part: u8, from: (f32, f32), width: f32, kept: Option<(f32, f32)>) -> Option<Aim> {
         let t = self.tide.as_ref()?;
@@ -2335,12 +2340,12 @@ impl Game {
             dist
         };
         let aim = |spot: (i32, i32)| Aim { at: ((spot.0 as f32 + 0.5) * c, (spot.1 as f32 + 0.5) * c), mark: t.mark, x0: spot.0 - r, y0: spot.1 - r, w: 2 * r + 1, h: 2 * r + 1, dist: count_from(spot, spot), near };
-        // The spot it had, while it is still on the band.
-        if let Some((kx, ky)) = kept {
-            let spot = ((kx / c).floor() as i32, (ky / c).floor() as i32);
-            if band(spot.0, spot.1) {
-                return Some(aim(spot));
-            }
+        // (The cell of the band nearest a cell, within four of it.)
+        let band_by = |at: (i32, i32)| (-4..=4).flat_map(|dy| (-4..=4).map(move |dx| (at.0 + dx, at.1 + dy))).filter(|&(cx, cy)| band(cx, cy)).min_by_key(|&(cx, cy)| (cx - at.0).abs() + (cy - at.1).abs());
+        // The spot it had, while it is still on the band - or the band by
+        // it, moved a few px by a house built: not a new spot by the dice.
+        if let Some(spot) = kept.and_then(|(kx, ky)| band_by(((kx / c).floor() as i32, (ky / c).floor() as i32))) {
+            return Some(aim(spot));
         }
         // Down their way from there to the line.
         let ((mut x, mut y), mut steps) = (from, 0);
@@ -2354,7 +2359,7 @@ impl Game {
         // (Into the band from where the way meets the line: the nearest of
         // its cells there.)
         let met = ((x / c).floor() as i32, (y / c).floor() as i32);
-        let start = (-4..=4).flat_map(|dy| (-4..=4).map(move |dx| (met.0 + dx, met.1 + dy))).filter(|&(cx, cy)| band(cx, cy)).min_by_key(|&(cx, cy)| (cx - met.0).abs() + (cy - met.1).abs())?;
+        let start = band_by(met)?;
         let reached = count_from(met, start);
         let (x0, y0, w) = (met.0 - r, met.1 - r, 2 * r + 1);
         let on_line = |k: usize| {

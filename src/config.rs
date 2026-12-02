@@ -1658,7 +1658,12 @@ pub const RAID_ROOM_TICKS: u64 = 64;
 pub const RAID_AIM_BAND: f32 = 320.0;
 pub const RAID_AIM_REACH: f32 = 800.0;
 pub const RAID_AIM_NEAR: f32 = 48.0;
-pub const RAID_LANE_PUSH: f32 = 0.25;
+/// (The step aside to a walker's place, RAID_LANE_PUSH, goes with the dead's
+/// pace: on a column's flank the field leads in at a slant, a diagonal step
+/// carrying one in by its pace over the square root of two, and the push
+/// must keep up or the column narrows to a file. 0.25 till 2026-12-02,
+/// tuned on a pace of 0.35; at 0.5 the column stood 42 px broad, not 72.)
+pub const RAID_LANE_PUSH: f32 = SKELETON_SPEED * 5.0 / 7.0;
 /// One of the dead that moved less than this last tick on the march stood
 /// still: DEAD_STUCK_BEHIND ranks or more behind its rank, it is stuck, and
 /// left out of its raid's front (`keep_musters`).
@@ -1737,7 +1742,9 @@ pub const TIDE_INSTALL: u64 = 20;
 /// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
 /// blow kills a villager; a soldier falls to SOLDIER_WOUNDS. It takes
 /// SKELETON_HP blows (an arrow or a sword's blow is one) to put it down.
-pub const SKELETON_SPEED: f32 = 0.35;
+/// (0.5 since 2026-12-02, the owner's; 0.35 before. The armoured, the
+/// bloated, giants and necromancers walk at it too.)
+pub const SKELETON_SPEED: f32 = 0.5;
 pub const SKELETON_SIGHT: f32 = 48.0;
 pub const STRIKE_REACH: f32 = 4.0;
 pub const STRIKE_TICKS: u16 = 60;

@@ -7091,8 +7091,11 @@ fn a_company_sent_somewhere_goes_there_first() {
     }
     assert!(there.is_some(), "at the point it was sent to");
     run(&mut game, 300);
-    let a = game.companies[0].anchor;
-    assert!((a.0 - foe.0).hypot(a.1 - foe.1) < (post.0 - foe.0).hypot(post.1 - foe.1) - 20.0, "there, on guard again: out after the dead: {a:?}");
+    // (Nearer the dead than the point is - where it has walked to by then,
+    // on its way to the town: since 2026-12-02 the dead walk at 0.5, and
+    // it was no longer near where it rose.)
+    let (a, d) = (game.companies[0].anchor, (game.skeletons[0].x, game.skeletons[0].y));
+    assert!((a.0 - d.0).hypot(a.1 - d.1) < (post.0 - d.0).hypot(post.1 - d.1) - 20.0, "there, on guard again: out after the dead: {a:?}, the dead at {d:?}");
 }
 
 /// A right click on one of the dead sends the picked companies against its
@@ -12166,7 +12169,13 @@ fn a_staffed_ballista_brings_down_a_giant_from_afar() {
             game.soldiers.iter().filter(|s| game.ballista_at(s.x, s.y) == Some(b)).count() == BALLISTA_CREW
         });
         assert!(crewed, "its crew of two should come to it");
-        game.skeletons.push(Skeleton { id: 0, x: 256.0 + (BALLISTA_RANGE - 4.0) * 0.7, y: 260.0 + (BALLISTA_RANGE - 4.0) * 0.7, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, kind: DeadKind::Giant, step: (0.0, 0.0), climb: 0, lured: None, low: 0 });
+        // (Walking in: its step toward the hall, which the bolt leads it by.
+        // Standing, the first bolt went where it stood and missed - and at
+        // the dead's pace of 0.5, since 2026-12-02, one more is all it has
+        // time for before a tower bow's reach.)
+        let (x, y) = (256.0 + (BALLISTA_RANGE - 4.0) * 0.7, 260.0 + (BALLISTA_RANGE - 4.0) * 0.7);
+        let to = ((256.0 - x) / (256.0 - x).hypot(120.0 - y), (120.0 - y) / (256.0 - x).hypot(120.0 - y));
+        game.skeletons.push(Skeleton { id: 0, x, y, hp: GIANT_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 120.0), striking: false, kind: DeadKind::Giant, step: (to.0 * GIANT_SPEED, to.1 * GIANT_SPEED), climb: 0, lured: None, low: 0 });
         let mut first_hit = None;
         for _ in 0..DAY_TICKS / 3 {
             game.tick();

@@ -728,11 +728,11 @@ other castle-building games; the rules are our own.
 - **The armoured dead** (since 2026-11-19): from the tenth raid a share of each raid's skeletons
   wear rusted iron - a tenth, a fiftieth more each raid, up to half. Wooden arrows glance off
   them; an iron arrow bites one time in three; swords and bolts harm them as any
-  skeleton. They take 6 blows and walk at a skeleton's pace (0.35; a little slower, 0.3, till
+  skeleton. They take 6 blows and walk at a skeleton's pace (0.5 since 2026-12-02, the owner's, 0.35 before; a little slower, 0.3, till
   2026-11-30, the owner: "no enemy is slower than the base skeleton"). The answer is the front line.
 - **The bloated dead** (since 2026-11-19) come with every raid from the twelfth on: two, two more
   every third raid, up to 16 (since 2026-11-30, the owner: "double the enemy that explodes on the
-  wall"; one, one more, up to 8 before: `BLOATED_BASE`, `BLOATED_GROW`, `BLOATED_MOST`). Swollen, at a skeleton's pace (0.35 px a tick since 2026-11-30, the owner's; 0.25 before), 2 blows, they go for no one: they
+  wall"; one, one more, up to 8 before: `BLOATED_BASE`, `BLOATED_GROW`, `BLOATED_MOST`). Swollen, at a skeleton's pace (0.5 px a tick since 2026-12-02, the owner's; 0.35 from 2026-11-30; 0.25 before), 2 blows, they go for no one: they
   make their way to the first wall or building in their way - they do not climb walls - and
   burst there, or wherever they fall. A burst sets every building within 20 px alight, knocks a
   quarter off any wall's section there (two of a giant's blows), kills the villagers there and

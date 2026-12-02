@@ -4888,6 +4888,7 @@ COMPANY_PACE set to 0.9 STRAGGLE_PACE set 0.95 . Now for SKELETON_SPEEd change i
   (At 0.5 eleven raid, wall and company tests failed - raids strung out, the wall face not all taken, a giant hit close; the paces alone passed)
 Answered:
   Speed 0.5: Merge pace, re-tune (Recommended)
+  (Re-tuned at 0.5: the raid column's step aside to its place now goes with the pace - fixed at 0.25 it left the column one file broad; a raid keeps its stretch of the wall when the town grows out past it; all tests pass)
 
 == Session 005d0de3 (2026-12-02) ==
 Now show me base production/resource production building and how many buildings next in the chain they can fead, in test / simulations / with optimal performance
@@ -5623,3 +5624,4 @@ the flag should move to the closest enemy in the group if killed 16px might be a
 2026-12-02 11:20 UTC  PR #210: A shield takes no leather again - 2 wood and 1 iron, still 4 hours; mail keeps its 2 leather
 2026-12-02 12:20 UTC  PR #212: Companies march at 0.9 of a soldier's pace (0.8 before), 0.95 of that while one straggles (0.9) - 1.26 px a tick formed up; the skeletons' 0.5 asked with it held back for its own work
 2026-12-02 12:47 UTC  PR #214: A right click on one of the dead sends the picked companies against its army - the dead linked by gaps of 10 px or less; their flag rides on the one clicked and moves to the nearest left as each falls; they fight what they meet on the way, and hold where they stand once the army is down
+2026-12-02 12:59 UTC  PR #216: The dead walk at 0.5 px a tick (0.35 before), the armoured, bloated, giants and necromancers too; a raid's column keeps its breadth on the march (its step aside to its place goes with the pace) and a raid keeps its stretch of the wall when the town grows out past it
