@@ -35,7 +35,7 @@ struct Run {
 fn at_work(kind: Kind, days: u32) -> Run {
     let mut world = World::blank(512);
     // Its seam under a mine; water beside a clay pit.
-    let ore = kind.quarries();
+    let ore = kind.vein();
     if let Some(g) = ore {
         for y in 330..430 {
             for x in 330..430 {
@@ -117,7 +117,7 @@ fn at_work(kind: Kind, days: u32) -> Run {
 fn every_workplace_makes_its_goods() {
     let kinds = [
         Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::SulphurMine, Kind::CrystalMine, Kind::StoneCircle, Kind::PowderMaker, Kind::BombForge, Kind::CannonMaker, Kind::Mill, Kind::Bakery, Kind::Smelter, Kind::Smithy, Kind::Tannery,
-        Kind::Leatherworker, Kind::Spinner, Kind::Weaver, Kind::ClayPit, Kind::TileKiln, Kind::Potter, Kind::MushroomFarm,
+        Kind::Leatherworker, Kind::Spinner, Kind::Weaver, Kind::ClayPit, Kind::TileKiln, Kind::MushroomFarm,
     ];
     let mut wrong = Vec::new();
     for kind in kinds.into_iter().filter(|k| k.in_game()) {

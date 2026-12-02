@@ -7,14 +7,14 @@ use super::Game;
 use crate::config::*;
 
 /// What a household needs, by the tier of its house: a cottage the first
-/// two, a shingled house the next four as well, a tiled one all. (Water
-/// was one until 2026-11-20, when nobody needed it any more.)
+/// two, a shingled house the next three as well, a tiled one all. (Water
+/// was one until 2026-11-20, when nobody needed it any more; pottery, a
+/// shingled house's, until 2026-12-02, when the owner took the potter out.)
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum HouseNeed {
     Food,
     Warmth,
     Clothes,
-    Pottery,
     Market,
     FirePit,
     Ale,
@@ -23,14 +23,13 @@ pub enum HouseNeed {
 }
 
 /// How many needs there are (`HouseNeed::ALL`).
-pub const NEEDS: usize = 9;
+pub const NEEDS: usize = 8;
 
 impl HouseNeed {
     pub const ALL: [HouseNeed; NEEDS] = [
         HouseNeed::Food,
         HouseNeed::Warmth,
         HouseNeed::Clothes,
-        HouseNeed::Pottery,
         HouseNeed::Market,
         HouseNeed::FirePit,
         HouseNeed::Ale,
@@ -42,7 +41,7 @@ impl HouseNeed {
     pub fn tier(self) -> u8 {
         match self {
             HouseNeed::Food | HouseNeed::Warmth => 1,
-            HouseNeed::Clothes | HouseNeed::Pottery | HouseNeed::Market | HouseNeed::FirePit => 2,
+            HouseNeed::Clothes | HouseNeed::Market | HouseNeed::FirePit => 2,
             HouseNeed::Ale | HouseNeed::Variety | HouseNeed::Safe => 3,
         }
     }
@@ -52,7 +51,6 @@ impl HouseNeed {
             HouseNeed::Food => "FOOD",
             HouseNeed::Warmth => "WARMTH",
             HouseNeed::Clothes => "CLOTHES",
-            HouseNeed::Pottery => "POTTERY",
             HouseNeed::Market => "A MARKET",
             HouseNeed::FirePit => "A FIRE PIT",
             HouseNeed::Ale => "ALE",
@@ -91,7 +89,7 @@ fn roof_needs_of_town_house() -> Vec<(Cargo, u32)> {
     vec![(Cargo::Wood, JOIN_WOOD)]
 }
 
-/// The bit in `Building::needs` for a tavern within TAVERN_NEAR.
+/// The bit in `Building::needs` for an alehouse within TAVERN_WALK_SECS.
 pub const TAVERN_BIT: u16 = 1 << 15;
 
 /// How a household feels, by its contentment.
@@ -166,7 +164,7 @@ impl Game {
         let built = |kind: Kind| -> Vec<(f32, f32)> { self.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).map(|b| (b.pose.x, b.pose.y)).collect() };
         let (markets, pits) = (built(Kind::Market), built(Kind::FirePit));
         // Which houses have an inn within a walk, and where their drinkers go.
-        let inns: Vec<(u16, usize)> = self.taverns.iter().filter_map(|&t| self.buildings[t as usize].as_ref().filter(|b| b.built).map(|b| (t, b.kind().seats().len()))).collect();
+        let inns: Vec<(u16, usize)> = self.taverns.iter().filter_map(|&t| self.buildings[t as usize].as_ref().filter(|b| b.built).map(|b| (t, b.pose.seats().len()))).collect();
         let mut seats: Vec<usize> = inns.iter().map(|i| i.1).collect();
         let furthest = TAVERN_WALK_SECS * TICKS_PER_SEC as f32 * NPC_SPEED * ROAD_PACE;
         let mut inn_of = vec![(false, NONE); self.buildings.len()];
@@ -200,7 +198,7 @@ impl Game {
             .collect();
         for (b, rallied) in self.buildings.iter_mut().zip(rallied) {
             if let Some(b) = b.as_mut().filter(|b| super::war::is_garrison(b.kind())) {
-                // (A garrison keeps no household's needs: the tavern's bit alone.)
+                // (A garrison keeps no household's needs: the alehouse's bit alone.)
                 b.needs = if rallied { TAVERN_BIT } else { 0 };
             }
         }
@@ -223,7 +221,6 @@ impl Game {
                 HouseNeed::Food => !h.hungry,
                 HouseNeed::Warmth => !cold || b.heat > 0,
                 HouseNeed::Clothes => !h.bare,
-                HouseNeed::Pottery => b.pots_until > day as i32,
                 HouseNeed::Market => near(&markets, b, MARKET_REACH),
                 HouseNeed::FirePit => near(&pits, b, FIRE_REACH),
                 HouseNeed::Ale => h.ale,
@@ -443,7 +440,7 @@ impl Game {
             _ => 1.0,
         };
         let roof = home.map_or(1.0, |b| ROOF_PACE[(b.tier.clamp(1, 3) - 1) as usize]);
-        // (A tavern or an alehouse within a walk of the house: TAVERN_PACE,
+        // (An alehouse within a walk of the house: TAVERN_PACE,
         // the owner, 2026-11-25.)
         let tavern = if home.is_some_and(|b| b.needs & TAVERN_BIT != 0) { TAVERN_PACE } else { 1.0 };
         BASE_PACE * roof * mood * tavern

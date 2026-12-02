@@ -408,7 +408,6 @@ const GOODS: [&[u8]; crate::config::GOODS] = [
     include_bytes!("../../assets/ui/goods/coal.png"),
     include_bytes!("../../assets/ui/goods/iron_ingots.png"),
     include_bytes!("../../assets/ui/goods/hemp.png"),
-    include_bytes!("../../assets/ui/goods/hops.png"),
     include_bytes!("../../assets/ui/goods/honey.png"),
     include_bytes!("../../assets/ui/goods/meat.png"),
     include_bytes!("../../assets/ui/goods/hides.png"),
@@ -417,10 +416,8 @@ const GOODS: [&[u8]; crate::config::GOODS] = [
     include_bytes!("../../assets/ui/goods/bread.png"),
     include_bytes!("../../assets/ui/goods/tools.png"),
     include_bytes!("../../assets/ui/goods/yarn.png"),
-    include_bytes!("../../assets/ui/goods/water.png"),
     include_bytes!("../../assets/ui/goods/fish.png"),
     include_bytes!("../../assets/ui/goods/potatoes.png"),
-    include_bytes!("../../assets/ui/goods/barley.png"),
     include_bytes!("../../assets/ui/goods/ale.png"),
     include_bytes!("../../assets/ui/goods/hay.png"),
     include_bytes!("../../assets/ui/goods/barrels.png"),
@@ -441,10 +438,8 @@ const GOODS: [&[u8]; crate::config::GOODS] = [
     include_bytes!("../../assets/ui/goods/coats.png"),
     include_bytes!("../../assets/ui/goods/clay.png"),
     include_bytes!("../../assets/ui/goods/bricks.png"),
-    include_bytes!("../../assets/ui/goods/pottery.png"),
     include_bytes!("../../assets/ui/goods/wood_spears.png"),
     include_bytes!("../../assets/ui/goods/wood_shields.png"),
-    include_bytes!("../../assets/ui/goods/eggs.png"),
     include_bytes!("../../assets/ui/goods/sulphur.png"),
     include_bytes!("../../assets/ui/goods/black_powder.png"),
     include_bytes!("../../assets/ui/goods/cannons.png"),
@@ -519,7 +514,6 @@ building_pictures!(
     "house",
     "town_house",
     "fire_pit",
-    "tavern",
     "alehouse",
     "market",
     "farm",
@@ -529,7 +523,6 @@ building_pictures!(
     "hay_cutter",
     "sheep_farm",
     "pig_farm",
-    "henhouse",
     "fishery",
     "mill",
     "bakery",
@@ -549,17 +542,14 @@ building_pictures!(
     "spinner",
     "weaver",
     "tile_kiln",
-    "potter",
     "horse_farm",
     "logistics",
     "barn",
-    "trading_post",
     "yard",
     "armory",
     "arrow_supply",
     "explosive_storage",
     "bridge",
-    "graveyard",
     "fire_brigade",
     "town_planner",
     "paving_yard",
@@ -646,7 +636,9 @@ const TOP_FINE: i32 = TOP_ICON * crate::config::UI_DETAIL as i32;
 /// The top bar's own pictures (`assets/ui/top/`, from `tools/top_icons.txt`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Pic {
-    Gold,
+    /// The market's stall (its building's picture): a gold coin pile till
+    /// 2026-12-02, when gold was taken out (the owner's).
+    Market,
     People,
     NoWork,
     Bed,
@@ -657,7 +649,7 @@ pub enum Pic {
 }
 
 const PICS: [&[u8]; 8] = [
-    include_bytes!("../../assets/ui/top/gold.png"),
+    include_bytes!("../../assets/ui/buildings/market.png"),
     include_bytes!("../../assets/ui/top/people.png"),
     include_bytes!("../../assets/ui/top/no_work.png"),
     include_bytes!("../../assets/ui/top/bed.png"),

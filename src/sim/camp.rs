@@ -199,20 +199,7 @@ impl Game {
             Order::Attack => self.skeletons.is_empty(),
             Order::Hold | Order::Guard => !self.dead_near(c.post.0, c.post.1, GUARD_REACH),
         };
-        // (Mercenaries make camp too, though nothing of the town's is
-        // carried to it: `merc_camp_pieces`. Owner, 2026-11-21.)
         c.formed && c.out && !c.members.is_empty() && at_post && c.mustering.is_none() && clear
-    }
-
-    /// The pitched pieces of the mercenaries' camps: they take nothing from
-    /// the town's stores - no food, arrows or hay carried to them (the
-    /// trader's mercenaries want nothing but their pay).
-    pub(super) fn merc_camp_pieces(&self) -> Vec<u16> {
-        self.war_camps
-            .iter()
-            .filter(|k| self.company(k.company).is_some_and(|c| c.free()))
-            .flat_map(|k| k.pieces.iter().filter_map(|p| p.built))
-            .collect()
     }
 
     /// In the evening, every company that may make camp and has none plans

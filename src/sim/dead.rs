@@ -2014,7 +2014,11 @@ impl Game {
                 let mark = self.tide.as_ref().map(|t| t.mark);
                 if !self.world.raid_ways.is_empty() && self.musters[m].aim.as_ref().is_none_or(|a| Some(a.mark) != mark) {
                     let (raid, part, kept) = (self.musters[m].raid, self.musters[m].part, self.musters[m].aim.as_ref().map(|a| a.at));
-                    self.musters[m].aim = self.make_aim(raid, part, f.c, fold.width, kept).map(Box::new);
+                    // (None to be made - the town grown out past its spot,
+                    // the raid already on the line with no way down to it:
+                    // the stretch it had. It was dropped, and the raid
+                    // stormed with none, `tests/raid_ways.rs`, 2026-12-02.)
+                    self.musters[m].aim = self.make_aim(raid, part, f.c, fold.width, kept).map(Box::new).or(self.musters[m].aim.take());
                 }
                 let from = self.musters[m].aim.as_ref().map_or(f.c, |a| a.at);
                 if let Some((left, right)) = self.room_before(from, town.max(fold.width) / 2.0 + RAID_FILE) {
@@ -2090,12 +2094,13 @@ impl Game {
             // owner, 2026-11-29: the whole line engaged at once); without
             // one, straight to the nearest's middle.
             let far = |s: &Skeleton| self.tide.as_ref().and_then(|t| t.near_at(s.x, s.y)).unwrap_or_else(|| targets.iter().map(|t| (s.x - t.0).hypot(s.y - t.1)).fold(f32::MAX, f32::min));
-            // **All of a body sets off at the one tick.** The skeletons go
+            // **All of a body's skeletons set off at the one tick.** They go
             // in first (the owner, 2026-11-29: "make the base skeleton hit
             // the meat grinder first") by where they stand - the first
             // ranks - and the rest - the armoured, the giants, the
             // bloated, the necromancers - RAID_AFTER ticks' walk behind
-            // the last of them, the whole of it at the pace of its slowest
+            // the last of them (setting off RAID_AFTER ticks later, since
+            // 2026-12-02), the whole of it at the pace of its slowest
             // (`Game::hurry`: the owner, the same day, "the skeletons can
             // keep the same speed as the giants stay with them while
             // getting closer"). (Till then each walker had its own tick,
@@ -2128,8 +2133,13 @@ impl Game {
                 let wave = self.musters[m].wave;
                 let last = if wave == 0 { walks[k].0 } else { storming.iter().enumerate().filter(|&(j, &o)| self.musters[o].wave == wave && walks[j].1).map(|(j, _)| walks[j].0).max().unwrap_or(walks[k].0) };
                 let go = tick + last.saturating_sub(walks[k].0).min(RAID_STORM_WAIT);
+                // (The rest RAID_AFTER ticks after the skeletons: since
+                // 2026-11-30 every kind walks at a skeleton's pace, and
+                // with none slower to keep behind (`Game::hurry`) a giant
+                // came to the works with the first of them - 2026-12-02.)
                 for slot in self.musters[m].slots.iter_mut() {
-                    slot.3 = go;
+                    let rest = index.get(slot.0).is_some_and(|i| self.skeletons[i].kind != DeadKind::Skeleton);
+                    slot.3 = go + if rest { RAID_AFTER } else { 0 };
                 }
             }
             // (Each walker's tick, as now set, for this tick too.)
@@ -2153,12 +2163,16 @@ impl Game {
         if self.musters[m].storm.is_some() && self.clock.tick >= go {
             return false;
         }
-        // (Come to its raid's own stretch: its front is there, the way to
-        // the town from there its heading - not the middle of a raid part
-        // of which is still on its way along the town.)
+        // (Come to its raid's own stretch: its front is there, facing
+        // straight in to the town from there - not the middle of a raid
+        // part of which is still on its way along the town. Not the dead's
+        // own way there: by rock it leads off along the line, and the
+        // front faced along it - all come up from that side counted as
+        // ahead of it, and stood, 80 px short of the line; 2026-12-02,
+        // `a_raid_whose_way_leads_off_by_its_spot_still_gathers_there_and_storms`.)
         let aimed = self.musters[m].aim.as_ref().filter(|a| a.count(s.x, s.y).is_some()).map(|a| a.at);
         let front = match aimed {
-            Some(at) => Some(Front { c: at, h: self.heading(at), rank: 0.0, slow: None, hurry: None, storm: None }),
+            Some(at) => Some(Front { c: at, h: self.inward(at.0, at.1).unwrap_or_else(|| self.heading(at)), rank: 0.0, slow: None, hurry: None, storm: None }),
             None => arrays.fronts.get(m).copied().flatten(),
         };
         // (Only while its own way goes on with the front's, within sixty
@@ -2295,8 +2309,9 @@ impl Game {
     /// one by its dice (one clear of the margin they keep from rock and
     /// water, while there are such). Then each cell of the band counted
     /// from that spot. With a spot `kept` from before (a tide made anew, a
-    /// wall gone up), that spot, while the band still holds it: the raid
-    /// does not turn about for every house the villagers build. None with
+    /// wall gone up), that spot, while the band still holds it or a cell
+    /// within four of it: the raid does not turn about for every house the
+    /// villagers build. None with
     /// no tide, or no way to the line.
     pub(super) fn make_aim(&self, raid: u32, part: u8, from: (f32, f32), width: f32, kept: Option<(f32, f32)>) -> Option<Aim> {
         let t = self.tide.as_ref()?;
@@ -2335,12 +2350,12 @@ impl Game {
             dist
         };
         let aim = |spot: (i32, i32)| Aim { at: ((spot.0 as f32 + 0.5) * c, (spot.1 as f32 + 0.5) * c), mark: t.mark, x0: spot.0 - r, y0: spot.1 - r, w: 2 * r + 1, h: 2 * r + 1, dist: count_from(spot, spot), near };
-        // The spot it had, while it is still on the band.
-        if let Some((kx, ky)) = kept {
-            let spot = ((kx / c).floor() as i32, (ky / c).floor() as i32);
-            if band(spot.0, spot.1) {
-                return Some(aim(spot));
-            }
+        // (The cell of the band nearest a cell, within four of it.)
+        let band_by = |at: (i32, i32)| (-4..=4).flat_map(|dy| (-4..=4).map(move |dx| (at.0 + dx, at.1 + dy))).filter(|&(cx, cy)| band(cx, cy)).min_by_key(|&(cx, cy)| (cx - at.0).abs() + (cy - at.1).abs());
+        // The spot it had, while it is still on the band - or the band by
+        // it, moved a few px by a house built: not a new spot by the dice.
+        if let Some(spot) = kept.and_then(|(kx, ky)| band_by(((kx / c).floor() as i32, (ky / c).floor() as i32))) {
+            return Some(aim(spot));
         }
         // Down their way from there to the line.
         let ((mut x, mut y), mut steps) = (from, 0);
@@ -2354,7 +2369,7 @@ impl Game {
         // (Into the band from where the way meets the line: the nearest of
         // its cells there.)
         let met = ((x / c).floor() as i32, (y / c).floor() as i32);
-        let start = (-4..=4).flat_map(|dy| (-4..=4).map(move |dx| (met.0 + dx, met.1 + dy))).filter(|&(cx, cy)| band(cx, cy)).min_by_key(|&(cx, cy)| (cx - met.0).abs() + (cy - met.1).abs())?;
+        let start = band_by(met)?;
         let reached = count_from(met, start);
         let (x0, y0, w) = (met.0 - r, met.1 - r, 2 * r + 1);
         let on_line = |k: usize| {
@@ -2369,37 +2384,68 @@ impl Game {
         Some(aim((x0 + k as i32 % w, y0 + k as i32 / w)))
     }
 
+    /// Straight in to the town from a pixel, as a unit step: down the slope
+    /// of how far it is (`Tide::near_at`). None with no tide there, or on
+    /// level ground.
+    fn inward(&self, x: f32, y: f32) -> Option<(f32, f32)> {
+        let t = self.tide.as_ref()?;
+        let d = t.near_at(x, y)?;
+        let c = CELL as f32;
+        let at = |dx: f32, dy: f32| t.near_at(x + dx, y + dy).unwrap_or(d);
+        let (gx, gy) = (at(-c, 0.0) - at(c, 0.0), at(0.0, -c) - at(0.0, c));
+        let l = gx.hypot(gy);
+        (l > 0.0).then(|| (gx / l, gy / l))
+    }
+
     /// One of a raid going for a stretch of its own (`Aim`), on the band
-    /// before the town and not yet near it, before the horn: a step along
-    /// the band toward it - true. Else nothing (false): on with its rank,
-    /// as ever. Along the town at the distance out it is (across the
-    /// tide's slope, the way the counts fall), so the raid comes along as
-    /// broad as it came, not one file down the line's edge; where that way
-    /// is barred or does not bring it nearer, down the counts.
+    /// before the town, before the horn: a step toward it - true. Else
+    /// nothing (false): on with its rank, as ever. Not yet near it: along
+    /// the town at the distance out it is (across the tide's slope, the
+    /// way the counts fall), so the raid comes along as broad as it came,
+    /// not one file down the line's edge; where that way is barred or does
+    /// not bring it nearer, down the counts. Near it, but not yet where it
+    /// halts, and its own way leading off more than sixty degrees from
+    /// straight in: straight in, down the tide's slope, to the line by its
+    /// spot (where that is barred, down the counts). (Its own way leads to
+    /// where the height does - round the end of a wall, say - and need not
+    /// lead in by its spot: there one went its way out of the spot's reach,
+    /// was brought back, went its way again, a step each tick, and its raid
+    /// stood 80 px short of the line for good, never gathered, never
+    /// storming - the owner's save, 2026-12-02: with this, it halted and
+    /// stormed within 500 ticks.)
     fn aim_step(&self, s: &mut Skeleton, k: usize, arrays: &Arrays) -> bool {
-        let Some((m, ..)) = arrays.slots.get(k).copied().flatten() else { return false };
+        let Some((m, .., halt)) = arrays.slots.get(k).copied().flatten() else { return false };
         let mu = &self.musters[m];
         let Some(aim) = mu.aim.as_ref().filter(|_| mu.storm.is_none()) else { return false };
-        if !aim.on_the_way(s.x, s.y) {
-            return false;
-        }
         let c = CELL as f32;
         let (cx, cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
         let Some(here) = aim.at_cell(cx, cy) else { return false };
+        let come = !aim.on_the_way(s.x, s.y);
+        if come && self.mustered(s.x, s.y, halt) {
+            return false;
+        }
+        let inward = self.inward(s.x, s.y);
+        if come
+            && inward.is_none_or(|(ix, iy)| {
+                let own = self.heading((s.x, s.y));
+                own.0 * ix + own.1 * iy > 0.5
+            })
+        {
+            return false;
+        }
         let pace = self.pace(s);
         let open = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && !self.barred(s.kind, x, y) && !self.blocked(s.kind, x, y);
-        // (Across the slope of how far the town is: the step that keeps
-        // its distance out, on the side the counts fall, two cells on.)
-        let along = self.tide.as_ref().and_then(|t| {
-            let d = t.near_at(s.x, s.y)?;
-            let at = |dx: f32, dy: f32| t.near_at(s.x + dx, s.y + dy).unwrap_or(d);
-            let (gx, gy) = (at(c, 0.0) - at(-c, 0.0), at(0.0, c) - at(0.0, -c));
-            let l = gx.hypot(gy);
-            (l > 0.0).then(|| (gx / l, gy / l))
-        }).and_then(|(gx, gy)| {
-            [(-gy, gx), (gy, -gx)].into_iter().filter_map(|(ux, uy)| aim.count(s.x + ux * 2.0 * c, s.y + uy * 2.0 * c).filter(|&d| d < here).map(|d| (d, (ux, uy)))).min_by_key(|&(d, _)| d).map(|(_, u)| u)
-        }).filter(|&(ux, uy)| open(s.x + ux * pace, s.y + uy * pace));
-        let (ux, uy) = match along {
+        let step = if come {
+            // (Straight in, staying on the band.)
+            inward.filter(|&(ux, uy)| open(s.x + ux * pace, s.y + uy * pace) && aim.count(s.x + ux * pace, s.y + uy * pace).is_some())
+        } else {
+            // (Across the slope: the step that keeps its distance out, on
+            // the side the counts fall, two cells on.)
+            inward.and_then(|(gx, gy)| {
+                [(-gy, gx), (gy, -gx)].into_iter().filter_map(|(ux, uy)| aim.count(s.x + ux * 2.0 * c, s.y + uy * 2.0 * c).filter(|&d| d < here).map(|d| (d, (ux, uy)))).min_by_key(|&(d, _)| d).map(|(_, u)| u)
+            }).filter(|&(ux, uy)| open(s.x + ux * pace, s.y + uy * pace))
+        };
+        let (ux, uy) = match step {
             Some(u) => u,
             None => {
                 let Some((tx, ty)) = DIRS.iter().filter_map(|&(dx, dy)| aim.at_cell(cx + dx, cy + dy).filter(|&d| d < here).map(|d| (d, (cx + dx, cy + dy)))).min_by_key(|&(d, _)| d).map(|(_, to)| to) else { return false };
@@ -2627,9 +2673,9 @@ impl Game {
             s.look = (mx, my);
             return true;
         }
-        // (Of the town's dead, or of the fallen dead not yet in a mass grave:
-        // k past the town's dead is one of those.)
-        let lying = self.bodies.iter().map(|b| (b.x, b.y)).enumerate().filter(|&(_, p)| !self.brought(p)).chain(self.foes.iter().map(|b| (b.x, b.y)).enumerate().map(|(k, p)| (k + self.bodies.len(), p)));
+        // (Of the town's dead, or of the fallen dead: k past the town's dead
+        // is one of those.)
+        let lying = self.bodies.iter().map(|b| (b.x, b.y)).enumerate().chain(self.foes.iter().map(|b| (b.x, b.y)).enumerate().map(|(k, p)| (k + self.bodies.len(), p)));
         let body = lying.map(|(k, p)| (k, p, (p.0 - s.x).hypot(p.1 - s.y))).filter(|b| b.2 < NECRO_SEEK).min_by(|a, b| a.2.total_cmp(&b.2));
         let Some((k, at, d)) = body else { return false };
         s.look = at;
@@ -2788,8 +2834,9 @@ impl Game {
     /// that much. One behind its place goes at its own pace and comes up;
     /// so does one more than RAID_APART ahead of it (the slowest held up
     /// far behind: there is nobody to stay with), one within two ranks of
-    /// the works, one wading or climbing, and one inside the works. 1 for
-    /// anyone else.
+    /// the works, one wading or climbing, and one inside the works. Before
+    /// the horn, one more than two ranks behind its place: DEAD_CATCH_UP at
+    /// the least. 1 for anyone else.
     fn hurry(&self, s: &Skeleton, k: usize, arrays: &Arrays) -> f32 {
         let Some((m, _, rank, ..)) = arrays.slots.get(k).copied().flatten() else { return 1.0 };
         let Some(f) = arrays.fronts.get(m).copied().flatten() else { return 1.0 };
@@ -2804,9 +2851,11 @@ impl Game {
             let lead = off - d;
             return if lead >= due && lead <= due + RAID_APART { least / own } else { 1.0 };
         }
+        let behind = (s.x - f.c.0) * f.h.0 + (s.y - f.c.1) * f.h.1 < f.rank - rank - 2.0 * RAID_RANK;
+        let catch_up = if behind { DEAD_CATCH_UP } else { 1.0 };
         match f.hurry {
-            Some((slow, fast)) if own <= slow * 1.05 => fast / own,
-            _ => 1.0,
+            Some((slow, fast)) if own <= slow * 1.05 => (fast / own).max(catch_up),
+            _ => catch_up,
         }
     }
 
@@ -3678,14 +3727,14 @@ fn burns(kind: Kind) -> bool {
     // (Nor ramparts, which are of their wall as its own stairs are.)
     // (Nor the towers, of stone: `stone_tower`.)
     // (Nor a stack of goods on the ground, nothing standing: `Kind::Stack`.)
-    !stone_tower(kind) && !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Well | Kind::Moat | Kind::Graveyard | Kind::Rampart | Kind::Stack)
+    !stone_tower(kind) && !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Moat | Kind::Rampart | Kind::Stack)
 }
 
-/// A place to hide from the dead in: a hub, but not among the graves
-/// (2026-11-24: seven villagers "hid" in a mass grave, one of the dead two
-/// pixels off, and starved there).
+/// A place to hide from the dead in: a hub. (Not among the graves till the
+/// graveyard went on 2026-12-02 - 2026-11-24: seven villagers "hid" in a
+/// mass grave, one of the dead two pixels off, and starved there.)
 fn shelters(kind: Kind) -> bool {
-    kind.is_hub() && kind != Kind::Graveyard
+    kind.is_hub()
 }
 
 /// The dead by square, as a tick began (`Game::keep_dead_by`).
@@ -3785,6 +3834,94 @@ mod tests {
     use super::*;
     use crate::sim::building::Pose;
     use crate::sim::war::Arm;
+
+    /// A raid sent for a stretch of the town where its own way runs along
+    /// the line it halts on, not in to it, still comes in to that line by
+    /// its spot, gathers there and storms (`Game::aim_step`; the owner's
+    /// save, 2026-12-02: by a spur of rock the wide berth led the way off
+    /// along the line; the raid went its way out of its spot's reach, was
+    /// brought back, went its way again, a step each tick, and stood 80 px
+    /// short of the line for good, never storming). A walled town in the
+    /// open, rock to the north-east from 250 px off its east wall; the
+    /// raid from the east, south of the rock; its spot, of the line's
+    /// cells south of the rock, that where the way 70 px out runs
+    /// furthest off straight in - by the rock, where the berth leads the
+    /// way south along the line. It halts no later than RAID_MUSTER_TICKS
+    /// after the first of it comes to its stretch (with the front there
+    /// facing the dead's own way, 4,145 ticks).
+    #[test]
+    fn a_raid_whose_way_leads_off_by_its_spot_still_gathers_there_and_storms() {
+        const SIZE: usize = 4096;
+        let (c, mid, r) = (CELL as f32, SIZE as f32 / 2.0, 320.0);
+        let mut world = World::blank(SIZE);
+        for y in 0..(mid - 250.0) as usize {
+            for x in (mid + r + 250.0) as usize..SIZE {
+                world.ground[y * SIZE + x] = crate::world::G_MOUNTAIN;
+            }
+        }
+        let mut game = Game::with_world(world, 1);
+        (game.autonomy, game.locks_off) = (false, true);
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: mid + 0.5, y: mid + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
+        game.debug.instant_build = true;
+        let corners = [(mid - r, mid - r), (mid + r, mid - r), (mid + r, mid + r), (mid - r, mid + r)];
+        for k in 0..4 {
+            game.apply(crate::sim::Command::PlaceLine(Kind::StoneWall, corners[k], None, corners[(k + 1) % 4], false)).unwrap();
+        }
+        for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
+            game.tick();
+        }
+        game.clock.tick = (game.clock.day() as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+        game.spawn_wave(RaidMix::of([120, 0, 0, 0, 0, 0, 0]), crate::sim::debug::Side::East).unwrap();
+        game.make_tide();
+        let (raid, part) = (game.musters[0].raid, game.musters[0].part);
+        let width = Fold::of(&game.musters[0].slots).width;
+        let n = game.skeletons.len() as f32;
+        let from = (game.skeletons.iter().map(|s| s.x).sum::<f32>() / n, game.skeletons.iter().map(|s| s.y).sum::<f32>() / n);
+        let t = game.tide.as_ref().unwrap();
+        let f = &t.way;
+        let mut worst: Option<(f32, (f32, f32))> = None;
+        for cy in f.y0..f.y0 + f.h {
+            for cx in f.x0..f.x0 + f.w {
+                let (x, y) = ((cx as f32 + 0.5) * c, (cy as f32 + 0.5) * c);
+                if y < mid - 250.0 || t.side(x, y) != super::tide::OUTSIDE || t.near_at(x, y).is_none_or(|d| (d - RAID_MUSTER).abs() > 2.0) || game.barred(DeadKind::Skeleton, x, y) {
+                    continue;
+                }
+                let Some((ix, iy)) = game.inward(x, y) else { continue };
+                let (ox, oy) = (x - ix * 70.0, y - iy * 70.0);
+                let Some((jx, jy)) = game.inward(ox, oy).filter(|_| !game.barred(DeadKind::Skeleton, ox, oy) && game.way_at((ox / c) as i32, (oy / c) as i32) != DIR_NONE) else { continue };
+                let own = game.heading((ox, oy));
+                let off = own.0 * jx + own.1 * jy;
+                if worst.is_none_or(|(most, _)| off < most) {
+                    worst = Some((off, (x, y)));
+                }
+            }
+        }
+        let (off, spot) = worst.expect("the line's cells");
+        println!("the spot ({:.0}, {:.0}): the way 70 px out {:.0} degrees off straight in", spot.0, spot.1, off.clamp(-1.0, 1.0).acos().to_degrees());
+        assert!(off < 0.5, "a spot where the way leads off by more than sixty degrees: {off:.2}");
+        game.musters[0].aim = game.make_aim(raid, part, from, width, Some(spot)).map(Box::new);
+        let at = game.musters[0].aim.as_ref().expect("the spot").at;
+        // (When the first of it came to its stretch, and when the raid halted.)
+        let (mut come, mut halted) = (None, None);
+        let stormed = (0..20_000u64).any(|i| {
+            game.tick();
+            let m = &game.musters[0];
+            let a = m.aim.as_ref().unwrap();
+            if come.is_none() && game.skeletons.iter().any(|s| a.count(s.x, s.y).is_some() && !a.on_the_way(s.x, s.y)) {
+                come = Some(i);
+            }
+            if halted.is_none() && m.halted.is_some() {
+                halted = Some(i);
+            }
+            m.storm.is_some()
+        });
+        let near = game.skeletons.iter().filter(|s| (s.x - at.0).hypot(s.y - at.1) < 150.0).count();
+        println!("come at {come:?}, halted at {halted:?}, stormed {stormed}; {near} of {} within 150 px of ({:.0}, {:.0})", game.skeletons.len(), at.0, at.1);
+        let (come, halted) = (come.expect("come to its stretch"), halted.expect("halted"));
+        assert!(halted - come <= RAID_MUSTER_TICKS, "halted {} ticks after the first came to its stretch", halted - come);
+        assert!(stormed, "the horn blew");
+        assert!(near * 2 >= game.skeletons.len(), "gathered at its spot: {near} of {}", game.skeletons.len());
+    }
 
     /// The town hall under blows (siege-plan.md, B; the play tester,
     /// 2026-11-29: "town hall should take minimum of 30s to fall, if

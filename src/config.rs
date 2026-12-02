@@ -547,41 +547,26 @@ pub const PAVE_EDGE: u8 = WEAR_PACKED;
 /// After a look for a path to pave found none, ticks before the next.
 pub const PAVE_RETRY: u64 = 600;
 
-// --- Taverns and travellers --------------------------------------------------
-/// Villagers found a tavern for every this many people (the player may build
-/// one sooner).
-pub const PEOPLE_PER_TAVERN: usize = 200;
-/// A tavern lodges up to TAVERN_BEDS travellers a night.
-pub const TAVERN_BEDS: u8 = 20;
-/// An alehouse (the small tavern) lodges ALEHOUSE_BEDS. Each inn seats as many
-/// drinkers of an evening as its tables do (`Kind::seats`): a tavern 32, an
-/// alehouse 16.
-pub const ALEHOUSE_BEDS: u8 = 4;
-/// Villagers found an alehouse among the houses that have no inn within
-/// TAVERN_WALK_SECS, once ALEHOUSE_HOUSES of them are lived in and the town
-/// is ALEHOUSE_PEOPLE.
+// --- Alehouses --------------------------------------------------------------
+/// Each alehouse seats as many drinkers of an evening as its tables do
+/// (`Pose::seats`): 24 (16 till 2026-12-02). (The tavern, 32 seats and 20
+/// beds, and the travellers it lodged went that day, the owner's: "remove
+/// the tavern ... drop the tavern completely and travelers to".)
+/// Villagers found the first alehouse by the hall once the town is
+/// ALEHOUSE_PEOPLE; then one among the houses that have no inn within
+/// TAVERN_WALK_SECS, once ALEHOUSE_HOUSES of them are lived in.
 pub const ALEHOUSE_HOUSES: usize = 6;
 pub const ALEHOUSE_PEOPLE: usize = 100;
 /// Where the houses with no inn stand thickest (the owner, 2026-11-22): the
 /// spot with the most of them within ALEHOUSE_GATHER px, ALEHOUSE_HOUSES of
 /// them at least within ALEHOUSE_NEAR; never within ALEHOUSE_SPACING px of
-/// another tavern or alehouse, built or a site.
+/// another alehouse, built or a site.
 pub const ALEHOUSE_GATHER: f32 = 100.0;
 pub const ALEHOUSE_NEAR: f32 = 150.0;
 pub const ALEHOUSE_SPACING: f32 = 200.0;
 /// How far (cells) an inn's flow field reaches: room for a walk of
 /// TAVERN_WALK_SECS along the roads.
 pub const INN_RADIUS: usize = 240;
-/// Travellers are considered this often by day (outside winter), and come
-/// this likely, two or three together.
-pub const TRAVELLER_TICKS: u64 = 900;
-pub const TRAVELLER_CHANCE: f32 = 0.7;
-/// A traveller takes an inn's bed within this of its door (px): from
-/// further off they walk to it first.
-pub const BED_DOOR: f32 = 3.0;
-/// The chance that a traveller stays for good after a night: in a village
-/// that is short of food, in one that is fed, and what a tavern adds.
-pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 
 // --- Market, mill, bakery and dock ----------------------------------------------
 /// Markets hand out food to the houses around them: households eat at a
@@ -622,7 +607,7 @@ pub const LIGHTNING_TICKS: u64 = 240;
 pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
 /// A brewery makes two ale from two barley, honey or potatoes every
 /// BREW_TICKS. Villagers found one once they are BREWERY_PEOPLE and have
-/// something to brew. Ale is drunk at the tavern first: of an evening every
+/// something to brew. Ale is drunk at the alehouse first: of an evening every
 /// grown-up there has one while there is any; at supper the rest of the
 /// village has one too while more than ALE_RESERVE is left. The share of the
 /// grown-ups who had ale the evening before makes everyone's work up to
@@ -757,7 +742,7 @@ pub const WEAVER_YARN: u32 = 10;
 // --- Contentment (`dokumentation/happiness-plan.md`) ---------------------------
 /// A household's contentment (0-100) starts at CONTENT_START and moves
 /// CONTENT_STEP a day toward the share of its house's needs met, TAVERN_CHEER
-/// more with a tavern or alehouse within TAVERN_WALK_SECS' walk of its door
+/// more with an alehouse within TAVERN_WALK_SECS' walk of its door
 /// (along the way there, roads quicker: `Game::walk_secs`). Happy from CONTENT_HAPPY, unhappy
 /// under CONTENT_UNHAPPY. A tiled house wants VARIETY_KINDS kinds of food
 /// in its pantry.
@@ -765,7 +750,7 @@ pub const CONTENT_START: u8 = 50;
 pub const CONTENT_STEP: u8 = 10;
 pub const TAVERN_CHEER: u8 = 15;
 pub const TAVERN_WALK_SECS: f32 = 20.0;
-/// A tavern or alehouse within TAVERN_WALK_SECS of a house's door: its
+/// An alehouse within TAVERN_WALK_SECS of a house's door: its
 /// grown-ups work TAVERN_PACE faster (`Game::mood_pace`); of a garrison's
 /// door: its soldiers hit TAVERN_FIGHT harder - a hit of n points one more
 /// with a chance of n x TAVERN_FIGHT, a tenth more on average (the owner,
@@ -872,14 +857,6 @@ pub const SMITH_BRICKS: u32 = 10;
 /// "increase the brick usage of the weaponsmith and smelter"), before
 /// COST_RAISE.
 pub const ARMS_BRICKS: u32 = 20;
-/// A potter throws and fires 2 clay into 2 pottery, with a unit of coal
-/// (of wood till 2026-12-02), every POT_TICKS, while the stores hold fewer
-/// than the houses of tier 2 or more whose pottery is gone or will be
-/// within a season, and
-/// POTTERY_KEEP more. A household's pottery lasts POTTERY_DAYS.
-pub const POT_TICKS: u32 = 360;
-pub const POTTERY_KEEP: u32 = 5;
-pub const POTTERY_DAYS: i32 = 3 * YEAR_DAYS as i32;
 /// The least the stores are kept stocked with of what a workshop makes as
 /// it is wanted - pottery, roof tiles, clothes and coats (`Game::stock_aim`):
 /// its makers work on, whatever is wanted now, until the stores hold
@@ -935,22 +912,6 @@ pub const PIGS_CULLED: u8 = 2;
 pub const MEAT_PER_PIG: u8 = 20;
 pub const HERD_YARD: u8 = 60;
 pub const PIG_PEOPLE: usize = 80;
-/// A henhouse (the owner, 2026-11-28) keeps HENS hens, tended by one hen
-/// keeper: each day they eat HEN_FEED of what pigs eat (`npc::PIG_FEED`,
-/// the plainest first - grain, potatoes, forage) and, fed, lay HEN_EGGS
-/// eggs, winter too - about 5 meals a worker-day after the feed, level with
-/// a forager or a pig farm. Unfed, they lay nothing. Villagers found one
-/// from HEN_PEOPLE people, one more for every HEN_PEOPLE more, while the
-/// food will not last to the harvest.
-pub const HENS: u8 = 8;
-pub const HEN_FEED: u32 = 3;
-pub const HEN_EGGS: u8 = 8;
-pub const HEN_PEOPLE: usize = 40;
-/// The hen keeper's rounds at the coop (the owner, 2026-11-29: "does not
-/// need to work permanently"), as fractions of the day: the first of the
-/// working day and the last before evening. Between them they are free
-/// hands - sites, loads, felling, stones.
-pub const HEN_ROUNDS: (f32, f32) = (2.0 / 24.0, 1.0 / 24.0);
 pub const BAKE_TICKS: u32 = 240;
 /// The mushroom farm (the owner, 2026-12-02): mushrooms grown on wood in a
 /// dark log shed, all year, winter too - MUSHROOM_WOOD wood into
@@ -1012,16 +973,6 @@ pub const SALMON_CATCH: u8 = 3;
 pub const PEOPLE_PER_DOCK: usize = 20;
 pub const DOCK_SEARCH: f32 = 700.0;
 
-// --- Water --------------------------------------------------------------------
-/// Nobody needs water to live since 2026-11-20 (the owner: the well was a
-/// strange building, little used). A well (the town hall's, or one the player
-/// places) is where the bucket lines draw when a fire breaks out; nobody
-/// keeps it (`Kind::jobs`). Its recipe still reads: a unit of water every
-/// WELL_TICKS, SOURCE_FACTOR times as fast within WELL_SOURCE pixels of open
-/// water.
-pub const WELL_TICKS: u32 = 200;
-pub const WELL_SOURCE: f32 = 30.0;
-pub const SOURCE_FACTOR: u32 = 3;
 /// How far out water is looked for, at most.
 pub const WATER_SEARCH: f32 = 400.0;
 /// Fields near water give up to WATER_BONUS percent more, falling to nothing
@@ -1089,8 +1040,8 @@ pub const KILN_DAYS: u32 = 2;
 
 // --- Arms ---------------------------------------------------------------------
 /// Every military building is the player's to place: the villagers never
-/// found one. A weaponsmith makes a shield from two units of wood, one of
-/// iron and SHIELD_LEATHER of leather (and swords and iron armour, below); an
+/// found one. A weaponsmith makes a shield from two units of wood and one of
+/// iron (and swords and iron armour, below); an
 /// arrowsmith a bow from two of wood, a
 /// sheaf of ARROW_SHEAF arrows from a unit of wood and one of iron. Each
 /// makes whatever the garrisons are furthest short of: a kit for every place
@@ -1098,10 +1049,11 @@ pub const KILN_DAYS: u32 = 2;
 /// (No spears since 2026-11-23, the owner's: swordsmen do for the front line.)
 /// A shield, a sword, a mail shirt and a bow each take 4 hours of work
 /// (1,200 ticks; the owner, 2026-12-02: "all take now 4h instead of 3h" -
-/// a shield 480 and a bow 600 till then, a sword and mail 900); a shield
-/// SHIELD_LEATHER of leather and mail MAIL_LEATHER besides (none till then).
+/// a shield 480 and a bow 600 till then, a sword and mail 900); mail
+/// MAIL_LEATHER of leather besides (none till then). A shield takes none: a
+/// unit for a few hours of 2026-12-02, taken off by the owner, as without
+/// hides no swordsman could be raised.
 pub const SHIELD_TICKS: u32 = 1200;
-pub const SHIELD_LEATHER: u32 = 1;
 pub const MAIL_LEATHER: u32 = 2;
 /// Of wood alone (the owner, 2026-11-26): a wooden spear from a unit of
 /// wood in WOOD_SPEAR_TICKS, a wooden shield from two in WOOD_SHIELD_TICKS -
@@ -1384,13 +1336,15 @@ pub const SOLDIER_SPEED: f32 = NPC_SPEED;
 pub const THREAT_RADIUS: f32 = 900.0;
 pub const COMPANY_RANK: usize = 10;
 pub const MUSTER_TICKS: u64 = 600;
-pub const COMPANY_PACE: f32 = 0.8;
+/// (0.9 since 2026-12-02, the owner's; 0.8 before.)
+pub const COMPANY_PACE: f32 = 0.9;
 /// A company keeps together (the owner, 2026-11-26): while any of its
 /// soldiers is more than STRAGGLE px from their place, it marches at
 /// STRAGGLE_PACE of its pace, and they go CATCH_UP times their own speed
 /// until they are back in it.
 pub const STRAGGLE: f32 = 16.0;
-pub const STRAGGLE_PACE: f32 = 0.9;
+/// (0.95 since 2026-12-02, the owner's; 0.9 before.)
+pub const STRAGGLE_PACE: f32 = 0.95;
 pub const CATCH_UP: f32 = 1.2;
 /// (The war stable's riders - raiders, cavalry and horse archers - were
 /// dropped with it on 2026-11-26, the owner's.) Where the town reaches is
@@ -1442,6 +1396,14 @@ pub const ARROW_RUN_CLEAR: f32 = 24.0;
 /// company out.
 pub const BOW_STAND: f32 = BOW_RANGE * 0.85;
 pub const COMPANY_ROOM: f32 = 40.0;
+/// The dead linked by gaps of no more than this make one enemy army, as a
+/// right click on one of them sends the picked companies against it; and
+/// when the one their flag is on falls, the flag goes on to the nearest of
+/// the army no further than this from it - none, and they hold where they
+/// stand (the owner, 2026-12-02: "16px might be a better number then 10";
+/// 10 till then, with the flag going on to the nearest anywhere; a raid's
+/// front stands RAID_FILE apart).
+pub const ARMY_LINK: f32 = 16.0;
 pub const SHOOT_TICKS: u16 = 50;
 /// (Since 2026-11-30, the owner: "make arrows move faster, too many misses!
 /// even some larger leniency": 6 px a tick and a hit within 4, 4 and 3
@@ -1654,7 +1616,20 @@ pub const RAID_ROOM_TICKS: u64 = 64;
 pub const RAID_AIM_BAND: f32 = 320.0;
 pub const RAID_AIM_REACH: f32 = 800.0;
 pub const RAID_AIM_NEAR: f32 = 48.0;
-pub const RAID_LANE_PUSH: f32 = 0.25;
+/// (The step aside to a walker's place, RAID_LANE_PUSH, goes with the dead's
+/// pace: on a column's flank the field leads in at a slant, a diagonal step
+/// carrying one in by its pace over the square root of two, and the push
+/// must keep up or the column narrows to a file. 0.25 till 2026-12-02,
+/// tuned on a pace of 0.35; at 0.5 the column stood 42 px broad, not 72.)
+pub const RAID_LANE_PUSH: f32 = SKELETON_SPEED * 5.0 / 7.0;
+/// One of a raid more than two ranks behind its place before the horn
+/// walks DEAD_CATCH_UP times its pace till it is back (the owner,
+/// 2026-12-02: "give the slower skeleton a speed boost to catch up"):
+/// every kind walks at a skeleton's pace since 2026-11-30, so none was
+/// faster for one left behind to catch up with (`Front::hurry`), and a
+/// tail left behind at a ford or a bridge stayed behind. Those ahead still
+/// hold for it (`Game::hurry`).
+pub const DEAD_CATCH_UP: f32 = 1.2;
 /// One of the dead that moved less than this last tick on the march stood
 /// still: DEAD_STUCK_BEHIND ranks or more behind its rank, it is stuck, and
 /// left out of its raid's front (`keep_musters`).
@@ -1682,9 +1657,13 @@ pub const RAID_MUSTER_LOSS: f32 = 0.1;
 /// after them.) On the march a giant goes no nearer the column's head
 /// than RAID_VAN ranks behind it. (RAID_STORM_WAIT: the longest one
 /// waited its turn after the horn, till then; none waits now. The tests'
-/// measure of how long one of the dead may stand still.)
+/// measure of how long one of the dead may stand still.) Since every kind
+/// walks at a skeleton's pace (2026-11-30) none is slower to keep behind,
+/// so the rest set off RAID_AFTER ticks after the skeletons at the horn
+/// (2026-12-02: a giant came to the wall with the first skeleton) - 100,
+/// 50 px at 0.5; 200 till then, tuned on a giant's 0.18.
 pub const RAID_STORM_WAIT: u64 = 900;
-pub const RAID_AFTER: u64 = 200;
+pub const RAID_AFTER: u64 = 100;
 pub const RAID_APART: f32 = 200.0;
 /// The horn does not wait for a giant nearer than this to where it halts.
 pub const RAID_GIANT_NEAR: f32 = 100.0;
@@ -1733,7 +1712,9 @@ pub const TIDE_INSTALL: u64 = 20;
 /// SKELETON_SIGHT and strikes within STRIKE_REACH every STRIKE_TICKS. One
 /// blow kills a villager; a soldier falls to SOLDIER_WOUNDS. It takes
 /// SKELETON_HP blows (an arrow or a sword's blow is one) to put it down.
-pub const SKELETON_SPEED: f32 = 0.35;
+/// (0.5 since 2026-12-02, the owner's; 0.35 before. The armoured, the
+/// bloated, giants and necromancers walk at it too.)
+pub const SKELETON_SPEED: f32 = 0.5;
 pub const SKELETON_SIGHT: f32 = 48.0;
 pub const STRIKE_REACH: f32 = 4.0;
 pub const STRIKE_TICKS: u16 = 60;
@@ -2050,7 +2031,7 @@ pub const SMELTER_COAL_NEAR: f32 = 300.0;
 /// 2026-11-19); when the town shrinks, the last hired go back to ordinary work.
 /// Half the guards are on duty by day and half by night, changing over every
 /// day. By day they walk the streets; by night, with a lamp, they walk between the
-/// taverns and the fire pits.
+/// alehouses and the fire pits.
 pub const GUARD_PER_PEOPLE: usize = 25;
 /// Villagers raise two garrisons (a swordsmen's and a bowmen's before
 /// 2026-11-26) from GARRISON_PEOPLE people, the workshops that arm them once
@@ -2166,14 +2147,14 @@ pub const STAIR_PACE: f32 = 0.5;
 pub const RAMPART_WOOD: u32 = 10;
 pub const WALL_FILE: f32 = 4.0;
 pub const GUARD_MAX: usize = 12;
-/// Of an evening people wander over to a neighbouring fire, tavern or market
+/// Of an evening people wander over to a neighbouring fire, alehouse or market
 /// within STROLL_REACH pixels: a chance of one in STROLL_ODDS each second.
 pub const STROLL_ODDS: u32 = 30;
 pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 50;
+pub const GOODS: usize = 45;
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
@@ -2209,7 +2190,7 @@ pub const fn is_cart(cargo: usize) -> bool {
 /// made of, the barrels it is kept in, and hay.
 pub const fn barn_takes(cargo: usize) -> bool {
     use crate::sim::npc::Cargo::*;
-    matches!(crate::sim::npc::Cargo::ALL[cargo], Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Barley | Hops | Honey | Ale | Water | Hay | Barrels | Eggs)
+    matches!(crate::sim::npc::Cargo::ALL[cargo], Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Honey | Ale | Hay | Barrels)
 }
 
 /// What a yard keeps in its total: whatever a barn does not - carts aside
@@ -2418,17 +2399,14 @@ pub const GARDEN_DAYS: u32 = 2;
 pub const GANG_PATCH: f32 = 64.0;
 pub const GANGS: u32 = 2;
 pub const GANG_TICKS: u64 = 240;
-/// A gang keeps to one game or chore for PLAY_SPELL of its moves. A child
-/// does a chore at most every CHORE_DAYS days, within CHORE_REACH of the
-/// gang's meeting point. At most SNOWMEN snowmen stand at once.
+/// A gang keeps to one game for PLAY_SPELL of its moves. At most SNOWMEN
+/// snowmen stand at once.
 pub const PLAY_SPELL: u64 = 3;
-pub const CHORE_DAYS: u32 = 3;
-pub const CHORE_REACH: f32 = 160.0;
 /// Kites go up only over a meadow - open grass or stubble KITE_MEADOW
 /// pixels across, with no trees, buildings, fences, crops, roads, water or
-/// ruins - within
-/// CHORE_REACH of the gang's meeting point; on a windy autumn day
+/// ruins - within KITE_REACH of the gang's meeting point; on a windy autumn day
 /// KITE_GANGS gangs in a hundred take them up, and half of each holds one.
+pub const KITE_REACH: f32 = 160.0;
 pub const KITE_MEADOW: f32 = 40.0;
 pub const KITE_GANGS: u32 = 10;
 /// How far from the meadow's middle each child stands with its kite (either
@@ -2438,12 +2416,11 @@ pub const KITE_SPREAD: f32 = 4.0;
 pub const KITE_CLEAR: f32 = KITE_MEADOW / 2.0 - 1.5 * KITE_SPREAD;
 pub const SNOWMEN: usize = 40;
 /// What the village remembers: bones and blood lie REMAINS_DAYS where
-/// someone fell, a burned building's shell stands RUIN_DAYS, and a grave
-/// grows over GRAVE_GREEN_DAYS after it is dug and is gone after
-/// GRAVE_DAYS (sinking in its last season), its plot free again.
+/// someone fell, and a burned building's shell stands RUIN_DAYS.
 pub const REMAINS_DAYS: u32 = 4;
 /// The fallen dead (the enemy) lie BONES_TICKS - a day - and are gone by
-/// themselves: nobody carts them off (a play tester, 2026-11-29: "Stop
+/// themselves, and the town's own dead too since 2026-12-02 (the owner:
+/// the graveyard "does not rely carry a purpose any more"): nobody carts them off (a play tester, 2026-11-29: "Stop
 /// cleaning up enemy skeletons, make them disapear after 24h, make the
 /// ground black, darker"; the owner: the mass grave goes - siege-plan.md,
 /// C). Where one fell the ground is stained dark, a square of STAIN_SQUARE
@@ -2452,17 +2429,6 @@ pub const BONES_TICKS: u64 = DAY_TICKS as u64;
 pub const STAIN_DAYS: u32 = 8;
 pub const STAIN_SQUARE: f32 = 16.0;
 pub const RUIN_DAYS: u32 = 16;
-pub const GRAVE_GREEN_DAYS: u32 = 8;
-pub const GRAVE_DAYS: u32 = 2 * YEAR_DAYS;
-/// A gravedigger takes DIG_TICKS at the plot to dig a grave and fill it in.
-/// Villagers found a graveyard GRAVEYARD_OUT pixels or more beyond the
-/// houses' reach.
-pub const DIG_TICKS: u32 = 900;
-pub const GRAVEYARD_OUT: f32 = 120.0;
-/// A hauler carting the dead picks up another lying within CART_GATHER, while
-/// the cart has room (a hand cart holds CART_LOADS of the dead, a horse cart
-/// HORSE_CART_LOADS).
-pub const CART_GATHER: f32 = 60.0;
 /// Lightning: in LIGHTNING_ODDS of thunderstorms - about one a year - it strikes
 /// once, somewhere within LIGHTNING_REACH of the town hall, hitting whatever
 /// building or tree stands within LIGHTNING_PULL of there.
@@ -2525,10 +2491,6 @@ pub const BRIGADE_CREW: usize = 15;
 pub const FIRE_RUN: f32 = 1.5;
 pub const BRIGADE_PEOPLE: usize = 100;
 pub const BRIGADE_HOUSES: usize = 6;
-/// The town hall's well stands this far to the side of the hall's middle and
-/// this far toward its front: in the corner of the cross, a pixel or so from
-/// both walls.
-pub const HALL_WELL: (f32, f32) = (18.0, 20.0);
 /// Days of childhood (24, three seasons, since 2026-11-30, the owner's;
 /// a year, 32, till then): children do not work.
 pub const CHILD_DAYS: i32 = 24;
@@ -2791,20 +2753,27 @@ pub const SULPHUR_KEEP: u32 = 60;
 /// are, none within SULPHUR_CLEAR of another node.
 pub const CRYSTAL_SHARE: f32 = 0.25;
 /// A crystal mine (magic-plan.md): wood, stone, bricks, iron ingots. A quarry
-/// on a vein with CRYSTAL_MINERS (half a sulphur quarry's), which digs only
-/// with a barrel of black powder in its store, and spends one on each batch
-/// it brings up - the blast that breaks the crystals out: MINE_BATCH
-/// crystals a barrel, some 10 a day. It digs while the town holds fewer
-/// than CRYSTAL_KEEP, and keeps CRYSTAL_POWDER barrels in hand.
+/// on a vein with CRYSTAL_MINERS (half a sulphur quarry's); a workshop since
+/// 2026-12-02 (the owner's: "like a producer, like smithy"): a barrel of
+/// black powder blasts out a batch of MINE_BATCH crystals in CRYSTAL_TICKS
+/// of work - the mine's pace without horses, MINE_TICKS a crystal, some 11
+/// a day with both miners. It works while the town holds fewer than
+/// CRYSTAL_KEEP (and a stone circle's crystals for every one still to be
+/// built); its miners fetch the powder and keep CRYSTAL_POWDER barrels (the
+/// owner's, 2026-12-02: 2 haulers' barrels before).
 pub const CRYSTAL_MINE_COST: [u32; 4] = [60, 80, 80, 30];
 pub const CRYSTAL_MINERS: u32 = 2;
 pub const CRYSTAL_KEEP: u32 = 40;
-pub const CRYSTAL_POWDER: u32 = 2;
+pub const CRYSTAL_POWDER: u32 = 4;
+pub const CRYSTAL_TICKS: u32 = MINE_TICKS * MINE_BATCH as u32;
 /// The stone circle (magic-plan.md): wood, stone, bricks, iron ingots. Its
 /// CIRCLE_KEEPERS infuse a crystal and a unit of ale into a rune stone in
 /// INFUSE_TICKS of work - some 6 a day with all of them - while the town
-/// holds fewer than RUNE_KEEP rune stones.
+/// holds fewer than RUNE_KEEP rune stones. Built with STONE_CIRCLE_CRYSTALS
+/// crystals besides (the owner, 2026-12-02: "make Stone circkle require 10
+/// crystals to build").
 pub const STONE_CIRCLE_COST: [u32; 4] = [20, 120, 0, 0];
+pub const STONE_CIRCLE_CRYSTALS: u32 = 10;
 pub const CIRCLE_KEEPERS: u8 = 4;
 pub const INFUSE_TICKS: u32 = 2160;
 pub const RUNE_KEEP: u32 = 20;

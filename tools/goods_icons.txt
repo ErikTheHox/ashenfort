@@ -4,7 +4,6 @@ stone|a pile of grey quarried stone blocks
 coal|a pile of shiny black coal lumps
 iron|a dark grey iron ore rock with rusty orange streaks (now the iron ore icon)
 hemp|a bundle of green hemp stalks tied with twine
-hops|a cluster of green hop cones with leaves
 honey|a clay honey pot with golden honey dripping
 meat|a raw ham leg of meat with a bone
 hides|a tanned brown animal hide stretched and laced with twine inside a square wooden frame of four poles
@@ -13,10 +12,8 @@ flour|a white sack of flour tied at the top
 bread|a round rustic loaf of crusty golden brown bread with a cross scored on top, dusted with flour
 tools|a hammer and a pickaxe crossed
 yarn|a large upright spool of cream wool yarn standing on its wide flat base, shaped like a squat truncated cone that narrows towards the top, thread wound around it in horizontal rows, a short wooden peg sticking out of the top (seed 5)
-water|a wooden bucket full of blue water
 fish|a silver fish
 potatoes|three knobbly brown potatoes with dark eyes and a little soil on them, one cut in half showing its pale yellow inside
-barley|a bunch of pale golden barley ears with long whiskers
 ale|a dark oak tankard bound with two iron hoops, full of golden amber ale with thick white foam spilling over the rim, handle on the right
 hay|a square bale of yellow hay tied with string
 barrels|a wooden barrel with iron hoops
@@ -37,10 +34,8 @@ clothes|a folded plain tunic of undyed linen with a brown leather belt
 coats|a brown leather coat lined with cream sheepskin wool at the collar and cuffs, closed with wooden toggles
 clay|a lump of wet red-brown clay, smooth and glistening
 bricks|a small stack of red clay bricks, rectangular, laid in rows (seed 21; roof tiles until 2026-11-25)
-pottery|a red-brown clay jug beside a bowl and a small pot
 wood_spears|a long wooden spear with a fire-hardened sharpened point, plain wooden shaft, diagonal (seed 21)
 wood_shields|a round wooden shield of planks bound with a rope rim, no metal (seed 21)
-eggs|three pale brown hen's eggs in a little nest of straw
 sulphur|a heap of bright yellow sulphur crystals, rough lumps with pale yellow facets (seed 21)
 black_powder|a small dark oak barrel with iron hoops, its lid marked with a black flame, black powder spilled at its foot (seed 21)
 cannons|a short black iron cannon barrel on a low oak carriage with two small wheels, seen from the side (seed 21)

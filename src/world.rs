@@ -77,21 +77,32 @@ pub fn is_rocky(g: u8) -> bool {
 
 // Cover: fields, then building materials. A crop pixel holds which crop it is
 // and how far it has grown: crop * 8 + stage, stage 1 (just sown) to 7 (ripe),
-// so the five crops take 0..40.
-// Reaped or dead it is C_STUBBLE.
+// so the three crops take 0..24. Reaped or dead it is C_STUBBLE. (Hops, 3,
+// and barley, 4, were taken out on 2026-12-02, the owner's: their numbers
+// stay free, as a save keeps a farm's crop and its field's pixels by them -
+// `retired_crop`, `Game::after_load`.)
 pub const C_NONE: u8 = 0;
-pub const CROPS: usize = 5;
+pub const CROPS: usize = 3;
 pub const WHEAT: u8 = 0;
 pub const POTATO: u8 = 1;
 pub const HEMP: u8 = 2;
-pub const HOPS: u8 = 3;
-pub const BARLEY: u8 = 4;
 /// A farm may keep animals instead of growing a crop.
 pub const CATTLE: u8 = 5;
 pub const SHEEP: u8 = 6;
 pub const PIGS: u8 = 7;
 pub const FARM_KINDS: usize = 8;
-pub const FARM_NAMES: [&str; FARM_KINDS] = ["WHEAT", "POTATOES", "HEMP", "HOPS", "BARLEY", "CATTLE", "SHEEP", "PIGS"];
+pub const FARM_NAMES: [&str; FARM_KINDS] = ["WHEAT", "POTATOES", "HEMP", "", "", "CATTLE", "SHEEP", "PIGS"];
+
+/// A cover pixel of something gone, in a save from before 2026-12-02, and
+/// what it is laid back as: a field's of a crop gone (hops or barley),
+/// stubble; a grave's mound (107, 108), bare ground.
+pub fn retired_cover(c: u8) -> Option<u8> {
+    match c {
+        _ if (CROPS as u8 * 8..C_STUBBLE).contains(&c) => Some(C_STUBBLE),
+        107 | 108 => Some(C_NONE),
+        _ => None,
+    }
+}
 pub const STAGE_SOWN: u8 = 1;
 pub const STAGE_RIPE: u8 = 7;
 pub const C_STUBBLE: u8 = 40;
@@ -232,9 +243,9 @@ pub const M_WALK: u8 = 104;
 pub const M_GATE: u8 = 105;
 /// Every other stake catches the light.
 pub const M_STAKE_LIT: u8 = 106;
-/// A grave's mound: fresh earth, and grown over.
-pub const M_GRAVE: u8 = 107;
-pub const M_GRAVE_OLD: u8 = 108;
+// (107 and 108 were a grave's mound, fresh and grown over, till the
+// graveyard went on 2026-12-02: not to be used again - a save's grave
+// pixels are laid back as bare ground, `retired_cover`.)
 /// A moat's water, between its banks.
 pub const M_MOAT: u8 = 109;
 /// A work floor or a storage yard's trodden ground: stood on to fetch and
@@ -303,7 +314,7 @@ pub fn stands_up(c: u8) -> bool {
 /// Materials that lie open to the sky, so snow settles on them.
 #[inline]
 pub fn takes_snow(m: u8) -> bool {
-    (M_ROOF..M_ROOF_END).contains(&m) || (M_LOGS..=M_HIVE + 1).contains(&m) || m == M_GRAVE || m == M_GRAVE_OLD
+    (M_ROOF..M_ROOF_END).contains(&m) || (M_LOGS..=M_HIVE + 1).contains(&m)
 }
 
 /// A growing (or ripe) crop of any kind.

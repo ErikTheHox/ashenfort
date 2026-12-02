@@ -68,7 +68,6 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
     }
     let mut v = match b.kind() {
         Kind::FirePit => vec![(Wood, 6)],
-        Kind::Tavern => vec![(Ale, 2 * load), (Hay, 4)],
         Kind::Alehouse => vec![(Ale, load)],
         Kind::Brewery => vec![(Barrels, b.day_units(1, BREW_TICKS))],
         // A day's work of each (`Building::day_units`, the owner,
@@ -86,7 +85,6 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::Bakery => vec![(Coal, b.day_units(BAKE_COAL, BAKE_TICKS))],
         Kind::Tannery => vec![(Wood, b.day_units(1, TAN_TICKS))],
         Kind::TileKiln => vec![(Coal, b.day_units(1, TILE_TICKS))],
-        Kind::Potter => vec![(Coal, b.day_units(1, POT_TICKS))],
         // The black powder workshops: a day's coal and barrels; a day's
         // powder; the wood and coal of CANNON_HELD cannons.
         Kind::PowderMaker => vec![(Coal, b.day_units(POWDER_COAL, POWDER_TICKS)), (Barrels, b.day_units(1, POWDER_TICKS))],
@@ -95,8 +93,6 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         // (A stone circle: a day's ale.)
         Kind::StoneCircle => vec![(Ale, b.day_units(1, INFUSE_TICKS))],
         Kind::Stable => horses(b.horses as u32),
-        // (A crystal mine's powder too: CRYSTAL_POWDER barrels in hand.)
-        Kind::CrystalMine => [mine_horses(), vec![(Powder, CRYSTAL_POWDER)]].concat(),
         k if k.quarries().is_some() => mine_horses(),
         // A fire brigade's wagon horse.
         Kind::FireBrigade => horses(BRIGADE_HORSES),
@@ -134,7 +130,6 @@ pub fn pig_feed(b: &Building) -> u32 {
     }
     match b.kind() {
         Kind::PigFarm => 3 * (b.flock as u32).div_ceil(2).max(1),
-        Kind::Henhouse => 3 * HEN_FEED,
         Kind::Farm => b.sweep.as_ref().filter(|s| s.fenced && s.animals == crate::world::PIGS).map_or(0, |s| 3 * (s.herd as u32 * 3).div_ceil(5).max(1)),
         _ => 0,
     }
@@ -152,7 +147,6 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
     match b.kind() {
         Kind::House | Kind::TownHouse => (&[Food, Bread, Fish, Meat, Potatoes, Wood, Coal], &[]),
         Kind::Market => (&[Food, Bread, Fish, Meat, Potatoes], &[]),
-        Kind::Tavern => (&[Ale, Hay], &[]),
         Kind::Alehouse => (&[Ale], &[]),
         Kind::FirePit => (&[Wood], &[]),
         Kind::Mill => (&[Grain], &[Flour]),
@@ -161,7 +155,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Smithy => (&[Iron], &[Tools]),
         Kind::Smelter => (&[IronOre, Coal], &[Iron]),
         Kind::CharcoalBurner => (&[], &[Coal]),
-        Kind::Brewery => (&[Barley, Honey, Potatoes, Barrels], &[Ale]),
+        Kind::Brewery => (&[Honey, Potatoes, Barrels], &[Ale]),
         Kind::Carpenter => (&[Wood], &[Barrels, Carts, HorseCarts]),
         Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Shields, Swords, Mail]),
         Kind::Woodwright => (&[Wood], &[WoodSpears, WoodShields]),
@@ -170,10 +164,8 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Weaver => (&[Yarn, Leather], &[Clothes, Coats]),
         Kind::ClayPit => (&[], &[Clay]),
         Kind::TileKiln => (&[Clay, Coal], &[RoofTiles]),
-        Kind::Potter => (&[Clay, Coal], &[Pottery]),
         Kind::SheepFarm => (&[], &[Wool, Meat, Hides]),
         Kind::PigFarm => (&[Grain, Potatoes, Food, Flour, Fish, Bread], &[Meat, Hides]),
-        Kind::Henhouse => (&[Grain, Potatoes, Food, Flour, Fish, Bread], &[Eggs]),
         Kind::Tannery => (&[Hides, Wood], &[Leather]),
         Kind::Arrowsmith => (&[Wood, Iron], &[Bows, Arrows, WoodArrows, Bolts]),
         Kind::Stable => (&[Hay], &[]),
@@ -181,8 +173,9 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::CoalMine => (&[Hay, Tools], &[Coal]),
         Kind::IronMine => (&[Hay, Tools], &[IronOre]),
         Kind::SulphurMine => (&[Hay, Tools], &[Sulphur]),
-        // (Its blasts: a barrel of powder to each batch.)
-        Kind::CrystalMine => (&[Hay, Tools, Powder], &[Crystals]),
+        // (Its blasts: a barrel of powder to each batch - a workshop's input
+        // since 2026-12-02, no horses.)
+        Kind::CrystalMine => (&[Tools, Powder], &[Crystals]),
         Kind::PowderMaker => (&[Sulphur, Coal, Barrels], &[Powder]),
         Kind::BombForge => (&[Iron, Powder, RuneStones], &[FireShells, ThunderShells]),
         Kind::CannonMaker => (&[Iron, Wood, Coal], &[Cannons]),
@@ -192,9 +185,8 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::HayCutter => (&[], &[Hay]),
         Kind::Hunter => (&[], &[Meat, Hides]),
         Kind::Dock => (&[], &[Fish]),
-        Kind::Well => (&[], &[Water]),
         // (Hemp is spun at the spinner's, not the farm, since 2026-11-29.)
-        Kind::Farm => (&[Tools], &[Grain, Potatoes, Hemp, Hops, Barley, Hay, Meat, Hides, Honey]),
+        Kind::Farm => (&[Tools], &[Grain, Potatoes, Hemp, Hay, Meat, Hides, Honey]),
         _ => (&[], &[]),
     }
 }
@@ -231,6 +223,25 @@ impl Game {
         Ok(())
     }
 
+    /// Bars yard or barn `store` from taking `cargo` in (`barred`), or lets
+    /// it again; with None, every good it keeps (the owner, 2026-12-02: "a
+    /// button to disable/allow all, then ability to disable individual
+    /// input"). What it holds of a barred good is sent away.
+    pub(super) fn bar_good(&mut self, store: u16, cargo: Option<Cargo>, barred: bool) -> Result<(), &'static str> {
+        let b = self.buildings.get_mut(store as usize).and_then(|b| b.as_mut()).filter(|b| b.kind().holds().is_some()).ok_or("ONLY A YARD OR A BARN")?;
+        match cargo {
+            Some(c) if b.kind().store_room(c as usize) == 0 => return Err("IT DOES NOT KEEP THAT"),
+            Some(c) => b.barred[c as usize] = barred,
+            None => {
+                for g in 0..GOODS {
+                    b.barred[g] = barred && b.kind().store_room(g) > 0;
+                }
+            }
+        }
+        self.layout.0 = usize::MAX;
+        Ok(())
+    }
+
     /// Works out what every store pulls, empties and keeps, where the player
     /// has left it to the store: it pulls a good if it is the nearest store
     /// (that keeps the good) to anyone who uses it, empties it if it is the
@@ -254,6 +265,8 @@ impl Game {
             .collect();
         let mut wants = vec![[false; GOODS]; stores.len()];
         let mut gives = vec![[false; GOODS]; stores.len()];
+        // (What each bars the player has barred: `Building::barred`.)
+        let barred: Vec<[bool; GOODS]> = stores.iter().map(|&(s, ..)| self.buildings[s as usize].as_ref().map_or([false; GOODS], |b| b.barred)).collect();
         for b in self.buildings.iter().flatten().filter(|b| !b.kind().is_store()) {
             let (uses, makes) = trades(b);
             if uses.is_empty() && makes.is_empty() {
@@ -269,12 +282,21 @@ impl Game {
             }
             let nearest = |c: Cargo| {
                 let keeps = |&k: &usize| near[k].0 != usize::MAX && STORE_KINDS[k].store_room(c as usize) > 0;
-                (0..STORE_KINDS.len()).filter(keeps).min_by(|&a, &b| near[a].1.total_cmp(&near[b].1)).map(|k| near[k].0)
+                let first = (0..STORE_KINDS.len()).filter(keeps).min_by(|&a, &b| near[a].1.total_cmp(&near[b].1)).map(|k| near[k].0);
+                match first {
+                    // That one barred from it (since 2026-12-02): the nearest
+                    // store that keeps it and is not.
+                    Some(s) if barred[s][c as usize] => {
+                        let far = |&(_, x, y, _): &(u16, f32, f32, usize)| (x - b.pose.x).powi(2) + (y - b.pose.y).powi(2);
+                        let open = |k: &usize| STORE_KINDS[stores[*k].3].store_room(c as usize) > 0 && !barred[*k][c as usize];
+                        (0..stores.len()).filter(open).min_by(|&a, &z| far(&stores[a]).total_cmp(&far(&stores[z])))
+                    }
+                    other => other,
+                }
             };
             for &c in uses {
-                // Hay is for horses: nobody wants it before there are any (a
-                // tavern's are travellers').
-                if let Some(k) = nearest(c).filter(|_| c != Cargo::Hay || self.horses > 0 || b.kind() == Kind::Tavern) {
+                // Hay is for horses: nobody wants it before there are any.
+                if let Some(k) = nearest(c).filter(|_| c != Cargo::Hay || self.horses > 0) {
                     wants[k][c as usize] = true;
                 }
             }
@@ -287,14 +309,8 @@ impl Game {
         // A logistics center gathers carts, horse carts and hay for its
         // haulers; an armory arms and armour, an arrow supply arrows, a
         // ballista bolts, and a garrison its soldiers' kit and food.
-        // (A mercenaries' camp keeps what it has and asks for nothing.)
-        let mercs = self.merc_camp_pieces();
-        for (i, b) in self.buildings.iter_mut().enumerate() {
+        for b in self.buildings.iter_mut() {
             let Some(b) = b.as_mut().filter(|b| b.built && matches!(b.kind(), Kind::Logistics | Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar | Kind::Garrison | Kind::FieldCamp | Kind::WoodPile)) else { continue };
-            if mercs.contains(&(i as u16)) {
-                b.flow = [Flow::Keep; GOODS];
-                continue;
-            }
             for g in 0..GOODS {
                 b.flow[g] = match b.policy[g] {
                     // (What it has no room for and holds all the same - the
@@ -315,6 +331,10 @@ impl Game {
                     // the audit, 2026-11-24.)
                     _ if b.kind().store_room(g) == 0 && b.goods[g] > 0 && b.kind() != Kind::TownHall => Flow::Empty,
                     _ if b.kind().store_room(g) == 0 => Flow::Keep,
+                    // Barred by the player: what it holds of it sent away,
+                    // nothing gathered (`Building::barred`).
+                    _ if b.barred[g] && b.goods[g] > 0 => Flow::Empty,
+                    _ if b.barred[g] => Flow::Keep,
                     Flow::Auto if wants[k][g] => Flow::Pull,
                     // The town hall is the middle of the village: it has nowhere to send things.
                     Flow::Auto if gives[k][g] && b.kind() != Kind::TownHall => Flow::Empty,
@@ -471,8 +491,7 @@ impl Game {
         // once it has none. (By kind alone, a store had to hold three loads
         // of one before it gave any, and companies starved beside full
         // stores.)
-        let mercs = self.merc_camp_pieces();
-        for &(t, tb) in stores.iter().filter(|(t, b)| matches!(b.kind(), Kind::Garrison | Kind::FieldCamp) && !mercs.contains(t)) {
+        for &(t, tb) in stores.iter().filter(|(_, b)| matches!(b.kind(), Kind::Garrison | Kind::FieldCamp)) {
             let room = tb.room(Cargo::Food as usize);
             let due: u32 = super::npc::MEALS.iter().map(|&c| tb.goods[c as usize] + coming(t, c)).sum();
             if room == 0 || due * 2 >= room {

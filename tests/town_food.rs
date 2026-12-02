@@ -77,8 +77,9 @@ fn town_food() {
     let mut made: BTreeMap<String, Made> = BTreeMap::new();
     // (By the building's serial too: a place in the list is used again.)
     // (The day each count was read on: a count made as the day turns - a
-    // henhouse's eggs, the same every day - reads the same from one day to
-    // the next, and was taken for nothing new until 2026-11-28.)
+    // henhouse's eggs, the same every day, till it went on 2026-12-02 -
+    // reads the same from one day to the next, and was taken for nothing
+    // new until 2026-11-28.)
     let mut seen: HashMap<(usize, u32, usize), (u32, u32)> = HashMap::new();
     let mut fed: HashMap<usize, u32> = HashMap::new();
     // id -> (where, since, reported)

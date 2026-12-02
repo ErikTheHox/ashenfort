@@ -100,9 +100,7 @@ impl Game {
         if b.workers == 0 {
             return Some(if super::places(b) == 0 { if b.made() >= b.yard_room() { Why::Full } else { Why::NotWanted } } else { Why::NoWorkers });
         }
-        // (A hen keeper between the rounds is about the town, the hens kept:
-        // `hen_round`.)
-        if self.has_work(i) || (kind == Kind::Henhouse && b.flock > 0) {
+        if self.has_work(i) {
             return Some(Why::Working);
         }
         if self.bare(i) && self.work_wanted(i) {
@@ -156,7 +154,7 @@ impl Game {
             }
         } else if matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright) && self.arm_wants(kind).iter().any(|&(c, want)| self.arm_held(c) < want && !super::npc::extras(c).is_empty()) {
             // (Arms wanted of it, and no metal it can have for them - or, for
-            // a shield or mail, no leather: named since 2026-12-02.)
+            // mail, no leather: named since 2026-12-02.)
             let lacks = |&(c, k): &(Cargo, u32)| if c == Cargo::Iron { self.iron_spare() < k } else { self.stock(c) < k };
             let wanted = self.arm_wants(kind).into_iter().filter(|&(c, want)| self.arm_held(c) < want);
             let short = wanted.flat_map(|(c, _)| super::npc::extras(c).iter().copied()).find(lacks).map_or(Cargo::Iron, |(c, _)| c);

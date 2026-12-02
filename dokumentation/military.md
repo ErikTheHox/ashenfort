@@ -34,7 +34,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 | Building | Makes or holds |
 |---|---|
 | Woodwright | Since 2026-11-26 (the owner): the militia's wooden spears (1 wood) and wooden shields (2 wood), a spear and a shield for each of the militia hired and waiting for them, and kept over for one company more (10) while a garrison has places free (since 2026-11-30, the owner: a smaller reserve - for every free place in the garrisons that day, which drained a young town's wood; the militia halls' places till then). Open with a forester; the weaponsmith waits for one |
-| Weaponsmith | Shields (2 wood + 1 iron + 1 leather), swords (2 iron + 1 coal), iron armour (2 iron + 1 coal + 2 leather), each 4 hours of work (since 2026-12-02, the owner's: the leather new, a shield 1.6 hours and a sword or mail 3 before) - the iron arms only since 2026-11-26 (the wooden spears and shields went to the woodwright). Needs a woodwright and a brick kiln, and 26 bricks (`ARMS_BRICKS` 20, +30%). Open as soon as what it needs stands - a smelter built, since 2026-11-29 (the iron step by step); no day waited for since 2026-12-01 (gameplay.md, *No building waits for a day*; from the first wave's day 2026-11-27 till then); mail from the start since 2026-12-01 (from the third wave's day till then) |
+| Weaponsmith | Shields (2 wood + 1 iron), swords (2 iron + 1 coal), iron armour (2 iron + 1 coal + 2 leather), each 4 hours of work (since 2026-12-02, the owner's: mail's leather new, a shield 1.6 hours and a sword or mail 3 before; a shield's leather that day was taken off again) - the iron arms only since 2026-11-26 (the wooden spears and shields went to the woodwright). Needs a woodwright and a brick kiln, and 26 bricks (`ARMS_BRICKS` 20, +30%). Open as soon as what it needs stands - a smelter built, since 2026-11-29 (the iron step by step); no day waited for since 2026-12-01 (gameplay.md, *No building waits for a day*; from the first wave's day 2026-11-27 till then); mail from the start since 2026-12-01 (from the third wave's day till then) |
 | Fletcher (the arrowsmith; by name since 2026-11-26) | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first. The arrowsmiths keep three quivers' worth in store for every bowman and every free place in the garrisons (`QUIVERS_IN_STORE`; one until 2026-11-21, when a long game ran out of arrows in its second autumn of raids), and another arrowsmith is founded while the stores hold under half of that. In war (`Game::at_war`) the town plan fills the war workshops' places first and shares the other hands by the plan (2026-11-21: five arrowsmiths stood empty for days while quivers ran dry). Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
 | Leatherworker | Leather armour (2 leather, tanned from hides at the tannery) |
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
@@ -228,6 +228,19 @@ other castle-building games; the rules are our own.
     line is drawn **each soldier's spot shows** as a dot - white and gold company by company -
     where it will stand, pulled back onto its own side of a house or water as the soldiers
     will be (`Session::line_out`, `Game::spot_in_line`).
+  - **Against an enemy army** (since 2026-12-02, the owner: "right click an enemy army and get
+    the selected soldiers to attack that group"): with one company or several picked, a right
+    click on one of the dead sends all of them against its army - the dead linked to the one
+    clicked by gaps of 16 px or less (`ARMY_LINK`; 10 px on the first day; a raid's front stands
+    8 px apart), not those further off (`Game::army_of`). Each company's flag stands on the one
+    clicked and goes with it; when it falls, the flag moves to the nearest of the army within
+    16 px of where it fell (a company without bows: the nearest not in the air). With none that
+    near - the army down, or the rest drawn apart - the attack is over. On the way they fight whatever of the dead they meet within a
+    bow's reach (90 px), then go on after the army, whatever their order - a company on hold or
+    on a wall goes out too, down its stair. Once the attack is over they hold where they stand,
+    their flag there, under their order (an attack is called off, as by a move). A move, a line drawn, an
+    order pressed or sending them home calls the attack off (`Company::hunt`,
+    `Game::keep_hunt`). A right drag that starts on one of the dead still draws a line.
   - A move onto a built wall puts the company **up on the wall**. It marches to the foot of the
     nearest stair to where the wall was clicked (on the same unbroken stretch of wall), and its
     soldiers climb the stair one after another, at half their pace, and walk along the walkway
@@ -370,9 +383,10 @@ other castle-building games; the rules are our own.
     soldier's search finds, in order; with no way over at all it halts on its own bank, its march
     over there and its order (guard, hold, attack) taken up again (since
     2026-11-26: before, its middle went on over the water, its soldiers strung out round by the
-    bridge or left on the bank out of their places). A company goes at the pace of
-    its slowest - and keeps together (since 2026-11-26, the owner's): while any soldier in sight
-    is more than 16 px from their place it eases to 90% of that pace, and that soldier goes 20%
+    bridge or left on the bank out of their places). A company goes at 90% of the pace of
+    its slowest (`COMPANY_PACE`; 80% till 2026-12-02, the owner's) - and keeps together (since
+    2026-11-26, the owner's): while any soldier in sight is more than 16 px from their place it
+    eases to 95% of that pace (`STRAGGLE_PACE`; 90% till 2026-12-02), and that soldier goes 20%
     faster than they otherwise would until they are back in it (`march_pace`, `Soldier::hurry`).
     Disbanded, a
     rider's horse goes back into the stable; a rider who falls loses the horse too.
@@ -514,7 +528,11 @@ other castle-building games; the rules are our own.
   had all halted at one of two places came to stretches up to 900 px apart; on a valley of
   4,096 px four raids of 120 picked spots 640 px apart and stood, 116 to 118 of each, within
   150 px of their own at the horn. On open land, where each raid comes from a side of its
-  own, a raid stands before the town as one drop where its way meets it, as before.
+  own, a raid stands before the town as one drop where its way meets it, as before. Come to
+  its spot, a raid goes straight in to its line there, whatever way the land leads it (since
+  2026-12-02: in the owner's save a raid whose spot lay by a spur of rock, where the dead's
+  way runs along the line to keep off the rock, stood 80 px short of the line for good,
+  stepping to and fro, and never stormed; now it halts and storms within 500 ticks).
 - **They come spread out** (since 2026-11-23, the owner: so the player sees how many are
   coming). Each of the dead is pushed away from every other within 8 px (16 from a giant; 12 and 24 until
   2026-11-24, when the owner had them come a little closer together),
@@ -714,11 +732,11 @@ other castle-building games; the rules are our own.
 - **The armoured dead** (since 2026-11-19): from the tenth raid a share of each raid's skeletons
   wear rusted iron - a tenth, a fiftieth more each raid, up to half. Wooden arrows glance off
   them; an iron arrow bites one time in three; swords and bolts harm them as any
-  skeleton. They take 6 blows and walk at a skeleton's pace (0.35; a little slower, 0.3, till
+  skeleton. They take 6 blows and walk at a skeleton's pace (0.5 since 2026-12-02, the owner's, 0.35 before; a little slower, 0.3, till
   2026-11-30, the owner: "no enemy is slower than the base skeleton"). The answer is the front line.
 - **The bloated dead** (since 2026-11-19) come with every raid from the twelfth on: two, two more
   every third raid, up to 16 (since 2026-11-30, the owner: "double the enemy that explodes on the
-  wall"; one, one more, up to 8 before: `BLOATED_BASE`, `BLOATED_GROW`, `BLOATED_MOST`). Swollen, at a skeleton's pace (0.35 px a tick since 2026-11-30, the owner's; 0.25 before), 2 blows, they go for no one: they
+  wall"; one, one more, up to 8 before: `BLOATED_BASE`, `BLOATED_GROW`, `BLOATED_MOST`). Swollen, at a skeleton's pace (0.5 px a tick since 2026-12-02, the owner's; 0.35 from 2026-11-30; 0.25 before), 2 blows, they go for no one: they
   make their way to the first wall or building in their way - they do not climb walls - and
   burst there, or wherever they fall. A burst sets every building within 20 px alight, knocks a
   quarter off any wall's section there (two of a giant's blows), kills the villagers there and
@@ -802,6 +820,10 @@ other castle-building games; the rules are our own.
        the horn blows a few hundred ticks after the first halts. (Till then the skeletons were
        there 1,500 ticks before a giant, waited out their time, stormed without it, and the
        giant came on alone.)
+     - *Stragglers catch up* (since 2026-12-02, the owner: "give the slower skeleton a speed
+       boost to catch up"): one more than two ranks behind its place walks at 1.2 times its
+       pace till it is back (`DEAD_CATCH_UP`), and those ahead still hold for it - a tail left
+       at a ford or a bridge closes up, and a raid gathers before the town sooner.
      - *The skeletons go in first* (since 2026-11-29, the owner: "high end units should not
        go first ... make the base skeleton hit the meat grinder first"): in the ranks the
        skeletons stand before the armoured, the giants, the bloated and the necromancers
@@ -810,9 +832,12 @@ other castle-building games; the rules are our own.
      - *After the horn it comes on as one, at the pace of its slowest* (since 2026-11-29, the
        owner: "the skeletons can keep the same speed as the giants stay with them while
        getting closer"): the skeletons go no faster than the raid's giants (with none, its
-       bloated; else its armoured), a short way ahead of the rest - some 200 ticks' walk
-       more than their ranks give them - so they are at the wall first and the giants right
-       behind them, not a thousand ticks later. One fallen behind runs to come up; if the
+       bloated; else its armoured), a short way ahead of the rest - some 100 ticks' walk
+       more than their ranks give them (200 till 2026-12-02) - so they are at the wall first
+       and the giants right behind them, not a thousand ticks later. With every kind at a
+       skeleton's pace (since 2026-11-30) none is slower, so since 2026-12-02 the rest set off
+       those 100 ticks after the skeletons at the horn: some 50 px behind them, where a giant
+       had come to the wall with the first skeleton. One fallen behind runs to come up; if the
        slowest are held up far behind (200 px and more), nobody waits for them. A raid with
        giants so takes twice as long over the last 300 px, under the bows and ballistae the
        whole way: easier to shoot down, and all of it at the wall at once if it gets there.

@@ -355,7 +355,7 @@ pub fn run(args: &Args) {
                 println!("house spacing {near:.0}");
                 println!("hay {} horses {} (spare {}) horse carts out {}", game.stock(Cargo::Hay), game.horses, game.spare_horses, game.carts_out[1]);
                 println!(
-                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} wells {} water {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} stone {} coal {} iron {} tools {} ale {} barrels {} carts {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} alehouses {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} stone {} coal {} iron {} tools {} ale {} barrels {} carts {}  born {} arrived {} old {} starved {} frozen {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.villagers(),
@@ -369,7 +369,7 @@ pub fn run(args: &Args) {
                     count(Kind::Forager),
                     count(Kind::Hunter),
                     count(Kind::Warehouse),
-                    count(Kind::Tavern),
+                    count(Kind::Alehouse),
                     count(Kind::Market),
                     count(Kind::Mill),
                     count(Kind::Bakery),
@@ -385,8 +385,6 @@ pub fn run(args: &Args) {
                     game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Stable).map(|b| if b.built { b.workers as usize * 10 + 1 } else { 0 }).sum::<usize>(),
                     game.horses,
                     game.hall.and_then(|h| game.buildings[h as usize].as_ref()).map_or(0, |b| b.workers),
-                    count(Kind::Well),
-                    game.water,
                     count(Kind::Bridge),
                     game.sites.len(),
                     game.edible(),
@@ -405,8 +403,6 @@ pub fn run(args: &Args) {
                     game.carts,
                     game.born,
                     game.arrived,
-                    game.visitors,
-                    game.stayed,
                     game.died_old,
                     game.starved,
                     game.frozen,
@@ -826,7 +822,6 @@ pub fn run(args: &Args) {
                 Pose { mirror: false, span: 2, kind: Kind::Brewery, x: 150.5, y: 180.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 2, kind: Kind::Arrowsmith, x: 300.5, y: 180.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Mill, x: 150.5, y: 270.5, dx: 0.0, dy: 1.0 },
-                Pose { mirror: false, span: 0, kind: Kind::Well, x: 300.5, y: 270.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 3, kind: Kind::Brewery, x: 150.5, y: 360.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 3, kind: Kind::Smithy, x: 120.5, y: 450.5, dx: 0.0, dy: 1.0 },
                 Pose { mirror: false, span: 0, kind: Kind::Bakery, x: 300.5, y: 450.5, dx: 0.0, dy: 1.0 },
@@ -877,7 +872,7 @@ pub fn run(args: &Args) {
                     }
                     game.tick();
                 }
-                for (name, at) in [("brewery", (140.0, 185.0)), ("arrowsmith", (312.0, 182.0)), ("mill", (160.0, 275.0)), ("well", (300.0, 272.0)), ("brewery3", (140.0, 365.0)), ("smithy_beyond", (100.0, 452.0)), ("bakery", (290.0, 455.0)), ("stable", (425.0, 312.0))] {
+                for (name, at) in [("brewery", (140.0, 185.0)), ("arrowsmith", (312.0, 182.0)), ("mill", (160.0, 275.0)), ("brewery3", (140.0, 365.0)), ("smithy_beyond", (100.0, 452.0)), ("bakery", (290.0, 455.0)), ("stable", (425.0, 312.0))] {
                     renderer.render(&game, &Camera { x: at.0, y: at.1, zoom: 1 }, &mut frame, k as f32 * 0.7);
                     save_png(&frame, &Path::new(&args.out).join(format!("floors_{name}_{k}.png")), 6);
                 }
@@ -1002,7 +997,6 @@ pub fn run(args: &Args) {
             let archery = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 480.5, y: 600.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
             game.add_settlers(40);
             game.set_stock(Cargo::Food, 3000);
-            game.set_stock(Cargo::Water, 300);
             for (g, c) in [(garrison, Cargo::Swords), (garrison, Cargo::Shields), (archery, Cargo::Bows), (archery, Cargo::Arrows)] {
                 game.put(g, c, 20);
             }
@@ -1453,8 +1447,8 @@ pub fn run(args: &Args) {
         }
         "tiles" => {
             // A clay pit at a river, its pit toward the water; a tile kiln -
-            // the workshop under its tiles, the round kiln, the racks - and a
-            // potter, its small kiln and its shelves of pots.
+            // the workshop under its tiles, the round kiln, the racks. (And a
+            // potter till 2026-12-02.)
             let mut world = World::blank(512);
             for y in 0..512usize {
                 for x in 309..380usize {
@@ -1466,8 +1460,7 @@ pub fn run(args: &Args) {
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 150.5, y: 420.5, dx: 0.0, dy: -1.0 });
             let pit = game.place_built(Pose { mirror: false, span: 0, kind: Kind::ClayPit, x: 277.5, y: 245.5, dx: -1.0, dy: 0.0 });
             let kiln = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TileKiln, x: 215.5, y: 235.5, dx: 0.0, dy: 1.0 });
-            let potter = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Potter, x: 215.5, y: 268.5, dx: 0.0, dy: 1.0 });
-            println!("clay pit {pit:?}, tile kiln {kiln:?}, potter {potter:?}");
+            println!("clay pit {pit:?}, tile kiln {kiln:?}");
             game.clock.tick = DAY_TICKS as u64 * 9 + DAY_TICKS as u64 / 2;
             let mut frame = Frame::new(160, 90);
             renderer.render(&game, &Camera { x: 250.0, y: 245.0, zoom: 1 }, &mut frame, 0.0);
@@ -1892,7 +1885,6 @@ pub fn run(args: &Args) {
             let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 680.5, y: 1024.5, dx: -1.0, dy: 0.0 }).unwrap_or(0);
             game.add_settlers(40);
             game.set_stock(Cargo::Food, 3000);
-            game.set_stock(Cargo::Water, 300);
             for c in [Cargo::Swords, Cargo::Shields] {
                 game.put(g, c, 30);
             }
@@ -1959,7 +1951,7 @@ pub fn run(args: &Args) {
             while game.clock.day_frac() < 0.5 {
                 game.tick();
             }
-            game.spawn_group(500.5, 1024.5, 10, None);
+            game.spawn_group(500.5, 1024.5, 10);
             for _ in 0..120 {
                 game.tick();
             }
@@ -1969,7 +1961,7 @@ pub fn run(args: &Args) {
             while game.clock.day_frac() < game.clock.schedule().2 - 0.03 {
                 game.tick();
             }
-            game.spawn_group(60.5, 1024.5, 10, None);
+            game.spawn_group(60.5, 1024.5, 10);
             let day = game.clock.day();
             while game.clock.day() == day {
                 game.tick();
@@ -2030,7 +2022,7 @@ fn close(game: &Game, renderer: &mut Renderer, x: f32, y: f32, name: &str, out: 
 }
 
 /// The village's life up close: carts on the roads and the ruts they leave,
-/// children at play and at their chores, the clutter of yards and animals,
+/// children at play, the clutter of yards and animals,
 /// the weather, and what the village remembers.
 /// The logistics center at work: first in a village the villagers run, with
 /// more people than places; then in a small town four times over - its
@@ -2183,8 +2175,9 @@ fn life(renderer: &mut Renderer, args: &Args) {
     renderer.render(&show, &Camera { x: 180.0, y: 120.0, zoom: 1 }, &mut frame, 0.0);
     save_png(&frame, &Path::new(&args.out).join("life_carts_headings.png"), 4);
 
-    // A graveyard on a summer's day: the dead lying about a small village,
-    // a hauler carting them to the gate, the gravedigger at a grave.
+    // The dead on a summer's day: the town's own lying about a small
+    // village, and the fallen dead (the enemy) where they were cut down -
+    // each a day, and gone (no graveyard since 2026-12-02, the owner's).
     let mut yard = Game::with_world(World::blank(512), args.seed);
     yard.autonomy = false;
     yard.clock.tick = (SEASON_DAYS as u64 + 2) * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
@@ -2192,18 +2185,16 @@ fn life(renderer: &mut Renderer, args: &Args) {
     for y in [150.5, 180.5, 330.5, 360.5] {
         yard.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x: 140.5, y, dx: 1.0, dy: 0.0 }).ok();
     }
-    let center = yard.place_built(Pose { mirror: false, span: 0, kind: Kind::Logistics, x: 300.5, y: 380.5, dx: 0.0, dy: -1.0 }).unwrap_or(NONE);
-    let gy = yard.place_built(Pose { mirror: false, span: 0, kind: Kind::Graveyard, x: 330.5, y: 220.5, dx: -1.0, dy: 0.0 }).unwrap_or(NONE);
     yard.npcs.clear();
     yard.add_settlers(8);
     yard.set_stock(Cargo::Food, 1_000);
-    yard.put(center, Cargo::Carts, 3);
-    for k in 0..9 {
-        yard.bodies.push(crate::sim::remember::Body { x: 170.0 + (k % 3) as f32 * 9.0, y: 300.0 + (k / 3) as f32 * 7.0, day: 0 });
-    }
-    // The fallen dead (the enemy), where they were cut down: their bones lie
-    // a day on ground stained black, and are gone; the stain fades after.
     let fell = yard.clock.tick;
+    for k in 0..9 {
+        yard.bodies.push(crate::sim::remember::Body { x: 170.0 + (k % 3) as f32 * 9.0, y: 300.0 + (k / 3) as f32 * 7.0, at: fell });
+    }
+    close(&yard, renderer, 180.0, 307.0, "life_dead_village", &args.out);
+    // Their bones lie a day on ground stained black, and are gone; the
+    // stain fades after.
     for k in 0..30 {
         let (x, y) = (390.0 + (k % 6) as f32 * 8.0, 320.0 + (k / 6) as f32 * 9.0);
         yard.foes.push(crate::sim::remember::Fallen { x, y, at: fell });
@@ -2213,35 +2204,27 @@ fn life(renderer: &mut Renderer, args: &Args) {
         }
     }
     close(&yard, renderer, 410.0, 340.0, "life_fallen", &args.out);
-    let mut seen = [false; 2];
     let mut bare = false;
     for _ in 0..DAY_TICKS * 2 / 20 {
         for _ in 0..20 {
             yard.tick();
         }
-        let day = (0.3..0.7).contains(&yard.clock.day_frac());
-        let carting = yard.npcs.iter().find(|n| n.state == State::Cart && n.corpses > 1 && n.next < n.path.len()).map(|n| (n.x, n.y));
-        let digging = yard.npcs.iter().find(|n| n.job == gy && n.state == State::Work && n.corpses > 0 && n.work > 300).map(|n| (n.x, n.y));
         // The bones gone after their day, the ground black still.
         if !bare && yard.foes.is_empty() {
             close(&yard, renderer, 410.0, 340.0, "life_fallen_gone", &args.out);
             bare = true;
         }
-        for (k, (name, at)) in [("life_carting", carting), ("life_digging", digging)].into_iter().enumerate() {
-            if let Some((x, y)) = at.filter(|_| day && !seen[k]) {
-                close(&yard, renderer, x, y, name, &args.out);
-                seen[k] = true;
-            }
+    }
+    println!("the dead scene: {} of the town's dead lying, {} of the fallen, {} squares of ground stained", yard.bodies.len(), yard.foes.len(), yard.stains.len());
+
+    // Fire on a summer's day: lightning in a house by a pond (by a well
+    // till 2026-12-02), and in a wood.
+    let mut world = World::blank(512);
+    for y in 410..432 {
+        for x in 165..190 {
+            world.ground[y * 512 + x] = crate::world::G_WATER;
         }
     }
-    if let Some(b) = yard.buildings.get(gy as usize).and_then(|b| b.as_ref()) {
-        let (x, y) = b.pose.world(0.0, -14.0);
-        close(&yard, renderer, x, y, "life_graveyard", &args.out);
-    }
-    println!("graveyard scene: {} buried, {} waiting; {} of the fallen dead lying, {} squares of ground stained", yard.graves.len(), yard.bodies.len(), yard.foes.len(), yard.stains.len());
-
-    // Fire on a summer's day: lightning in a house by a well, and in a wood.
-    let mut world = World::blank(512);
     for y in (60..200).step_by(5) {
         for x in (300..480).step_by(5) {
             world.plant(x as f32, y as f32, 4.0);
@@ -2255,11 +2238,9 @@ fn life(renderer: &mut Renderer, args: &Args) {
     for x in [150.5, 200.5, 250.5] {
         houses.push(fire.place_built(Pose { mirror: false, span: 0, kind: Kind::House, x, y: 370.5, dx: 0.0, dy: -1.0 }).unwrap_or(NONE));
     }
-    fire.place_built(Pose { mirror: false, span: 0, kind: Kind::Well, x: 175.5, y: 420.5, dx: 1.0, dy: 0.0 }).ok();
     fire.npcs.clear();
     fire.add_settlers(12);
     fire.set_stock(Cargo::Food, 1_000);
-    fire.set_stock(Cargo::Water, 1_000);
     for _ in 0..300 {
         fire.tick();
     }
@@ -2421,7 +2402,7 @@ fn life(renderer: &mut Renderer, args: &Args) {
     }
     let deepest = (0..game.world.ruts.len()).filter_map(|i| game.world.ruts[i].as_ref().map(|r| *r.iter().max().unwrap_or(&0))).max();
     println!("ruts: {} chunks, deepest {deepest:?}", game.world.ruts.iter().flatten().count());
-    // Children at their games and chores, each caught once in the spell
+    // Children at their games, each caught once in the spell
     // of days given.
     let catch = |game: &mut Game, renderer: &mut Renderer, plays: &[crate::sim::npc::Play], days: u32| {
         let mut left: Vec<crate::sim::npc::Play> = plays.to_vec();
@@ -2438,7 +2419,7 @@ fn life(renderer: &mut Renderer, args: &Args) {
             for n in &game.npcs {
                 // (Of a kite gang, only those holding a kite: half of it.)
                 let flying = |p: &(crate::sim::npc::Play, u32, u32)| p.0 != crate::sim::npc::Play::Kites || p.2 % 2 == 0;
-                if let Some((play, gang, _)) = game.playing(n).filter(|p| left.contains(&p.0) && (!p.0.chore() || n.chore_day == game.clock.day()) && flying(p)) {
+                if let Some((play, gang, _)) = game.playing(n).filter(|p| left.contains(&p.0) && flying(p)) {
                     gangs.entry((gang, play)).or_default().push((n.x, n.y));
                 }
             }
@@ -2447,7 +2428,6 @@ fn life(renderer: &mut Renderer, args: &Args) {
             let need = |p: crate::sim::npc::Play| match p {
                 crate::sim::npc::Play::Kites => 1,
                 crate::sim::npc::Play::Snowballs => 2,
-                p if p.chore() => 1,
                 _ => 3,
             };
             if let Some(((_, play), kids)) = gangs.into_iter().filter(|(k, v)| v.len() >= need(k.1)).max_by_key(|(k, v)| (v.len(), k.0)) {
@@ -2466,7 +2446,7 @@ fn life(renderer: &mut Renderer, args: &Args) {
     };
     {
         use crate::sim::npc::Play::*;
-        catch(game, renderer, &[Ring, Tag, Leader, Ball, Water], 4);
+        catch(game, renderer, &[Ring, Tag, Leader, Ball], 4);
     }
     // The weather: the first moment ahead when the test holds.
     let seek = |game: &Game, test: &dyn Fn(&Clock) -> bool| -> Option<(u32, f32)> {
@@ -2518,12 +2498,12 @@ fn life(renderer: &mut Renderer, args: &Args) {
     }
     {
         use crate::sim::npc::Play::*;
-        // Autumn's games and chores, watched for together until winter
+        // Autumn's games, watched for together until winter
         // comes - no longer, or the snow is gone before the snowballs are
         // looked for.
         until(game, 17, 0.3);
         let to_winter = (3 * SEASON_DAYS).saturating_sub(game.clock.day()).max(1);
-        catch(game, renderer, &[Puddles, Kites, Kindling, Gleaning], to_winter);
+        catch(game, renderer, &[Puddles, Kites], to_winter);
     }
     // Autumn noon: the clutter about the buildings, hens and dogs, crows on
     // the stubble.
@@ -2535,7 +2515,6 @@ fn life(renderer: &mut Renderer, args: &Args) {
         ("life_hens", &(|i: usize, b: &crate::sim::building::Building| b.kind() == Kind::House && b.residents > 0 && hash2(i as u32, 0, 0x60) % 3 == 0) as &dyn Fn(usize, &crate::sim::building::Building) -> bool),
         ("life_dog", &|i: usize, b: &crate::sim::building::Building| b.kind() == Kind::House && b.residents > 0 && hash2(i as u32, 0, 0x60) % 5 == 1),
         ("life_crows", &|_, b: &crate::sim::building::Building| b.kind() == Kind::Farm),
-        ("life_well", &|_, b: &crate::sim::building::Building| b.kind() == Kind::Well),
         ("life_stocks", &|_, b: &crate::sim::building::Building| b.kind() == Kind::TownHall),
     ] {
         if let Some((x, y)) = pick(game, test) {
@@ -2549,7 +2528,7 @@ fn life(renderer: &mut Renderer, args: &Args) {
         until(game, 3 * SEASON_DAYS + 1, 0.5);
         catch(game, renderer, &[Snowballs], 4);
     }
-    // One of the dead after a raid, lying out by day, till taken away.
+    // One of the dead after a raid, lying out by day, a day and gone.
     let end = game.clock.tick + 6 * DAY_TICKS as u64;
     while game.clock.tick < end {
         for _ in 0..20 {
@@ -2562,13 +2541,8 @@ fn life(renderer: &mut Renderer, args: &Args) {
     }
     shot(game, renderer, c, c, 1, "life_winter", &args.out);
     println!("  snowmen: {}", game.snowmen.len());
-    let graveyards: Vec<String> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Graveyard).map(|b| format!("{:.0} px out{} workers {} clear {} free {}", (b.pose.x - c).hypot(b.pose.y - c), if b.built { "" } else { " (site)" }, b.workers, b.yard_clear, game.free_plots(b))).collect();
     println!("  day {}: {} villagers ({} grown), {} homeless, food {}; died: old {} cold {} hunger {} killed {} fallen {}", game.clock.day(), game.npcs.len(), game.npcs.iter().filter(|n| n.adult(game.clock.day())).count(), game.npcs.iter().filter(|n| n.home == NONE && !n.guest).count(), game.edible(), game.died_old, game.frozen, game.starved, game.killed, game.fallen);
-    println!("  deaths {} (killed {}) graves {} waiting {} carried {} remains {} (bones {}) ruins {} slain {} graveyards {graveyards:?}", game.deaths(), game.killed, game.graves.len(), game.bodies.len(), game.npcs.iter().map(|n| n.corpses as u32).sum::<u32>(), game.remains.len(), game.remains.iter().filter(|r| r.bones).count(), game.ruins.len(), game.slain);
-    if let Some(b) = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Graveyard) {
-        let (x, y) = b.pose.world(crate::sim::building::GRAVE_PEN.0, crate::sim::building::GRAVE_PEN.1 + 6.0);
-        close(game, renderer, x, y, "life_graves", &args.out);
-    }
+    println!("  deaths {} (killed {}) lying {} remains {} (bones {}) ruins {} slain {}", game.deaths(), game.killed, game.bodies.len(), game.remains.len(), game.remains.iter().filter(|r| r.bones).count(), game.ruins.len(), game.slain);
     // The freshest bones and blood.
     for (bones, name) in [(true, "life_bones"), (false, "life_blood")] {
         if let Some(r) = game.remains.iter().rev().find(|r| r.bones == bones) {
@@ -2605,7 +2579,7 @@ pub fn ready_town(game: &mut Game, houses: u32, work: bool) -> Option<((f32, f32
     // With work: every WORK_EVERY rings one of stores and workplaces, in turn.
     const WORK_EVERY: u32 = 2;
     const WORKPLACES: [Kind; 20] = [
-        Kind::Warehouse, Kind::StorageYard, Kind::Logistics, Kind::Market, Kind::Bakery, Kind::Mill, Kind::Smithy, Kind::Carpenter, Kind::Brewery, Kind::Tavern,
+        Kind::Warehouse, Kind::StorageYard, Kind::Logistics, Kind::Market, Kind::Bakery, Kind::Mill, Kind::Smithy, Kind::Carpenter, Kind::Brewery, Kind::Alehouse,
         Kind::Weaver, Kind::Tannery, Kind::Warehouse, Kind::StorageYard, Kind::Leatherworker, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodcutter, Kind::Forager, Kind::Hunter,
     ];
     let (mut count, mut farms, mut pits, mut works, mut ring, mut tried) = (0, 0, 0, 0usize, 0u32, 0u32);
@@ -2659,7 +2633,7 @@ pub fn ready_town(game: &mut Game, houses: u32, work: bool) -> Option<((f32, f32
         // What the workshops work on, in the barns and yards as far as they have room.
         if let Some(hall) = game.hall {
             let people = game.npcs.len() as u32;
-            for (cargo, share) in [(Cargo::Wood, 24), (Cargo::Stone, 4), (Cargo::Grain, 2), (Cargo::Flour, 1), (Cargo::Honey, 1), (Cargo::Hops, 1), (Cargo::Iron, 1), (Cargo::Coal, 1), (Cargo::Hides, 1), (Cargo::Hemp, 1), (Cargo::Barrels, 1), (Cargo::Leather, 1), (Cargo::Carts, 1)] {
+            for (cargo, share) in [(Cargo::Wood, 24), (Cargo::Stone, 4), (Cargo::Grain, 2), (Cargo::Flour, 1), (Cargo::Honey, 1), (Cargo::Iron, 1), (Cargo::Coal, 1), (Cargo::Hides, 1), (Cargo::Hemp, 1), (Cargo::Barrels, 1), (Cargo::Leather, 1), (Cargo::Carts, 1)] {
                 game.put_near(hall, cargo, people * share / 4);
             }
         }
@@ -2874,20 +2848,20 @@ fn title_scene(args: &Args) {
                 println!("buildings: {kinds:?}");
             }
             let g = &scene.game;
-            let inn = g.buildings.iter().flatten().find(|b| b.kind() == Kind::Tavern).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
+            let inn = g.buildings.iter().flatten().find(|b| b.kind() == Kind::Alehouse).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
             let near = g.npcs.iter().filter(|n| n.visible() && (n.x - inn.0).hypot(n.y - inn.1) < 60.0).count();
-            println!("{} {name}: day {} {:.3}, rain {:.2} storm {}, villagers {}, by the tavern {near}", if rain { "rain" } else { "dry" }, g.clock.day(), g.clock.day_frac(), g.clock.weather().rain, g.clock.weather().storm, g.villagers());
+            println!("{} {name}: day {} {:.3}, rain {:.2} storm {}, villagers {}, by the alehouse {near}", if rain { "rain" } else { "dry" }, g.clock.day(), g.clock.day_frac(), g.clock.weather().rain, g.clock.weather().storm, g.villagers());
         }
     }
 }
 
 /// Every kind with places to work at (`Kind::jobs`).
-const WORKPLACES: [Kind; 34] = [
+const WORKPLACES: [Kind; 31] = [
     Kind::Farm, Kind::Logistics, Kind::Woodcutter, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::Forager, Kind::Hunter,
     Kind::HayCutter, Kind::Mill, Kind::Bakery, Kind::Dock, Kind::Smithy, Kind::Smelter, Kind::Brewery, Kind::Stable,
     Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker, Kind::Tannery, Kind::Spinner, Kind::Weaver, Kind::SheepFarm, Kind::PigFarm,
-    Kind::ClayPit, Kind::TileKiln, Kind::Potter, Kind::Graveyard, Kind::CharcoalBurner, Kind::Market, Kind::TownPlanner,
-    Kind::Henhouse, Kind::MushroomFarm,
+    Kind::ClayPit, Kind::TileKiln, Kind::CharcoalBurner, Kind::Market, Kind::TownPlanner,
+    Kind::MushroomFarm,
 ];
 
 /// The workplaces audited (the owner, 2026-11-24: "test each building"):
@@ -3074,7 +3048,8 @@ fn ui_shots(game: Game, args: &Args) {
             groups.push((mx, goods));
         }
     }
-    for ((mx, _), name) in groups.iter().zip(["top_arms", "top_goods"]) {
+    for (mx, goods) in &groups {
+        let name = if goods[0] == crate::ui::TOP_ARMS[0] { "top_arms" } else { "top_goods" };
         snap(&mut session, Input { mx: *mx, my: 8, ..Default::default() }, name);
     }
     // The food, pointed at: what of it there is, and how long it lasts.
@@ -3277,9 +3252,9 @@ fn ui_shots(game: Game, args: &Args) {
         let _ = session.game.apply(crate::sim::Command::Staff(mill, None));
     }
     // The animal farms' cards (the owner, 2026-11-29): feed > what comes
-    // out, a ring to each next - eggs, piglets and slaughter, wool, lambs
-    // and cull. Each with its keeper, its pen cleared, a few days' feed.
-    for (kind, flock, name) in [(Kind::Henhouse, 8, "card_henhouse"), (Kind::PigFarm, 8, "card_pigfarm"), (Kind::SheepFarm, 14, "card_sheepfarm")] {
+    // out, a ring to each next - piglets and slaughter, wool, lambs and
+    // cull. Each with its keeper, its pen cleared, a few days' feed.
+    for (kind, flock, name) in [(Kind::PigFarm, 8, "card_pigfarm"), (Kind::SheepFarm, 14, "card_sheepfarm")] {
         let spots = [(220.0, 0.0), (-220.0, 0.0), (0.0, 220.0), (0.0, -220.0), (220.0, 200.0), (-220.0, -200.0), (220.0, -200.0), (-220.0, 200.0), (300.0, 0.0), (-300.0, 0.0)];
         let Some(farm) = spots.iter().find_map(|&(dx, dy)| session.game.place_built(Pose { mirror: false, span: 0, kind, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 }).ok()) else {
             println!("  no room for {name}");
@@ -3294,6 +3269,23 @@ fn ui_shots(game: Game, args: &Args) {
         session.pinned = Some(farm);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, name);
         session.pinned = None;
+    }
+    // A horse farm's card (the owner, 2026-12-02): hay > the next foal, its
+    // ring the breeders' work toward it, its tip when it comes. Two
+    // breeders, half a foal raised, two horse carts wanting horses.
+    let spots = [(-300.0, 0.0), (300.0, 0.0), (0.0, 300.0), (0.0, -300.0), (300.0, 260.0), (-300.0, -260.0), (300.0, -260.0), (-300.0, 260.0)];
+    if let Some(farm) = spots.iter().find_map(|&(dx, dy)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Stable, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 }).ok()) {
+        if let Some(b) = session.game.buildings[farm as usize].as_mut() {
+            (b.workers, b.yard_clear, b.horsed) = (2, true, true);
+            b.goods[Cargo::Hay as usize] = 5;
+            b.stored = (crate::config::HORSE_TICKS / 120) as u8;
+        }
+        session.game.horse_carts = 2;
+        session.pinned = Some(farm);
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_horsefarm");
+        session.pinned = None;
+    } else {
+        println!("  no room for card_horsefarm");
     }
     // A farm marked out, picked: all of it marked - barn, silo and shed -
     // and its land (the owner, 2026-11-26).
@@ -3312,6 +3304,15 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some(store) = (0..session.game.buildings.len() as u16).find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall)) {
         session.pinned = Some(store);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store");
+        // Two of its goods forbidden (2026-12-02: a yard's or barn's list,
+        // each good's box): unticked, dimmed, neither ALLOW ALL nor FORBID
+        // ALL pressed in.
+        let kept: Vec<Cargo> = Cargo::ALL.into_iter().filter(|&c| session.game.buildings[store as usize].as_ref().is_some_and(|b| b.kind().store_room(c as usize) > 0)).take(2).collect();
+        for &c in &kept {
+            let _ = session.game.apply(crate::sim::Command::Bar(store, Some(c), true));
+        }
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store_forbidden");
+        let _ = session.game.apply(crate::sim::Command::Bar(store, None, false));
         // The store's card held by its pin (2026-11-24), another store's
         // opened beside it (the town hall's until 2026-11-29, when it lost
         // its card).
@@ -3400,8 +3401,7 @@ fn ui_shots(game: Game, args: &Args) {
     session.help = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "help");
     session.help = false;
-    // The build menu's tabs, each open: homes (the alehouse after the
-    // tavern), harvest, kitchens, resources, industry, storage, town, arms
+    // The build menu's tabs, each open: homes, harvest, kitchens, resources, industry, storage, town, arms
     // and military.
     for (tab, name) in ["homes", "harvest", "kitchens", "resources", "industry", "storage", "town", "arms", "military"].into_iter().enumerate() {
         session.menu = Some(tab);
@@ -3676,7 +3676,7 @@ fn ui_shots(game: Game, args: &Args) {
         }
     }
     session.menu = None;
-    for (kind, name) in [(Kind::Farm, "hover_farm"), (Kind::TownHall, "hover_hall"), (Kind::Woodcutter, "hover_woodcutter"), (Kind::FirePit, "hover_firepit"), (Kind::Well, "hover_well"), (Kind::Mine, "hover_mine")] {
+    for (kind, name) in [(Kind::Farm, "hover_farm"), (Kind::TownHall, "hover_hall"), (Kind::Woodcutter, "hover_woodcutter"), (Kind::FirePit, "hover_firepit"), (Kind::Mine, "hover_mine")] {
         if let Some((x, y)) = session.game.buildings.iter().flatten().find(|b| b.built && b.kind() == kind).map(|b| (b.pose.x, b.pose.y)) {
             let (input, was) = aim(&mut session, x, y);
             snap(&mut session, input, name);
@@ -3748,30 +3748,34 @@ fn ui_shots(game: Game, args: &Args) {
         (Kind::Mine, 200, 50, "mine"),
         (Kind::CoalMine, 230, 120, "coal_mine"),
         (Kind::Warehouse, 100, 60, "warehouse"),
-        (Kind::Tavern, 260, 60, "tavern_yard"),
-        (Kind::Henhouse, 260, 90, "henhouse_run"),
+        (Kind::Alehouse, 260, 60, "alehouse_yard"),
     ] {
+        // (The alehouse wants a brewery first: unlocked here, to show its yard.)
+        let locks = session.game.locks_off;
+        session.game.locks_off = locks || tool == Kind::Alehouse;
         session.pick(Tool::Build(tool));
         snap(&mut session, Input { mx, my, ..Default::default() }, name);
+        session.game.locks_off = locks;
     }
     session.tool = Tool::None;
-    // A henhouse site going up, pinned: its run staked out, its card's
-    // materials brought of all it takes (the owner, 2026-12-01).
+    // A pig farm site going up, pinned: its pen staked out, its card's
+    // materials brought of all it takes (the owner, 2026-12-01; a
+    // henhouse's till it went on 2026-12-02).
     {
         let (hx, hy) = session.game.centre();
-        let spot = (0..64).map(|k| Pose { mirror: false, span: 0, kind: Kind::Henhouse, x: (hx - 60.0 + (k % 8 * 24) as f32).floor() + 0.5, y: (hy + 70.0 + (k / 8 * 24) as f32).floor() + 0.5, dx: 0.0, dy: 1.0 }).find(|p| session.game.check_place(p).is_ok());
+        let spot = (0..64).map(|k| Pose { mirror: false, span: 0, kind: Kind::PigFarm, x: (hx - 120.0 + (k % 8 * 40) as f32).floor() + 0.5, y: (hy + 90.0 + (k / 8 * 40) as f32).floor() + 0.5, dx: 0.0, dy: 1.0 }).find(|p| session.game.check_place(p).is_ok());
         if let Some(i) = spot.and_then(|p| session.game.place(p).ok()) {
             let pose = session.game.buildings[i as usize].as_ref().map(|b| b.pose).unwrap();
             let was = (session.cam.x, session.cam.y, session.cam.zoom);
             (session.cam.x, session.cam.y, session.cam.zoom) = (pose.x, pose.y, 1);
-            snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "henhouse_site");
+            snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "pigfarm_site");
             session.pinned = Some(i);
-            snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "henhouse_site_card");
+            snap(&mut session, Input { mx: 20, my: 200, ..Default::default() }, "pigfarm_site_card");
             session.pinned = None;
             let _ = session.game.bulldoze(pose.x, pose.y);
             (session.cam.x, session.cam.y, session.cam.zoom) = was;
         } else {
-            println!("  no room for a henhouse site");
+            println!("  no room for a pig farm site");
         }
     }
     // A mine in hand over the stone nodes nearest the hall (the owner,
@@ -3828,6 +3832,19 @@ fn ui_shots(game: Game, args: &Args) {
         (session.tool, session.menu, session.game.locks_off) = (Tool::Build(Kind::CrystalMine), None, true);
         session.notes.clear();
         snap(&mut session, Input { mx: 260, my: 155, ..Default::default() }, "crystal_mine_snapped");
+        // Its card, built: a workshop's since 2026-12-02 - a barrel of black
+        // powder > 5 crystals, the batch's ring - and crystals in its yard.
+        session.tool = Tool::None;
+        if let Ok(i) = session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::CrystalMine, x, y, dx: 0.0, dy: 1.0 }) {
+            if let Some(b) = session.game.buildings[i as usize].as_mut() {
+                (b.input, b.workers, b.stored, b.dig) = (3, 1, 5, 0.6);
+                let b = &*b;
+                b.restamp(&mut session.game.world);
+            }
+            session.pinned = Some(i);
+            snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_crystal_mine");
+            session.pinned = None;
+        }
         (session.cam.x, session.cam.y, session.cam.zoom, session.angle, session.game.locks_off) = was;
         session.tool = Tool::None;
     }
@@ -4153,7 +4170,7 @@ fn gallery(args: &Args) {
     if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 80.5, y: 820.5, dx: 0.0, dy: 1.0 }) {
         println!("  could not place TOWN HALL: {e}");
     }
-    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter, Kind::HayCutter, Kind::PigFarm, Kind::PavingYard, Kind::Henhouse];
+    let kinds = [Kind::House, Kind::FirePit, Kind::Woodcutter, Kind::Forager, Kind::Hunter, Kind::HayCutter, Kind::PigFarm, Kind::PavingYard];
     for (i, kind) in kinds.iter().enumerate() {
         for (row, degrees) in [90.0f32, 20.0, 200.0, 315.0].iter().enumerate() {
             let (s, c) = degrees.to_radians().sin_cos();
@@ -4205,7 +4222,7 @@ fn gallery(args: &Args) {
             w.ground[y * w.size + x] = crate::world::G_WATER;
         }
     }
-    for (kind, x) in [(Kind::Market, 70.5), (Kind::Stable, 190.5), (Kind::Well, 290.5), (Kind::StorageYard, 392.5)] {
+    for (kind, x) in [(Kind::Market, 70.5), (Kind::Stable, 190.5), (Kind::StorageYard, 392.5)] {
         for (y, degrees) in [(350.5, 90.0f32), (480.5, 30.0)] {
             let (s, c) = degrees.to_radians().sin_cos();
             if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: c, dy: s }) {
@@ -4216,8 +4233,8 @@ fn gallery(args: &Args) {
     if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Dock, x: 470.5, y: 395.5, dx: 0.0, dy: 1.0 }) {
         println!("  could not place FISHERY: {e}");
     }
-    // A farm, a warehouse, the tavern and the workshops (the carpenter last), facing south and turned.
-    let big = [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Tavern, 510.5), (Kind::Mill, 640.5), (Kind::Bakery, 730.5), (Kind::Smithy, 820.5), (Kind::Brewery, 920.5), (Kind::Carpenter, 1030.5)];
+    // A farm, a warehouse, an alehouse and the workshops (the carpenter last), facing south and turned.
+    let big = [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Alehouse, 510.5), (Kind::Mill, 640.5), (Kind::Bakery, 730.5), (Kind::Smithy, 820.5), (Kind::Brewery, 920.5), (Kind::Carpenter, 1030.5)];
     for (kind, x) in big {
         for (y, degrees) in [(820.5, 90.0f32), (950.5, 20.0)] {
             let (s, c) = degrees.to_radians().sin_cos();

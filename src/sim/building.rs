@@ -23,13 +23,11 @@ pub enum Kind {
     CoalMine,
     IronMine,
     Warehouse,
-    Tavern,
     Mill,
     Bakery,
     Market,
     Dock,
     Smithy,
-    Well,
     Bridge,
     Brewery,
     TownHouse,
@@ -50,9 +48,6 @@ pub enum Kind {
     // Fortifications: the player's alone.
     Gate,
     Tower,
-    /// A standing stone by a gate, and the fenced ground behind it where the
-    /// dead are buried.
-    Graveyard,
     // Tents pitched by soldiers stationed out at a rally point.
     FieldCamp,
     // A ditch of water before the walls.
@@ -89,16 +84,16 @@ pub enum Kind {
     /// The brick kiln (the tile kiln until 2026-11-25): fires clay into
     /// bricks, with wood - for tier-3 roofs and the smiths' buildings.
     TileKiln,
-    /// Throws pots, jugs and bowls of clay and fires them in its own small kiln.
-    Potter,
     /// Mows the open grass round it for hay, spring to autumn, and stacks it
     /// beside its shed.
     HayCutter,
     /// Keeps pigs in a fenced pen behind its sty, fed on any food but
     /// meat carried to it; the herd grows while fed and is thinned for meat and hides.
     PigFarm,
-    /// A small tavern on a town house's plot, in one of three shapes: half
-    /// the tavern's drinkers, and beds for ALEHOUSE_BEDS travellers.
+    /// An inn on a town house's plot, in one of three shapes, its tables
+    /// before it and along its free side: where villagers drink of an
+    /// evening (the tavern, and the travellers it lodged, gone since
+    /// 2026-12-02, the owner's).
     Alehouse,
     /// The fire brigade (`sim::fire`): a cart house with a cistern beside
     /// it and one water cart, which a volunteer pulls to a fire near by.
@@ -126,10 +121,6 @@ pub enum Kind {
     /// the town plan's till then). With none built, no road is paved. The
     /// player builds them (the headless stand-in too: `stand_in_defence`).
     PavingYard,
-    /// The henhouse (the owner, 2026-11-28): a small coop with a fenced run
-    /// behind it, its hens laying eggs every day of the year, winter too,
-    /// on the grain or forage carried to it (`Game::tend_hens`).
-    Henhouse,
     /// Ramparts (the owner, 2026-11-29: "this can only be built onto the
     /// wall. this will give soldiers a way up on the wall where none
     /// already exist"): a stair up to a wall's walkway, on its inside, the
@@ -226,9 +217,9 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 75;
+pub const KINDS: usize = 71;
 /// The goods a building may be built of (`Kind::build_costs`).
-pub const BUILD_GOODS: usize = 6;
+pub const BUILD_GOODS: usize = 7;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -341,7 +332,6 @@ pub const FARM_LAYOUTS: [[Part; 3]; 6] = [
     [rect(0.0, 0.0, 14.5, 8.5), disc(-10.5, -15.5, 7.0), rect(20.0, 1.0, 5.5, 4.5)],
 ];
 const FIRE_PIT: [Part; 1] = [disc(0.0, 0.0, 7.0)];
-const WELL: [Part; 1] = [disc(0.0, 0.0, 6.0)];
 // A round stone watchtower.
 // A stable; its fenced pen behind is one of its yard things.
 // Where a mine's horse gin stands, in its own coordinates (the pen before it,
@@ -368,8 +358,6 @@ pub enum Labour {
     Stir,
     /// Scraping a hide on the beam.
     Scrape,
-    /// Winding a well's windlass.
-    Wind,
     /// Fletching an arrow at the bench.
     Whittle,
     /// Indoors, out of sight (the miller at the stones).
@@ -434,8 +422,6 @@ pub const CARPENTER_SPOTS: [Spot; 3] = [
     spot((-4.0, 1.0), (-4.0, 3.0), Labour::Saw),
     spot((1.0, 0.0), (3.0, 3.0), Labour::Hammer),
 ];
-/// The well keeper's: the windlass, then the bucket emptied into the barrel.
-pub const WELL_SPOTS: [Spot; 2] = [spot((0.0, 8.0), (0.0, 0.0), Labour::Wind), spot((5.0, 8.0), (6.0, 4.0), Labour::Fetch)];
 /// The miller's: a sack of grain from the bay, in at the door to the
 /// stones, and out with the flour to the bay.
 pub const MILL_SPOTS: [Spot; 3] = [spot((1.0, 1.5), (1.0, 3.0), Labour::Fetch), spot((16.0, 1.5), (16.0, -1.0), Labour::Inside), spot((-1.0, 1.5), (-1.0, 3.0), Labour::Fetch)];
@@ -530,8 +516,6 @@ const BREWERY3_PILES: [Pile; 2] = [pile((7.0, 10.5), 2, 2, Count::Goods(Cargo::B
 const FORGE_PILES: [Pile; 2] = [pile((-5.0, 4.0), 5, 1, Count::Input, 2, Cargo::Iron), pile((-5.0, 3.0), 5, 1, Count::Stored, 1, Cargo::Tools)];
 /// The smelter's: ingots stacked by the slag.
 const SMELTER_PILES: [Pile; 1] = [pile((3.0, 4.0), 3, 2, Count::Stored, 1, Cargo::Iron)];
-/// The well's: full water barrels beside it.
-const WELL_PILES: [Pile; 1] = [pile((8.0, 1.0), 2, 3, Count::Stored, 1, Cargo::Water)];
 /// A dock's drying racks before the hut, as full as the year's catch.
 const DOCK_PILES: [Pile; 1] = [pile((-8.0, 9.0), 5, 2, Count::Made, 20, Cargo::Fish)];
 /// The logistics center's hay for its horses, in a corner of the cart yard.
@@ -600,18 +584,6 @@ pub const STABLE_PEN: (f32, f32) = (0.0, -33.0);
 /// A horse farm's pen: behind the stable and the barn, as wide as both.
 pub const STABLE_PEN_BOX: PenBox = PenBox { u: (-13.0, 29.0), v: (-53.0, -9.0), gate: (-20.0, -10.0), lane_to: 14.0 };
 pub const BALES: [(f32, f32); 4] = [(-10.0, -3.0), (8.0, -9.0), (3.0, 10.0), (-4.0, 13.0)];
-// A graveyard: its middle is the gate in the fence, the standing stone
-// beside it; the fenced ground behind, its middle and radius; and a grave,
-// a cross at its head and the mound, three across and seven long.
-const GRAVEYARD: [Part; 1] = [disc(9.0, 0.0, 3.0)];
-pub const GRAVE_PEN: (f32, f32) = (0.0, -24.0);
-/// Half the side of a graveyard's square fenced ground (square since
-/// 2026-11-22, the owner; round before).
-pub const GRAVE_PEN_HALF: f32 = 20.0;
-pub const GRAVE: (f32, f32) = (3.0, 7.0);
-/// Graves side by side, and rows, this far apart; the gate this wide either side.
-pub const GRAVE_PITCH: (f32, f32) = (5.0, 9.0);
-pub const GATE_HALF: f32 = 4.5;
 // The stable, and its barn for the hay beside it.
 const STABLE: [Part; 2] = [rect(0.0, 0.0, 12.0, 8.0), rect(21.0, -3.0, 7.5, 10.5)];
 // A brewhouse with two round copper vats beside it.
@@ -668,31 +640,30 @@ pub const SULPHUR_TRACK: [(f32, f32); 2] = [(-1.0, 14.5), (-10.0, 15.5)];
 /// Where a sulphur quarry's horse gin stands: on the side away from the hut.
 pub const SULPHUR_GIN: (f32, f32) = (32.0, 2.0);
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 18.5, 10.5)];
-/// Where a tavern's tables stand before it - the first of each one's four
-/// pixels along the front, in two rows (TAVERN_ROWS out from the front), an
-/// aisle left to the door - and its lanterns (along, and out from the front).
-pub const TAVERN_TABLES: [f32; 4] = [-21.0, -12.0, 9.0, 18.0];
-pub const TAVERN_ROWS: [f32; 2] = [0.0, 7.0];
-pub const TAVERN_LANTERNS: [(f32, f32); 4] = [(-26.0, 1.0), (26.0, 1.0), (-5.0, 12.0), (5.0, 12.0)];
-/// The hitching rail in the yard behind a tavern, between its storehouse
-/// and its stable: where travellers' horses stand, along it (u) and how far
-/// back (v); the rail and the hay lie further back.
-pub const TAVERN_HORSES: [f32; 3] = [1.0, 5.0, 9.0];
-pub const TAVERN_HORSE_V: f32 = -15.0;
 /// An alehouse: one hall, the same in every shape, on a town house's plot
 /// (`Pose::span` picks the shape): with a round stone tower at a back corner;
 /// with a gabled wing running back at one side; or with a plank lean-to at
 /// one side and a kitchen behind. Before it, one row of four tables
-/// (ALEHOUSE_TABLES, ALEHOUSE_ROW out from the front) and two lanterns.
+/// (ALEHOUSE_TABLES, ALEHOUSE_ROW out from the front) and a lantern at each
+/// front corner (ALEHOUSE_LANTERNS, out from the front); along its free
+/// side - the one its tower, wing or lean-to is not on - two more tables
+/// and two more lanterns (ALEHOUSE_SIDE_TABLES, ALEHOUSE_SIDE_LANTERNS, as
+/// on its +u side: since 2026-12-02, the owner's - 24 seats, not 16, "2
+/// sides of the buildign can be tables"). `Pose::alehouse_yard` lays them
+/// out for a shape.
 const ALEHOUSE_TOWER: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), disc(-15.0, -4.0, 7.5)];
 const ALEHOUSE_WING: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(16.0, -4.5, 5.0, 12.5)];
 const ALEHOUSE_KITCHEN: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-15.5, 1.0, 4.5, 7.0), rect(3.0, -12.5, 6.5, 4.5)];
 pub const ALEHOUSE_TABLES: [f32; 4] = [-11.0, -6.0, 2.0, 7.0];
 pub const ALEHOUSE_ROW: f32 = 1.0;
 pub const ALEHOUSE_LANTERNS: [(f32, f32); 2] = [(-13.5, 1.0), (13.5, 1.0)];
-// An inn, with a storehouse for its barrels behind one end and a stable
+pub const ALEHOUSE_SIDE_TABLES: [(f32, f32); 2] = [(15.0, -7.0), (15.0, 0.0)];
+pub const ALEHOUSE_SIDE_LANTERNS: [(f32, f32); 2] = [(21.0, -10.0), (21.0, -2.0)];
+/// How far an alehouse's ground reaches from its middle, its yard's far
+/// corners with it (`Pose::reach_all`).
+const ALEHOUSE_REACH: f32 = 28.0;
+
 // behind the other, the hitching yard between them.
-const TAVERN: [Part; 3] = [rect(0.0, 0.0, 26.5, 10.0), rect(-15.0, -16.0, 11.5, 6.5), rect(19.0, -15.5, 7.0, 5.5)];
 // A round tower, and its sails: seen from above, a long bar across the back.
 // A round tower with a shed beside it; a windmill's sails, or a
 // watermill's wheel, are drawn turning at its other side.
@@ -764,7 +735,7 @@ pub const RAIL_OUT: f32 = 9.0;
 const CARPENTER: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-18.0, -1.0, 6.5, 7.5), rect(-18.0, 12.0, 6.5, 5.5)];
 /// The workshops that fetch their own (`Kind::fetches`).
 pub const FETCHERS: [Kind; 20] = [
-    Kind::Mill, Kind::Bakery, Kind::MushroomFarm, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Potter, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::StoneCircle,
+    Kind::Mill, Kind::Bakery, Kind::MushroomFarm, Kind::Smithy, Kind::Smelter, Kind::Spinner, Kind::Weaver, Kind::Tannery, Kind::TileKiln, Kind::Leatherworker, Kind::Brewery, Kind::Carpenter, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodwright, Kind::PowderMaker, Kind::CannonMaker, Kind::BombForge, Kind::StoneCircle, Kind::CrystalMine,
 ];
 
 // The stone circle (magic, `config::MAGIC`): a ring of trodden earth
@@ -879,13 +850,6 @@ const TANNERY: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(-15.5, 0.0, 4.5, 6.5
 const TANNERY_BARRELS: [((f32, f32), u8); 6] =
     [((-5.5, -10.5), M_LIME), ((-0.5, -10.5), M_LIME), ((-5.5, 0.0), M_BANNER), ((-0.5, 0.0), M_BANNER), ((-5.5, 10.5), M_RUST + 1), ((-0.5, 10.5), M_RUST + 1)];
 /// A sheep farm's shearing shed, and the fold beside it.
-/// A henhouse: a small coop under thatch; its fenced run behind it is
-/// ground it keeps (`Pose::owns`, HEN_RUN), not part of its body.
-/// (13 x 9, its run 19 x 17, since 2026-11-29, the owner's: 9 x 7 and
-/// 13 x 13 before.)
-const HENHOUSE: [Part; 1] = [rect(0.0, 0.0, 6.5, 4.5)];
-/// A henhouse's run, in its own terms: across u, and along v behind the coop.
-pub const HEN_RUN: ((f32, f32), (f32, f32)) = ((-9.5, 9.5), (-22.0, -5.0));
 const SHEEP_FARM: [Part; 2] = [rect(0.0, 0.0, 10.0, 7.0), rect(17.5, -2.0, 6.0, 8.0)];
 /// Where a sheep farm's hay rack and a pig farm's trough are set out from,
 /// inside the pen's gate.
@@ -987,14 +951,6 @@ pub const CLAY_SPOTS: [Spot; 4] = [
 /// A tile kiln's workshop, its round kiln at one side and the racks where
 /// the tiles dry at the other.
 const TILE_KILN: [Part; 3] = [rect(0.0, 0.0, 8.5, 6.5), disc(17.0, -1.0, 7.0), rect(-15.0, 0.0, 4.5, 6.5)];
-/// A potter's workshop with an open porch before it where the wheel
-/// stands, its small round kiln behind it and the shelves where the pots
-/// dry along one side (owner, 2026-11-21: unlike the tile kiln, whose kiln
-/// and racks stand at its sides). The porch is the front of the first part,
-/// so the door is at the porch's edge.
-const POTTER: [Part; 3] = [rect(0.0, 0.0, 8.5, 8.5), disc(0.0, -13.0, 5.0), rect(11.5, -2.5, 2.5, 6.0)];
-/// Where the potter's roof ends and its porch begins, from the middle.
-const POTTER_PORCH: f32 = 2.5;
 const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0, 6.5), rect(16.5, 12.5, 6.5, 5.5)];
 // A length of palisade, as deep as a market stall is wide - a walkway along
 // the top - and a gate, the same.
@@ -1098,7 +1054,6 @@ impl Kind {
             Kind::ThunderMortar => "THUNDER MORTAR",
             Kind::Stack => "STACK",
             Kind::Warehouse => "BARN",
-            Kind::Tavern => "TAVERN",
             Kind::Alehouse => "ALEHOUSE",
             Kind::FireBrigade => "FIRE BRIGADE",
             Kind::TownPlanner => "TOWN PLANNER",
@@ -1107,7 +1062,6 @@ impl Kind {
             Kind::Market => "MARKET",
             Kind::Dock => "FISHERY",
             Kind::Smithy => "SMITHY",
-            Kind::Well => "WELL",
             Kind::Bridge => "BRIDGE",
             Kind::Brewery => "BREWERY",
             Kind::Stable => "HORSE FARM",
@@ -1134,16 +1088,13 @@ impl Kind {
             Kind::Spinner => "SPINNER",
             Kind::ClayPit => "CLAY PIT",
             Kind::TileKiln => "BRICK KILN",
-            Kind::Potter => "POTTER",
             Kind::HayCutter => "HAY CUTTER",
             Kind::SheepFarm => "SHEEP FARM",
             Kind::PigFarm => "PIG FARM",
-            Kind::Henhouse => "HENHOUSE",
             Kind::Gate => "GATEHOUSE",
             Kind::Tower => "TOWER",
             Kind::Moat => "MOAT",
             Kind::FieldCamp => "KITCHEN TENT",
-            Kind::Graveyard => "GRAVEYARD",
         }
     }
 
@@ -1179,7 +1130,6 @@ impl Kind {
             Kind::ExplosiveStorage => &EXPLOSIVE_STORAGE,
             Kind::CannonTower => &CANNON_TOWER,
             Kind::Warehouse => &WAREHOUSE,
-            Kind::Tavern => &TAVERN,
             Kind::Alehouse => &ALEHOUSE_TOWER,
             Kind::FireBrigade => &FIRE_BRIGADE,
             Kind::TownPlanner => &TOWN_PLANNER,
@@ -1188,7 +1138,6 @@ impl Kind {
             Kind::Market => &MARKET,
             Kind::Dock => &DOCK,
             Kind::Smithy => &SMITHY,
-            Kind::Well => &WELL,
             Kind::Bridge => &BRIDGE,
             Kind::Brewery => &BREWERY,
             Kind::Stable => &STABLE,
@@ -1211,15 +1160,12 @@ impl Kind {
             Kind::Spinner => &SPINNER,
             Kind::ClayPit => &CLAY_PIT,
             Kind::TileKiln => &TILE_KILN,
-            Kind::Potter => &POTTER,
             Kind::HayCutter => &HAY_CUTTER,
             Kind::SheepFarm | Kind::PigFarm => &SHEEP_FARM,
-            Kind::Henhouse => &HENHOUSE,
             Kind::Gate => &GATEHOUSE,
             Kind::Tower => &TOWER,
             Kind::FieldCamp => &FIELD_CAMP,
             Kind::Moat => &MOAT,
-            Kind::Graveyard => &GRAVEYARD,
             Kind::TrainingGround => &TRAINING_GROUND,
             Kind::PavingYard => &PAVING_YARD,
             Kind::Rampart => &RAMPART,
@@ -1244,32 +1190,23 @@ impl Kind {
     pub fn zone(self) -> Option<Zone> {
         match self {
             k if k.is_home() => Some(Zone::Homes),
-            Kind::FirePit | Kind::Well | Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::FireBrigade | Kind::Henhouse => Some(Zone::Homes),
+            Kind::FirePit | Kind::Market | Kind::Alehouse | Kind::FireBrigade => Some(Zone::Homes),
             Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::MushroomFarm => Some(Zone::Farmland),
-            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CrystalMine => Some(Zone::Workshops),
+            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CrystalMine => Some(Zone::Workshops),
             Kind::Warehouse | Kind::StorageYard | Kind::Armory | Kind::ExplosiveStorage => Some(Zone::Stores),
             _ => None,
         }
     }
 
-    /// A tavern or an alehouse: where villagers drink of an evening and
-    /// travellers lodge.
+    /// An alehouse: where villagers drink of an evening (a tavern too, and
+    /// travellers lodged at both, till 2026-12-02).
     pub fn is_inn(self) -> bool {
-        matches!(self, Kind::Tavern | Kind::Alehouse)
+        self == Kind::Alehouse
     }
 
     /// Keeps ground clear beyond its footprint (`Pose::owns`).
     pub fn keeps_ground(self) -> bool {
-        matches!(self, Kind::Tavern | Kind::Alehouse | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Graveyard | Kind::Henhouse)
-    }
-
-    /// How many travellers an inn lodges a night.
-    pub fn inn_beds(self) -> u8 {
-        match self {
-            Kind::Tavern => TAVERN_BEDS,
-            Kind::Alehouse => ALEHOUSE_BEDS,
-            _ => 0,
-        }
+        matches!(self, Kind::Alehouse | Kind::SheepFarm | Kind::PigFarm | Kind::Stable)
     }
 
     /// How many layouts it has to choose from (`Pose::span`, `Game::fit_layout`).
@@ -1288,7 +1225,6 @@ impl Kind {
             Kind::House => Some((5.0, -8.0)),
             Kind::TownHouse => Some((-15.0, -7.0)),
             Kind::TownHall => Some((-18.0, -6.0)),
-            Kind::Tavern => Some((-12.0, -7.0)),
             Kind::Alehouse => Some((-7.0, -5.0)),
             Kind::Bakery => Some((18.0, -3.0)),
             Kind::Smithy => Some((17.0, 0.0)),
@@ -1311,22 +1247,19 @@ impl Kind {
             Kind::TownHouse => 8000,
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
             Kind::StoneWall => 7680,
-            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Graveyard | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::Rampart | Kind::Stack => 1280,
+            Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::Rampart | Kind::Stack => 1280,
             Kind::Moat => 1600,
             Kind::Gate => 2400,
-            Kind::Well => 1600,
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::HayCutter => 2880,
             Kind::Smelter => 9600,
-            Kind::Tavern => 14400,
             Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::TrainingGround | Kind::PavingYard | Kind::StoneCircle => 6400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::SheepFarm => 11200,
             Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar => 9600,
             Kind::ExplosiveStorage => 2560,
             Kind::PigFarm => 9600,
-            Kind::Henhouse => 2400,
             Kind::MushroomFarm => 6400,
-            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Potter => 9600,
+            Kind::Bakery | Kind::Smithy | Kind::Bridge | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Logistics | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory | Kind::Leatherworker | Kind::Tannery | Kind::Tower | Kind::Weaver | Kind::Spinner | Kind::TileKiln => 9600,
             Kind::Garrison => 12800,
             Kind::Dock => 8000,
             Kind::Market | Kind::ClayPit => 6400,
@@ -1358,18 +1291,17 @@ impl Kind {
             // (Soldiers carry their own tents; a moat is only dug.)
             // (A fire pit is a ring of stones: the owner, 2026-11-27.)
             Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::FirePit | Kind::Stack => 0,
-            Kind::Well | Kind::StorageYard | Kind::ArrowSupply | Kind::Graveyard => 8,
+            Kind::StorageYard | Kind::ArrowSupply => 8,
             // (A gatehouse is of stone, as its wall: `stone_cost`.)
             Kind::Gate => 0,
-            Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter | Kind::Henhouse => 10,
+            Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
             Kind::Smelter => 25,
             // (A forester's and a stone quarry's, as they are: `raised`.)
             Kind::Woodcutter => FORESTER_WOOD,
             Kind::Mine => QUARRY_WOOD,
             Kind::House | Kind::TownHouse | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
-            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter | Kind::MushroomFarm => 25,
+            Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::MushroomFarm => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
-            Kind::Tavern => 35,
             Kind::Garrison => 50,
             Kind::Bridge | Kind::Logistics => 50,
             Kind::Tower => 60,
@@ -1506,9 +1438,15 @@ impl Kind {
     }
 
     /// What it takes to build one, good by good: wood, stone, bricks, iron
-    /// ingots, cannons, rune stones (BUILD_GOODS of them).
+    /// ingots, cannons, rune stones, crystals (BUILD_GOODS of them).
     pub fn build_costs(self) -> [(Cargo, u32); BUILD_GOODS] {
-        [(Cargo::Wood, self.wood_cost()), (Cargo::Stone, self.stone_cost()), (Cargo::RoofTiles, self.brick_cost()), (Cargo::Iron, self.iron_cost()), (Cargo::Cannons, self.cannon_cost()), (Cargo::RuneStones, self.rune_cost())]
+        [(Cargo::Wood, self.wood_cost()), (Cargo::Stone, self.stone_cost()), (Cargo::RoofTiles, self.brick_cost()), (Cargo::Iron, self.iron_cost()), (Cargo::Cannons, self.cannon_cost()), (Cargo::RuneStones, self.rune_cost()), (Cargo::Crystals, self.crystal_cost())]
+    }
+
+    /// Crystals it takes to build one: a stone circle's STONE_CIRCLE_CRYSTALS
+    /// (the owner, 2026-12-02).
+    pub fn crystal_cost(self) -> u32 {
+        if self == Kind::StoneCircle { STONE_CIRCLE_CRYSTALS } else { 0 }
     }
 
     /// Rune stones it takes to build one: a mage tower's five, set in the
@@ -1564,8 +1502,8 @@ impl Kind {
     pub fn max_builders(self) -> u8 {
         match self {
             Kind::TownHall => 6,
-            Kind::Farm | Kind::Warehouse | Kind::Tavern | Kind::Mill | Kind::Bridge => 4,
-            Kind::FirePit | Kind::Well => 2,
+            Kind::Farm | Kind::Warehouse | Kind::Mill | Kind::Bridge => 4,
+            Kind::FirePit => 2,
             _ => 3,
         }
     }
@@ -1583,10 +1521,9 @@ impl Kind {
             Kind::CrystalMine => CRYSTAL_MINERS as u8,
             Kind::MushroomFarm => MUSHROOM_GROWERS,
             Kind::StoneCircle => CIRCLE_KEEPERS,
-            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::PowderMaker | Kind::BombForge => 2,
+            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::PowderMaker | Kind::BombForge => 2,
             Kind::CannonMaker => 3,
-            // (Nobody keeps a well since 2026-11-20: water is not needed.)
-            Kind::Graveyard | Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner | Kind::Henhouse => 1,
+            Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner => 1,
             _ => 0,
         }
     }
@@ -1631,13 +1568,10 @@ impl Kind {
             Kind::Spinner => "SPINNER",
             Kind::ClayPit => "CLAY DIGGER",
             Kind::TileKiln => "BRICK MAKER",
-            Kind::Potter => "POTTER",
             Kind::HayCutter => "HAY CUTTER",
             Kind::SheepFarm => "SHEPHERD",
             Kind::PigFarm => "SWINEHERD",
-            Kind::Henhouse => "HEN KEEPER",
             Kind::MushroomFarm => "MUSHROOM GROWER",
-            Kind::Graveyard => "GRAVEDIGGER",
             _ => "WORKER",
         }
     }
@@ -1676,7 +1610,7 @@ impl Kind {
             Kind::Woodcutter => Some(FORESTER_TOOL_BOOST),
             Kind::Farm => Some(TOOL_BOOST),
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => Some(MINE_TOOL_BOOST),
-            Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::Carpenter | Kind::Arrowsmith | Kind::Weaponsmith | Kind::Woodwright | Kind::Smelter | Kind::TileKiln | Kind::Potter => Some(WORKSHOP_TOOL_BOOST),
+            Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::Carpenter | Kind::Arrowsmith | Kind::Weaponsmith | Kind::Woodwright | Kind::Smelter | Kind::TileKiln => Some(WORKSHOP_TOOL_BOOST),
             _ => None,
         }
     }
@@ -1711,7 +1645,6 @@ impl Kind {
         matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::Logistics)
     }
 
-    /// What its upgrade costs, in gold.
     /// What an upgrade of one takes, brought to it (`Game::upgrade`).
     pub fn upgrade_cost(self) -> &'static [(super::npc::Cargo, u32)] {
         if self == Kind::Logistics { &LOGISTICS_UPGRADE } else { &MINE_UPGRADE }
@@ -1728,16 +1661,24 @@ impl Kind {
         if self.pit_quarry() { SULPHUR_TRACK } else { MINE_TRACK }
     }
 
-    /// The ground a mine digs out, if this is a mine.
+    /// The ground a mine digs out, if this is a mine: its miners dig, its
+    /// horses walk the gin, its own horse cart takes what it dug away.
     pub fn quarries(self) -> Option<u8> {
         match self {
             Kind::Mine => Some(G_ROCK),
             Kind::CoalMine => Some(G_COAL),
             Kind::IronMine => Some(G_IRON),
             Kind::SulphurMine => Some(ORE_SULPHUR),
-            Kind::CrystalMine => Some(ORE_CRYSTAL),
             _ => None,
         }
+    }
+
+    /// The node it must stand on: a mine's (`quarries`), or a crystal
+    /// mine's vein - a workshop since 2026-12-02 (the owner's: "like a
+    /// producer, like smithy"), black powder into crystals, with no horses
+    /// and no dig of its own.
+    pub fn vein(self) -> Option<u8> {
+        if self == Kind::CrystalMine { Some(ORE_CRYSTAL) } else { self.quarries() }
     }
 
     /// Where the bench outside a workplace stands: the first of its four
@@ -1754,29 +1695,14 @@ impl Kind {
         }
     }
 
-    /// The places to sit at a building, in its own coordinates: where one
-    /// sits, and what one is turned toward there. Round a fire pit, on its
-    /// benches; at a tavern's tables; on the bench outside a workplace.
+    /// The places to sit at a building of this kind, in its own
+    /// coordinates: where one sits, and what one is turned toward there.
+    /// Round a fire pit, on its benches; on the bench outside a workplace.
+    /// (An alehouse's tables are by its shape: `Pose::seats`.)
     pub fn seats(self) -> Vec<((f32, f32), (f32, f32))> {
         let front = self.front();
         match self {
             Kind::FirePit => [(2.0, 10.0), (10.0, 2.0)].into_iter().flat_map(|(a, b)| [(a, b), (-a, b), (a, -b), (-a, -b)]).map(|at| (at, (0.0, 0.0))).collect(),
-            Kind::Alehouse => ALEHOUSE_TABLES
-                .into_iter()
-                .map(|u| (u, front + ALEHOUSE_ROW))
-                .flat_map(|(u, v)| {
-                    let table = (u + 1.5, v + 1.5);
-                    [(u + 0.5, v + 4.5), (u + 2.5, v + 4.5), (u - 1.5, v + 1.5), (u + 4.5, v + 1.5)].map(|at| (at, table))
-                })
-                .collect(),
-            Kind::Tavern => TAVERN_ROWS
-                .into_iter()
-                .flat_map(|r| TAVERN_TABLES.into_iter().map(move |u| (u, front + r)))
-                .flat_map(|(u, v)| {
-                    let table = (u + 1.5, v + 1.5);
-                    [(u + 0.5, v + 4.5), (u + 2.5, v + 4.5), (u - 1.5, v + 1.5), (u + 4.5, v + 1.5)].map(|at| (at, table))
-                })
-                .collect(),
             kind => kind.bench().map_or(Vec::new(), |u| [u + 0.5, u + 2.5].map(|u| ((u, front + 1.5), (u, front + 9.0))).to_vec()),
         }
     }
@@ -1900,11 +1826,10 @@ impl Kind {
     pub fn field_radius(self) -> usize {
         match self {
             Kind::TownHall => HALL_RADIUS,
-            // The gravedigger fetches the dead from all over the town. (A
-            // charcoal burner is sited as a lodge is, at the forest's edge.)
-            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Graveyard | Kind::CharcoalBurner => LODGE_RADIUS,
+            // (A charcoal burner is sited as a lodge is, at the forest's edge.)
+            Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => LODGE_RADIUS,
             // Houses up to TAVERN_WALK_SECS away along the roads drink here.
-            Kind::Tavern | Kind::Alehouse => INN_RADIUS,
+            Kind::Alehouse => INN_RADIUS,
             // Iron is scarce, and may be found far out: its miners walk far.
             Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => (IRON_SEARCH / CELL as f32) as usize + 24,
             // So may a coal or stone quarry be, up to MINE_SEARCH out: its field
@@ -2059,7 +1984,6 @@ impl Pose {
             (Kind::Tannery, _) => &TANNERY_SPOTS,
             (Kind::SheepFarm | Kind::PigFarm, _) => &SHEEP_SPOTS,
             (Kind::ClayPit, _) => &CLAY_SPOTS,
-            (Kind::Well, _) => &WELL_SPOTS,
             (Kind::Mill, _) => &MILL_SPOTS,
             (Kind::Brewery, 1) => &BREWERY3_SPOTS,
             (Kind::Brewery, _) => &BREWERY_SPOTS,
@@ -2087,7 +2011,6 @@ impl Pose {
             (Kind::Smithy | Kind::Weaponsmith, _) => &FORGE_PILES,
             (Kind::Smelter, _) => &SMELTER_PILES,
             (Kind::Tannery, _) => &TANNERY_PILES,
-            (Kind::Well, _) => &WELL_PILES,
             (Kind::Warehouse, _) => &WAREHOUSE_PILES,
             (Kind::Dock, _) => &DOCK_PILES,
             (Kind::Logistics, _) => &LOGISTICS_PILES,
@@ -2132,36 +2055,34 @@ impl Pose {
     /// nothing else may be built on (since 2026-11-20, the owner's): a
     /// tavern's drinking yard, its tables and benches; a trading post's ring
     /// before it, room for the largest caravan to camp (`post_ring`); an
-    /// animal farm's pen and the lane to its gate, and a graveyard's fenced
-    /// ground, from the day they are marked out (since 2026-11-22, the
-    /// owner's: their fences go up only when they are finished).
+    /// animal farm's pen and the lane to its gate, from the day they are
+    /// marked out (since 2026-11-22, the owner's: their fences go up only
+    /// when they are finished).
     pub fn owns(&self, px: f32, py: f32) -> bool {
         let (u, v) = self.local(px, py);
         let front = self.front();
         match self.kind {
-            Kind::Tavern => u.abs() <= 25.0 && v >= front && v <= front + 16.0,
-            Kind::Alehouse => u.abs() <= 13.5 && v >= front && v <= front + 8.0,
-            Kind::SheepFarm | Kind::PigFarm | Kind::Stable => self.pen_box().is_some_and(|p| p.holds(u, v, 0.5) || p.lane(u, v)),
-            Kind::Henhouse => (HEN_RUN.0.0 - 0.5..=HEN_RUN.0.1 + 0.5).contains(&u) && (HEN_RUN.1.0 - 0.5..=HEN_RUN.1.1).contains(&v),
-            Kind::Graveyard => {
-                (u - GRAVE_PEN.0).abs() <= GRAVE_PEN_HALF + 1.0 && (v - GRAVE_PEN.1).abs() <= GRAVE_PEN_HALF + 1.0
+            // Its drinking yard before it, and along its free side (`alehouse_yard`).
+            Kind::Alehouse => {
+                let side = self.alehouse_side();
+                (u.abs() <= 13.5 && v >= front && v <= front + 8.0) || ((11.5..=22.5).contains(&(u * side)) && v >= -11.0 && v <= front + 8.0)
             }
+            Kind::SheepFarm | Kind::PigFarm | Kind::Stable => self.pen_box().is_some_and(|p| p.holds(u, v, 0.5) || p.lane(u, v)),
             _ => false,
         }
     }
 
     /// How far from its middle a building's ground reaches: its footprint,
-    /// or for an animal farm or a graveyard, its pen's.
+    /// or for an animal farm, its pen's, or an alehouse's yard's.
     pub fn reach_all(&self) -> f32 {
         if let Some(p) = self.pen_box() {
             let far = |u: f32| (u * u + p.v.0 * p.v.0).sqrt();
             return self.radius().max(far(p.u.0 - PEN_LANE)).max(far(p.u.1)) + 1.0;
         }
-        match self.kind {
-            Kind::Graveyard => GRAVE_PEN_HALF.hypot(-GRAVE_PEN.1 + GRAVE_PEN_HALF) + 1.0,
-            Kind::Henhouse => HEN_RUN.0.1.max(-HEN_RUN.0.0).hypot(-HEN_RUN.1.0) + 1.0,
-            _ => self.radius(),
+        if self.kind == Kind::Alehouse {
+            return self.radius().max(ALEHOUSE_REACH);
         }
+        self.radius()
     }
 
     pub fn contains(&self, px: f32, py: f32, margin: f32) -> bool {
@@ -2216,13 +2137,12 @@ impl Pose {
 
     /// Is this outline pixel a window? Seen from above, windows are in the
     /// walls - the outline - of the long sides, each two pixels wide: front
-    /// and back, but only the front of the tavern, with sheds behind it.
+    /// and back, but only the front of an alehouse.
     fn wall_window(&self, u: f32, v: f32) -> bool {
         let (wall, at, back): (f32, &[f32], bool) = match self.kind {
             Kind::House => (10.5, &[-4.5, 3.5], true),
             Kind::TownHouse => (10.5, &[-16.5, -6.5, 6.5, 16.5], true),
             Kind::TownHall => (12.5, &[-20.5, -14.5, 14.5, 20.5], true),
-            Kind::Tavern => (12.0, &[-26.5, -18.5, -10.5, 10.5, 18.5], false),
             Kind::Alehouse => (8.5, &[-8.5, -4.5, 4.5, 8.5], false),
             _ => return false,
         };
@@ -2284,11 +2204,6 @@ impl Pose {
         let roof = |style: u8, facing: f32| M_ROOF + style * ROOF_SHADES + ((1.0 - facing) * 2.0).round().clamp(0.0, 4.0) as u8;
         let parts = self.parts();
         let mine = self.kind.quarries().is_some();
-        // A standing stone, its outline dark, the face toward the light pale.
-        if self.kind == Kind::Graveyard {
-            let (su, sv) = (u - parts[0].u, v - parts[0].v);
-            return if !parts[0].holds(u, v, -1.0) { M_EDGE } else if su + sv < 0.0 { M_SPOIL } else { M_STONE };
-        }
         // A bridge is not built up but walked on: planks, with a rail each side.
         if self.kind == Kind::Bridge {
             return if u.abs() > 6.5 { C_RAIL } else { C_BRIDGE };
@@ -2355,7 +2270,7 @@ impl Pose {
         if !parts.iter().any(|p| p.holds(u, v, -1.0)) {
             let in_body = parts[0].holds(u, v, 0.0);
             let at_door = in_body && v > self.front() - 1.0 && u.abs() < 2.0;
-            return if matches!(self.kind, Kind::FirePit | Kind::Well) {
+            return if matches!(self.kind, Kind::FirePit) {
                 M_STONE
             } else if self.kind.is_yard() {
                 // A low rail all round, open at the gate in front.
@@ -2480,16 +2395,6 @@ impl Pose {
                     M_ASH
                 } else {
                     masonry
-                }
-            }
-            // A ring of coursed stone round dark water, the windlass beam across it.
-            (Kind::Well, _) => {
-                if pu * pu + pv * pv >= 12.0 {
-                    masonry
-                } else if pv.abs() < 0.5 {
-                    M_FRAME
-                } else {
-                    M_WELL
                 }
             }
             (Kind::Bridge, _) => C_BRIDGE,
@@ -2643,16 +2548,6 @@ impl Pose {
                     }
                 }
             }
-            // Thatch, and two chimneys behind. Bounds lie between pixel centres.
-            (Kind::Tavern, 0) => {
-                if ((-13.5..-10.5).contains(&pu) || (9.5..12.5).contains(&pu)) && (-7.5..-4.5).contains(&pv) {
-                    M_CHIMNEY
-                } else {
-                    gable_u(0)
-                }
-            }
-            // The stable: a plank roof with its ridge front to back.
-            (Kind::Tavern, 2) => gable_v(3),
             // An alehouse's hall: its own roof, a chimney at the back.
             (Kind::Alehouse, 0) => {
                 if (-8.5..-5.5).contains(&pu) && (-6.5..-3.5).contains(&pv) {
@@ -2684,17 +2579,6 @@ impl Pose {
                     M_CHIMNEY
                 } else {
                     gable_u(1)
-                }
-            }
-            // The storehouse: a plank roof crossed by beams, a row of barrels along it.
-            (Kind::Tavern, _) => {
-                let k = pu.round() as i32;
-                if pv > 4.0 && k.rem_euclid(6) < 2 {
-                    M_SILO
-                } else if k.rem_euclid(8) < 2 {
-                    M_RIDGE
-                } else {
-                    gable_u(3)
                 }
             }
             // A round tower under a red cap tiled in rings, and the shed beside it.
@@ -2828,7 +2712,6 @@ impl Pose {
             // The sty under planks, and its feed shed with the grain sacks
             // showing at the door.
             // The coop under thatch.
-            (Kind::Henhouse, _) => gable_u(0),
             (Kind::PigFarm, 0) => gable_u(1),
             (Kind::PigFarm, _) => {
                 if pu.abs() < 2.0 && pv > 5.5 {
@@ -2902,7 +2785,6 @@ impl Pose {
             // (Drawn above, before the outline.)
             (Kind::StoneWall | Kind::Gate | Kind::Rampart, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
-            (Kind::Graveyard, _) => M_STONE,
             // (Drawn above, before the outline: `circle`.)
             (Kind::StoneCircle, _) => self.circle(pu, pv),
             // (Never stamped: `Kind::Stack`.)
@@ -3231,50 +3113,6 @@ impl Pose {
                     roof(2, 0.5)
                 }
             }
-            // The potter's under shingles, and before it the porch: planks,
-            // a post at each front corner, and the wheel with clay on it.
-            // Behind, its small round kiln, the fire mouth at the back;
-            // along the side, shelves of pots drying.
-            (Kind::Potter, 0) if pv > POTTER_PORCH => {
-                let wheel = pu * pu + (pv - 5.5) * (pv - 5.5);
-                if wheel < 1.2 {
-                    M_RUST
-                } else if wheel < 5.0 {
-                    M_STONE
-                } else if pu.abs() > 7.0 && pv > 7.0 {
-                    M_FRAME
-                } else if (pu.round() as i32).rem_euclid(3) == 0 {
-                    M_FRAME
-                } else {
-                    M_LOGS
-                }
-            }
-            (Kind::Potter, 0) => {
-                // (The ridge midway between the back wall and the porch.)
-                let rv = pv + (8.5 - POTTER_PORCH) / 2.0;
-                if rv.abs() < 0.5 { M_RIDGE } else { texture(roof(1, front * rv.signum()), 1, rv.abs(), pu, 0) }
-            }
-            (Kind::Potter, 1) => {
-                let r2 = pu * pu + pv * pv;
-                if pv < -2.5 && pu.abs() < 1.0 {
-                    M_EMBER
-                } else if r2 > 14.0 {
-                    M_STONE
-                } else if r2 < 2.0 {
-                    M_ASH
-                } else {
-                    M_RUST
-                }
-            }
-            (Kind::Potter, _) => {
-                if (pv.round() as i32).rem_euclid(3) == 0 {
-                    M_FRAME
-                } else if (pu.round() as i32).rem_euclid(2) == 0 {
-                    M_RUST
-                } else {
-                    M_RUST + 1
-                }
-            }
             // The leatherworker's under shingles; a rack of poles with cut leather hung on it.
             (Kind::Leatherworker, 0) => gable_u(1),
             (Kind::Leatherworker, _) => {
@@ -3464,7 +3302,7 @@ impl Pose {
         // (Walls, moats and gatehouses are checked along their lines, `wall.rs`.)
         let fort = self.kind.laid();
         // Whoever else keeps ground clear (`owns`): a tavern, an alehouse, a
-        // trading post, an animal farm, a graveyard - those near enough,
+        // trading post, an animal farm - those near enough,
         // picked out once. (The trader's own tents and fire go up in a
         // post's ring.)
         let same = |p: &Pose, q: &Pose| p.x == q.x && p.y == q.y && p.kind == q.kind;
@@ -3509,7 +3347,7 @@ impl Pose {
             }
         });
         // A tavern's yard, a trading post's ring, an animal farm's pen and
-        // lane, a graveyard's ground: clear of anything built, and of the
+        // lane: clear of anything built, and of the
         // ground any other keeps (no pen on another, the owner's, 2026-11-22).
         if reason.is_none() && self.kind.keeps_ground() {
             let r = self.reach_all().max(40.0) as i32 + 2;
@@ -3787,7 +3625,7 @@ impl Pose {
     /// block at a woodcutter's; baskets at a forager's; a smoking rack at a
     /// hunter's lodge; stock behind
     /// the market stalls; barrels at a dock; a trough and hay at a stable;
-    /// logs to sit on round a fire pit; a bucket by a well. A home's things
+    /// logs to sit on round a fire pit. A home's things
     /// stay within its width, so the next house in the row can stand close.
     pub fn yard(&self, mut f: impl FnMut(i32, i32, u8)) {
         // A barrel from above, its rim lit on the side toward the light; a
@@ -3965,26 +3803,6 @@ impl Pose {
                     }
                 }
             }
-            Kind::Henhouse => {
-                // The run behind the coop, fenced all round, a perch across
-                // it and straw strewn about.
-                let ((u0, u1), (v0, v1)) = HEN_RUN;
-                let run = |a: f32, b: f32| (0..=((b - a) * 2.0) as u32).map(move |k| a + k as f32 * 0.5);
-                for u in run(u0, u1) {
-                    put(u, v0, C_FENCE);
-                    put(u, v1, C_FENCE);
-                }
-                for v in run(v0, v1) {
-                    put(u0, v, C_FENCE);
-                    put(u1, v, C_FENCE);
-                }
-                for u in run(-5.0, 5.0) {
-                    put(u, v0 + 3.0, M_FRAME);
-                }
-                for (u, v) in [(-6.0, -8.0), (3.0, -11.0), (6.0, -16.0), (-3.0, -14.0), (0.0, -7.0), (-6.0, -18.0), (4.0, -8.0)] {
-                    put(u, v, M_HAY);
-                }
-            }
             Kind::PigFarm => {
                 // The pen behind the sty, fenced, its ground trodden to mud,
                 // a trough inside the gate.
@@ -4038,27 +3856,6 @@ impl Pose {
                     let k = k as f32;
                     for (u, v) in [(k, 11.0), (k, -11.0), (11.0, k), (-11.0, k)] {
                         put(u, v, M_FRAME);
-                    }
-                }
-            }
-            Kind::Well => {
-                for (du, dv, m) in BARREL {
-                    put(6.0 + du, 3.0 + dv, m);
-                }
-            }
-            Kind::Graveyard => {
-                // A square fence behind the stone, open at the gate, a post
-                // either side of it and at each corner.
-                let (pu, pv, h) = (GRAVE_PEN.0, GRAVE_PEN.1, GRAVE_PEN_HALF);
-                for k in -(h as i32)..=h as i32 {
-                    let k = k as f32;
-                    let corner = k.abs() == h;
-                    for (u, v) in [(pu + k, pv - h), (pu - h, pv + k), (pu + h, pv + k)] {
-                        put(u, v, if corner { M_FRAME } else { C_FENCE });
-                    }
-                    let gate = k.abs() < GATE_HALF;
-                    if !gate {
-                        put(pu + k, pv + h, if corner || k.abs() < GATE_HALF + 1.5 { M_FRAME } else { C_FENCE });
                     }
                 }
             }
@@ -4136,41 +3933,20 @@ impl Pose {
                 }
             }
             Kind::Alehouse => {
-                // Two lanterns on posts, and the one row of tables, a bench along each side.
-                for (u, v) in ALEHOUSE_LANTERNS {
-                    put(u, front + v, M_LANTERN);
+                // Lanterns on posts, and the tables, a bench along each
+                // side: a row before it and two along its free side.
+                let (tables, lanterns) = self.alehouse_yard();
+                for (u, v) in lanterns {
+                    put(u, v, M_LANTERN);
                 }
-                for u in ALEHOUSE_TABLES {
+                for (u, v) in tables {
                     for du in 0..4 {
-                        let (u, v) = (u + du as f32, front + ALEHOUSE_ROW);
+                        let u = u + du as f32;
                         put(u, v, M_BARREL);
                         put(u, v + 1.0, M_BARREL + 1);
                         put(u, v + 2.0, M_BARREL + 1);
                         put(u, v + 3.0, M_BARREL);
                     }
-                }
-            }
-            Kind::Tavern => {
-                // Lanterns on posts about the drinking yard.
-                for (u, v) in TAVERN_LANTERNS {
-                    put(u, front + v, M_LANTERN);
-                }
-                // Two rows of tables, a bench along each side.
-                for r in TAVERN_ROWS {
-                    for u in TAVERN_TABLES {
-                        for du in 0..4 {
-                            let u = u + du as f32;
-                            put(u, front + r, M_BARREL);
-                            put(u, front + r + 1.0, M_BARREL + 1);
-                            put(u, front + r + 2.0, M_BARREL + 1);
-                            put(u, front + r + 3.0, M_BARREL);
-                        }
-                    }
-                }
-                // The hitching rail in the yard behind, on posts.
-                for u in -1..=11i32 {
-                    let post = u == -1 || u == 11 || u == 5;
-                    put(u as f32, TAVERN_HORSE_V - 4.0, if post { M_LOGS } else { M_FRAME });
                 }
             }
             _ => {}
@@ -4285,20 +4061,16 @@ impl Pose {
     }
 
     /// The ground of its yard beyond its own parts, as world pixels: a
-    /// mine's horse gin and pen, an animal farm's pen, a henhouse's run, a
-    /// graveyard's fenced ground. Nothing for a building without one. Cleared of trees and
+    /// mine's horse gin and pen, an animal farm's pen.
+    /// Nothing for a building without one. Cleared of trees and
     /// loose stones with the rest of the site (`Game::site_tree`,
     /// `Game::site_stone`; the owner's, 2026-11-29).
     pub fn yard_ground(&self, mut f: impl FnMut(i32, i32) -> bool) -> Option<(i32, i32)> {
         let pen = self.pen_box();
         let ((u0, u1), (v0, v1)) = match (pen, self.kind) {
             (Some(p), _) => (p.u, p.v),
-            (None, Kind::Graveyard) => {
-                let (pu, pv) = GRAVE_PEN;
-                ((pu - GRAVE_PEN_HALF, pu + GRAVE_PEN_HALF), (pv - GRAVE_PEN_HALF, pv + GRAVE_PEN_HALF))
-            }
-            (None, Kind::Henhouse) => HEN_RUN,
-            (None, k) if k.quarries().is_some() => {
+            // (A crystal mine's too: its gin and pen stand, empty.)
+            (None, k) if k.vein().is_some() => {
                 let (gu, gv) = k.gin();
                 ((gu - 9.0, gu + 9.0), (gv - 9.0, gv + 21.0))
             }
@@ -4342,23 +4114,43 @@ impl Pose {
         self.world(0.0, -14.0 - (k % 2) as f32 * 4.0)
     }
 
-    /// A graveyard's plots, in its own terms: the corner of each grave at the
-    /// head end, row by row from the back of the fenced ground toward the
-    /// gate - so the gravedigger never has to climb over a grave to reach the
-    /// next - each row from the middle out. The graves lie head to the back.
-    pub fn plots(&self) -> Vec<(f32, f32)> {
-        let (pu, pv) = GRAVE_PEN;
-        let inner = GRAVE_PEN_HALF - 2.5;
-        let mut plots = Vec::new();
-        let mut v = pv - inner + 1.0;
-        while v + GRAVE.1 < pv + inner {
-            let mut row: Vec<(f32, f32)> = (-5..=5).map(|k| (pu + k as f32 * GRAVE_PITCH.0 - GRAVE.0 / 2.0, v)).collect();
-            row.retain(|&(u, _)| u >= pu - inner && u + GRAVE.0 <= pu + inner);
-            row.sort_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
-            plots.extend(row);
-            v += GRAVE_PITCH.1;
+    /// The side of an alehouse its tower, wing or lean-to is not on, as a
+    /// sign along u: its wing stands on +u in the second shape, its tower
+    /// and lean-to on -u in the others.
+    pub fn alehouse_side(&self) -> f32 {
+        if self.layout() == 1 { -1.0 } else { 1.0 }
+    }
+
+    /// An alehouse's tables - the pixel each one's four by four start at,
+    /// along u and v - and its lanterns' pixels, in its own terms (as
+    /// `yard` puts them): a row of tables before it, a lantern at each
+    /// front corner, and two of each along its free side
+    /// (`alehouse_side`), mirrored there.
+    pub fn alehouse_yard(&self) -> (Vec<(f32, f32)>, Vec<(f32, f32)>) {
+        let (front, side) = ((self.front() + 1.0).floor(), self.alehouse_side());
+        let tables = ALEHOUSE_TABLES.iter().map(|&u| (u, front + ALEHOUSE_ROW)).chain(ALEHOUSE_SIDE_TABLES.iter().map(|&(u, v)| if side > 0.0 { (u, v) } else { (-u - 3.0, v) })).collect();
+        let lanterns = ALEHOUSE_LANTERNS.iter().map(|&(u, v)| (u, front + v)).chain(ALEHOUSE_SIDE_LANTERNS.iter().map(|&(u, v)| (side * u, v))).collect();
+        (tables, lanterns)
+    }
+
+    /// The places to sit at it, in its own coordinates: where one sits, and
+    /// what one is turned toward there - round an alehouse's tables, four
+    /// to a table (24 since 2026-12-02, 16 before); else its kind's
+    /// (`Kind::seats`).
+    pub fn seats(&self) -> Vec<((f32, f32), (f32, f32))> {
+        if self.kind != Kind::Alehouse {
+            return self.kind.seats();
         }
-        plots
+        // (Half a pixel nearer the door than the pixels `yard` puts.)
+        self.alehouse_yard()
+            .0
+            .into_iter()
+            .flat_map(|(u, v)| {
+                let v = v - 0.5;
+                let table = (u + 1.5, v + 1.5);
+                [(u + 0.5, v + 4.5), (u + 2.5, v + 4.5), (u - 1.5, v + 1.5), (u + 4.5, v + 1.5)].map(|at| (at, table))
+            })
+            .collect()
     }
 
     /// Where a dock's boats lie moored: alongside the pier, one either side.
@@ -4749,8 +4541,6 @@ pub struct Building {
     pub happy_since: i32,
     pub roofing: bool,
     pub roof_work: u32,
-    /// Until when (day) the household's pottery lasts (`HouseNeed::Pottery`).
-    pub pots_until: i32,
     /// Since when (day) the household has been unhappy (-1: not now), and
     /// whether it is packing up to leave (`npc::decide`).
     pub unhappy_since: i32,
@@ -4763,8 +4553,6 @@ pub struct Building {
     /// The tick at which villagers finished building it (0: it was not
     /// built by them): a flag flies from it for a while after.
     pub raised: u64,
-    /// Travellers' horses tied at a tavern's rail tonight, with hay set out.
-    pub tied: u8,
     /// A garrison: where its new companies meet (else the spawn point, or
     /// out before its door).
     pub rally: Option<(f32, f32)>,
@@ -4776,6 +4564,13 @@ pub struct Building {
     pub policy: [Flow; GOODS],
     #[serde(with = "crate::save::by_good")]
     pub flow: [Flow; GOODS],
+    /// The goods a yard or barn is barred from taking in (the owner,
+    /// 2026-12-02: "a way to disable input of resources"): none of them is
+    /// brought or handed in there - it has no room for them (`room`) - and
+    /// what it holds of them is sent away (`Game::plan_flows`). Taken out
+    /// as ever. All false: it takes everything it keeps.
+    #[serde(with = "crate::save::by_good")]
+    pub barred: [bool; GOODS],
     /// A wall's or moat's section: its own pixels along the line (`wall.rs`).
     pub line: Option<Box<super::wall::Piece>>,
     /// A fishery's deck along the water's edge, laid when it is finished:
@@ -4897,6 +4692,10 @@ impl Building {
     #[inline(always)]
     fn room_given(&self, cargo: usize, held: Option<u32>) -> u32 {
         use super::npc::Cargo;
+        // (Barred by the player: no room for it at all.)
+        if self.barred[cargo] {
+            return 0;
+        }
         let mut base = self.kind().store_room(cargo);
         // A yard or a barn: its whole room, less what the other goods in it
         // take up.
@@ -5147,7 +4946,7 @@ impl Kind {
             Mill => &[&[Farm]],
             Bakery => &[&[Mill]],
             Brewery => &[&[Farm]],
-            Tavern | Alehouse => &[&[Brewery]],
+            Alehouse => &[&[Brewery]],
             PigFarm => &[&[Farm]],
             // (A brick kiln for the bricks they are built of: 2026-11-25.)
             Smelter => &[&[Woodcutter], &[IronMine], &[CoalMine, CharcoalBurner], &[TileKiln]],
@@ -5172,7 +4971,6 @@ impl Kind {
             Spinner => &[&[Woodcutter], &[SheepFarm]],
             Weaver => &[&[Woodcutter], &[Spinner]],
             TileKiln => &[&[Woodcutter], &[ClayPit]],
-            Potter => &[&[Woodcutter], &[ClayPit]],
             Carpenter => &[&[Woodcutter]],
             _ => &[],
         }

@@ -722,6 +722,21 @@ march's are as they were: there a raid comes from a side of its own, and the dro
 town is the owner's of 2026-11-29. On the owner's valley the raids halted 100 to 600 px from
 where they did.
 
+**Stuck short of the line** (2026-12-02, the owner: "Check why my enemy army got stuck on my
+latest save"). Raid 5 of his save, 44 skeletons and a giant, stood 80 px short of its halt's
+line, stepping half a pixel to and fro each tick, never halting, never storming. Its spot lay
+by a spur of rock, more than 400 px out from his wall, where the wide berth is whole and the
+dead's own way runs along the line to keep off the rock, not in to it. Come within the front's
+half breadth of the spot, one walked its own way - out of the spot's reach - and `aim_step`
+brought it back, tick after tick. And where the front at the spot faced along the line (the
+dead's own way there, on a map built for the test), all come up from that side stood as ahead
+of it. Now the front at the spot faces straight in (down the slope of how far the town is), and
+one come to the spot but not yet at its halt steps straight in while its own way leads off
+more than 60°. His raid halted and stormed within 500 ticks;
+`dead::tests::a_raid_whose_way_leads_off_by_its_spot_still_gathers_there_and_storms` (a walled
+town, rock to the north-east, the spot by it) halts 240 ticks after the first comes to its
+spot, 4,145 before.
+
 ## Sources
 
 - Treuille, Cooper, Popović, "Continuum Crowds", ACM Transactions on Graphics 25(3), SIGGRAPH

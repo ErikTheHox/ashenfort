@@ -129,7 +129,7 @@ impl Game {
     pub(super) fn takes_aim(&self, n: &mut Npc) -> bool {
         // (One taken into the town's guard since keeps the bow, but the
         // watch fights with the sword.)
-        if !self.bowman(n, self.clock.day()) || !n.bow || n.arrows == 0 || matches!(n.state, State::Fire | State::Cart | State::Hide | State::Home | State::Tent) || !n.visible() {
+        if !self.bowman(n, self.clock.day()) || !n.bow || n.arrows == 0 || matches!(n.state, State::Fire | State::Hide | State::Home | State::Tent) || !n.visible() {
             return false;
         }
         // (Not with one too close already: they run.)

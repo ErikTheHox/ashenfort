@@ -2,7 +2,7 @@
 //! its own behind the menu, at dusk, its people about. Built out (the
 //! owner, later the same day: "a lot more built out", "more dynamic angles
 //! for buildings and roads"): a road that swings across it, lanes off the
-//! road at their own angles, rows of houses turned along them, a tavern by
+//! road at their own angles, rows of houses turned along them, an alehouse by
 //! a lake with its fishing dock, the hall and its market, workshops,
 //! stores, pens, fire pits, watchtowers, a wood all round. The same every
 //! start but for the weather: half the time a summer thunderstorm, rain
@@ -33,7 +33,7 @@ const TICKS_A_SECOND: f32 = 12.0;
 const CART_SPEED: f32 = 18.0;
 const CART_GAP: (f32, f32) = (9.0, 16.0);
 /// Seconds of the scene run before it is first shown: its people come from
-/// the hall in that time, and most gather at the tavern.
+/// the hall in that time, and most gather at the alehouse.
 const WARM_SECONDS: u32 = 110;
 /// Where the road runs at `x`: no straight line - it swings down across
 /// the town from the north-west to the south-east, with a small waver on it.
@@ -45,7 +45,7 @@ pub fn road_y(x: f32) -> f32 {
 /// The lanes off the road (the owner, 2026-11-24: "more dynamic angles for
 /// buildings and roads"), each a run of points in the town's own terms:
 /// north-east up to the hall, a back lane north off it, one south-east to
-/// the far houses, one north-west past the tavern's neighbours, a path
+/// the far houses, one north-west past the alehouse's neighbours, a path
 /// down to the dock, and one north behind the menu to the top of the frame.
 /// (Since 2026-11-27, the owner's "support 4k screens, so a slightly
 /// bigger town": the lanes run on past where a 1920 x 1080 window sees them,
@@ -99,17 +99,16 @@ const ROWS: [(usize, f32, f32, f32, Kind); 28] = [
 
 /// The town's other buildings: the kind, where, and the way its front
 /// faces in degrees (0 east, 90 south, 270 north) - none square to the
-/// frame but the tavern's neighbour the dock, which the shore sets.
-const TOWN: [(Kind, f32, f32, f32); 36] = [
-    // The tavern between the road and the water, its door to the road.
-    (Kind::Tavern, 196.0, 316.0, 285.0),
+/// frame but the alehouse's neighbour the dock, which the shore sets.
+const TOWN: [(Kind, f32, f32, f32); 33] = [
+    // The alehouse between the road and the water, its door to the road.
+    (Kind::Alehouse, 196.0, 316.0, 285.0),
     (Kind::FirePit, 236.0, 258.0, 100.0),
     // The hall at the head of the north-east lane, the market before it.
     (Kind::TownHall, 640.0, 232.0, 205.0),
     (Kind::Market, 492.0, 300.0, 315.0),
     (Kind::Market, 508.0, 288.0, 315.0),
     (Kind::Market, 444.0, 296.0, 240.0),
-    (Kind::Well, 478.0, 318.0, 135.0),
     // Workshops south of the road at the right, their backs to the wood.
     (Kind::Smithy, 410.0, 372.0, 290.0),
     (Kind::Bakery, 528.0, 362.0, 255.0),
@@ -118,7 +117,6 @@ const TOWN: [(Kind, f32, f32, f32); 36] = [
     (Kind::Brewery, 612.0, 290.0, 200.0),
     (Kind::Weaver, 632.0, 414.0, 280.0),
     (Kind::Tannery, 676.0, 300.0, 210.0),
-    (Kind::Potter, 156.0, 296.0, 280.0),
     // Stores by the road.
     (Kind::Warehouse, 372.0, 220.0, 150.0),
     (Kind::StorageYard, 548.0, 318.0, 285.0),
@@ -135,10 +133,9 @@ const TOWN: [(Kind, f32, f32, f32); 36] = [
     (Kind::Forager, 250.0, 170.0, 80.0),
     (Kind::FirePit, 500.0, 214.0, 60.0),
     (Kind::FirePit, 516.0, 398.0, 300.0),
-    // Watch over the road at either end, and the graves on the hill.
+    // Watch over the road at either end.
     (Kind::Tower, 30.0, 246.0, 180.0),
     (Kind::Tower, 690.0, 352.0, 0.0),
-    (Kind::Graveyard, 560.0, 150.0, 170.0),
     // The ring: a farm by each of the fields (`FIELDS`), a charcoal burner
     // and a hunter out in the wood.
     (Kind::Farm, 470.0, 482.0, 80.0),
@@ -203,7 +200,7 @@ pub struct Scene {
     owed: f32,
     /// The day it plays, at dusk.
     day: u32,
-    /// The buildings kept stocked: the tavern, the fire pit, the houses.
+    /// The buildings kept stocked: the alehouse, the fire pit, the houses.
     stocked: Vec<u16>,
     /// The horse carts on the road: where each is along it, which way it
     /// goes (1 east, -1 west) and its load; seconds till the next sets out;
@@ -234,7 +231,7 @@ impl Scene {
     pub fn new(rain: bool) -> Scene {
         let mut world = World::blank(SIZE);
         // The menu stands over the middle (world x 233 to 407, y 242 to
-        // 397, at any window): the tavern, the lake and its dock at the left,
+        // 397, at any window): the alehouse, the lake and its dock at the left,
         // the hall, the market and the workshops at the right, houses along
         // every lane, the road swinging across between them, woods about.
         // The lake south of the road at the left, deep in its middle.
@@ -407,7 +404,7 @@ impl Scene {
             .unwrap_or(summer)
     }
 
-    /// Ale at the tavern, wood at the fire and the hearths, food in the
+    /// Ale at the alehouse, wood at the fire and the hearths, food in the
     /// pantries: what the town would carry there.
     fn stock(&mut self) {
         for &i in &self.stocked {

@@ -11,6 +11,8 @@ mod card;
 pub const ORDER_TYPING: u8 = 3;
 pub const CAP_TYPING: u8 = 4;
 pub const TARGET_TYPING: u8 = 5;
+/// A minimum target's - and + step (`Session::step`).
+const TARGET_STEP: u32 = 10;
 pub mod sounds;
 pub mod tools;
 pub mod status;
@@ -264,7 +266,6 @@ const MENU: [(&str, &[Tool]); 9] = [
             Tool::Build(Kind::House),
             Tool::Build(Kind::TownHouse),
             Tool::Build(Kind::FirePit),
-            Tool::Build(Kind::Tavern),
             Tool::Build(Kind::Alehouse),
             Tool::Build(Kind::Market),
         ],
@@ -287,7 +288,6 @@ const MENU: [(&str, &[Tool]); 9] = [
         &[
             Tool::Build(Kind::MushroomFarm),
             Tool::Build(Kind::PigFarm),
-            Tool::Build(Kind::Henhouse),
             Tool::Build(Kind::Mill),
             Tool::Build(Kind::Bakery),
             Tool::Build(Kind::Brewery),
@@ -323,7 +323,6 @@ const MENU: [(&str, &[Tool]); 9] = [
             Tool::Build(Kind::Spinner),
             Tool::Build(Kind::Weaver),
             Tool::Build(Kind::TileKiln),
-            Tool::Build(Kind::Potter),
             Tool::Build(Kind::Stable),
         ],
     ),
@@ -345,7 +344,6 @@ const MENU: [(&str, &[Tool]); 9] = [
             // (The town planner first: the owner, 2026-11-25.)
             Tool::Build(Kind::TownPlanner),
             Tool::Build(Kind::Bridge),
-            Tool::Build(Kind::Graveyard),
             Tool::Build(Kind::FireBrigade),
             // (Before the demolish tool, which has keys of its own: 2026-11-27.)
             Tool::Build(Kind::PavingYard),
@@ -610,7 +608,6 @@ fn gathered(kind: Kind) -> Vec<Batch> {
         Kind::HayCutter => vec![out(Cargo::Hay, HAY_CARRY as u32)],
         Kind::SheepFarm => vec![out(Cargo::Wool, 1), out(Cargo::Meat, MEAT_PER_SHEEP as u32), out(Cargo::Hides, 1)],
         Kind::PigFarm => vec![out(Cargo::Meat, MEAT_PER_PIG as u32), out(Cargo::Hides, 1)],
-        Kind::Henhouse => vec![out(Cargo::Eggs, HEN_EGGS as u32)],
         Kind::Farm => [Cargo::Grain, Cargo::Potatoes, Cargo::Hemp].map(|c| out(c, 0)).to_vec(),
         _ => Vec::new(),
     }
@@ -729,7 +726,6 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         let extra = match kind {
             Kind::Mill => "TWICE AS FAST ON THE WATER, ELSE AS FAST AS THE WIND".to_string(),
             Kind::Bakery => format!("AND {BAKE_COAL} COAL A BATCH FOR THE OVEN - NO BREAD WITHOUT IT"),
-            Kind::Well => "WATER FOR THE BUCKET LINES WHEN A FIRE BREAKS OUT".to_string(),
             Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
             Kind::Tannery => "AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - EVERY HIDE THERE IS, WHILE THERE IS ROOM FOR THE LEATHER".to_string(),
@@ -738,14 +734,14 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Weaver => "OR A COAT FROM 2 YARN AND 1 LEATHER, COATS FIRST - COATS AND CLOTHES TOGETHER FOR THOSE WITH NOTHING WARM BY SPRING, AND A STOCK BY THE PEOPLE - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
             Kind::ClayPit => format!("STANDS BY WATER, WITHIN {CLAY_WATER:.0} PX - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
             Kind::TileKiln => format!("AND A UNIT OF COAL A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
-            Kind::Potter => format!("AND A UNIT OF COAL A BATCH - A HOUSE OF TIER 2 OR MORE WANTS POTTERY, WHICH LASTS {} YEARS", POTTERY_DAYS / YEAR_DAYS as i32),
             Kind::MushroomFarm => format!("MUSHROOMS GROWN ON WOOD, ALL YEAR, WINTER TOO - {MUSHROOM_BATCHES} BATCHES A DAY - WHILE THE TOWN IS SHORT OF FOOD"),
+            Kind::CrystalMine => "BLASTED OUT OF THE ROCK, FOR THE STONE CIRCLE - GOES ONTO A CRYSTAL VEIN, OF WHICH THERE ARE FEW, AND TURNS ROUND IT".to_string(),
             _ => String::new(),
         };
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
     }
     let lines: &[&str] = match kind {
-        Kind::TownHall => &["A BARN AND A STORAGE YARD COME WITH IT, FOR THE FIRST FOOD AND WOOD - IT STORES NOTHING ITSELF", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
+        Kind::TownHall => &["A BARN AND A STORAGE YARD COME WITH IT, FOR THE FIRST FOOD AND WOOD - IT STORES NOTHING ITSELF", "KEEPS THE GUARDS"],
         Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES FUEL FROM AUTUMN"],
         Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES FUEL FROM AUTUMN - NO GARDEN"],
         Kind::Farm => &["GRAIN, POTATOES OR HEMP - IT CHOOSES", "MEAT AND HIDES - HONEY - YARN IN WINTER"],
@@ -764,22 +760,18 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::StoneCircle => &["INFUSES A BLUE CRYSTAL WITH ALE INTO A RED RUNE STONE - FOR THE MAGE TOWER AND THE THUNDER MORTAR", "ITS RUNES ARE PAINTED RED, AND GLOW AT NIGHT"],
         Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS AND 20 BARRELS OF BLACK POWDER WHERE THE CANNON TOWERS WANT THEM", "GATHERS THEM FROM THE STORES"],
         Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
-        Kind::CrystalMine => &["BLASTS BLUE CRYSTALS OUT OF THE ROCK - A BARREL OF BLACK POWDER FOR EVERY 5 - FOR THE STONE CIRCLE", "GOES ONTO A CRYSTAL VEIN, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
-        Kind::Tavern => &["32 SEATS: A THIRD OF THE GROWN-UPS OF HOUSES WITHIN A 20 SECOND WALK SPEND THEIR EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
-        Kind::Alehouse => &["A SMALL TAVERN: 16 SEATS FOR HOUSES WITHIN A 20 SECOND WALK - IN ONE OF THREE SHAPES", "LODGES 4 TRAVELLERS A NIGHT AT 2 COIN EACH"],
+        Kind::Alehouse => &["24 SEATS: A THIRD OF THE GROWN-UPS OF HOUSES WITHIN A 20 SECOND WALK SPEND THEIR EVENINGS HERE", "TABLES BEFORE IT AND DOWN ONE SIDE - IN ONE OF THREE SHAPES"],
         Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
         Kind::TownPlanner => &["THE VILLAGERS BUILD OF THEIR OWN ONLY WITHIN ITS RING, OR THE TOWN HALL'S - SET HOW WIDE ON ITS PANEL", "AND HOW MUCH OF HOMES, FARMLAND, WORKSHOPS AND STORES GOES THERE - ONE CLERK"],
         Kind::FireBrigade => &["ONE WATER CART: THE NEAREST BRIGADE WITH ITS CART HOME TAKES IT TO ANY FIRE AND PUTS IT OUT - NO BUCKET LINE, NO WATER NEAR NEEDED", "NOBODY WORKS HERE - THOSE NEAREST IT RUN TO IT - A SECOND FIRE WHILE THE CART IS OUT GETS ANOTHER BRIGADE OR A BUCKET LINE"],
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
-        Kind::Henhouse => &["EGGS EVERY DAY OF THE YEAR, WINTER TOO - 8 HENS LAY 8", "THE HENS EAT 3 GRAIN, POTATOES OR FORAGE A DAY - UNFED, THEY LAY NOTHING"],
         Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
-        Kind::Graveyard => &["ITS GRAVEDIGGER FETCHES THE DEAD FROM WHERE THEY LIE AND BURIES THEM", "THE FENCED GROUND BEHIND THE STONE HOLDS ABOUT 20 GRAVES"],
-        Kind::Brewery => &["MAKES 2 ALE FROM 2 HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
+        Kind::Brewery => &["MAKES 2 ALE FROM 2 HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE ALEHOUSE FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
         Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD AND 1 IRON - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF - NEEDS A WOODWRIGHT AND A SMELTER FIRST"],
@@ -865,7 +857,6 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::House => "house",
         Kind::TownHouse => "town_house",
         Kind::FirePit => "fire_pit",
-        Kind::Tavern => "tavern",
         Kind::Alehouse => "alehouse",
         Kind::Market => "market",
         Kind::Farm => "farm",
@@ -875,7 +866,6 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::HayCutter => "hay_cutter",
         Kind::SheepFarm => "sheep_farm",
         Kind::PigFarm => "pig_farm",
-        Kind::Henhouse => "henhouse",
         Kind::Dock => "fishery",
         Kind::Mill => "mill",
         Kind::Bakery => "bakery",
@@ -895,7 +885,6 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Spinner => "spinner",
         Kind::Weaver => "weaver",
         Kind::TileKiln => "tile_kiln",
-        Kind::Potter => "potter",
         Kind::Stable => "horse_farm",
         Kind::Logistics => "logistics",
         Kind::Warehouse => "barn",
@@ -903,7 +892,6 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Armory => "armory",
         Kind::ArrowSupply => "arrow_supply",
         Kind::Bridge => "bridge",
-        Kind::Graveyard => "graveyard",
         Kind::FireBrigade => "fire_brigade",
         Kind::TownPlanner => "town_planner",
         Kind::Weaponsmith => "weaponsmith",
@@ -1016,7 +1004,7 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
 pub const TOP_ARMS: [Cargo; 15] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields, Cargo::Cannons, Cargo::FireShells, Cargo::Powder, Cargo::RuneStones, Cargo::ThunderShells];
-pub const TOP_OTHERS: [Cargo; 20] = [
+pub const TOP_OTHERS: [Cargo; 19] = [
     Cargo::Hemp,
     Cargo::Honey,
     Cargo::Hay,
@@ -1031,7 +1019,6 @@ pub const TOP_OTHERS: [Cargo; 20] = [
     Cargo::Coats,
     Cargo::Clay,
     Cargo::RoofTiles,
-    Cargo::Pottery,
     Cargo::Ale,
     Cargo::Tools,
     Cargo::Barrels,
@@ -2183,20 +2170,39 @@ impl Session {
                 _ => bar.first,
             };
         }
-        // A good's minimum target clicked: typed in.
+        // A good's minimum target clicked: typed in; its - and + step it
+        // by TARGET_STEP (Shift ten times, Ctrl a hundred; both, - takes it
+        // off) - by the arrow, as typed (the owner, 2026-12-02).
         if input.left_pressed
             && on_stats
             && let Some((x, y, card, bar)) = &stats
-            && let Some(c) = card.target_at(*x, *y - bar.map_or(0, |b| b.first as i32), input.mx, input.my)
+            && let Some((c, hit)) = card.target_at(*x, *y - bar.map_or(0, |b| b.first as i32), input.mx, input.my)
         {
-            self.typing = Some((TARGET_TYPING, c as u8, String::new()));
-            self.say("TYPE THE MIN TARGET - ENTER SETS IT, ESCAPE LEAVES IT");
+            if hit == card::OrderHit::Field {
+                self.typing = Some((TARGET_TYPING, c as u8, String::new()));
+                self.say("TYPE THE MIN TARGET - ENTER SETS IT, ESCAPE LEAVES IT");
+            } else {
+                let now = c.shown(self.game.min_target[c as usize]);
+                let by = self.step(TARGET_STEP);
+                let to = match (hit == card::OrderHit::More, by) {
+                    (true, by) => now + by.unwrap_or(100 * TARGET_STEP),
+                    (false, Some(by)) => now.saturating_sub(by),
+                    (false, None) => 0,
+                };
+                let _ = self.game.apply(Command::MinTarget(c, c.unshown(to)));
+            }
         }
         let pinned = at.map(|k| {
             let (_, (x, y, card)) = &slots[k];
             (*x, *y - bars[k].map_or(0, |b| b.first as i32), card)
         });
-        let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, cmx, cmy).map(|cell| cell.cargo));
+        // (On a yard's or barn's list, a good's box is apart from the rest of
+        // its line: `card_box`.)
+        let (card_hit, card_box) = match pinned.as_ref().and_then(|(x, y, card)| card.cell_hit(*x, *y, cmx, cmy)) {
+            Some((cell, true)) => (None, Some((cell.cargo, cell.barred == Some(true)))),
+            Some((cell, false)) => (Some(cell.cargo), None),
+            None => (None, None),
+        };
         let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, cmx, cmy));
         let off_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.off_at(*x, *y, cmx, cmy));
         // A building's panel tab pressed on its card: the panel shown in its
@@ -2212,11 +2218,20 @@ impl Session {
         {
             let _ = self.game.apply(Command::Upgrade(i));
         }
-        // A forester's CUT & PLANT (0) or CLEAR CUT (1) pressed.
+        // A forester's CUT & PLANT (0) or CLEAR CUT (1) pressed; a yard's
+        // or barn's ALLOW ALL (0) or FORBID ALL (1).
         if input.left_pressed
             && let (Some(i), Some(k)) = (card_i, pinned.as_ref().and_then(|(x, y, card)| card.choice_at(*x, *y, cmx, cmy)))
         {
-            let _ = self.game.apply(Command::ClearCut(i, k == 1));
+            let store = self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().holds().is_some());
+            let _ = self.game.apply(if store { Command::Bar(i, None, k == 1) } else { Command::ClearCut(i, k == 1) });
+        }
+        // A good's box on a yard's or barn's list: barred, or let in again.
+        if input.left_pressed
+            && let (Some(i), Some((cargo, barred))) = (card_i, card_box)
+            && let Err(why) = self.game.apply(Command::Bar(i, Some(cargo), !barred))
+        {
+            self.say(why);
         }
         // A workplace's - and +: the most allowed to work there, down to
         // none, up to all its places (then as the town plan wants).
@@ -2530,7 +2545,8 @@ impl Session {
         }
         // The right button let go: the companies to where it was drawn out -
         // a click, there as they stand (each kept where it is from the
-        // others); a drag, their fronts along the line, facing to its left
+        // others), or on one of the dead, against its army (since
+        // 2026-12-02: `Game::target_company`); a drag, their fronts along the line, facing to its left
         // (drawn left to right on screen: facing up), shared out among them
         // by their sizes (`Session::line_out`).
         if let Some(from) = self.form_from.filter(|_| !input.right_down)
@@ -2538,7 +2554,10 @@ impl Session {
         {
             self.form_from = None;
             let done = if (wx - from.0).hypot(wy - from.1) < 6.0 {
-                self.move_picked(from)
+                match self.dead_at(from.0, from.1) {
+                    Some(dead) => self.target_picked(dead),
+                    None => self.move_picked(from),
+                }
             } else {
                 self.line_out(from, (wx, wy)).into_iter().map(|(c, at, facing, rank, _)| self.game.apply(Command::Form(c, at, facing, rank))).fold(Ok(()), Result::and)
             };
@@ -2771,7 +2790,7 @@ impl Session {
                     self.anchor = None;
                     match self.game.apply(Command::Place(pose)) {
                         // One town hall, and one mine to a node: the tool is put away.
-                        Ok(()) if kind == Kind::TownHall || kind.quarries().is_some() => self.tool = Tool::None,
+                        Ok(()) if kind == Kind::TownHall || kind.vein().is_some() => self.tool = Tool::None,
                         Ok(()) => self.shape_turn = self.shape_turn.wrapping_add(1),
                         Err(why) => self.say(why),
                     }
@@ -3048,7 +3067,7 @@ impl Session {
                 if pose.kind == Kind::ClayPit {
                     self.draw_clay_ground(target);
                 }
-                if pose.kind.quarries().is_some() {
+                if pose.kind.vein().is_some() {
                     self.draw_nodes(pose.kind, target);
                 }
                 // (Its own reach in gold; the others' are drawn while it is in hand.)
@@ -3626,7 +3645,6 @@ impl Session {
         }
         let name = match kind {
             Kind::Mill if b.water <= MILL_WATER => "WATERMILL",
-            Kind::Well if b.water <= WELL_SOURCE => "WATER SOURCE",
             _ => kind.name(),
         };
         // (Those at work there just now, against its places.)
@@ -3665,18 +3683,15 @@ impl Session {
             Kind::Forager => format!("{workers} - FORAGE NEARBY {:.0}", g.forage_around(b.pose.x, b.pose.y)),
             Kind::HayCutter => format!("{workers}{held}"),
             Kind::Hunter => format!("{workers} - GAME NEARBY {:.0}{held}", g.game_around(b.pose.x, b.pose.y)),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => {
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
                 let horse = if !b.yard_clear { " - CLEARING FOR THE HORSE GIN".to_string() } else if g.horsed(b) { " - HORSE-POWERED".to_string() } else { format!(" - {} OF 2 HORSES", b.horses) };
                 format!("{workers}{horse}{held}")
             }
             Kind::Stable | Kind::SheepFarm | Kind::PigFarm if !b.yard_clear => format!("{workers} - CLEARING THE PEN"),
             Kind::PigFarm => format!("{workers} - {} PIGS{held}", b.flock),
-            Kind::Henhouse => format!("{workers} - {} HENS{held}", b.flock),
             Kind::SheepFarm => format!("{workers} - {} SHEEP{held}", b.flock),
-            Kind::Graveyard if !b.yard_clear => format!("{workers} - CLEARING THE GROUND"),
-            Kind::Graveyard => format!("{workers} - {} PLOTS FREE - {} DEAD WAITING TO BE BURIED", g.free_plots(b), g.bodies.len()),
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
-            k @ (Kind::Tavern | Kind::Alehouse) => format!("{} - {} OF {} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", k.name(), b.residents, k.inn_beds(), g.guests()),
+            Kind::Alehouse => format!("ALEHOUSE - {} SEATS", b.pose.seats().len()),
             Kind::TownHall => format!("TOWN HALL - {} GUARDS", b.workers),
             Kind::Warehouse | Kind::StorageYard => kind.name().to_string(),
             Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
@@ -3694,10 +3709,10 @@ impl Session {
                 format!("{workers} - FISH IN ITS WATERS {:.0} OF {:.0}", g.fish_near(tx, ty), g.fish_most_near(tx, ty))
             }
             Kind::Woodcutter => workers,
-            Kind::Well => format!("{workers}{held}"),
             Kind::PowderMaker => format!("{workers} - {} SULPHUR TO WORK ON{held}", b.input),
             Kind::BombForge => format!("{workers} - {} IRON INGOTS TO WORK ON{held}", b.input),
             Kind::StoneCircle => format!("{workers} - {} CRYSTALS TO INFUSE{held}", b.input),
+            Kind::CrystalMine => format!("{workers} - {} BARRELS OF BLACK POWDER TO BLAST WITH{held}", b.input),
             Kind::CannonMaker => format!("{workers} - {} OF {} IRON INGOTS FOR A CANNON{held}", b.input, CANNON_IRON),
             Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat => kind.name().to_string(),
             Kind::Rampart => "RAMPARTS - STAIRS UP ONTO THE WALL".to_string(),
@@ -3713,7 +3728,7 @@ impl Session {
             Kind::Tannery => format!("{workers} - {} HIDES TO WORK ON{held}", b.input),
             Kind::Weaver => format!("{workers} - {} YARN TO WORK ON{held}", b.input),
             Kind::Spinner => format!("{workers} - {} WOOL OR HEMP TO WORK ON{held}", b.input),
-            Kind::TileKiln | Kind::Potter => format!("{workers} - {} CLAY TO WORK ON{held}", b.input),
+            Kind::TileKiln => format!("{workers} - {} CLAY TO WORK ON{held}", b.input),
             Kind::MushroomFarm => format!("{workers} - {} WOOD TO GROW ON{held}", b.input),
             Kind::ClayPit => format!("{workers}{held}"),
             Kind::Ballista => {
@@ -3779,7 +3794,7 @@ impl Session {
             ];
         }
         if b.kind().is_store() {
-            let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Water, Cargo::Stone, Cargo::Coal, Cargo::Iron];
+            let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Stone, Cargo::Coal, Cargo::Iron];
             let here: Vec<String> = main.iter().filter(|&&c| b.room(c as usize) > 0).map(|&c| format!("{}/{} {}", b.goods[c as usize], b.room(c as usize), c.name())).collect();
             let village: Vec<String> = main.iter().map(|&c| format!("{} {}", g.count(c), c.name())).collect();
             let named = |flow: Flow| Cargo::ALL.iter().filter(|&&c| b.flow[c as usize] == flow).map(|c| c.name()).collect::<Vec<_>>().join(", ");
@@ -4164,7 +4179,7 @@ impl Session {
         let z = self.cam.zoom as f32;
         let r = (NODE_REACH / z).max(3.0);
         for &(x, y, ore) in &self.game.world.nodes {
-            if Some(ore) != kind.quarries() {
+            if Some(ore) != kind.vein() {
                 continue;
             }
             let (cx, cy) = self.cam.to_frame(fw, fh, x, y);
@@ -4243,10 +4258,7 @@ impl Session {
                         mark(Mark::Good(Cargo::Tools), (adults - census.no_job).to_string(), INK, format!("AT WORK {}", adults - census.no_job)),
                         mark(Mark::Pic(art::Pic::Bed), free_beds.to_string(), if free_beds == 0 { WARN } else { INK }, format!("FREE BEDS {free_beds}")),
                     ]),
-                    Row::Marks(vec![
-                        mark(Mark::Good(Cargo::HorseCarts), g.guests().to_string(), DIM, format!("TRAVELLERS PASSING THROUGH {}", g.guests())),
-                        mark(Mark::Good(Cargo::Carts), g.arriving().to_string(), INK, format!("ON THEIR WAY HERE {}", g.arriving())),
-                    ]),
+                    Row::Marks(vec![mark(Mark::Good(Cargo::Carts), g.arriving().to_string(), INK, format!("ON THEIR WAY HERE {}", g.arriving()))]),
                 ];
                 // What the town has lost (the owner, 2026-11-26: "a way to
                 // troubleshoot this as a player"), by cause, each tipped with
@@ -4327,8 +4339,7 @@ impl Session {
                         HouseNeed::Food => Mark::Good(Cargo::Bread),
                         HouseNeed::Warmth => Mark::Good(Cargo::Wood),
                         HouseNeed::Clothes => Mark::Good(Cargo::Clothes),
-                        HouseNeed::Pottery => Mark::Good(Cargo::Pottery),
-                        HouseNeed::Market => Mark::Pic(art::Pic::Gold),
+                        HouseNeed::Market => Mark::Pic(art::Pic::Market),
                         HouseNeed::FirePit => Mark::Glyph(&FLAME),
                         HouseNeed::Ale => Mark::Good(Cargo::Ale),
                         HouseNeed::Variety => Mark::Good(Cargo::Meat),
@@ -4350,7 +4361,7 @@ impl Session {
                 ])])
             }
         };
-        card::Card { title: title.to_string(), rows, cells: Vec::new(), per_row: 1, pinned: false, star: None, off: None, groups: Vec::new() }
+        card::Card { title: title.to_string(), rows, cells: Vec::new(), per_row: 1, pinned: false, star: None, off: None, groups: Vec::new(), list: None }
     }
 
     /// The town screen, as a card (in pictures since 2026-11-23, each with
@@ -4386,7 +4397,6 @@ impl Session {
             Row::Marks(vec![
                 mark(Mark::Pic(art::Pic::People), g.people().to_string(), INK, format!("PEOPLE {}, SOLDIERS {} AMONG THEM", g.people(), g.soldiers.len())),
                 mark(Mark::Child, c.children.to_string(), INK, format!("CHILDREN {}", c.children)),
-                mark(Mark::Good(Cargo::HorseCarts), g.guests().to_string(), DIM, format!("TRAVELLERS {} - {} STAYED", g.guests(), g.stayed)),
             ]),
             Row::Cap { locked: g.pop_locked, people: g.villagers() as u32, cap: g.pop_cap, typing: self.typing.as_ref().filter(|t| t.0 == CAP_TYPING).map(|t| t.2.clone()) },
             Row::Line("WAR - CLICK FOR THE WAR PANEL".to_string(), WARN),
@@ -4395,7 +4405,7 @@ impl Session {
             Row::Heading("WORK".to_string()),
             Row::Marks(vec![
                 mark(Mark::Pic(art::Pic::NoWork), c.no_job.to_string(), warn_if(c.no_job as u32), format!("AVAILABLE WORKERS {} - WITH NO WORKPLACE", c.no_job)),
-                mark(Mark::Pic(art::Pic::Gold), job(Kind::Market).to_string(), INK, format!("AT THE MARKET {}", job(Kind::Market))),
+                mark(Mark::Pic(art::Pic::Market), job(Kind::Market).to_string(), INK, format!("AT THE MARKET {}", job(Kind::Market))),
                 mark(Mark::Good(Cargo::Shields), job(Kind::TownHall).to_string(), INK, format!("GUARDS {}", job(Kind::TownHall))),
             ]),
             Row::Stack(vec![
@@ -4442,7 +4452,7 @@ impl Session {
             Row::Marks(vec![mark(Mark::Good(Cargo::Wood), format!("{fuel}/{winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }, format!("FUEL {fuel} - WINTER NEEDS {winter_fuel}"))]),
             Row::Line("TAB OR THE HOUSE AT THE LEFT: HIDE - DRAG TO MOVE".to_string(), DIM),
         ];
-        card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
+        card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new(), list: None }
     }
 
     /// Where the town screen is, if it is open: its box, and its card.
@@ -4621,10 +4631,10 @@ impl Session {
             Cargo::ALL
                 .iter()
                 .map(|&c| (c, g.count(c), made[c as usize], g.min_target[c as usize]))
-                .filter(|&(c, have, (days, year), target)| (have > 0 || year > 0 || target > 0 || days.iter().any(|&d| d > 0)) && c != Cargo::Water)
+                .filter(|&(_, have, (days, year), target)| have > 0 || year > 0 || target > 0 || days.iter().any(|&d| d > 0))
                 .map(|(cargo, held, (days, year), target)| card::Row::Tally { cargo, held, days, year, target, typing: typing(cargo) }),
         );
-        card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
+        card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new(), list: None }
     }
 
     /// The statistics while open: where, the card, and its scrollbar if it
@@ -4643,9 +4653,14 @@ impl Session {
     /// A spot on a good's minimum target field in the statistics, if they
     /// are open and show it unscrolled (the tests, the ui shots).
     pub(crate) fn target_spot(&self, cargo: Cargo, fw: i32, fh: i32) -> Option<(i32, i32)> {
+        self.target_hit_spot(cargo, card::OrderHit::Field, fw, fh)
+    }
+
+    /// The same, on its -, field or +.
+    fn target_hit_spot(&self, cargo: Cargo, hit: card::OrderHit, fw: i32, fh: i32) -> Option<(i32, i32)> {
         let (x, y, card, _) = self.stats_panel(fw, fh)?;
         let (w, h) = card.size();
-        (y..y + h).flat_map(|my| (x..x + w).map(move |mx| (mx, my))).find(|&(mx, my)| card.target_at(x, y, mx, my) == Some(cargo))
+        (y..y + h).flat_map(|my| (x..x + w).map(move |mx| (mx, my))).find(|&(mx, my)| card.target_at(x, y, mx, my) == Some((cargo, hit)))
     }
 
     fn draw_stats(&self, frame: &mut Frame) {
@@ -5192,27 +5207,30 @@ impl Session {
                     // A short stub out of the front shows where the door will be.
                     let (u, v) = pose.local(wx, wy);
                     // (A fire pit is round: it has no front.)
-                    if !matches!(pose.kind, Kind::FirePit | Kind::Well | Kind::Bridge) && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
+                    if !matches!(pose.kind, Kind::FirePit | Kind::Bridge) && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
                         frame.blend(fx, fy, [255, 240, 200], 170);
                     }
                 }
             }
         }
-        // A tavern's drinking yard before it, where the benches go: a green
-        // dotted area (red where the tavern cannot go).
+        // An alehouse's drinking yard, before it and down its free side,
+        // where the tables go: a green dotted area (red where it cannot go).
         if pose.kind.is_inn() {
-            let (u0, u1, v0, v1) = if pose.kind == Kind::Tavern { (-27.5, 27.5, front + 0.5, front + 13.5) } else { (-13.5, 13.5, front + 0.5, front + 7.5) };
-            let r = ((pose.radius() + 20.0) / z).ceil() as i32 + 1;
+            let yard = |u: f32, v: f32| {
+                let (x, y) = pose.world(u, v);
+                pose.owns(x, y) && !pose.contains(x, y, 0.0)
+            };
+            let r = ((pose.reach_all() + 2.0) / z).ceil() as i32 + 1;
             let dot = if ok { [110, 230, 110] } else { color };
+            let edge = z.max(1.0);
             for fy in cy - r..=cy + r {
                 for fx in cx - r..=cx + r {
                     let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
                     let (u, v) = pose.local(wx, wy);
-                    if u < u0 || u > u1 || v < v0 || v > v1 {
+                    if !yard(u, v) {
                         continue;
                     }
-                    let edge = z.max(1.0);
-                    let rim = u - u0 < edge || u1 - u < edge || v - v0 < edge || v1 - v < edge;
+                    let rim = !yard(u - edge, v) || !yard(u + edge, v) || !yard(u, v - edge) || !yard(u, v + edge);
                     if rim && (fx + fy).rem_euclid(3) == 0 {
                         frame.blend(fx, fy, dot, 220);
                     } else if !rim {
@@ -5239,52 +5257,6 @@ impl Session {
                         frame.blend(fx, fy, color, 170);
                     } else if p.holds(u, v, 0.0) || p.lane(u, v) {
                         frame.blend(fx, fy, color, 30);
-                    }
-                }
-            }
-        }
-        // A henhouse's run comes with it (the owner, 2026-11-29): its fence
-        // and, faintly, the ground within it.
-        if pose.kind == Kind::Henhouse {
-            let ((u0, u1), (v0, v1)) = crate::sim::building::HEN_RUN;
-            let r = ((pose.reach_all() + 2.0) / z).ceil() as i32 + 1;
-            let w = 0.5 * z.max(1.0);
-            for fy in cy - r..=cy + r {
-                for fx in cx - r..=cx + r {
-                    let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
-                    if pose.contains(wx, wy, 0.0) {
-                        continue;
-                    }
-                    let (u, v) = pose.local(wx, wy);
-                    if u < u0 - w || u > u1 + w || v < v0 - w || v > v1 + w {
-                        continue;
-                    }
-                    let rim = u < u0 + w || u > u1 - w || v < v0 + w || v > v1 - w;
-                    frame.blend(fx, fy, color, if rim { 170 } else { 30 });
-                }
-            }
-        }
-        // A graveyard's fenced ground comes with it: its fence is shown
-        // too, open at the gate.
-        let pen = match pose.kind {
-            Kind::Graveyard => Some((crate::sim::building::GRAVE_PEN, crate::sim::building::GRAVE_PEN_HALF)),
-            _ => None,
-        };
-        if let Some(((pu, pv), radius)) = pen {
-            let (cx, cy) = self.cam.to_frame(fw, fh, pose.world(pu, pv).0, pose.world(pu, pv).1);
-            // (A graveyard's is square: its corners further out.)
-            let r = (radius * 1.5 / z).ceil() as i32 + 2;
-            for fy in cy - r..=cy + r {
-                for fx in cx - r..=cx + r {
-                    let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
-                    let (u, v) = pose.local(wx, wy);
-                    let gate = match pose.kind {
-                        Kind::Graveyard => v > pv && u.abs() < crate::sim::building::GATE_HALF,
-                        _ => false,
-                    };
-                    let d = if pose.kind == Kind::Graveyard { (u - pu).abs().max((v - pv).abs()) } else { (u - pu).hypot(v - pv) };
-                    if (d - radius).abs() < 0.5 * z.max(1.0) && !gate {
-                        frame.blend(fx, fy, color, 170);
                     }
                 }
             }
@@ -5485,7 +5457,7 @@ impl Session {
         let (fw, fh) = (frame.w as i32, frame.h as i32);
         let g = &self.game;
         // The top bar: plaques sized to what they hold, the world between
-        // them - the people at the left, then the gold and the stores, and
+        // them - the people at the left, then the stores, and
         // at the right the date with pause and the speeds.
         let census = g.census();
         // (Each figure green if it rose yesterday, red if it fell.)
@@ -5526,12 +5498,13 @@ impl Session {
             ];
             people.push((TopPic::Pic(art::Pic::Necromancer), necros.len().to_string(), LOSS, Tip::Lines(lines)));
         }
-        // The stores: all the food as one figure; the arms and the
-        // other goods, each group as its icon and total - pointing at one lists
-        // all its goods; then the basics (TOP_BASICS), always. (The groups
-        // before the basics, so a narrow screen never cuts them off.) A
-        // figure turns amber when the store for it is nearly full; a group
-        // shows its goods' total, amber when one of them is.
+        // The stores: all the food as one figure; the other goods and the
+        // arms (that order since 2026-12-02, the owner's), each group as its
+        // icon and total - pointing at one lists all its goods; then the
+        // basics (TOP_BASICS), always. (The groups before the basics, so a
+        // narrow screen never cuts them off.) A figure turns amber when the
+        // store for it is nearly full; a group shows its goods' total, amber
+        // when one of them is.
         let mut goods = Vec::new();
         // (A store nearly full shows amber, before the day's change.)
         let full = |have: u32, room: u32| have * 10 >= room * 9;
@@ -5547,7 +5520,7 @@ impl Session {
         // (A shield reads as the arms at the bar's size; a sword is a line.)
         // (The black powder goods only while that feature is on.)
         let on = |c: &Cargo| c.in_game();
-        for (icon, group) in [(Cargo::Shields, TOP_ARMS.into_iter().filter(on).collect::<Vec<_>>()), (Cargo::Barrels, TOP_OTHERS.into_iter().filter(on).collect())] {
+        for (icon, group) in [(Cargo::Barrels, TOP_OTHERS.into_iter().filter(on).collect::<Vec<_>>()), (Cargo::Shields, TOP_ARMS.into_iter().filter(on).collect())] {
             let warn = group.iter().any(|&c| g.capacity(c) > 0 && full(g.count(c), g.capacity(c)));
             let total: u32 = group.iter().map(|&c| g.count(c)).sum();
             goods.push((TopPic::Good(icon as usize), total.to_string(), if warn { WARN } else { by_change(change(&group)) }, Tip::Goods(group)));
@@ -5891,7 +5864,7 @@ impl Session {
                     // words: the owner, 2026-11-29 - the card says the rest.)
                     Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => String::new(),
                     k if k.is_home() => format!("HOUSES {} ADULTS", k.beds().1),
-                    Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}, AS THE COIN ALLOWS"),
+                    Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}"),
                     k if k.jobs() > 0 => format!("WORK FOR {}", k.jobs()),
                     _ => String::new(),
                 };
@@ -6013,13 +5986,18 @@ impl Session {
     /// The top bar's tips (`TopTips`), over everything else: the goods table
     /// of a good pointed at, a plaque's lines, the wave timer's.
     fn draw_top_tips(&self, frame: &mut Frame, tips: TopTips) {
-        let fw = frame.w as i32;
+        let (fw, fh) = (frame.w as i32, frame.h as i32);
         // The top bar's card open, under its figure, and its marks' tips.
         let open = self.top_card.map(|c| {
             let card = self.top_card_of(c);
             let (w, h) = card.size();
-            // (Clear of the left-hand buttons, as the goods' tables.)
-            let (x, y) = ((self.top_card_x.get() - 4).clamp(beside_side_buttons(), (fw - w - 1).max(beside_side_buttons())), TOP_BAR + 1);
+            // (Clear of the left-hand buttons, as the goods' tables - unless
+            // it ends above them; the people's then flush with the plaque's
+            // left edge: the owner, 2026-12-02.)
+            let clear = TOP_BAR + 1 + h < side_buttons(fh)[0].1;
+            let left = if clear { 2 } else { beside_side_buttons() };
+            let at = if c == TopCard::People { left } else { self.top_card_x.get() - 4 };
+            let (x, y) = (at.clamp(left, (fw - w - 1).max(left)), TOP_BAR + 1);
             self.draw_card(frame, &card, x, y, None);
             if let Some(lines) = self.card_tip(&card, x, y, self.mouse.0, self.mouse.1) {
                 draw_tip(frame, self.mouse.0, self.mouse.1, &lines);
@@ -6596,6 +6574,12 @@ mod tests {
         go(&mut s, people, true, vec![]);
         go(&mut s, (300, 200), true, vec![]);
         assert!(s.top_card.is_none(), "a click elsewhere too");
+        // On a tall screen (a 4K one's UI) it ends above those buttons:
+        // flush with the bar's left edge (the owner, 2026-12-02).
+        let (mut world, mut ui) = (Frame::new(960, 540), Frame::layer(960, 540, crate::config::UI_DETAIL));
+        s.top_card = Some(TopCard::People);
+        s.frame(&Input { mx: 300, my: 200, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.top_card_box.get().map(|r| r.0), Some(2), "flush left on a tall screen");
     }
 
     /// The food's, the arms' and the other goods' tables and panels say
@@ -6708,6 +6692,19 @@ mod tests {
         s.frame(&Input { mx, my, typed: vec!['7', '5'], keys: vec![Key::Confirm], ..Default::default() }, 0.0, &mut world, &mut ui);
         assert_eq!(s.game.min_target[Cargo::Wood as usize], 75, "typed in");
         assert!(s.typing.is_none());
+        // Its - and + (the owner, 2026-12-02): 10 a click.
+        let click = |s: &mut Session, hit: card::OrderHit, world: &mut Frame, ui: &mut Frame| {
+            let (mx, my) = s.target_hit_spot(Cargo::Wood, hit, w as i32, h as i32).expect("the wood's - and +");
+            s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx, my, ..Default::default() }, 0.0, world, ui);
+        };
+        click(&mut s, card::OrderHit::More, &mut world, &mut ui);
+        assert_eq!(s.game.min_target[Cargo::Wood as usize], 85, "+ adds 10");
+        for _ in 0..10 {
+            click(&mut s, card::OrderHit::Less, &mut world, &mut ui);
+        }
+        assert_eq!(s.game.min_target[Cargo::Wood as usize], 0, "- down to none, no lower");
+        assert!(s.typing.is_none(), "- and + type nothing");
     }
 
     /// A tower pointed at shows every tower's reach: its own in gold, the
@@ -7328,9 +7325,10 @@ mod tests {
         let (hx, hy, held) = s.held_card(fw as i32).expect("the held card");
         let (ox, _, other) = s.pinned_card(fw as i32).expect("the yard's card");
         assert!(ox + other.size().0 <= hx, "the yard's card beside the held one, not over it: {ox} + {} > {hx}", other.size().0);
-        // A good on the held card clicked: its flow set at the barn.
+        // A good on the held card clicked: its flow set at the barn. (Off its
+        // box, which bars it: since 2026-12-02.)
         let (hw, hh) = held.size();
-        let (mx, my) = (hx..hx + hw).flat_map(|mx| (hy..hy + hh.min(fh as i32 - hy - 4)).map(move |my| (mx, my))).find(|&(mx, my)| held.cell_at(hx, hy, mx, my).is_some()).expect("a good on the held card");
+        let (mx, my) = (hx..hx + hw).flat_map(|mx| (hy..hy + hh.min(fh as i32 - hy - 4)).map(move |my| (mx, my))).find(|&(mx, my)| matches!(held.cell_hit(hx, hy, mx, my), Some((_, false)))).expect("a good on the held card");
         let cargo = held.cell_at(hx, hy, mx, my).unwrap().cargo;
         let policy = |s: &Session| s.game.buildings[barn as usize].as_ref().unwrap().policy[cargo as usize];
         let before = policy(&s);
@@ -7496,7 +7494,8 @@ mod tests {
         assert_eq!(s.cam.zoom, zoom, "and does not zoom");
         // A good drawn in the band now that was below the room before.
         let room = s.card_foot(x, w, fw as i32, fh as i32) - y;
-        let spot = (y + 20..y + room - 4).flat_map(|my| (x..x + w - PANEL_PAD).map(move |mx| (mx, my))).find(|&(mx, my)| my + last as i32 >= y + room && card.cell_at(x, y - last as i32, mx, my).is_some());
+        // (Off its box, which bars it: since 2026-12-02.)
+        let spot = (y + 20..y + room - 4).flat_map(|my| (x..x + w - PANEL_PAD).map(move |mx| (mx, my))).find(|&(mx, my)| my + last as i32 >= y + room && matches!(card.cell_hit(x, y - last as i32, mx, my), Some((_, false))));
         let (mx, my) = spot.expect("a good scrolled into view");
         let cargo = card.cell_at(x, y - last as i32, mx, my).unwrap().cargo;
         let policy = |s: &Session| s.game.buildings[barn as usize].as_ref().unwrap().policy[cargo as usize];
