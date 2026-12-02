@@ -945,13 +945,15 @@ pub const BAKE_TICKS: u32 = 120;
 /// dock's. It grows while the town is short of food, as a forager gathers.
 /// Villagers found one by the food trades while the food will not last to
 /// the harvest, from MUSHROOM_PEOPLE people, one more for every
-/// MUSHROOM_PEOPLE more, while MUSHROOM_SPARE wood is to spare.
+/// MUSHROOM_PEOPLE_MORE more (60 till 2026-12-02, the owner's), while
+/// MUSHROOM_SPARE wood is to spare.
 pub const MUSHROOM_WOOD: u8 = 2;
 pub const MUSHROOM_FOOD: u8 = 8;
 pub const MUSHROOM_BATCHES: u32 = 3;
 pub const MUSHROOM_GROWERS: u8 = 4;
 pub const MUSHROOM_TICKS: u32 = (MUSHROOM_GROWERS as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 / MUSHROOM_BATCHES;
 pub const MUSHROOM_PEOPLE: usize = 60;
+pub const MUSHROOM_PEOPLE_MORE: usize = 90;
 pub const MUSHROOM_SPARE: u32 = 30;
 /// A mushroom grower's round of the farm's spots (`building::MUSHROOM_SPOTS`):
 /// once every MUSHROOM_ROUND ticks, a batch being most of a day's work -
