@@ -1378,13 +1378,15 @@ pub const SOLDIER_SPEED: f32 = NPC_SPEED;
 pub const THREAT_RADIUS: f32 = 900.0;
 pub const COMPANY_RANK: usize = 10;
 pub const MUSTER_TICKS: u64 = 600;
-pub const COMPANY_PACE: f32 = 0.8;
+/// (0.9 since 2026-12-02, the owner's; 0.8 before.)
+pub const COMPANY_PACE: f32 = 0.9;
 /// A company keeps together (the owner, 2026-11-26): while any of its
 /// soldiers is more than STRAGGLE px from their place, it marches at
 /// STRAGGLE_PACE of its pace, and they go CATCH_UP times their own speed
 /// until they are back in it.
 pub const STRAGGLE: f32 = 16.0;
-pub const STRAGGLE_PACE: f32 = 0.9;
+/// (0.95 since 2026-12-02, the owner's; 0.9 before.)
+pub const STRAGGLE_PACE: f32 = 0.95;
 pub const CATCH_UP: f32 = 1.2;
 /// (The war stable's riders - raiders, cavalry and horse archers - were
 /// dropped with it on 2026-11-26, the owner's.) Where the town reaches is

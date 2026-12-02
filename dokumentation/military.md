@@ -370,9 +370,10 @@ other castle-building games; the rules are our own.
     soldier's search finds, in order; with no way over at all it halts on its own bank, its march
     over there and its order (guard, hold, attack) taken up again (since
     2026-11-26: before, its middle went on over the water, its soldiers strung out round by the
-    bridge or left on the bank out of their places). A company goes at the pace of
-    its slowest - and keeps together (since 2026-11-26, the owner's): while any soldier in sight
-    is more than 16 px from their place it eases to 90% of that pace, and that soldier goes 20%
+    bridge or left on the bank out of their places). A company goes at 90% of the pace of
+    its slowest (`COMPANY_PACE`; 80% till 2026-12-02, the owner's) - and keeps together (since
+    2026-11-26, the owner's): while any soldier in sight is more than 16 px from their place it
+    eases to 95% of that pace (`STRAGGLE_PACE`; 90% till 2026-12-02), and that soldier goes 20%
     faster than they otherwise would until they are back in it (`march_pace`, `Soldier::hurry`).
     Disbanded, a
     rider's horse goes back into the stable; a rider who falls loses the horse too.
