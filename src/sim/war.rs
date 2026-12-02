@@ -3635,7 +3635,7 @@ impl Game {
         })
     }
 
-    /// Does this soldier's garrison have a tavern or alehouse within a walk
+    /// Does this soldier's garrison have an alehouse within a walk
     /// (marked daily, `Game::tend_contentment`): they fight TAVERN_FIGHT harder.
     pub fn rallied(&self, s: &Soldier) -> bool {
         self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).is_some_and(|b| is_garrison(b.kind()) && b.needs & super::content::TAVERN_BIT != 0)

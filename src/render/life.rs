@@ -66,7 +66,6 @@ fn marks(kind: Kind, front: f32) -> Option<((f32, f32), (f32, f32), u32, &'stati
         Kind::SulphurMine => ((0.0, front + 4.0), (2.0, 20.0), 60, SULPHUR),
         Kind::CrystalMine => ((0.0, front + 4.0), (2.0, 20.0), 60, SPOIL),
         Kind::Hunter => ((-3.0, front + 2.0), (1.0, 6.0), 25, BLOOD),
-        Kind::Tavern => ((0.0, front + 6.0), (2.0, 14.0), 30, STRAW),
         Kind::Alehouse => ((0.0, front + 4.0), (1.5, 8.0), 20, STRAW),
         Kind::Dock => ((0.0, front + 2.0), (1.0, 8.0), 20, GUTS),
         Kind::Market => ((0.0, front + 4.0), (2.0, 14.0), 40, SCRAPS),

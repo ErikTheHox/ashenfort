@@ -61,7 +61,7 @@ pub enum Reason {
     Arrows,
     /// Food for the pantry.
     Pantry,
-    /// The evening at the fire or the tavern.
+    /// The evening at the fire or the alehouse.
     EveningFire,
     /// A child, back to play.
     ChildHome,
@@ -164,7 +164,7 @@ impl Game {
     /// A villager's title: their trade (`Kind::worker`), or what else they are.
     pub fn who(&self, n: &Npc) -> String {
         if n.guest {
-            return "TRAVELLER".to_string();
+            return "MOVING AWAY".to_string();
         }
         if !n.adult(self.clock.day()) {
             return "CHILD".to_string();
@@ -212,8 +212,8 @@ impl Game {
             State::Cheer => return (s("LOOKING AT A BUILDING JUST FINISHED"), v("A SHORT STOP, THEN ON WITH WHAT THEY WERE DOING")),
             State::Rest => return (s("ON A BREAK ON THE BENCH"), v("A REST BETWEEN SPELLS OF WORK")),
             State::Wait => return (s("STANDING STILL"), v("NO WAY FOUND TO WHERE THEY WANT TO GO: TRYING AGAIN SOON")),
-            State::Arrive => return (s("WALKING IN FROM THE EDGE OF THE MAP"), v(if n.guest { "A TRAVELLER ON THE ROAD" } else { "A NEWCOMER COME TO LIVE HERE" })),
-            State::Leave => return (s("WALKING ON, OUT OF THE MAP"), v("A TRAVELLER MOVING ON")),
+            State::Arrive => return (s("WALKING IN FROM THE EDGE OF THE MAP"), v("A NEWCOMER COME TO LIVE HERE")),
+            State::Leave => return (s("WALKING ON, OUT OF THE MAP"), v("LEAVING THE TOWN FOR GOOD")),
             State::Camp => return (s("IN CAMP FOR THE NIGHT"), v("ON THE ROAD WHEN NIGHT FELL")),
             State::Play => return (s("PLAYING ROUND THE HOUSE"), v("A CHILD: PLAY, AND HOME TO EAT")),
             State::Gone => return (s("GONE"), Vec::new()),

@@ -698,8 +698,7 @@ fn a_workplace_put_first_is_filled_first_and_full() {
     let mine = game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
     let workers = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().workers;
     only_the_housed(&mut game);
-    // (Nor does a traveller stay - the beds are full: homeless, they would
-    // take the farm's work.)
+    // (Nor do newcomers come: homeless, they would take the farm's work.)
     game.apply(Command::LockPopulation(true)).unwrap();
     run(&mut game, DAY_TICKS / 3);
     assert_eq!(workers(&game, farm), 5, "the farm, first in the order, takes everyone");
@@ -5123,11 +5122,12 @@ fn a_cannon_tower_shells_the_densest_of_the_dead() {
     }
 }
 
-/// The villagers' first tavern goes as near the hall as it fits: houses
-/// all round it 60-120 px out, it is still put inside them, not out past
-/// them (the owner, 2026-11-24).
+/// The villagers' first inn - an alehouse since 2026-12-02, a tavern
+/// before - goes as near the hall as it fits: houses all round it 60-120 px
+/// out, it is still put inside them, not out past them (the owner,
+/// 2026-11-24).
 #[test]
-fn the_first_tavern_goes_by_the_hall() {
+fn the_first_alehouse_goes_by_the_hall() {
     let mut game = bare_game(43);
     let hall = (256.0, 256.0);
     game.place_built(pose(Kind::TownHall, hall.0, hall.1, 0.0, 1.0)).unwrap();
@@ -5140,14 +5140,15 @@ fn the_first_tavern_goes_by_the_hall() {
     game.locks_off = true;
     // (The ground the villagers can reach, worked out.)
     run(&mut game, (FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) as u32);
-    assert!(game.found_by_hall(Kind::Tavern, hall), "a tavern founded");
-    let t = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Tavern).unwrap();
+    assert!(game.found_by_hall(Kind::Alehouse, hall), "an alehouse founded");
+    let t = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Alehouse).unwrap();
     let d = (t.pose.x - hall.0).hypot(t.pose.y - hall.1);
     assert!(d < 75.0, "by the hall, inside the houses: {d:.0} px");
 }
 
-/// Settlers come in groups, of a morning, with children among them, and
-/// travellers two or three together; nobody sets out after dark.
+/// Settlers come in groups, of a morning, with children among them; nobody
+/// sets out after dark. (Travellers came two or three together too, till
+/// 2026-12-02.)
 #[test]
 fn newcomers_come_in_groups() {
     let mut game = bare_game(22);
@@ -5159,8 +5160,8 @@ fn newcomers_come_in_groups() {
     }
     game.set_stock(Cargo::Food, 3000);
     game.settlers_due = 10.0;
-    // Every group seen: whether travellers, its size, its children.
-    let mut groups: std::collections::BTreeMap<u32, (bool, usize, usize)> = Default::default();
+    // Every group seen: its size, its children.
+    let mut groups: std::collections::BTreeMap<u32, (usize, usize)> = Default::default();
     for _ in 0..4 * DAY_TICKS {
         game.tick();
         let (wake, evening, _) = game.clock.schedule();
@@ -5169,17 +5170,15 @@ fn newcomers_come_in_groups() {
             if !groups.contains_key(&party) {
                 assert!((wake..evening).contains(&game.clock.day_frac()), "a group set out at {:.2} of the day", game.clock.day_frac());
                 let members: Vec<_> = game.npcs.iter().filter(|n| n.party == party).collect();
-                groups.insert(party, (members[0].guest, members.len(), members.iter().filter(|n| !n.adult(day)).count()));
+                groups.insert(party, (members.len(), members.iter().filter(|n| !n.adult(day)).count()));
             }
         }
     }
-    let settlers: Vec<_> = groups.values().filter(|g| !g.0).collect();
-    assert_eq!(settlers.first().map(|g| (g.1, g.2)), Some((10, 3)), "the first group: ten, three of them children ({groups:?})");
+    let settlers: Vec<_> = groups.values().collect();
+    assert_eq!(settlers.first().copied(), Some(&(10, 3)), "the first group: ten, three of them children ({groups:?})");
     // (One group a day - every day since 2026-11-26, nothing holding them:
     // the first ten and one for each of the four mornings after.)
     assert!(settlers.len() <= 4 * GROUPS_PER_DAY as usize + 1, "{} groups in four days", settlers.len());
-    assert!(groups.values().any(|g| g.0), "travellers should have come by");
-    assert!(groups.values().filter(|g| g.0).all(|g| (2..=3).contains(&g.1) && g.2 == 0), "travellers go two or three together: {groups:?}");
     // Groups of six and more bring a wagon: its horse and the wagon stay;
     // the ten led a second horse in besides.
     assert!(game.horse_carts >= 1 && game.horses > game.horse_carts, "{} horses, {} horse carts", game.horses, game.horse_carts);
@@ -5276,7 +5275,7 @@ fn groups_on_the_road_camp_by_night() {
     while game.clock.day_frac() < game.clock.schedule().2 - 0.03 {
         game.tick();
     }
-    assert_eq!(game.spawn_group(60.0, 1024.0, 6, None), 6);
+    assert_eq!(game.spawn_group(60.0, 1024.0, 6), 6);
     let group = |game: &Game| game.npcs.iter().filter(|n| n.party > 0 && !n.guest).map(|n| (n.state, (n.x - 1024.0).hypot(n.y - 1024.0))).collect::<Vec<_>>();
     let day = game.clock.day();
     while game.clock.day() == day {
@@ -5288,7 +5287,6 @@ fn groups_on_the_road_camp_by_night() {
     assert_eq!(game.arriving(), 6, "they still count as on their way");
     run(&mut game, DAY_TICKS / 2);
     assert!(game.camps.is_empty(), "the camp is struck in the morning");
-    // (A traveller who chose to stay counts among those arrived, too.)
     assert!(game.arriving() == 0 && game.arrived >= 6, "and they walk in by day: {} on the way, {} arrived", game.arriving(), game.arrived);
 }
 
@@ -5310,7 +5308,7 @@ fn groups_near_each_other_camp_together() {
         game.tick();
     }
     let mut party = |game: &mut Game, x: f32, y: f32| {
-        assert_eq!(game.spawn_group(x, y, 5, None), 5);
+        assert_eq!(game.spawn_group(x, y, 5), 5);
         game.npcs.last().unwrap().party
     };
     let (edge, ahead, alone) = (party(&mut game, 50.0, 1024.0), party(&mut game, 170.0, 1024.0), party(&mut game, 1024.0, 60.0));
@@ -6603,35 +6601,6 @@ fn horse_farms_deliver_horses_to_mines() {
     assert_eq!(game.horses, s.horses as u32 + m.horses as u32 + m.cart_away as u32 + game.led.len() as u32, "every horse is somewhere");
 }
 
-/// Travellers resting at the tavern tie their horses at the rail behind it -
-/// one to every two of them - with hay from the stores if there is any;
-/// with none, tied all the same (unfed), and none of the hay used.
-#[test]
-fn travellers_tie_horses_at_the_tavern_with_hay() {
-    let village = |hay: u32| {
-        let mut game = bare_game(33);
-        game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-        for x in [180.0, 210.0, 300.0, 330.0] {
-            game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
-        }
-        let tavern = game.place_built(pose(Kind::Tavern, 256.0, 330.0, 0.0, -1.0)).unwrap();
-        // (With a farm standing, nobody mows for hay in spring.)
-        game.place_built(pose(Kind::Farm, 120.0, 400.0, 1.0, 0.0)).unwrap();
-        game.set_stock(Cargo::Food, 3000);
-        game.set_stock(Cargo::Hay, hay);
-        let mut tied = 0;
-        for _ in 0..5 * DAY_TICKS {
-            game.tick();
-            tied = tied.max(game.buildings[tavern as usize].as_ref().unwrap().tied);
-        }
-        (tied, game.visitors)
-    };
-    let (tied, visitors) = village(50);
-    assert!(visitors > 0 && tied > 0, "with hay in store, travellers' horses at the rail ({visitors} visitors, at most {tied} tied)");
-    let (tied, _) = village(0);
-    assert!(tied > 0, "no hay, tied all the same");
-}
-
 /// Six houses or more out of every market's reach get a market of their
 /// own, however few people the town has; five do not (the owner,
 /// 2026-11-26: "an autobuild if market is not covering a house area").
@@ -7558,8 +7527,8 @@ fn goods_are_carried_to_where_they_are_used() {
     };
     // Nobody to carry: the pit stays dark, the site bare, though the hall is full of wood.
     let (mut game, pit, site) = setup(0);
-    // And nobody arriving, or they would carry it: no settlers, and in
-    // winter no travellers who might stay.
+    // And nobody arriving, or they would carry it: no settlers (in winter,
+    // as when travellers came, till 2026-12-02).
     game.settlers_due = -1_000.0;
     game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64;
     run(&mut game, 2 * DAY_TICKS);
@@ -8237,7 +8206,10 @@ fn far_food_gets_a_barn_and_a_far_workshop_a_yard() {
         // (Food short of the hall's room: with more than the stores hold a
         // barn goes up by whoever brings it in, far or not.)
         game.set_stock(Cargo::Food, 800);
-        game.set_stock(Cargo::Wood, 600);
+        // (Wood enough for the houses and the barn: with 600 the houses
+        // took it all first as often as not - since 2026-12-02, when the
+        // travellers no longer drew on the game's dice.)
+        game.set_stock(Cargo::Wood, 1500);
         game.autonomy = true;
         run(&mut game, 4 * DAY_TICKS);
         let (x, y) = { let b = game.buildings[far as usize].as_ref().unwrap(); (b.pose.x, b.pose.y) };
@@ -8301,15 +8273,15 @@ fn households_grow_happy_or_unhappy_by_their_needs() {
         assert_eq!(b.tier, 1, "every house starts under thatch");
     }
 
-    // Winter, no fuel - but food enough; the same two houses with a tavern
-    // a short walk away and without.
-    let winter = |tavern: bool| {
+    // Winter, no fuel - but food enough; the same two houses with an
+    // alehouse a short walk away and without.
+    let winter = |inn: bool| {
         let mut game = bare_game(54);
         game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
         let near = game.place_built(pose(Kind::House, 120.0, 140.0, 0.0, 1.0)).unwrap();
         let far = game.place_built(pose(Kind::House, 400.0, 400.0, 0.0, -1.0)).unwrap();
-        if tavern {
-            game.place_built(pose(Kind::Tavern, 120.0, 220.0, 0.0, -1.0)).unwrap();
+        if inn {
+            game.place_built(pose(Kind::Alehouse, 120.0, 220.0, 0.0, -1.0)).unwrap();
         }
         game.npcs.clear();
         game.add_settlers(4);
@@ -8325,12 +8297,12 @@ fn households_grow_happy_or_unhappy_by_their_needs() {
         n.content
     };
     let (with, without) = (winter(true), winter(false));
-    assert!(with > without, "a tavern a walk away lifts a house ({with} against {without})");
+    assert!(with > without, "an alehouse a walk away lifts a house ({with} against {without})");
 }
 
 /// An inn serves the houses within TAVERN_WALK_SECS' walk of it, along the
 /// way there (`Game::walk_secs`), not those beyond; their drinkers go to it
-/// of an evening - an alehouse, here, which lodges at most four travellers.
+/// of an evening.
 #[test]
 fn an_inn_serves_the_houses_a_walk_away() {
     let mut game = Game::with_world(World::blank(1024), 68);
@@ -8375,8 +8347,29 @@ fn an_inn_serves_the_houses_a_walk_away() {
     let n = game.npcs.iter().find(|n| n.id == goer).unwrap();
     use ashenfort::sim::npc::State;
     assert!(!matches!(n.state, State::Home | State::ToHome | State::Porch), "{} INN_LATE past their own bedtime, still out: {:?} at {:.3}", n.id, n.state, game.clock.day_frac());
-    assert_eq!(Kind::Alehouse.inn_beds(), 4);
-    assert_eq!(Kind::Alehouse.seats().len() * 2, Kind::Tavern.seats().len(), "half the tavern's drinkers");
+}
+
+/// An alehouse seats 24 (the owner, 2026-12-02: 16 before, "2 sides of
+/// the buildign can be tables"): its tables before it and down the side
+/// its tower, wing or lean-to is not on - in every shape, mirrored or not,
+/// every seat and table on the yard it keeps, none on the building.
+#[test]
+fn an_alehouse_seats_twenty_four_on_two_sides() {
+    for span in 0..3u8 {
+        for mirror in [false, true] {
+            let p = Pose { mirror, span, kind: Kind::Alehouse, x: 250.5, y: 150.5, dx: 0.0, dy: 1.0 };
+            let seats = p.seats();
+            assert_eq!(seats.len(), 24, "shape {span}");
+            let side = seats.iter().filter(|((u, _), _)| u.abs() > 13.0).count();
+            assert_eq!(side, 8, "two tables down one side, shape {span}");
+            for &((u, v), (tu, tv)) in &seats {
+                for (u, v) in [(u, v), (tu, tv)] {
+                    let (x, y) = p.world(u, v);
+                    assert!(p.owns(x, y) && !p.contains(x, y, 0.0), "shape {span}{}: ({u}, {v}) on its yard, off the building", if mirror { " mirrored" } else { "" });
+                }
+            }
+        }
+    }
 }
 
 /// What contentment does: a happy household works faster than an unhappy
@@ -8482,7 +8475,7 @@ fn a_happy_household_earns_its_house_a_shingled_roof() {
 }
 
 /// Unrest: a household unhappy two seasons on end packs up and leaves by an
-/// old road - its people walk out as travellers, the house left empty - but
+/// old road - its people walk out, the house left empty - but
 /// nobody leaves while any of the dead are on the map.
 #[test]
 fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
@@ -11686,6 +11679,10 @@ fn raising_a_share_moves_workers_to_it() {
     let cutters = [game.place_built(pose(Kind::Woodcutter, 200.0, 170.0, 0.0, 1.0)).unwrap(), game.place_built(pose(Kind::Woodcutter, 320.0, 170.0, 0.0, 1.0)).unwrap()];
     let forager = game.place_built(pose(Kind::Hunter, 330.0, 280.0, -1.0, 0.0)).unwrap();
     game.add_settlers(6 + AS_BEFORE);
+    // (Nobody new comes: a group walking in at the end took a cutter back
+    // to build for them - since 2026-12-02, when the travellers no longer
+    // came and put it off.)
+    game.settlers_due = -1_000.0;
     let staff = |g: &Game, list: &[u16]| list.iter().map(|&b| g.buildings[b as usize].as_ref().unwrap().workers as u32).sum::<u32>();
     let short = |g: &mut Game| {
         g.set_stock(Cargo::Wood, 0);
@@ -12772,8 +12769,10 @@ fn only_haulers_take_horse_carts() {
         game.place_built(pose(Kind::House, 140.5, y, 1.0, 0.0)).unwrap();
     }
     let center = game.place_built(pose(Kind::Logistics, 330.5, 480.5, 0.0, -1.0)).unwrap();
-    // A tavern wants hay for its guests' horses; the only hay is the center's.
-    game.place_built(pose(Kind::Tavern, 560.5, 300.5, -1.0, 0.0)).unwrap();
+    // A fire brigade wants hay for its cart horse; the only hay is the
+    // center's. (A tavern's for its guests' horses till 2026-12-02.)
+    game.place_built(pose(Kind::FireBrigade, 560.5, 300.5, -1.0, 0.0)).unwrap();
+    game.horses = 8;
     game.apply(Command::Staff(center, Some(0))).unwrap();
     game.npcs.clear();
     game.add_settlers(8);
@@ -14122,74 +14121,6 @@ fn one_home_late_still_has_supper() {
     assert!(worst <= 1, "never two days without a meal with a full pantry at home: {worst}");
 }
 
-/// A traveller who stays after days as a guest is no hungrier for the visit
-/// (the audit, 2026-11-24: a guest's days are not counted, but on the day
-/// one stayed all of them were at once - four days with a caravan, and the
-/// new villager starved the tick after settling, beside full stores).
-#[test]
-fn a_guest_who_stays_does_not_starve_of_the_visit() {
-    let mut game = Game::with_world(World::blank(1024), 33);
-    game.autonomy = false;
-    game.place_built(pose(Kind::TownHall, 200.0, 512.0, 0.0, 1.0)).unwrap();
-    game.set_stock(Cargo::Food, 5_000);
-    game.add_settlers(80);
-    run(&mut game, 10);
-    let day = game.clock.day();
-    for n in game.npcs.iter_mut().skip(10) {
-        n.guest = true;
-        n.leave_day = day + 5;
-    }
-    run(&mut game, 8 * DAY_TICKS);
-    assert!(game.stayed > 0, "some of the 70 stay");
-    assert_eq!(game.starved, 0, "none of the {} who stayed starved of their days as guests", game.stayed);
-}
-
-/// A traveller at an inn's table walks to its door before taking a bed
-/// for the night (the audit, 2026-11-24: they were gone from the table as
-/// night fell and stood at the door in the morning, 60 to 80 jumps a game).
-#[test]
-fn a_guest_walks_to_the_inns_door_to_bed() {
-    let mut game = Game::with_world(World::blank(1024), 34);
-    // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
-    game.settlers_due = -1_000.0;
-    game.autonomy = false;
-    game.place_built(pose(Kind::TownHall, 200.0, 512.0, 0.0, 1.0)).unwrap();
-    let inn = game.place_built(pose(Kind::Alehouse, 300.0, 512.0, 0.0, 1.0)).unwrap();
-    game.set_stock(Cargo::Food, 2_000);
-    game.add_settlers(12);
-    run(&mut game, 10);
-    let day = game.clock.day();
-    for n in game.npcs.iter_mut().skip(4) {
-        (n.guest, n.leave_day) = (true, day + 3);
-    }
-    let door = game.buildings[inn as usize].as_ref().unwrap().door_px();
-    // (Each guest's place the tick before; the furthest from the door a bed
-    // was taken at, and the longest last step into it: one walking in is a
-    // stride further off the tick before, one carried to the door further.)
-    let mut before: std::collections::HashMap<u32, (f32, f32, State)> = std::collections::HashMap::new();
-    let (mut beds, mut far, mut step, mut seated) = (0, 0.0f32, 0.0f32, 0.0f32);
-    for _ in 0..2 * DAY_TICKS {
-        game.tick();
-        for n in game.npcs.iter().filter(|n| n.guest && n.at == inn) {
-            if let Some(&(x, y, was)) = before.get(&n.id) {
-                if n.state == State::Home && was != State::Home {
-                    beds += 1;
-                    far = far.max((n.x - door.0).hypot(n.y - door.1));
-                    step = step.max((n.x - x).hypot(n.y - y));
-                }
-                if n.state == State::Loiter {
-                    seated = seated.max((n.x - door.0).hypot(n.y - door.1));
-                }
-            }
-        }
-        before = game.npcs.iter().map(|n| (n.id, (n.x, n.y, n.state))).collect();
-    }
-    assert!(beds >= 2, "guests took beds at the inn: {beds}");
-    assert!(seated > 5.0, "they had sat away from the door: {seated:.1} px");
-    assert!(far <= BED_DOOR, "each went in at the door: the furthest was {far:.1} px from it");
-    assert!(step <= NPC_SPEED * ROAD_PACE, "and walked to it: a last step of {step:.1} px");
-}
-
 /// A site whose tree its builders cannot walk to is built all the same
 /// (the audit, 2026-11-24: a second bridge marked out beside a first; its
 /// builders set off for a tree at its far end, were stopped where the
@@ -14270,7 +14201,7 @@ fn newcomers_on_the_road_do_not_go_hungry() {
     while game.clock.day_frac() < game.clock.schedule().2 - 0.03 {
         game.tick();
     }
-    assert_eq!(game.spawn_group(60.0, 1024.0, 6, None), 6);
+    assert_eq!(game.spawn_group(60.0, 1024.0, 6), 6);
     let (mut camped, mut hungriest) = (false, 0);
     for _ in 0..DAY_TICKS {
         game.tick();
@@ -14834,16 +14765,25 @@ fn the_days_figures_for_the_top_bar() {
     }
 }
 
-/// A tavern keeps its drinking yard: no house goes up on it (the owner,
-/// 2026-11-20).
+/// An alehouse keeps its drinking yard, before it and down its free side:
+/// no house goes up on it, though one may stand just beyond (the owner,
+/// 2026-11-20, a tavern's then; the side since 2026-12-02).
 #[test]
-fn a_tavern_keeps_its_ground() {
+fn an_alehouse_keeps_its_ground() {
     let mut game = bare_game(9);
     game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
-    let tavern = pose(Kind::Tavern, 250.0, 150.0, 0.0, 1.0);
-    game.place_built(tavern).unwrap();
-    let yard = tavern.world(10.0, tavern.front() + 8.0);
-    assert!(game.check_place(&pose(Kind::House, yard.0, yard.1, 0.0, 1.0)).is_err(), "not on the tavern's tables");
+    // (Its tower on its -u side: the yard on +u.)
+    let inn = Pose { mirror: false, span: 0, kind: Kind::Alehouse, x: 250.5, y: 150.5, dx: 0.0, dy: 1.0 };
+    game.place_built(inn).unwrap();
+    // A house's edge two pixels into the yard, then two beyond it.
+    let house = |u: f32, v: f32| {
+        let (x, y) = inn.world(u, v);
+        Pose { mirror: false, span: 0, kind: Kind::House, x, y, dx: 0.0, dy: 1.0 }
+    };
+    assert!(game.check_place(&house(0.0, inn.front() + 8.0 + 9.5 - 2.0)).is_err(), "not on the tables before it");
+    assert!(game.check_place(&house(0.0, inn.front() + 8.0 + 9.5 + 2.0)).is_ok(), "beyond them");
+    assert!(game.check_place(&house(22.5 + 9.5 - 2.0, 0.0)).is_err(), "not on the tables down its side");
+    assert!(game.check_place(&house(22.5 + 9.5 + 2.0, 0.0)).is_ok(), "beyond them");
 }
 
 /// The training ground (the owner, 2026-11-27): by day the soldiers of a
@@ -14924,30 +14864,6 @@ fn an_alehouse_rallies_the_garrisons_within_a_walk() {
     assert!(marked(near), "the garrison by the alehouse rallied");
     assert!(!marked(far), "the garrison out of its walk not");
     assert!(marked(house), "the house by it has its inn");
-}
-
-/// Travellers walk in by the old roads, rest a night at the tavern, and
-/// walk on (no gold, no market stop since 2026-11-26).
-#[test]
-fn travellers_pass_through_and_lodge() {
-    let mut game = bare_game(6);
-    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
-    for x in [180.0, 210.0, 300.0, 330.0] {
-        game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
-    }
-    game.place_built(pose(Kind::Farm, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    game.place_built(pose(Kind::Market, 256.0, 310.0, 0.0, -1.0)).unwrap();
-    let tavern = game.place_built(pose(Kind::Tavern, 320.0, 290.0, -1.0, 0.0)).unwrap();
-    game.set_stock(Cargo::Food, 3000);
-    let mut lodged = 0;
-    for _ in 0..6 * DAY_TICKS {
-        game.tick();
-        lodged = lodged.max(game.buildings[tavern as usize].as_ref().unwrap().residents);
-    }
-    assert!(lodged > 0, "travellers should have slept in the tavern");
-    assert!(game.visitors > 0, "travellers should have come by");
-    assert!(game.visitors as usize > game.guests() + game.stayed as usize, "most should have walked on");
-    assert_eq!(game.starved, 0);
 }
 
 /// An iron mine waits for a coal mine built - its site is not enough

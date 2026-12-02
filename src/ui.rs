@@ -264,7 +264,6 @@ const MENU: [(&str, &[Tool]); 9] = [
             Tool::Build(Kind::House),
             Tool::Build(Kind::TownHouse),
             Tool::Build(Kind::FirePit),
-            Tool::Build(Kind::Tavern),
             Tool::Build(Kind::Alehouse),
             Tool::Build(Kind::Market),
         ],
@@ -764,8 +763,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
-        Kind::Tavern => &["32 SEATS: A THIRD OF THE GROWN-UPS OF HOUSES WITHIN A 20 SECOND WALK SPEND THEIR EVENINGS HERE", "LODGES 20 TRAVELLERS A NIGHT AT 2 COIN EACH - THEY STAY MORE OFTEN"],
-        Kind::Alehouse => &["A SMALL TAVERN: 16 SEATS FOR HOUSES WITHIN A 20 SECOND WALK - IN ONE OF THREE SHAPES", "LODGES 4 TRAVELLERS A NIGHT AT 2 COIN EACH"],
+        Kind::Alehouse => &["24 SEATS: A THIRD OF THE GROWN-UPS OF HOUSES WITHIN A 20 SECOND WALK SPEND THEIR EVENINGS HERE", "TABLES BEFORE IT AND DOWN ONE SIDE - IN ONE OF THREE SHAPES"],
         Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
         Kind::TownPlanner => &["THE VILLAGERS BUILD OF THEIR OWN ONLY WITHIN ITS RING, OR THE TOWN HALL'S - SET HOW WIDE ON ITS PANEL", "AND HOW MUCH OF HOMES, FARMLAND, WORKSHOPS AND STORES GOES THERE - ONE CLERK"],
@@ -773,7 +771,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
         Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
-        Kind::Brewery => &["MAKES 2 ALE FROM 2 HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE TAVERN FIRST - IT CHEERS THE WORK"],
+        Kind::Brewery => &["MAKES 2 ALE FROM 2 HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE ALEHOUSE FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
         Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD AND 1 IRON - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF - NEEDS A WOODWRIGHT AND A SMELTER FIRST"],
@@ -859,7 +857,6 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::House => "house",
         Kind::TownHouse => "town_house",
         Kind::FirePit => "fire_pit",
-        Kind::Tavern => "tavern",
         Kind::Alehouse => "alehouse",
         Kind::Market => "market",
         Kind::Farm => "farm",
@@ -3668,7 +3665,7 @@ impl Session {
             Kind::PigFarm => format!("{workers} - {} PIGS{held}", b.flock),
             Kind::SheepFarm => format!("{workers} - {} SHEEP{held}", b.flock),
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
-            k @ (Kind::Tavern | Kind::Alehouse) => format!("{} - {} OF {} BEDS TAKEN - {} TRAVELLERS IN THE VILLAGE", k.name(), b.residents, k.inn_beds(), g.guests()),
+            Kind::Alehouse => format!("ALEHOUSE - {} SEATS", b.pose.seats().len()),
             Kind::TownHall => format!("TOWN HALL - {} GUARDS", b.workers),
             Kind::Warehouse | Kind::StorageYard => kind.name().to_string(),
             Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
@@ -4234,10 +4231,7 @@ impl Session {
                         mark(Mark::Good(Cargo::Tools), (adults - census.no_job).to_string(), INK, format!("AT WORK {}", adults - census.no_job)),
                         mark(Mark::Pic(art::Pic::Bed), free_beds.to_string(), if free_beds == 0 { WARN } else { INK }, format!("FREE BEDS {free_beds}")),
                     ]),
-                    Row::Marks(vec![
-                        mark(Mark::Good(Cargo::HorseCarts), g.guests().to_string(), DIM, format!("TRAVELLERS PASSING THROUGH {}", g.guests())),
-                        mark(Mark::Good(Cargo::Carts), g.arriving().to_string(), INK, format!("ON THEIR WAY HERE {}", g.arriving())),
-                    ]),
+                    Row::Marks(vec![mark(Mark::Good(Cargo::Carts), g.arriving().to_string(), INK, format!("ON THEIR WAY HERE {}", g.arriving()))]),
                 ];
                 // What the town has lost (the owner, 2026-11-26: "a way to
                 // troubleshoot this as a player"), by cause, each tipped with
@@ -4377,7 +4371,6 @@ impl Session {
             Row::Marks(vec![
                 mark(Mark::Pic(art::Pic::People), g.people().to_string(), INK, format!("PEOPLE {}, SOLDIERS {} AMONG THEM", g.people(), g.soldiers.len())),
                 mark(Mark::Child, c.children.to_string(), INK, format!("CHILDREN {}", c.children)),
-                mark(Mark::Good(Cargo::HorseCarts), g.guests().to_string(), DIM, format!("TRAVELLERS {} - {} STAYED", g.guests(), g.stayed)),
             ]),
             Row::Cap { locked: g.pop_locked, people: g.villagers() as u32, cap: g.pop_cap, typing: self.typing.as_ref().filter(|t| t.0 == CAP_TYPING).map(|t| t.2.clone()) },
             Row::Line("WAR - CLICK FOR THE WAR PANEL".to_string(), WARN),
@@ -5189,21 +5182,24 @@ impl Session {
                 }
             }
         }
-        // A tavern's drinking yard before it, where the benches go: a green
-        // dotted area (red where the tavern cannot go).
+        // An alehouse's drinking yard, before it and down its free side,
+        // where the tables go: a green dotted area (red where it cannot go).
         if pose.kind.is_inn() {
-            let (u0, u1, v0, v1) = if pose.kind == Kind::Tavern { (-27.5, 27.5, front + 0.5, front + 13.5) } else { (-13.5, 13.5, front + 0.5, front + 7.5) };
-            let r = ((pose.radius() + 20.0) / z).ceil() as i32 + 1;
+            let yard = |u: f32, v: f32| {
+                let (x, y) = pose.world(u, v);
+                pose.owns(x, y) && !pose.contains(x, y, 0.0)
+            };
+            let r = ((pose.reach_all() + 2.0) / z).ceil() as i32 + 1;
             let dot = if ok { [110, 230, 110] } else { color };
+            let edge = z.max(1.0);
             for fy in cy - r..=cy + r {
                 for fx in cx - r..=cx + r {
                     let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
                     let (u, v) = pose.local(wx, wy);
-                    if u < u0 || u > u1 || v < v0 || v > v1 {
+                    if !yard(u, v) {
                         continue;
                     }
-                    let edge = z.max(1.0);
-                    let rim = u - u0 < edge || u1 - u < edge || v - v0 < edge || v1 - v < edge;
+                    let rim = !yard(u - edge, v) || !yard(u + edge, v) || !yard(u, v - edge) || !yard(u, v + edge);
                     if rim && (fx + fy).rem_euclid(3) == 0 {
                         frame.blend(fx, fy, dot, 220);
                     } else if !rim {

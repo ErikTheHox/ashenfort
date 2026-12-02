@@ -637,9 +637,6 @@ pub struct Game {
     pub died_old: u32,
     /// The day the town hall was marked.
     pub founded: u32,
-    /// Travellers who have come by, and those of them who stayed.
-    pub visitors: u32,
-    pub stayed: u32,
     /// Villagers who left with their unhappy households.
     pub moved_away: u32,
     /// The same totals as they stood when this year began: [came, died].
@@ -823,7 +820,7 @@ pub struct Game {
     #[serde(skip)]
     pub(crate) gang_spots: std::collections::HashMap<(u32, u64), (f32, f32)>,
     pub(crate) taverns: Vec<u16>,
-    /// Where people gather and the night watch passes: fires, taverns,
+    /// Where people gather and the night watch passes: fires, alehouses,
     /// markets, bakeries, stores.
     pub(crate) haunts: Vec<u16>,
     /// The towers, which the guards on duty man.
@@ -1046,8 +1043,6 @@ impl Game {
             frozen: 0,
             died_old: 0,
             founded: 0,
-            visitors: 0,
-            stayed: 0,
             moved_away: 0,
             year_start: [0; 2],
             pop: 0,
@@ -1221,9 +1216,6 @@ impl Game {
         if tick % 20 == 11 {
             self.clear_doors();
         }
-        if tick % TRAVELLER_TICKS == 401 {
-            self.visit();
-        }
         // The day turns at midnight, and with it everyone's age.
         if tick.is_multiple_of(DAY_TICKS as u64) {
             self.new_day();
@@ -1330,18 +1322,17 @@ impl Game {
                 self.taverns.push(i as u16);
             }
             let armoury = matches!(b.kind(), Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar);
-            if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Tavern | Kind::Alehouse | Kind::Market | Kind::Bakery) {
+            if (b.kind().is_store() && !armoury) || matches!(b.kind(), Kind::FirePit | Kind::Alehouse | Kind::Market | Kind::Bakery) {
                 self.haunts.push(i as u16);
             }
             // (The guards man the ballistas as they do the towers.)
             if matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar) {
                 self.towers.push(i as u16);
             }
-            // Taverns twice over: that is where the trouble is.
-            match b.kind() {
-                Kind::Tavern => self.night_beat.extend([i as u16, i as u16]),
-                Kind::FirePit | Kind::Alehouse => self.night_beat.push(i as u16),
-                _ => {}
+            // (Taverns twice over till they went on 2026-12-02: that was
+            // where the trouble was.)
+            if matches!(b.kind(), Kind::FirePit | Kind::Alehouse) {
+                self.night_beat.push(i as u16);
             }
             if b.kind() == Kind::Market {
                 self.markets.push(i as u16);
@@ -2906,7 +2897,6 @@ impl Game {
             tool_wear: 0,
             seat_next: 0,
             rally: None,
-            tied: 0,
             raised: 0,
             // An armory gathers arms and armour, an arrow supply arrows.
             policy: std::array::from_fn(|c| match pose.kind {
@@ -4248,8 +4238,8 @@ impl Game {
         let mut npcs = std::mem::take(&mut self.npcs);
         npcs.retain_mut(|n| {
             let home = self.buildings.get(n.home as usize).and_then(|b| b.as_ref());
-            // The homeless who spent the night in the hall, a tavern or a tent were warm.
-            let sheltered = home.is_none() && (n.state == State::Tent || self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::Tavern | Kind::Alehouse)));
+            // The homeless who spent the night in the hall, an alehouse or a tent were warm.
+            let sheltered = home.is_none() && (n.state == State::Tent || self.buildings.get(n.at as usize).and_then(|b| b.as_ref()).is_some_and(|b| matches!(b.kind(), Kind::TownHall | Kind::Alehouse)));
             if !winter_night || sheltered || home.is_some_and(|b| b.heat > 0) {
                 n.cold = 0;
             } else if !n.on_the_way() && !n.guest {
@@ -4907,7 +4897,7 @@ impl Game {
                 2 => (6.0, along),
                 _ => (edge - 6.0, along),
             };
-            if self.spawn_group(x, y, size, None) > 0 {
+            if self.spawn_group(x, y, size) > 0 {
                 self.settlers_due -= size as f32;
                 self.groups_today += 1;
                 return;
@@ -4915,36 +4905,17 @@ impl Game {
         }
     }
 
-    /// By day, outside winter, travellers come walking through, two or three
-    /// together: in by one of the old roads, by way of the village, and out
-    /// by another.
-    fn visit(&mut self) {
-        if self.clock.season() == WINTER || !self.hall_built() || !self.daytime(0.0..0.8) || self.rng.f32() >= TRAVELLER_CHANCE {
-            return;
-        }
-        // They keep to the old roads: in by one gate and out by another, so
-        // that the same ways are walked again and again and wear into roads.
-        let roads = self.world.roads();
-        let road = self.rng.below(roads);
-        let other = (road + 1 + self.rng.below(roads - 1)) % roads;
-        let (from, to) = (self.world.gate(road), self.world.gate(other));
-        if self.far.as_ref().is_some_and(|f| f.reaches(to.0, to.1)) {
-            let size = 2 + self.rng.below(2);
-            self.spawn_group(from.0, from.1, size, Some(to));
-        }
-    }
-
     /// Sets a group down at a point on its way to the town hall, and returns
-    /// how many of them found a way from there. Travellers (`exit`: where
-    /// they go on to) are all grown. Of settlers, about a third are children
+    /// how many of them found a way from there. About a third are children
     /// if that leaves more than two grown; and a group of WAGON_GROUP or
-    /// more has a wagon, driven by its first.
-    pub fn spawn_group(&mut self, x: f32, y: f32, size: u32, exit: Option<(f32, f32)>) -> u32 {
+    /// more has a wagon, driven by its first. (Travellers, all grown, came
+    /// so too till 2026-12-02.)
+    pub fn spawn_group(&mut self, x: f32, y: f32, size: u32) -> u32 {
         if !self.far.as_ref().is_some_and(|f| f.reaches(x, y)) {
             return 0;
         }
         // (No children while the population is locked.)
-        let children = if exit.is_none() && !self.pop_locked && size - size / 3 > 2 { size / 3 } else { 0 };
+        let children = if !self.pop_locked && size - size / 3 > 2 { size / 3 } else { 0 };
         let (party, day) = (self.next_party, self.clock.day() as i32);
         let first = self.npcs.len();
         // In a column toward the village, the first of them - who drives the
@@ -4960,21 +4931,17 @@ impl Game {
             let young = self.rng.below(CHILD_DAYS as u32 - 8) as i32;
             if let Some(n) = self.npcs.get_mut(before) {
                 n.party = party;
-                if let Some(to) = exit {
-                    (n.guest, n.exit) = (true, to);
-                    // The first of travellers rides; they lead the horse in.
-                    n.horse = (k == 0) as u8;
-                } else if k >= size - children {
+                if k >= size - children {
                     n.born = day - young;
                 }
             }
         }
         let came = (self.npcs.len() - first) as u32;
-        if let Some(n) = self.npcs.get_mut(first).filter(|_| exit.is_none() && came >= WAGON_GROUP) {
+        if let Some(n) = self.npcs.get_mut(first).filter(|_| came >= WAGON_GROUP) {
             n.wagon = true;
         }
         // A large group leads a horse in besides the wagon's.
-        if let Some(n) = self.npcs.get_mut(first + 1).filter(|_| exit.is_none() && came >= HORSE_GROUP) {
+        if let Some(n) = self.npcs.get_mut(first + 1).filter(|_| came >= HORSE_GROUP) {
             n.horse = 1;
         }
         self.next_party += (came > 0) as u32;

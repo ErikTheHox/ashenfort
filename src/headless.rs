@@ -355,7 +355,7 @@ pub fn run(args: &Args) {
                 println!("house spacing {near:.0}");
                 println!("hay {} horses {} (spare {}) horse carts out {}", game.stock(Cargo::Hay), game.horses, game.spare_horses, game.carts_out[1]);
                 println!(
-                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} taverns {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} stone {} coal {} iron {} tools {} ale {} barrels {} carts {}  born {} arrived {} visitors {} stayed {} old {} starved {} frozen {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
+                    "day {:>3} {:<6}  villagers {:>4} pop {:>4} ({} children, {} homeless)  houses {} farms {} fires {} woodcutters {} foragers {} hunters {} stores {} alehouses {} markets {} mills {} bakeries {} docks {} mines {} smithies {} breweries {} carpenters {} logistics {} carts out {}/{} town houses {} horse farms {} horses {} guards {} bridges {} sites {}  edible {} fish {} meat {} hides {} leather {} bread {} wood {} stone {} coal {} iron {} tools {} ale {} barrels {} carts {}  born {} arrived {} old {} starved {} frozen {}  soldiers {} dead {} slain {} killed {} fallen {} burnt {}  ({:.2} ms/tick)",
                     game.clock.day(),
                     SEASON_NAMES[game.clock.season()],
                     game.villagers(),
@@ -369,7 +369,7 @@ pub fn run(args: &Args) {
                     count(Kind::Forager),
                     count(Kind::Hunter),
                     count(Kind::Warehouse),
-                    count(Kind::Tavern),
+                    count(Kind::Alehouse),
                     count(Kind::Market),
                     count(Kind::Mill),
                     count(Kind::Bakery),
@@ -403,8 +403,6 @@ pub fn run(args: &Args) {
                     game.carts,
                     game.born,
                     game.arrived,
-                    game.visitors,
-                    game.stayed,
                     game.died_old,
                     game.starved,
                     game.frozen,
@@ -1954,7 +1952,7 @@ pub fn run(args: &Args) {
             while game.clock.day_frac() < 0.5 {
                 game.tick();
             }
-            game.spawn_group(500.5, 1024.5, 10, None);
+            game.spawn_group(500.5, 1024.5, 10);
             for _ in 0..120 {
                 game.tick();
             }
@@ -1964,7 +1962,7 @@ pub fn run(args: &Args) {
             while game.clock.day_frac() < game.clock.schedule().2 - 0.03 {
                 game.tick();
             }
-            game.spawn_group(60.5, 1024.5, 10, None);
+            game.spawn_group(60.5, 1024.5, 10);
             let day = game.clock.day();
             while game.clock.day() == day {
                 game.tick();
@@ -2582,7 +2580,7 @@ pub fn ready_town(game: &mut Game, houses: u32, work: bool) -> Option<((f32, f32
     // With work: every WORK_EVERY rings one of stores and workplaces, in turn.
     const WORK_EVERY: u32 = 2;
     const WORKPLACES: [Kind; 20] = [
-        Kind::Warehouse, Kind::StorageYard, Kind::Logistics, Kind::Market, Kind::Bakery, Kind::Mill, Kind::Smithy, Kind::Carpenter, Kind::Brewery, Kind::Tavern,
+        Kind::Warehouse, Kind::StorageYard, Kind::Logistics, Kind::Market, Kind::Bakery, Kind::Mill, Kind::Smithy, Kind::Carpenter, Kind::Brewery, Kind::Alehouse,
         Kind::Weaver, Kind::Tannery, Kind::Warehouse, Kind::StorageYard, Kind::Leatherworker, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Woodcutter, Kind::Forager, Kind::Hunter,
     ];
     let (mut count, mut farms, mut pits, mut works, mut ring, mut tried) = (0, 0, 0, 0usize, 0u32, 0u32);
@@ -2851,9 +2849,9 @@ fn title_scene(args: &Args) {
                 println!("buildings: {kinds:?}");
             }
             let g = &scene.game;
-            let inn = g.buildings.iter().flatten().find(|b| b.kind() == Kind::Tavern).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
+            let inn = g.buildings.iter().flatten().find(|b| b.kind() == Kind::Alehouse).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
             let near = g.npcs.iter().filter(|n| n.visible() && (n.x - inn.0).hypot(n.y - inn.1) < 60.0).count();
-            println!("{} {name}: day {} {:.3}, rain {:.2} storm {}, villagers {}, by the tavern {near}", if rain { "rain" } else { "dry" }, g.clock.day(), g.clock.day_frac(), g.clock.weather().rain, g.clock.weather().storm, g.villagers());
+            println!("{} {name}: day {} {:.3}, rain {:.2} storm {}, villagers {}, by the alehouse {near}", if rain { "rain" } else { "dry" }, g.clock.day(), g.clock.day_frac(), g.clock.weather().rain, g.clock.weather().storm, g.villagers());
         }
     }
 }
@@ -3377,8 +3375,7 @@ fn ui_shots(game: Game, args: &Args) {
     session.help = true;
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "help");
     session.help = false;
-    // The build menu's tabs, each open: homes (the alehouse after the
-    // tavern), harvest, kitchens, resources, industry, storage, town, arms
+    // The build menu's tabs, each open: homes, harvest, kitchens, resources, industry, storage, town, arms
     // and military.
     for (tab, name) in ["homes", "harvest", "kitchens", "resources", "industry", "storage", "town", "arms", "military"].into_iter().enumerate() {
         session.menu = Some(tab);
@@ -3725,10 +3722,14 @@ fn ui_shots(game: Game, args: &Args) {
         (Kind::Mine, 200, 50, "mine"),
         (Kind::CoalMine, 230, 120, "coal_mine"),
         (Kind::Warehouse, 100, 60, "warehouse"),
-        (Kind::Tavern, 260, 60, "tavern_yard"),
+        (Kind::Alehouse, 260, 60, "alehouse_yard"),
     ] {
+        // (The alehouse wants a brewery first: unlocked here, to show its yard.)
+        let locks = session.game.locks_off;
+        session.game.locks_off = locks || tool == Kind::Alehouse;
         session.pick(Tool::Build(tool));
         snap(&mut session, Input { mx, my, ..Default::default() }, name);
+        session.game.locks_off = locks;
     }
     session.tool = Tool::None;
     // A pig farm site going up, pinned: its pen staked out, its card's
@@ -4193,8 +4194,8 @@ fn gallery(args: &Args) {
     if let Err(e) = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Dock, x: 470.5, y: 395.5, dx: 0.0, dy: 1.0 }) {
         println!("  could not place FISHERY: {e}");
     }
-    // A farm, a warehouse, the tavern and the workshops (the carpenter last), facing south and turned.
-    let big = [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Tavern, 510.5), (Kind::Mill, 640.5), (Kind::Bakery, 730.5), (Kind::Smithy, 820.5), (Kind::Brewery, 920.5), (Kind::Carpenter, 1030.5)];
+    // A farm, a warehouse, an alehouse and the workshops (the carpenter last), facing south and turned.
+    let big = [(Kind::Farm, 220.5), (Kind::Warehouse, 350.5), (Kind::Alehouse, 510.5), (Kind::Mill, 640.5), (Kind::Bakery, 730.5), (Kind::Smithy, 820.5), (Kind::Brewery, 920.5), (Kind::Carpenter, 1030.5)];
     for (kind, x) in big {
         for (y, degrees) in [(820.5, 90.0f32), (950.5, 20.0)] {
             let (s, c) = degrees.to_radians().sin_cos();

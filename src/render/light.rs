@@ -90,11 +90,10 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
         }
         for (i, b) in game.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
-            // A tavern's lanterns, along its front.
+            // An alehouse's lanterns, along its front and its free side.
             if b.kind().is_inn() {
-                let lanterns: &[(f32, f32)] = if b.kind() == Kind::Tavern { &crate::sim::building::TAVERN_LANTERNS } else { &crate::sim::building::ALEHOUSE_LANTERNS };
-                for &(u, v) in lanterns {
-                    let (lx, ly) = b.pose.world(u, b.kind().front() + v);
+                for (u, v) in b.pose.alehouse_yard().1 {
+                    let (lx, ly) = b.pose.world(u, v);
                     let (fx, fy) = cam.to_frame(fw, fh, lx, ly);
                     lamps.push(Lamp::new(fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, (20.0 / z).max(1.5), 0.85 * dark.powf(0.7)));
                 }
@@ -110,8 +109,6 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
                     (x, y, 24.0, 0.7)
                 }
                 Kind::TownHall => (b.door.0 as f32, b.door.1 as f32, 48.0, 0.8),
-                // The tavern is never dark.
-                Kind::Tavern => (b.door.0 as f32, b.door.1 as f32, 44.0, 1.0),
                 Kind::Alehouse => (b.door.0 as f32, b.door.1 as f32, 30.0, 0.9),
                 // A baker's oven burns through the night.
                 Kind::Bakery => {

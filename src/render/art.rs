@@ -515,7 +515,6 @@ building_pictures!(
     "house",
     "town_house",
     "fire_pit",
-    "tavern",
     "alehouse",
     "market",
     "farm",

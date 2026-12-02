@@ -39,7 +39,7 @@ fn a_saved_game_loads_as_it_was() {
         assert!(whole.cost == loaded.game.nav.cost, "the navigation grid");
         assert_eq!((loaded.cam.x, loaded.cam.y), (s.cam.x, s.cam.y));
         assert!(body(&save::encode(&loaded)) == body(&bytes), "saved again, the same bytes");
-        // (Its villagers: travellers passing through walk on.)
+        // (Its villagers: not those moving away, who walk on.)
         let villagers = |g: &ashenfort::sim::Game| g.npcs.iter().filter(|n| !n.guest).count();
         let people = villagers(&loaded.game);
         assert!(people > 10, "{people} people");

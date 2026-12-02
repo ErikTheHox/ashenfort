@@ -11,7 +11,7 @@ use ashenfort::sim::building::Kind;
 fn the_title_scene_is_a_quiet_town_at_dusk() {
     for rain in [false, true] {
         let mut s = Scene::new(rain);
-        for kind in [Kind::Tavern, Kind::FirePit, Kind::Dock, Kind::House] {
+        for kind in [Kind::Alehouse, Kind::FirePit, Kind::Dock, Kind::House] {
             assert!(s.game.buildings.iter().flatten().any(|b| b.built && b.kind() == kind), "{kind:?} in the scene");
         }
         // Built out (the owner, 2026-11-24: "a lot more built out", "more

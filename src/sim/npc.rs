@@ -302,12 +302,15 @@ impl Cargo {
     }
 
     pub fn name(self) -> &'static str {
-        [
+        // (One to a good, in `Cargo::ALL`'s order: a list left a name too
+        // long showed the next good's name on every good after it.)
+        const NAMES: [&str; GOODS] = [
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "FISH", "POTATOES",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
-            "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "BRICKS", "POTTERY", "WOODEN SPEARS", "WOODEN SHIELDS", "EGGS",
+            "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "BRICKS", "POTTERY", "WOODEN SPEARS", "WOODEN SHIELDS",
             "SULPHUR", "BLACK POWDER", "CANNONS", "FIRE SHELLS", "CRYSTALS", "RUNE STONES", "THUNDER SHELLS",
-        ][self as usize]
+        ];
+        NAMES[self as usize]
     }
 }
 
@@ -375,9 +378,9 @@ pub struct Npc {
     /// Where the villager is heading while working, foraging or loitering.
     pub tx: f32,
     pub ty: f32,
-    /// A traveller passing through: not one of the village. They rest a night
-    /// and on `leave_day` walk on toward `exit` - unless they choose to stay.
-    /// Once they have made up their mind to go, `leave_day` is 0.
+    /// Leaving the town for good, toward `exit`: one of an unhappy household
+    /// moving away (`Game::decide_guest`), not one of the village any more.
+    /// (A traveller passing through till 2026-12-02.)
     pub guest: bool,
     /// Hauling at a logistics center for want of other work: a temp, who
     /// takes any other place that opens, and is let go first.
@@ -386,7 +389,6 @@ pub struct Npc {
     /// and whether it is a coat (warmer at night) rather than clothes.
     pub worn_out: i32,
     pub coat: bool,
-    pub leave_day: u32,
     /// The group this one came with (0: none), whether they drive its wagon,
     /// and what they were doing before they made camp for the night.
     pub party: u32,
@@ -423,10 +425,11 @@ pub struct Npc {
     /// Their place among those who work at the same place, by who came
     /// first (0 the first): set at the start of each tick.
     pub rank: u8,
-    /// A traveller's horse: 0 none, 1 led along, 2 tied at the inn's rail.
+    /// A horse a newcomer leads in: 0 none, 1 led along. (2 was a
+    /// traveller's, tied at a tavern's rail, till 2026-12-02.)
     pub horse: u8,
     pub exit: (f32, f32),
-    /// The neighbouring fire, tavern or market this villager has wandered
+    /// The neighbouring fire, alehouse or market this villager has wandered
     /// over to this evening, if any.
     pub stroll: u16,
     /// The last day this villager had ale.
@@ -496,7 +499,6 @@ impl Npc {
             temp: false,
             worn_out: 0,
             coat: false,
-            leave_day: 0,
             party: 0,
             wagon: false,
             back: State::Wait,
@@ -893,7 +895,7 @@ impl Game {
             return false;
         }
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return false };
-        let seats = b.kind().seats();
+        let seats = b.pose.seats();
         let short = self.edible() < self.pop as u32 * FOOD_SHORT_DAYS || self.wood < self.hearths as u32 * 2;
         if b.kind().bench().is_none() || seats.is_empty() || short {
             return false;
@@ -906,16 +908,6 @@ impl Game {
         (n.tx, n.ty, n.look) = (seat.0, seat.1, look);
         (n.state, n.chat_until) = (State::Rest, tick + BREAK_TICKS);
         true
-    }
-
-    /// A traveller's horse tied at the inn is untied, to be led on.
-    fn untie(&mut self, n: &mut Npc) {
-        if n.horse == 2 {
-            n.horse = 1;
-            if let Some(Some(b)) = self.buildings.get_mut(n.at as usize) {
-                b.tied = b.tied.saturating_sub(1);
-            }
-        }
     }
 
     /// Which of its dock's boats is a fisher's: by their order among the
@@ -1525,115 +1517,27 @@ impl Game {
         n.hunger < STARVE_DAYS && n.state != State::Gone
     }
 
-    /// What a traveller does: rest at the tavern (or the town hall if there is
-    /// none), and the morning after either stay for good or walk on.
-    fn decide_guest(&mut self, n: &mut Npc, phase: Phase, day: u32, hall: u16) {
-        // A night in a tavern bed: up in the morning, the bed given back.
+    /// Someone leaving the town for good - an unhappy household moving
+    /// away (`Npc::guest`): by the hall, which knows the way out, and on out
+    /// of the map. (Travellers passing through came and went so too, a
+    /// night at an inn between, and a few stayed, till 2026-12-02: the
+    /// owner's, "drop ... travelers".)
+    fn decide_guest(&mut self, n: &mut Npc, hall: u16) {
+        // (A save's traveller abed at an inn: up, the bed given back.)
         if n.state == State::Home {
-            if phase == Phase::Night {
-                return;
-            }
             if let Some(Some(inn)) = self.buildings.get_mut(n.at as usize) {
                 inn.residents = inn.residents.saturating_sub(1);
                 (n.x, n.y) = inn.door_px();
             }
-            n.state = State::Wait;
+            (n.state, n.horse) = (State::Wait, n.horse.min(1));
         }
-        if day >= n.leave_day && phase == Phase::Day {
-            // Most pass through. A few like what they see - more if people
-            // here are fed, more again if there is a tavern.
-            let fed = self.edible() > self.pop as u32 * self.lean_days() / 2;
-            // (More if the town is content, fewer if not.)
-            let chance = (if fed { STAY_CHANCE[1] } else { STAY_CHANCE[0] } + if self.taverns.is_empty() { 0.0 } else { STAY_CHANCE[2] }) * self.draw();
-            // (Not while the population is locked and there is no room.)
-            if n.leave_day != 0 && self.rng.f32() < chance && self.come_room != Some(0) {
-                n.guest = false;
-                if let Some(room) = self.come_room.as_mut() {
-                    *room -= 1;
-                }
-                // (Their hunger counts from today, as a newcomer's: a
-                // guest's days were not counted, and all of the visit came
-                // at once - four days with a caravan, and they starved the
-                // tick after settling. The audit, 2026-11-24.)
-                n.fed_day = u32::MAX;
-                n.worn_out = day as i32 + CLOTHES_DAYS;
-                // Staying, they give their horse to the village's.
-                if n.horse > 0 {
-                    self.untie(n);
-                    n.horse = 0;
-                    self.stable_horse((n.x, n.y));
-                }
-                self.arrived += 1;
-                self.stayed += 1;
-                return self.decide(n, phase, day);
-            }
-            // Decided: on the road again - the horse untied - by the market
-            // for provisions, if someone is minding a stall, and then the
-            // hall, which knows the way out.
-            self.untie(n);
-            n.leave_day = 0;
-            let seed = hash2(n.id, self.clock.tick as u32, 8);
-            if n.at == hall && self.far.as_ref().is_some_and(|f| self.nav.route(f, n.exit, n.exit, true, seed, STRAY, &mut n.path)) {
-                n.state = State::Leave;
-                n.at = NONE;
-                n.next = 0;
-            } else if n.at != hall && self.route_hub(n, hall) {
-                n.state = State::ToStore;
-            } else {
-                self.wait(n);
-            }
-            return;
-        }
-        // The inn they make for: where they stand, while it has a bed free;
-        // else the first with one; else the first.
-        let free = |g: &Self, t: u16| g.buildings[t as usize].as_ref().is_some_and(|b| b.built && b.residents < b.kind().inn_beds());
-        let inn = if self.taverns.contains(&n.at) && free(self, n.at) {
-            n.at
-        } else {
-            self.taverns.iter().copied().find(|&t| free(self, t)).or(self.taverns.first().copied()).unwrap_or(hall)
-        };
-        // (To its door first: one at a table 9 px off was gone from it as
-        // night fell, and stood at the door in the morning - the audit,
-        // 2026-11-24, 60 to 80 such jumps a game. They walk the way there
-        // as anyone coming does, and take the bed as they arrive: `arrive`.)
-        if n.at == inn && phase == Phase::Night && free(self, inn) && self.kind_of(inn).is_some_and(Kind::is_inn) {
-            let door = self.buildings[inn as usize].as_ref().map_or((n.x, n.y), |b| b.door_px());
-            if (door.0 - n.x).hypot(door.1 - n.y) > BED_DOOR && self.route_hub(n, inn) {
-                n.state = State::ToLoiter;
-                return;
-            }
-        }
-        // At an inn after dark: a bed for the night, if there is one free.
-        if n.at == inn
-            && phase == Phase::Night
-            && let Some(Some(b)) = self.buildings.get_mut(inn as usize)
-            && b.kind().is_inn()
-            && b.residents < b.kind().inn_beds()
-        {
-            b.residents += 1;
-            n.state = State::Home;
-            // The horse is tied at the rail behind the inn for the night, if
-            // there is room there - with hay set out from the inn's own, if
-            // there is any.
-            // (An alehouse has no rail: the horse stands by.)
-            let room = b.kind() == Kind::Tavern && (b.tied as usize) < crate::sim::building::TAVERN_HORSES.len();
-            if n.horse == 1 && room {
-                let hay = self.take_here(inn, Cargo::Hay, 1);
-                self.tally(Cargo::Hay, 0, hay);
-                n.horse = 2;
-                if let Some(Some(b)) = self.buildings.get_mut(inn as usize) {
-                    b.tied += 1;
-                }
-            }
-            return;
-        }
-        if n.at == inn {
-            if n.state != State::Loiter {
-                n.state = State::Loiter;
-                self.pick_loiter_spot(n);
-            }
-        } else if self.route_hub(n, inn) || (inn != hall && self.route_hub(n, hall)) {
-            n.state = State::ToLoiter;
+        let seed = hash2(n.id, self.clock.tick as u32, 8);
+        if n.at == hall && self.far.as_ref().is_some_and(|f| self.nav.route(f, n.exit, n.exit, true, seed, STRAY, &mut n.path)) {
+            n.state = State::Leave;
+            n.at = NONE;
+            n.next = 0;
+        } else if n.at != hall && self.route_hub(n, hall) {
+            n.state = State::ToStore;
         } else {
             self.wait(n);
         }
@@ -2082,7 +1986,7 @@ impl Game {
             return;
         };
         if n.guest {
-            return self.decide_guest(n, phase, day, hall);
+            return self.decide_guest(n, hall);
         }
         // Called up a tower: there, or on the way (`Game::call_up`).
         if let Some(t) = n.up {
@@ -2113,10 +2017,10 @@ impl Game {
                 (b.leaving, b.unhappy_since, b.content) = (false, -1, CONTENT_START);
             }
             (n.home, n.job, n.site, n.temp) = (NONE, NONE, NONE, false);
-            (n.guest, n.leave_day, n.exit) = (true, 0, exit);
+            (n.guest, n.exit) = (true, exit);
             self.moved_away += 1;
             self.lose(super::remember::Loss::MovedAway, n.x, n.y);
-            return self.decide_guest(n, phase, day, hall);
+            return self.decide_guest(n, hall);
         }
         // The one sent for stone (`cut_stone`): to the nearest loose stone in
         // reach of where they are, or of the hall - whatever their work.
@@ -2151,9 +2055,9 @@ impl Game {
             n.drop = NONE;
             self.tally(n.cargo, 0, put);
         }
-        // Of an evening at the tavern, a mug of ale while there is any.
+        // Of an evening at the alehouse, a mug of ale while there is any.
         if n.adult(day) && phase == Phase::Evening && n.ale_day != day && self.kind_of(n.at).is_some_and(Kind::is_inn) {
-            // (From the tavern's own barrels.)
+            // (From the alehouse's own barrels.)
             if self.take_here(n.at, Cargo::Ale, 1) == 1 {
                 self.tally(Cargo::Ale, 0, 1);
                 n.ale_day = day;
@@ -2667,7 +2571,7 @@ impl Game {
                     Want::Tent(t)
                 } else if self.clock.season() == WINTER {
                     // No roof of their own: on a winter night, in out of the
-                    // cold - the tavern, or else the town hall.
+                    // cold - an alehouse, or else the town hall.
                     n.reason = super::explain::Reason::WinterShelter;
                     Want::Loiter(self.taverns.first().copied().unwrap_or(hall))
                 } else {
@@ -2733,7 +2637,7 @@ impl Game {
         }
     }
 
-    /// A fire, tavern or market near the one the villager stands at, to
+    /// A fire, alehouse or market near the one the villager stands at, to
     /// wander over to.
     fn neighbour(&self, n: &Npc) -> Option<u16> {
         let k = self.haunts.len();
@@ -2747,7 +2651,7 @@ impl Game {
     /// The night watch's beat: from one of the village's gathering places to
     /// another, standing a while at each.
     /// By day: a walk between the gathering places. By night: between the
-    /// taverns and the fire pits.
+    /// alehouses and the fire pits.
     fn rounds(&self, n: &Npc, hall: u16, night: bool) -> u16 {
         // With towers to man, the guards on duty man them, day and night
         // (those soldiers do not; and a ballista only soldiers work).
@@ -3301,7 +3205,7 @@ impl Game {
                 self.take(n.at, c, 1);
                 self.tally(c, 0, 1);
                 n.hunger = 0;
-                // Ale with supper, while more than the tavern's share is left.
+                // Ale with supper, while more than the alehouse's share is left.
                 if n.adult(day) && n.ale_day != day && self.ale > ALE_RESERVE && self.take(n.at, Cargo::Ale, 1) == 1 {
                     self.tally(Cargo::Ale, 0, 1);
                     n.ale_day = day;
@@ -3548,11 +3452,6 @@ impl Game {
                 n.at = n.dest;
                 n.state = State::Loiter;
                 self.pick_loiter_spot(n);
-                // (A traveller come to the inn's door at night goes in at
-                // once, before a seat draws them off again.)
-                if n.guest && phase == Phase::Night {
-                    self.decide(n, phase, day);
-                }
             }
             State::ToTent => {
                 n.at = NONE;
@@ -3747,11 +3646,7 @@ impl Game {
             }
             State::ToStore | State::Arrive => {
                 n.at = n.dest;
-                if n.state == State::Arrive && n.guest {
-                    // A night's rest, then on.
-                    n.leave_day = day + 1;
-                    self.visitors += 1;
-                } else if n.state == State::Arrive {
+                if n.state == State::Arrive {
                     self.arrived += 1;
                     // The group's wagon is unloaded; its horse and the wagon stay.
                     if std::mem::take(&mut n.wagon) {
@@ -5667,7 +5562,7 @@ impl Game {
         let Some(Some(b)) = self.buildings.get(n.at as usize) else { return };
         let (pose, is_pit, centre, door) = (b.pose, b.kind() == Kind::FirePit, (b.pose.x, b.pose.y), b.door_px());
         // Two times in three a seat, if the place has any: each is offered in turn.
-        let seats = b.kind().seats();
+        let seats = b.pose.seats();
         if !seats.is_empty() && self.rng.below(3) > 0 {
             let k = b.seat_next as usize % seats.len();
             let ((u, v), (lu, lv)) = seats[k];

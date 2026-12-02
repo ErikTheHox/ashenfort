@@ -23,7 +23,6 @@ pub enum Kind {
     CoalMine,
     IronMine,
     Warehouse,
-    Tavern,
     Mill,
     Bakery,
     Market,
@@ -93,8 +92,10 @@ pub enum Kind {
     /// Keeps pigs in a fenced pen behind its sty, fed on any food but
     /// meat carried to it; the herd grows while fed and is thinned for meat and hides.
     PigFarm,
-    /// A small tavern on a town house's plot, in one of three shapes: half
-    /// the tavern's drinkers, and beds for ALEHOUSE_BEDS travellers.
+    /// An inn on a town house's plot, in one of three shapes, its tables
+    /// before it and along its free side: where villagers drink of an
+    /// evening (the tavern, and the travellers it lodged, gone since
+    /// 2026-12-02, the owner's).
     Alehouse,
     /// The fire brigade (`sim::fire`): a cart house with a cistern beside
     /// it and one water cart, which a volunteer pulls to a fire near by.
@@ -218,7 +219,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 73;
+pub const KINDS: usize = 72;
 /// The goods a building may be built of (`Kind::build_costs`).
 pub const BUILD_GOODS: usize = 6;
 
@@ -641,31 +642,30 @@ pub const SULPHUR_TRACK: [(f32, f32); 2] = [(-1.0, 14.5), (-10.0, 15.5)];
 /// Where a sulphur quarry's horse gin stands: on the side away from the hut.
 pub const SULPHUR_GIN: (f32, f32) = (32.0, 2.0);
 const WAREHOUSE: [Part; 1] = [rect(0.0, 0.0, 18.5, 10.5)];
-/// Where a tavern's tables stand before it - the first of each one's four
-/// pixels along the front, in two rows (TAVERN_ROWS out from the front), an
-/// aisle left to the door - and its lanterns (along, and out from the front).
-pub const TAVERN_TABLES: [f32; 4] = [-21.0, -12.0, 9.0, 18.0];
-pub const TAVERN_ROWS: [f32; 2] = [0.0, 7.0];
-pub const TAVERN_LANTERNS: [(f32, f32); 4] = [(-26.0, 1.0), (26.0, 1.0), (-5.0, 12.0), (5.0, 12.0)];
-/// The hitching rail in the yard behind a tavern, between its storehouse
-/// and its stable: where travellers' horses stand, along it (u) and how far
-/// back (v); the rail and the hay lie further back.
-pub const TAVERN_HORSES: [f32; 3] = [1.0, 5.0, 9.0];
-pub const TAVERN_HORSE_V: f32 = -15.0;
 /// An alehouse: one hall, the same in every shape, on a town house's plot
 /// (`Pose::span` picks the shape): with a round stone tower at a back corner;
 /// with a gabled wing running back at one side; or with a plank lean-to at
 /// one side and a kitchen behind. Before it, one row of four tables
-/// (ALEHOUSE_TABLES, ALEHOUSE_ROW out from the front) and two lanterns.
+/// (ALEHOUSE_TABLES, ALEHOUSE_ROW out from the front) and a lantern at each
+/// front corner (ALEHOUSE_LANTERNS, out from the front); along its free
+/// side - the one its tower, wing or lean-to is not on - two more tables
+/// and two more lanterns (ALEHOUSE_SIDE_TABLES, ALEHOUSE_SIDE_LANTERNS, as
+/// on its +u side: since 2026-12-02, the owner's - 24 seats, not 16, "2
+/// sides of the buildign can be tables"). `Pose::alehouse_yard` lays them
+/// out for a shape.
 const ALEHOUSE_TOWER: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), disc(-15.0, -4.0, 7.5)];
 const ALEHOUSE_WING: [Part; 2] = [rect(0.0, 0.0, 11.5, 8.5), rect(16.0, -4.5, 5.0, 12.5)];
 const ALEHOUSE_KITCHEN: [Part; 3] = [rect(0.0, 0.0, 11.5, 8.5), rect(-15.5, 1.0, 4.5, 7.0), rect(3.0, -12.5, 6.5, 4.5)];
 pub const ALEHOUSE_TABLES: [f32; 4] = [-11.0, -6.0, 2.0, 7.0];
 pub const ALEHOUSE_ROW: f32 = 1.0;
 pub const ALEHOUSE_LANTERNS: [(f32, f32); 2] = [(-13.5, 1.0), (13.5, 1.0)];
-// An inn, with a storehouse for its barrels behind one end and a stable
+pub const ALEHOUSE_SIDE_TABLES: [(f32, f32); 2] = [(15.0, -7.0), (15.0, 0.0)];
+pub const ALEHOUSE_SIDE_LANTERNS: [(f32, f32); 2] = [(21.0, -10.0), (21.0, -2.0)];
+/// How far an alehouse's ground reaches from its middle, its yard's far
+/// corners with it (`Pose::reach_all`).
+const ALEHOUSE_REACH: f32 = 28.0;
+
 // behind the other, the hitching yard between them.
-const TAVERN: [Part; 3] = [rect(0.0, 0.0, 26.5, 10.0), rect(-15.0, -16.0, 11.5, 6.5), rect(19.0, -15.5, 7.0, 5.5)];
 // A round tower, and its sails: seen from above, a long bar across the back.
 // A round tower with a shed beside it; a windmill's sails, or a
 // watermill's wheel, are drawn turning at its other side.
@@ -1064,7 +1064,6 @@ impl Kind {
             Kind::ThunderMortar => "THUNDER MORTAR",
             Kind::Stack => "STACK",
             Kind::Warehouse => "BARN",
-            Kind::Tavern => "TAVERN",
             Kind::Alehouse => "ALEHOUSE",
             Kind::FireBrigade => "FIRE BRIGADE",
             Kind::TownPlanner => "TOWN PLANNER",
@@ -1142,7 +1141,6 @@ impl Kind {
             Kind::ExplosiveStorage => &EXPLOSIVE_STORAGE,
             Kind::CannonTower => &CANNON_TOWER,
             Kind::Warehouse => &WAREHOUSE,
-            Kind::Tavern => &TAVERN,
             Kind::Alehouse => &ALEHOUSE_TOWER,
             Kind::FireBrigade => &FIRE_BRIGADE,
             Kind::TownPlanner => &TOWN_PLANNER,
@@ -1204,7 +1202,7 @@ impl Kind {
     pub fn zone(self) -> Option<Zone> {
         match self {
             k if k.is_home() => Some(Zone::Homes),
-            Kind::FirePit | Kind::Market | Kind::Tavern | Kind::Alehouse | Kind::FireBrigade => Some(Zone::Homes),
+            Kind::FirePit | Kind::Market | Kind::Alehouse | Kind::FireBrigade => Some(Zone::Homes),
             Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::MushroomFarm => Some(Zone::Farmland),
             Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CrystalMine => Some(Zone::Workshops),
             Kind::Warehouse | Kind::StorageYard | Kind::Armory | Kind::ExplosiveStorage => Some(Zone::Stores),
@@ -1212,24 +1210,15 @@ impl Kind {
         }
     }
 
-    /// A tavern or an alehouse: where villagers drink of an evening and
-    /// travellers lodge.
+    /// An alehouse: where villagers drink of an evening (a tavern too, and
+    /// travellers lodged at both, till 2026-12-02).
     pub fn is_inn(self) -> bool {
-        matches!(self, Kind::Tavern | Kind::Alehouse)
+        self == Kind::Alehouse
     }
 
     /// Keeps ground clear beyond its footprint (`Pose::owns`).
     pub fn keeps_ground(self) -> bool {
-        matches!(self, Kind::Tavern | Kind::Alehouse | Kind::SheepFarm | Kind::PigFarm | Kind::Stable)
-    }
-
-    /// How many travellers an inn lodges a night.
-    pub fn inn_beds(self) -> u8 {
-        match self {
-            Kind::Tavern => TAVERN_BEDS,
-            Kind::Alehouse => ALEHOUSE_BEDS,
-            _ => 0,
-        }
+        matches!(self, Kind::Alehouse | Kind::SheepFarm | Kind::PigFarm | Kind::Stable)
     }
 
     /// How many layouts it has to choose from (`Pose::span`, `Game::fit_layout`).
@@ -1248,7 +1237,6 @@ impl Kind {
             Kind::House => Some((5.0, -8.0)),
             Kind::TownHouse => Some((-15.0, -7.0)),
             Kind::TownHall => Some((-18.0, -6.0)),
-            Kind::Tavern => Some((-12.0, -7.0)),
             Kind::Alehouse => Some((-7.0, -5.0)),
             Kind::Bakery => Some((18.0, -3.0)),
             Kind::Smithy => Some((17.0, 0.0)),
@@ -1276,7 +1264,6 @@ impl Kind {
             Kind::Gate => 2400,
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::HayCutter => 2880,
             Kind::Smelter => 9600,
-            Kind::Tavern => 14400,
             Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::TrainingGround | Kind::PavingYard | Kind::StoneCircle => 6400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::SheepFarm => 11200,
@@ -1327,7 +1314,6 @@ impl Kind {
             Kind::House | Kind::TownHouse | Kind::CoalMine | Kind::IronMine | Kind::Market | Kind::Dock | Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner => 20,
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::Potter | Kind::MushroomFarm => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
-            Kind::Tavern => 35,
             Kind::Garrison => 50,
             Kind::Bridge | Kind::Logistics => 50,
             Kind::Tower => 60,
@@ -1522,7 +1508,7 @@ impl Kind {
     pub fn max_builders(self) -> u8 {
         match self {
             Kind::TownHall => 6,
-            Kind::Farm | Kind::Warehouse | Kind::Tavern | Kind::Mill | Kind::Bridge => 4,
+            Kind::Farm | Kind::Warehouse | Kind::Mill | Kind::Bridge => 4,
             Kind::FirePit => 2,
             _ => 3,
         }
@@ -1708,29 +1694,14 @@ impl Kind {
         }
     }
 
-    /// The places to sit at a building, in its own coordinates: where one
-    /// sits, and what one is turned toward there. Round a fire pit, on its
-    /// benches; at a tavern's tables; on the bench outside a workplace.
+    /// The places to sit at a building of this kind, in its own
+    /// coordinates: where one sits, and what one is turned toward there.
+    /// Round a fire pit, on its benches; on the bench outside a workplace.
+    /// (An alehouse's tables are by its shape: `Pose::seats`.)
     pub fn seats(self) -> Vec<((f32, f32), (f32, f32))> {
         let front = self.front();
         match self {
             Kind::FirePit => [(2.0, 10.0), (10.0, 2.0)].into_iter().flat_map(|(a, b)| [(a, b), (-a, b), (a, -b), (-a, -b)]).map(|at| (at, (0.0, 0.0))).collect(),
-            Kind::Alehouse => ALEHOUSE_TABLES
-                .into_iter()
-                .map(|u| (u, front + ALEHOUSE_ROW))
-                .flat_map(|(u, v)| {
-                    let table = (u + 1.5, v + 1.5);
-                    [(u + 0.5, v + 4.5), (u + 2.5, v + 4.5), (u - 1.5, v + 1.5), (u + 4.5, v + 1.5)].map(|at| (at, table))
-                })
-                .collect(),
-            Kind::Tavern => TAVERN_ROWS
-                .into_iter()
-                .flat_map(|r| TAVERN_TABLES.into_iter().map(move |u| (u, front + r)))
-                .flat_map(|(u, v)| {
-                    let table = (u + 1.5, v + 1.5);
-                    [(u + 0.5, v + 4.5), (u + 2.5, v + 4.5), (u - 1.5, v + 1.5), (u + 4.5, v + 1.5)].map(|at| (at, table))
-                })
-                .collect(),
             kind => kind.bench().map_or(Vec::new(), |u| [u + 0.5, u + 2.5].map(|u| ((u, front + 1.5), (u, front + 9.0))).to_vec()),
         }
     }
@@ -1857,7 +1828,7 @@ impl Kind {
             // (A charcoal burner is sited as a lodge is, at the forest's edge.)
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner => LODGE_RADIUS,
             // Houses up to TAVERN_WALK_SECS away along the roads drink here.
-            Kind::Tavern | Kind::Alehouse => INN_RADIUS,
+            Kind::Alehouse => INN_RADIUS,
             // Iron is scarce, and may be found far out: its miners walk far.
             Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => (IRON_SEARCH / CELL as f32) as usize + 24,
             // So may a coal or stone quarry be, up to MINE_SEARCH out: its field
@@ -2090,19 +2061,25 @@ impl Pose {
         let (u, v) = self.local(px, py);
         let front = self.front();
         match self.kind {
-            Kind::Tavern => u.abs() <= 25.0 && v >= front && v <= front + 16.0,
-            Kind::Alehouse => u.abs() <= 13.5 && v >= front && v <= front + 8.0,
+            // Its drinking yard before it, and along its free side (`alehouse_yard`).
+            Kind::Alehouse => {
+                let side = self.alehouse_side();
+                (u.abs() <= 13.5 && v >= front && v <= front + 8.0) || ((11.5..=22.5).contains(&(u * side)) && v >= -11.0 && v <= front + 8.0)
+            }
             Kind::SheepFarm | Kind::PigFarm | Kind::Stable => self.pen_box().is_some_and(|p| p.holds(u, v, 0.5) || p.lane(u, v)),
             _ => false,
         }
     }
 
     /// How far from its middle a building's ground reaches: its footprint,
-    /// or for an animal farm, its pen's.
+    /// or for an animal farm, its pen's, or an alehouse's yard's.
     pub fn reach_all(&self) -> f32 {
         if let Some(p) = self.pen_box() {
             let far = |u: f32| (u * u + p.v.0 * p.v.0).sqrt();
             return self.radius().max(far(p.u.0 - PEN_LANE)).max(far(p.u.1)) + 1.0;
+        }
+        if self.kind == Kind::Alehouse {
+            return self.radius().max(ALEHOUSE_REACH);
         }
         self.radius()
     }
@@ -2159,13 +2136,12 @@ impl Pose {
 
     /// Is this outline pixel a window? Seen from above, windows are in the
     /// walls - the outline - of the long sides, each two pixels wide: front
-    /// and back, but only the front of the tavern, with sheds behind it.
+    /// and back, but only the front of an alehouse.
     fn wall_window(&self, u: f32, v: f32) -> bool {
         let (wall, at, back): (f32, &[f32], bool) = match self.kind {
             Kind::House => (10.5, &[-4.5, 3.5], true),
             Kind::TownHouse => (10.5, &[-16.5, -6.5, 6.5, 16.5], true),
             Kind::TownHall => (12.5, &[-20.5, -14.5, 14.5, 20.5], true),
-            Kind::Tavern => (12.0, &[-26.5, -18.5, -10.5, 10.5, 18.5], false),
             Kind::Alehouse => (8.5, &[-8.5, -4.5, 4.5, 8.5], false),
             _ => return false,
         };
@@ -2571,16 +2547,6 @@ impl Pose {
                     }
                 }
             }
-            // Thatch, and two chimneys behind. Bounds lie between pixel centres.
-            (Kind::Tavern, 0) => {
-                if ((-13.5..-10.5).contains(&pu) || (9.5..12.5).contains(&pu)) && (-7.5..-4.5).contains(&pv) {
-                    M_CHIMNEY
-                } else {
-                    gable_u(0)
-                }
-            }
-            // The stable: a plank roof with its ridge front to back.
-            (Kind::Tavern, 2) => gable_v(3),
             // An alehouse's hall: its own roof, a chimney at the back.
             (Kind::Alehouse, 0) => {
                 if (-8.5..-5.5).contains(&pu) && (-6.5..-3.5).contains(&pv) {
@@ -2612,17 +2578,6 @@ impl Pose {
                     M_CHIMNEY
                 } else {
                     gable_u(1)
-                }
-            }
-            // The storehouse: a plank roof crossed by beams, a row of barrels along it.
-            (Kind::Tavern, _) => {
-                let k = pu.round() as i32;
-                if pv > 4.0 && k.rem_euclid(6) < 2 {
-                    M_SILO
-                } else if k.rem_euclid(8) < 2 {
-                    M_RIDGE
-                } else {
-                    gable_u(3)
                 }
             }
             // A round tower under a red cap tiled in rings, and the shed beside it.
@@ -4021,41 +3976,20 @@ impl Pose {
                 }
             }
             Kind::Alehouse => {
-                // Two lanterns on posts, and the one row of tables, a bench along each side.
-                for (u, v) in ALEHOUSE_LANTERNS {
-                    put(u, front + v, M_LANTERN);
+                // Lanterns on posts, and the tables, a bench along each
+                // side: a row before it and two along its free side.
+                let (tables, lanterns) = self.alehouse_yard();
+                for (u, v) in lanterns {
+                    put(u, v, M_LANTERN);
                 }
-                for u in ALEHOUSE_TABLES {
+                for (u, v) in tables {
                     for du in 0..4 {
-                        let (u, v) = (u + du as f32, front + ALEHOUSE_ROW);
+                        let u = u + du as f32;
                         put(u, v, M_BARREL);
                         put(u, v + 1.0, M_BARREL + 1);
                         put(u, v + 2.0, M_BARREL + 1);
                         put(u, v + 3.0, M_BARREL);
                     }
-                }
-            }
-            Kind::Tavern => {
-                // Lanterns on posts about the drinking yard.
-                for (u, v) in TAVERN_LANTERNS {
-                    put(u, front + v, M_LANTERN);
-                }
-                // Two rows of tables, a bench along each side.
-                for r in TAVERN_ROWS {
-                    for u in TAVERN_TABLES {
-                        for du in 0..4 {
-                            let u = u + du as f32;
-                            put(u, front + r, M_BARREL);
-                            put(u, front + r + 1.0, M_BARREL + 1);
-                            put(u, front + r + 2.0, M_BARREL + 1);
-                            put(u, front + r + 3.0, M_BARREL);
-                        }
-                    }
-                }
-                // The hitching rail in the yard behind, on posts.
-                for u in -1..=11i32 {
-                    let post = u == -1 || u == 11 || u == 5;
-                    put(u as f32, TAVERN_HORSE_V - 4.0, if post { M_LOGS } else { M_FRAME });
                 }
             }
             _ => {}
@@ -4220,6 +4154,45 @@ impl Pose {
     /// the dock's boats is theirs).
     pub fn pier_spot(&self, k: usize) -> (f32, f32) {
         self.world(0.0, -14.0 - (k % 2) as f32 * 4.0)
+    }
+
+    /// The side of an alehouse its tower, wing or lean-to is not on, as a
+    /// sign along u: its wing stands on +u in the second shape, its tower
+    /// and lean-to on -u in the others.
+    pub fn alehouse_side(&self) -> f32 {
+        if self.layout() == 1 { -1.0 } else { 1.0 }
+    }
+
+    /// An alehouse's tables - the pixel each one's four by four start at,
+    /// along u and v - and its lanterns' pixels, in its own terms (as
+    /// `yard` puts them): a row of tables before it, a lantern at each
+    /// front corner, and two of each along its free side
+    /// (`alehouse_side`), mirrored there.
+    pub fn alehouse_yard(&self) -> (Vec<(f32, f32)>, Vec<(f32, f32)>) {
+        let (front, side) = ((self.front() + 1.0).floor(), self.alehouse_side());
+        let tables = ALEHOUSE_TABLES.iter().map(|&u| (u, front + ALEHOUSE_ROW)).chain(ALEHOUSE_SIDE_TABLES.iter().map(|&(u, v)| if side > 0.0 { (u, v) } else { (-u - 3.0, v) })).collect();
+        let lanterns = ALEHOUSE_LANTERNS.iter().map(|&(u, v)| (u, front + v)).chain(ALEHOUSE_SIDE_LANTERNS.iter().map(|&(u, v)| (side * u, v))).collect();
+        (tables, lanterns)
+    }
+
+    /// The places to sit at it, in its own coordinates: where one sits, and
+    /// what one is turned toward there - round an alehouse's tables, four
+    /// to a table (24 since 2026-12-02, 16 before); else its kind's
+    /// (`Kind::seats`).
+    pub fn seats(&self) -> Vec<((f32, f32), (f32, f32))> {
+        if self.kind != Kind::Alehouse {
+            return self.kind.seats();
+        }
+        // (Half a pixel nearer the door than the pixels `yard` puts.)
+        self.alehouse_yard()
+            .0
+            .into_iter()
+            .flat_map(|(u, v)| {
+                let v = v - 0.5;
+                let table = (u + 1.5, v + 1.5);
+                [(u + 0.5, v + 4.5), (u + 2.5, v + 4.5), (u - 1.5, v + 1.5), (u + 4.5, v + 1.5)].map(|at| (at, table))
+            })
+            .collect()
     }
 
     /// Where a dock's boats lie moored: alongside the pier, one either side.
@@ -4624,8 +4597,6 @@ pub struct Building {
     /// The tick at which villagers finished building it (0: it was not
     /// built by them): a flag flies from it for a while after.
     pub raised: u64,
-    /// Travellers' horses tied at a tavern's rail tonight, with hay set out.
-    pub tied: u8,
     /// A garrison: where its new companies meet (else the spawn point, or
     /// out before its door).
     pub rally: Option<(f32, f32)>,
@@ -5008,7 +4979,7 @@ impl Kind {
             Mill => &[&[Farm]],
             Bakery => &[&[Mill]],
             Brewery => &[&[Farm]],
-            Tavern | Alehouse => &[&[Brewery]],
+            Alehouse => &[&[Brewery]],
             PigFarm => &[&[Farm]],
             // (A brick kiln for the bricks they are built of: 2026-11-25.)
             Smelter => &[&[Woodcutter], &[IronMine], &[CoalMine, CharcoalBurner], &[TileKiln]],

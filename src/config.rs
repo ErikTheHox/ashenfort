@@ -546,41 +546,26 @@ pub const PAVE_EDGE: u8 = WEAR_PACKED;
 /// After a look for a path to pave found none, ticks before the next.
 pub const PAVE_RETRY: u64 = 600;
 
-// --- Taverns and travellers --------------------------------------------------
-/// Villagers found a tavern for every this many people (the player may build
-/// one sooner).
-pub const PEOPLE_PER_TAVERN: usize = 200;
-/// A tavern lodges up to TAVERN_BEDS travellers a night.
-pub const TAVERN_BEDS: u8 = 20;
-/// An alehouse (the small tavern) lodges ALEHOUSE_BEDS. Each inn seats as many
-/// drinkers of an evening as its tables do (`Kind::seats`): a tavern 32, an
-/// alehouse 16.
-pub const ALEHOUSE_BEDS: u8 = 4;
-/// Villagers found an alehouse among the houses that have no inn within
-/// TAVERN_WALK_SECS, once ALEHOUSE_HOUSES of them are lived in and the town
-/// is ALEHOUSE_PEOPLE.
+// --- Alehouses --------------------------------------------------------------
+/// Each alehouse seats as many drinkers of an evening as its tables do
+/// (`Pose::seats`): 24 (16 till 2026-12-02). (The tavern, 32 seats and 20
+/// beds, and the travellers it lodged went that day, the owner's: "remove
+/// the tavern ... drop the tavern completely and travelers to".)
+/// Villagers found the first alehouse by the hall once the town is
+/// ALEHOUSE_PEOPLE; then one among the houses that have no inn within
+/// TAVERN_WALK_SECS, once ALEHOUSE_HOUSES of them are lived in.
 pub const ALEHOUSE_HOUSES: usize = 6;
 pub const ALEHOUSE_PEOPLE: usize = 100;
 /// Where the houses with no inn stand thickest (the owner, 2026-11-22): the
 /// spot with the most of them within ALEHOUSE_GATHER px, ALEHOUSE_HOUSES of
 /// them at least within ALEHOUSE_NEAR; never within ALEHOUSE_SPACING px of
-/// another tavern or alehouse, built or a site.
+/// another alehouse, built or a site.
 pub const ALEHOUSE_GATHER: f32 = 100.0;
 pub const ALEHOUSE_NEAR: f32 = 150.0;
 pub const ALEHOUSE_SPACING: f32 = 200.0;
 /// How far (cells) an inn's flow field reaches: room for a walk of
 /// TAVERN_WALK_SECS along the roads.
 pub const INN_RADIUS: usize = 240;
-/// Travellers are considered this often by day (outside winter), and come
-/// this likely, two or three together.
-pub const TRAVELLER_TICKS: u64 = 900;
-pub const TRAVELLER_CHANCE: f32 = 0.7;
-/// A traveller takes an inn's bed within this of its door (px): from
-/// further off they walk to it first.
-pub const BED_DOOR: f32 = 3.0;
-/// The chance that a traveller stays for good after a night: in a village
-/// that is short of food, in one that is fed, and what a tavern adds.
-pub const STAY_CHANCE: [f32; 3] = [0.03, 0.10, 0.10];
 
 // --- Market, mill, bakery and dock ----------------------------------------------
 /// Markets hand out food to the houses around them: households eat at a
@@ -621,7 +606,7 @@ pub const LIGHTNING_TICKS: u64 = 240;
 pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
 /// A brewery makes two ale from two barley, honey or potatoes every
 /// BREW_TICKS. Villagers found one once they are BREWERY_PEOPLE and have
-/// something to brew. Ale is drunk at the tavern first: of an evening every
+/// something to brew. Ale is drunk at the alehouse first: of an evening every
 /// grown-up there has one while there is any; at supper the rest of the
 /// village has one too while more than ALE_RESERVE is left. The share of the
 /// grown-ups who had ale the evening before makes everyone's work up to
@@ -756,7 +741,7 @@ pub const WEAVER_YARN: u32 = 10;
 // --- Contentment (`dokumentation/happiness-plan.md`) ---------------------------
 /// A household's contentment (0-100) starts at CONTENT_START and moves
 /// CONTENT_STEP a day toward the share of its house's needs met, TAVERN_CHEER
-/// more with a tavern or alehouse within TAVERN_WALK_SECS' walk of its door
+/// more with an alehouse within TAVERN_WALK_SECS' walk of its door
 /// (along the way there, roads quicker: `Game::walk_secs`). Happy from CONTENT_HAPPY, unhappy
 /// under CONTENT_UNHAPPY. A tiled house wants VARIETY_KINDS kinds of food
 /// in its pantry.
@@ -764,7 +749,7 @@ pub const CONTENT_START: u8 = 50;
 pub const CONTENT_STEP: u8 = 10;
 pub const TAVERN_CHEER: u8 = 15;
 pub const TAVERN_WALK_SECS: f32 = 20.0;
-/// A tavern or alehouse within TAVERN_WALK_SECS of a house's door: its
+/// An alehouse within TAVERN_WALK_SECS of a house's door: its
 /// grown-ups work TAVERN_PACE faster (`Game::mood_pace`); of a garrison's
 /// door: its soldiers hit TAVERN_FIGHT harder - a hit of n points one more
 /// with a chance of n x TAVERN_FIGHT, a tenth more on average (the owner,
@@ -2035,7 +2020,7 @@ pub const SMELTER_COAL_NEAR: f32 = 300.0;
 /// 2026-11-19); when the town shrinks, the last hired go back to ordinary work.
 /// Half the guards are on duty by day and half by night, changing over every
 /// day. By day they walk the streets; by night, with a lamp, they walk between the
-/// taverns and the fire pits.
+/// alehouses and the fire pits.
 pub const GUARD_PER_PEOPLE: usize = 25;
 /// Villagers raise two garrisons (a swordsmen's and a bowmen's before
 /// 2026-11-26) from GARRISON_PEOPLE people, the workshops that arm them once
@@ -2151,7 +2136,7 @@ pub const STAIR_PACE: f32 = 0.5;
 pub const RAMPART_WOOD: u32 = 10;
 pub const WALL_FILE: f32 = 4.0;
 pub const GUARD_MAX: usize = 12;
-/// Of an evening people wander over to a neighbouring fire, tavern or market
+/// Of an evening people wander over to a neighbouring fire, alehouse or market
 /// within STROLL_REACH pixels: a chance of one in STROLL_ODDS each second.
 pub const STROLL_ODDS: u32 = 30;
 pub const STROLL_REACH: f32 = 260.0;

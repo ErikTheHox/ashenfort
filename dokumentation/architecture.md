@@ -118,7 +118,7 @@ worksite (`amb_worksite`, by `builders_on_screen`) and a fire (`amb_fire`, by
 murmurs -14 and -16: under the music, lower than the old town beds; worksite -12, fire -4).
 Builders on sites play no strokes of work. A workshop's hammer or saw plays the saw, at most
 every `SAW_GAP`, and a smith's plays the anvil (`audio-plan.md`, the owner's listening pass). `crowd_on_screen` counts villagers out and in sight within `CROWD_REACH` of a market,
-tavern or town hall: the few-voiced bed rises to full at `CROWD_FEW`, the many-voiced one from
+alehouse or town hall: the few-voiced bed rises to full at `CROWD_FEW`, the many-voiced one from
 there to `CROWD_MANY` - more voices, not a louder one; zoomed out only faintly (1/view, at least
 a fifth), at night half, in winter 0.6, in rain down to 0.4. Single sounds of what is seen doing
 something: a cart rolling (the moving one with a cart nearest the middle, `horse_cart` for a horse
@@ -128,7 +128,7 @@ gaps doubled at night, muffled by rain and winter; four takes each, pitch and lo
 `play_on`. The crowd beds were low-passed at 2.2 kHz (twice) after generation, to sound far off.
 Since 2026-11-24 two more beds: `amb_tavern` (-12 dB), an inn heard from outside from work's end
 (`Clock::schedule().1`) till sunrise, as loud as `inn_crowd_on_screen` (villagers in sight within
-`CROWD_REACH` of a tavern or alehouse, full at `CROWD_FEW`); and `amb_wind_winter` (-8 dB), as
+`CROWD_REACH` of an alehouse, full at `CROWD_FEW`); and `amb_wind_winter` (-8 dB), as
 much as snow lies (`Clock::snow`). Since 2026-11-24 too `amb_campfire` (-12 dB), a fire pit's
 crackle, as many fire pits alight (`heat` in them) as are on screen, full at `CAMPFIRE_FULL` -
 for now a stand-in, `amb_fire` with its roar filtered out (high-passed at 1 kHz twice, limited),
@@ -373,8 +373,8 @@ own coordinates so the pattern turns with it: thatch in streaks down the slope, 
 staggered rows, tiles in ribs, planks down the slope with the odd paler board, weathered patches on
 the faces turned from the light, soot round a house's chimney. Stonework (the town hall's walls, ovens, forges,
 shaft houses, fire pits) is laid in blocks with lines of mortar. Windows are a material of their own that glows at night, like doors.
-A building's yard things (`Pose::yard`: benches, barrels, crates, hay bales, a washing line, the
-tavern's tables, sacks, firewood, an anvil and troughs, ore carts and pit props, logs round a fire
+A building's yard things (`Pose::yard`: benches, barrels, crates, hay bales, a washing line, an
+alehouse's tables (`Pose::alehouse_yard`), sacks, firewood, an anvil and troughs, ore carts and pit props, logs round a fire
 pit, a mine's horse gin and pen, a horse farm's pen - their fences are `C_FENCE`, walls to walkers) are stamped with it when it is finished and cleared with it. Cast shadows are added by the renderer. Seasons never rewrite the world: they only change
 the palette the renderer uses.
 
@@ -437,8 +437,8 @@ two ruts of packed-for-good road (`G_ROAD`, no longer laid by the map) are not s
 Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from being a star
 around the town hall is where people walk *between*: they eat at the nearest store, each
 neighbourhood has its own fire pit, and in the evening they stroll from one gathering place to a
-neighbouring one (`Game::neighbour`), as do the guards on their rounds (`Game::rounds`: towers when there are any; else stores, markets and fire pits by day, taverns and fire pits by night).
-Travellers always use the old roads' gates at the map's edges (`World::gate`, `World::roads`): one per side, but none on the sea's. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
+neighbouring one (`Game::neighbour`), as do the guards on their rounds (`Game::rounds`: towers when there are any; else stores, markets and fire pits by day, alehouses and fire pits by night).
+Newcomers, and households moving away, always use the old roads' gates at the map's edges (`World::gate`, `World::roads`): one per side, but none on the sea's. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
 
 ## The land's height
 
@@ -487,9 +487,9 @@ renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for 
 
 `sim/content.rs`: `Game::tend_contentment` runs once a day (after the herds and flocks). It gathers
 each house's household from the villagers (`Npc::hunger`, `worn_out` against
-`Clock::next_spring`, `ale_day`), finds the built markets, fire pits and taverns, and for each
-lived-in home sets `Building::needs` (a bit per `HouseNeed` met, `TAVERN_BIT` for an inn - a
-tavern or alehouse, `Kind::is_inn` - within `TAVERN_WALK_SECS` of its door, timed by
+`Clock::next_spring`, `ale_day`), finds the built markets, fire pits and alehouses, and for each
+lived-in home sets `Building::needs` (a bit per `HouseNeed` met, `TAVERN_BIT` for an inn - an
+alehouse, `Kind::is_inn` (a tavern too till 2026-12-02) - within `TAVERN_WALK_SECS` of its door, timed by
 `Game::walk_secs` along the inn's flow field at each pixel's `pace_at`; an inn's field reaches
 `INN_RADIUS` cells) and `Building::inn` (the nearest such inn with seats left, `Kind::seats`,
 for its drinkers - a third of its grown-ups - houses taken in turn; NONE for none; the evening's
@@ -500,7 +500,7 @@ garrison keeping nothing else there): `Game::rallied` reads it, and `Game::hit` 
 sword, charge, arrow (`Arrow::more`; `Arrow::rallied` until 2026-11-27) or bolt hit of n points
 with a chance of n x `TAVERN_FIGHT` (2026-11-25). Since 2026-11-27 `Game::hit(points, more)`
 takes the whole of n x more and one point more with the chance of the fraction left, `more`
-being `Game::fights_harder`: the tavern's share and the soldier's training (`Soldier::drill`). `HouseNeed::tier` says which tier needs what; `Mood::of` reads
+being `Game::fights_harder`: the alehouse's share and the soldier's training (`Soldier::drill`). `HouseNeed::tier` says which tier needs what; `Mood::of` reads
 happy, content or unhappy (`CONTENT_HAPPY`, `CONTENT_UNHAPPY`). `Building::loss_day` is set where
 the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` counts the houses
 for the town screen. What it does: `Game::mood_pace` (`BASE_PACE` times `ROOF_PACE` by the house's tier
@@ -509,7 +509,7 @@ times `HAPPY_PACE` or `UNHAPPY_PACE`; since 2026-11-25 the roof here, not in the
 work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`, and at a forester's `FORESTER_PACE`, 0.7 since 2026-11-25) sets the pace at the felling (`fell_ticks`: at `FORESTER_PACE` for everyone else with an axe too since 2026-11-27 - site clearers, charcoal burners, free hands; not a farmer on the farm's land) - from the first tree of a trip too (`State::ToSpot`, unpaced before 2026-11-25) - bucking, digging and farm work, and
 `process` divides a workshop's batch by it; `births` multiplies `BIRTH_CHANCE` by `MOOD_BIRTHS`;
 `Game::draw` (the average contentment of lived-in houses, `DRAW_LEAST` to `DRAW_MOST`)
-multiplies the newcomers decided each day (`gather_settlers`) and a traveller's chance to stay;
+multiplies the newcomers decided each day (`gather_settlers`);
 the taxes weigh each grown-up by `TIER_TAX` of their house's tier.
 
 Tiers: a home's `style` (its roof: 0 thatch, 1 shingles, 2 tiles) is `tier - 1`, 0 when placed;
@@ -551,8 +551,10 @@ as a `home_load`, set down on arrival.
 Unrest: `tend_contentment` keeps `Building::unhappy_since` while a household is unhappy; after
 `LEAVE_DAYS`, with no skeletons on the map, the house is `leaving`. In `npc::decide`, a villager of
 a leaving house - by day, with nothing carried, no cart and the map clear of the dead - is
-released (`release`), loses home and job, and becomes a guest with `leave_day` 0 and an `exit` at a
-reachable old road's gate (`way_out`), so `decide_guest` walks them out (no chance to stay);
+released (`release`), loses home and job, and becomes a guest (`Npc::guest`) with an `exit` at a
+reachable old road's gate (`way_out`), so `decide_guest` walks them by the hall and out (its
+only use since 2026-12-02: travellers, who rested at an inn and might stay, are gone; a save's
+walk out so too, a bed at an inn given back);
 `Game::moved_away` counts them. The last one out clears `leaving` and starts the house afresh; so
 does the household being no longer unhappy at a daily reckoning (as when kept by the dead). A
 leaving house is not given newcomers (`settle` houses list) or births.
@@ -560,8 +562,8 @@ leaving house is not given newcomers (`settle` houses list) or births.
 ## Clothing
 
 `Npc::worn_out` is the day what a villager wears against the cold wears out (0: nothing warm);
-`Npc::dressed(day)` is true before it. `add_settlers`, `spawn_immigrant` and a traveller who
-stays set it `CLOTHES_DAYS` ahead; a child is born without. Every 20 ticks `Game::undressed`
+`Npc::dressed(day)` is true before it. `add_settlers` and `spawn_immigrant`
+set it `CLOTHES_DAYS` ahead; a child is born without. Every 20 ticks `Game::undressed`
 counts the villagers whose clothes wear out before `Clock::next_spring`. The weaver
 (`Kind::Weaver`) has work while the stores hold fewer clothes and coats together than that and
 `CLOTHES_KEEP` more, or `MIN_STOCK` (`stock_aim(Clothes)`, `stocked_up`); villagers found one (`settle.rs`) at
@@ -1878,10 +1880,10 @@ farms, houses and food trades), each scored by `found_scored` as `found_at` scor
 busiest ground, tight against a neighbour for workshops - less `PULL_TOWN` points a pixel from
 the town hall and `PULL_KIN` a pixel from the nearest of its kind (both counted to `PULL_FAR`):
 soft pulls, so a very busy path can still win. A pull of minus infinity rules a spot out.
-The villagers' first tavern comes at `ALEHOUSE_PEOPLE`, before any alehouse (none is founded
-without a tavern; more taverns one per `PEOPLE_PER_TAVERN`), by `Game::found_by_hall`: rings
+The villagers' first alehouse comes at `ALEHOUSE_PEOPLE` (a tavern till 2026-12-02, then
+more taverns one per `PEOPLE_PER_TAVERN`), by `Game::found_by_hall`: rings
 out from the hall, 1000 points off a pixel from it, the first ring with room (2026-11-24, the
-owner's). `Game::found_alehouse` (since 2026-11-22) scores its spots, 30-90 px from the lived-in houses
+owner's). The others: `Game::found_alehouse` (since 2026-11-22) scores their spots, 30-90 px from the lived-in houses
 whose `needs` lack `TAVERN_BIT`, by how many of those houses stand within `ALEHOUSE_GATHER`
 (100,000 points each, so the houses outweigh any wear), and rules out a spot with fewer than
 `ALEHOUSE_HOUSES` of them within `ALEHOUSE_NEAR` or any inn, built or a site, within
@@ -1892,7 +1894,7 @@ that line (walked in 16 px steps; a 96 px gap with no house within 40 px ends th
 farmhouses beyond do not count). A market stall is only marked out where its pair fits beside
 it (`stall_beside_at`). Buildings out where their
 work is (lodges, mines, farms, docks, yards and barns by far-off work, the
-smelter by its iron mine) and those among the houses (markets, taverns) are placed as
+smelter by its iron mine) and those among the houses (markets, alehouses) are placed as
 before. The smiths (`works_iron`: smithy, weaponsmith, arrowsmith) have founders of their own
 (since 2026-11-23) and are left out of the industry the rest is pulled toward, so one out by a
 far store or garrison never draws the carpenter's after it. `Game::found_smithy` tries spots
@@ -2053,8 +2055,9 @@ logistics center, counting those already on their way; then feeds every building
 they are; `Building::horsed` marks a
 mine whose pair was fed, which is what its digging reads, and a horse farm whose herd was.
 A horse cart is taken only where a fed horse is kept (a logistics center or the hall), and the
-horse goes with it; it is put back only where a horse can be kept. Travellers lead a horse, one
-to a group (`Npc::horse`: 1 led, 2 tied at the inn's rail for the night, with hay). `Game::spare_horses` (fed, beyond the breeding pairs, not at mines) is reported, and
+horse goes with it; it is put back only where a horse can be kept. A settlers' group of
+`HORSE_GROUP` or more leads a horse in (`Npc::horse` 1; 2 was a traveller's, tied at a
+tavern's rail for the night, till 2026-12-02). `Game::spare_horses` (fed, beyond the breeding pairs, not at mines) is reported, and
 `Game::horses_wanted` (pairs short at mines, plus horse carts without a horse) is what a horse
 farm breeds for. Mines and horse farms first clear the trees from their gin and pen
 (`clearing_yard`, `Pose::tree_in_gin`, `Building::yard_clear`). Where they are and what they do - walking a mine's gin while its
@@ -2142,7 +2145,7 @@ clearing, on the list, made each errand look at thousands of them (2026-11-18: a
 bench went from 2 ms a tick to 250 ms and back). Every change to a store goes through
 `put` and `take` at that store. Nothing is taken from a store at a distance: `take_near` is left
 only for the village's tools wearing out, which no longer happens there: tools wear where they are used (`npc::wear_tools`, counted in `Building::tool_wear` per worker-tick at work, one gone per TOOL_LIFE work-days a tool in use). A building that uses goods keeps a supply in its own `Building::goods`
-(`haul::supplies`: fire pits, taverns, breweries, smiths, farms, mines and horse farms, building
+(`haul::supplies`: fire pits, alehouses, breweries, smiths, farms, mines and horse farms, building
 sites - their `Kind::build_costs`, wood, stone, bricks (`brick_cost`, the smithy's, smelter's
 and weaponsmith's since 2026-11-25) and iron ingots (`iron_cost`, the sulphur mine's since 2026-11-30: `building::BUILD_GOODS` goods, and `haul::trades` lists for a site whichever of them its kind takes), each used a unit at a time as the work goes (`npc::due_next`,
 `can_build`) and counted into the brick kiln's `tiles_wanted` - and tools at the farms, foresters and mines, TOOLS_PER_JOB a place: urgent below one a place, weighed TOOL_HAUL_WEIGHT in `haul_worth`, and a hauler picks up no more than the room left), which `plan_hauls` tops up from the nearest store and haulers set down there (`Kind::fetches` workshops, `building::FETCHERS`: a day's worth, `Building::day_units`, both of
@@ -2196,9 +2199,12 @@ The bubbles are drawing only (`render/bubbles.rs`): the icon follows from the vi
 and trade and a hash, so nothing about them is simulated or saved. They are drawn after the
 night's darkness so they stay readable.
 
-Seats are `Kind::seats()`: places in a building's own coordinates, each with the point one is
-turned toward there (`Kind::bench()` gives a workplace's bench; `TAVERN_TABLES` and
-`TAVERN_LANTERNS` the tavern's). `pick_loiter_spot` hands them out in turn
+Seats are `Pose::seats()`: places in a building's own coordinates, each with the point one is
+turned toward there (`Kind::seats()` a fire pit's benches and, by `Kind::bench()`, a workplace's
+bench; an alehouse's by its shape, `Pose::alehouse_yard`: `ALEHOUSE_TABLES` before it and
+`ALEHOUSE_SIDE_TABLES` down the side `Pose::alehouse_side` names - the one its tower, wing or
+lean-to is not on - with their lanterns, 24 seats since 2026-12-02; `Pose::owns` keeps that
+yard and `Pose::reach_all` reaches `ALEHOUSE_REACH` for it). `pick_loiter_spot` hands them out in turn
 (`Building::seat_next`) and sets `Npc::look`; `takes_break` sends a worker to the bench in
 `State::Rest` until `Npc::chat_until`. The benches, tables and lanterns themselves are yard
 things, so walkers go round them - which is why a seat is the open pixel beside its bench.
@@ -2220,7 +2226,7 @@ inside that window.
 
 ## Groups on the road
 
-Newcomers and travellers are set down by `Game::spawn_group`, which gives each member the group's
+Newcomers are set down by `Game::spawn_group` (travellers too, till 2026-12-02), which gives each member the group's
 number (`Npc::party`) and, for ten settlers or more, marks the first as driving the wagon
 (`Npc::wagon`; drawn behind them with its horse, unloaded when they arrive). `gather_settlers`
 adds to `Game::settlers_due` each morning and `immigrate` sends all of them together, one wave a day, when it can.
@@ -2766,7 +2772,7 @@ none of the dead, 0.53 with 500 in the town and 0.91 with 2,000 - prey and frigh
 looked up by going through everyone; a grid waits until a real town shows the cost.
 
 **The end** (2026-11-19, `sim::score`): `keep_score` (every 60 ticks) keeps `Game::peak`, the
-most alive at once (`Game::alive`: villagers not travellers nor on the road, and soldiers), and
+most alive at once (`Game::alive`: villagers not moving away nor on the road, and soldiers), and
 sets `Game::over` to the day when, raids on, no one is left. `Game::score` gathers the town's
 counters into a `Score`; `score::rank` puts one into the table of the `BEST` (10), longest held
 first, and `save::record` keeps that table in `scores.txt` beside the saves (a line a town, the

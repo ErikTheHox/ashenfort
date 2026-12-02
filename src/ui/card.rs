@@ -903,7 +903,7 @@ impl Session {
         // Its troubles as signs (their words in the tips), words for the rest.
         let mut signs: Vec<(Trouble, String)> = Vec::new();
         // Its tier, by its roof, and how its household feels: the needs of
-        // its tier it goes without, and a tavern near by.
+        // its tier it goes without, and an alehouse near by.
         if b.residents > 0 {
             use crate::sim::content::{HouseNeed, Mood, TAVERN_BIT};
             let roof = ["THATCH", "SHINGLES", "TILES"][(b.tier.clamp(1, 3) - 1) as usize];

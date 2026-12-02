@@ -2173,7 +2173,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
         let trade = game.buildings.get(n.job as usize).and_then(|b| b.as_ref()).map(|b| b.kind());
         let watch = game.hall == Some(n.job);
         let (head, body): (Rgb, Rgb) = match n.state {
-            // Travellers: a grey-green cloak. Guards: a red tabard.
+            // Those leaving for good: a grey-green cloak. Guards: a red tabard.
             _ if n.guest => ([176, 150, 116], [84 + tint, 100 + tint, 84]),
             _ if watch => ([150, 150, 160], [140 + tint, 40 + tint, 36]),
             State::Arrive => ([150, 124, 100], [74 + tint, 66 + tint, 62]),
@@ -2801,14 +2801,12 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         let (tx, ty) = h.path.get(h.next).copied().unwrap_or((h.x + 1.0, h.y));
         horse(frame, h.x, h.y, (ty - h.y).atan2(tx - h.x));
     }
-    // A traveller rides their horse (drawn under them); a settler leads
-    // theirs, behind them.
+    // A settler leads their horse, behind them.
     for n in game.npcs.iter().filter(|n| n.horse == 1 && n.visible() && n.state != State::Home) {
         let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
         let d = (tx - n.x).hypot(ty - n.y).max(0.001);
         let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
-        let back = if n.guest { 0.0 } else { 6.0 };
-        horse(frame, n.x - ux * back, n.y - uy * back, uy.atan2(ux));
+        horse(frame, n.x - ux * 6.0, n.y - uy * 6.0, uy.atan2(ux));
     }
     // Horses kept at a logistics center stand at its rail, nose to the hay,
     // eight at most (those out with a horse cart are drawn with it).
@@ -2818,19 +2816,6 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         for &u in &crate::sim::building::RAIL_SPOTS[..tied as usize] {
             let (x, y) = b.pose.world(u + 0.5, b.kind().front() + crate::sim::building::RAIL_OUT);
             horse(frame, x, y, heading(b, 0.0, -1.0));
-        }
-    }
-    // Travellers' horses at a tavern's rail, nose to the hay.
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Tavern && b.tied > 0) {
-        use crate::sim::building::{TAVERN_HORSES, TAVERN_HORSE_V};
-        for &u in &TAVERN_HORSES[..(b.tied as usize).min(TAVERN_HORSES.len())] {
-            let (x, y) = b.pose.world(u, TAVERN_HORSE_V);
-            horse(frame, x, y, heading(b, 0.0, -1.0));
-            for (du, dv) in [(0.0, -6.0), (1.0, -6.0), (0.0, -7.0), (1.0, -7.0)] {
-                let (hx, hy) = b.pose.world(u + du - 0.5, TAVERN_HORSE_V + dv);
-                let (fx, fy) = cam.to_frame(frame.w, frame.h, hx, hy);
-                frame.put(fx, fy, [212, 178, 96]);
-            }
         }
     }
     // Spare horses kept at a farm, in its pen by the barn.

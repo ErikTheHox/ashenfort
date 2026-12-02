@@ -48,7 +48,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [town-houses/](town-houses/README.md) | Town houses in a town of the villagers' own: the joined rows as they were, and a block with one turned across its end |
 | [walls/](walls/README.md) | Screenshots of walls: a straight wall with its gatehouse and moat, a company going up a stair and standing on the walkway |
 | [debug-tools/](debug-tools/README.md) | Screenshots of the debug tools (F8, 2026-11-29): COMMANDS and ENEMIES, a garrison, a wall and a company there at once, a wave spawned by hand |
-| [alehouse/](alehouse/README.md) | Screenshots of the alehouse, the small tavern: its three shapes by day and at night |
+| [alehouse/](alehouse/README.md) | Screenshots of the alehouse, the town's inn: its three shapes, its tables on two sides, by day and at night |
 | [carts-and-camps-plan.md](carts-and-camps-plan.md) | Plan (2026-11-18): a bigger logistics center, timber, harvest and traders' wagons; travellers camping in clearings they find or fell |
 | [town-plan-plan.md](town-plan-plan.md) | Research and plan (2026-11-18, built): soft production targets per good, linked focus sliders with a forecast in the town hall, workers let go when no work is wanted, the nearer worker takes over |
 | [town-layout-study.md](town-layout-study.md) | The owner's town studied (2026-12-01): gaps between buildings, roads, what stands by what, against the villagers' own; built from it, stores against what they serve and lodges in hamlets; pictures in [town-layout/](town-layout/README.md) |

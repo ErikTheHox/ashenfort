@@ -390,21 +390,16 @@ impl Game {
         {
             return;
         }
-        // A tavern for every two hundred people and a market for a village
-        // of some size, both where it is busiest.
+        // An alehouse in a town of ALEHOUSE_PEOPLE: the first as near the
+        // hall as it fits (the owner, 2026-11-24; a tavern till 2026-12-02,
+        // when the owner took the tavern out), the rest among the houses
+        // with no inn within a walk.
+        let first_inn = of(Kind::Alehouse) == 0;
+        if afford(Kind::Alehouse) && pop >= ALEHOUSE_PEOPLE && self.seek(Kind::Alehouse, |g| if first_inn { g.found_by_hall(Kind::Alehouse, centre) } else { g.found_alehouse() }) {
+            return;
+        }
+        // A market for a village of some size, where it is busiest.
         let homes: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.kind().is_home() || b.kind() == Kind::TownHall).map(at).collect();
-        // The first at ALEHOUSE_PEOPLE, as near the hall as it fits, before
-        // any alehouse (the owner, 2026-11-24).
-        let first_inn = of(Kind::Tavern) == 0;
-        let tavern_due = pop >= if first_inn { ALEHOUSE_PEOPLE } else { (of(Kind::Tavern) + 1) * PEOPLE_PER_TAVERN };
-        if afford(Kind::Tavern) && tavern_due && self.seek(Kind::Tavern, |g| if first_inn { g.found_by_hall(Kind::Tavern, centre) } else { g.found_at(Kind::Tavern, &homes, (48.0, 120.0)) }) {
-            return;
-        }
-        // An alehouse among the houses with no inn within a walk, in a town
-        // of ALEHOUSE_PEOPLE with a tavern.
-        if afford(Kind::Alehouse) && !first_inn && pop >= ALEHOUSE_PEOPLE && self.seek(Kind::Alehouse, |g| g.found_alehouse()) {
-            return;
-        }
         // A fire brigade where houses stand out of reach of every other, in
         // a town of BRIGADE_PEOPLE.
         if afford(Kind::FireBrigade) && pop >= BRIGADE_PEOPLE && self.seek(Kind::FireBrigade, |g| g.found_brigade()) {
@@ -796,7 +791,7 @@ impl Game {
     /// An alehouse where the lived-in houses with no inn within a walk
     /// stand thickest - the most of them within ALEHOUSE_GATHER, and
     /// ALEHOUSE_HOUSES at least within ALEHOUSE_NEAR - and never within
-    /// ALEHOUSE_SPACING of another tavern or alehouse, built or a site (the
+    /// ALEHOUSE_SPACING of another alehouse, built or a site (the
     /// owner, 2026-11-22; before, beside any such house, where the ground
     /// was most worn). False if nowhere fits.
     pub fn found_alehouse(&mut self) -> bool {
