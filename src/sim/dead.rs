@@ -2094,12 +2094,13 @@ impl Game {
             // owner, 2026-11-29: the whole line engaged at once); without
             // one, straight to the nearest's middle.
             let far = |s: &Skeleton| self.tide.as_ref().and_then(|t| t.near_at(s.x, s.y)).unwrap_or_else(|| targets.iter().map(|t| (s.x - t.0).hypot(s.y - t.1)).fold(f32::MAX, f32::min));
-            // **All of a body sets off at the one tick.** The skeletons go
+            // **All of a body's skeletons set off at the one tick.** They go
             // in first (the owner, 2026-11-29: "make the base skeleton hit
             // the meat grinder first") by where they stand - the first
             // ranks - and the rest - the armoured, the giants, the
             // bloated, the necromancers - RAID_AFTER ticks' walk behind
-            // the last of them, the whole of it at the pace of its slowest
+            // the last of them (setting off RAID_AFTER ticks later, since
+            // 2026-12-02), the whole of it at the pace of its slowest
             // (`Game::hurry`: the owner, the same day, "the skeletons can
             // keep the same speed as the giants stay with them while
             // getting closer"). (Till then each walker had its own tick,
@@ -2132,8 +2133,13 @@ impl Game {
                 let wave = self.musters[m].wave;
                 let last = if wave == 0 { walks[k].0 } else { storming.iter().enumerate().filter(|&(j, &o)| self.musters[o].wave == wave && walks[j].1).map(|(j, _)| walks[j].0).max().unwrap_or(walks[k].0) };
                 let go = tick + last.saturating_sub(walks[k].0).min(RAID_STORM_WAIT);
+                // (The rest RAID_AFTER ticks after the skeletons: since
+                // 2026-11-30 every kind walks at a skeleton's pace, and
+                // with none slower to keep behind (`Game::hurry`) a giant
+                // came to the works with the first of them - 2026-12-02.)
                 for slot in self.musters[m].slots.iter_mut() {
-                    slot.3 = go;
+                    let rest = index.get(slot.0).is_some_and(|i| self.skeletons[i].kind != DeadKind::Skeleton);
+                    slot.3 = go + if rest { RAID_AFTER } else { 0 };
                 }
             }
             // (Each walker's tick, as now set, for this tick too.)
@@ -2793,8 +2799,9 @@ impl Game {
     /// that much. One behind its place goes at its own pace and comes up;
     /// so does one more than RAID_APART ahead of it (the slowest held up
     /// far behind: there is nobody to stay with), one within two ranks of
-    /// the works, one wading or climbing, and one inside the works. 1 for
-    /// anyone else.
+    /// the works, one wading or climbing, and one inside the works. Before
+    /// the horn, one more than two ranks behind its place: DEAD_CATCH_UP at
+    /// the least. 1 for anyone else.
     fn hurry(&self, s: &Skeleton, k: usize, arrays: &Arrays) -> f32 {
         let Some((m, _, rank, ..)) = arrays.slots.get(k).copied().flatten() else { return 1.0 };
         let Some(f) = arrays.fronts.get(m).copied().flatten() else { return 1.0 };
@@ -2809,9 +2816,11 @@ impl Game {
             let lead = off - d;
             return if lead >= due && lead <= due + RAID_APART { least / own } else { 1.0 };
         }
+        let behind = (s.x - f.c.0) * f.h.0 + (s.y - f.c.1) * f.h.1 < f.rank - rank - 2.0 * RAID_RANK;
+        let catch_up = if behind { DEAD_CATCH_UP } else { 1.0 };
         match f.hurry {
-            Some((slow, fast)) if own <= slow * 1.05 => fast / own,
-            _ => 1.0,
+            Some((slow, fast)) if own <= slow * 1.05 => (fast / own).max(catch_up),
+            _ => catch_up,
         }
     }
 
