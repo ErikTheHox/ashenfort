@@ -702,7 +702,7 @@ faster houses). In order of urgency:
 | Food will not last to the harvest, 60 people (and every 60 more), and 30 wood to spare | A mushroom farm by the food trades, 48-140 px from the hall (since 2026-12-02): it grows in winter too |
 | More people than farms, docks, lodges and foragers can feed | A farm where the land is green: six tenths or more of the ground directly round the barn (the 48 px disc a full field would fill) green in the farm aura - lush grass, open or under trees - as the land lies before the farm is marked, so that half and more is still green once the barn, its yard and the farmhouse stand on it; of the 16 places looked at the greenest round the barn, then the best field (since 2026-11-29, the owner: "at least half their area directly around the farm building ... the more the green directly around the farm building the better"; by the field's worth alone before, which let a field all dry grass pass: of 21 farms in four towns 5 had less than half green, one 8%). Open land first, soil under trees counting for a quarter (since 2026-11-28, the owner; by soil alone before, which put most farms in thick forest). Else a hunter's lodge or a forager's hut; and only if none of those can be founded either, a farm on poorer land - whatever green there is, the greenest still first |
 | More homeless adults, grown-ups on the road and 10 more (about a day's newcomers; since 2026-11-26, the homeless alone before) than free beds | A house close among the others, in a row: the next plot along an existing row, or the row across the street from it, door to door; else beside the nearest house. A row holds six houses, then a gap is left for an alley; a house is never put between two rows where it would make one longer than six |
-| A forester, mine or charcoal kiln more than 240 px from any store | A storage yard 30-70 px from it, on the busiest ground - one for all it brings within reach |
+| A forester, mine or charcoal kiln more than 240 px from any store | A storage yard 30-70 px from it, on the busiest ground - one for all it brings within reach - set in against what stands nearest (since 2026-12-01, *Built tight*) |
 | People bringing in food more than 240 px from any store - a farm, forager, hunter, fishery, mill, bakery, brewery, pig farm or hay cutter | A barn by the workplaces (a small barn until 2026-11-22), beside a path, on the same bank (never across water from what it serves) |
 | Any other workplace that makes goods, more than 240 px from any store (since 2026-11-22: a small barn before, which no longer keeps what they make) | A storage yard, placed the same way (a small yard until 2026-11-22; and until then a mine with no store within 90 px got a small yard 24-50 px from it) |
 | A workplace (not a farm, market, well or graveyard) more than 200 px beyond the town, with no home within 120 px | A house 26-110 px from it, for its people (not held back by the town's own houses waiting to be built) |
@@ -766,7 +766,15 @@ nearer the hall (or the town planner whose turn it is) than 70 px past the town'
 workshops, barns, the armory, taverns, haulers, garrisons - is drawn in against its nearest neighbour a
 pixel at a time until a pixel is left between them (two before; until then only the bakery, smithy,
 brewery, carpenter's, mill and barn were), square to it or, one in three, 2 to 5 degrees askew (5 to 14
-before). Market stalls, wells, fire pits, storage yards and a mill on its wheel keep their own rules.
+before). Market stalls, wells, fire pits and a mill on its wheel keep their own rules (storage yards
+did till 2026-12-01). **A store stands against what it serves** (since 2026-12-01, from the owner's
+own town: his stores 2 px from the next building in the mean, the villagers' 13 and some alone in the
+fields - [town-layout-study.md](town-layout-study.md)): a barn or a storage yard is drawn in against
+the building nearest it too, and is put out on its own only where no spot looked at has a neighbour.
+**Lodges in hamlets** (the same day): a woodcutter's, forager's, hunter's or charcoal burner's lodge
+goes in tight beside another trade out there - a lodge, a mine, a store within 90 px - where the
+forest serves as well (a quarter of its ring wooded counts for it), never nearer a home than 48 px:
+little knots of trades and their store at the ends of the roads, as the owner's own.
 Nothing the villagers mark out, and no tent of a tent city, stands on the lane before a door - seven
 pixels wide, from the front wall out past the cell the door opens onto and six more - and no building is
 put with its own door facing into another (storage yards, walked into from any side, have no lane). A farm's own house obeys it too, and nothing of a building's own yard - an alehouse's tables, a forager's racks - is laid on the cell its door opens onto (since 2026-11-24: at some headings they shut the door, and nobody could walk in).
