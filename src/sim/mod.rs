@@ -2088,9 +2088,8 @@ impl Game {
                 let metal = match c {
                     // (A shield's rim too: `extras`. Left out till 2026-11-28,
                     // a batch of shields was begun with no iron anywhere.)
-                    Cargo::Arrows | Cargo::Bolts => iron > 0,
-                    // (And the leather: since 2026-12-02.)
-                    Cargo::Shields => iron > 0 && leather >= SHIELD_LEATHER,
+                    Cargo::Arrows | Cargo::Bolts | Cargo::Shields => iron > 0,
+                    // (And mail's leather: since 2026-12-02.)
                     Cargo::Mail => iron >= 2 && coal > 0 && leather >= MAIL_LEATHER,
                     Cargo::Swords => iron >= 2 && coal > 0,
                     _ => true,

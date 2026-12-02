@@ -6081,10 +6081,8 @@ pub(super) fn fetch_least(kind: Kind) -> u8 {
 /// 2026-12-02: "use coal instead of weed to burn"; a unit of wood before).
 pub fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
     match to {
-        Cargo::Arrows | Cargo::Bolts => &[(Cargo::Iron, 1)],
-        // (A shield's leather facing, mail's leather backing: since
-        // 2026-12-02, the owner's.)
-        Cargo::Shields => &[(Cargo::Iron, 1), (Cargo::Leather, SHIELD_LEATHER)],
+        Cargo::Arrows | Cargo::Bolts | Cargo::Shields => &[(Cargo::Iron, 1)],
+        // (Mail's leather backing: since 2026-12-02, the owner's.)
         Cargo::Mail => &[(Cargo::Iron, 2), (Cargo::Coal, 1), (Cargo::Leather, MAIL_LEATHER)],
         Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
         Cargo::Iron => &[(Cargo::Coal, SMELT_BATCH as u32)],

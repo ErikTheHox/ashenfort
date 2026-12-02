@@ -1082,8 +1082,8 @@ pub const KILN_DAYS: u32 = 2;
 
 // --- Arms ---------------------------------------------------------------------
 /// Every military building is the player's to place: the villagers never
-/// found one. A weaponsmith makes a shield from two units of wood, one of
-/// iron and SHIELD_LEATHER of leather (and swords and iron armour, below); an
+/// found one. A weaponsmith makes a shield from two units of wood and one of
+/// iron (and swords and iron armour, below); an
 /// arrowsmith a bow from two of wood, a
 /// sheaf of ARROW_SHEAF arrows from a unit of wood and one of iron. Each
 /// makes whatever the garrisons are furthest short of: a kit for every place
@@ -1091,10 +1091,11 @@ pub const KILN_DAYS: u32 = 2;
 /// (No spears since 2026-11-23, the owner's: swordsmen do for the front line.)
 /// A shield, a sword, a mail shirt and a bow each take 4 hours of work
 /// (1,200 ticks; the owner, 2026-12-02: "all take now 4h instead of 3h" -
-/// a shield 480 and a bow 600 till then, a sword and mail 900); a shield
-/// SHIELD_LEATHER of leather and mail MAIL_LEATHER besides (none till then).
+/// a shield 480 and a bow 600 till then, a sword and mail 900); mail
+/// MAIL_LEATHER of leather besides (none till then). A shield takes none: a
+/// unit for a few hours of 2026-12-02, taken off by the owner, as without
+/// hides no swordsman could be raised.
 pub const SHIELD_TICKS: u32 = 1200;
-pub const SHIELD_LEATHER: u32 = 1;
 pub const MAIL_LEATHER: u32 = 2;
 /// Of wood alone (the owner, 2026-11-26): a wooden spear from a unit of
 /// wood in WOOD_SPEAR_TICKS, a wooden shield from two in WOOD_SHIELD_TICKS -
