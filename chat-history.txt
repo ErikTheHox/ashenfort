@@ -4766,6 +4766,8 @@ merge into main if not done already
   (All of this session's PRs were merged already; local main pulled up to date)
 Add plus/minus to the min target for the statistics window
   (Answer, recommended: 10 a click, Shift 100, Ctrl 1,000)
+By the last wave of year 2 we want 150 skeleton to attack. we dont need to scale army by population, a fixed wave size if preferable. first attack can be 20 skeletons. this shall be considered the main army. Plan how we can do smaller raiding parties, forcing the player to keep his army  up more of the time, raids can start after the second wave, can occure while the current main army is attacking. See how other game handles large amount of attacking enemis, take some inspiration from they are billions.
+  (The plan: dokumentation/main-army-and-raids-plan.md - wave 12 is Y2's last; 20 to 150 by about 20% a wave; parties every other day from after wave 2, a fifth of the last main army, from another way, at the least defended place; six decisions left to the owner)
 
 == Session 96847a2d (2026-12-01) ==
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity
