@@ -4882,6 +4882,10 @@ jsut  give me the calculated values no simulations
   (Card figures per day, full crew, 45% of a day: iron mine 21.6 ore feeds 0.8 smelters (3.1 with horses, tools, upgrade); coal mine 64.8 feeds 2.4 smelters or 1.2 bakeries; sulphur 1.8 powder makers; crystal 1.8 stone circles; clay pit 0.75 of a kiln; mill 108 flour feeds 1 bakery; smelter 27 iron feeds 2 smithies)
 half the production of a bakery per day. (no ratio change, just slower)
   (BAKE_TICKS 120 to 240: the same 2 flour + 1 coal into 3 loaves, a full bakery 81 loaves a day of 54 flour and 27 coal; a mill now feeds two)
+how fast is a weapon smith producing and fletcher producing each item
+  (Full crew a day: shield 13.5, sword 7.2, mail 7.2; bow 10.8, iron arrows 13.5 sheaves (270), wooden 18 sheaves (360), bolts 10.8; 15% more with tools)
+Make shield the same speed as sword and mail, but all take now 4h instead of 3h. Also shield and Mail each require lether, 1 for the shield and 2 for the mail. Bow can also take 4h to produce.
+  (Shield, sword, mail and bow 1,200 ticks each, 5.4 a day for a full crew; a shield 1 leather, mail 2; haulers bring a weaponsmith leather, a town with one founds a tannery, the card says SHORT OF LEATHER)
 
 == What came of it: pull requests merged into main ==
 

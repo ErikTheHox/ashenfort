@@ -2075,7 +2075,7 @@ impl Game {
         // The metal in the stores - the iron less what is kept for tools
         // (`iron_spare`) - and what has been carried to the smith's.
         let at_smiths = |c: Cargo| shelf.map_or_else(|| self.built_of(smith).map(|(_, b)| b.goods[c as usize]).sum::<u32>(), |b| b.goods[c as usize]);
-        let (iron, coal) = (self.iron_spare() + at_smiths(Cargo::Iron), self.coal + at_smiths(Cargo::Coal));
+        let (iron, coal, leather) = (self.iron_spare() + at_smiths(Cargo::Iron), self.coal + at_smiths(Cargo::Coal), self.stock(Cargo::Leather) + at_smiths(Cargo::Leather));
         let short = |&(c, want): &(Cargo, u32)| 1.0 - self.arm_held(c) as f32 / want.max(1) as f32;
         let armour = |c: Cargo| matches!(c, Cargo::Mail | Cargo::LeatherArmour);
         let rank = |c: Cargo| if armour(c) { 0 } else if matches!(c, Cargo::Shields | Cargo::WoodShields) { 1 } else { 2 };
@@ -2088,8 +2088,11 @@ impl Game {
                 let metal = match c {
                     // (A shield's rim too: `extras`. Left out till 2026-11-28,
                     // a batch of shields was begun with no iron anywhere.)
-                    Cargo::Arrows | Cargo::Bolts | Cargo::Shields => iron > 0,
-                    Cargo::Mail | Cargo::Swords => iron >= 2 && coal > 0,
+                    Cargo::Arrows | Cargo::Bolts => iron > 0,
+                    // (And the leather: since 2026-12-02.)
+                    Cargo::Shields => iron > 0 && leather >= SHIELD_LEATHER,
+                    Cargo::Mail => iron >= 2 && coal > 0 && leather >= MAIL_LEATHER,
+                    Cargo::Swords => iron >= 2 && coal > 0,
                     _ => true,
                 };
                 self.arm_held(c) < want && self.stock(c) < self.rooms[c as usize] && metal && off & (1 << c as u64) == 0 && (armour_now || !armour(c))
