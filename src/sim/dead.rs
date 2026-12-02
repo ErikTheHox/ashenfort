@@ -863,6 +863,106 @@ impl Game {
         ways
     }
 
+    /// Whether a raiding party rises on `day`, and when in it (a share of
+    /// the day): from the day after the main army's second wave, with
+    /// chance PARTY_CHANCE, by the day's dice - the same for a map every
+    /// time.
+    pub fn party_at(&self, day: u32) -> Option<f32> {
+        if day <= self.raid_day(1) {
+            return None;
+        }
+        (hash01(self.world.seed, day, 0x9A27) < PARTY_CHANCE).then(|| hash01(self.world.seed, day, 0x9A28))
+    }
+
+    /// A raiding party rises, on its day and hour (`party_at`), once the
+    /// main army's second wave has come (the owner, 2026-12-02): 15% to
+    /// 30% of the last wave's plain skeletons and its share of armoured,
+    /// on the map's edge nearest the least defended building, which it
+    /// goes for. No horn, no muster: it comes on as it is. False if none
+    /// rose.
+    pub fn raise_party(&mut self) -> bool {
+        if !self.raids || self.hall.is_none() || self.dead_far.is_none() || self.raids_sent < 2 {
+            return false;
+        }
+        let day = self.clock.day();
+        if self.party_day == day + 1 || self.party_at(day).is_none_or(|at| self.clock.day_frac() < at) {
+            return false;
+        }
+        self.party_day = day + 1;
+        let alive: Vec<u32> = self.skeletons.iter().map(|s| s.id).collect();
+        self.parties.retain(|&(a, b)| alive.iter().any(|id| (a..=b).contains(id)));
+        let Some(target) = self.least_defended(None, Some(false)).or_else(|| self.least_defended(None, None)) else { return false };
+        let Some(to) = self.buildings[target as usize].as_ref().map(|b| (b.pose.x, b.pose.y)) else { return false };
+        let roll = hash01(self.world.seed, day, 0x9A29);
+        let Some(from) = self.party_from(to, roll) else { return false };
+        let n = (self.raid_size(self.raids_sent) as f32 * PARTY_SHARE * (1.0 + roll)).round().max(1.0) as u32;
+        let armoured = self.armoured_in(self.kinds_wave(self.raids_sent), n);
+        let first = self.next_skeleton;
+        for k in 0..n + armoured {
+            let id = self.next_skeleton;
+            self.next_skeleton += 1;
+            let (sx, sy) = self.edge_place(from, k, 6.0);
+            let mut s = Skeleton::new(id, sx, sy, if k < armoured { DeadKind::Armoured } else { DeadKind::Skeleton });
+            (s.look, s.aim) = (to, target);
+            self.skeletons.push(s);
+        }
+        self.parties.push((first, self.next_skeleton - 1));
+        true
+    }
+
+    /// Where a raiding party for (x, y) rises: on a walled map by the way in
+    /// nearest it, anywhere across it by `roll`; else the spot on the edge
+    /// most in line with it from the town.
+    fn party_from(&self, (x, y): (f32, f32), roll: f32) -> Option<(f32, f32)> {
+        let ways = &self.world.raid_ways;
+        if let Some(k) = (0..ways.len()).min_by(|&a, &b| (ways[a].0 - x).hypot(ways[a].1 - y).total_cmp(&(ways[b].0 - x).hypot(ways[b].1 - y))) {
+            return self.raid_from_in(k, roll);
+        }
+        let (cx, cy) = self.centre();
+        let d = (x - cx).hypot(y - cy).max(1.0);
+        self.raid_from_by(((x - cx) / d, (y - cy) / d))
+    }
+
+    /// One of a raiding party's (`Game::parties`)?
+    pub fn in_party(&self, id: u32) -> bool {
+        self.parties.iter().any(|&(a, b)| (a..=b).contains(&id))
+    }
+
+    /// The building a raiding party goes for (the owner, 2026-12-02: "the
+    /// least defended"): of those standing that burn and are not alight,
+    /// the one farthest from any defence - a company where it stands (at
+    /// its post out, else at its garrison) or a tower of any kind; with
+    /// none, from the town hall - less PARTY_DRIFT of its distance from
+    /// `from` (a party picking anew, from where it is). Only those inside
+    /// the works or only those outside, as `inside` asks.
+    pub fn least_defended(&self, from: Option<(f32, f32)>, inside: Option<bool>) -> Option<u16> {
+        let mut guards: Vec<(f32, f32)> = self
+            .companies
+            .iter()
+            .filter(|c| !c.members.is_empty())
+            .filter_map(|c| if c.out { Some(c.post) } else { self.buildings.get(c.home as usize)?.as_ref().map(|b| (b.pose.x, b.pose.y)) })
+            .collect();
+        guards.extend(self.buildings.iter().flatten().filter(|b| b.built && stone_tower(b.kind())).map(|b| (b.pose.x, b.pose.y)));
+        if guards.is_empty() {
+            guards.push(self.centre());
+        }
+        self.buildings
+            .iter()
+            .enumerate()
+            .filter_map(|(i, b)| {
+                let b = b.as_ref().filter(|b| b.built && b.burning == 0 && burns(b.kind()))?;
+                if inside.is_some_and(|w| self.within_works(b.door.0 as f32, b.door.1 as f32) != w) {
+                    return None;
+                }
+                let (x, y) = (b.pose.x, b.pose.y);
+                let far = guards.iter().map(|g| (g.0 - x).hypot(g.1 - y)).fold(f32::MAX, f32::min);
+                let drift = from.map_or(0.0, |(fx, fy)| (fx - x).hypot(fy - y) * PARTY_DRIFT);
+                Some((far - drift, i as u16))
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, i)| i)
+    }
+
     /// A wave rises in its bodies (`wave_bodies`), each by its own spot on
     /// the map's edge with its share of `mix`, on one horn: raid `raid`.
     pub(super) fn raise_bodies(&mut self, bodies: &[Body], mix: RaidMix, raid: u32) {
@@ -1653,6 +1753,16 @@ impl Game {
                 _ => {}
             }
         }
+        // A raiding party's (`Game::parties`): within PARTY_NEAR of what it
+        // came for, straight for it; that gone, the least defended from
+        // here (the owner, 2026-12-02).
+        let party = self.in_party(s.id);
+        if party && !s.reached {
+            if self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.burning > 0) {
+                s.aim = self.least_defended(Some((s.x, s.y)), Some(self.within_works(s.x, s.y))).unwrap_or(NONE);
+            }
+            s.reached = self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_some_and(|b| (b.pose.x - s.x).hypot(b.pose.y - s.y) < PARTY_NEAR);
+        }
         // Off its way with no building near: it has not come to the town,
         // it has strayed - straight for the town till it is on its way
         // again. (Without this, where its way did not lead was taken for
@@ -1690,6 +1800,12 @@ impl Game {
                 if (self.clock.tick + s.id as u64).is_multiple_of(HOUND_ROAM) || self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none() {
                     s.aim = self.roam_to(s);
                 }
+            } else if party {
+                // (A party keeps to what it came for till it is alight or
+                // gone, then the least defended from here.)
+                if self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.burning > 0) {
+                    s.aim = self.least_defended(Some((s.x, s.y)), Some(self.within_works(s.x, s.y))).unwrap_or_else(|| self.nearest_tinder(s.x, s.y));
+                }
             } else if (self.clock.tick + s.id as u64).is_multiple_of(DEAD_PULL_TICKS) || s.aim != NONE && self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.burning > 0) {
                 // (What pulls hardest - a garrison, a home full of people -
                 // else the nearest that will burn. With nothing found, not
@@ -1724,7 +1840,7 @@ impl Game {
         // wherever that reaches; else on toward the town as ever. (Not on
         // the tide: its own way is the living's, through the gatehouses -
         // and the whole raid went that way in one file.)
-        if !hound && !necro && !tided {
+        if !hound && !necro && !tided && !party {
             if (self.clock.tick + s.id as u64).is_multiple_of(DEAD_PULL_TICKS) || self.buildings.get(s.aim as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.burning > 0) {
                 s.aim = self.pulled_to(s.x, s.y).unwrap_or(NONE);
             }

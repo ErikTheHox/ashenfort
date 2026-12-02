@@ -388,6 +388,13 @@ pub struct Game {
     /// (the owner, 2026-11-26).
     #[serde(default)]
     pub last_wave: u32,
+    /// The raiding parties risen: each its skeletons' ids, first to last
+    /// (`dead::raise_party`) - those with none left dropped when the next
+    /// rises; and the day the last rose, one more (0: none yet).
+    #[serde(default)]
+    pub parties: Vec<(u32, u32)>,
+    #[serde(default)]
+    pub party_day: u32,
     /// The raids on the map that came arrayed (`dead::Muster`): gathering
     /// before the town, or storming it.
     pub musters: Vec<dead::Muster>,
@@ -927,6 +934,8 @@ impl Game {
             peak: 0,
             raids_sent: 0,
             last_wave: 0,
+            parties: Vec::new(),
+            party_day: 0,
             lines: Vec::new(),
             war_camps: Vec::new(),
             tent_cities: Vec::new(),
@@ -1224,6 +1233,9 @@ impl Game {
         }
         if tick % DAY_TICKS as u64 == (DAY_TICKS as f32 * RAID_RISES) as u64 {
             self.raise_dead();
+        }
+        if tick % 20 == 11 {
+            self.raise_party();
         }
         if tick % 60 == 37 {
             self.keep_score();

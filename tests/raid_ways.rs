@@ -262,3 +262,52 @@ fn on_a_walled_map_each_raid_goes_for_a_stretch_of_its_own() {
     let apart = spots.iter().flat_map(|a| spots.iter().map(move |b| (a.0 - b.0).hypot(a.1 - b.1))).fold(0.0f32, f32::max);
     assert!(apart >= 250.0, "the raids' spots {spots:?}: {apart:.0} px apart at the most");
 }
+
+/// Raiding parties (the owner, 2026-12-02): none till the main army's second
+/// wave has come, then about every other day; 15% to 30% of the last wave's
+/// skeletons, risen with no horn and no muster; they go for the least
+/// defended building - a house far out, not the one by the tower - and set
+/// it alight.
+#[test]
+fn a_raiding_party_goes_for_the_least_defended() {
+    let pose = |kind: Kind, x: f32, y: f32| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+    let mut game = Game::start(&Setup::plain(2048, 5));
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 1024.5, 1024.5)).unwrap();
+    game.place_built(pose(Kind::Tower, 1100.5, 1024.5)).unwrap();
+    let near = game.place_built(pose(Kind::House, 1024.5, 940.5)).unwrap();
+    let far = game.place_built(pose(Kind::House, 1024.5, 1500.5)).unwrap();
+    while game.dead_far.is_none() {
+        game.tick();
+    }
+    assert_eq!(game.least_defended(None, None), Some(far), "the house far from the tower");
+    // Its days: none till the second wave's, then about every other day.
+    let second = game.raid_day(1);
+    assert!((0..=second).all(|d| game.party_at(d).is_none()), "none till the second wave has come");
+    let days: Vec<u32> = (second + 1..second + 201).filter(|&d| game.party_at(d).is_some()).collect();
+    assert!((70..=130).contains(&days.len()), "about every other day: {} of 200", days.len());
+    // One rises, on its day and hour, once two waves have come.
+    game.raids = true;
+    game.raids_sent = 2;
+    let (day, at) = (days[0], game.party_at(days[0]).unwrap());
+    game.clock.tick = day as u64 * DAY_TICKS as u64 + (at * DAY_TICKS as f32) as u64 + 1;
+    let musters = game.musters.len();
+    assert!(game.raise_party(), "a party rose");
+    assert!(!game.raise_party(), "one a day");
+    let &(a, b) = game.parties.last().unwrap();
+    let size = b - a + 1;
+    let main = game.raid_size(2) as f32;
+    assert!((main * PARTY_SHARE).round() as u32 <= size && size <= (main * 2.0 * PARTY_SHARE).round() as u32, "15% to 30% of {main}: {size}");
+    assert_eq!(game.musters.len(), musters, "no muster: it comes on as it is");
+    assert!(game.skeletons.iter().filter(|s| game.in_party(s.id)).all(|s| s.aim == far), "all for the far house");
+    // On to it, and it is set alight; the house by the tower is not.
+    let burning = |game: &Game, i: u16| game.buildings[i as usize].as_ref().is_none_or(|b| b.burning > 0);
+    let mut ticks = 0;
+    while !burning(&game, far) && ticks < 2 * DAY_TICKS {
+        game.tick();
+        ticks += 1;
+    }
+    println!("the far house alight after {ticks} ticks");
+    assert!(burning(&game, far), "the far house set alight");
+    assert!(!burning(&game, near), "not the house by the tower");
+}
