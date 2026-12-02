@@ -5587,3 +5587,4 @@ half the production of a bakery per day. (no ratio change, just slower)
 2026-12-02 09:33 UTC  PR #197: Tools at a mine or quarry make it dig 30% faster (50% before) and wear out twice as fast; a tool lasts 12 days of work (16 before), 6 at a mine
 2026-12-02 09:43 UTC  PR #199: A bakery bakes half as much a day: a batch takes 240 ticks, not 120 - the same 2 flour and a coal into 3 loaves, a full bakery 81 loaves a day of 54 flour and 27 coal, so a mill keeps two busy
 2026-12-02 09:55 UTC  PR #201: A tool wears out as much sooner as it speeds the work up: 12 days at a forester's or workshop (15%), 6 at a mine or quarry (30%), 3.6 on a farm (50%)
+2026-12-02 10:16 UTC  PR #203: Brick kilns and potters fire with coal instead of wood - a unit a batch; each counts as a hearth when coal is short, so the villagers found charcoal burners for them; on a map with no coal seam in reach the first bricks come a week later
