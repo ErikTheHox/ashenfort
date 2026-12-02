@@ -8911,6 +8911,8 @@ fn a_clay_pit_and_a_tile_kiln_roof_a_house_in_tiles() {
     game.add_settlers(10);
     game.set_stock(Cargo::Food, 3_000);
     game.set_stock(Cargo::Wood, 300);
+    // (Coal to fire with: since 2026-12-02, not wood.)
+    game.set_stock(Cargo::Coal, 100);
     // The house a tier up already, under shingles, and earning its tiles.
     {
         let b = game.buildings[house as usize].as_mut().unwrap();
@@ -8938,6 +8940,8 @@ fn a_potter_makes_pottery_that_a_tier_two_house_fetches() {
     game.add_settlers(10);
     game.set_stock(Cargo::Food, 3_000);
     game.set_stock(Cargo::Wood, 300);
+    // (Coal to fire with: since 2026-12-02, not wood.)
+    game.set_stock(Cargo::Coal, 100);
     game.set_stock(Cargo::Clay, 40);
     game.buildings[house as usize].as_mut().unwrap().tier = 2;
     run(&mut game, 2 * DAY_TICKS);
@@ -9000,6 +9004,8 @@ fn a_potter_keeps_the_stores_stocked_with_nothing_wanted() {
     game.add_settlers(10);
     game.set_stock(Cargo::Food, 3_000);
     game.set_stock(Cargo::Wood, 300);
+    // (Coal to fire with: since 2026-12-02, not wood.)
+    game.set_stock(Cargo::Coal, 100);
     game.set_stock(Cargo::Clay, 200);
     game.set_stock(Cargo::Pottery, 12);
     assert_eq!(game.stock_aim(Cargo::Pottery), MIN_STOCK.0, "a small town: the floor");
@@ -11824,10 +11830,15 @@ fn a_smithy_is_built_of_bricks_fired_for_it() {
     let smithy = pose(Kind::Smithy, 150.0, 190.0, 0.0, 1.0);
     assert!(game.place(smithy).is_err(), "no smithy before a brick kiln");
     let kiln = game.place_built(pose(Kind::TileKiln, 360.0, 180.0, -1.0, 0.0)).unwrap();
+    // (A yard for the kiln's coal, as a town keeps it: in the hall it took
+    // the bricks' room, and they lay at the kiln. Since 2026-12-02.)
+    game.place_built(pose(Kind::StorageYard, 256.0, 170.0, 0.0, 1.0)).unwrap();
     let site = game.place(smithy).unwrap();
     game.add_settlers(16);
     game.set_stock(Cargo::Food, 2_000);
     game.set_stock(Cargo::Wood, 500);
+    // (Coal to fire with: since 2026-12-02, not wood.)
+    game.set_stock(Cargo::Coal, 100);
     // (And its stone, since 2026-12-01: SMITH_STONE.)
     game.set_stock(Cargo::Stone, 100);
     game.set_stock(Cargo::Clay, 60);
@@ -13415,7 +13426,10 @@ fn a_workshops_tools_make_it_work_faster() {
         let at = game.place_built(pose(Kind::Potter, 256.0, 330.0, 0.0, -1.0)).unwrap();
         game.add_settlers(8);
         game.set_stock(Cargo::Food, 2_000);
-        for (c, n) in [(Cargo::Clay, 300), (Cargo::Wood, 300), (Cargo::Tools, tools)] {
+        // (Coal to fire with, not wood, since 2026-12-02 - kept in a yard,
+        // as a town keeps it: in the hall it took the pottery's room.)
+        game.place_built(pose(Kind::StorageYard, 256.0, 265.0, 0.0, 1.0)).unwrap();
+        for (c, n) in [(Cargo::Clay, 300), (Cargo::Coal, 300), (Cargo::Tools, tools)] {
             game.set_stock(c, n);
         }
         // (The ticks to make 20 - short of the pottery kept in store,
