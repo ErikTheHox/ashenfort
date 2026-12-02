@@ -4762,6 +4762,10 @@ fishing boats should render lower z-index then a bridge
   (The bridges are drawn with the ground, before the boats; now a boat's pixels over a bridge's deck or rails are left out. The fishery's own deck is bridge cover too, its moored boats clear of it)
 Foresters change tool amplification from 50% to 15%
   (The foresters' alone: farms and mines keep 50%, the workshops 15% as before)
+merge into main if not done already
+  (All of this session's PRs were merged already; local main pulled up to date)
+Add plus/minus to the min target for the statistics window
+  (Answer, recommended: 10 a click, Shift 100, Ctrl 1,000)
 
 == Session 96847a2d (2026-12-01) ==
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity
@@ -5669,3 +5673,4 @@ Answered:
 2026-12-02 14:08 UTC  PR #220: A storage yard or barn can be forbidden any good (a box on each) or all at once (ALLOW ALL / FORBID ALL): nothing comes in, what it holds is sent away; its card lists the goods as lines two side by side under their groups, as the top bar's table
 2026-12-02 14:28 UTC  PR #222: Stragglers of a raid catch up - one more than two ranks behind its place walks at 1.2 times its pace till it is back; at the horn the armoured, giants, bloated and necromancers set off 100 ticks after the skeletons (some 50 px behind), as a giant at a skeleton's pace came to the wall with the first of them
 2026-12-02 14:58 UTC  PR #224: Hops, barley, water, the well, gold and mercenaries, children's chores, the graveyard (the dead lie a day and are gone), the henhouse and eggs, the tavern and travellers, and pottery taken out; the alehouse is the town's inn - the first by the hall at 100 people - and seats 24 (16 before), two more tables and lanterns down its free side; a shingled house needs clothes, a market and a fire pit
+2026-12-02 19:25 UTC  PR #226: The statistics' min targets get a - and a + either side - 10 a click, Shift 100, Ctrl 1,000, never under 0; still clicked to type
