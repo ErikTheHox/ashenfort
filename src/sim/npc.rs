@@ -4060,7 +4060,11 @@ impl Game {
                 return self.rethink(n, phase, day);
             }
         }
-        self.walk_spots(n, ticks);
+        // (A mushroom farm's batch is most of a day's work: its growers go
+        // round its spots every MUSHROOM_ROUND ticks, not once a batch -
+        // they stood hours on each, 2026-12-02.)
+        let round = if self.kind_of(n.job) == Some(Kind::MushroomFarm) { MUSHROOM_ROUND } else { ticks };
+        self.walk_spots(n, round);
     }
 
     /// A workshop that stops while the town holds enough of what it makes:

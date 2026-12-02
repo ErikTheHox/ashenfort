@@ -1984,6 +1984,9 @@ impl Pose {
             // Round the last barrels to the tannery's floor.
             (Kind::Tannery, _) => &[(24.0, 21.0)],
             (Kind::Smithy, 1) => &[(24.0, 9.5)],
+            // Out before the shed's door and along its front to the yard
+            // (a straight walk cuts the shed's corner).
+            (Kind::MushroomFarm, _) => &[(0.0, 10.0), (12.5, 10.0)],
             // Out before the door, down the lane along the stable's side to
             // the gate in the pen's side, and in.
             (Kind::Stable, _) => &[(0.0, 13.0), (-16.0, 13.0), (-16.0, -15.0), (-8.0, -15.0)],

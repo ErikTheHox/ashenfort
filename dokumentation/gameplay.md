@@ -1005,7 +1005,11 @@ open land first, the town's reach counted right):
 The mushroom farm (since 2026-12-02) is not in these runs. On its own, fully staffed by a store
 of wood, it made 3 batches a day in spring and 3.5 in two winter days (`tests/workplaces.rs`,
 `tests/sim.rs`): 24 to 28 forage a day from 6 to 7 wood, 6 to 7 meals a worker-day, and the
-only food building but the henhouse that gives as much in winter.
+only food building but the henhouse that gives as much in winter. In a town the villagers built
+(`tests/town_food.rs`, seed 1, 40 days, no raids) they founded the first on day 20 and had 5 by
+day 40, which gave 8.1 meals a worker-day - about 4 batches a day, 800 of their 2,136 meals in
+the winter - beside the hunter's lodge's 9.2, the forager's 7.1 and the dock's 5.8 in the same
+first year. Unlike those it shares nothing, so it will not fall off in later years.
 
 A farm's full field is the strongest food there is - 1,200 to 2,000 meals a year, three to five
 foragers' huts - but few farms have one. What holds them back:

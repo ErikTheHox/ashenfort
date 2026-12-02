@@ -2188,7 +2188,8 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 // Straw hats in the fields, red for the axe, green for the
                 // forager, buckskin for the bow, grey dust for the mines.
                 Some(Kind::Woodcutter) => (hair, [132 + tint, 62 + tint, 50]),
-                Some(Kind::Forager) => (hair, [62 + tint, 92 + tint, 58]),
+                // (And the mushroom growers: 2026-12-02.)
+                Some(Kind::Forager | Kind::MushroomFarm) => (hair, [62 + tint, 92 + tint, 58]),
                 Some(Kind::Hunter) => (hair, [112 + tint, 84 + tint, 54]),
                 Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine) => ([120, 116, 112], [84 + tint, 82 + tint, 86]),
                 // Floury aprons, a fisher's blue, a stall-keeper's red.

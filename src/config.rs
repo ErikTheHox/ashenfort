@@ -950,6 +950,10 @@ pub const MUSHROOM_GROWERS: u8 = 4;
 pub const MUSHROOM_TICKS: u32 = (MUSHROOM_GROWERS as f32 * WORK_SHARE * DAY_TICKS as f32) as u32 / MUSHROOM_BATCHES;
 pub const MUSHROOM_PEOPLE: usize = 60;
 pub const MUSHROOM_SPARE: u32 = 30;
+/// A mushroom grower's round of the farm's spots (`building::MUSHROOM_SPOTS`):
+/// once every MUSHROOM_ROUND ticks, a batch being most of a day's work -
+/// for the eye only, the work counts all the same.
+pub const MUSHROOM_ROUND: u32 = 600;
 pub const BAKE_COAL: u32 = 1;
 pub const MILL_MIN_GRAIN: u32 = 60;
 pub const PEOPLE_PER_MILL: usize = 200;
