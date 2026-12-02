@@ -593,7 +593,8 @@ pub const MARKET_FOOD: u32 = 60;
 /// instead of 1" - five times as long, the same flour a day); a bakery bakes
 /// two of flour and BAKE_COAL coal into three loaves in BAKE_TICKS (no coal
 /// till 2026-12-01, the owner: "make bakery take flour + coal to make
-/// bread"). Villagers found a mill once
+/// bread"; BAKE_TICKS 120 till 2026-12-02, the owner: "half the production
+/// of a bakery per day" - the same batch, twice as long). Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
 /// them for every PEOPLE_PER_MILL people (100 till 2026-11-30, the owner's:
 /// "decrease the mills by 30%, first can stay unchanged" - the first comes
@@ -936,7 +937,7 @@ pub const HEN_PEOPLE: usize = 40;
 /// working day and the last before evening. Between them they are free
 /// hands - sites, loads, felling, stones.
 pub const HEN_ROUNDS: (f32, f32) = (2.0 / 24.0, 1.0 / 24.0);
-pub const BAKE_TICKS: u32 = 120;
+pub const BAKE_TICKS: u32 = 240;
 /// The mushroom farm (the owner, 2026-12-02): mushrooms grown on wood in a
 /// dark log shed, all year, winter too - MUSHROOM_WOOD wood into
 /// MUSHROOM_FOOD forage a batch, MUSHROOM_BATCHES batches a day for its

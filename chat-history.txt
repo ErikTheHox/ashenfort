@@ -4859,6 +4859,13 @@ Answered:
   In the way: Within 24 px of the line
   Mid-run: Turn back (Recommended)
 
+== Session 005d0de3 (2026-12-02) ==
+Now show me base production/resource production building and how many buildings next in the chain they can fead, in test / simulations / with optimal performance
+jsut  give me the calculated values no simulations
+  (Card figures per day, full crew, 45% of a day: iron mine 21.6 ore feeds 0.8 smelters (3.1 with horses, tools, upgrade); coal mine 64.8 feeds 2.4 smelters or 1.2 bakeries; sulphur 1.8 powder makers; crystal 1.8 stone circles; clay pit 0.75 of a kiln; mill 108 flour feeds 1 bakery; smelter 27 iron feeds 2 smithies)
+half the production of a bakery per day. (no ratio change, just slower)
+  (BAKE_TICKS 120 to 240: the same 2 flour + 1 coal into 3 loaves, a full bakery 81 loaves a day of 54 flour and 27 coal; a mill now feeds two)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
