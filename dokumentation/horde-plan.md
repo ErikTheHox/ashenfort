@@ -735,7 +735,12 @@ one come to the spot but not yet at its halt steps straight in while its own way
 more than 60°. His raid halted and stormed within 500 ticks;
 `dead::tests::a_raid_whose_way_leads_off_by_its_spot_still_gathers_there_and_storms` (a walled
 town, rock to the north-east, the spot by it) halts 240 ticks after the first comes to its
-spot, 4,145 before.
+spot, 4,145 before (the front's facing);
+`dead::tests::a_raid_set_down_by_its_spot_where_its_way_leads_off_comes_in_to_the_line` (a
+ridge of rock inside the line before the wall, so the way near the line leads out from its
+face; 44 set down by the spot where their way leads 135° off straight in) halts in 29 ticks,
+and without the step in not in 1,500 (the owner's stall: the owner asked for it, "now did you
+create a test for this").
 
 ## Sources
 
