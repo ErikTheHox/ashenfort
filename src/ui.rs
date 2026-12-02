@@ -2530,7 +2530,8 @@ impl Session {
         }
         // The right button let go: the companies to where it was drawn out -
         // a click, there as they stand (each kept where it is from the
-        // others); a drag, their fronts along the line, facing to its left
+        // others), or on one of the dead, against its army (since
+        // 2026-12-02: `Game::target_company`); a drag, their fronts along the line, facing to its left
         // (drawn left to right on screen: facing up), shared out among them
         // by their sizes (`Session::line_out`).
         if let Some(from) = self.form_from.filter(|_| !input.right_down)
@@ -2538,7 +2539,10 @@ impl Session {
         {
             self.form_from = None;
             let done = if (wx - from.0).hypot(wy - from.1) < 6.0 {
-                self.move_picked(from)
+                match self.dead_at(from.0, from.1) {
+                    Some(dead) => self.target_picked(dead),
+                    None => self.move_picked(from),
+                }
             } else {
                 self.line_out(from, (wx, wy)).into_iter().map(|(c, at, facing, rank, _)| self.game.apply(Command::Form(c, at, facing, rank))).fold(Ok(()), Result::and)
             };

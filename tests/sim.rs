@@ -7095,6 +7095,74 @@ fn a_company_sent_somewhere_goes_there_first() {
     assert!((a.0 - foe.0).hypot(a.1 - foe.1) < (post.0 - foe.0).hypot(post.1 - foe.1) - 20.0, "there, on guard again: out after the dead: {a:?}");
 }
 
+/// A right click on one of the dead sends the picked companies against its
+/// army (the owner, 2026-12-02): the dead linked to it by gaps of ARMY_LINK
+/// or less, not one standing off to the side. A company on hold goes out
+/// after them, its flag on one of them and moving on to the next as each
+/// falls; with all of them down it holds where it stands, and the one off
+/// to the side is left alone.
+#[test]
+fn a_company_attacks_the_enemy_army_clicked() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::war::Order;
+    let mut game = Game::with_world(World::blank(2048), 47);
+    (game.autonomy, game.camping) = (false, false);
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Garrison, 700.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(16);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Swords, Cargo::Shields] {
+        game.put(g, c, 20);
+    }
+    game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
+    game.apply(Command::Hire(g, 6, Arm::Sword)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    let c = game.companies[0].id;
+    game.apply(Command::Order(c, Order::Hold)).unwrap();
+    run(&mut game, 50);
+    // Three in a file 8 px apart, 300 px off; one alone 300 px to the side.
+    for (id, x, y) in [(1, 1200.0, 1024.0), (2, 1208.0, 1024.0), (3, 1216.0, 1024.0), (4, 900.0, 1324.0)] {
+        let mut d = Skeleton::new(id, x, y, DeadKind::Skeleton);
+        (d.hp, d.wait) = (1, u16::MAX);
+        game.skeletons.push(d);
+    }
+    let mut army = game.army_of(2);
+    army.sort();
+    assert_eq!(army, vec![1, 2, 3], "the army: those linked by gaps of {ARMY_LINK} px");
+    game.apply(Command::Target(c, 1)).unwrap();
+    let mut flags = Vec::new();
+    for _ in 0..1_500 {
+        // (They stay where they are put.)
+        for d in game.skeletons.iter_mut() {
+            d.wait = u16::MAX;
+            if d.id == 4 {
+                (d.x, d.y) = (900.0, 1324.0);
+            }
+        }
+        game.tick();
+        let co = &game.companies[0];
+        if !co.hunt.is_empty() && flags.last() != Some(&co.hunted) {
+            flags.push(co.hunted);
+        }
+        if co.hunt.is_empty() {
+            break;
+        }
+    }
+    let co = &game.companies[0];
+    assert!(co.hunt.is_empty(), "the army is down");
+    assert!(game.skeletons.iter().all(|d| d.id == 4), "all of the army down, the one off to the side left: {:?}", game.skeletons.iter().map(|d| d.id).collect::<Vec<_>>());
+    assert!(flags.len() > 1 && flags[0] == 1, "the flag on the one clicked, then on to the next: {flags:?}");
+    assert!(co.order == Order::Hold && (co.post.0 - co.anchor.0).hypot(co.post.1 - co.anchor.1) < 1.0 && co.anchor.0 > 1100.0, "it holds where it stands: {:?} {:?}", co.post, co.anchor);
+    // A move calls the hunt off.
+    game.apply(Command::Target(c, 4)).unwrap();
+    assert!(!game.companies[0].hunt.is_empty());
+    game.apply(Command::Move(c, (1000.0, 1024.0))).unwrap();
+    assert!(game.companies[0].hunt.is_empty(), "a move calls the hunt off");
+}
+
 /// A company keeps together (the owner, 2026-11-26): on the march, a
 /// soldier pulled 40 px back from their place hurries CATCH_UP faster while
 /// the company eases to STRAGGLE_PACE - back in place within 80 ticks (some
