@@ -1,4 +1,4 @@
-# The main army and raiding parties (plan, 2026-12-02; part A built)
+# The main army and raiding parties (plan, 2026-12-02; parts A and B built)
 
 The owner's ask (2026-12-02): "By the last wave of year 2 we want 150 skeleton to attack. we
 dont need to scale army by population, a fixed wave size if preferable. first attack can be 20
@@ -192,4 +192,8 @@ Each phase its own PR.
 5. It goes for **the least defended** place.
 6. **No warning at all**: no countdown, no horn, no mark on the war map.
 
-Part A (phase 1) built the same day.
+Part A (phase 1) built the same day, and part B (phases 2 and 3, the party and its target) after
+it; phase 4, the horn note, dropped with the warning. Built as planned but: a party is skeletons
+and armoured only (no hounds: they roam about a muster, and a party has none); it picks its
+target first and rises on the edge most in line with it, so it often comes by another side than
+the main army without a rule for it; it may come with another party still on the field.

@@ -1429,6 +1429,21 @@ pub const HOUND_ARROW_HIT: f32 = 5.5;
 pub const MAIN_FIRST: f32 = 20.0;
 pub const MAIN_Y2_LAST: f32 = 150.0;
 pub const MAIN_Y2_WAVE: u32 = 12;
+/// Raiding parties (the owner, 2026-12-02; main-army-and-raids-plan.md):
+/// from the day after the main army's second wave, a party rises on a day
+/// with chance PARTY_CHANCE - every other day on average - at an hour of
+/// its own by the day's dice, on a main army's day too. It is PARTY_SHARE
+/// of the last main army's plain skeletons and as much again times a roll
+/// of 0 to 1 (15% to 30%), its armoured on top by the main army's share.
+/// No warning: no horn, no mark. It goes for the least defended building
+/// (`Game::least_defended`: farthest from any company and tower, less
+/// PARTY_DRIFT of its distance from where the party is when it picks
+/// anew), rising on the edge nearest it, and from PARTY_NEAR of it goes
+/// straight for it.
+pub const PARTY_CHANCE: f32 = 0.5;
+pub const PARTY_SHARE: f32 = 0.15;
+pub const PARTY_DRIFT: f32 = 0.5;
+pub const PARTY_NEAR: f32 = 300.0;
 /// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
 /// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
 /// start of Y2, four by its middle, forty by mid Y3, a hundred and more by
