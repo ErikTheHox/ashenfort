@@ -739,8 +739,7 @@ impl Game {
 
     /// On the morning of the first raid (`Game::first_raid`), and every
     /// RAID_DAYS after that, a raid sets out from the place they come from:
-    /// more of them the bigger the town and the more raids have come
-    /// (`raid_size`).
+    /// more of them the more raids have come (`raid_size`).
     pub(super) fn raise_dead(&mut self) {
         if !self.raids || self.hall.is_none() || self.dead_far.is_none() {
             return;
@@ -1008,9 +1007,12 @@ impl Game {
         let crows = if self.years_in(day) >= CROWS_YEAR { self.crows_in(kw) } else { 0 };
         let bloated = self.bloated_in(kw);
         let others = giants + hounds + crows + bloated + necros;
+        // (The armoured on top of the plain skeletons since 2026-12-02, the
+        // owner: "only the base skeleton in that number"; a share of them
+        // before.)
         let size = self.raid_size(wave).max(floor.saturating_sub(others));
         let armoured = self.armoured_in(kw, size);
-        RaidMix { skeletons: size - armoured, armoured, giants, hounds, crows, bloated, necros }
+        RaidMix { skeletons: size, armoured, giants, hounds, crows, bloated, necros }
     }
 
     /// How many of raid `wave`'s `size` skeletons wear iron: none before
@@ -1068,7 +1070,7 @@ impl Game {
     }
 
     /// Years since the start of the year the town was founded in, at `day`:
-    /// 0 to 1 in Y1, 1.5 at mid Y2 (the game's own years, `WAVE_PEOPLE`) -
+    /// 0 to 1 in Y1, 1.5 at mid Y2 (the game's own years) -
     /// the dead's, `wave_later` days behind the calendar's (the new game
     /// page's FIRST WAVE: all the dead do, their growth too, comes later).
     pub fn years_in(&self, day: u32) -> f32 {
@@ -1085,30 +1087,14 @@ impl Game {
         (CROW_FLOCK + (wave - CROWS_FROM) / CROW_FLOCK_EVERY).min(CROW_FLOCK_MOST)
     }
 
-    /// How many skeletons raid `wave` (the first is 1) brings: RAID_GROUP
-    /// and one for each RAID_PEOPLE of the town's people, FIRST_RAID times
-    /// as many; the first raids climbing by RAID_RAMP, the third twice the
-    /// first; then RAID_GROWTH times more for each raid after. From Y2 on,
-    /// by the year instead (the owner, 2026-11-25: as many as the town's
-    /// people by mid Y3, no one alive by the end of it): WAVE_PEOPLE times
-    /// the town's people, growing WAVE_PEOPLE_A_YEAR times a year from mid
-    /// Y3's - and never fewer than RAID_GROUP and one for each RAID_PEOPLE.
-    /// (Till then Y2's raids were three times the rule, and with the giants'
-    /// dice the towns fell in Y2's first weeks.)
+    /// How many plain skeletons the main army's wave `wave` (the first is 1)
+    /// brings, whatever the town (the owner, 2026-12-02): MAIN_FIRST at the
+    /// first, MAIN_Y2_LAST at MAIN_Y2_WAVE, the last of Y2, the same share
+    /// more with each wave between and after. The armoured and the other
+    /// kinds come on top (`mix_over`).
     pub fn raid_size(&self, wave: u32) -> u32 {
-        let base = (RAID_GROUP + self.pop as u32 / RAID_PEOPLE) as f32;
-        let y = self.years_in(self.raid_day(wave.saturating_sub(1)));
-        let ramp = RAID_RAMP[(wave.clamp(1, RAID_RAMP.len() as u32) - 1) as usize];
-        let after = wave.saturating_sub(RAID_RAMP.len() as u32).min(400) as i32;
-        let rule = base * FIRST_RAID * ramp * RAID_GROWTH.powi(after);
-        // (From Y2 by the year, but never under the first year's rule: with
-        // the slower raids of 2026-11-26 the third raid falls in Y2, and by
-        // the year alone it came smaller than the first.)
-        let size = if y >= 1.0 { (self.pop as f32 * WAVE_PEOPLE * WAVE_PEOPLE_A_YEAR.powf(y - WAVE_PEOPLE_YEAR)).max(rule) } else { rule };
-        // From Y3: WAR_FIRST at its first raid, WAR_A_YEAR times as many a
-        // year on - outgrowing any town (the owner, 2026-11-26).
-        let size = if y >= WAR_YEAR { size.max(WAR_FIRST * WAR_A_YEAR.powf(y - WAR_YEAR)) } else { size };
-        size.round().min(1.0e6) as u32
+        let growth = (MAIN_Y2_LAST / MAIN_FIRST).powf(1.0 / (MAIN_Y2_WAVE - 1) as f32);
+        (MAIN_FIRST * growth.powi(wave.saturating_sub(1).min(400) as i32)).round().min(1.0e6) as u32
     }
 
     /// The day the raids' second year begins: the year after the one the
