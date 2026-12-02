@@ -2207,7 +2207,9 @@ The top bar is three plaques with the world between them, each figure a picture 
 **Since 2026-11-29** (the owner's) its first four figures - the people, the contentment, the
 available workers and the soldiers - open on a click, not on hover: the people, the contentment
 and the soldiers each a card under the figure, in pictures with their words in tips, and the
-available workers the work order. The people's card: everyone, the children and the soldiers;
+available workers the work order. The people's card (flush with the bar's left edge when it ends
+above the left-hand buttons, as on a tall screen; beside them otherwise - since 2026-12-02, the
+owner's: "looks strange on high resolutions"): everyone, the children and the soldiers;
 yesterday's change, those at work, the free beds; those on their way; what
 the town has lost, by cause, a picture each with when the latest was; and a last line that takes
 the view to where the latest was lost, again to the one before. The contentment's: its figure and
@@ -2245,8 +2247,9 @@ day toward what their needs are worth - and the need most go without. **Every fi
 if it rose yesterday and red if it fell** (people, contentment, gold, food, wood, stone, coal,
 iron), amber still meaning a store nearly full; the date shows the season in three letters.)
 stores, sorted (since 2026-11-18, the owner: "basic resources show like wood/coal/iron but rest
-we should hide behind its own menu like food"): all the food as one figure; the arms (a shield)
-and the other goods (a barrel), each a group shown by its icon and the total of its goods (since
+we should hide behind its own menu like food"): all the food as one figure; the other goods (a
+barrel) and the arms (a shield; that order since 2026-12-02, the owner's - the arms first before),
+each a group shown by its icon and the total of its goods (since
 2026-11-22, the owner: "add a total sum to the side of them so they look like the other fields"),
 green or red by yesterday's change like the others, amber when one of its goods is nearly full; then wood, stone, coal and iron, always, even at 0. Pointing at a
 figure or a group shows a table (a line a good with the top bar's small icons since 2026-11-29, the owner: "tighter"; 16 px icons in rows twice as tall before): each good, how much is AVAILABLE (the count: in the stores, where it was made, on its way - "The count"), how that changed YESTERDAY
