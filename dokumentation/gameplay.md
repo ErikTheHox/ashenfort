@@ -1253,7 +1253,9 @@ it (*What the villagers do on their own*).
 
 **Minimum targets** (since 2026-12-01, the owner's: "so the player can set what he thinks are
 good targets"): the statistics panel has a field at the end of every good's line, MIN TARGET,
-clicked and typed (Enter sets it, Escape leaves it, 0 takes it off); it shows 0 with none set, gold
+clicked and typed (Enter sets it, Escape leaves it, 0 takes it off), with a - and a + either side of it
+(since 2026-12-02, the owner's): 10 a click, Shift 100, Ctrl 1,000, never under 0 (arrows by the arrow,
+as typed); it shows 0 with none set, gold
 once the store holds as much, red while it holds less. While the town's count of a good (as the
 panel's STORE: what waits where it was made and what is carried counted in) is under its minimum
 target, its makers work as if the town were short of it and want every place, whatever the plan

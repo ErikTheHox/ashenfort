@@ -4762,6 +4762,10 @@ fishing boats should render lower z-index then a bridge
   (The bridges are drawn with the ground, before the boats; now a boat's pixels over a bridge's deck or rails are left out. The fishery's own deck is bridge cover too, its moored boats clear of it)
 Foresters change tool amplification from 50% to 15%
   (The foresters' alone: farms and mines keep 50%, the workshops 15% as before)
+merge into main if not done already
+  (All of this session's PRs were merged already; local main pulled up to date)
+Add plus/minus to the min target for the statistics window
+  (Answer, recommended: 10 a click, Shift 100, Ctrl 1,000)
 
 == Session 96847a2d (2026-12-01) ==
 rework the "Stone circle" make the stones larger, even the site can be alot larger to get in fidelity

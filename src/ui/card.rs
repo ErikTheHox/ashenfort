@@ -355,7 +355,7 @@ impl Row {
             Row::Marks(v) => marks_w(v),
             Row::Pips(groups, _) => groups.iter().map(|&(_, _, most)| most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W).sum(),
             Row::Built(_) | Row::Stack(_) => 20 * CHAR_W,
-            Row::Tally { .. } => art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999") + CHAR_W + cap_figure_w(),
+            Row::Tally { .. } => art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999") + CHAR_W + target_w(),
             Row::Cap { .. } => lock_button_w() + 2 * CHAR_W + 2 * STEP + cap_figure_w() + 6,
             Row::Order { cargo, .. } => art::ICON + 3 + text_width("HORSE CARTS").max(text_width(cargo.name())) + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
@@ -665,16 +665,21 @@ impl Card {
         None
     }
 
-    /// The good whose minimum target's field (`Row::Tally`) is at (mx, my),
-    /// for a card drawn at (x, y).
-    pub fn target_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<Cargo> {
-        let right = x + self.size().0 - self.pad();
-        if !(right - cap_figure_w()..right).contains(&mx) {
+    /// The good whose minimum target (`Row::Tally`) is at (mx, my), for a
+    /// card drawn at (x, y), and where: its - (`Less`), its field or its +.
+    pub fn target_at(&self, x: i32, y: i32, mx: i32, my: i32) -> Option<(Cargo, OrderHit)> {
+        let (plus, minus) = target_buttons(x + self.size().0 - self.pad());
+        let hit = if (plus..plus + STEP).contains(&mx) {
+            OrderHit::More
+        } else if (minus..minus + STEP).contains(&mx) {
+            OrderHit::Less
+        } else if (minus + STEP..plus).contains(&mx) {
+            OrderHit::Field
+        } else {
             return None;
-        }
-        let k = self.row_at(y, my)?;
-        match self.rows[k] {
-            Row::Tally { cargo, .. } => Some(cargo),
+        };
+        match self.rows[self.row_at(y, my)?] {
+            Row::Tally { cargo, .. } => Some((cargo, hit)),
             _ => None,
         }
     }
@@ -737,6 +742,16 @@ fn lock_button_w() -> i32 {
 }
 fn cap_buttons(right: i32) -> (i32, i32) {
     (right - STEP, right - 2 * STEP - cap_figure_w() - 4)
+}
+
+/// A minimum target's - [field] + on the statistics (the owner,
+/// 2026-12-02): their width, and the + and - buttons' left edges for the
+/// card's inner right edge.
+fn target_w() -> i32 {
+    cap_figure_w() + 2 * STEP + 4
+}
+fn target_buttons(right: i32) -> (i32, i32) {
+    (right - STEP, right - target_w())
 }
 
 /// What a store does with a good, in a word.
@@ -1686,11 +1701,16 @@ impl Session {
                     {
                         outline(frame, bx + k as i32 * TALLY_DAY - 1, base - 7, TALLY_DAY + 1, 8);
                     }
-                    // The past year, and the minimum target's field at the
-                    // right: red while the town holds less.
-                    let fx = px + inner - cap_figure_w();
+                    // The past year, and the minimum target's - [field] +
+                    // at the right: red while the town holds less.
+                    let (plus, minus) = target_buttons(px + inner);
                     let f = cargo.shown(*year).to_string();
-                    text(frame, fx - CHAR_W - text_width(&f), py, &f, if *year > 0 { INK } else { DIM });
+                    text(frame, minus - CHAR_W - text_width(&f), py, &f, if *year > 0 { INK } else { DIM });
+                    for (bx, glyph) in [(minus, &art::MINUS[..]), (plus, &art::PLUS[..])] {
+                        art::button_box(frame, bx, py - 1, STEP, LINE, art::Tone::Plain);
+                        art::glyph(frame, glyph, bx + (STEP - 5) / 2, py - 1 + (LINE - glyph.len() as i32) / 2, GOLD);
+                    }
+                    let fx = minus + STEP + 2;
                     art::slot_box(frame, fx, py - 1, cap_figure_w(), LINE, if typing.is_some() { art::Tone::Lit } else { art::Tone::Plain });
                     let f = typing.as_ref().map_or(cargo.shown(*target).to_string(), |d| format!("{d}_"));
                     let colour = if typing.is_some() || (*target > 0 && held >= target) { GOLD } else if *target > 0 { art::pal::DANGER } else { DIM };
@@ -2008,13 +2028,14 @@ impl Row {
             Row::Pips(_, tip) => Some(tip.clone()),
             Row::Built(pct) => Some(vec![format!("UNDER CONSTRUCTION - BUILT {pct}%")]),
             Row::Stack(parts) => Some(parts.iter().map(|p| p.2.clone()).collect()),
-            Row::Tally { cargo, held, target, .. } if rx >= inner - cap_figure_w() => Some(vec![
+            Row::Tally { cargo, held, target, .. } if rx >= inner - target_w() => Some(vec![
                 match *target {
                     0 => format!("{} - NO MIN TARGET", cargo.name()),
                     n => format!("{} - MIN TARGET {}, {} IN STORE", cargo.name(), cargo.shown(n), cargo.shown(*held)),
                 },
                 "WHILE THE STORE IS UNDER IT, MORE IS MADE".to_string(),
                 "CLICK TO TYPE IT - ENTER SETS IT, 0 TAKES IT OFF".to_string(),
+                "THE - AND +: 10 A CLICK, SHIFT 100, CTRL 1000".to_string(),
             ]),
             Row::Tally { cargo, held, days, year, .. } => Some(vec![
                 format!("{} - {} IN STORE", cargo.name(), cargo.shown(*held)),
