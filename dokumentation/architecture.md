@@ -1311,12 +1311,16 @@ size times `RAID_SHARE_MOST` times a roll, made parts of one; bodies under `RAID
 walkers fold into the largest. All of it stateless but for the rests: a small way
 (`RAID_SMALL_WAY` of the sizes together) used by a raid is written into `Game::path_rests`
 (spot, the first raid that may use it again: `RAID_WAY_RESTS` raids on, by the dice) and
-passed over till then - not during the first `RAIDS_SIDES` raids, which keep their ways in
-turn. A valley's side gorges (`World::raid_gorge`, `Body::gorge`; since 2026-11-30,
-[valley-ways-plan.md](valley-ways-plan.md)) come after its mouth in the order, whichever way
-the bearing rule picks first, so a wave of one way comes by the mouth and a gorge is only ever
-a second or third body; once the shares are made parts of one, a gorge's is cut to
-`RAID_GORGE_SHARE_MOST` (a fifth) and what is cut goes to the mouth. `raise_dead` asks for the plan, notes the rests and hands it to `raise_bodies`: the horn
+passed over till then - not during the first `RAIDS_SIDES` raids. On a walled map (since
+2026-12-01, the owner's "mouth and gorges equal") `Game::lead_way` picks the way that leads:
+the first (a valley's mouth) for the first `RAIDS_EAST` raids, the second (a valley's first
+gorge) till `RAIDS_SIDES`, then any by the wave's dice, each as likely; the leading way's share is rolled from the widest way's size, so it takes the
+main body whatever its breadth. Each body rises at `raid_from_in`: an open edge spot the dead's
+field reaches anywhere in the way's opening (`in_way`: within half its `raid_sizes` breadth of
+its middle, and `RAID_EDGE`), by the wave's dice for that way - else, with none, `raid_from_by`
+as before. A rest is matched to a way by its opening (`in_way`), not by the spot. A valley's
+side gorges (`World::raid_gorge`, `Body::gorge`; 2026-11-30) came after its mouth and were cut
+to a fifth of a wave (`RAID_GORGE_SHARE_MOST`) till 2026-12-01. `raise_dead` asks for the plan, notes the rests and hands it to `raise_bodies`: the horn
 once, `waves_risen` up by one, `raid_from` (the largest body's spot) and `raid_spots` (all of
 them) set, the mix dealt out by `RaidMix::split` (largest remainder: to the head), each body
 raised by `raise_body` as a `Muster` carrying the wave's number and its `part`. `raise_wave`

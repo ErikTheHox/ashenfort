@@ -742,35 +742,34 @@ impl Game {
     pub fn wave_bodies(&self, wave: u32, strength: u32) -> Vec<Body> {
         let seed = self.world.seed;
         let most = 1 + RAID_WAYS_FROM.iter().filter(|&&n| strength >= n).count();
-        let (cx, cy) = self.centre();
-        // (The first raids come by their ways in turn, resting or not: so
-        // the first defences can be planned, `raid_bearing`.)
-        let resting = |at: (f32, f32)| wave >= RAIDS_SIDES && self.path_rests.iter().any(|&(x, y, till)| wave < till && (x - at.0).abs() + (y - at.1).abs() < 200.0);
         let apart = |at: (f32, f32), taken: &[Body]| taken.iter().all(|b| (b.at.0 - at.0).hypot(b.at.1 - at.1) >= RAID_WAYS_APART);
         // (Each as its spot, its size and whether it is a small one.)
         let mut ways: Vec<Body> = Vec::new();
         let mapped = &self.world.raid_ways;
         if !mapped.is_empty() {
             // A walled map: its ways in, from the one `raid_bearing` takes
-            // round, those resting left out (all of them resting: none is).
+            // round - in turn for the first RAIDS_SIDES, then any by the
+            // dice, a valley's gorge as likely as its mouth (the owner,
+            // 2026-12-01: "mouth and gorges equal") - those resting left out
+            // (all of them resting: none is). Each rises anywhere across its
+            // opening, by the wave's dice (`raid_from_in`).
             let sizes: Vec<f32> = (0..mapped.len()).map(|k| self.world.raid_sizes.get(k).copied().unwrap_or(1.0).max(1.0)).collect();
-            let all: f32 = sizes.iter().sum();
-            let pick = hash01(seed, wave, 0xDEAD);
-            let first = if wave < RAIDS_EAST { 0 } else if wave < RAIDS_SIDES { 1 } else { (pick * mapped.len() as f32) as usize } % mapped.len();
-            let spot = |k: usize| {
-                let (dx, dy) = (mapped[k].0 - cx, mapped[k].1 - cy);
-                let d = (dx * dx + dy * dy).sqrt().max(1.0);
-                self.raid_from_by((dx / d, dy / d))
-            };
+            let (all, widest) = (sizes.iter().sum::<f32>(), sizes.iter().copied().fold(0.0, f32::max));
+            let first = self.lead_way(wave);
+            let spot = |k: usize| self.raid_from_in(k, hash01(seed, wave, 0x5B07 + k as u32));
+            // (A way rests by its opening: where in it a wave rose is the
+            // dice's.)
+            let rests = |k: usize| wave >= RAIDS_SIDES && self.path_rests.iter().any(|&(x, y, till)| wave < till && self.in_way(k, (x, y)));
             let order: Vec<usize> = (0..mapped.len()).map(|j| (first + j) % mapped.len()).collect();
-            // (A valley's mouth before its gorges, whichever way is first.)
             let gorge = |k: usize| self.world.raid_gorge.get(k).copied().unwrap_or(false);
-            let order: Vec<usize> = order.iter().copied().filter(|&k| !gorge(k)).chain(order.iter().copied().filter(|&k| gorge(k))).collect();
-            let rested = order.iter().all(|&k| spot(k).is_none_or(resting));
+            let rested = order.iter().all(|&k| rests(k));
             for &k in &order {
                 let Some(at) = spot(k) else { continue };
-                if ways.len() < most && (rested || !resting(at)) && apart(at, &ways) {
-                    ways.push(Body { at, share: sizes[k], small: mapped.len() > 1 && sizes[k] < RAID_SMALL_WAY * all, gorge: gorge(k) });
+                if ways.len() < most && (rested || !rests(k)) && apart(at, &ways) {
+                    // (The way that leads takes the wave's main share, as
+                    // the widest would.)
+                    let share = if ways.is_empty() { widest } else { sizes[k] };
+                    ways.push(Body { at, share, small: mapped.len() > 1 && sizes[k] < RAID_SMALL_WAY * all, gorge: gorge(k) });
                 }
             }
         } else {
@@ -804,15 +803,6 @@ impl Game {
                 ways.truncate(1);
             } else {
                 ways.iter_mut().for_each(|b| b.share /= all);
-                // A gorge's share cut to its most, what is cut to the mouth.
-                let over: f32 = ways.iter_mut().filter(|b| b.gorge).map(|b| {
-                    let cut = (b.share - RAID_GORGE_SHARE_MOST).max(0.0);
-                    b.share -= cut;
-                    cut
-                }).sum();
-                if let Some(mouth) = ways.iter_mut().find(|b| !b.gorge) {
-                    mouth.share += over;
-                }
                 // (Largest first - the first found, of two alike.)
                 ways.sort_by(|a, b| b.share.total_cmp(&a.share));
                 let least = RAID_BODY_LEAST / strength.max(1) as f32;
@@ -1159,14 +1149,13 @@ impl Game {
     /// how far either side of it: east for the first RAIDS_EAST, then south
     /// or north until RAIDS_SIDES, then any side. On a walled map they come
     /// by its ways in (`World::raid_ways`): the eastmost for the first
-    /// RAIDS_EAST, the next until RAIDS_SIDES, then any of them.
+    /// RAIDS_EAST, the next until RAIDS_SIDES, then any of them (`lead_way`).
     pub(super) fn raid_bearing(&self, wave: u32) -> (f32, f32) {
         use std::f32::consts::{FRAC_PI_2, TAU};
         let pick = hash01(self.world.seed, wave, 0xDEAD);
         let ways = &self.world.raid_ways;
         if !ways.is_empty() {
-            let k = if wave < RAIDS_EAST { 0 } else if wave < RAIDS_SIDES { 1 } else { (pick * ways.len() as f32) as usize };
-            let ((x, y), (cx, cy)) = (ways[k % ways.len()], self.centre());
+            let ((x, y), (cx, cy)) = (ways[self.lead_way(wave)], self.centre());
             return ((y - cy).atan2(x - cx), 0.35);
         }
         if wave < RAIDS_EAST {
@@ -1238,6 +1227,49 @@ impl Game {
         self.next_bodies().first().map(|b| b.at)
     }
 
+    /// Which of a walled map's ways in (`World::raid_ways`) wave `wave`
+    /// comes by first: the first (a valley's mouth) for the first
+    /// RAIDS_EAST, the next (a valley's first gorge) till RAIDS_SIDES, so
+    /// the first defences can be planned; then any, each as likely, by the
+    /// wave's dice.
+    pub(super) fn lead_way(&self, wave: u32) -> usize {
+        let n = self.world.raid_ways.len().max(1);
+        (if wave < RAIDS_EAST { 0 } else if wave < RAIDS_SIDES { 1 } else { (hash01(self.world.seed, wave, 0xDEAD) * n as f32) as usize }) % n
+    }
+
+    /// The spots round the map's edge a wave may rise at: RAID_EDGE in,
+    /// every RAID_EDGE along it.
+    fn edge_spots(&self) -> impl Iterator<Item = (f32, f32)> + Clone {
+        let (lo, hi) = (RAID_EDGE, self.world.size as f32 - RAID_EDGE);
+        let n = ((hi - lo) / RAID_EDGE) as i32;
+        (0..=n).map(move |k| lo + (hi - lo) * k as f32 / n as f32).flat_map(move |t| [(t, lo), (t, hi), (lo, t), (hi, t)])
+    }
+
+    /// Whether a spot on the edge is in way in `k`'s opening: within half
+    /// its breadth (`World::raid_sizes`) of its middle, and RAID_EDGE.
+    fn in_way(&self, k: usize, (x, y): (f32, f32)) -> bool {
+        let (way, half) = (self.world.raid_ways[k], self.world.raid_sizes.get(k).copied().unwrap_or(0.0) / 2.0);
+        (x - way.0).abs().max((y - way.1).abs()) <= half + RAID_EDGE
+    }
+
+    /// Where a wave rises by way in `k` of a walled map: an open spot on
+    /// the edge anywhere across the way's opening (`in_way`) that the
+    /// dead's field reaches, picked by `roll` (0 to 1; the owner,
+    /// 2026-12-01: "make the spawn location random and not fixed", so the
+    /// dead come at the wall by more ways than one). With none such, the
+    /// one most in line with the way from the town (`raid_from_by`).
+    fn raid_from_in(&self, k: usize, roll: f32) -> Option<(f32, f32)> {
+        let far = self.dead_far.as_ref()?;
+        let open = |&(x, y): &(f32, f32)| self.world.inside(x as i32, y as i32) && passable(self.world.ground[self.world.idx(x as usize, y as usize)]) && far.reaches(x, y);
+        let spots: Vec<(f32, f32)> = self.edge_spots().filter(|&p| self.in_way(k, p)).filter(open).collect();
+        if spots.is_empty() {
+            let ((x, y), (cx, cy)) = (self.world.raid_ways[k], self.centre());
+            let d = (x - cx).hypot(y - cy).max(1.0);
+            return self.raid_from_by(((x - cx) / d, (y - cy) / d));
+        }
+        Some(spots[((roll * spots.len() as f32) as usize).min(spots.len() - 1)])
+    }
+
     /// `find_raid_from`, for a raid coming the way (ux, uy) from the middle
     /// of the town (a unit vector: east is (1, 0), south (0, 1)).
     pub(super) fn raid_from_by(&self, (ux, uy): (f32, f32)) -> Option<(f32, f32)> {
@@ -1245,11 +1277,9 @@ impl Game {
         // (Their own way: walls and moats are climbed, not gone round.)
         let far = self.dead_far.as_ref()?;
         let open = |&(x, y): &(f32, f32)| self.world.inside(x as i32, y as i32) && passable(self.world.ground[self.world.idx(x as usize, y as usize)]);
-        // The spots round the edge, RAID_EDGE in, every RAID_EDGE along it;
-        // the nearer the raid's way from the middle of the town, the better.
-        let (lo, hi) = (RAID_EDGE, self.world.size as f32 - RAID_EDGE);
-        let n = ((hi - lo) / RAID_EDGE) as i32;
-        let spots = (0..=n).map(|k| lo + (hi - lo) * k as f32 / n as f32).flat_map(|t| [(t, lo), (t, hi), (lo, t), (hi, t)]);
+        // The spots round the edge (`edge_spots`); the nearer the raid's
+        // way from the middle of the town, the better.
+        let spots = self.edge_spots();
         let along = |&(x, y): &(f32, f32)| ((x - cx) * ux + (y - cy) * uy) / (x - cx).hypot(y - cy).max(1.0);
         let best = |pick: &dyn Fn(&(f32, f32)) -> bool| spots.clone().filter(open).filter(|p| pick(p)).max_by(|a, b| along(a).total_cmp(&along(b)));
         best(&|&(x, y)| far.reaches(x, y)).or_else(|| best(&|_| true))
