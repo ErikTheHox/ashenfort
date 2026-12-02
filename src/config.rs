@@ -317,7 +317,14 @@ pub const SNAP_TURN: f32 = 0.2;
 /// At most this many notices show under the top bar; a new one lets the oldest go.
 pub const NOTES_MOST: usize = 4;
 /// The minimap's side, in UI pixels; it is drawn again from the world every MINIMAP_TICKS.
-pub const MINIMAP: i32 = 94;
+/// The player drags its top left corner to make it smaller or larger, from
+/// MINIMAP_MIN to MINIMAP_MAX and no more than a third of the screen's
+/// height (room for the cards at the right above it), kept in
+/// `settings.txt` (the owner, 2026-12-02). (94 till then: 90 leaves the
+/// nine tabs room beside it on a 1920 x 1080 screen.)
+pub const MINIMAP: i32 = 90;
+pub const MINIMAP_MIN: i32 = 48;
+pub const MINIMAP_MAX: i32 = 160;
 /// The town hall's gold ring on the minimap: its radius in the minimap's
 /// fine pixels (a quarter of a UI pixel each).
 pub const MINIMAP_HOME: i32 = 6;

@@ -2308,7 +2308,14 @@ food and stone the town wants already in store.
 
 A hand cart or a horse cart its hauler still has at nightfall stands parked in the road before the house till morning. The build menu is a row of
 categories along the bottom; clicking one opens a list rising from it, a row to each building:
-its picture, its name and its key. The name is the building's one name, the same as on its card
+its picture, its name and its key. The food is two of them (since 2026-12-02, the owner's):
+HARVEST, what is gathered with nothing brought in - farm, forager, hunter's lodge, fishery - and
+KITCHENS, what turns something brought into more food - mushroom farm, pig farm, henhouse, mill,
+bakery, brewery. The row stands left of the minimap; where it does not fit there (a screen
+narrower than 1920 x 1080, or the minimap made larger) it takes the whole width and the minimap
+stands above its right end, and narrower still the tabs show their pictures and keys only, each
+name in a tip. The minimap's top left corner dragged makes it smaller or larger (kept in
+`settings.txt`). The name is the building's one name, the same as on its card
 and in every message (since 2026-11-21, the owner: one change renames it everywhere; so "Forester",
 not "Woodcut", and "Stone quarry", "Horse farm", "Garrison" and so on), and the key is the one
 it is bound to in the settings. The list keeps clear of the minimap. Pointing at a building shows what it costs, who it houses or

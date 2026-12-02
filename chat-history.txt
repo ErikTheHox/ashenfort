@@ -4842,6 +4842,8 @@ think of the menu for it as well so it does not get same key as another building
   (FOOD holds ten, one to a digit: the mushroom farm took the sheep farm's place, 2 4, so no other food building's key moved; the sheep farm went last in RESOURCES, 3 9)
 do one more per 90 instead
   (The first still from 60 people, then one more for every 90 more: 60, 150, 240)
+lets look into splitting food bottom menu (builder menu) into 2 groups, the base production, not requiering inputs, and the "food refinerys" thake some input and multiplyes the production. give me name for these 2 bottom menus, we might have to move the map up above this menu now on smaller screens, allow the map to change size. also sugest names for the new food catagorze
+  (Answers: HARVEST - farm, forager, hunter's lodge, fishery - and KITCHENS - mushroom farm, pig farm, henhouse, mill, bakery, brewery; KITCHENS right after HARVEST, every tab after a key along, the military on the comma; the minimap moves up above the tabs only where they do not fit beside it, and narrower still the tabs show their pictures alone, the names in tips; the minimap sized by dragging its corner, kept in settings.txt. At 1920 x 1080 the tabs still fit beside it: 6 px each side of a name, not 8, and the minimap 90 px, not 94)
 
 == Session 595179bf (2026-12-02) ==
 Lets talk how much hey does a mine with full horses use per day

@@ -648,7 +648,7 @@ impl Session {
         // clicked and its panel together) - not past the left-hand buttons,
         // nor over the minimap. A building's panel has an X and a pin of
         // its own, and closes apart from its card (2026-11-29).
-        let (mx, my, mw, _) = super::minimap_rect(fw, fh);
+        let (mx, my, mw, _) = self.minimap_rect(fw, fh);
         let mut edge = self.dock_edge(fw);
         let dock = |mut p: ArmyPanel, edge: &mut i32| {
             if RIGHT_TOP + p.h > my - 2 {
@@ -687,7 +687,7 @@ impl Session {
     /// build menu's tabs from there and left of the wave timer, as far up
     /// as it takes, to the top bar.
     fn dock_y(&self, x: i32, w: i32, h: i32, fw: i32, fh: i32) -> i32 {
-        let tabs = Layout::tabs(&self.menu_rows()[1], fw, fh).y;
+        let tabs = self.bar(fw, fh).0.y;
         if x + w <= super::wave_plaque(fw).0 { RIGHT_TOP.min(tabs - 2 - h).max(TOP_BAR + 2) } else { RIGHT_TOP }
     }
 

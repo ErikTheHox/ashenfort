@@ -39,8 +39,9 @@ fn esc_closes_what_is_open_before_the_game_menu() {
 /// clears a key; and all of it is kept across a restart (written to
 /// `settings.txt`'s text and read back). Lines it does not know leave the
 /// game's own keys; a one-key line keeps the game's second. Keys written
-/// before the build menu's tabs had the bottom row (no `key layout = 3`)
-/// are left, so the game's own come back.
+/// before the build menu's tabs had the bottom row as they stand now (no
+/// `key layout = 4`: the bottom row since 2026-11-24, the food two tabs
+/// since 2026-12-02) are left, so the game's own come back.
 #[test]
 fn a_rebound_key_is_swapped_and_kept() {
     let homes = Action::Game(Key::Category(0));
@@ -63,6 +64,7 @@ fn a_rebound_key_is_swapped_and_kept() {
     s.autosave = false;
     s.pixel = 2;
     s.master = 4;
+    s.minimap = 120;
     let back = Settings::from_text(&s.to_text());
     assert!(back == s, "read back as written:\n{}", s.to_text());
     let odd = Settings::from_text("key layout = 4\nkey BUILD NOTHING = Q\npixel size = 99\nnonsense\nkey PAUSE =\n");
@@ -112,7 +114,7 @@ fn letters_pick_a_tab_and_digits_a_building() {
     digit(&mut s, f, 2);
     assert!(s.tool == Tool::Build(Kind::TownHouse) && s.menu.is_none() && s.speed == 2, "2: the second of the homes in hand, the list shut, the speed as it was");
     tab(&mut s, f, 1);
-    assert_eq!(s.menu, Some(1), "then Z opens the food");
+    assert_eq!(s.menu, Some(1), "then Z opens the harvest");
     tab(&mut s, f, 1);
     assert_eq!(s.menu, None, "and Z again shuts it");
     tab(&mut s, f, 1);

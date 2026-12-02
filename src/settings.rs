@@ -4,7 +4,7 @@
 //! listed: it puts the tool away, closes what is open, and then opens the
 //! game menu.
 
-use crate::config::{PIXEL_SCALES, SPEEDS};
+use crate::config::{MINIMAP, MINIMAP_MAX, MINIMAP_MIN, PIXEL_SCALES, SPEEDS};
 use crate::ui::{Key, Tool};
 
 /// Something a key does: a key the game reads, or one the window reads.
@@ -164,11 +164,14 @@ pub struct Settings {
     pub music: u8,
     /// Each action and the names of its keys, main and second ("" for none).
     pub keys: Vec<(Action, [String; SLOTS])>,
+    /// The minimap's side in UI pixels, as its corner was last dragged
+    /// (`config::MINIMAP`, 2026-12-02).
+    pub minimap: i32,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { pixel: 0, fullscreen: false, autosave: true, master: 10, effects: 8, ambience: 8, music: 8, keys: default_keys() }
+        Settings { pixel: 0, fullscreen: false, autosave: true, master: 10, effects: 8, ambience: 8, music: 8, keys: default_keys(), minimap: MINIMAP }
     }
 }
 
@@ -211,7 +214,7 @@ impl Settings {
     /// As `settings.txt` keeps them: one `name = value` a line.
     pub fn to_text(&self) -> String {
         let on = |b: bool| if b { "on" } else { "off" };
-        let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\nmaster volume = {}\neffects volume = {}\nambience volume = {}\nmusic volume = {}\nkey layout = {KEY_LAYOUT}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave), self.master, self.effects, self.ambience, self.music);
+        let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\nmaster volume = {}\neffects volume = {}\nambience volume = {}\nmusic volume = {}\nminimap size = {}\nkey layout = {KEY_LAYOUT}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave), self.master, self.effects, self.ambience, self.music, self.minimap);
         // Each action's keys, main first; NONE for a slot left empty. (A
         // second left empty is written out where the game has one, which a
         // line with one key keeps.)
@@ -242,6 +245,7 @@ impl Settings {
                 "effects volume" => s.effects = value.parse::<u8>().map_or(s.effects, |v| v.min(10)),
                 "ambience volume" => s.ambience = value.parse::<u8>().map_or(s.ambience, |v| v.min(10)),
                 "music volume" => s.music = value.parse::<u8>().map_or(s.music, |v| v.min(10)),
+                "minimap size" => s.minimap = value.parse::<i32>().map_or(s.minimap, |v| v.clamp(MINIMAP_MIN, MINIMAP_MAX)),
                 _ => {
                     // "X" (one key, as before 2026-11-20: the second stays the
                     // game's), or "X, DELETE"; NONE for an empty slot.
