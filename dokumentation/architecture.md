@@ -2774,7 +2774,8 @@ first wave later - `first_raid` and `raids_year2` move by as much) at least
 difficulty that scaled it from 2026-11-23 is gone, old saves' field passed over; from Y2 the
 year's curve replaces the rule, `RAID_LATER` gone) - is how many skeletons
 `raise_dead` brings, spread on a spiral round the raid's start. From Y2, `giants_in` and `necros_in` bring what the field is short of `giants_wanted` / the year's necromancers; armoured, hounds, crows and bloated go by `kinds_wave` (the raid at the old pace). `gather_settlers` adds
-`IMMIGRANTS_PER_DAY` plus `IMMIGRANT_SHARE` of `pop` a morning, capped at `IMMIGRANT_DAYS` days'
+`IMMIGRANTS_PER_DAY` plus `IMMIGRANT_SHARE` of `pop` a morning to what is left of one from the
+day before (`settlers_due`'s fraction, since 2026-12-02), capped at `IMMIGRANT_DAYS` days'
 worth; `immigrate` allows `GROUPS_PER_DAY` and one per `GROUP_PEOPLE` groups a day, each taking
 its share of those waiting, while fewer than `MAX_HOMELESS` and one per `HOMELESS_PEOPLE` are
 without a roof. Measured (2026-11-19, a 2048 test map, about 460 people): 0.42 ms a tick with

@@ -4030,6 +4030,14 @@ fn raids_and_newcomers_grow_with_the_town() {
     for (got, want) in [due(town(20)), due(town(200))] {
         assert!((got - want).abs() < 2.0, "a day's newcomers: {got:.0}, {want:.0} wanted (10.9 and 9.1% of the town)");
     }
+    // The part of one left over comes another day (the owner, 2026-12-02):
+    // ten days bring ten days' worth, not 3 a day rounded down.
+    let mut game = town(20);
+    game.settlers_due = 0.0;
+    let before = game.npcs.len();
+    run(&mut game, 10 * DAY_TICKS);
+    let (came, least) = (game.npcs.len() - before, 10.0 * (IMMIGRANTS_PER_DAY + 20.0 * IMMIGRANT_SHARE));
+    assert!(came as f32 >= least, "ten days' newcomers: {came}, at least {least:.1}");
 }
 
 /// With no one left alive in a real game, the town has fallen: the day is

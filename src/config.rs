@@ -443,7 +443,11 @@ pub const IMMIGRATION_TICKS: u64 = 600;
 /// of the people, or even 30% fewer, grew a town to 1300 by the first raid
 /// and 4000 by the end of Y2, which then starved: 4 a day and 1% of the
 /// people aim at about 200 by the end of Y1, 450 by the end of Y2.)
-pub const IMMIGRANTS_PER_DAY: f32 = 4.0;
+/// (A tenth fewer since 2026-12-02, the owner: "decrease the immigrant
+/// waves by 10%" - 4 and 1% before, each day's figure rounded down, about
+/// 3.5 and 1% as they came; now the part of one left over waits for the
+/// next day, and 3.15 and 0.9% is a tenth under that.)
+pub const IMMIGRANTS_PER_DAY: f32 = 3.15;
 pub const IMMIGRANTS_WAITING: f32 = 16.0;
 pub const GROUP_MIN: u32 = 4;
 
@@ -457,7 +461,7 @@ pub const GROUPS_PER_DAY: u8 = 1;
 /// more group a day for every GROUP_PEOPLE people (the day's wave split
 /// between them, each by its own road), and one more without a roof
 /// allowed for every HOMELESS_PEOPLE.
-pub const IMMIGRANT_SHARE: f32 = 0.01;
+pub const IMMIGRANT_SHARE: f32 = 0.009;
 pub const IMMIGRANT_DAYS: f32 = 4.0;
 pub const GROUP_PEOPLE: usize = 50;
 pub const HOMELESS_PEOPLE: usize = 20;

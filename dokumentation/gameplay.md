@@ -2153,10 +2153,16 @@ The village starts with 32 adults and 6 children, wood for fifteen houses (300, 
   (none in a house with no fuel, 2 out in the open). Nobody looks any different dressed. The town
   screen shows how many will have nothing warm by spring.
 - **Newcomers** come to stay in groups, not one by one:
-  - Whatever the stores hold (since 2026-11-26), about 10.9 more people a day, plus 9.1% of the
-    town's people, make up their minds to come (more to a content town, fewer to an unhappy
-    one): 30% fewer since 2026-11-26, the owner ("the game needs to slow down"; 15.6 and 13%
-    till then).
+  - Whatever the stores hold (since 2026-11-26), 3.15 people a day, plus 0.9% of the town's
+    people, make up their minds to come (more to a content town, fewer to an unhappy one). The
+    part of one left over waits for the next day, so 3.15 a day come as 3 or 4, 3.15 on
+    average. A tenth fewer since 2026-12-02, the owner ("decrease the immigrant waves by
+    10%"): till then 4 and 1%, each day's figure rounded down - about 3.5 and 1% as they came
+    (and 15.6 and 13% before 2026-11-26: "the game needs to slow down"). Three years of a
+    peaceful town (valley, 3,072 px, seed 1) end at 1,477 people at 4 and 1% (1,233
+    newcomers); 3.6 and 0.9% with the part left over kept came to only about 6% fewer
+    newcomers (1,154); at 3.15 and 0.9%, 1,205 people (977 newcomers): a tenth fewer a day at
+    the same size of town, and a smaller town draws fewer, so a fifth fewer by the end of Y3.
   - They come every day, as one group (since 2026-11-26, the owner: "make sure everyone streams
     in no matter what every day, in a group per day"): the day's newcomers set out together by
     one of the old roads and camp together if night falls on the way - homeless in the town or

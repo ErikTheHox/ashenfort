@@ -4821,16 +4821,20 @@ impl Game {
             return;
         }
         // The day's newcomers, and no more: none kept from the day before
-        // (the owner, 2026-11-26). (A figure below nought holds them off:
-        // the tests' way of keeping a town to itself.)
+        // (the owner, 2026-11-26) but the part of one left over, so 3.15 a
+        // day come as 3 or 4 and average 3.15 (the owner, 2026-12-02: a
+        // tenth fewer, rounded down it cut 4 to 3 or not at all). (A figure
+        // below nought holds them off: the tests' way of keeping a town to
+        // itself.)
         if self.settlers_due < 0.0 {
             return;
         }
+        let rest = self.settlers_due.fract();
         self.settlers_due = 0.0;
         if self.hall_built() {
             // (Word gets round: more come to a content town, fewer to an unhappy one.)
             let daily = (IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE) * self.draw();
-            self.settlers_due = daily * IMMIGRATION_BY_SEASON[self.clock.season()];
+            self.settlers_due = rest + daily * IMMIGRATION_BY_SEASON[self.clock.season()];
         }
     }
 
