@@ -122,12 +122,12 @@ impl Game {
     }
 
     /// Where a bucket line to a burning building runs: from the nearest
-    /// water - a well, or the water's edge - within FIRE_WATER_REACH, to the
-    /// building's side facing it. None if there is no water near enough.
+    /// water's edge within FIRE_WATER_REACH, to the building's side facing
+    /// it. None if there is no water near enough. (A well was a source too
+    /// till 2026-12-02, when the well was taken out: the owner's.)
     pub fn fire_line(&self, b: u16) -> Option<((f32, f32), (f32, f32))> {
         let pose = self.buildings.get(b as usize)?.as_ref()?.pose;
         let (cx, cy) = (pose.x, pose.y);
-        let well = self.wells.iter().copied().filter(|w| (w.0 - cx).hypot(w.1 - cy) < FIRE_WATER_REACH).min_by(|a, b| (a.0 - cx).hypot(a.1 - cy).total_cmp(&(b.0 - cx).hypot(b.1 - cy)));
         let w = &self.world;
         let shore = (0..24)
             .filter_map(|k| {
@@ -151,7 +151,7 @@ impl Game {
                 None
             })
             .min_by(|a, b| (a.0 - cx).hypot(a.1 - cy).total_cmp(&(b.0 - cx).hypot(b.1 - cy)));
-        let water = [well, shore].into_iter().flatten().min_by(|a, b| (a.0 - cx).hypot(a.1 - cy).total_cmp(&(b.0 - cx).hypot(b.1 - cy)))?;
+        let water = shore?;
         let (dx, dy) = (water.0 - cx, water.1 - cy);
         let d = dx.hypot(dy).max(0.01);
         let edge = pose.radius() * 0.8 + 3.0;

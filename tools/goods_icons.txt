@@ -4,7 +4,6 @@ stone|a pile of grey quarried stone blocks
 coal|a pile of shiny black coal lumps
 iron|a dark grey iron ore rock with rusty orange streaks (now the iron ore icon)
 hemp|a bundle of green hemp stalks tied with twine
-hops|a cluster of green hop cones with leaves
 honey|a clay honey pot with golden honey dripping
 meat|a raw ham leg of meat with a bone
 hides|a tanned brown animal hide stretched and laced with twine inside a square wooden frame of four poles
@@ -13,10 +12,8 @@ flour|a white sack of flour tied at the top
 bread|a round rustic loaf of crusty golden brown bread with a cross scored on top, dusted with flour
 tools|a hammer and a pickaxe crossed
 yarn|a large upright spool of cream wool yarn standing on its wide flat base, shaped like a squat truncated cone that narrows towards the top, thread wound around it in horizontal rows, a short wooden peg sticking out of the top (seed 5)
-water|a wooden bucket full of blue water
 fish|a silver fish
 potatoes|three knobbly brown potatoes with dark eyes and a little soil on them, one cut in half showing its pale yellow inside
-barley|a bunch of pale golden barley ears with long whiskers
 ale|a dark oak tankard bound with two iron hoops, full of golden amber ale with thick white foam spilling over the rim, handle on the right
 hay|a square bale of yellow hay tied with string
 barrels|a wooden barrel with iron hoops

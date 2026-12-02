@@ -254,7 +254,7 @@ fn group_of(c: Cargo) -> usize {
         2
     } else if crate::ui::TOP_ARMS.contains(&c) {
         4
-    } else if matches!(c, Cargo::Wood | Cargo::Stone | Cargo::Clay | Cargo::Hemp | Cargo::Hops | Cargo::Barley | Cargo::Grain | Cargo::Hides | Cargo::Wool | Cargo::Hay | Cargo::Water) {
+    } else if matches!(c, Cargo::Wood | Cargo::Stone | Cargo::Clay | Cargo::Hemp | Cargo::Grain | Cargo::Hides | Cargo::Wool | Cargo::Hay) {
         1
     } else {
         3
@@ -861,7 +861,7 @@ impl Session {
 
     /// A logistics center's own rows: its haulers like any workplace's
     /// workers - pinned, the most allowed set with - and +, and its upgrade
-    /// for gold to twice the haulers - and, pinned, the hauling the whole
+    /// to twice the haulers - and, pinned, the hauling the whole
     /// town wants (owner, 2026-11-21): the loads waiting, and its haulers
     /// at work and waiting. Loads waiting with none waiting for one: more
     /// haulers are wanted.

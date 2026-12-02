@@ -77,21 +77,27 @@ pub fn is_rocky(g: u8) -> bool {
 
 // Cover: fields, then building materials. A crop pixel holds which crop it is
 // and how far it has grown: crop * 8 + stage, stage 1 (just sown) to 7 (ripe),
-// so the five crops take 0..40.
-// Reaped or dead it is C_STUBBLE.
+// so the three crops take 0..24. Reaped or dead it is C_STUBBLE. (Hops, 3,
+// and barley, 4, were taken out on 2026-12-02, the owner's: their numbers
+// stay free, as a save keeps a farm's crop and its field's pixels by them -
+// `retired_crop`, `Game::after_load`.)
 pub const C_NONE: u8 = 0;
-pub const CROPS: usize = 5;
+pub const CROPS: usize = 3;
 pub const WHEAT: u8 = 0;
 pub const POTATO: u8 = 1;
 pub const HEMP: u8 = 2;
-pub const HOPS: u8 = 3;
-pub const BARLEY: u8 = 4;
 /// A farm may keep animals instead of growing a crop.
 pub const CATTLE: u8 = 5;
 pub const SHEEP: u8 = 6;
 pub const PIGS: u8 = 7;
 pub const FARM_KINDS: usize = 8;
-pub const FARM_NAMES: [&str; FARM_KINDS] = ["WHEAT", "POTATOES", "HEMP", "HOPS", "BARLEY", "CATTLE", "SHEEP", "PIGS"];
+pub const FARM_NAMES: [&str; FARM_KINDS] = ["WHEAT", "POTATOES", "HEMP", "", "", "CATTLE", "SHEEP", "PIGS"];
+
+/// A field's pixel of a crop gone (hops or barley, in a save from before
+/// 2026-12-02): laid back as stubble.
+pub fn retired_crop(c: u8) -> bool {
+    (CROPS as u8 * 8..C_STUBBLE).contains(&c)
+}
 pub const STAGE_SOWN: u8 = 1;
 pub const STAGE_RIPE: u8 = 7;
 pub const C_STUBBLE: u8 = 40;

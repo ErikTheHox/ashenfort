@@ -75,8 +75,8 @@ pub struct LedHorse {
     pub next: usize,
 }
 
-/// How the town fared yesterday, for the top bar: the change in gold and
-/// in people from midnight to midnight; and the average contentment of its
+/// How the town fared yesterday, for the top bar: the change in people
+/// from midnight to midnight; and the average contentment of its
 /// lived-in houses and how many of them went without each need
 /// (`content::HouseNeed`), today's reckoning and the one before.
 #[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
@@ -207,7 +207,7 @@ pub enum Command {
     /// them starred already, takes their stars away (ctrl+click on the
     /// star; the owner, 2026-11-30).
     StarKind(u16),
-    /// Upgrades a mine for MINE_UPGRADE_GOLD: twice the miners, and two
+    /// Upgrades a mine for MINE_UPGRADE: twice the miners, and two
     /// more sheds where there is room (`Game::upgrade`).
     Upgrade(u16),
     /// Puts a workplace first, or back in the work order: its places are
@@ -354,9 +354,8 @@ pub struct Game {
     /// crew leaves open (`man_towers`, every tick).
     #[serde(skip)]
     pub tower_up: Vec<u32>,
-    /// The dead put down, and travellers hired to fight them.
+    /// The dead put down.
     pub slain: u32,
-    pub hired: u32,
     /// The dead walking, where they come from, how many groups have set out,
     /// and the next one's number.
     pub skeletons: Vec<dead::Skeleton>,
@@ -501,7 +500,6 @@ pub struct Game {
     pub coal: u32,
     pub iron: u32,
     pub hemp: u32,
-    pub hops: u32,
     pub honey: u32,
     pub meat: u32,
     pub hides: u32,
@@ -510,10 +508,8 @@ pub struct Game {
     pub bread: u32,
     pub tools: u32,
     pub yarn: u32,
-    pub water: u32,
     pub fish: u32,
     pub potatoes: u32,
-    pub barley: u32,
     pub ale: u32,
     pub hay: u32,
     pub barrels: u32,
@@ -837,8 +833,6 @@ pub struct Game {
     #[serde(skip)]
     pub(crate) gang_spots: std::collections::HashMap<(u32, u64), (f32, f32)>,
     pub(crate) taverns: Vec<u16>,
-    /// The wells, by their doors, for the children's buckets and the bucket lines.
-    pub(crate) wells: Vec<(f32, f32)>,
     /// The graveyards standing, and their gates.
     pub(crate) graveyards: Vec<(u16, (f32, f32))>,
     /// Where people gather and the night watch passes: fires, taverns,
@@ -939,7 +933,6 @@ impl Game {
             bowmen: (0, 0),
             tower_up: Vec::new(),
             slain: 0,
-            hired: 0,
             skeletons: Vec::new(),
             raid_from: None,
             swarm: Vec::new(),
@@ -991,7 +984,6 @@ impl Game {
             coal: 0,
             iron: 0,
             hemp: 0,
-            hops: 0,
             honey: 0,
             meat: 0,
             hides: 0,
@@ -1000,10 +992,8 @@ impl Game {
             bread: 0,
             tools: 0,
             yarn: 0,
-            water: 0,
             fish: 0,
             potatoes: 0,
-            barley: 0,
             ale: 0,
             hay: 0,
             barrels: 0,
@@ -1134,7 +1124,6 @@ impl Game {
             lod: false,
             markets: Vec::new(),
             taverns: Vec::new(),
-            wells: Vec::new(),
             graveyards: Vec::new(),
             haunts: Vec::new(),
             towers: Vec::new(),
@@ -1302,7 +1291,6 @@ impl Game {
         self.pickups.clear();
         self.stacks.clear();
         self.taverns.clear();
-        self.wells.clear();
         self.graveyards.clear();
         self.haunts.clear();
         self.towers.clear();
@@ -1357,9 +1345,6 @@ impl Game {
             }
             if b.kind().is_inn() {
                 self.taverns.push(i as u16);
-            }
-            if b.kind() == Kind::Well {
-                self.wells.push(b.door_px());
             }
             if b.kind() == Kind::Graveyard {
                 self.graveyards.push((i as u16, b.door_px()));
@@ -1427,7 +1412,6 @@ impl Game {
             Cargo::Coal => self.coal,
             Cargo::Iron => self.iron,
             Cargo::Hemp => self.hemp,
-            Cargo::Hops => self.hops,
             Cargo::Honey => self.honey,
             Cargo::Meat => self.meat,
             Cargo::Hides => self.hides,
@@ -1436,10 +1420,8 @@ impl Game {
             Cargo::Bread => self.bread,
             Cargo::Tools => self.tools,
             Cargo::Yarn => self.yarn,
-            Cargo::Water => self.water,
             Cargo::Fish => self.fish,
             Cargo::Potatoes => self.potatoes,
-            Cargo::Barley => self.barley,
             Cargo::Ale => self.ale,
             Cargo::Hay => self.hay,
             Cargo::Barrels => self.barrels,
@@ -1482,7 +1464,6 @@ impl Game {
             Cargo::Coal => &mut self.coal,
             Cargo::Iron => &mut self.iron,
             Cargo::Hemp => &mut self.hemp,
-            Cargo::Hops => &mut self.hops,
             Cargo::Honey => &mut self.honey,
             Cargo::Meat => &mut self.meat,
             Cargo::Hides => &mut self.hides,
@@ -1491,10 +1472,8 @@ impl Game {
             Cargo::Bread => &mut self.bread,
             Cargo::Tools => &mut self.tools,
             Cargo::Yarn => &mut self.yarn,
-            Cargo::Water => &mut self.water,
             Cargo::Fish => &mut self.fish,
             Cargo::Potatoes => &mut self.potatoes,
-            Cargo::Barley => &mut self.barley,
             Cargo::Ale => &mut self.ale,
             Cargo::Hay => &mut self.hay,
             Cargo::Barrels => &mut self.barrels,
@@ -2127,7 +2106,7 @@ impl Game {
                 let front = bare(war::Arm::Sword) + swords;
                 // (And a sword for every bowman without one, no shield: since
                 // 2026-11-26.)
-                let bowmen = self.soldiers.iter().filter(|s| s.arm == war::Arm::Bow && !s.sword && !s.merc).count() as u32;
+                let bowmen = self.soldiers.iter().filter(|s| s.arm == war::Arm::Bow && !s.sword).count() as u32;
                 // (Mail from the start since 2026-12-01, the owner: "i dont
                 // like artificial locks"; from the third wave before.)
                 vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
@@ -2192,7 +2171,7 @@ impl Game {
     /// Whether the food will see the town through winter (the owner,
     /// 2026-11-21): what there is to eat - the stores, the markets and the
     /// houses' pantries - against what is eaten a day - a meal for everyone,
-    /// for every soldier fed from the stores (not the trader's mercenaries),
+    /// for every soldier,
     /// and the pigs' feed - less what the hunters, fishers, foragers and pig
     /// farms made a day on the winter days already gone by (`made_days`;
     /// none before the first winter, so then the worst case).
@@ -2200,7 +2179,7 @@ impl Game {
         let day = self.clock.day();
         let pantries: u32 = self.buildings.iter().flatten().filter(|b| b.kind().is_home()).map(|b| Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum::<u32>()).sum();
         let held = self.edible_count() + pantries;
-        let soldiers = self.soldiers.iter().filter(|s| s.stay.is_none()).count() as u32;
+        let soldiers = self.soldiers.len() as u32;
         let pigs: u32 = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::PigFarm && b.workers > 0).map(|b| (b.flock as u32).div_ceil(2)).sum();
         let eaten = self.npcs.len() as u32 + soldiers + pigs;
         // The winter days in the year's record that have been lived.
@@ -2610,7 +2589,6 @@ impl Game {
                     // A game's start: a third more wood to begin with.
                     let wood = self.put_near(idx, Cargo::Wood, START_WOOD_EXTRA);
                     self.tally(Cargo::Wood, wood, 0);
-                    self.place_hall_well(idx);
                 }
                 Ok(())
             }
@@ -3262,20 +3240,6 @@ impl Game {
     }
 
     /// Places a building already standing (for scripted set-ups and tests).
-    /// The town hall's well, marked with it, tight against its wall in a
-    /// corner of the cross beside the door - the right one, else the left.
-    /// Like any well site, it is built first.
-    fn place_hall_well(&mut self, hall: u16) {
-        let Some(pose) = self.buildings[hall as usize].as_ref().map(|b| b.pose) else { return };
-        for side in [1.0, -1.0] {
-            let (x, y) = pose.world(side * HALL_WELL.0, HALL_WELL.1);
-            let well = Pose { mirror: false, span: 0, kind: Kind::Well, x: x.floor() + 0.5, y: y.floor() + 0.5, dx: pose.dx, dy: pose.dy };
-            if self.place(well).is_ok() {
-                return;
-            }
-        }
-    }
-
     /// (Locks do not hold here: a set-up builds what it likes.)
     pub fn place_built(&mut self, pose: Pose) -> Result<u16, &'static str> {
         let pose = if pose.span == 0 { self.fit_layout(pose) } else { pose };
@@ -3362,7 +3326,7 @@ impl Game {
                     n.path.clear();
                 }
             }
-            // A new fire or well may be closer: let everyone choose again.
+            // A new fire may be closer: let everyone choose again.
             if kind == Kind::FirePit {
                 n.pit = NONE;
             }
@@ -3633,6 +3597,13 @@ impl Game {
                 self.stamp_deck(&deck, true);
             }
             self.nav = nav::Nav::new(&self.world);
+        }
+        // A farm of a crop gone (hops or barley, before 2026-12-02) sows
+        // wheat.
+        for b in self.buildings.iter_mut().flatten() {
+            if let Some(s) = b.sweep.as_mut().filter(|s| (CROPS as u8..CATTLE).contains(&s.crop)) {
+                s.crop = WHEAT;
+            }
         }
         // A gatehouse a fire shut before 2026-11-24 (its passage charred:
         // `burn`) stands open again.
@@ -4074,14 +4045,14 @@ impl Game {
     /// of. (Pigs are kept at the pig farms.)
     fn pick_crop(&self, x: f32, y: f32, farm: u16, chosen: &mut [usize; FARM_KINDS]) -> u8 {
         let count = |kinds: &[u8]| kinds.iter().map(|&k| chosen[k as usize]).sum::<usize>();
-        let (food_farms, cash_farms) = (count(&[WHEAT, POTATO, CATTLE, SHEEP]), count(&[HEMP, HOPS, BARLEY]));
+        let (food_farms, cash_farms) = (count(&[WHEAT, POTATO, CATTLE, SHEEP]), count(&[HEMP]));
         let pop = self.npcs.len();
         let fed = self.edible() > pop as u32 * self.lean_days();
         let poor = self.farm_potential(x, y, Some(farm)).poor;
         // (Pigs are kept at the pig farms only, since 2026-11-20.)
         let choice = if fed && food_farms >= 2 && cash_farms * 2 < food_farms {
             // Hemp (hops and barley gone with the trader that brought their
-            // seed: the owner, 2026-11-26).
+            // seed: the owner, 2026-11-26; taken out for good 2026-12-02).
             HEMP
         } else if poor > 0.5 && count(&[CATTLE, SHEEP]) <= chosen[POTATO as usize] {
             // (Sheep are kept at the sheep farms only, since 2026-11-19.)
@@ -4284,7 +4255,7 @@ impl Game {
             }
         }
         self.paved_today = 0;
-        // Yesterday's gain or loss in gold and in people (before today's taxes).
+        // Yesterday's gain or loss in people.
         let people = self.people() as u32;
         let d = &mut self.daily;
         d.people_change = people as i32 - d.people_at as i32;
@@ -4294,9 +4265,7 @@ impl Game {
         for c in gone {
             self.world.set_tree(c as usize, None);
         }
-        // Taxes in, then the guards' and the soldiers' pay out. (The same
-        // whatever the roof, since 2026-11-25: a better roof makes its
-        // household work faster instead, `Game::mood_pace`.)
+        // The guards the town wants kept, the rest let go; the soldiers fed.
         self.pay_guards();
         self.keep_soldiers();
         // What each building made yesterday, into its record of the year.

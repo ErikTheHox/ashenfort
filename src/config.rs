@@ -1006,16 +1006,6 @@ pub const SALMON_CATCH: u8 = 3;
 pub const PEOPLE_PER_DOCK: usize = 20;
 pub const DOCK_SEARCH: f32 = 700.0;
 
-// --- Water --------------------------------------------------------------------
-/// Nobody needs water to live since 2026-11-20 (the owner: the well was a
-/// strange building, little used). A well (the town hall's, or one the player
-/// places) is where the bucket lines draw when a fire breaks out; nobody
-/// keeps it (`Kind::jobs`). Its recipe still reads: a unit of water every
-/// WELL_TICKS, SOURCE_FACTOR times as fast within WELL_SOURCE pixels of open
-/// water.
-pub const WELL_TICKS: u32 = 200;
-pub const WELL_SOURCE: f32 = 30.0;
-pub const SOURCE_FACTOR: u32 = 3;
 /// How far out water is looked for, at most.
 pub const WATER_SEARCH: f32 = 400.0;
 /// Fields near water give up to WATER_BONUS percent more, falling to nothing
@@ -2184,7 +2174,7 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 50;
+pub const GOODS: usize = 47;
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
@@ -2220,7 +2210,7 @@ pub const fn is_cart(cargo: usize) -> bool {
 /// made of, the barrels it is kept in, and hay.
 pub const fn barn_takes(cargo: usize) -> bool {
     use crate::sim::npc::Cargo::*;
-    matches!(crate::sim::npc::Cargo::ALL[cargo], Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Barley | Hops | Honey | Ale | Water | Hay | Barrels | Eggs)
+    matches!(crate::sim::npc::Cargo::ALL[cargo], Food | Meat | Fish | Bread | Potatoes | Grain | Flour | Honey | Ale | Hay | Barrels | Eggs)
 }
 
 /// What a yard keeps in its total: whatever a barn does not - carts aside
@@ -2429,17 +2419,14 @@ pub const GARDEN_DAYS: u32 = 2;
 pub const GANG_PATCH: f32 = 64.0;
 pub const GANGS: u32 = 2;
 pub const GANG_TICKS: u64 = 240;
-/// A gang keeps to one game or chore for PLAY_SPELL of its moves. A child
-/// does a chore at most every CHORE_DAYS days, within CHORE_REACH of the
-/// gang's meeting point. At most SNOWMEN snowmen stand at once.
+/// A gang keeps to one game for PLAY_SPELL of its moves. At most SNOWMEN
+/// snowmen stand at once.
 pub const PLAY_SPELL: u64 = 3;
-pub const CHORE_DAYS: u32 = 3;
-pub const CHORE_REACH: f32 = 160.0;
 /// Kites go up only over a meadow - open grass or stubble KITE_MEADOW
 /// pixels across, with no trees, buildings, fences, crops, roads, water or
-/// ruins - within
-/// CHORE_REACH of the gang's meeting point; on a windy autumn day
+/// ruins - within KITE_REACH of the gang's meeting point; on a windy autumn day
 /// KITE_GANGS gangs in a hundred take them up, and half of each holds one.
+pub const KITE_REACH: f32 = 160.0;
 pub const KITE_MEADOW: f32 = 40.0;
 pub const KITE_GANGS: u32 = 10;
 /// How far from the meadow's middle each child stands with its kite (either
@@ -2536,10 +2523,6 @@ pub const BRIGADE_CREW: usize = 15;
 pub const FIRE_RUN: f32 = 1.5;
 pub const BRIGADE_PEOPLE: usize = 100;
 pub const BRIGADE_HOUSES: usize = 6;
-/// The town hall's well stands this far to the side of the hall's middle and
-/// this far toward its front: in the corner of the cross, a pixel or so from
-/// both walls.
-pub const HALL_WELL: (f32, f32) = (18.0, 20.0);
 /// Days of childhood (24, three seasons, since 2026-11-30, the owner's;
 /// a year, 32, till then): children do not work.
 pub const CHILD_DAYS: i32 = 24;

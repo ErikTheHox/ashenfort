@@ -100,7 +100,7 @@ const ROWS: [(usize, f32, f32, f32, Kind); 28] = [
 /// The town's other buildings: the kind, where, and the way its front
 /// faces in degrees (0 east, 90 south, 270 north) - none square to the
 /// frame but the tavern's neighbour the dock, which the shore sets.
-const TOWN: [(Kind, f32, f32, f32); 36] = [
+const TOWN: [(Kind, f32, f32, f32); 35] = [
     // The tavern between the road and the water, its door to the road.
     (Kind::Tavern, 196.0, 316.0, 285.0),
     (Kind::FirePit, 236.0, 258.0, 100.0),
@@ -109,7 +109,6 @@ const TOWN: [(Kind, f32, f32, f32); 36] = [
     (Kind::Market, 492.0, 300.0, 315.0),
     (Kind::Market, 508.0, 288.0, 315.0),
     (Kind::Market, 444.0, 296.0, 240.0),
-    (Kind::Well, 478.0, 318.0, 135.0),
     // Workshops south of the road at the right, their backs to the wood.
     (Kind::Smithy, 410.0, 372.0, 290.0),
     (Kind::Bakery, 528.0, 362.0, 255.0),

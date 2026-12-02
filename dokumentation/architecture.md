@@ -372,7 +372,7 @@ a roof is textured by nudging that shade a step, in the building's
 own coordinates so the pattern turns with it: thatch in streaks down the slope, wood shingles in
 staggered rows, tiles in ribs, planks down the slope with the odd paler board, weathered patches on
 the faces turned from the light, soot round a house's chimney. Stonework (the town hall's walls, ovens, forges,
-shaft houses, wells, fire pits) is laid in blocks with lines of mortar. Windows are a material of their own that glows at night, like doors.
+shaft houses, fire pits) is laid in blocks with lines of mortar. Windows are a material of their own that glows at night, like doors.
 A building's yard things (`Pose::yard`: benches, barrels, crates, hay bales, a washing line, the
 tavern's tables, sacks, firewood, an anvil and troughs, ore carts and pit props, logs round a fire
 pit, a mine's horse gin and pen, a horse farm's pen - their fences are `C_FENCE`, walls to walkers) are stamped with it when it is finished and cleared with it. Cast shadows are added by the renderer. Seasons never rewrite the world: they only change
@@ -880,9 +880,7 @@ wall pixel themselves); bowmen up shoot at `BOW_RANGE * WALL_REACH`.
 day pitched, its pieces, the watch's posts, whether it is being struck, the night its fires were
 last lit, the day it was left). Every 100 ticks, from the evening, `plan_camps` plans one for
 each company that may camp (`may_camp`: out, at its post, done mustering, none of the dead in
-reach; mercenaries too since 2026-11-21, their camp's pieces - `merc_camp_pieces` - set to keep
-every good in `haul.rs` and left out of the soldiers' food rule, so nothing is carried to them)
-and has none: `plan_camp` tries centres 40 to 90 px behind the line in five directions,
+reach) and has none: `plan_camp` tries centres 40 to 90 px behind the line in five directions,
 none across a wall from the post (`wall_between`: a wall or gate met on the straight line once
 off any the post stands on), and with none of those the other eleven of `ROUND` (since
 2026-12-01: a company left facing into a walled town after a fight there camped beyond the wall),
@@ -1894,7 +1892,7 @@ that line (walked in 16 px steps; a 96 px gap with no house within 40 px ends th
 farmhouses beyond do not count). A market stall is only marked out where its pair fits beside
 it (`stall_beside_at`). Buildings out where their
 work is (lodges, mines, farms, docks, the graveyard, yards and barns by far-off work, the
-smelter by its iron mine) and those among the houses (markets, taverns, wells) are placed as
+smelter by its iron mine) and those among the houses (markets, taverns) are placed as
 before. The smiths (`works_iron`: smithy, weaponsmith, arrowsmith) have founders of their own
 (since 2026-11-23) and are left out of the industry the rest is pulled toward, so one out by a
 far store or garrison never draws the carpenter's after it. `Game::found_smithy` tries spots
@@ -1959,7 +1957,7 @@ town house `found_house` draws two anchors in three from the town houses alone. 
 asked again as the work is done) if it fits with the two cottages lifted off and shuts no door
 (`join_fits` with `lanes`), else at their middle as before.
 `found_scored` draws every town building in against its nearest neighbour (`snug`, a pixel a
-step, `free_ground_tight` a pixel round it) but a market, well, fire pit, storage yard or wheeled
+step, `free_ground_tight` a pixel round it) but a market, fire pit, storage yard or wheeled
 mill. That fitting is most of a search's time, so a spot the `pull` rules out where it was
 drawn (minus infinity: too near another of its kind, too few houses about) is looked at no
 closer (since 2026-11-24: of the spots tried for a smithy, an alehouse or a fire brigade nine in
@@ -2299,7 +2297,8 @@ pier out the way with the most water, wide enough to fish, among the eight - for
 player's ghost keeps the first layout). It shows as FISHERY; the code
 keeps `Kind::Dock`.
 
-**The trader** (`sim/trader.rs`, 2026-11-19): `Game::caravan` (`Caravan`), `trader_day`,
+**The trader** (gone since 2026-11-26, the owner's, with gold; the mercenaries' and gold's last
+code since 2026-12-02 - what follows is how it was) (`sim/trader.rs`, 2026-11-19): `Game::caravan` (`Caravan`), `trader_day`,
 `trader_visits`. `keep_caravan` every tick: due (`trader_day`) of a morning, not in winter,
 `set_out` takes the old roads' gates furthest round from the dead's next way in first
 (`find_raid_from`, else `raid_bearing`), the first the map-wide field reaches, routes it to the hall
@@ -2546,7 +2545,8 @@ bolt down on it. `spread_wildfires` (every `WILDFIRE_STEP` ticks) grows each fir
 out fires stay in the list for their scorch, `SCORCH_DAYS`.
 
 `call_fire_crews` (every 20 ticks) finds each burning building's line (`Game::fire_line`: the
-nearest well door or water's edge within `FIRE_WATER_REACH`, to the building's near side),
+nearest water's edge within `FIRE_WATER_REACH`, to the building's near side; a well's door too
+till 2026-12-02),
 and calls the nearest grown villagers within `FIRE_CALL` till the line has its places
 (`BUCKET_SPACING`, `FIRE_CREW` at most). Each goes into `State::Fire` with the building in
 `Npc::dest`, their place along the line in `Npc::work` and its point in `Npc::tx`, `Npc::ty`;
@@ -2645,11 +2645,10 @@ the patch its home is in), the gang's game for the spell (`Game::play_of`, by se
 wet and wind; a spell is `PLAY_SPELL` of the gang's moves), and its place in the gang (0 to 5).
 `pick_play_spot` turns the game into a target about the gang's meeting point: a place on a
 turning ring, the far side from whoever is it, a point on the leader's winding way some steps
-behind, a place in one of two lines. A chore (`Play::chore`) sends the child to `chore_spot` (a
-forest edge, stubble, a well) and, on arrival, `do_chore` brings in its bit and marks
-`Npc::chore_day`; the child then heads home. Kites go up only over a meadow
+behind, a place in one of two lines (chores - kindling, gleaning, water - were taken out on
+2026-12-02, the owner's). Kites go up only over a meadow
 (`Game::meadow_at`: open ground sampled on the world's own 4 px grid, so the smaller disc a
-child checks round itself inside a meadow is always found open too): `chore_spot` finds the
+child checks round itself inside a meadow is always found open too): `kite_spot` finds the
 nearest with a clear line from the meeting point, the children stand within `KITE_SPREAD` of
 its middle, and `playing` says Kites only while a child stands in the open (else Flock, on the
 way). `KITE_GANGS` in a hundred gangs take kites up. Snowballs leave a snowman (`Game::snowmen`, cleared
@@ -2843,8 +2842,9 @@ asked (`war::arm_of`: a tower's and a ballista's crew bowmen). A garrison raises
 point and then to a point out before the door). An order to a company at home calls it out to
 its rally point (`call_out_to`, facing away from the garrison). `Disband` sets its soldiers'
 company to `NO_COMPANY`: those out walk home, and at the garrison (once in from drill) each is
-let go (`Game::dismiss`: a villager again at the door, the kit put back). Travellers hired when the dead come (`hire_mercenaries`) form a garrison's hired swords,
-a company of each arm with `hired` set and no size, gone with its last soldier.
+let go (`Game::dismiss`: a villager again at the door, the kit put back). (Hired swords and
+mercenaries - `Company::hired`, `Soldier::merc` and `stay` - were taken out on 2026-12-02, the
+owner's: nothing had made them since the trader went on 2026-11-26.)
 
 Moving a soldier is `Game::go_to`: along their path while they have one (a way out of their
 door to the company, or a detour), else a step straight (`step_to`); stuck - no nearer for the

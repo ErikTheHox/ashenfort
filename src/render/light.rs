@@ -126,7 +126,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
                 }
                 k if k.is_home() && home[i] > 0 => (b.door.0 as f32, b.door.1 as f32, 26.0, glow(i, home[i])),
                 // Nothing to light on a cold fire, a well, a bridge or an empty house.
-                Kind::FirePit | Kind::Well | Kind::Bridge | Kind::House | Kind::TownHouse => continue,
+                Kind::FirePit | Kind::Bridge | Kind::House | Kind::TownHouse => continue,
                 // Any other door shows a lamp while someone is at work inside.
                 _ if busy[i] => (b.door.0 as f32, b.door.1 as f32, 24.0, 0.55),
                 _ => continue,

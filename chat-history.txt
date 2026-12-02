@@ -4913,6 +4913,21 @@ Answered:
 the flag should move to the closest enemy in the group if killed 16px might be a better number then 10. if the last enemy dies and there is no withing 16px then the garisons stand there ground like that are where they are supposed to be placed, like the flag is where they stand
   (ARMY_LINK 16: the army is the dead linked by 16 px or less, and the flag goes on only to the nearest of it within 16 px of the one that fell; none that near, they hold where they stand, their flag there)
 
+== Session 9065508d (2026-12-02) ==
+what is there in the game that has lowest game play impact / what can potentially be removed?
+  (Leftovers with no effect: hops and barley (no farm sows them since 2026-11-26), water (nobody uses it), the mercenaries' and gold's code (nothing makes them since the trader went); next to none: the well, the graveyard, the children's chores; doubles: the alehouse and the tavern, the henhouse and the mushroom farm, the spinner and the weaver; small but real: pottery and the fire pit, two of the houses' nine needs)
+Alehouse is nice than the tavern, does tavern have a purpose, it was for traverlers in the beginnin, but they dont either serve a purpose?
+  (Everything a tavern does for the town an alehouse does at half the size - the work and fighting bonuses alike; its own parts, 20 beds and a hitching rail with hay, are for travellers only. A year of a town of its own: 152 travellers came by, 18 stayed - 7.5% of 239 newcomers)
+drop hops and barley completely, drop anything with water. drop everything with gold and mercenaries.
+Well can be dropped we have the fire brigade. Graveyard can be dropped, it does not rely carry a purpose any more.
+Drop henhouse. children's chores can be eradicated as well.
+remove the tavern, make ale house support 24 seats instead of 16. Lets drop the tavern completely and travelers to. Keep immigrants_per_day as now, we already gets to many in the first 2 years.
+Drop pottery.
+Answered:
+  Bodies: Fade after a day (Recommended)
+  24 seats: more tables can be filled on another side of the ale house and add more lights, 2 sides of the buildign can be tables
+  Bucket line: Keep from shores (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

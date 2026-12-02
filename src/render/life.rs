@@ -15,7 +15,6 @@ use crate::sim::Game;
 use crate::world::*;
 use std::f32::consts::TAU;
 
-const MUD: &[Rgb] = &[[66, 54, 44], [58, 48, 40], [76, 62, 50]];
 const STRAW: &[Rgb] = &[[200, 170, 90], [176, 146, 74], [92, 70, 44]];
 const CHIPS: &[Rgb] = &[[204, 176, 126], [178, 148, 102], [150, 120, 80]];
 const ASH: &[Rgb] = &[[96, 92, 88], [70, 66, 64], [122, 118, 112]];
@@ -55,7 +54,6 @@ fn half_width(pose: &Pose) -> f32 {
 /// terms, and from and to how far out), how much of it, and its colours.
 fn marks(kind: Kind, front: f32) -> Option<((f32, f32), (f32, f32), u32, &'static [Rgb])> {
     Some(match kind {
-        Kind::Well => ((0.0, 0.0), (4.0, 10.0), 60, MUD),
         Kind::Stable | Kind::Farm => ((0.0, front + 3.0), (2.0, 13.0), 45, STRAW),
         Kind::Logistics => ((0.0, front + RAIL_OUT - 2.0), (2.0, 16.0), 50, STRAW),
         Kind::Woodcutter => ((4.0, front + 2.0), (1.5, 8.0), 50, CHIPS),
@@ -104,8 +102,7 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
                     continue;
                 }
                 let Some((fx, fy)) = seen(cam, frame, x, y, 0) else { continue };
-                // By a well after rain, the mud holds water.
-                let colour = if b.kind() == Kind::Well && pal.wet > 0.2 && h >> 28 < 5 { pal.puddle } else { colours[(h >> 20) as usize % colours.len()] };
+                let colour = colours[(h >> 20) as usize % colours.len()];
                 frame.blend(fx, fy, colour, 110 + (h >> 24) % 80);
             }
         }

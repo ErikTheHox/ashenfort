@@ -729,7 +729,6 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         let extra = match kind {
             Kind::Mill => "TWICE AS FAST ON THE WATER, ELSE AS FAST AS THE WIND".to_string(),
             Kind::Bakery => format!("AND {BAKE_COAL} COAL A BATCH FOR THE OVEN - NO BREAD WITHOUT IT"),
-            Kind::Well => "WATER FOR THE BUCKET LINES WHEN A FIRE BREAKS OUT".to_string(),
             Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
             Kind::Tannery => "AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - EVERY HIDE THERE IS, WHILE THERE IS ROOM FOR THE LEATHER".to_string(),
@@ -745,7 +744,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
     }
     let lines: &[&str] = match kind {
-        Kind::TownHall => &["A BARN AND A STORAGE YARD COME WITH IT, FOR THE FIRST FOOD AND WOOD - IT STORES NOTHING ITSELF", "KEEPS THE GUARDS: THE FIRST FOR NOTHING, THE REST 1 COIN A DAY"],
+        Kind::TownHall => &["A BARN AND A STORAGE YARD COME WITH IT, FOR THE FIRST FOOD AND WOOD - IT STORES NOTHING ITSELF", "KEEPS THE GUARDS"],
         Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES FUEL FROM AUTUMN"],
         Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES FUEL FROM AUTUMN - NO GARDEN"],
         Kind::Farm => &["GRAIN, POTATOES OR HEMP - IT CHOOSES", "MEAT AND HIDES - HONEY - YARN IN WINTER"],
@@ -3630,7 +3629,6 @@ impl Session {
         }
         let name = match kind {
             Kind::Mill if b.water <= MILL_WATER => "WATERMILL",
-            Kind::Well if b.water <= WELL_SOURCE => "WATER SOURCE",
             _ => kind.name(),
         };
         // (Those at work there just now, against its places.)
@@ -3698,7 +3696,6 @@ impl Session {
                 format!("{workers} - FISH IN ITS WATERS {:.0} OF {:.0}", g.fish_near(tx, ty), g.fish_most_near(tx, ty))
             }
             Kind::Woodcutter => workers,
-            Kind::Well => format!("{workers}{held}"),
             Kind::PowderMaker => format!("{workers} - {} SULPHUR TO WORK ON{held}", b.input),
             Kind::BombForge => format!("{workers} - {} IRON INGOTS TO WORK ON{held}", b.input),
             Kind::StoneCircle => format!("{workers} - {} CRYSTALS TO INFUSE{held}", b.input),
@@ -3783,7 +3780,7 @@ impl Session {
             ];
         }
         if b.kind().is_store() {
-            let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Water, Cargo::Stone, Cargo::Coal, Cargo::Iron];
+            let main = [Cargo::Food, Cargo::Wood, Cargo::Grain, Cargo::Stone, Cargo::Coal, Cargo::Iron];
             let here: Vec<String> = main.iter().filter(|&&c| b.room(c as usize) > 0).map(|&c| format!("{}/{} {}", b.goods[c as usize], b.room(c as usize), c.name())).collect();
             let village: Vec<String> = main.iter().map(|&c| format!("{} {}", g.count(c), c.name())).collect();
             let named = |flow: Flow| Cargo::ALL.iter().filter(|&&c| b.flow[c as usize] == flow).map(|c| c.name()).collect::<Vec<_>>().join(", ");
@@ -4332,7 +4329,7 @@ impl Session {
                         HouseNeed::Warmth => Mark::Good(Cargo::Wood),
                         HouseNeed::Clothes => Mark::Good(Cargo::Clothes),
                         HouseNeed::Pottery => Mark::Good(Cargo::Pottery),
-                        HouseNeed::Market => Mark::Pic(art::Pic::Gold),
+                        HouseNeed::Market => Mark::Pic(art::Pic::Market),
                         HouseNeed::FirePit => Mark::Glyph(&FLAME),
                         HouseNeed::Ale => Mark::Good(Cargo::Ale),
                         HouseNeed::Variety => Mark::Good(Cargo::Meat),
@@ -4399,7 +4396,7 @@ impl Session {
             Row::Heading("WORK".to_string()),
             Row::Marks(vec![
                 mark(Mark::Pic(art::Pic::NoWork), c.no_job.to_string(), warn_if(c.no_job as u32), format!("AVAILABLE WORKERS {} - WITH NO WORKPLACE", c.no_job)),
-                mark(Mark::Pic(art::Pic::Gold), job(Kind::Market).to_string(), INK, format!("AT THE MARKET {}", job(Kind::Market))),
+                mark(Mark::Pic(art::Pic::Market), job(Kind::Market).to_string(), INK, format!("AT THE MARKET {}", job(Kind::Market))),
                 mark(Mark::Good(Cargo::Shields), job(Kind::TownHall).to_string(), INK, format!("GUARDS {}", job(Kind::TownHall))),
             ]),
             Row::Stack(vec![
@@ -4625,7 +4622,7 @@ impl Session {
             Cargo::ALL
                 .iter()
                 .map(|&c| (c, g.count(c), made[c as usize], g.min_target[c as usize]))
-                .filter(|&(c, have, (days, year), target)| (have > 0 || year > 0 || target > 0 || days.iter().any(|&d| d > 0)) && c != Cargo::Water)
+                .filter(|&(_, have, (days, year), target)| have > 0 || year > 0 || target > 0 || days.iter().any(|&d| d > 0))
                 .map(|(cargo, held, (days, year), target)| card::Row::Tally { cargo, held, days, year, target, typing: typing(cargo) }),
         );
         card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
@@ -5196,7 +5193,7 @@ impl Session {
                     // A short stub out of the front shows where the door will be.
                     let (u, v) = pose.local(wx, wy);
                     // (A fire pit is round: it has no front.)
-                    if !matches!(pose.kind, Kind::FirePit | Kind::Well | Kind::Bridge) && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
+                    if !matches!(pose.kind, Kind::FirePit | Kind::Bridge) && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
                         frame.blend(fx, fy, [255, 240, 200], 170);
                     }
                 }
@@ -5489,7 +5486,7 @@ impl Session {
         let (fw, fh) = (frame.w as i32, frame.h as i32);
         let g = &self.game;
         // The top bar: plaques sized to what they hold, the world between
-        // them - the people at the left, then the gold and the stores, and
+        // them - the people at the left, then the stores, and
         // at the right the date with pause and the speeds.
         let census = g.census();
         // (Each figure green if it rose yesterday, red if it fell.)
@@ -5895,7 +5892,7 @@ impl Session {
                     // words: the owner, 2026-11-29 - the card says the rest.)
                     Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => String::new(),
                     k if k.is_home() => format!("HOUSES {} ADULTS", k.beds().1),
-                    Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}, AS THE COIN ALLOWS"),
+                    Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}"),
                     k if k.jobs() > 0 => format!("WORK FOR {}", k.jobs()),
                     _ => String::new(),
                 };

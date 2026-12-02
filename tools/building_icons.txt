@@ -37,7 +37,6 @@ potter|small potter's workshop under wooden shingles with a potter's wheel, clay
 horse_farm|large brown horse standing in front of a wooden stable, a small fenced paddock beside it
 logistics|wooden depot with a horse-drawn cart and a hand cart loaded with crates before its wide doors
 barn|long planked storage barn with a wide door, crates and barrels stacked by the door
-trading_post|small wooden trading post shed with a striped red and white awning over its counter, crates, sacks and a barrel stacked before it
 yard|fenced storage yard of trodden earth full of stacked wooden crates inside a low rail
 armory|thick-walled stone armory with a tiled roof, shields and swords on a rack by its iron-bound door
 arrow_supply|large wooden box full of arrows under a small plank roof on posts

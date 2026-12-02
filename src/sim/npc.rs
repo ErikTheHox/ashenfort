@@ -12,7 +12,7 @@ use super::sweep::{Step, Task};
 use super::{plan, Camp, Game};
 use crate::config::*;
 use crate::rng::hash2;
-use crate::time::{AUTUMN, SUMMER, WINTER};
+use crate::time::{AUTUMN, WINTER};
 use crate::world::*;
 use rayon::prelude::*;
 
@@ -97,8 +97,9 @@ pub enum State {
     ClearTent,
 }
 
-/// What a gang of children is up to: a game, or a chore that brings in a
-/// little. Each lasts PLAY_SPELL of the gang's moves (`Game::playing`).
+/// What a gang of children is up to: a game. Each lasts PLAY_SPELL of the
+/// gang's moves (`Game::playing`). (Their chores - kindling, water,
+/// gleaning - were taken out on 2026-12-02, the owner's.)
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Play {
     /// Running about together, like a flock of birds.
@@ -117,19 +118,6 @@ pub enum Play {
     Snowballs,
     /// Splashing through the puddles after rain.
     Puddles,
-    /// Sticks gathered at the forest's edge for the hearth at home.
-    Kindling,
-    /// A bucket carried from the well.
-    Water,
-    /// Ears of grain picked from the stubble.
-    Gleaning,
-}
-
-impl Play {
-    /// A chore, which brings something in.
-    pub fn chore(self) -> bool {
-        matches!(self, Play::Kindling | Play::Water | Play::Gleaning)
-    }
 }
 
 /// What a villager going to a store needs of it.
@@ -156,7 +144,6 @@ pub enum Cargo {
     Coal,
     Iron,
     Hemp,
-    Hops,
     Honey,
     Meat,
     Hides,
@@ -165,10 +152,8 @@ pub enum Cargo {
     Bread,
     Tools,
     Yarn,
-    Water,
     Fish,
     Potatoes,
-    Barley,
     Ale,
     /// Feed for the horses: mown grass and straw.
     Hay,
@@ -239,7 +224,6 @@ impl Cargo {
         Cargo::Coal,
         Cargo::Iron,
         Cargo::Hemp,
-        Cargo::Hops,
         Cargo::Honey,
         Cargo::Meat,
         Cargo::Hides,
@@ -248,10 +232,8 @@ impl Cargo {
         Cargo::Bread,
         Cargo::Tools,
         Cargo::Yarn,
-        Cargo::Water,
         Cargo::Fish,
         Cargo::Potatoes,
-        Cargo::Barley,
         Cargo::Ale,
         Cargo::Hay,
         Cargo::Barrels,
@@ -326,7 +308,7 @@ impl Cargo {
 
     pub fn name(self) -> &'static str {
         [
-            "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HOPS", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "WATER", "FISH", "POTATOES", "BARLEY",
+            "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "FISH", "POTATOES",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
             "BOLTS", "WOOL", "CLOTHES", "COATS", "CLAY", "BRICKS", "POTTERY", "WOODEN SPEARS", "WOODEN SHIELDS", "EGGS",
             "SULPHUR", "BLACK POWDER", "CANNONS", "FIRE SHELLS", "CRYSTALS", "RUNE STONES", "THUNDER SHELLS",
@@ -461,8 +443,6 @@ pub struct Npc {
     pub from: u16,
     /// What is being carried goes home: fuel, or food for the pantry.
     pub home_load: bool,
-    /// The last day this child did a chore.
-    pub chore_day: u32,
     /// The dead being carried to a graveyard: by a gravedigger, one at a
     /// time; on a hauler's cart, as many as it holds.
     pub corpses: u8,
@@ -545,7 +525,6 @@ impl Npc {
             from: NONE,
             ale_day: u32::MAX,
             home_load: false,
-            chore_day: u32::MAX,
             corpses: 0,
             bow: false,
             arrows: 0,
@@ -628,7 +607,7 @@ fn b_stored(game: &Game, job: u16) -> u8 {
 
 /// What a crop gives when it is reaped.
 pub fn crop_cargo(crop: u8) -> Cargo {
-    [Cargo::Grain, Cargo::Potatoes, Cargo::Hemp, Cargo::Hops, Cargo::Barley][crop as usize]
+    [Cargo::Grain, Cargo::Potatoes, Cargo::Hemp][crop as usize]
 }
 
 /// What a building keeps in its storage slots for someone to fetch: what a
@@ -652,7 +631,6 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Bakery => Some(Cargo::Bread),
         Kind::MushroomFarm => Some(Cargo::Food),
         Kind::Smithy => Some(Cargo::Tools),
-        Kind::Well => Some(Cargo::Water),
         Kind::Brewery => Some(Cargo::Ale),
         // (Coats or clothes, whichever it wove last.)
         Kind::Weaver => Some(if b.making == Cargo::Coats { Cargo::Coats } else { Cargo::Clothes }),
@@ -765,8 +743,6 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         Kind::Leatherworker => Some((Cargo::Leather, Cargo::LeatherArmour, 2, 1, LEATHER_TICKS)),
         // (And a unit of wood for each batch, brought to it: the bark.)
         Kind::Tannery => Some((Cargo::Hides, Cargo::Leather, 3, 3, TAN_TICKS)),
-        // A well needs nothing brought to it.
-        Kind::Well => Some((Cargo::Water, Cargo::Water, 0, 1, WELL_TICKS)),
         // Black powder (`extras` for the rest of each): sulphur into a
         // barrel of powder; iron ingots into fire shells, and into a cannon.
         Kind::PowderMaker => Some((Cargo::Sulphur, Cargo::Powder, POWDER_SULPHUR, 1, POWDER_TICKS)),
@@ -789,11 +765,10 @@ pub type Recipe = (Cargo, Cargo, u8, u8, u32);
 
 /// The ticks a batch takes at this workshop at a plain pace: a mill on the
 /// water is driven by its wheel, steady and fast; a windmill turns as fast
-/// as the wind lets it; a well on a spring fills faster.
+/// as the wind lets it.
 fn shop_ticks(b: &Building, ticks: u32, clock: &crate::time::Clock) -> u32 {
     match b.kind() {
         Kind::Mill if b.water <= MILL_WATER => ticks / 2,
-        Kind::Well if b.water <= WELL_SOURCE => ticks / SOURCE_FACTOR,
         Kind::Mill => {
             let (strength, _) = clock.wind();
             (ticks as f32 / (WIND_MILL.0 + (WIND_MILL.1 - WIND_MILL.0) * strength)) as u32
@@ -2077,7 +2052,7 @@ impl Game {
             // a few spare (`stock_aim`).
             Kind::Smithy => self.tools < self.stock_aim(Cargo::Tools) && self.can_process(b, recipe(b.kind())),
             Kind::Smelter => self.can_process(b, recipe(b.kind())) && self.short_of(plan::Aim::Good(Cargo::Iron)),
-            Kind::Mill | Kind::Bakery | Kind::Well => self.can_process(b, recipe(b.kind())),
+            Kind::Mill | Kind::Bakery => self.can_process(b, recipe(b.kind())),
             // A tannery tans every hide there is while there is room for the
             // leather (the owner, 2026-11-20: it stopped at 20 leather before).
             Kind::Tannery => self.count(Cargo::Leather) < self.capacity(Cargo::Leather) && self.can_process(b, recipe(b.kind())),
@@ -2399,11 +2374,10 @@ impl Game {
             && phase == Phase::Day
             && n.rank >= 1
             && !keeper
-            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::Well | Kind::Graveyard | Kind::HayCutter | Kind::Market | Kind::TownHall));
+            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::Graveyard | Kind::HayCutter | Kind::Market | Kind::TownHall));
         let working = (adult || keeper) && !guard && !helping && self.has_work(n.job) && self.farm_hand(n);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.
-        // (A well needs nothing brought: its keeper only carries water away.)
         let input = self.recipe_of(n.job).filter(|r| working && r.2 > 0);
         // What the workshop is out of besides: coal for the furnace, iron for
         // the smiths, wood for the tannery's liquor.
@@ -3004,7 +2978,7 @@ impl Game {
             // wall, gate or moat eight times (the owner, 2026-11-26) - and so
             // does a site nobody has begun SITE_WAIT_DAYS after it was marked
             // (else, with many near, a far house waited all day: the season
-            // test, 2026-11-26) - a well four times; the rest by how near
+            // test, 2026-11-26); the rest by how near
             // they are.
             let d = if b.kind() == Kind::Woodcutter {
                 dist2(b) / 1e9 - 0.5
@@ -3012,8 +2986,6 @@ impl Game {
                 dist2(b) / 1024.0
             } else if b.kind().laid() || (b.progress == 0 && b.builders == 0 && self.clock.day() >= b.since + SITE_WAIT_DAYS) {
                 dist2(b) / 64.0
-            } else if b.kind() == Kind::Well {
-                dist2(b) / 16.0
             } else {
                 dist2(b)
             };
@@ -3883,7 +3855,7 @@ impl Game {
                         }
                         return;
                     }
-                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Henhouse | Kind::Well | Kind::Brewery | Kind::Spinner | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::MushroomFarm | Kind::SheepFarm | Kind::PigFarm => {}
+                    Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Market | Kind::TownPlanner | Kind::Henhouse | Kind::Brewery | Kind::Spinner | Kind::Stable | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::MushroomFarm | Kind::SheepFarm | Kind::PigFarm => {}
                     // The gravedigger plans each walk as it comes.
                     Kind::Graveyard => {
                         n.path.clear();
@@ -4762,7 +4734,7 @@ impl Game {
             return self.rethink(n, phase, day);
         }
         match self.kind_of(n.job) {
-            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Well | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::MushroomFarm | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker | Kind::StoneCircle) => return self.process(n, phase, day),
+            Some(Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::ClayPit | Kind::TileKiln | Kind::Potter | Kind::MushroomFarm | Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker | Kind::StoneCircle) => return self.process(n, phase, day),
             Some(Kind::Dock) => return self.fish(n, phase, day),
             Some(Kind::Stable) => return self.breed(n, phase, day),
             Some(Kind::SheepFarm | Kind::PigFarm) => return self.shepherd(n, phase, day),
@@ -5747,48 +5719,33 @@ impl Game {
         (gy0..=gy1).all(|gy| (gx0..=gx1).all(|gx| !within(gx, gy) || open(gx, gy)))
     }
 
-    /// What a gang takes up for a spell: now and then a chore for the
-    /// season - sticks for the hearth in autumn and winter, gleaning in
-    /// summer and autumn, else water - or a game for the day: snowballs while the
-    /// snow lies, puddles after rain, kites on a windy autumn day, or one of
-    /// the games for any day.
+    /// What a gang takes up for a spell: a game for the day - snowballs
+    /// while the snow lies, puddles after rain, kites on a windy autumn day,
+    /// or one of the games for any day.
     fn play_of(&self, gang: u32, spell: u64) -> Play {
         let roll = hash2(gang, spell as u32, 0x91) % 100;
         let season = self.clock.season();
-        if roll < 25 {
-            return match season {
-                WINTER if roll < 16 => Play::Kindling,
-                AUTUMN if roll < 8 => Play::Kindling,
-                SUMMER | AUTUMN if roll < 16 => Play::Gleaning,
-                _ => Play::Water,
-            };
-        }
         if self.clock.snow() > 0.3 {
             return if roll < 70 { Play::Snowballs } else { [Play::Flock, Play::Ring, Play::Tag][roll as usize % 3] };
         }
         if self.clock.weather().wet > 0.3 && roll < 70 {
             return Play::Puddles;
         }
-        if season == AUTUMN && self.clock.wind().0 > 0.4 && roll < 25 + KITE_GANGS {
+        if season == AUTUMN && self.clock.wind().0 > 0.4 && roll < KITE_GANGS {
             return Play::Kites;
         }
         [Play::Flock, Play::Ring, Play::Tag, Play::Leader, Play::Ball][roll as usize % 5]
     }
 
-    /// Where a chore takes a gang from its meeting point: the nearest forest
-    /// edge for sticks, stubble for gleaning, a well for water - and kites
-    /// the middle of the nearest meadow.
-    fn chore_spot(&self, play: Play, (cx, cy): (f32, f32)) -> Option<(f32, f32)> {
+    /// Where kites take a gang from its meeting point: the middle of the
+    /// nearest meadow.
+    fn kite_spot(&self, (cx, cy): (f32, f32)) -> Option<(f32, f32)> {
         let w = &self.world;
-        if play == Play::Water {
-            return self.wells.iter().copied().filter(|d| (d.0 - cx).hypot(d.1 - cy) < CHORE_REACH).min_by(|a, b| (a.0 - cx).hypot(a.1 - cy).total_cmp(&(b.0 - cx).hypot(b.1 - cy)));
-        }
         let mut best: Option<(f32, f32, f32)> = None;
         for k in 0..16 {
             let a = k as f32 / 16.0 * std::f32::consts::TAU;
             let (ux, uy) = (a.cos(), a.sin());
-            let mut last = (cx, cy);
-            for step in 1..(CHORE_REACH / 4.0) as i32 {
+            for step in 1..(KITE_REACH / 4.0) as i32 {
                 let r = step as f32 * 4.0;
                 if best.is_some_and(|b| b.2 <= r) {
                     break;
@@ -5797,25 +5754,18 @@ impl Game {
                 if !w.inside(x as i32, y as i32) {
                     break;
                 }
-                let i = w.idx(x as usize, y as usize);
-                let found = match play {
-                    Play::Kindling => w.canopy[i] != 0,
-                    Play::Kites => self.meadow_at(x, y, KITE_MEADOW / 2.0),
-                    _ => w.cover[i] == C_STUBBLE,
-                };
+                let found = self.meadow_at(x, y, KITE_MEADOW / 2.0);
                 // (A meadow only with the whole way to it clear, every pixel.)
-                if found && play == Play::Kites && !self.line_open((cx, cy), (x, y)) {
+                if found && !self.line_open((cx, cy), (x, y)) {
                     break;
                 }
                 if found {
-                    let at = if play == Play::Kindling { last } else { (x, y) };
-                    best = Some((at.0, at.1, r));
+                    best = Some((x, y, r));
                     break;
                 }
                 if !self.open_px(x, y) {
                     break;
                 }
-                last = (x, y);
             }
         }
         best.map(|b| (b.0, b.1))
@@ -5826,8 +5776,7 @@ impl Game {
     /// share one meeting point that wanders along the streets and round the
     /// houses, and the gang's game for the spell says where each runs to
     /// about it - a place in a ring or a line, after the leader, away from
-    /// whoever is it. A chore takes the gang further off, and home again with
-    /// what it fetched.
+    /// whoever is it.
     fn pick_play_spot(&mut self, n: &mut Npc) {
         let Some((gang, epoch, door)) = self.gang(n) else { return };
         // After dark, and in a downpour, children keep to their own porch -
@@ -5937,25 +5886,10 @@ impl Game {
             // Out to the meadow, spread a little over it - and once there,
             // kept there; with none near, they run about.
             Play::Kites if self.meadow_at(n.x, n.y, KITE_CLEAR) => (n.x + ox / 8.0, n.y + oy / 8.0),
-            Play::Kites => match self.chore_spot(play, mid) {
+            Play::Kites => match self.kite_spot(mid) {
                 Some(spot) => (spot.0 + ox * KITE_SPREAD / 4.0, spot.1 + oy * KITE_SPREAD / 4.0),
                 None => (mid.0 + ox, mid.1 + oy),
             },
-            Play::Kindling | Play::Water | Play::Gleaning => {
-                let day = self.clock.day();
-                let due = day.wrapping_sub(n.chore_day) >= CHORE_DAYS;
-                match if due { self.chore_spot(play, mid) } else { None } {
-                    // Done today: home with it.
-                    _ if n.chore_day == day => (door.0 + ox * 0.5, door.1 + oy * 0.5),
-                    Some(spot) if (spot.0 - n.x).hypot(spot.1 - n.y) < 4.0 => {
-                        n.chore_day = day;
-                        self.do_chore(n, play);
-                        (door.0 + ox * 0.5, door.1 + oy * 0.5)
-                    }
-                    Some(spot) => (spot.0 + ox * 0.5, spot.1 + oy * 0.5),
-                    _ => (mid.0 + ox, mid.1 + oy),
-                }
-            }
             Play::Flock | Play::Puddles => (mid.0 + ox, mid.1 + oy),
         };
         // Only where the way is clear: children walk in a straight line, and
@@ -5963,7 +5897,7 @@ impl Game {
         // house in the way would leave them out. Else they stay by their own door.
         // (Kites: blocked on the way to the meadow, by the meeting point,
         // which has a clear way to it.)
-        let from = if play.chore() || play == Play::Kites { (n.x, n.y) } else { door };
+        let from = if play == Play::Kites { (n.x, n.y) } else { door };
         let (tx, ty) = if self.line_open(from, (tx, ty)) {
             (tx, ty)
         } else if play == Play::Kites && self.line_open(from, mid) {
@@ -5974,27 +5908,6 @@ impl Game {
         if self.open_px(tx, ty) {
             n.tx = tx;
             n.ty = ty;
-        }
-    }
-
-    /// What a child's chore brings in: a stick of firewood for the hearth
-    /// at home, a bucket of water for the house, or a handful of grain for
-    /// the pot - all carried home, nothing put into a store from afar.
-    fn do_chore(&mut self, n: &Npc, play: Play) {
-        match play {
-            Play::Kindling => {
-                if let Some(Some(home)) = self.buildings.get_mut(n.home as usize) {
-                    home.input = (home.input + 1).min(HOUSE_FUEL);
-                }
-            }
-            Play::Water | Play::Gleaning => {
-                let cargo = if play == Play::Water { Cargo::Water } else { Cargo::Food };
-                if let Some(Some(home)) = self.buildings.get_mut(n.home as usize).filter(|h| h.as_ref().is_some_and(|h| h.kind().is_home())) {
-                    home.goods[cargo as usize] += 1;
-                    self.tally(cargo, 1, 0);
-                }
-            }
-            _ => {}
         }
     }
 

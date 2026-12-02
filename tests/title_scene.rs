@@ -21,7 +21,7 @@ fn the_title_scene_is_a_quiet_town_at_dusk() {
         let built: Vec<_> = s.game.buildings.iter().flatten().filter(|b| b.built).collect();
         let houses = built.iter().filter(|b| b.kind().is_home()).count();
         assert!(houses >= 50, "a town of houses: {houses}");
-        for kind in [Kind::TownHall, Kind::Market, Kind::Mill, Kind::Smithy, Kind::Bakery, Kind::Warehouse, Kind::StorageYard, Kind::Well, Kind::Alehouse, Kind::Tower] {
+        for kind in [Kind::TownHall, Kind::Market, Kind::Mill, Kind::Smithy, Kind::Bakery, Kind::Warehouse, Kind::StorageYard, Kind::Alehouse, Kind::Tower] {
             assert!(built.iter().any(|b| b.kind() == kind), "{kind:?} in the scene");
         }
         let square = built.iter().filter(|b| b.pose.dx.abs() < 0.05 || b.pose.dy.abs() < 0.05).count();

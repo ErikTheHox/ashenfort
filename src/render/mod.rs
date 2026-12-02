@@ -423,7 +423,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
         } else if is_crop(cov) {
             // Each crop is laid out its own way, so fields can be told apart:
             // wheat in close furrows, potatoes in ridged rows with bare earth
-            // between, hemp in tall lines up and down, hops on a grid of poles.
+            // between, hemp in tall lines up and down.
             let (crop, stage) = (crop_of(cov), (cov & 7) as usize);
             let color = pal.crop[crop as usize][stage];
             let up = stage > 2;
@@ -433,8 +433,6 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
                     f = (f * 200) >> 8;
                     color
                 }
-                HOPS if up && x.is_multiple_of(3) && y.is_multiple_of(3) => pal.mat[M_RIDGE as usize],
-                HOPS if up && (x.is_multiple_of(3) || y.is_multiple_of(3)) => pal.soil,
                 WHEAT if y & 1 == 0 => {
                     f = (f * 232) >> 8;
                     color
@@ -2083,21 +2081,17 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             continue;
         }
         let tint = (hash2(s.id, 0, 17) & 7) as u8;
-        let (mut head, mut body, kit): (Rgb, Rgb, Kit) = match s.arm {
+        let (head, mut body, kit): (Rgb, Rgb, Kit) = match s.arm {
             Arm::Bow => ([70, 96, 58], [62 + tint, 92 + tint, 58], Kit::Bow),
             Arm::Sword => ([150, 152, 160], [128 + tint, 50 + tint, 46], Kit::Sword),
             // The militia: bare-headed, in undyed homespun.
             Arm::Militia => ([104, 70, 42], [150 + tint, 132 + tint, 98], Kit::Spear(s.shield)),
         };
-        // Armour over it: mail grey, leather brown. A hired sword keeps the
-        // traveller's hood.
+        // Armour over it: mail grey, leather brown.
         match s.armour {
             2 => body = [128 + tint, 130 + tint, 138],
             1 => body = [118 + tint, 82 + tint, 50],
             _ => {}
-        }
-        if s.merc {
-            head = [176, 150, 116];
         }
         if 4 / z >= 4 {
             let walking = s.path.get(s.next).filter(|_| !s.drilling);
@@ -2245,7 +2239,6 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                         Labour::Saw => Act::Saw,
                         Labour::Stir => Act::Stir,
                         Labour::Scrape => Act::Scrape,
-                        Labour::Wind => Act::Crank,
                         Labour::Whittle => Act::Whittle,
                         Labour::Peel => Act::Peel,
                         Labour::Knead => Act::Knead,
@@ -2369,15 +2362,13 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
 }
 
 /// What the children at play have with them: a ball thrown between two
-/// lines, snowballs, kites on the wind, splashes in the puddles, and what
-/// a chore brings home - sticks, a bucket, a handful of grain.
+/// lines, snowballs, kites on the wind, splashes in the puddles.
 fn play_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     use crate::sim::npc::Play;
     if cam.zoom > 1 {
         return;
     }
     let w = &game.world;
-    let day = game.clock.day();
     let wet = game.clock.weather().wet;
     let (strength, toward) = game.clock.wind();
     let (wx, wy) = ((toward * std::f32::consts::TAU).cos(), (toward * std::f32::consts::TAU).sin());
@@ -2418,15 +2409,6 @@ fn play_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                     let h = hash2(n.id, (time * 8.0) as u32, k);
                     frame.blend(fx + (h & 3) as i32 - 2, fy + ((h >> 2) & 3) as i32 - 1, [214, 226, 236], 170);
                 }
-            }
-            Play::Kindling | Play::Water | Play::Gleaning if n.chore_day == day => {
-                let colour = match play {
-                    Play::Kindling => [120, 86, 52],
-                    Play::Water => [96, 140, 180],
-                    _ => [214, 178, 84],
-                };
-                frame.put(fx + 1, fy, colour);
-                frame.put(fx + 1, fy - 1, if play == Play::Kindling { colour } else { [70, 60, 50] });
             }
             _ => {}
         }
@@ -3093,7 +3075,7 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
             if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }
         }
         Cargo::Hay => lump([214, 178, 84], [176, 144, 66]),
-        Cargo::Water | Cargo::Ale | Cargo::Barrels => lump([110, 80, 52], [146, 110, 70]),
+        Cargo::Ale | Cargo::Barrels => lump([110, 80, 52], [146, 110, 70]),
         Cargo::Meat | Cargo::Fish => lump([150, 62, 52], [170, 184, 192]),
         Cargo::Leather => lump([150, 96, 56], [118, 72, 42]),
         _ => lump([206, 186, 140], [170, 150, 108]),
