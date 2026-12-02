@@ -257,7 +257,7 @@ impl Draft {
 
 /// The build menu: a row of categories, and above it the buildings of the
 /// one that is open. Before there is a town hall only that is offered.
-const MENU: [(&str, &[Tool]); 8] = [
+const MENU: [(&str, &[Tool]); 9] = [
     (
         "HOMES",
         &[
@@ -269,20 +269,25 @@ const MENU: [(&str, &[Tool]); 8] = [
             Tool::Build(Kind::Market),
         ],
     ),
+    // The food in two tabs since 2026-12-02 (the owner's; FOOD till then):
+    // what is taken from the land and the water with nothing brought, and
+    // what turns something brought into more food. (The hay cutter in
+    // RESOURCES since 2026-12-01, the sheep farm since 2026-12-02.)
     (
-        "FOOD",
+        "HARVEST",
         &[
             Tool::Build(Kind::Farm),
             Tool::Build(Kind::Forager),
             Tool::Build(Kind::Hunter),
-            // (The hay cutter in RESOURCES since 2026-12-01, the sheep farm
-            // since 2026-12-02: ten to a tab. The mushroom farm took the
-            // sheep farm's place, so every other building here keeps its
-            // digit.)
+            Tool::Build(Kind::Dock),
+        ],
+    ),
+    (
+        "KITCHENS",
+        &[
             Tool::Build(Kind::MushroomFarm),
             Tool::Build(Kind::PigFarm),
             Tool::Build(Kind::Henhouse),
-            Tool::Build(Kind::Dock),
             Tool::Build(Kind::Mill),
             Tool::Build(Kind::Bakery),
             Tool::Build(Kind::Brewery),
@@ -533,6 +538,9 @@ fn category(tool: Tool) -> Option<usize> {
 const BUTTON_W: i32 = 74;
 /// A build menu tab: its picture above its name (the owner's mock-up, 2026-11-20).
 const TAB_H: i32 = art::TAB_ICON + CHAR_H + 8;
+/// A build menu tab with no room for its name: its picture and key only,
+/// the name in a tip (2026-12-02).
+const TAB_BARE: (i32, i32) = (art::TAB_ICON + 16, art::TAB_ICON + 8);
 /// A building's row in the build menu's list.
 const LIST_H: i32 = 16;
 /// The top bar's plaques: their height, the room above them, and how far
@@ -989,12 +997,9 @@ fn beside_side_buttons() -> i32 {
     side_buttons(0)[0].0 + art::SIDE_ICON + 10
 }
 
-/// The minimap: a square at the bottom right, above the build menu's tabs.
-/// (In the very corner since 2026-11-20, the owner's; the build menu's tabs
-/// centre in the room left of it.)
-fn minimap_rect(fw: i32, fh: i32) -> (i32, i32, i32, i32) {
-    let side = MINIMAP;
-    (fw - side - 6, fh - side - 6, side, side)
+/// The build menu's tabs, as the bottom row lists them.
+fn menu_tabs() -> Vec<(&'static str, Button)> {
+    MENU.iter().enumerate().map(|(i, (label, _))| (*label, Button::Tab(i))).collect()
 }
 
 /// Where the pause button (k = 0) or the k-th speed is clicked: x, y,
@@ -1245,6 +1250,11 @@ pub struct Session {
     /// The key each game action is bound to, as shown (`settings::shown`):
     /// the build menu shows them. Empty: the menu's own letters.
     pub keys: Vec<(Key, String)>,
+    /// The minimap's side in UI pixels, as its corner was last dragged
+    /// (`settings.txt` keeps it; `map_side` the side shown).
+    pub map_side: i32,
+    /// Its corner held: where the mouse was taken down, and the side then.
+    pub map_drag: Option<(i32, i32, i32)>,
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
     /// twice as large; the menus and the top bar stay as they are.
     pub magnified: bool,
@@ -1410,37 +1420,36 @@ impl Layout {
         Layout { w, h, per_row, x: (fw - (per_row * (w + 2) - 2)) / 2, y: bottom - rows * (h + 2), widths: Vec::new() }
     }
 
-    /// The build menu's categories, each its picture above its name, on one
-    /// row left of the minimap: all of a width while they fit so, else each
-    /// as wide as its picture and name need. On a narrower screen they wrap
-    /// between the left-hand buttons and the minimap, each column as wide as
-    /// its widest name (till 2026-11-23 they wrapped across the whole width
-    /// and the minimap hid a tab); across the whole width only as a last
-    /// resort.
-    fn tabs(tabs: &[(&str, Button)], fw: i32, bottom: i32) -> Layout {
-        let need: Vec<i32> = tabs.iter().map(|(label, _)| (text_width(label) + 16).max(art::TAB_ICON + 14)).collect();
-        let w = need.iter().copied().max().unwrap_or(0);
+    /// The build menu's categories on one row along the bottom, and whether
+    /// the minimap (`side` across) stands beside them in the corner. Each
+    /// its picture above its name, left of the minimap: all of a width
+    /// while they fit so, else each as wide as its picture and name need.
+    /// Too many for that, they take the whole width and the minimap stands
+    /// above their right end (the owner, 2026-12-02, when the food became
+    /// two tabs; till then they wrapped in rows between the left-hand
+    /// buttons and the minimap). Too many for that too, their pictures and
+    /// keys only, the names in tips: beside the minimap, else across. In
+    /// rows across the whole width only as a last resort.
+    fn tabs(tabs: &[(&str, Button)], fw: i32, bottom: i32, side: i32) -> (Layout, bool) {
         let n = tabs.len().max(1) as i32;
-        // (Centred in the room left of the minimap, while they fit there.)
-        let room = fw - MINIMAP - 18;
-        let total = n * w + 2 * (n - 1);
-        if total <= room {
-            return Layout { w, h: TAB_H, per_row: n, x: (room - total) / 2, y: bottom - TAB_H - 4, widths: Vec::new() };
-        }
-        let total = need.iter().sum::<i32>() + 2 * (n - 1);
-        if total <= room {
-            return Layout { w, h: TAB_H, per_row: n, x: (room - total) / 2, y: bottom - TAB_H - 4, widths: need };
-        }
-        let (left, right) = (beside_side_buttons(), minimap_rect(fw, bottom).0 - 2);
-        for per_row in (1..n).rev() {
-            let widths: Vec<i32> = (0..per_row as usize).map(|c| need.iter().skip(c).step_by(per_row as usize).copied().max().unwrap_or(0)).collect();
-            let total = widths.iter().sum::<i32>() + 2 * (per_row - 1);
-            if total <= right - left {
-                let rows = (n + per_row - 1) / per_row;
-                return Layout { w, h: TAB_H, per_row, x: left + (right - left - total) / 2, y: bottom - 2 - rows * (TAB_H + 2), widths };
-            }
-        }
-        Layout::new(tabs.len(), fw, bottom - 2, (w, TAB_H))
+        // (6 pixels each side of a name: 8 till 2026-12-02, when nine
+        // tabs so did not fit beside the minimap on a 1920 x 1080 screen.)
+        let named: Vec<i32> = tabs.iter().map(|(label, _)| (text_width(label) + 12).max(art::TAB_ICON + 14)).collect();
+        let bare = vec![TAB_BARE.0; tabs.len()];
+        // (One row of them `h` high, centred in `room` from `left`.)
+        let row = |need: &[i32], h: i32, left: i32, room: i32| {
+            let w = need.iter().copied().max().unwrap_or(0);
+            let (even, each) = (n * w + 2 * (n - 1), need.iter().sum::<i32>() + 2 * (n - 1));
+            let (total, widths) = if even <= room { (even, Vec::new()) } else { (each, need.to_vec()) };
+            (total <= room).then(|| Layout { w, h, per_row: n, x: left + (room - total) / 2, y: bottom - h - 4, widths })
+        };
+        let (beside, across) = (fw - side - 18, fw - 8);
+        row(&named, TAB_H, 0, beside)
+            .map(|l| (l, true))
+            .or_else(|| row(&named, TAB_H, 4, across).map(|l| (l, false)))
+            .or_else(|| row(&bare, TAB_BARE.1, 0, beside).map(|l| (l, true)))
+            .or_else(|| row(&bare, TAB_BARE.1, 4, across).map(|l| (l, false)))
+            .unwrap_or_else(|| (Layout::new(tabs.len(), fw, bottom - 2, TAB_BARE), false))
     }
 
     fn width(&self, i: usize) -> i32 {
@@ -1462,7 +1471,7 @@ impl Layout {
 /// The open category's buildings: a list rising from its tab (or, before
 /// there are tabs, from the middle of the bottom edge), wide enough for the
 /// longest name and its key.
-fn list_layout(items: &[(&str, Button)], tabs: &Layout, open: Option<usize>, fw: i32, fh: i32) -> Layout {
+fn list_layout(items: &[(&str, Button)], tabs: &Layout, open: Option<usize>, fw: i32, fh: i32, map_x: i32) -> Layout {
     let w = items
         .iter()
         .map(|&(label, _)| {
@@ -1476,8 +1485,8 @@ fn list_layout(items: &[(&str, Button)], tabs: &Layout, open: Option<usize>, fw:
         Some(c) if tabs.y < fh => (tabs.button(c).0, tabs.y - 5),
         _ => ((fw - w) / 2, fh - 2),
     };
-    // (Clear of the minimap at the bottom right.)
-    Layout { w, h: LIST_H, per_row: 1, x: x.clamp(0, (minimap_rect(fw, fh).0 - 2 - w).max(0)), y: bottom + 2 - items.len() as i32 * (LIST_H + 2), widths: Vec::new() }
+    // (Clear of the minimap at the bottom right, its left edge at `map_x`.)
+    Layout { w, h: LIST_H, per_row: 1, x: x.clamp(0, (map_x - 2 - w).max(0)), y: bottom + 2 - items.len() as i32 * (LIST_H + 2), widths: Vec::new() }
 }
 
 impl Session {
@@ -1521,6 +1530,8 @@ impl Session {
             status_layer: 0,
             over_seen: false,
             keys: crate::settings::Settings::default().game_keys(),
+            map_side: MINIMAP,
+            map_drag: None,
             magnified: false,
             pixel: PIXEL_SCALES[0],
             scale: PIXEL_SCALES[0],
@@ -1793,7 +1804,7 @@ impl Session {
             return Vec::new();
         }
         let size = art::TOP_ICON + 4;
-        let bottom = Layout::tabs(&self.menu_rows()[1], uw, uh).y - 4;
+        let bottom = self.bar(uw, uh).0.y - 4;
         self.game
             .next_wave_spots()
             .into_iter()
@@ -1844,7 +1855,8 @@ impl Session {
     pub fn menu_button(&mut self, kind: Kind, fw: i32, fh: i32) -> Option<(i32, i32)> {
         self.menu = Some(MENU.iter().position(|(_, tools)| tools.contains(&Tool::Build(kind)))?);
         let rows = self.menu_rows();
-        let items = list_layout(&rows[0], &Layout::tabs(&rows[1], fw, fh), self.menu, fw, fh);
+        let (tabs, map) = self.bar(fw, fh);
+        let items = list_layout(&rows[0], &tabs, self.menu, fw, fh, map.0);
         let i = rows[0].iter().position(|(_, b)| matches!(b, Button::Pick(Tool::Build(k)) if *k == kind))?;
         let (x, y) = items.button(i);
         Some((x + 2, y + 2))
@@ -1855,7 +1867,38 @@ impl Session {
             return [vec![(tool_name(HALL_BUTTON), Button::Pick(HALL_BUTTON))], Vec::new()];
         }
         let items = self.menu.map_or(Vec::new(), |c| menu_tools(c).into_iter().map(|tool| (tool_name(tool), Button::Pick(tool))).collect());
-        [items, MENU.iter().enumerate().map(|(i, (label, _))| (*label, Button::Tab(i))).collect()]
+        [items, menu_tabs()]
+    }
+
+    /// The minimap's side as set (`map_side`, its corner dragged), no more
+    /// than a third of the screen's height.
+    fn map_side(&self, fh: i32) -> i32 {
+        self.map_side.clamp(MINIMAP_MIN, MINIMAP_MAX).min((fh / 3).max(MINIMAP_MIN))
+    }
+
+    /// The build menu's tabs (`Layout::tabs`) and the minimap - x, y,
+    /// width, height - on a `fw` x `fh` screen: the minimap at the bottom
+    /// right, in the corner left of which the tabs stand (since 2026-11-20,
+    /// the owner's), or just above the tabs' panel where they take the
+    /// whole width (2026-12-02). (Its frame is drawn 4 pixels round it,
+    /// clear of the panel, 4 round the tabs.)
+    fn bar(&self, fw: i32, fh: i32) -> (Layout, (i32, i32, i32, i32)) {
+        let side = self.map_side(fh);
+        let (tabs, beside) = Layout::tabs(&self.menu_rows()[1], fw, fh, side);
+        let bottom = if beside { fh - 6 } else { tabs.y - 10 };
+        (tabs, (fw - side - 6, bottom - side, side, side))
+    }
+
+    /// The minimap: x, y, width, height (`bar`).
+    pub(crate) fn minimap_rect(&self, fw: i32, fh: i32) -> (i32, i32, i32, i32) {
+        self.bar(fw, fh).1
+    }
+
+    /// Where its top left corner is taken to make it smaller or larger:
+    /// the frame's brass corner there.
+    fn map_grip(&self, fw: i32, fh: i32) -> (i32, i32, i32, i32) {
+        let (x, y, ..) = self.minimap_rect(fw, fh);
+        (x - 6, y - 6, 10, 10)
     }
 
     /// Picks up a tool (or puts it away if it is already in hand), closing
@@ -2038,8 +2081,8 @@ impl Session {
 
         // Clicks on the build menu and on the speed buttons.
         let rows = self.menu_rows();
-        let tabs = Layout::tabs(&rows[1], fw as i32, fh as i32);
-        let items = list_layout(&rows[0], &tabs, self.menu, fw as i32, fh as i32);
+        let (tabs, map) = self.bar(fw as i32, fh as i32);
+        let items = list_layout(&rows[0], &tabs, self.menu, fw as i32, fh as i32, map.0);
         let layouts = [&items, &tabs];
         let hover = (0..2).find_map(|r| (0..rows[r].len()).find(|&i| layouts[r].hit(i, input.mx, input.my)).map(|i| (r, i)));
         let menu_top = if rows[0].is_empty() { tabs.y } else { items.y };
@@ -2244,8 +2287,18 @@ impl Session {
         // The left-hand buttons, the minimap and the settings' gear.
         let side = side_buttons(fh as i32);
         let on_side = side.iter().position(|&r| inside(r));
-        let mini = minimap_rect(fw as i32, fh as i32);
-        let on_mini = inside(mini) && self.game.hall.is_some();
+        let mini = self.minimap_rect(fw as i32, fh as i32);
+        // (Its top left corner taken and dragged: the minimap smaller or
+        // larger, its bottom right kept.)
+        let on_grip = inside(self.map_grip(fw as i32, fh as i32)) && self.game.hall.is_some();
+        if !input.left_down {
+            self.map_drag = None;
+        }
+        if let Some((sx, sy, side)) = self.map_drag {
+            self.map_side = side + (sx - input.mx).max(sy - input.my);
+            self.map_side = self.map_side(fh as i32);
+        }
+        let on_mini = (inside(mini) || on_grip || self.map_drag.is_some()) && self.game.hall.is_some();
         if input.left_pressed {
             match on_side {
                 // The house: the town screen opened or closed (the owner,
@@ -2262,7 +2315,9 @@ impl Session {
             if inside(war_map_button(fw as i32)) {
                 self.renderer.war_map = !self.renderer.war_map;
             }
-            if on_mini {
+            if on_grip {
+                self.map_drag = Some((input.mx, input.my, self.map_side(fh as i32)));
+            } else if on_mini {
                 let size = self.game.world.size as f32;
                 (self.cam.x, self.cam.y) = ((input.mx - mini.0) as f32 / mini.2 as f32 * size, (input.my - mini.1) as f32 / mini.3 as f32 * size);
             }
@@ -4416,8 +4471,8 @@ impl Session {
     /// to a picked company's order menu above the minimap where it stands
     /// over that (2026-11-30).
     fn card_foot(&self, x: i32, w: i32, fw: i32, fh: i32) -> i32 {
-        let (mx, my, ..) = minimap_rect(fw, fh);
-        let foot = if x + w > mx { my - 2 } else { Layout::tabs(&self.menu_rows()[1], fw, fh).y - 4 };
+        let (tabs, (mx, my, ..)) = self.bar(fw, fh);
+        let foot = if x + w > mx { my - 2 } else { tabs.y - 4 };
         match self.corner_menu(fw, fh) {
             Some(m) if x < m.x + m.w && x + w > m.x => foot.min(m.y - 2),
             _ => foot,
@@ -4660,8 +4715,8 @@ impl Session {
         // minimap, to the minimap's top, in more columns (the owner,
         // 2026-11-28); with no room for that beside the town screen, as far
         // right as clears the minimap, over the town screen's right side.
-        let (mx, my, ..) = minimap_rect(fw, fh);
-        let (tall, short) = (laid(Layout::tabs(&self.menu_rows()[1], fw, fh).y - 4), laid(my - 4));
+        let (tabs, (mx, my, ..)) = self.bar(fw, fh);
+        let (tall, short) = (laid(tabs.y - 4), laid(my - 4));
         let home = (beside_side_buttons(), TOP_BAR + 2);
         let (tx, ty) = self.town_panel(fw, fh).filter(|_| self.town_at.is_none()).map_or(home, |(tx, ty, ..)| (tx, ty));
         let bx = self.left_x(Left::Orders, fw, fh);
@@ -5522,7 +5577,7 @@ impl Session {
         let (mx, my, mw, mh) = war_map_button(fw);
         let (on, lit) = (self.renderer.war_map, (mx..mx + mw).contains(&self.mouse.0) && (my..my + mh).contains(&self.mouse.1));
         art::button_box(frame, mx, my, mw, mh, if lit { art::Tone::Lit } else { art::Tone::Pressed });
-        art::tab_icon_sized(frame, 6, mx + (mw - 12) / 2, my + (mh - 12) / 2, 12);
+        art::tab_icon_sized(frame, 7, mx + (mw - 12) / 2, my + (mh - 12) / 2, 12);
         if !on {
             frame.rect_blend(mx + 1, my + 1, mw - 2, mh - 2, [20, 14, 10], 170);
         }
@@ -5739,7 +5794,8 @@ impl Session {
                         }
                     }
                     // A category: a picture for it, and its name.
-                    // (Its picture above its name; the open one in gold.)
+                    // (Its picture above its name; the open one in gold.
+                    // With no room for names, the picture alone: `Layout::tabs`.)
                     Button::Tab(c) => {
                         if active {
                             art::chosen_box(frame, bx, by, w, h);
@@ -5749,7 +5805,9 @@ impl Session {
                         if let Some((_, key)) = self.keys.iter().find(|(k, _)| *k == Key::Category(c)) {
                             text(frame, bx + 4, by + 4, key, DIM);
                         }
-                        text(frame, bx + (w - text_width(label)) / 2, by + 5 + art::TAB_ICON, label, if active { [255, 240, 200] } else { colour });
+                        if h == TAB_H {
+                            text(frame, bx + (w - text_width(label)) / 2, by + 5 + art::TAB_ICON, label, if active { [255, 240, 200] } else { colour });
+                        }
                     }
                 }
             }
@@ -5772,8 +5830,17 @@ impl Session {
                     art::count_badge(frame, x + w + 2, y + 2, dead);
                 }
             }
-            self.draw_minimap(frame, minimap_rect(fw, fh));
+            self.draw_minimap(frame, self.minimap_rect(fw, fh));
             self.draw_stats(frame);
+            // A tab drawn without its name: the name in a tip. The
+            // minimap's corner pointed at: what it does.
+            let (gx, gy, gw, gh) = self.map_grip(fw, fh);
+            let on_grip = (gx..gx + gw).contains(&self.mouse.0) && (gy..gy + gh).contains(&self.mouse.1);
+            match hover {
+                Some((1, i)) if layouts[1].h != TAB_H => draw_tip(frame, self.mouse.0, self.mouse.1, &[rows[1][i].0.to_string()]),
+                _ if on_grip && self.map_drag.is_none() => draw_tip(frame, self.mouse.0, self.mouse.1, &["DRAG TO MAKE THE MAP SMALLER OR LARGER".to_string()]),
+                _ => {}
+            }
         }
         let layout = if rows[0].is_empty() { layouts[1] } else { layouts[0] };
 
@@ -7307,7 +7374,7 @@ mod tests {
         (s.people, s.stats, s.war) = (false, false, false);
         s.pinned = Some(g);
         let (cx, cy, card) = s.pinned_card(fw).expect("the garrison's card");
-        let (mx, my, ..) = minimap_rect(fw, fh);
+        let (mx, my, ..) = s.minimap_rect(fw, fh);
         let clear = |p: &army::ArmyPanel| p.x >= beside_side_buttons() && (p.x + p.w <= mx || p.y + p.h <= my);
         let panels = s.army_panels(fw, fh);
         let p = panels.first().expect("the garrison's panel");
@@ -7330,13 +7397,13 @@ mod tests {
         // (2026-11-30), its buttons as wide as their words.
         s.pinned = None;
         let panels = s.army_panels(fw, fh);
-        let (_, _, mw, _) = minimap_rect(fw, fh);
+        let (_, _, mw, _) = s.minimap_rect(fw, fh);
         let menu = &panels[0];
         assert!(panels.len() == 1 && (menu.x + menu.w, menu.y + menu.h) == (mx + mw + 4, my - 6), "alone, just above the minimap's frame: {} {}", menu.x, menu.y);
         assert!(menu.w < 3 * 50 + 2 * 3 + 2 * PANEL_PAD, "buttons as wide as their words: {} wide", menu.w);
         // No room above the minimap (320 x 180 UI pixels): docked at the right as before.
         let panels = s.army_panels(320, 180);
-        let (mx, my, ..) = minimap_rect(320, 180);
+        let (mx, my, ..) = s.minimap_rect(320, 180);
         assert!(panels.len() == 1 && (panels[0].x + panels[0].w <= mx || panels[0].y + panels[0].h <= my), "clear of the minimap on a small screen");
     }
 
@@ -7446,23 +7513,66 @@ mod tests {
     }
 
     /// No build menu tab under the minimap or the left-hand buttons, from a
-    /// 1280-wide window (320 UI pixels) up: the minimap once hid STORAGE.
+    /// 1280-wide window (320 UI pixels) up, the minimap at its smallest, as
+    /// the game comes and at its largest: the minimap once hid STORAGE. On
+    /// one row from 1280 up; with their names from 1920 (480) up, and there
+    /// beside the minimap as the game comes.
     #[test]
     fn the_tabs_stay_clear_of_the_minimap_and_the_side_buttons() {
-        let tabs: Vec<(&str, Button)> = MENU.iter().enumerate().map(|(i, (label, _))| (*label, Button::Tab(i))).collect();
-        for fw in [320, 341, 360, 400, 427, 480, 640] {
-            let fh = fw * 9 / 16;
-            let t = Layout::tabs(&tabs, fw, fh);
-            let mini = minimap_rect(fw, fh).0;
-            let side = side_buttons(fh);
-            let (side_right, side_top, side_bottom) = (side[0].0 + side[0].2, side[0].1, side[3].1 + side[3].3);
-            for i in 0..tabs.len() {
-                let (x, y) = t.button(i);
-                assert!(x + t.width(i) <= mini, "tab {i} under the minimap at {fw} wide");
-                let beside = y < side_bottom && y + t.h > side_top;
-                assert!(!beside || x >= side_right, "tab {i} under the left-hand buttons at {fw} wide");
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        for map in [MINIMAP_MIN, MINIMAP, MINIMAP_MAX] {
+            s.map_side = map;
+            for fw in [320, 341, 360, 400, 427, 480, 640] {
+                let fh = fw * 9 / 16;
+                let (t, (mx, my, mw, mh)) = s.bar(fw, fh);
+                assert_eq!(t.per_row as usize, MENU.len(), "one row at {fw} wide, the minimap {map}");
+                assert!(t.h == TAB_H || fw < 480, "names at {fw} wide, the minimap {map}");
+                assert!(map != MINIMAP || fw < 480 || my + mh + 6 == fh, "beside the minimap as the game comes at {fw} wide");
+                assert!(my - 4 > TOP_BAR, "the minimap under the top bar at {fw} wide, {map}");
+                let side = side_buttons(fh);
+                let (side_right, side_top, side_bottom) = (side[0].0 + side[0].2, side[0].1, side[3].1 + side[3].3);
+                for i in 0..MENU.len() {
+                    let (x, y) = t.button(i);
+                    // (The minimap's frame 4 pixels round it.)
+                    let under = x < mx + mw + 4 && x + t.width(i) > mx - 4 && y < my + mh + 4 && y + t.h > my - 4;
+                    assert!(!under, "tab {i} under the minimap at {fw} wide, the minimap {map}");
+                    let beside = y < side_bottom && y + t.h > side_top;
+                    assert!(!beside || x >= side_right, "tab {i} under the left-hand buttons at {fw} wide");
+                }
             }
         }
+    }
+
+    /// The minimap's top left corner dragged makes it larger or smaller,
+    /// its bottom right kept, from MINIMAP_MIN to MINIMAP_MAX - the view
+    /// not taken anywhere by it (the owner, 2026-12-02).
+    #[test]
+    fn the_minimap_is_sized_by_its_corner() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let (fw, fh) = (640, 360);
+        let (mut world, mut ui) = (Frame::new(fw as usize, fh as usize), Frame::layer(fw as usize, fh as usize, crate::config::UI_DETAIL));
+        let (x0, y0, side0, _) = s.minimap_rect(fw, fh);
+        let drag = |s: &mut Session, dx: i32, dy: i32, world: &mut Frame, ui: &mut Frame| {
+            let (gx, gy, gw, gh) = s.map_grip(fw, fh);
+            let (mx, my) = (gx + gw / 2, gy + gh / 2);
+            for (mx, my, pressed, down) in [(mx, my, true, true), (mx + dx, my + dy, false, true), (mx + dx, my + dy, false, false)] {
+                s.frame(&Input { mx, my, left_pressed: pressed, left_down: down, ..Default::default() }, 0.0, world, ui);
+            }
+        };
+        drag(&mut s, -20, -10, &mut world, &mut ui);
+        let (x, y, side, _) = s.minimap_rect(fw, fh);
+        assert_eq!((s.map_side, x + side, y + side), (side0 + 20, x0 + side0, y0 + side0), "20 larger, its bottom right kept");
+        drag(&mut s, -1000, -1000, &mut world, &mut ui);
+        assert_eq!(s.map_side, MINIMAP_MAX.min(fh / 3), "no larger than the most, nor a third of the screen's height");
+        drag(&mut s, 1000, 1000, &mut world, &mut ui);
+        assert_eq!(s.map_side, MINIMAP_MIN, "no smaller than the least");
+        assert_eq!((s.cam.x, s.cam.y), (256.0, 256.0), "the view not moved");
     }
 
     /// The wheel in a browser comes as a burst of events, and a burst is a

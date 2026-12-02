@@ -76,8 +76,9 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         // weaponsmith's iron and coal, arrows for the arrowsmith's. (Coal
         // for the forge once there is iron to forge, so the furnaces are not
         // left without.)
-        Kind::Weaponsmith if b.goods[Iron as usize] >= 2 => vec![(Iron, b.day_units(2, SWORD_TICKS)), (Coal, b.day_units(1, SWORD_TICKS))],
-        Kind::Weaponsmith => vec![(Iron, b.day_units(2, SWORD_TICKS))],
+        // (And a day's leather for mail, since 2026-12-02.)
+        Kind::Weaponsmith if b.goods[Iron as usize] >= 2 => vec![(Iron, b.day_units(2, SWORD_TICKS)), (Coal, b.day_units(1, SWORD_TICKS)), (Leather, b.day_units(MAIL_LEATHER, MAIL_TICKS))],
+        Kind::Weaponsmith => vec![(Iron, b.day_units(2, SWORD_TICKS)), (Leather, b.day_units(MAIL_LEATHER, MAIL_TICKS))],
         Kind::Arrowsmith => vec![(Iron, b.day_units(1, ARROW_TICKS))],
         // Leather for its coats.
         Kind::Weaver => vec![(Leather, b.day_units(1, COAT_TICKS))],

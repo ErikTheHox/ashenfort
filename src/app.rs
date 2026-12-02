@@ -609,6 +609,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                             session.speed = SPEEDS.len() - 1;
                         }
                         session.keys = settings.game_keys();
+                        session.map_side = settings.minimap;
                         // The war map on from the start (the owner, 2026-11-26): T,
                         // or its button under the gear, turns it off.
                         session.renderer.war_map = true;
@@ -631,6 +632,13 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 let now = get_time();
                 let input = tools.take(&input, &mut session.game, ui.w as i32, ui.h as i32, now);
                 session.frame(&input, get_frame_time().min(0.1), &mut frame, &mut ui);
+                // The minimap's corner let go at a new size: kept.
+                if session.map_drag.is_none() && session.map_side != settings.minimap {
+                    settings.minimap = session.map_side;
+                    if store {
+                        let _ = settings.store();
+                    }
+                }
                 // Too slow a machine for the finest pixels: they double
                 // (DRAW_SLOW_MS) - judged only while the view is at the
                 // finest, so zooming in and out does not undo it.

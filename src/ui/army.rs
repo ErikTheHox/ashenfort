@@ -648,7 +648,7 @@ impl Session {
         // clicked and its panel together) - not past the left-hand buttons,
         // nor over the minimap. A building's panel has an X and a pin of
         // its own, and closes apart from its card (2026-11-29).
-        let (mx, my, mw, _) = super::minimap_rect(fw, fh);
+        let (mx, my, mw, _) = self.minimap_rect(fw, fh);
         let mut edge = self.dock_edge(fw);
         let dock = |mut p: ArmyPanel, edge: &mut i32| {
             if RIGHT_TOP + p.h > my - 2 {
@@ -687,7 +687,7 @@ impl Session {
     /// build menu's tabs from there and left of the wave timer, as far up
     /// as it takes, to the top bar.
     fn dock_y(&self, x: i32, w: i32, h: i32, fw: i32, fh: i32) -> i32 {
-        let tabs = Layout::tabs(&self.menu_rows()[1], fw, fh).y;
+        let tabs = self.bar(fw, fh).0.y;
         if x + w <= super::wave_plaque(fw).0 { RIGHT_TOP.min(tabs - 2 - h).max(TOP_BAR + 2) } else { RIGHT_TOP }
     }
 
@@ -793,9 +793,10 @@ impl Session {
         let Some(b) = self.game.buildings.get(planner as usize).and_then(|b| b.as_ref()) else { return };
         let inner = p.inner();
         let label_w = text_width("BUILD AREA 100%") + CHAR_W;
-        // (The zones by the build menu's tabs - homes, food, industry,
-        // storage - their names in tips: since 2026-11-23.)
-        const TABS: [usize; 4] = [0, 1, 3, 4];
+        // (The zones by the build menu's tabs - homes, harvest, industry,
+        // storage - their names in tips: since 2026-11-23; the food two
+        // tabs since 2026-12-02.)
+        const TABS: [usize; 4] = [0, 1, 4, 5];
         // Its "auto build" box (the owner, 2026-11-26): unticked, the
         // villagers found nothing of their own in its area. Ticked to begin with.
         let on = !b.auto_off;

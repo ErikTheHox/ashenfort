@@ -317,7 +317,14 @@ pub const SNAP_TURN: f32 = 0.2;
 /// At most this many notices show under the top bar; a new one lets the oldest go.
 pub const NOTES_MOST: usize = 4;
 /// The minimap's side, in UI pixels; it is drawn again from the world every MINIMAP_TICKS.
-pub const MINIMAP: i32 = 94;
+/// The player drags its top left corner to make it smaller or larger, from
+/// MINIMAP_MIN to MINIMAP_MAX and no more than a third of the screen's
+/// height (room for the cards at the right above it), kept in
+/// `settings.txt` (the owner, 2026-12-02). (94 till then: 90 leaves the
+/// nine tabs room beside it on a 1920 x 1080 screen.)
+pub const MINIMAP: i32 = 90;
+pub const MINIMAP_MIN: i32 = 48;
+pub const MINIMAP_MAX: i32 = 160;
 /// The town hall's gold ring on the minimap: its radius in the minimap's
 /// fine pixels (a quarter of a UI pixel each).
 pub const MINIMAP_HOME: i32 = 6;
@@ -1075,19 +1082,26 @@ pub const KILN_DAYS: u32 = 2;
 
 // --- Arms ---------------------------------------------------------------------
 /// Every military building is the player's to place: the villagers never
-/// found one. A weaponsmith makes a shield from two units of wood (and
-/// swords and iron armour, below); an arrowsmith a bow from two of wood, a
+/// found one. A weaponsmith makes a shield from two units of wood, one of
+/// iron and SHIELD_LEATHER of leather (and swords and iron armour, below); an
+/// arrowsmith a bow from two of wood, a
 /// sheaf of ARROW_SHEAF arrows from a unit of wood and one of iron. Each
 /// makes whatever the garrisons are furthest short of: a kit for every place
 /// free in them, a reserve by the people (ARMS_SHARE), and arrows for the bowmen to refill.
 /// (No spears since 2026-11-23, the owner's: swordsmen do for the front line.)
-pub const SHIELD_TICKS: u32 = 480;
+/// A shield, a sword, a mail shirt and a bow each take 4 hours of work
+/// (1,200 ticks; the owner, 2026-12-02: "all take now 4h instead of 3h" -
+/// a shield 480 and a bow 600 till then, a sword and mail 900); a shield
+/// SHIELD_LEATHER of leather and mail MAIL_LEATHER besides (none till then).
+pub const SHIELD_TICKS: u32 = 1200;
+pub const SHIELD_LEATHER: u32 = 1;
+pub const MAIL_LEATHER: u32 = 2;
 /// Of wood alone (the owner, 2026-11-26): a wooden spear from a unit of
 /// wood in WOOD_SPEAR_TICKS, a wooden shield from two in WOOD_SHIELD_TICKS -
 /// the militia's arms (`war::Arm::Militia`).
 pub const WOOD_SPEAR_TICKS: u32 = 300;
 pub const WOOD_SHIELD_TICKS: u32 = 360;
-pub const BOW_TICKS: u32 = 600;
+pub const BOW_TICKS: u32 = 1200;
 pub const ARROW_TICKS: u32 = 480;
 /// With no iron, an arrowsmith makes arrows of wood alone, their points
 /// hardened in the fire: a sheaf from a unit of wood in WOOD_ARROW_TICKS.
@@ -1096,18 +1110,18 @@ pub const ARROW_TICKS: u32 = 480;
 pub const WOOD_ARROW_TICKS: u32 = 360;
 pub const WOOD_ARROW_BITE: f32 = 0.5;
 pub const ARROW_SHEAF: u32 = 20;
-/// A weaponsmith also makes iron armour from two units of iron and one of
-/// coal, drawn from the stores; a leatherworker leather armour from two
+/// A weaponsmith also makes iron armour from two units of iron, one of
+/// coal and MAIL_LEATHER of leather, drawn from the stores; a leatherworker leather armour from two
 /// hides. Soldiers put it on at their garrison - bowmen leather first,
 /// the front line iron - and fall to LEATHER_WOUNDS or IRON_WOUNDS more blows.
-pub const MAIL_TICKS: u32 = 900;
+pub const MAIL_TICKS: u32 = 1200;
 /// A sword, from two units of iron and one of coal, takes SWORD_TICKS.
 /// Swordsmen are the front line: they strike within SWORD_REACH, for
 /// SWORD_HIT blows every SWORD_SWING ticks (1 every 36 since 2026-12-01,
 /// the owner: "Make swordsmen weaker right now they tear thru the enemy
 /// like paper" - 2 every 28 till then, and a drilled swordsman's 3 felled a
 /// skeleton at every swing; measured with the `swords` scenario).
-pub const SWORD_TICKS: u32 = 900;
+pub const SWORD_TICKS: u32 = 1200;
 pub const SWORD_REACH: f32 = 5.0;
 /// A swordsman or a rider with a blade breaks from the line for the dead
 /// within ENGAGE_RANGE of him and fights on his own, back to his place when

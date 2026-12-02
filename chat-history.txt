@@ -4842,6 +4842,8 @@ think of the menu for it as well so it does not get same key as another building
   (FOOD holds ten, one to a digit: the mushroom farm took the sheep farm's place, 2 4, so no other food building's key moved; the sheep farm went last in RESOURCES, 3 9)
 do one more per 90 instead
   (The first still from 60 people, then one more for every 90 more: 60, 150, 240)
+lets look into splitting food bottom menu (builder menu) into 2 groups, the base production, not requiering inputs, and the "food refinerys" thake some input and multiplyes the production. give me name for these 2 bottom menus, we might have to move the map up above this menu now on smaller screens, allow the map to change size. also sugest names for the new food catagorze
+  (Answers: HARVEST - farm, forager, hunter's lodge, fishery - and KITCHENS - mushroom farm, pig farm, henhouse, mill, bakery, brewery; KITCHENS right after HARVEST, every tab after a key along, the military on the comma; the minimap moves up above the tabs only where they do not fit beside it, and narrower still the tabs show their pictures alone, the names in tips; the minimap sized by dragging its corner, kept in settings.txt. At 1920 x 1080 the tabs still fit beside it: 6 px each side of a name, not 8, and the minimap 90 px, not 94)
 
 == Session 595179bf (2026-12-02) ==
 Lets talk how much hey does a mine with full horses use per day
@@ -4887,6 +4889,10 @@ jsut  give me the calculated values no simulations
   (Card figures per day, full crew, 45% of a day: iron mine 21.6 ore feeds 0.8 smelters (3.1 with horses, tools, upgrade); coal mine 64.8 feeds 2.4 smelters or 1.2 bakeries; sulphur 1.8 powder makers; crystal 1.8 stone circles; clay pit 0.75 of a kiln; mill 108 flour feeds 1 bakery; smelter 27 iron feeds 2 smithies)
 half the production of a bakery per day. (no ratio change, just slower)
   (BAKE_TICKS 120 to 240: the same 2 flour + 1 coal into 3 loaves, a full bakery 81 loaves a day of 54 flour and 27 coal; a mill now feeds two)
+how fast is a weapon smith producing and fletcher producing each item
+  (Full crew a day: shield 13.5, sword 7.2, mail 7.2; bow 10.8, iron arrows 13.5 sheaves (270), wooden 18 sheaves (360), bolts 10.8; 15% more with tools)
+Make shield the same speed as sword and mail, but all take now 4h instead of 3h. Also shield and Mail each require lether, 1 for the shield and 2 for the mail. Bow can also take 4h to produce.
+  (Shield, sword, mail and bow 1,200 ticks each, 5.4 a day for a full crew; a shield 1 leather, mail 2; haulers bring a weaponsmith leather, a town with one founds a tannery, the card says SHORT OF LEATHER)
 
 == What came of it: pull requests merged into main ==
 
@@ -5593,3 +5599,5 @@ half the production of a bakery per day. (no ratio change, just slower)
 2026-12-02 09:43 UTC  PR #199: A bakery bakes half as much a day: a batch takes 240 ticks, not 120 - the same 2 flour and a coal into 3 loaves, a full bakery 81 loaves a day of 54 flour and 27 coal, so a mill keeps two busy
 2026-12-02 09:55 UTC  PR #201: A tool wears out as much sooner as it speeds the work up: 12 days at a forester's or workshop (15%), 6 at a mine or quarry (30%), 3.6 on a farm (50%)
 2026-12-02 10:16 UTC  PR #203: Brick kilns and potters fire with coal instead of wood - a unit a batch; each counts as a hearth when coal is short, so the villagers found charcoal burners for them; on a map with no coal seam in reach the first bricks come a week later
+2026-12-02 10:32 UTC  PR #205: A shield, a sword, a mail shirt and a bow each take 4 hours of work (5.4 a day for a full crew); a shield takes a leather and mail two - brought to the weaponsmith, a tannery founded for it, SHORT OF LEATHER on its card
+2026-12-02 10:52 UTC  PR #207: The food in two build tabs, HARVEST (farm, forager, hunter's lodge, fishery) and KITCHENS (mushroom farm, pig farm, henhouse, mill, bakery, brewery), each tab after a key along, the military on the comma; the minimap above the tabs where they do not fit beside it (below 1920 x 1080), the tabs pictures alone with names in tips below about 1500 px; the minimap sized by dragging its corner, kept in settings.txt
