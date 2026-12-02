@@ -1849,6 +1849,49 @@ fn stores_keep_their_own_goods() {
     assert_eq!(held(&game, store, Cargo::Food), 0, "nothing goes back to a store nobody is near");
 }
 
+/// A yard barred from a good takes none of it in and sends away what it
+/// holds (the owner, 2026-12-02: "disable/allow all, then ability to
+/// disable individual input"): the hall's yard among the houses, barred
+/// from wood, has no room for it, and its wood goes to the other yard; let
+/// again, it pulls wood back. Barring all bars every good it keeps, and
+/// nothing it does not.
+#[test]
+fn a_yard_barred_from_a_good_sends_it_away() {
+    use ashenfort::sim::building::Flow;
+    let mut game = bare_game(20);
+    let hall = game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let other = game.place_built(pose(Kind::StorageYard, 400.0, 256.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 300);
+    run(&mut game, 40);
+    let yard = hall_yards(&game, hall)[0];
+    game.put(yard, Cargo::Wood, 100);
+    fn b(game: &Game, i: u16) -> &ashenfort::sim::building::Building {
+        game.buildings[i as usize].as_ref().unwrap()
+    }
+    game.apply(Command::Bar(yard, Some(Cargo::Wood), true)).unwrap();
+    assert_eq!(b(&game, yard).room(Cargo::Wood as usize), 0, "barred: no room for wood");
+    run(&mut game, 40);
+    assert_eq!(b(&game, yard).flow[Cargo::Wood as usize], Flow::Empty, "what it holds is sent away");
+    run(&mut game, DAY_TICKS);
+    assert_eq!(b(&game, yard).goods[Cargo::Wood as usize], 0, "its wood all gone");
+    assert!(b(&game, other).goods[Cargo::Wood as usize] > 0, "to the other yard");
+    game.apply(Command::Bar(yard, Some(Cargo::Wood), false)).unwrap();
+    run(&mut game, DAY_TICKS);
+    assert!(b(&game, yard).goods[Cargo::Wood as usize] > 0, "let again, among the houses it pulls wood back");
+    // All at once.
+    game.apply(Command::Bar(yard, None, true)).unwrap();
+    let y = b(&game, yard);
+    assert!((0..GOODS).all(|g| y.barred[g] == (y.kind().store_room(g) > 0)), "every good it keeps barred, nothing else");
+    game.apply(Command::Bar(yard, None, false)).unwrap();
+    assert!(b(&game, yard).barred.iter().all(|&x| !x), "all let again");
+    assert!(game.apply(Command::Bar(hall, None, true)).is_err(), "only a yard or a barn");
+    assert!(game.apply(Command::Bar(yard, Some(Cargo::Bread), true)).is_err(), "a yard does not keep bread");
+}
+
 /// A storage yard with only a woodcutter near empties its wood toward the
 /// houses, into the hall's yards - until the player tells it to keep it.
 #[test]

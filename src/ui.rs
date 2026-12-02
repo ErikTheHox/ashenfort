@@ -2196,7 +2196,13 @@ impl Session {
             let (_, (x, y, card)) = &slots[k];
             (*x, *y - bars[k].map_or(0, |b| b.first as i32), card)
         });
-        let card_hit = pinned.as_ref().and_then(|(x, y, card)| card.cell_at(*x, *y, cmx, cmy).map(|cell| cell.cargo));
+        // (On a yard's or barn's list, a good's box is apart from the rest of
+        // its line: `card_box`.)
+        let (card_hit, card_box) = match pinned.as_ref().and_then(|(x, y, card)| card.cell_hit(*x, *y, cmx, cmy)) {
+            Some((cell, true)) => (None, Some((cell.cargo, cell.barred == Some(true)))),
+            Some((cell, false)) => (Some(cell.cargo), None),
+            None => (None, None),
+        };
         let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, cmx, cmy));
         let off_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.off_at(*x, *y, cmx, cmy));
         // A building's panel tab pressed on its card: the panel shown in its
@@ -2212,11 +2218,20 @@ impl Session {
         {
             let _ = self.game.apply(Command::Upgrade(i));
         }
-        // A forester's CUT & PLANT (0) or CLEAR CUT (1) pressed.
+        // A forester's CUT & PLANT (0) or CLEAR CUT (1) pressed; a yard's
+        // or barn's ALLOW ALL (0) or FORBID ALL (1).
         if input.left_pressed
             && let (Some(i), Some(k)) = (card_i, pinned.as_ref().and_then(|(x, y, card)| card.choice_at(*x, *y, cmx, cmy)))
         {
-            let _ = self.game.apply(Command::ClearCut(i, k == 1));
+            let store = self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().holds().is_some());
+            let _ = self.game.apply(if store { Command::Bar(i, None, k == 1) } else { Command::ClearCut(i, k == 1) });
+        }
+        // A good's box on a yard's or barn's list: barred, or let in again.
+        if input.left_pressed
+            && let (Some(i), Some((cargo, barred))) = (card_i, card_box)
+            && let Err(why) = self.game.apply(Command::Bar(i, Some(cargo), !barred))
+        {
+            self.say(why);
         }
         // A workplace's - and +: the most allowed to work there, down to
         // none, up to all its places (then as the town plan wants).
@@ -4354,7 +4369,7 @@ impl Session {
                 ])])
             }
         };
-        card::Card { title: title.to_string(), rows, cells: Vec::new(), per_row: 1, pinned: false, star: None, off: None, groups: Vec::new() }
+        card::Card { title: title.to_string(), rows, cells: Vec::new(), per_row: 1, pinned: false, star: None, off: None, groups: Vec::new(), list: None }
     }
 
     /// The town screen, as a card (in pictures since 2026-11-23, each with
@@ -4446,7 +4461,7 @@ impl Session {
             Row::Marks(vec![mark(Mark::Good(Cargo::Wood), format!("{fuel}/{winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }, format!("FUEL {fuel} - WINTER NEEDS {winter_fuel}"))]),
             Row::Line("TAB OR THE HOUSE AT THE LEFT: HIDE - DRAG TO MOVE".to_string(), DIM),
         ];
-        card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
+        card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new(), list: None }
     }
 
     /// Where the town screen is, if it is open: its box, and its card.
@@ -4628,7 +4643,7 @@ impl Session {
                 .filter(|&(c, have, (days, year), target)| (have > 0 || year > 0 || target > 0 || days.iter().any(|&d| d > 0)) && c != Cargo::Water)
                 .map(|(cargo, held, (days, year), target)| card::Row::Tally { cargo, held, days, year, target, typing: typing(cargo) }),
         );
-        card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
+        card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new(), list: None }
     }
 
     /// The statistics while open: where, the card, and its scrollbar if it
@@ -7332,9 +7347,10 @@ mod tests {
         let (hx, hy, held) = s.held_card(fw as i32).expect("the held card");
         let (ox, _, other) = s.pinned_card(fw as i32).expect("the yard's card");
         assert!(ox + other.size().0 <= hx, "the yard's card beside the held one, not over it: {ox} + {} > {hx}", other.size().0);
-        // A good on the held card clicked: its flow set at the barn.
+        // A good on the held card clicked: its flow set at the barn. (Off its
+        // box, which bars it: since 2026-12-02.)
         let (hw, hh) = held.size();
-        let (mx, my) = (hx..hx + hw).flat_map(|mx| (hy..hy + hh.min(fh as i32 - hy - 4)).map(move |my| (mx, my))).find(|&(mx, my)| held.cell_at(hx, hy, mx, my).is_some()).expect("a good on the held card");
+        let (mx, my) = (hx..hx + hw).flat_map(|mx| (hy..hy + hh.min(fh as i32 - hy - 4)).map(move |my| (mx, my))).find(|&(mx, my)| matches!(held.cell_hit(hx, hy, mx, my), Some((_, false)))).expect("a good on the held card");
         let cargo = held.cell_at(hx, hy, mx, my).unwrap().cargo;
         let policy = |s: &Session| s.game.buildings[barn as usize].as_ref().unwrap().policy[cargo as usize];
         let before = policy(&s);
@@ -7500,7 +7516,8 @@ mod tests {
         assert_eq!(s.cam.zoom, zoom, "and does not zoom");
         // A good drawn in the band now that was below the room before.
         let room = s.card_foot(x, w, fw as i32, fh as i32) - y;
-        let spot = (y + 20..y + room - 4).flat_map(|my| (x..x + w - PANEL_PAD).map(move |mx| (mx, my))).find(|&(mx, my)| my + last as i32 >= y + room && card.cell_at(x, y - last as i32, mx, my).is_some());
+        // (Off its box, which bars it: since 2026-12-02.)
+        let spot = (y + 20..y + room - 4).flat_map(|my| (x..x + w - PANEL_PAD).map(move |mx| (mx, my))).find(|&(mx, my)| my + last as i32 >= y + room && matches!(card.cell_hit(x, y - last as i32, mx, my), Some((_, false))));
         let (mx, my) = spot.expect("a good scrolled into view");
         let cargo = card.cell_at(x, y - last as i32, mx, my).unwrap().cargo;
         let policy = |s: &Session| s.game.buildings[barn as usize].as_ref().unwrap().policy[cargo as usize];

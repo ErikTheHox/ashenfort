@@ -4912,6 +4912,14 @@ Answered:
   (A right click on one of the dead sends the picked companies against its army: the dead linked by gaps of 10 px or less; the company's flag rides on the one clicked and moves to the nearest left as each falls; they fight what they meet within a bow's reach on the way; all down, they hold where they stand)
 the flag should move to the closest enemy in the group if killed 16px might be a better number then 10. if the last enemy dies and there is no withing 16px then the garisons stand there ground like that are where they are supposed to be placed, like the flag is where they stand
   (ARMY_LINK 16: the army is the dead linked by 16 px or less, and the flag goes on only to the nearest of it within 16 px of the one that fell; none that near, they hold where they stand, their flag there)
+Lets rework the inventory of the storage yard window. this window should have a tighter design more like the top menus list of items, can use up to 2 columns to fit things. We also need a way to disable input of resouces, like i would like to be able to have a button to disable/allow all, then ability to disable individual input. reserch how other game does it like banished and whiskerwood and do something similar. We also ofcourse need to do the same thing to the barn.
+  (Research: Banished's barns and stockpiles have no filter, only limits on what is made; Whiskerwood's wiki refused to be read. Asked:)
+Answered:
+  Forbidden: Hauled away (Recommended)
+  Old setting: Keep both (Recommended)
+  Rows: All it can hold (Recommended)
+  Layout: Grouped (Recommended)
+  (A yard's or barn's goods as lines two side by side under their groups - box, small icon, name, figure, mark; ALLOW ALL / FORBID ALL over them; a forbidden good has no room there and what is held is sent away)
 
 == What came of it: pull requests merged into main ==
 
