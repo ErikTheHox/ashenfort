@@ -3000,9 +3000,9 @@ fn a_pen_is_kept_from_the_start_and_neighbours_walk_their_round() {
 /// A weaponsmith's arms a swordsmen's garrison: swords (of iron and coal)
 /// and shields; with no garrison to arm, still ARMS_FLOOR of each it has
 /// the metal for (the owner, 2026-11-20: a smith with iron and coal made
-/// nothing) - with no coal, shields alone; with no leather, no shield
-/// (since 2026-12-02). (Spears, of wood and iron, till 2026-11-23: the owner
-/// took them out.)
+/// nothing) - with no coal, shields alone, and with no leather (a shield
+/// takes none). (Spears, of wood and iron, till 2026-11-23: the owner took
+/// them out.)
 #[test]
 fn weaponsmith_arms_the_garrison() {
     let mut game = bare_game(31);
@@ -3015,9 +3015,6 @@ fn weaponsmith_arms_the_garrison() {
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 200);
     game.set_stock(Cargo::Iron, 40);
-    run(&mut game, DAY_TICKS);
-    assert_eq!(game.shields, 0, "no shield without leather");
-    game.set_stock(Cargo::Leather, 40);
     run(&mut game, 2 * DAY_TICKS);
     // (Each of its crew may be a batch into one as the floor is met.)
     let crew = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Weaponsmith).map_or(0, |b| b.jobs() as u32);
@@ -3029,7 +3026,6 @@ fn weaponsmith_arms_the_garrison() {
     // (A town of 20 keeps the floor of each: a reserve by the people, `ARMS_SHARE`.)
     assert!(game.swords > 0 && game.shields > 0, "swords {} and shields {} should have been made", game.swords, game.shields);
     assert!(game.iron < 40 && game.coal < 20, "blades take iron and coal");
-    assert!(game.stock(Cargo::Leather) < 40, "shields take leather");
 }
 
 /// Weapons before armour: for a swordsmen's garrison alone, a weaponsmith's
@@ -11899,7 +11895,7 @@ fn villagers_found_another_workshop_the_plan_is_short_of() {
     game.set_stock(Cargo::Stone, 500);
     game.set_stock(Cargo::Iron, 300);
     game.set_stock(Cargo::Coal, 200);
-    // (And leather, for shields and mail since 2026-12-02.)
+    // (And leather, for mail since 2026-12-02.)
     game.set_stock(Cargo::Leather, 200);
     game.apply(Command::Plan(PRESETS[2].1)).unwrap();
     game.autonomy = true;
@@ -12942,8 +12938,6 @@ fn a_smith_makes_its_order() {
     game.set_stock(Cargo::Wood, 300);
     game.set_stock(Cargo::Iron, 40);
     game.set_stock(Cargo::Coal, 20);
-    // (A shield's leather: since 2026-12-02.)
-    game.set_stock(Cargo::Leather, 10);
     game.apply(Command::MakeOrder(smith, Cargo::Swords, 2)).unwrap();
     game.apply(Command::MakeOrder(smith, Cargo::Shields, 1)).unwrap();
     game.apply(Command::MakeOrder(wright, Cargo::WoodSpears, 1)).unwrap();
@@ -13515,8 +13509,9 @@ fn scarce_iron_goes_to_tools_first_and_smiths_do_not_multiply() {
         let b = game.buildings[i as usize].as_mut().unwrap();
         b.workers = b.jobs();
     }
-    // (Shields enough, and bows enough for armour to be made at all.)
-    for (c, n) in [(Cargo::Wood, 400), (Cargo::Coal, 100), (Cargo::Shields, 30), (Cargo::Bows, 10)] {
+    // (Shields enough, and bows enough for armour to be made at all; and
+    // leather, mail's since 2026-12-02, so the mail counts as short.)
+    for (c, n) in [(Cargo::Wood, 400), (Cargo::Coal, 100), (Cargo::Shields, 30), (Cargo::Bows, 10), (Cargo::Leather, 4)] {
         game.set_stock(c, n);
     }
     // The reserve goes by the people: the floor in an empty town, a tenth
