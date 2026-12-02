@@ -4882,6 +4882,12 @@ Answered:
   Trigger: When the kiln is marked (Recommended)
   Coal mine: Skip it (Recommended)
   (Measured on the same two towns: seed 1 marks a coal mine on day 5 - no change; on seed 2 the coal-short rule had marked a burner a day before the kiln, and the two-day burn brings the first bricks to day ~15-16 from ~17-18. What holds them now is the filling: one burner fells and carries the 50 wood, about five days)
+how fast are skeletons vs soldiers
+  (Answer: a soldier 1.4 px a tick, a company marching 1.12, a skeleton - and the armoured, bloated, giants, necromancers - 0.35, a hound 1.6, a crow 1.2; water 0.3 for both; far off and unseen the dead 3x)
+COMPANY_PACE set to 0.9 STRAGGLE_PACE set 0.95 . Now for SKELETON_SPEEd change it to 0.5
+  (At 0.5 eleven raid, wall and company tests failed - raids strung out, the wall face not all taken, a giant hit close; the paces alone passed)
+Answered:
+  Speed 0.5: Merge pace, re-tune (Recommended)
 
 == Session 005d0de3 (2026-12-02) ==
 Now show me base production/resource production building and how many buildings next in the chain they can fead, in test / simulations / with optimal performance
