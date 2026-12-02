@@ -4856,6 +4856,8 @@ now talk smelter, how much iron per day vs a smithy
   (Two smelters' hands about 27 iron a day, 31 with tools, from as much ore and coal; a smithy at full work uses 13.5: one smelter for two smithies)
 how much iron ore does an iron mine dig per day per 4
   (Four miners about 22 ore a day bare, 32 with a fed pair, 28 with tools, 42 with both - about 1.4 smelters' worth)
+the logic for tool is 15% will follow the TOOL_LIFE. because mines are 30% they will consume the tool 2x faster
+  (Asked: farms, at 50%, broke that rule. Answer: derive the wear from the boost - 12 days at 15%, 6 at a mine, 3.6 on a farm)
 
 == Session 5641f795 (2026-12-02) ==
 behind a wall, will bowmen run and pick up arrows if it is close by if they run out
@@ -5584,3 +5586,4 @@ half the production of a bakery per day. (no ratio change, just slower)
 2026-12-02 09:07 UTC  PR #195: Bowmen out of arrows run for more to the nearest store within 1.5 bow ranges while none of the dead is within 24 px of the way - off a wall too, mid-fight, with a camp or without; none of the dead within 500 px, the nearest anywhere; the way blocked on the run, they turn back (before: never from a wall, a camp's only to its kitchen tent)
 2026-12-02 09:33 UTC  PR #197: Tools at a mine or quarry make it dig 30% faster (50% before) and wear out twice as fast; a tool lasts 12 days of work (16 before), 6 at a mine
 2026-12-02 09:43 UTC  PR #199: A bakery bakes half as much a day: a batch takes 240 ticks, not 120 - the same 2 flour and a coal into 3 loaves, a full bakery 81 loaves a day of 54 flour and 27 coal, so a mill keeps two busy
+2026-12-02 09:55 UTC  PR #201: A tool wears out as much sooner as it speeds the work up: 12 days at a forester's or workshop (15%), 6 at a mine or quarry (30%), 3.6 on a farm (50%)

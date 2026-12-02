@@ -1460,8 +1460,9 @@ Each farm, forester's, mine and workshop of these keeps its own (since 2026-11-2
 the whole town and one in sixteen vanished from the store each day): up to two for every place
 of work, carried there from the stores by the haulers and shown on its card. With a tool for
 every place it works at the full pace, in proportion with fewer, at the normal pace with none.
-Each worker wears out a tool after 12 days of work there (`TOOL_LIFE`; 16 till 2026-12-02), twice as fast at a mine
-or quarry - 6 days (`MINE_TOOL_WEAR`) - not winter at a farm, nor time off.
+Each worker wears out a tool after 12 days of work there (`TOOL_LIFE`; 16 till 2026-12-02) where it makes the work
+15% faster, and as much sooner where it does more (`TOOL_LIFE_BOOST`, since 2026-12-02, the owner's): 12 days at a
+forester's or workshop, 6 at a mine or quarry (30%), 3.6 on a farm (50%) - not winter at a farm, nor time off.
 A workplace with fewer tools than places is brought them urgently, and a load of tools counts
 twice its size when a hauler picks what to carry; a hauler takes no more than the workplace
 has room for. The smithy forges only while the stores hold fewer than the workplaces are short of. Scarce iron goes to tools first (since 2026-11-23, the owner's: tools speed the mines that dig the ore): of the iron in the stores, what the tools still wanted take - an ingot for two, less what the smithies hold - is kept from the weaponsmiths and arrowsmiths, and till a smithy is marked out the 10 ingots its founding waits for. After the tools come swords, then mail, then iron arrowheads: an arrowsmith makes wooden arrows while swords or mail are short, and is brought no iron for them. A workplace out of tools says so on its card and the status overlay only once the town has a smithy.

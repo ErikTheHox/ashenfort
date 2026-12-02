@@ -1971,10 +1971,12 @@ pub const FORESTER_TOOL_BOOST: f32 = 0.15;
 /// faster.
 pub const WORKSHOP_TOOL_BOOST: f32 = 0.15;
 /// A tool wears out after TOOL_LIFE days of a worker's work (16 till
-/// 2026-12-02, the owner's), MINE_TOOL_WEAR times as fast at a mine or
-/// quarry - 6 days there.
+/// 2026-12-02, the owner's) where it makes the work TOOL_LIFE_BOOST faster;
+/// where it does more it wears out as much faster (the owner, 2026-12-02:
+/// "because mines are 30% they will consume the tool 2x faster"): 12 days
+/// at a forester's or workshop (15%), 6 at a mine (30%), 3.6 on a farm (50%).
 pub const TOOL_LIFE: u32 = 12;
-pub const MINE_TOOL_WEAR: u32 = 2;
+pub const TOOL_LIFE_BOOST: f32 = 0.15;
 /// At a mine or quarry a tool for every place makes the digging
 /// MINE_TOOL_BOOST faster (the owner, 2026-12-02: TOOL_BOOST before).
 pub const MINE_TOOL_BOOST: f32 = 0.3;
