@@ -2994,8 +2994,9 @@ Per frame:
    forks hashed from its place, blended only on a pixel with no cover, no crown and no water. It
    is drawn, not stamped into the map: a save's map and its chunk hashes are as they were, and a
    save from before shows them too. (`World::find_nodes` passes over a spot of any ore within
-   `START_OPENING` of the start or `NODE_EDGE` of the map's edge before it thins the spots to
-   `NODE_SPACING`, so the next richest outside takes its place.)
+   `START_OPENING` of the start or `NODE_EDGE` of the map's edge - on a generated map; a blank
+   one, as the tests lay out, has neither - before it thins the spots to `NODE_SPACING`, so the
+   next richest outside takes its place.)
    **The home hills** (`World::home_hills`, since 2026-12-02; `MAP_TURN` 8): after the old
    roads are laid and before the forest grows, five knolls (`outcrop`, which since then leaves
    any ground a building cannot stand on as it is) `HOME_SPREAD` round a middle `HOME_HILLS`
@@ -3003,8 +3004,10 @@ Per frame:
    vein. The middle tries 24 directions from the seed's at `HOME_HILLS` and at 0.85 and 1.15 of
    it, taking the first where no point within `HOME_CLEAR` of any knoll's node (a 3 px grid) is
    ground no building may stand on, and every node keeps `NODE_EDGE` from the edge - else the
-   one with fewest such points. Their nodes are kept in `World::home` (not saved: made with the
-   map, and copied from the map made anew when a save loads); `find_nodes` puts them first, so
+   one with fewest such points; a map too small for any to keep off the edge (under about
+   1,600 px, smaller than any of `MAP_SIZES`: some of the tests' maps) has none. Their nodes
+   are kept in `World::home` (not saved: made with the map, and copied from the map made anew
+   when a save loads); `find_nodes` puts them first, so
    no richer node near them takes their place, and counts the home pit and vein among the
    sulphur pits and crystal veins it places. `forest_chance` is nought within `HOME_CLEAR` of
    them, so the forest neither grows nor seeds there. A save of an older `MAP_TURN` takes the

@@ -2177,9 +2177,10 @@ impl World {
         // a blank land has no opening.)
         let (sx, sy) = self.start();
         let opening = self.natural_forest;
-        // Nor any node within NODE_EDGE of the map's edge (the owner, 2026-12-02).
+        // Nor any node within NODE_EDGE of the map's edge (the owner,
+        // 2026-12-02; a generated map's, as the opening).
         let n = self.size as f32;
-        let inland = |x: f32, y: f32| x.min(y).min(n - x).min(n - y) >= NODE_EDGE;
+        let inland = |x: f32, y: f32| !opening || x.min(y).min(n - x).min(n - y) >= NODE_EDGE;
         found.retain(|&(_, x, y, _)| inland(x, y) && (!opening || (x - sx).hypot(y - sy) > START_OPENING));
         found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
         // The home hills' first (`home_hills`): one of each ore near the
@@ -2406,6 +2407,11 @@ impl World {
                     break 'search;
                 }
             }
+        }
+        // (A map too small for them to keep off the edge anywhere - smaller
+        // than any a game is played on, `MAP_SIZES` - has none.)
+        if best.0 >= 1 << 20 {
+            return;
         }
         let at = best.1;
         for (k, &(x, y)) in at.iter().enumerate() {
