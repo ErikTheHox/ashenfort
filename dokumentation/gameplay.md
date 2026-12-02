@@ -1449,7 +1449,8 @@ like any supply ("OUT OF CARTS" on its card only once there is a carpenter's); t
 makes one for each besides the town's own. Haulers still bring the stock, but only once it is
 down to a quarter, and such a load weighs half in their choice unless the workshop is out.
 
-Tools make farmers and miners work up to half as fast again, foresters up to 15% faster
+Tools make farmers work up to half as fast again, miners up to 30% faster (`MINE_TOOL_BOOST`, since
+2026-12-02, the owner's; half as fast again before), foresters up to 15% faster
 (`FORESTER_TOOL_BOOST`, since 2026-12-01, the owner's; half as fast again before) - and since 2026-11-30
 (the owner's) the workers at the black powder maker's, cannon maker's, bomb forge, carpenter's,
 fletcher's, weaponsmith's, woodwright's, smelter, brick kiln and potter's up to 15% faster
@@ -1459,7 +1460,8 @@ Each farm, forester's, mine and workshop of these keeps its own (since 2026-11-2
 the whole town and one in sixteen vanished from the store each day): up to two for every place
 of work, carried there from the stores by the haulers and shown on its card. With a tool for
 every place it works at the full pace, in proportion with fewer, at the normal pace with none.
-Each worker wears out a tool after 16 days of work there (not winter at a farm, nor time off).
+Each worker wears out a tool after 12 days of work there (`TOOL_LIFE`; 16 till 2026-12-02), twice as fast at a mine
+or quarry - 6 days (`MINE_TOOL_WEAR`) - not winter at a farm, nor time off.
 A workplace with fewer tools than places is brought them urgently, and a load of tools counts
 twice its size when a hauler picks what to carry; a hauler takes no more than the workplace
 has room for. The smithy forges only while the stores hold fewer than the workplaces are short of. Scarce iron goes to tools first (since 2026-11-23, the owner's: tools speed the mines that dig the ore): of the iron in the stores, what the tools still wanted take - an ingot for two, less what the smithies hold - is kept from the weaponsmiths and arrowsmiths, and till a smithy is marked out the 10 ingots its founding waits for. After the tools come swords, then mail, then iron arrowheads: an arrowsmith makes wooden arrows while swords or mail are short, and is brought no iron for them. A workplace out of tools says so on its card and the status overlay only once the town has a smithy.
@@ -1645,7 +1647,7 @@ percentage; the batch's time, what each good is and why it waits are in the bloc
 shows its ore out and its dig batch; a charcoal burner its kiln (50 wood > 25 coal). Where tools
 are used (mines, woodcutters, foresters, farms, and the workshops above since 2026-11-30) a second
 block: the tools, one used up at a time, here of the most kept (two a place), > how much faster its
-people work for them ("+50%" with one a worker, "+15%" at a workshop), and the ring how far the next tool has worn out; a mine a third block for its horses
+people work for them ("+50%" with one a worker, "+30%" at a mine, "+15%" at a workshop), and the ring how far the next tool has worn out; a mine a third block for its horses
 (since 2026-11-24): the hay they eat (two a horse a day since 2026-12-02) here of the most kept, > "+50%" while a
 fed pair walks its gin (+0% without), and the ring the day their feed lasts ("-" unfed), its tip
 saying how many horses there are and whether they were fed or graze; its pen; its problems as the status overlay's signs (on fire, nobody

@@ -4848,6 +4848,14 @@ Lets talk how much hey does a mine with full horses use per day
   (3 a day: the gin pair and the cart horse, a unit each; none while they graze in spring and summer. Found: short of a full feed, the hay there was eaten and the mine still unfed)
 take all or nothing, and we want it to consume 2x in all the mines / quarrys.
   (Two a horse at every mine and quarry, six a day for the three; all or none, short of a full feed nothing is eaten)
+now talk tool usage, how many tools does a mithy make per day and how many is used in a mine of 4 worker
+  (A smithy's two smiths about 27 a day from 13.5 iron, by WORK_SHARE, when it works - it stops at the stock aim; a mine of four wears out about 0.25 a day, one every 4 days)
+lets make the bonus from tools in mine / quarry 30% instead of 50% and make tools where out 2x faster in the mines/quarry and change the default whare from 16 days to 12 days
+  (MINE_TOOL_BOOST 30%; a tool lasts 12 days of work, 6 at a mine or quarry - a mine of four now wears out about 0.67 a day)
+now talk smelter, how much iron per day vs a smithy
+  (Two smelters' hands about 27 iron a day, 31 with tools, from as much ore and coal; a smithy at full work uses 13.5: one smelter for two smithies)
+how much iron ore does an iron mine dig per day per 4
+  (Four miners about 22 ore a day bare, 32 with a fed pair, 28 with tools, 42 with both - about 1.4 smelters' worth)
 
 == Session 5641f795 (2026-12-02) ==
 behind a wall, will bowmen run and pick up arrows if it is close by if they run out
@@ -5567,3 +5575,4 @@ half the production of a bakery per day. (no ratio change, just slower)
 2026-12-02 08:54 UTC  PR #192: A mine's or quarry's horses eat two hay a day each - six for a full mine - and all or nothing: short of a full feed, none is eaten and they go unfed
 2026-12-02 08:55 UTC  PR #194: Mushroom farms: the villagers found one more for every 90 people, not 60 - the first still from 60 (60, 150, 240...)
 2026-12-02 09:07 UTC  PR #195: Bowmen out of arrows run for more to the nearest store within 1.5 bow ranges while none of the dead is within 24 px of the way - off a wall too, mid-fight, with a camp or without; none of the dead within 500 px, the nearest anywhere; the way blocked on the run, they turn back (before: never from a wall, a camp's only to its kitchen tent)
+2026-12-02 09:33 UTC  PR #197: Tools at a mine or quarry make it dig 30% faster (50% before) and wear out twice as fast; a tool lasts 12 days of work (16 before), 6 at a mine
