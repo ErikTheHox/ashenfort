@@ -4880,6 +4880,10 @@ how much iron ore does an iron mine dig per day per 4
   (Four miners about 22 ore a day bare, 32 with a fed pair, 28 with tools, 42 with both - about 1.4 smelters' worth)
 the logic for tool is 15% will follow the TOOL_LIFE. because mines are 30% they will consume the tool 2x faster
   (Asked: farms, at 50%, broke that rule. Answer: derive the wear from the boost - 12 days at 15%, 6 at a mine, 3.6 on a farm)
+NOw is there any building that stands out in production or that might warent a closer look?
+  (Two towns grown 48 days, measured from day 16: no iron chain in either; sheep farms 1.4 wool a worker-day against 7-12 for the rest; fisheries half the other food gatherers; four hay cutters a town; charcoal burners under half their rate; mill, bakery, brick kiln, woodwright, horse farm mostly not wanted)
+yeasterday i ran latest version then 1 hay cutter in a town of 350 it produced far  more than i needed, so alot less for the auto building is needed.  fishery increase its catch by 40%. sheep farms wool production by 35%. make wood to coal 1 to 1 ratio. brick kiln, half the production speed.
+  (Answers: a hay cutter for every 96 horses; 50 wood into 50 coal; wool "actually just do it 2 wool every 4.5 days". Fish every 214 ticks, not 300; a brick batch 720 ticks, not 360)
 
 == Session 5641f795 (2026-12-02) ==
 behind a wall, will bowmen run and pick up arrows if it is close by if they run out

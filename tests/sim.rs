@@ -2733,9 +2733,9 @@ fn a_weaver_weaves_coats_first_and_clothes_to_one_aim() {
 }
 
 /// A sheep farm: its shepherds' flock grows with lambs in spring to
-/// FLOCK_SIZE; every sheep is shorn once every WOOL_DAYS, each on a day of
-/// its own (since 2026-11-25; once a year in summer before) - a flock's
-/// worth in any WOOL_DAYS, a little every day, brought in to the stores -
+/// FLOCK_SIZE; every sheep is shorn WOOL_SHEARS times in WOOL_ROUND days, each
+/// on days of its own (since 2026-11-25; once a year in summer before) - a
+/// flock's worth twice in any WOOL_ROUND, a little every day, brought in to the stores -
 /// and it is thinned on the first day of autumn to FLOCK_KEEP for meat and
 /// hides. Its wool is spun into yarn at the spinner's.
 #[test]
@@ -2753,24 +2753,25 @@ fn a_sheep_farm_keeps_a_flock_for_wool() {
     game.set_stock(Cargo::Wood, 300);
     let flock = |game: &Game| game.buildings[fold as usize].as_ref().map_or(0, |b| b.flock);
     let until = |game: &mut Game, day: u32| {
-        let left = day as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4 - game.clock.tick;
+        // Nothing when already past it: the wool round runs into autumn.
+        let left = (day as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4).saturating_sub(game.clock.tick);
         run(game, left as u32);
     };
     assert_eq!(flock(&game), FLOCK_START);
     // Spring: lambs.
     until(&mut game, SEASON_DAYS - 1);
     assert_eq!(flock(&game), FLOCK_SIZE, "lambs in spring, up to the most the pen keeps");
-    // Over the next WOOL_DAYS the whole flock shorn once, a few a day.
+    // Over the next WOOL_ROUND the whole flock shorn WOOL_SHEARS times, a few a day.
     let made = |game: &Game| game.buildings[fold as usize].as_ref().map_or(0, |b| b.made[0]);
     let (mut most, before) = (0, made(&game));
-    for day in SEASON_DAYS..SEASON_DAYS + WOOL_DAYS {
+    for day in SEASON_DAYS..SEASON_DAYS + WOOL_ROUND {
         let was = made(&game);
         until(&mut game, day);
         most = most.max(made(&game) - was);
     }
-    assert_eq!(made(&game) - before, (FLOCK_SIZE * WOOL_PER_HEAD) as u32, "a unit a head in a round of WOOL_DAYS");
+    assert_eq!(made(&game) - before, FLOCK_SIZE as u32 * WOOL_PER_HEAD as u32 * WOOL_SHEARS, "WOOL_SHEARS shearings a head in a round of WOOL_ROUND");
     assert!(most < FLOCK_SIZE as u32, "spread over the days, not all at once ({most} in one day)");
-    until(&mut game, SEASON_DAYS + WOOL_DAYS + 1);
+    until(&mut game, SEASON_DAYS + WOOL_ROUND + 1);
     assert!(game.wool > 0, "the wool brought in to the stores");
     // The first day of autumn: thinned for meat and hides.
     until(&mut game, 2 * SEASON_DAYS + 1);

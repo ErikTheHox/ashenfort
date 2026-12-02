@@ -4054,7 +4054,7 @@ impl Game {
     /// be carried in.
     /// Each day, at every sheep farm with its pen cleared and a shepherd:
     /// in spring a lamb for every three head, up to FLOCK_SIZE; every sheep
-    /// whose day of its WOOL_DAYS round it is shorn of WOOL_PER_HEAD - each
+    /// whose day of its WOOL_ROUND round it is shorn of WOOL_PER_HEAD - each
     /// sheep's day its own (by the farm and its place in the flock), so the
     /// wool comes a little every day - as the shed has room, left there for
     /// the haulers; on the first day of autumn the flock thinned to FLOCK_KEEP,

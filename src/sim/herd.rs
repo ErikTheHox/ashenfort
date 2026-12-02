@@ -72,9 +72,10 @@ pub fn pig_nights(flock: u8) -> u32 {
 
 impl Game {
     /// The sheep of farm `i`'s flock of `flock` shorn at the midnight that
-    /// begins `day`: each on its own day of the WOOL_DAYS round.
+    /// begins `day`: each on its own WOOL_SHEARS days of the WOOL_ROUND
+    /// round, spread evenly through it.
     pub(crate) fn wool_due(i: usize, flock: u8, day: u32) -> u32 {
-        (0..flock as u32).filter(|&k| (day + crate::rng::hash2(i as u32, k, 31)) % WOOL_DAYS == 0).count() as u32
+        (0..flock as u32).filter(|&k| ((day + crate::rng::hash2(i as u32, k, 31)) * WOOL_SHEARS) % WOOL_ROUND < WOOL_SHEARS).count() as u32
     }
 
     /// The feed at building `i`: the kind there is most of (Grain when
@@ -174,7 +175,7 @@ impl Game {
                 let next = self.clock.day() + 1;
                 let due = Self::wool_due(i as usize, b.flock, next) * WOOL_PER_HEAD as u32;
                 let wool_tip = vec![
-                    format!("THE SHEEP GRAZE - NO FEED. EACH IS SHORN OF {WOOL_PER_HEAD} WOOL EVERY {WOOL_DAYS} DAYS, A FEW EACH NIGHT"),
+                    format!("THE SHEEP GRAZE - NO FEED. EACH IS SHORN OF {WOOL_PER_HEAD} WOOL EVERY {} DAYS, A FEW EACH NIGHT", WOOL_ROUND as f32 / WOOL_SHEARS as f32),
                     if keeper { format!("{due} WOOL TONIGHT - THE DAY {}% GONE", (tonight * 100.0) as u32) } else { why_not.to_string() },
                     format!("WOOL: {} WAITING, ROOM FOR {FULL}", b.stored),
                 ];
