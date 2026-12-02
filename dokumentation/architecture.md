@@ -2766,7 +2766,9 @@ sideways, or sideways and back out of a nook, turning every `HOUND_PROWL` ticks)
 keeps last tick's move (`Skeleton::step`); `Game::lead` aims a shot - a bowman's (`fight`), a
 tower's (`man_towers`), a ballista's (`loose_bolt`) - where it will be when the shot lands.
 
-**Growth** (2026-11-19): `Game::raid_size` - `RAID_GROUP` and one for each `RAID_PEOPLE` (50) of
+**Growth** (2026-12-02): `Game::raid_size(wave)` is `MAIN_FIRST` times the growth that takes it to
+`MAIN_Y2_LAST` at `MAIN_Y2_WAVE`, to the power of the waves before: the plain skeletons, not by the
+people; `mix_over` puts the armoured on top. Till then (2026-11-19): `RAID_GROUP` and one for each `RAID_PEOPLE` (50) of
 `Game::pop`, times `RAID_GROWTH` to the power of the raids before, and from Y2 (the game's
 years, `Game::years_in`: 0 at the start of the founding year, `wave_later` days later with the
 first wave later - `first_raid` and `raids_year2` move by as much) at least

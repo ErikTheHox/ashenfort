@@ -3957,11 +3957,12 @@ fn in_war_the_arrowsmiths_are_staffed_first() {
     assert!(peace < jobs, "in peace fewer, by the plan: {peace} of {jobs}");
 }
 
-/// Raids grow with the town and with every raid, without end - the third
-/// twice the first (the owner, 2026-11-25); the newcomers making up their
-/// minds to come grow with the town too.
+/// The main army grows by the wave, not by the town (the owner,
+/// 2026-12-02): 20 plain skeletons at the first, 150 at the last of Y2
+/// (wave 12), some 20% more a wave between and after, without end; the
+/// newcomers making up their minds to come grow with the town.
 #[test]
-fn raids_and_newcomers_grow_with_the_town() {
+fn raids_grow_by_the_wave_and_newcomers_with_the_town() {
     let town = |people: u32| {
         let mut game = bare_game(73);
         game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
@@ -3971,36 +3972,21 @@ fn raids_and_newcomers_grow_with_the_town() {
         game
     };
     let (small, big) = (town(20), town(200));
-    let people = (small.npcs.len() + small.soldiers.len()) as u32;
-    let rule = RAID_GROUP + people / RAID_PEOPLE;
-    assert_eq!(small.raid_size(1), (rule as f32 * FIRST_RAID).round() as u32, "the first raid, half as big again: {people} people");
-    assert_eq!(small.raid_size(2), (rule as f32 * FIRST_RAID * 1.5).round() as u32, "the second half as big again as the first");
-    assert_eq!(small.raid_size(3), (rule as f32 * FIRST_RAID * 2.0).round() as u32, "the third twice the first");
-    assert_eq!(small.raid_size(4), (rule as f32 * FIRST_RAID * 2.0 * RAID_GROWTH).round() as u32, "growing on from there by the rule");
-    assert!(big.raid_size(1) > small.raid_size(1), "a bigger town, a bigger raid: {} against {}", big.raid_size(1), small.raid_size(1));
-    // (Y1's last raid is still by the rule, a little more than the second.)
-    let y1_last = (1..40).rfind(|&w| small.years_in(small.raid_day(w - 1)) < 1.0).unwrap();
-    // (Two raids in Y1 since 2026-11-26, a raid every 6 days: the first
-    // year's rule goes on into Y2, never shrinking.)
-    assert!(small.raid_size(y1_last) >= small.raid_size(2), "growing raid by raid in Y1: {}", small.raid_size(y1_last));
-    assert!(small.raid_size(y1_last + 1) >= small.raid_size(y1_last), "nor smaller in Y2: {}", small.raid_size(y1_last + 1));
-    assert!(small.raid_size(200) > 10_000, "and no end to it: {}", small.raid_size(200));
-    // The war scaling from Y3's spring (the owner, 2026-11-26; a year
-    // sooner till then): as many as the town's people by mid Y4, a tenth
-    // of them at mid Y3; giants four by mid Y3, thirty to fifty by mid
-    // Y4; necromancers from a quarter into Y3, more each quarter.
-    let big_people = (big.npcs.len() + big.soldiers.len()) as f32;
     let at = |game: &Game, years: f32| (1..400).find(|&w| game.years_in(game.raid_day(w - 1)) >= years).unwrap();
-    let (mid2, mid3, end3) = (at(&big, 2.5), at(&big, 3.5), at(&big, 4.0));
-    // From Y3: a hundred at its first raid, ten times as many a year on,
-    // whatever the town (the owner, 2026-11-26).
-    let y3 = at(&small, 2.0);
-    assert!((100..140).contains(&small.raid_size(y3)), "Y3's first raid a hundred, even on a town of {people}: {}", small.raid_size(y3));
-    let (s3, s4) = (big.raid_size(at(&big, 2.5)), big.raid_size(at(&big, 3.0)));
-    assert!((280..420).contains(&s3), "mid Y3 about 316: {s3}");
-    assert!((900..1300).contains(&s4), "the end of Y3 about a thousand: {s4}");
-    assert!(big.raid_size(mid3) as f32 > big_people * 3.0, "mid Y4 far more than the town's {big_people} people: {}", big.raid_size(mid3));
-    let _ = end3;
+    let y2_last = at(&small, 2.0) - 1;
+    assert_eq!(y2_last, MAIN_Y2_WAVE, "wave {MAIN_Y2_WAVE} is the last of Y2");
+    for game in [&small, &big] {
+        assert_eq!(game.raid_size(1), 20, "the first wave 20, whatever the town");
+        assert_eq!(game.raid_size(MAIN_Y2_WAVE), 150, "150 at the last of Y2");
+    }
+    assert_eq!(small.raid_size(2), 24, "some 20% more a wave");
+    assert_eq!(small.raid_size(MAIN_Y2_WAVE + 1), 180, "and on after Y2 at that");
+    assert!(small.raid_size(200) > 10_000, "no end to it: {}", small.raid_size(200));
+    // The armoured come on top of the plain skeletons.
+    let mix = |w: u32| small.raid_mix(w, small.raid_day(w - 1));
+    let w = (1..100).find(|&w| mix(w).armoured > 0).expect("armoured by wave 100");
+    assert_eq!(mix(w).skeletons, small.raid_size(w), "{} plain and {} armoured", mix(w).skeletons, mix(w).armoured);
+    let (mid2, mid3) = (at(&big, 2.5), at(&big, 3.5));
     // (Giants and necromancers by how many the field holds: with none on
     // it, a raid brings them all.)
     let day = |w: u32| big.raid_day(w - 1);
@@ -7283,7 +7269,7 @@ fn a_stand_in_defends_a_village_nobody_plays() {
     run(&mut game, 4);
     assert!(game.raids_sent >= 1, "the first raid should have come");
     run(&mut game, DAY_TICKS);
-    assert!(game.slain >= RAID_GROUP, "the soldiers should put the first raid down ({} slain, {} still about)", game.slain, game.skeletons.len());
+    assert!(game.slain >= 4, "the soldiers should put the first raid down ({} slain, {} still about)", game.slain, game.skeletons.len());
 }
 
 /// With no horse farm, a horse brought in goes to a farm while its pen has

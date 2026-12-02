@@ -151,8 +151,11 @@ fn a_small_way_rests_two_to_four_waves() {
         for b in &bodies {
             let rested = used.iter().filter(|u| u.1 == b.at).map(|u| k - u.0).min();
             if b.small {
-                // (The first raids come by their ways in turn, resting or not.)
-                assert!(k < RAIDS_SIDES || rested.is_none_or(|n| n > RAID_WAY_RESTS.0), "raid {k}: a small way used again after {rested:?} raids");
+                // (The first raids come by their ways in turn, resting or not;
+                // and a wave of several bodies takes a resting way when too
+                // few others are left - from wave 20 or so since the main
+                // army's table, 2026-12-02.)
+                assert!(k < RAIDS_SIDES || bodies.len() > 1 || rested.is_none_or(|n| n > RAID_WAY_RESTS.0), "raid {k}: a small way used again after {rested:?} raids");
                 used.push((k, b.at));
             }
         }

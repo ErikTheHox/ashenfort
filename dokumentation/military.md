@@ -562,7 +562,16 @@ other castle-building games; the rules are our own.
   `RAID_DAYS_YEAR2`. From 2026-11-25 the second came 3 days after the first, then one every 2
   days, and from the second year one every day.) A raid rises at dawn, one a day at the most: a game
   saved before then, behind these days, has one each dawn till it has caught up.
-- **Raids grow without end** (since 2026-11-19, the owner: "at some point" a raid kills the
+- **The main army by a fixed table** (since 2026-12-02, the owner: "By the last wave of year 2
+  we want 150 skeleton to attack. we dont need to scale army by population, a fixed wave size if
+  preferable. first attack can be 20 skeletons"; [main-army-and-raids-plan.md](main-army-and-raids-plan.md)):
+  a wave's plain skeletons go by its number alone, whatever the town - 20 at the first, 150 at
+  the twelfth, the last of Y2, each about 20% more than the last (`MAIN_FIRST`, `MAIN_Y2_LAST`,
+  `MAIN_Y2_WAVE`), and on at 20% a wave without end (some 2,700 by the end of Y3; the owner's
+  choice): 20, 24, 29, 35, 42, 50, 60, 72, 87, 104, 125, 150, 180. The armoured come on top of
+  them (a share *of* them before), and the other kinds on top as before. Everything below about
+  the skeletons' numbers by the people and by the year is how it was till then.
+- **Raids grow without end** (2026-11-19 to 2026-12-02, the owner: "at some point" a raid kills the
   town): 4 skeletons and one more for every 50 of the town's people, the first raid half as big
   again (since 2026-11-21, the owner: `FIRST_RAID` 1.5); **the second half as big again as the
   first and the third twice the first** (`RAID_RAMP`, since 2026-11-25, the owner: on easy the

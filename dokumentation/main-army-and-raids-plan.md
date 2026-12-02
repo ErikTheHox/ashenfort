@@ -1,4 +1,4 @@
-# The main army and raiding parties (plan, 2026-12-02, not built)
+# The main army and raiding parties (plan, 2026-12-02; part A built)
 
 The owner's ask (2026-12-02): "By the last wave of year 2 we want 150 skeleton to attack. we
 dont need to scale army by population, a fixed wave size if preferable. first attack can be 20
@@ -9,7 +9,7 @@ attacking enemis, take some inspiration from they are billions."
 
 Two parts: **A**, the waves as they are, renamed the *main army*, sized by a fixed table and not
 by the town's people; **B**, *raiding parties*, small bands between and during the main army's
-attacks. Section 6 lists what is left to the owner.
+attacks. Section 6 lists what was left to the owner; section 7 the answers.
 
 ## 1. The waves today
 
@@ -180,3 +180,16 @@ Each phase its own PR.
    small number.
 5. **Its target:** the least defended place (proposed), or the nearest building on its way.
 6. **Warning:** none till it rises (proposed), or a short countdown as the main army's.
+
+## 7. The owner's answers (2026-12-02)
+
+1. The 150 counts **the plain skeletons only**: the armoured come on top of them, as the other
+   kinds do.
+2. **On at 20% a wave** after Y2.
+3. A party **every other day on average**.
+4. A party's size: **15% of the last main army, plus 15% of it times a random 0 to 1** (15% to
+   30%).
+5. It goes for **the least defended** place.
+6. **No warning at all**: no countdown, no horn, no mark on the war map.
+
+Part A (phase 1) built the same day.

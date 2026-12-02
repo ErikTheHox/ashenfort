@@ -1418,46 +1418,17 @@ pub const ARROW_HIT: f32 = 4.0;
 pub const HOUND_ARROW_HIT: f32 = 5.5;
 
 // --- The dead -------------------------------------------------------------------
-/// The dead come in groups of RAID_GROUP skeletons from one place
-/// RAID_DISTANCE from the town hall, deep in the forest: the first group on
-/// the morning of mid-autumn in the first year the hall stands, the second
-/// RAID_DAYS later, and after the second one every RAID_DAYS_LATER (RAIDS_SLOW
-/// come at the slower pace) - two, now and then, as the years go by (a
-/// quarter of the time in the second year, half in the third...).
-pub const RAID_GROUP: u32 = 4;
-/// Raids grow without end (owner, 2026-11-19: at some point a raid kills
-/// the town): RAID_GROUP skeletons and one more for each RAID_PEOPLE of
-/// the town's people, all of it RAID_GROWTH times more with each raid since
-/// the first (about twice a year, raids every 2 days). (RAID_PEOPLE was 25
-/// at first: towns with no defence but ten raiders fell in their first
-/// autumn.)
-pub const RAID_PEOPLE: u32 = 50;
-/// A raid is RAID_GROWTH times bigger with each raid after the first ones
-/// (RAID_RAMP). (By
-/// the game's difficulty till 2026-11-25, when the owner took the choice
-/// out: one scaling, fast and hard - `WAVE_PEOPLE` and below.)
-pub const RAID_GROWTH: f32 = 1.05;
-/// The game ends in its third year (the owner, 2026-11-25: "by the end of
-/// year 3 no one should be alive... scale fast and hard"). The years are
-/// the game's own, Y1 the year the town is founded; `Game::years_in`. From
-/// Y2 on a raid is WAVE_PEOPLE times the town's people, that
-/// growing WAVE_PEOPLE_A_YEAR times over a year - a tenth of the people by
-/// mid Y2, as many as the people by mid Y3 (WAVE_PEOPLE_YEAR), three
-/// times by its end.
-pub const WAVE_PEOPLE: f32 = 1.0;
-/// From Y3 (WAR_YEAR) a raid is at least WAR_FIRST strong at its first,
-/// WAR_A_YEAR times as many a year later - about a third more with each
-/// raid, every RAID_DAYS_YEAR2 - so the dead outgrow any town (the owner,
-/// 2026-11-26: "from year 3 first wave I want 100, then scale even faster,
-/// I want it to overshadow the human population in growth").
-pub const WAR_YEAR: f32 = 2.0;
-pub const WAR_FIRST: f32 = 100.0;
-pub const WAR_A_YEAR: f32 = 10.0;
-/// (A year later since 2026-11-26, the owner: "spring year 3 is the point
-/// we want the war to start scaling" - the giants, the necromancers and the
-/// waves' size all a year on; 2.5, 1.5 and 1.25 till then.)
-pub const WAVE_PEOPLE_YEAR: f32 = 3.5;
-pub const WAVE_PEOPLE_A_YEAR: f32 = 10.0;
+/// The main army (the owner, 2026-12-02: "a fixed wave size", not by the
+/// town's people): MAIN_FIRST plain skeletons at the first wave,
+/// MAIN_Y2_LAST at wave MAIN_Y2_WAVE (the last of Y2, `Game::raid_day`),
+/// each wave the same share larger than the last - some 20% - and on at
+/// that share without end. The armoured and the other kinds come on top.
+/// (By the people till then: RAID_GROUP 4 and one for each RAID_PEOPLE 50,
+/// FIRST_RAID 1.5 times, RAID_RAMP, RAID_GROWTH 1.05 a wave, from Y2
+/// WAVE_PEOPLE by the year, from Y3 WAR_FIRST 100 tenfold a year.)
+pub const MAIN_FIRST: f32 = 20.0;
+pub const MAIN_Y2_LAST: f32 = 150.0;
+pub const MAIN_Y2_WAVE: u32 = 12;
 /// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
 /// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
 /// start of Y2, four by its middle, forty by mid Y3, a hundred and more by
@@ -1470,13 +1441,7 @@ pub const GIANTS_A_YEAR: f32 = 10.0;
 /// necromancer, one more every 1 / NECROS_A_YEAR of a year: six by mid Y3.
 pub const NECROS_YEAR: f32 = 2.25;
 pub const NECROS_A_YEAR: f32 = 4.0;
-/// The first raid is FIRST_RAID times the size the rule gives (the owner,
-/// 2026-11-21: half as big again), and the first raids climb from it by
-/// RAID_RAMP - the third twice the first (the owner, 2026-11-25: it was too
-/// easy, the third smaller than the first) - the rest growing on from the
-/// last of them by RAID_GROWTH. On every difficulty.
-pub const FIRST_RAID: f32 = 1.5;
-pub const RAID_RAMP: [f32; 3] = [1.0, 1.5, 2.0];
+/// Out of sight: beyond this of the town hall and of the town (px).
 pub const RAID_DISTANCE: f32 = 1500.0;
 /// Since 2026-11-21 (the owner) a raid rises at the edge of the map,
 /// RAID_EDGE short of it, the way it comes from - always there, since
