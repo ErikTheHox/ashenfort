@@ -5559,3 +5559,4 @@ Answered:
 2026-12-02 08:41 UTC  PR #191: From a study of the owner's own town - a store stands against what it serves (a storage yard built tight too, none out alone where a spot has a neighbour), lodges in hamlets with the other trades out there; town-layout-study.md
 2026-12-02 08:54 UTC  PR #192: A mine's or quarry's horses eat two hay a day each - six for a full mine - and all or nothing: short of a full feed, none is eaten and they go unfed
 2026-12-02 08:55 UTC  PR #194: Mushroom farms: the villagers found one more for every 90 people, not 60 - the first still from 60 (60, 150, 240...)
+2026-12-02 09:07 UTC  PR #195: Bowmen out of arrows run for more to the nearest store within 1.5 bow ranges while none of the dead is within 24 px of the way - off a wall too, mid-fight, with a camp or without; none of the dead within 500 px, the nearest anywhere; the way blocked on the run, they turn back (before: never from a wall, a camp's only to its kitchen tent)
