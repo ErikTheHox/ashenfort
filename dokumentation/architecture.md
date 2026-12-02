@@ -1320,7 +1320,20 @@ field reaches anywhere in the way's opening (`in_way`: within half its `raid_siz
 its middle, and `RAID_EDGE`), by the wave's dice for that way - else, with none, `raid_from_by`
 as before. A rest is matched to a way by its opening (`in_way`), not by the spot. A valley's
 side gorges (`World::raid_gorge`, `Body::gorge`; 2026-11-30) came after its mouth and were cut
-to a fifth of a wave (`RAID_GORGE_SHARE_MOST`) till 2026-12-01. `raise_dead` asks for the plan, notes the rests and hands it to `raise_bodies`: the horn
+to a fifth of a wave (`RAID_GORGE_SHARE_MOST`) till 2026-12-01. **A raid's own stretch**
+(since 2026-12-01, walled maps only): `Muster::aim` (`dead::Aim`, not saved) is made by
+`Game::make_aim` when the raid's open ground is looked at (`keep_musters`) and again with each
+new tide (`Tide::mark`), keeping its spot while the band still holds it. The band is the cells
+outside the works (`Tide::side`) from 12 px inside the halt's line to `RAID_AIM_BAND` beyond it,
+standable and with a way down the tide; it is walked out (8 neighbours, a count a cell) from
+where the raid's way meets the line, a line cell within `RAID_AIM_REACH` is picked by the dice
+(one off `nav::clearance`'s margin while there are such), and the band counted again from it
+over a window `RAID_AIM_REACH + RAID_AIM_BAND` round it. `Game::aim_step`, before `keeps_rank`:
+one on the band further than the front's half breadth (`RAID_AIM_NEAR` at the least) from the
+spot steps across the tide's slope on the side the counts fall (keeping its distance out),
+else down the counts. Come to it, `keeps_rank` keeps it to a front anchored at the spot (its
+heading the way to the town there), and only those come to it count as gathered. The open
+ground is looked at from the spot (`room_before`). `raise_dead` asks for the plan, notes the rests and hands it to `raise_bodies`: the horn
 once, `waves_risen` up by one, `raid_from` (the largest body's spot) and `raid_spots` (all of
 them) set, the mix dealt out by `RaidMix::split` (largest remainder: to the head), each body
 raised by `raise_body` as a `Muster` carrying the wave's number and its `part`. `raise_wave`

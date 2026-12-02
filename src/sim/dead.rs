@@ -193,6 +193,52 @@ pub struct Muster {
     /// None in a save from before 2026-12-01.
     #[serde(default)]
     pub hounds: Vec<u32>,
+    /// The stretch of the town's works it goes for (`Aim`, since
+    /// 2026-12-01). Not saved: picked anew - by the same dice - after a load.
+    #[serde(skip)]
+    pub aim: Option<Box<Aim>>,
+}
+
+/// Where a raid gathers before the town, by its dice (`Game::make_aim`):
+/// a spot on the halt's line, and how many cells each cell of the band
+/// outside that line (RAID_AIM_BAND deep) is from it over the ground the
+/// dead walk - u16::MAX off the band - over a window of cells. The band's
+/// way to the spot is down those counts (`Game::aim_step`).
+#[derive(Clone, Debug, Default)]
+pub struct Aim {
+    pub at: (f32, f32),
+    /// The tide it was made on (`Tide::mark`): made anew with the tide.
+    mark: u64,
+    x0: i32,
+    y0: i32,
+    w: i32,
+    h: i32,
+    dist: Vec<u16>,
+    /// How near the spot one of it counts as come to it, in px.
+    near: f32,
+}
+
+impl Aim {
+    /// The count at a cell: None off the band, or outside the window.
+    fn at_cell(&self, cx: i32, cy: i32) -> Option<u16> {
+        let (lx, ly) = (cx - self.x0, cy - self.y0);
+        if lx < 0 || ly < 0 || lx >= self.w || ly >= self.h {
+            return None;
+        }
+        Some(self.dist[(ly * self.w + lx) as usize]).filter(|&d| d != u16::MAX)
+    }
+
+    /// The count under a pixel (`at_cell`).
+    fn count(&self, x: f32, y: f32) -> Option<u16> {
+        let c = CELL as f32;
+        self.at_cell((x / c).floor() as i32, (y / c).floor() as i32)
+    }
+
+    /// On the band but not yet near the spot: one of the raid still on its
+    /// way along the town to its stretch.
+    fn on_the_way(&self, x: f32, y: f32) -> bool {
+        self.count(x, y).is_some_and(|d| d as f32 * CELL as f32 > self.near)
+    }
 }
 
 impl Muster {
@@ -1640,7 +1686,7 @@ impl Game {
         // Arrayed, on the march in sight: to its place across the front,
         // and halted - ahead of its rank, before the town till the horn,
         // or after it till its turn.
-        if !s.reached && !self.far_off(s.x, s.y) && self.keeps_rank(s, k, arrays) {
+        if !s.reached && !self.far_off(s.x, s.y) && (self.aim_step(s, k, arrays) || self.keeps_rank(s, k, arrays)) {
             return;
         }
         s.reached |= dir == DIR_GOAL || dir == DIR_NONE;
@@ -1865,7 +1911,10 @@ impl Game {
                     let van = (RAID_VAN * RAID_RANK).min(halt);
                     rank = van + (halt - van) * open;
                 }
-                let at = !s.reached && self.mustered(s.x, s.y, halt);
+                // (A raid going for a stretch of its own counts only those
+                // come to it: one at the line on its way along does not.)
+                let along = self.musters[m].aim.as_ref().is_some_and(|a| a.on_the_way(s.x, s.y));
+                let at = !s.reached && !along && self.mustered(s.x, s.y, halt);
                 (n, here) = (n + 1, here + at as u32);
                 // (A giant counts as up from RAID_GIANT_NEAR short of where
                 // it halts: it sets off with the horn as the rest do, and
@@ -1874,7 +1923,7 @@ impl Game {
                 // thousand at the halt their whole 1,500 ticks - the raid
                 // trials, 2026-11-29.)
                 if s.giant() {
-                    (giants, giants_here) = (giants + 1, giants_here + (!s.reached && self.mustered(s.x, s.y, halt + RAID_GIANT_NEAR)) as u32);
+                    (giants, giants_here) = (giants + 1, giants_here + (!s.reached && !along && self.mustered(s.x, s.y, halt + RAID_GIANT_NEAR)) as u32);
                 }
                 if !s.reached && !self.far_off(s.x, s.y) {
                     let c = CELL as f32;
@@ -1955,7 +2004,20 @@ impl Game {
                 // one house: round a town in the open the line goes all the
                 // way round.)
                 let town = self.breadth_from(f.c);
-                if let Some((left, right)) = self.room_before(f.c, town.max(fold.width) / 2.0 + RAID_FILE) {
+                // (Its own stretch of the works: picked when it is first
+                // looked at, and again with a tide made anew - and the open
+                // ground looked at there.)
+                // (On a walled map - a valley, passes - where every raid
+                // comes by the same few ways and so met the town in the
+                // same few places. On open land each comes from its own
+                // side, and stands before the town as one drop, as ever.)
+                let mark = self.tide.as_ref().map(|t| t.mark);
+                if !self.world.raid_ways.is_empty() && self.musters[m].aim.as_ref().is_none_or(|a| Some(a.mark) != mark) {
+                    let (raid, part, kept) = (self.musters[m].raid, self.musters[m].part, self.musters[m].aim.as_ref().map(|a| a.at));
+                    self.musters[m].aim = self.make_aim(raid, part, f.c, fold.width, kept).map(Box::new);
+                }
+                let from = self.musters[m].aim.as_ref().map_or(f.c, |a| a.at);
+                if let Some((left, right)) = self.room_before(from, town.max(fold.width) / 2.0 + RAID_FILE) {
                     let breadth = left + right;
                     let mut made_for = self.musters[m].room.map(|r| r.1);
                     let mut width = fold.width;
@@ -2091,7 +2153,14 @@ impl Game {
         if self.musters[m].storm.is_some() && self.clock.tick >= go {
             return false;
         }
-        let front = arrays.fronts.get(m).copied().flatten();
+        // (Come to its raid's own stretch: its front is there, the way to
+        // the town from there its heading - not the middle of a raid part
+        // of which is still on its way along the town.)
+        let aimed = self.musters[m].aim.as_ref().filter(|a| a.count(s.x, s.y).is_some()).map(|a| a.at);
+        let front = match aimed {
+            Some(at) => Some(Front { c: at, h: self.heading(at), rank: 0.0, slow: None, hurry: None, storm: None }),
+            None => arrays.fronts.get(m).copied().flatten(),
+        };
         // (Only while its own way goes on with the front's, within sixty
         // degrees: one whose way led off round water, the rest beyond it,
         // was pushed back as far as it walked and stood for good - a giant
@@ -2214,6 +2283,140 @@ impl Game {
     fn berth(&self, x: f32, y: f32) -> f32 {
         let c = CELL as f32;
         WIDE_KEEP.min(self.nav.ridge_at((x / c).floor() as i32, (y / c).floor() as i32) as f32 * WIDE_BERTH)
+    }
+
+    /// The stretch of the town's works raid `raid`'s body `part`, its
+    /// middle at `from` and its front `width` broad, goes for (`Aim`; the
+    /// owner, 2026-12-01: "pick parts that is not fastest to walk by, but
+    /// are possible to attack"): where its way meets the halt's line, the
+    /// band of ground RAID_AIM_BAND deep outside that line walked out from
+    /// there - over what the dead stand on, on their way to the town, cell
+    /// by cell - and of the line's cells so reached within RAID_AIM_REACH,
+    /// one by its dice (one clear of the margin they keep from rock and
+    /// water, while there are such). Then each cell of the band counted
+    /// from that spot. With a spot `kept` from before (a tide made anew, a
+    /// wall gone up), that spot, while the band still holds it: the raid
+    /// does not turn about for every house the villagers build. None with
+    /// no tide, or no way to the line.
+    pub(super) fn make_aim(&self, raid: u32, part: u8, from: (f32, f32), width: f32, kept: Option<(f32, f32)>) -> Option<Aim> {
+        let t = self.tide.as_ref()?;
+        let c = CELL as f32;
+        let near = (width / 2.0).max(RAID_AIM_NEAR);
+        // (The window as far round a spot as the band may be walked from it.)
+        let r = ((RAID_AIM_REACH + RAID_AIM_BAND) / c).ceil() as i32 + 2;
+        let band = |cx: i32, cy: i32| {
+            let (px, py) = ((cx as f32 + 0.5) * c, (cy as f32 + 0.5) * c);
+            self.world.inside(px as i32, py as i32)
+                && t.side(px, py) == super::tide::OUTSIDE
+                && t.near_at(px, py).is_some_and(|d| d >= RAID_MUSTER - 12.0 && d <= RAID_MUSTER + RAID_AIM_BAND)
+                && t.way.dir_at(cx, cy) != DIR_NONE
+                && !self.barred(DeadKind::Skeleton, px, py)
+        };
+        // Each cell of the band in the window round `mid`, counted from `start`.
+        let count_from = |mid: (i32, i32), start: (i32, i32)| {
+            let (x0, y0, w) = (mid.0 - r, mid.1 - r, 2 * r + 1);
+            let mut dist = vec![u16::MAX; (w * w) as usize];
+            let mut queue = std::collections::VecDeque::from([start]);
+            dist[((start.1 - y0) * w + start.0 - x0) as usize] = 0;
+            while let Some((cx, cy)) = queue.pop_front() {
+                let d = dist[((cy - y0) * w + cx - x0) as usize];
+                for (dx, dy) in DIRS {
+                    let (nx, ny) = (cx + dx, cy + dy);
+                    if nx < x0 || ny < y0 || nx >= x0 + w || ny >= y0 + w {
+                        continue;
+                    }
+                    let k = ((ny - y0) * w + nx - x0) as usize;
+                    if dist[k] == u16::MAX && band(nx, ny) {
+                        dist[k] = d + 1;
+                        queue.push_back((nx, ny));
+                    }
+                }
+            }
+            dist
+        };
+        let aim = |spot: (i32, i32)| Aim { at: ((spot.0 as f32 + 0.5) * c, (spot.1 as f32 + 0.5) * c), mark: t.mark, x0: spot.0 - r, y0: spot.1 - r, w: 2 * r + 1, h: 2 * r + 1, dist: count_from(spot, spot), near };
+        // The spot it had, while it is still on the band.
+        if let Some((kx, ky)) = kept {
+            let spot = ((kx / c).floor() as i32, (ky / c).floor() as i32);
+            if band(spot.0, spot.1) {
+                return Some(aim(spot));
+            }
+        }
+        // Down their way from there to the line.
+        let ((mut x, mut y), mut steps) = (from, 0);
+        while t.far_from(x, y)? > RAID_MUSTER {
+            let h = self.heading((x, y));
+            (x, y, steps) = (x + h.0 * c, y + h.1 * c, steps + 1);
+            if steps > 4 * self.world.size / CELL || !self.world.inside(x as i32, y as i32) {
+                return None;
+            }
+        }
+        // (Into the band from where the way meets the line: the nearest of
+        // its cells there.)
+        let met = ((x / c).floor() as i32, (y / c).floor() as i32);
+        let start = (-4..=4).flat_map(|dy| (-4..=4).map(move |dx| (met.0 + dx, met.1 + dy))).filter(|&(cx, cy)| band(cx, cy)).min_by_key(|&(cx, cy)| (cx - met.0).abs() + (cy - met.1).abs())?;
+        let reached = count_from(met, start);
+        let (x0, y0, w) = (met.0 - r, met.1 - r, 2 * r + 1);
+        let on_line = |k: usize| {
+            let (cx, cy) = (x0 + k as i32 % w, y0 + k as i32 / w);
+            let d = reached[k];
+            d != u16::MAX && d as f32 * c <= RAID_AIM_REACH && t.near_at((cx as f32 + 0.5) * c, (cy as f32 + 0.5) * c).is_some_and(|n| n <= RAID_MUSTER + 6.0)
+        };
+        let line: Vec<usize> = (0..reached.len()).filter(|&k| on_line(k)).collect();
+        let clear: Vec<usize> = line.iter().copied().filter(|&k| self.nav.clear_at(x0 + k as i32 % w, y0 + k as i32 / w) == 0).collect();
+        let pick = if clear.is_empty() { &line } else { &clear };
+        let k = *pick.get(((hash01(self.world.seed, raid, 0xA1A0 + part as u32) * pick.len() as f32) as usize).min(pick.len().saturating_sub(1)))?;
+        Some(aim((x0 + k as i32 % w, y0 + k as i32 / w)))
+    }
+
+    /// One of a raid going for a stretch of its own (`Aim`), on the band
+    /// before the town and not yet near it, before the horn: a step along
+    /// the band toward it - true. Else nothing (false): on with its rank,
+    /// as ever. Along the town at the distance out it is (across the
+    /// tide's slope, the way the counts fall), so the raid comes along as
+    /// broad as it came, not one file down the line's edge; where that way
+    /// is barred or does not bring it nearer, down the counts.
+    fn aim_step(&self, s: &mut Skeleton, k: usize, arrays: &Arrays) -> bool {
+        let Some((m, ..)) = arrays.slots.get(k).copied().flatten() else { return false };
+        let mu = &self.musters[m];
+        let Some(aim) = mu.aim.as_ref().filter(|_| mu.storm.is_none()) else { return false };
+        if !aim.on_the_way(s.x, s.y) {
+            return false;
+        }
+        let c = CELL as f32;
+        let (cx, cy) = ((s.x / c).floor() as i32, (s.y / c).floor() as i32);
+        let Some(here) = aim.at_cell(cx, cy) else { return false };
+        let pace = self.pace(s);
+        let open = |x: f32, y: f32| self.world.inside(x as i32, y as i32) && !self.barred(s.kind, x, y) && !self.blocked(s.kind, x, y);
+        // (Across the slope of how far the town is: the step that keeps
+        // its distance out, on the side the counts fall, two cells on.)
+        let along = self.tide.as_ref().and_then(|t| {
+            let d = t.near_at(s.x, s.y)?;
+            let at = |dx: f32, dy: f32| t.near_at(s.x + dx, s.y + dy).unwrap_or(d);
+            let (gx, gy) = (at(c, 0.0) - at(-c, 0.0), at(0.0, c) - at(0.0, -c));
+            let l = gx.hypot(gy);
+            (l > 0.0).then(|| (gx / l, gy / l))
+        }).and_then(|(gx, gy)| {
+            [(-gy, gx), (gy, -gx)].into_iter().filter_map(|(ux, uy)| aim.count(s.x + ux * 2.0 * c, s.y + uy * 2.0 * c).filter(|&d| d < here).map(|d| (d, (ux, uy)))).min_by_key(|&(d, _)| d).map(|(_, u)| u)
+        }).filter(|&(ux, uy)| open(s.x + ux * pace, s.y + uy * pace));
+        let (ux, uy) = match along {
+            Some(u) => u,
+            None => {
+                let Some((tx, ty)) = DIRS.iter().filter_map(|&(dx, dy)| aim.at_cell(cx + dx, cy + dy).filter(|&d| d < here).map(|d| (d, (cx + dx, cy + dy)))).min_by_key(|&(d, _)| d).map(|(_, to)| to) else { return false };
+                let (gx, gy) = ((tx as f32 + 0.5) * c - s.x, (ty as f32 + 0.5) * c - s.y);
+                let l = gx.hypot(gy).max(0.01);
+                (gx / l, gy / l)
+            }
+        };
+        let (gx, gy) = (ux, uy);
+        let l = 1.0;
+        let (nx, ny) = (s.x + gx / l * pace, s.y + gy / l * pace);
+        if !self.world.inside(nx as i32, ny as i32) || self.barred(s.kind, nx, ny) || self.blocked(s.kind, nx, ny) {
+            return false;
+        }
+        s.look = (nx + gx, ny + gy);
+        (s.x, s.y) = (nx, ny);
+        true
     }
 
     /// How broad the open ground is where a raid coming by `from` will
