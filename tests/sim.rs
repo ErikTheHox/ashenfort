@@ -3820,8 +3820,8 @@ fn soldiers_loads_go_before_civil_ones() {
 }
 
 /// A bowman out with a company that has no camp, their quiver empty, goes
-/// for arrows to their garrison - or an arrow supply once it has none - and
-/// comes back with some (2026-11-21:
+/// for arrows to the nearest store with some - since 2026-12-02, with none
+/// of the dead about, anywhere (`ARROW_RUN`) - and comes back with some (2026-11-21:
 /// only a camp's kitchen tent refilled them, and in a long game half the
 /// bowmen on guard stood with empty quivers beside a town full of arrows;
 /// a camp pitched by then has none in its kitchen tent).
@@ -11417,6 +11417,54 @@ fn beside_a_tower_soldiers_stay_up_on_the_wall() {
     assert!(places.iter().any(|&(s, d)| (s - (p.x + 12.5 - 150.0)).abs() < 1.5 && d.abs() < 4.0), "a place on the box of logs at the tower's side: {places:?}");
     assert!(game.soldiers.iter().all(|s| s.up.is_some_and(|u| !u.moving)), "everyone up at their place: {:?}", game.soldiers.iter().map(|s| s.up).collect::<Vec<_>>());
     assert!(went_up.values().all(|&n| n == 1) && went_up.len() == game.soldiers.len(), "each went up the stair once: {went_up:?}");
+}
+
+/// Bowmen up on a wall out of arrows in a fight (the owner, 2026-12-02:
+/// "1.5 bow ranges, closest win ... and enemy is not in the way"): with one
+/// of the dead at the door of an arrow supply close behind the wall, they
+/// hold their places - and do not go to their garrison, out of ARROW_RUN,
+/// either; with the dead out beyond the wall instead, they come down, fill
+/// their quivers there and go back up.
+#[test]
+fn wall_bowmen_run_for_arrows_close_by_with_the_way_clear() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::war::{Duty, Order};
+    let (mut game, _, c) = walled_company(81);
+    game.apply(Command::Order(c, Order::Hold)).unwrap();
+    game.apply(Command::Move(c, (300.0, 292.0))).unwrap();
+    run(&mut game, 2500);
+    assert!(game.soldiers.iter().all(|s| s.up.is_some_and(|u| !u.moving)), "all up on the wall");
+    let supply = game.place_built(pose(Kind::ArrowSupply, 300.0, 380.0, 0.0, -1.0)).unwrap();
+    game.put(supply, Cargo::Arrows, 30);
+    let door = game.buildings[supply as usize].as_ref().unwrap().door_px();
+    let garrison = game.soldiers.iter().find(|s| s.arm == Arm::Bow).unwrap().garrison;
+    assert!(game.buildings[garrison as usize].as_ref().unwrap().goods[Cargo::Arrows as usize] > 0, "arrows in the garrison too");
+    for s in game.soldiers.iter_mut().filter(|s| s.arm == Arm::Bow) {
+        assert!((s.x - door.0).hypot(s.y - door.1) < ARROW_RUN, "the arrow supply within reach of bowman {}", s.id);
+        (s.arrows, s.iron_arrows) = (0, 0);
+    }
+    // (One of the dead held where it is put, never striking.)
+    let hold = |game: &mut Game, at: (f32, f32), ticks: u32| {
+        for _ in 0..ticks {
+            let d = &mut game.skeletons[0];
+            (d.x, d.y, d.wait, d.hp) = (at.0, at.1, u16::MAX, 200);
+            game.tick();
+        }
+    };
+    game.skeletons.push(Skeleton::new(0, door.0, door.1, DeadKind::Skeleton));
+    hold(&mut game, door, 300);
+    let bows = |game: &Game| game.soldiers.iter().filter(|s| s.arm == Arm::Bow).map(|s| (s.duty, s.up.is_some(), s.arrows)).collect::<Vec<_>>();
+    assert!(bows(&game).iter().all(|&(duty, up, n)| duty == Duty::Line && up && n == 0), "the way blocked: all hold their places, empty: {:?}", bows(&game));
+    // (Where each fills their quiver.)
+    let mut filled: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    for _ in 0..2500 {
+        hold(&mut game, (300.0, 150.0), 1);
+        for s in game.soldiers.iter().filter(|s| s.arm == Arm::Bow && s.arrows > 0) {
+            filled.entry(s.id).or_insert((s.x, s.y));
+        }
+    }
+    assert!(bows(&game).iter().all(|&(duty, up, n)| duty == Duty::Line && up && n > 0), "the way clear: all refilled and back up: {:?}", bows(&game));
+    assert!(filled.len() == 5 && filled.values().all(|at| (at.0 - door.0).hypot(at.1 - door.1) < 6.0), "all filled at the arrow supply's door {door:?}: {filled:?}");
 }
 
 /// A tower - and a ballista, which stands on a tower's structure (the

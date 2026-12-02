@@ -1371,10 +1371,19 @@ pub const SOLDIER_LOST: u64 = 200;
 /// strokes are under *Arms*). A bowman looses an arrow at the dead within BOW_RANGE every
 /// SHOOT_TICKS; it flies at ARROW_SPEED, lands up to ARROW_SPREAD off where
 /// it was aimed, and strikes if one of the dead is within ARROW_HIT of where
-/// it lands. With an empty quiver a bowman out with the company gets more
-/// at its camp's kitchen tent, and nowhere else.
+/// it lands. With an empty quiver a bowman out with the company goes for
+/// more (`ARROW_RUN`).
 pub const FRONT_HOLD: f32 = 10.0;
 pub const BOW_RANGE: f32 = 90.0;
+/// A bowman out with an empty quiver - up on a wall or on the ground, with
+/// a camp or without - runs for more to the nearest store holding arrows
+/// whose door is within ARROW_RUN, none of the dead within ARROW_RUN_CLEAR
+/// of the way there; with none of the dead within GUARD_REACH, to the
+/// nearest anywhere (`Game::quiver_store`; the owner, 2026-12-02: "1.5 bow
+/// ranges, closest win ... and enemy is not in the way"). One of the dead
+/// coming into the way, they turn back.
+pub const ARROW_RUN: f32 = BOW_RANGE * 1.5;
+pub const ARROW_RUN_CLEAR: f32 = 24.0;
 /// A company of bowmen alone keeping its ground (`Game::bow_aim`, the
 /// owner, 2026-11-30) stands where the way of the dead comes within
 /// BOW_STAND of it - a little inside its bows' reach - and goes no nearer

@@ -2803,9 +2803,15 @@ most of any one kind, as it does a store among houses.
 
 (Raiders, 2026-11-19 to 26: dropped with the war stable - their `raid_quarry`, keep-off and
 charge. `keep_town_reach` still works out, when the buildings change, where the dead muster
-and what lies near the town.) A bowman whose quiver is empty leaves the line
-(`ride_for_arrows`: `Duty::Refill` to the kitchen tent, the garrison or the nearest store with
-arrows, routed by that building's field; with none, home).
+and what lies near the town.) A bowman whose quiver is empty leaves the line, off a wall too
+(`fight` -> `quiver_store` -> `to_store`: `Duty::Refill` to the nearest store with arrows within
+`ARROW_RUN` whose straight way is clear of the dead (`way_clear`, `ARROW_RUN_CLEAR`; with none
+of the dead within `GUARD_REACH`, the nearest anywhere), routed by that building's field;
+`wanted_up` is false off `Duty::Line`, so one on a wall comes down its stair first). Both looks
+are every tenth tick for each bowman (staggered by id: a look goes over every store and every
+one of the dead); on the run a blocked way turns them back to `Duty::Line`.
+With nowhere to go they hold their place (since 2026-12-02; `ride_for_arrows` before: the
+kitchen tent, the garrison or the nearest store, never from a wall).
 
 The player's commands are `Hire`, `Order`, `Move`, `Home`, `Join`, `Rehire`, `Disband` and
 `Rally`. `Hire(garrison, size, arm)` names the arm: one `Kind::Garrison` raises both swordsmen

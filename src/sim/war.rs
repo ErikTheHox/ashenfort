@@ -1513,9 +1513,13 @@ impl Game {
                     // (A ballista's crew has no quiver.)
                     let quiver = s.arm.bow() && !self.kind_of(s.garrison).is_some_and(|k| k.gun());
                     // There - or, gone for better kit and not for want of
-                    // arrows, the dead come near: back to their place.
+                    // arrows, the dead come near; or, gone for arrows, one
+                    // of the dead come into the way (`way_clear`, looked at
+                    // every tenth tick, as in `fight`): back to their place.
                     let there = (door.0 - s.x).hypot(door.1 - s.y) < 4.0;
-                    if there || !(quiver && s.arrows == 0) && self.dead_near(s.x, s.y, GUARD_REACH) {
+                    let empty = quiver && s.arrows == 0;
+                    let blocked = || empty && (self.clock.tick + s.id as u64).is_multiple_of(10) && !self.way_clear((s.x, s.y), door);
+                    if there || !empty && self.dead_near(s.x, s.y, GUARD_REACH) || blocked() {
                         let store = s.store;
                         if there && quiver {
                             self.quiver_from(s, |game, c, n| game.take(store, c, n));
@@ -2490,17 +2494,6 @@ impl Game {
         self.town_reach = Some(mark);
     }
 
-    /// A bowman with an empty quiver goes back alone for more: to their
-    /// camp's kitchen tent or their own garrison if either has arrows, else
-    /// the nearest store that does; with none anywhere, home to wait.
-    fn ride_for_arrows(&mut self, s: &mut Soldier) {
-        let Some(store) = self.quiver_store(s) else {
-            let g = s.garrison;
-            return self.route_soldier(s, g);
-        };
-        self.to_store(s, store);
-    }
-
     /// Sets the soldier walking to a store's door (`Duty::Refill`).
     fn to_store(&mut self, s: &mut Soldier, store: u16) {
         let Some(door) = self.buildings[store as usize].as_ref().map(|b| b.door_px()) else { return };
@@ -2509,14 +2502,41 @@ impl Game {
         (s.path, s.next, s.duty, s.store) = (path, 0, Duty::Refill, store);
     }
 
-    /// Where a soldier gets arrows: their camp's kitchen tent or their own
-    /// garrison if either has any, else the nearest store that does.
+    /// Where a bowman with an empty quiver runs for arrows (`ARROW_RUN`):
+    /// the nearest store holding some - not a tower's or a ballista's -
+    /// whose door is within ARROW_RUN, with the way there clear of the dead
+    /// (`way_clear`); with none of the dead within GUARD_REACH, the nearest
+    /// anywhere with the way clear. None: nowhere for now.
     fn quiver_store(&self, s: &Soldier) -> Option<u16> {
-        let quiver = |b: &Building| b.built && Cargo::QUIVER.iter().any(|&c| b.goods[c as usize] > 0);
-        let has = |i: u16| self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(quiver);
-        self.kitchen_of(s.company).filter(|&i| has(i)).or(Some(s.garrison).filter(|&g| has(g))).or_else(|| {
-            let stores = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.kind().is_store() && !crew_post(b.kind()) && quiver(b)).map(|b| (i as u16, b.door_px())));
-            stores.min_by(|a, b| (a.1 .0 - s.x).hypot(a.1 .1 - s.y).total_cmp(&(b.1 .0 - s.x).hypot(b.1 .1 - s.y))).map(|(i, _)| i)
+        let quiet = !self.dead_near(s.x, s.y, GUARD_REACH);
+        let mut stores: Vec<(f32, u16, (f32, f32))> = self
+            .buildings
+            .iter()
+            .enumerate()
+            .filter_map(|(i, b)| {
+                let door = b.as_ref().filter(|b| b.built && b.kind().is_store() && !crew_post(b.kind()) && Cargo::QUIVER.iter().any(|&c| b.goods[c as usize] > 0))?.door_px();
+                Some(((door.0 - s.x).hypot(door.1 - s.y), i as u16, door))
+            })
+            .filter(|&(d, ..)| quiet || d <= ARROW_RUN)
+            .collect();
+        stores.sort_by(|a, b| a.0.total_cmp(&b.0));
+        stores.into_iter().find(|&(.., door)| self.way_clear((s.x, s.y), door)).map(|(_, i, _)| i)
+    }
+
+    /// None of the dead within ARROW_RUN_CLEAR of the way from `from`
+    /// straight to `to`, nor of `to` itself - those behind `from`, the way
+    /// leading off from them (beyond the wall a bowman comes down from),
+    /// not counted.
+    fn way_clear(&self, from: (f32, f32), to: (f32, f32)) -> bool {
+        let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+        let len2 = (dx * dx + dy * dy).max(1e-6);
+        !self.skeletons.iter().any(|d| {
+            let t = ((d.x - from.0) * dx + (d.y - from.1) * dy) / len2;
+            if t < 0.0 {
+                return false;
+            }
+            let t = t.min(1.0);
+            (d.x - from.0 - t * dx).hypot(d.y - from.1 - t * dy) < ARROW_RUN_CLEAR
         })
     }
 
@@ -3335,14 +3355,16 @@ impl Game {
             let g = s.garrison;
             return self.route_soldier(s, g);
         };
-        // A bowman with an empty quiver, of a company with no camp
-        // (whose kitchen tent alone refills them), not up on a wall, goes
-        // for more too while some store has arrows: their garrison's, else
-        // the nearest. (With nowhere to refill, in a long game half the
+        // A bowman with an empty quiver goes for more (`quiver_store`), up
+        // on a wall or not, with a camp or not - not from the middle of
+        // their camp work. (With nowhere to refill, in a long game half the
         // bowmen of a company on guard stood with empty quivers beside a
-        // town holding 160 arrows; 2026-11-21.)
-        if s.arm.bow() && s.arrows == 0 && s.up.is_none() && self.camp_of(s.company).is_none() && self.quiver_store(s).is_some() {
-            return self.ride_for_arrows(s);
+        // town holding 160 arrows; 2026-11-21.) Each looks every tenth
+        // tick: a look is over every store and every one of the dead.
+        if s.arm.bow() && s.arrows == 0 && s.work.is_none() && (self.clock.tick + s.id as u64).is_multiple_of(10)
+            && let Some(store) = self.quiver_store(s)
+        {
+            return self.to_store(s, store);
         }
         // Their camp: work on it, to bed in it, or on watch round it.
         let mut watch = None;
@@ -3462,14 +3484,9 @@ impl Game {
                 let aim = self.lead(k, (s.x, s.y), ARROW_SPEED);
                 self.loose(s, aim)
             }
-            // Out of arrows: more from their camp's kitchen tent, if it has
-            // any (they never leave the company for a store elsewhere).
-            Arm::Bow => {
-                let quiver = |i: u16| self.buildings[i as usize].as_ref().is_some_and(|b| Cargo::QUIVER.iter().any(|&c| b.goods[c as usize] > 0));
-                if let Some(store) = self.kitchen_of(s.company).filter(|&i| quiver(i)) {
-                    (s.duty, s.store) = (Duty::Refill, store);
-                }
-            }
+            // Out of arrows, and nowhere near to be had with the way clear
+            // (`quiver_store`): they hold their place.
+            Arm::Bow => {}
         }
     }
 

@@ -240,6 +240,8 @@ other castle-building games; the rules are our own.
     - **Out of reach:** the dead below cannot strike a soldier up on the wall, and they do not
       climb it.
     - **Further:** a bowman up on a wall shoots 1.25 times as far (112 px).
+    - **Out of arrows** they come down for more to a store close behind the wall while the way
+      is clear, and go back up (*Refilling*, since 2026-12-02; before, they stood empty).
     - **Stairs** stand on the inside of every wall: one each side of a gatehouse put in as the
       wall is laid, one near each end, and more between, so none is 96 px from the next (160
       until 2026-11-26, the owner: "tighter" - about 66% more stairs on a long wall). Each
@@ -303,11 +305,12 @@ other castle-building games; the rules are our own.
         whose tent and stable the haulers left without food starved beside full stores; no
         drink since 2026-11-20, when water starved whole companies beside full kitchen tents
         while villagers needed none), or they go hungry, and starve after four days - and
-        riders' horses eat its hay. It is the only place a bowman out with a camp refills their
-        quiver. A company with no camp has its bowmen walk for arrows, once their quiver is empty,
-        to their own garrison, else the nearest store holding some (2026-11-21: with nowhere to
-        refill, half the bowmen on guard in a long game stood with empty quivers beside a town
-        holding 160 arrows). A garrison's, a tower's or a camp's kit is its own soldiers' and is
+        riders' horses eat its hay. A bowman out, with a camp or without, runs for arrows once their
+        quiver is empty to the nearest store holding some - the kitchen tent one among them
+        (see *Refilling*; until 2026-12-02 the kitchen tent was the only place a bowman with a
+        camp refilled, and one without went to their own garrison first, however far; on
+        2026-11-21, with nowhere to refill, half the bowmen on guard in a long game stood with
+        empty quivers beside a town holding 160 arrows). A garrison's, a tower's or a camp's kit is its own soldiers' and is
         never hauled off to another soldiers' store but a camp's kitchen tent; the armory and arrow
         supply give to them all.
       - The **wood pile** keeps 10 wood (a hauler's load). Each fire burns one a night, lit when
@@ -955,8 +958,21 @@ other castle-building games; the rules are our own.
      one bow, not ten. The bowmen of a company posted by a tower with no crew shoot so too
      while they are up on it (on guard, the default order, the company leaves the tower to
      meet the dead within its guard reach; told to hold, it stays up).
-   - **Refilling:** a bowman with an empty quiver fetches more from the nearest store with arrows
-     within 400 px - the arrow supply is for this - and refills at the garrison on getting back.
+   - **Refilling** (since 2026-12-02, the owner: "1.5 bow ranges, closest win. Any bowmen will
+     run for arrows if in that range, and enemy is not in the way"): a bowman out with an empty
+     quiver - up on a wall or on the ground, with a camp or without, in the middle of a fight
+     too - runs for more to the nearest store holding arrows (an arrow supply, an armory, a
+     kitchen tent, a garrison, a warehouse; never a tower's or a ballista's) whose door is within
+     1.5 bow ranges (`ARROW_RUN`, 135 px), so long as none of the dead is within 24 px
+     (`ARROW_RUN_CLEAR`) of the straight way there or of its door - those behind them, beyond
+     the wall they come down from, do not count. The nearest blocked, the next nearest with
+     the way clear. With none of the dead within 500 px (`GUARD_REACH`) they go to the nearest
+     store anywhere, the way clear. One of the dead coming into the way on the run, they turn
+     back to their place, and go again once it is clear. From a wall they go down the nearest
+     stair, and back up to their place with a full quiver. With nowhere to go they hold their
+     place, a bowman with a sword fighting with it. They refill at the garrison too on getting
+     back. (Before: the nearest store anywhere, their own garrison first; never from a wall;
+     with a camp, only at its kitchen tent.)
    - **Standing down:** when the dead are gone, the lances go back to their garrisons.
 5. Armour: leatherworker, iron armour. *Done:*
    - **Iron armour:** the weaponsmith makes it from 2 iron and 1 coal drawn from the stores.

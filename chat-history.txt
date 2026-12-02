@@ -4834,6 +4834,16 @@ can we spread them out against the wall, pick parts that is not "fastest" to wal
 Make it so that the garrison must have weapon smith or a fletcher built before it can be placed
 disbanded troops walks over mountins to go hom literly
 
+== Session 5641f795 (2026-12-02) ==
+behind a wall, will bowmen run and pick up arrows if it is close by if they run out
+even mid combat
+  (Answer: no - bowmen up on a wall never went for arrows, only to a camp's kitchen tent; on the ground they did, mid-fight too, to their own garrison first however far; arrows shot are never picked up)
+1.5 bow ranges, closest win. Any bowmen will run for arrows if in that range, and enemy is not in the way
+Answered:
+  Out of range: Walk far once quiet (Recommended)
+  In the way: Within 24 px of the line
+  Mid-run: Turn back (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
