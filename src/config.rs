@@ -1073,10 +1073,12 @@ pub const SMELT_BATCH: u8 = 5;
 /// A charcoal kiln is filled with KILN_WOOD wood, felled and carried there by
 /// its burner, then burns on its own for KILN_DAYS and leaves KILN_COAL coal,
 /// which waits at the kiln for carts to fetch. While it burns or holds coal
-/// its burner is free for other work.
+/// its burner is free for other work. (Two days since 2026-12-02, the owner:
+/// "make charcoal burner produce coal in 2 days, but same output"; four
+/// before.)
 pub const KILN_WOOD: u32 = 50;
 pub const KILN_COAL: u32 = 25;
-pub const KILN_DAYS: u32 = 4;
+pub const KILN_DAYS: u32 = 2;
 
 // --- Arms ---------------------------------------------------------------------
 /// Every military building is the player's to place: the villagers never

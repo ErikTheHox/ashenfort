@@ -4877,6 +4877,11 @@ Answered:
   Coal demand: Count them (Recommended)
   Lock: No lock (Recommended)
   (Measured on generated towns over two seasons: with a coal mine by day 9, bricks as before; on a map with no coal seam in reach - one charcoal burner, short of wood till day 14 - the first bricks on day ~17 instead of ~10, about 100 by day 20 against 160 by day 12)
+make charcoal burner produce coal in 2 days, but same output. vilagers found the first charcoal burner at the same time as a kiln is built
+Answered:
+  Trigger: When the kiln is marked (Recommended)
+  Coal mine: Skip it (Recommended)
+  (Measured on the same two towns: seed 1 marks a coal mine on day 5 - no change; on seed 2 the coal-short rule had marked a burner a day before the kiln, and the two-day burn brings the first bricks to day ~15-16 from ~17-18. What holds them now is the filling: one burner fells and carries the 50 wood, about five days)
 
 == Session 005d0de3 (2026-12-02) ==
 Now show me base production/resource production building and how many buildings next in the chain they can fead, in test / simulations / with optimal performance
