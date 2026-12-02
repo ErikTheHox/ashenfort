@@ -1397,15 +1397,17 @@ mine short of its pair is sent a horse, from the nearest horse farm with more th
 pair or from a wagon's horse; once at a mine, a horse stays there for good. Then the horses eat,
 where they are. In spring and summer the horses at a horse farm, a mine or a farm's pasture
 graze their pen and need nothing else, while at least 30% of it is grass (unworn ground that
-grows, with nothing on it but stubble). Otherwise a unit of hay each - hay is their only feed - of what is kept where they stand (a
-store's own, or the hay haulers bring to a mine, a horse farm or a farm). A
+grows, with nothing on it but stubble). Otherwise a unit of hay each - two at a mine or quarry, its gin pair and
+its cart horse alike (`MINE_HAY_PER_HORSE`, since 2026-12-02, the owner's: six a day for a mine's three) - hay is
+their only feed - of what is kept where they stand (a store's own, or the hay haulers bring to a mine, a horse
+farm or a farm), all of it or none: short of enough for every horse there, none is eaten and none is fed. A
 mine's pair walks the horse gin while its miners are at work, round and round the pole, and the
 mine digs half again as fast - but only on a day both were fed; otherwise they rest in the
 mine's pen by the hay. A horse farm's herd goes about its pen in pairs between the grass and the
 hay; it raises more only while its herd is fed and horses are wanted. Fed horses beyond the
 farms' breeding pairs, and wagon horses, are the spare ones that draw horse carts. Hay comes from the farms: while the stores hold less
 than the horses need - eight days a horse in spring; from summer on enough for every horse
-until next summer, as far as the stores have room - a farm mows the grass on its land in summer
+until next summer (a mine's counted twice), as far as the stores have room - a farm mows the grass on its land in summer
 and autumn once the day's reaping is done (up to 600 pixels a day, 5 to a unit of hay - since 2026-11-19, was 300 and 20; the mown grass grows back as
 stubble that can be mown again), and every second unit of wheat reaped leaves one of straw. The
 hay waits at the farm for someone to carry it in; storage yards hold it too. The first settlers
@@ -1644,7 +1646,7 @@ shows its ore out and its dig batch; a charcoal burner its kiln (50 wood > 25 co
 are used (mines, woodcutters, foresters, farms, and the workshops above since 2026-11-30) a second
 block: the tools, one used up at a time, here of the most kept (two a place), > how much faster its
 people work for them ("+50%" with one a worker, "+15%" at a workshop), and the ring how far the next tool has worn out; a mine a third block for its horses
-(since 2026-11-24): the hay they eat (one a horse a day) here of the most kept, > "+50%" while a
+(since 2026-11-24): the hay they eat (two a horse a day since 2026-12-02) here of the most kept, > "+50%" while a
 fed pair walks its gin (+0% without), and the ring the day their feed lasts ("-" unfed), its tip
 saying how many horses there are and whether they were fed or graze; its pen; its problems as the status overlay's signs (on fire, nobody
 works here, full, a good crossed for what it is out of or short of; words only for what has no

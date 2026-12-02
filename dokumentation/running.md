@@ -518,7 +518,7 @@ size with the first wave on its default day, each plank and both buttons are fou
 21. Loose stones are mined, each whole in one trip, and do not come back.
 22. A forester far from the stores gets a storage yard.
 23. Every store keeps its own goods; the village totals are their sum; the hall among houses pulls wood and bread from a store standing alone.
-24. Horses eat only hay: with grain but no hay they go unfed and do not work the mine; in spring they graze their pen.
+24. Horses eat only hay, two a horse a day at a mine - all of it or none: one short of a full feed, nothing is eaten and the pair does not work; with grain but no hay they go unfed; in spring they graze their pen.
 25. Farms make hay while there are horses to feed.
 26. A brewery fills a barrel with every batch and brews nothing without; barrels add room for food.
 27. A carpenter's makes barrels and carts from wood; and its targets stop at what is used: 300 people with one main store want no more than 20 barrels and 4 carts, and a logistics center wants its horse carts most.
