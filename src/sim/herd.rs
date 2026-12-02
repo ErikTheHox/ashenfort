@@ -6,6 +6,10 @@
 //! worked out from the clock and the rules - not from the people at work.
 //! A farm without its keeper, or its pen still to clear, does nothing at
 //! midnight: its rings are empty.
+//! A horse farm's foal is the exception: raised by its breeders' work
+//! (`Game::breed`), its ring is the work done toward it and its time the
+//! breeders' working hours left (the owner, 2026-12-02: "you know when the
+//! next horse is gonna be produced").
 
 use super::building::Kind;
 use super::npc::{Cargo, PIG_FEED};
@@ -85,7 +89,7 @@ impl Game {
     pub fn herd_rows(&self, i: u16) -> Vec<HerdRow> {
         const FULL: u32 = (MINE_SLOTS * SLOT_UNITS) as u32;
         let Some(Some(b)) = self.buildings.get(i as usize) else { return Vec::new() };
-        if !b.built || !matches!(b.kind(), Kind::PigFarm | Kind::SheepFarm) {
+        if !b.built || !matches!(b.kind(), Kind::PigFarm | Kind::SheepFarm | Kind::Stable) {
             return Vec::new();
         }
         // (Nothing comes of midnight without a keeper, or with the pen to clear.)
@@ -126,6 +130,44 @@ impl Game {
                     HerdRow { label: "PIGLETS", feed: Some((feed_c, need, feed_have, keep)), out: None, figure: if growing { format!("+{born}") } else { "FULL".to_string() }, progress: (keeper && fed).then_some(tonight), tip: grow_tip },
                     HerdRow { label: "SLAUGHTER", feed: None, out: Some((Cargo::Meat, meat, b.yard[0] as u32, HERD_YARD as u32)), figure: String::new(), progress: (keeper && fed).then(|| (1.0 - left / cycle as f32).clamp(0.0, 1.0)), tip: cull_tip },
                 ]
+            }
+            Kind::Stable => {
+                // A foal for every HORSE_TICKS of the breeders' work, counted
+                // in `stored` by the 60 ticks (`breed`), by day only, while
+                // its horses are fed and a horse is wanted somewhere.
+                let full = HORSE_TICKS / 60;
+                let raised = (b.stored as u32).min(full);
+                let wanted = self.horses_wanted() > 0;
+                let breeding = keeper && b.horsed && wanted;
+                // When: the work left shared by the breeders, from what is
+                // left of today's working hours, then whole working days.
+                let (wake, evening, _) = self.clock.schedule();
+                let left = (full - raised) as f32 * 60.0 / b.workers.max(1) as f32 / DAY_TICKS as f32;
+                let today = (evening - tonight.max(wake)).max(0.0);
+                let when = match ((left - today) / (evening - wake).max(0.01)).ceil() {
+                    _ if left <= today => "TODAY".to_string(),
+                    d if d <= 1.0 => "TOMORROW".to_string(),
+                    d => format!("IN {} DAYS", d as u32),
+                };
+                let hay = b.goods[Cargo::Hay as usize];
+                let hay_keep = super::haul::supplies(b).iter().find(|s| s.0 == Cargo::Hay).map_or(0, |s| s.1);
+                let grazing = matches!(self.clock.season(), crate::time::SPRING | crate::time::SUMMER) && self.grazes(b);
+                let hours = HORSE_TICKS / (DAY_TICKS / 24);
+                let tip = vec![
+                    format!("A FOAL FOR EVERY {hours} HOURS OF A BREEDER'S WORK - THE NEXT {}% RAISED", raised * 100 / full),
+                    if !keeper {
+                        why_not.to_string()
+                    } else if !b.horsed {
+                        "THE HORSES ARE NOT FED: NO FOAL TILL THEY HAVE HAY".to_string()
+                    } else if !wanted {
+                        "NO HORSE WANTED AT A MINE OR FOR A CART: NO FOAL TILL ONE IS".to_string()
+                    } else {
+                        format!("NEXT FOAL {when} - {} BREEDER{} AT WORK", b.workers, if b.workers == 1 { "" } else { "S" })
+                    },
+                    if grazing { "THE HORSES GRAZE THE PEN - NO HAY".to_string() } else { format!("HAY: 1 A HORSE A DAY - {} FOR {}, {hay} HERE, KEEPS UP TO {hay_keep}", b.horses, b.horses) },
+                ];
+                let eat = if grazing { 0 } else { b.horses as u32 };
+                vec![HerdRow { label: "FOAL", feed: Some((Cargo::Hay, eat, hay, hay_keep)), out: None, figure: "+1".to_string(), progress: breeding.then_some(raised as f32 / full as f32), tip }]
             }
             _ => {
                 // Wool: the sheep whose day it is, shorn at midnight.
