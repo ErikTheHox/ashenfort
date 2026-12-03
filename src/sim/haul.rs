@@ -35,7 +35,7 @@ pub struct Haul {
 }
 
 /// The kinds of store there are: a building looks to the nearest of each.
-const STORE_KINDS: [Kind; 3] = [Kind::TownHall, Kind::Warehouse, Kind::StorageYard];
+const STORE_KINDS: [Kind; 4] = [Kind::TownHall, Kind::Warehouse, Kind::StorageYard, Kind::Yard];
 
 /// What households eat as it comes. A store among houses is short of food
 /// when it is short of all of these together, not of each.
