@@ -650,6 +650,13 @@ pub const HAUL_LOADS: u32 = 4;
 /// the store and on to where it goes, plus HAUL_WALK px (so that the very
 /// nearest do not win on a step or two alone).
 pub const HAUL_WALK: f32 = 40.0;
+/// Of all the errands taken on, at least one in TARGET_TRIPS is a load by
+/// the player's targets and ticks on the yards and barns, while there is one
+/// to carry (the owner, 2026-12-03: "a minimum of like 10% of all work").
+pub const TARGET_TRIPS: u32 = 10;
+/// Less than a full load is carried to a target only from a store within
+/// this many px ("so he does not travel across the world for 5 leather").
+pub const TARGET_NEAR: f32 = 300.0;
 /// A carpenter makes from wood: two barrels from a unit, a cart from three,
 /// a horse cart from five, each batch in so many ticks.
 pub const BARREL_TICKS: u32 = 240;

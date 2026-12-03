@@ -1076,7 +1076,8 @@ teleports"). Pointing at a store shows its card (see "Building cards").
 
 ### What a store gathers and sends away
 
-Every store has a setting for every good it keeps:
+Every store has a setting for every good it keeps (a storage yard or a barn always on `AUTO`
+since 2026-12-03, the player setting what it takes and how much instead: *Targets*, below):
 
 | Setting | What the store does with the good |
 |---|---|
@@ -1107,27 +1108,42 @@ built, marked out or removed.
 So the yard beside a forester out in the forest empties its wood toward the houses, and the
 warehouse beside a mill gathers wheat.
 
-**Forbidden goods** (since 2026-12-02, the owner: "a way to disable input of resources ... a
-button to disable/allow all, then ability to disable individual input"; Banished has no such
-filter on its barns and stockpiles, only limits on what is made, so this is the stockpile
-filters of other builders). A storage yard or a barn can be forbidden any good it keeps, or all
-of them at once. A forbidden good has no room there: nobody brings it or hands it in, and
-working out what a store gathers looks past it to the nearest store that is not forbidden it.
-What the store already holds of it is sent away (SENDS AWAY), to a store that gathers it or one
-nearer the middle of the village; it can still be taken out as ever. Allowed again, all is as
-before (`Building::barred`, `Command::Bar`).
+**Ticked goods** (since 2026-12-02, the owner: "a way to disable input of resources"). A storage
+yard or a barn takes the goods ticked on its card - all of them to begin with. An unticked good
+has no room there: nobody brings it or hands it in, and working out what a store gathers looks
+past it to the nearest store that takes it. What the store already holds of it is carried away to
+a yard or barn that takes it, anywhere, as long as one has room (`Building::barred`, `Command::Bar`).
 
-Click a store to pin its card, and click a good on it to
-change what the store does with it: gather (pull), send away (empty), keep, and back to auto. The
-mouse over a good names it with its setting, "(auto)" if the store worked it out, "(set)" if you
-did. **A yard's or barn's card** (since 2026-12-02, the owner: "a tighter design more like the
-top menus list of items, can use up to 2 columns") lists its goods as lines under their groups,
-two side by side, as the top bar's table: a box, the top bar's small icon, the name, what is
-here, and the mark for what it does with the good. The box is ticked while the good is allowed
-and empty while it is forbidden (the line dimmed); a click on the box forbids it or allows it
-again, a click on the rest of the line sets what the store does with it as before. Over the
-goods, ALLOW ALL and FORBID ALL: pressed in when all are allowed or all forbidden, neither when
-some are. Its health is under its capacity. The town hall has no card since 2026-11-29: what it stored is its barn's and yard's, each
+**Targets** (since 2026-12-03, the owner: "0 is no target. but if you set 100, haulers will want
+to fill up to that number"; in place of setting whether a yard or barn gathers a good or sends it
+away). Each good at a yard or barn may have a target (`Building::targets`,
+`Command::StoreTarget`), at most what the store has room for:
+
+- A store under its target is filled up to it, by whole loads, from another yard or barn.
+- Between yards and barns only what is **over** a store's own target is moved, for any reason;
+  with no target, all of it. Whoever uses a good - workshops, building sites, houses, markets,
+  soldiers - takes it from the nearest store whatever its target.
+- Which store it comes from is weighed: what there is to carry, up to a load, over the walk. Less
+  than a load is fetched only from within `TARGET_NEAR` (300 px) - unless the whole target is less.
+- A good with no target is still evened out between the stores as the table above says, after the
+  targets; a store with a target is never brought more than that this way. (It may hold more: people
+  hand in what they bring at the nearest store with room, and a nearly full store sends a load on.)
+- A store that has run out of a good used near it is brought a load urgently, target or not.
+- These loads, and unticked goods carried away, wait for other work - but at least one errand in
+  `TARGET_TRIPS` (10) is one of them while there is one to carry, before all but the starred
+  sites, the soldiers' loads, arms waiting at a smith and an upgrade's materials. While a logistics
+  center's haulers wait for loads, the carrying is theirs.
+
+Click a store to pin its card. On a garrison's, an armory's or another store's of the soldiers or
+the haulers, click a good to change what the store does with it: gather (pull), send away
+(empty), keep, and back to auto; the mouse over a good names it with its setting, "(auto)" if the
+store worked it out, "(set)" if you did. **A yard's or barn's card** lists its goods two side by
+side, as the statistics do (since 2026-12-03, the owner's): a box, the small icon (the name in its
+tip), what is here, and the target between a - and a +. A click on the box or the icon ticks the
+good or unticks it (the icon dimmed). The - and + step the target by 10 (Shift 100, Ctrl 1,000),
+a click on the figure types it (Enter sets it, Escape leaves it); it is gold once met, red while
+the store holds less. Over the goods, CHECK ALL and CLEAR tick and untick them all, pressed in
+when all are; the targets stay. Its health is under its capacity. The town hall has no card since 2026-11-29: what it stored is its barn's and yard's, each
 clicked for its own; clicked, the hall opens only the town plan. `Esc` or a second click closes it.
 
 ### Building cards
@@ -1663,8 +1679,8 @@ foragers, hunters, fishers, hay cutters, farms and the sheep and pig farms - hav
 batch to show. A store's card,
 pinned, is one page under headings (since 2026-11-21; two tabs before): STORAGE - its capacity as
 a bar, what is nearly full - and LOGISTICS - every good it has room for, held or not, to set what
-it gathers and sends (a logistics center's WORK and HAULING IN THE TOWN come first). Pinned, the
-goods stand in groups under their names, as Whisker Wood's warehouse (2026-11-20): FOOD (what is
+it gathers and sends, or a yard's or barn's ticks and targets (a logistics center's WORK and HAULING IN THE TOWN come first). Pinned, the
+goods stand in groups under their names (a yard's or barn's in the same order, without the names), as Whisker Wood's warehouse (2026-11-20): FOOD (what is
 eaten), RAW MATERIALS (wood, stone, clay, hemp, grain, hides, wool, hay, water), ORES
 AND FUEL (coal, iron ore), GOODS (the rest made in the town) and ARMS AND GEAR.
 

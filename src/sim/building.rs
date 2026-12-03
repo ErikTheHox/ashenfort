@@ -4571,6 +4571,11 @@ pub struct Building {
     /// as ever. All false: it takes everything it keeps.
     #[serde(with = "crate::save::by_good")]
     pub barred: [bool; GOODS],
+    /// How much of each good the player wants a yard or barn to hold (the
+    /// owner, 2026-12-03); 0: no target. Haulers fill it up to that from the
+    /// other yards and barns, and take only what is over it to them (`gives`).
+    #[serde(default = "super::no_targets", with = "crate::save::by_good")]
+    pub targets: [u32; GOODS],
     /// A wall's or moat's section: its own pixels along the line (`wall.rs`).
     pub line: Option<Box<super::wall::Piece>>,
     /// A fishery's deck along the water's edge, laid when it is finished:
@@ -4711,6 +4716,14 @@ impl Building {
         }
         let barrelled = [Cargo::Food, Cargo::Meat, Cargo::Fish, Cargo::Ale].iter().any(|&c| c as usize == cargo);
         if base > 0 && barrelled { base + self.goods[Cargo::Barrels as usize].min(BARRELS_COUNTED) * BARREL_ROOM } else { base }
+    }
+
+    /// How much of a good it may give up to a building of kind `to`: all it
+    /// holds - but to another yard or barn only what is over its own target
+    /// (of a barred good, all of it).
+    pub fn gives(&self, to: Kind, cargo: usize) -> u32 {
+        let kept = if to.holds().is_some() && !self.barred[cargo] { self.targets[cargo] } else { 0 };
+        self.goods[cargo].saturating_sub(kept)
     }
 
     /// What a yard or barn holds against its total: everything but carts.

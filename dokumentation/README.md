@@ -22,6 +22,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [roadmap.md](roadmap.md) | Decisions taken and what comes next |
 | [clothing-plan.md](clothing-plan.md) | Clothes and coats against the winter cold: the weaver, the sheep farm, wool, leather coats |
 | [happiness-plan.md](happiness-plan.md) | Contentment, unrest and house tiers by roof (thatch, shingles, tiles), the tile kiln and pottery (pottery taken out 2026-12-02) |
+| [npc-bonuses-plan.md](npc-bonuses-plan.md) | Plan: happiness out, bonuses for each villager and soldier instead (coats, ale), flat prices for house tiers |
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [mushroom-farm/](mushroom-farm/README.md) | Screenshots of the mushroom farm (2026-12-02): its shed, the racks of mushroom logs, the log stack and the baskets of forage |
 | [bottom-bar/](bottom-bar/README.md) | Screenshots of the bottom bar (2026-12-02): the build menu's nine tabs, the food in two, and the minimap at 1920, 1600 and 1366 wide |
@@ -40,7 +41,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [world-types/](world-types/README.md) | Screenshots of the generated maps: the four kinds of map, fjords, peaks, trickles and fords |
 | [roads/](roads/README.md) | Stone roads: the cobbles, by day and under snow, and the rows they were before |
 | [companies/](companies/README.md) | Screenshots of the army's companies: a garrison's panel, a company's order menu, a joined company |
-| [store-card/](store-card/README.md) | Screenshots of a storage yard's and a barn's card as a list of goods with boxes to forbid them (2026-12-02), and before |
+| [store-card/](store-card/README.md) | Screenshots of a storage yard's and a barn's card: a list of goods, each with a box and a target (2026-12-03), and before |
 | [camps/](camps/README.md) | Screenshots of a company's camp: pitching at dusk, asleep at night with its watch, the line in the morning |
 | [art-todo.md](art-todo.md) | Images in the game that are stand-ins and still need generating with PixelLab - what each is, its command and how to check it, for whoever (or whatever AI) does it |
 | [hunting/](hunting/README.md) | Screenshots of the hunter's lodge beside the forager's hut, the tannery's barrels at work, and the leatherworker's cutting table |

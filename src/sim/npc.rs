@@ -1774,6 +1774,19 @@ impl Game {
         }
     }
 
+    /// How much of `c` may be carried from store `from` on to `to`: between
+    /// two yards or barns no more than is over the first's target
+    /// (`Building::gives`), and up to the other's target, if it is under it,
+    /// in whole loads. No limit otherwise.
+    fn store_load(&self, from: u16, to: u16, c: Cargo) -> u32 {
+        let (Some(Some(f)), Some(Some(t))) = (self.buildings.get(from as usize), self.buildings.get(to as usize)) else { return u32::MAX };
+        if !t.built || t.kind().holds().is_none() {
+            return u32::MAX;
+        }
+        let gap = t.targets[c as usize].saturating_sub(t.goods[c as usize]);
+        f.gives(t.kind(), c as usize).min(if gap > 0 { gap.next_multiple_of(CARRY_MAX as u32) } else { u32::MAX })
+    }
+
     pub fn extras_of(&self, job: u16) -> &'static [(Cargo, u32)] {
         self.recipe_of(job).map_or(&[], |(_, to, ..)| extras(to))
     }
@@ -2782,6 +2795,16 @@ impl Game {
                 (best, best_d, haul, why) = (h.from, -2.0, Some(k), super::explain::Errand::UpgradeLoad);
             }
         }
+        // One errand in TARGET_TRIPS at least is a load by the stores'
+        // targets and ticks, before any work but the above.
+        let asked = || self.hauls.iter().enumerate().filter(|(_, h)| h.asked && h.loads > 0).max_by(|a, b| worth(a.1).total_cmp(&worth(b.1))).map(|(k, h)| (k, h.from));
+        if best == NONE
+            && loads
+            && self.since_asked + 1 >= TARGET_TRIPS
+            && let Some((k, from)) = asked()
+        {
+            (best, best_d, haul, why) = (from, -2.0, Some(k), super::explain::Errand::Asked);
+        }
         let dist2 = |b: &Building| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2);
         // A crew with nothing to do carries out what its own workplace has
         // made before it looks for other work.
@@ -2871,7 +2894,7 @@ impl Game {
         // four times as near.
         let nearest_haul = |urgent: bool, within: f32| {
             let from = |(k, h): (usize, &Haul)| self.buildings[h.from as usize].as_ref().map(|b| (k, h.from, dist2(b), worth(h)));
-            self.hauls.iter().enumerate().filter(|(_, h)| h.loads > 0 && h.urgent == urgent).filter_map(from).filter(|&(_, _, d, _)| d < within).max_by(|a, b| a.3.total_cmp(&b.3)).map(|(k, f, d, _)| (k, f, d))
+            self.hauls.iter().enumerate().filter(|(_, h)| h.loads > 0 && h.urgent == urgent && !h.asked).filter_map(from).filter(|&(_, _, d, _)| d < within).max_by(|a, b| a.3.total_cmp(&b.3)).map(|(k, f, d, _)| (k, f, d))
         };
         if best == NONE && loads {
             for &p in &self.pickups {
@@ -2886,12 +2909,21 @@ impl Game {
                 (best, haul, why) = (from, Some(k), super::explain::Errand::UrgentHaul);
             }
         }
-        // Else any other load of the haulers'.
-        if best == NONE
-            && loads
-            && let Some((k, from, _)) = nearest_haul(false, f32::MAX)
-        {
-            (best, haul, why) = (from, Some(k), super::explain::Errand::Haul);
+        // Else any other load of the haulers' - but one the stores only even
+        // out by themselves gives way to one by their targets and ticks.
+        if best == NONE && loads {
+            let next = nearest_haul(false, f32::MAX);
+            let evens = |k: usize| self.buildings[self.hauls[k].to as usize].as_ref().is_some_and(|b| b.built && b.kind().holds().is_some());
+            if let Some((k, from)) = if next.is_none_or(|(k, ..)| evens(k)) { asked() } else { None } {
+                (best, haul, why) = (from, Some(k), super::explain::Errand::Asked);
+            } else if let Some((k, from, _)) = next {
+                (best, haul, why) = (from, Some(k), super::explain::Errand::Haul);
+            }
+        }
+        if why == super::explain::Errand::Asked {
+            self.since_asked = 0;
+        } else if best != NONE {
+            self.since_asked = self.since_asked.saturating_add(1);
         }
         n.errand = why;
         if let Some(h) = haul.map(|k| &mut self.hauls[k]) {
@@ -3488,7 +3520,7 @@ impl Game {
                     self.take_cart(n, n.dest, self.kind_of(n.job) == Some(Kind::Logistics));
                     // (No more than the workplace keeps: of a supply, its
                     // keep; of what a workshop works on, a day's worth.)
-                    let room = self.room_at(n.drop, n.cargo);
+                    let room = self.room_at(n.drop, n.cargo).min(self.store_load(n.dest, n.drop, n.cargo));
                     n.carry = self.take(n.dest, n.cargo, n.capacity().min(room)) as u8;
                     if n.carry == 0 {
                         n.drop = NONE;
