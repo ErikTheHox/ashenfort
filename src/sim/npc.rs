@@ -934,7 +934,7 @@ impl Game {
     /// spare horses (2026-11-24: a horse come to a center already fed that
     /// morning once drew one unfed).
     fn horse_free(&self, store: u16) -> bool {
-        self.carts_out[1] < self.spare_horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0)
+        self.horse_carts_out() < self.spare_horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0)
     }
 
     /// Puts the hauler's cart into a store, if it has room for one.
@@ -962,7 +962,7 @@ impl Game {
     /// delivered).
     fn cart_for(&self, n: &Npc) -> Option<u16> {
         let has = |i: u16, c: Cargo| self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.goods[c as usize] > 0);
-        let drawn = self.carts_out[1] < self.spare_horses && self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed);
+        let drawn = self.horse_carts_out() < self.spare_horses && self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed);
         if has(n.job, Cargo::Carts) || (drawn && has(n.job, Cargo::HorseCarts)) {
             return Some(n.job);
         }
@@ -1275,6 +1275,7 @@ impl Game {
         // (A mine's own cart is lost with them; the mine is sent another horse.)
         if let Some(Some(b)) = self.buildings.get_mut(n.mine_cart as usize) {
             b.cart_away = false;
+            b.carts_out = b.carts_out.saturating_sub(1);
         }
         if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
             b.builders = b.builders.saturating_sub(1);
@@ -1355,7 +1356,9 @@ impl Game {
             self.make_camp(n, &now.road);
         }
         // A farmer, forester or miner at work wears down a tool.
-        if matches!(n.state, State::Work | State::Chop | State::Buck) && !(self.clock.season() == WINTER && self.kind_of(n.job) == Some(Kind::Farm)) {
+        // (And a mason building or mending.)
+        let mason = n.state == State::Build && self.kind_of(n.job) == Some(Kind::Mason);
+        if (mason || matches!(n.state, State::Work | State::Chop | State::Buck)) && !(self.clock.season() == WINTER && self.kind_of(n.job) == Some(Kind::Farm)) {
             self.wear_tools(n.job, k as u32);
         }
         match n.state {
@@ -1763,13 +1766,15 @@ impl Game {
         // brought a full ten stone to a fire pit wanting five, and the five
         // over lay on it, out of the count: 2026-11-27.)
         if let Some(&(_, keep)) = super::haul::supplies(b).iter().find(|&&(s, _)| s == c) {
-            return keep.saturating_sub(b.goods[c as usize]);
+            return keep.saturating_sub(b.goods[c as usize]).max(b.mend_needs(c));
         }
         if !b.built {
             return u32::MAX;
         }
         match self.recipe_of(i) {
-            Some((from, _, need, ..)) if need > 0 && from == c => self.input_target(i).saturating_sub(b.input as u32),
+            Some((from, _, need, ..)) if need > 0 && from == c => self.input_target(i).saturating_sub(b.input as u32).max(b.mend_needs(c)),
+            // (What it is mended with: no more than that takes.)
+            _ if b.mend_needs(c) > 0 => b.mend_needs(c),
             _ => u32::MAX,
         }
     }
@@ -2068,6 +2073,14 @@ impl Game {
             n.carry -= put as u8;
             n.drop = NONE;
             self.tally(n.cargo, 0, put);
+        }
+        // So is what a damaged building is mended with (`sim::mason`).
+        if n.drop == n.at && n.carry > 0 {
+            let put = self.set_down_to_mend(n.at, n.cargo, n.carry as u32);
+            if put > 0 {
+                n.carry -= put as u8;
+                n.drop = NONE;
+            }
         }
         // Of an evening at the alehouse, a mug of ale while there is any.
         if n.adult(day) && phase == Phase::Evening && n.ale_day != day && self.kind_of(n.at).is_some_and(Kind::is_inn) {
@@ -2495,7 +2508,7 @@ impl Game {
                     // (A roof to put on is building too.)
                     let roofing = self.buildings[errand as usize].as_ref().is_some_and(|b| b.roofing && b.kind().is_home());
                     // (So is an upgrade to work in.)
-                    let roofing = roofing || n.errand == super::explain::Errand::Upgrade;
+                    let roofing = roofing || matches!(n.errand, super::explain::Errand::Upgrade | super::explain::Errand::Mend);
                     n.reason = super::explain::Reason::Errand;
                     Want::Hub(errand, if built && !roofing { State::ToFetch } else { State::ToBuild })
                 } else if dedicated {
@@ -2723,7 +2736,7 @@ impl Game {
     /// and something to build with - else to bring it what it waits for,
     /// the nearest load on its way there. The site, or the store to fetch
     /// from and the haul.
-    fn star_errand(&self, n: &Npc) -> Option<(u16, Option<usize>)> {
+    pub(super) fn star_errand(&self, n: &Npc) -> Option<(u16, Option<usize>)> {
         let dist2 = |i: u16| self.buildings[i as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2));
         for &s in &self.starred {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
@@ -2741,6 +2754,12 @@ impl Game {
         // A logistics hauler only carries; while one waits for a load, the
         // jobless leave the loads to it and build, fell or forage instead.
         let dedicated = self.kind_of(n.job) == Some(Kind::Logistics);
+        // (A mason mends and builds first.)
+        if self.kind_of(n.job) == Some(Kind::Mason)
+            && let Some(to) = self.mason_errand(n)
+        {
+            return to;
+        }
         let loads = dedicated || self.haulers_free == 0;
         // A starred site calls before anything - even away from another
         // errand, unless that is a starred site already.
@@ -2748,7 +2767,7 @@ impl Game {
         // (A hauler hired from building leaves the site.)
         if (star.is_none_or(|(s, _)| s == n.site) || self.starred.contains(&n.site))
             && let Some(Some(b)) = self.buildings.get(n.site as usize)
-            && ((!b.built && !dedicated && self.can_build(n.site)) || (b.built && self.waiting(b).is_some()) || (n.drop != NONE && b.kind().is_store()))
+            && ((!b.built && !dedicated && self.can_build(n.site)) || (b.built && self.waiting(b).is_some()) || (n.drop != NONE && (b.kind().is_store() || b.kind() == Kind::Mason)))
         {
             return n.site;
         }
@@ -2925,6 +2944,14 @@ impl Game {
         } else if best != NONE {
             self.since_asked = self.since_asked.saturating_add(1);
         }
+        self.take_on(n, best, haul, why);
+        self.haulers_free -= (best != NONE && dedicated && self.haulers_free > 0) as usize;
+        best
+    }
+
+    /// Takes on an errand: to building `to`, one of the haulers' loads from
+    /// there if `haul`.
+    pub(super) fn take_on(&mut self, n: &mut Npc, to: u16, haul: Option<usize>, why: super::explain::Errand) {
         n.errand = why;
         if let Some(h) = haul.map(|k| &mut self.hauls[k]) {
             // A cart takes several loads at once.
@@ -2932,12 +2959,10 @@ impl Game {
             h.amount = h.amount.saturating_sub(n.capacity());
             (n.drop, n.cargo) = (h.to, h.cargo);
         }
-        if let Some(Some(b)) = self.buildings.get_mut(best as usize) {
+        if let Some(Some(b)) = self.buildings.get_mut(to as usize) {
             b.builders += 1;
-            n.site = best;
-            self.haulers_free -= (dedicated && self.haulers_free > 0) as usize;
+            n.site = to;
         }
-        best
     }
 
     /// Should this villager go for clothes? Anyone, children too, from
@@ -3485,7 +3510,9 @@ impl Game {
             State::ToFetch => {
                 // Take one slot's worth, and carry it to a store.
                 n.at = n.dest;
-                let load = self.buildings.get(n.dest as usize).and_then(|b| b.as_ref()).and_then(|b| self.waiting(b));
+                // (From a mason's yard, what was come for.)
+                let yard = n.drop != NONE && self.kind_of(n.dest) == Some(Kind::Mason);
+                let load = self.buildings.get(n.dest as usize).and_then(|b| b.as_ref()).filter(|_| !yard).and_then(|b| self.waiting(b));
                 if n.dest == n.site
                     && let Some((cargo, amount)) = load
                     && let Some(Some(b)) = self.buildings.get_mut(n.dest as usize)
@@ -3517,11 +3544,12 @@ impl Game {
                     // A load to carry on: with a cart from here, if there is
                     // one - a horse cart only for a logistics hauler (owner,
                     // 2026-11-22: until then anyone helping out took one).
+                    self.take_mason_cart(n);
                     self.take_cart(n, n.dest, self.kind_of(n.job) == Some(Kind::Logistics));
                     // (No more than the workplace keeps: of a supply, its
                     // keep; of what a workshop works on, a day's worth.)
                     let room = self.room_at(n.drop, n.cargo).min(self.store_load(n.dest, n.drop, n.cargo));
-                    n.carry = self.take(n.dest, n.cargo, n.capacity().min(room)) as u8;
+                    n.carry = self.take_here(n.dest, n.cargo, n.capacity().min(room)) as u8;
                     if n.carry == 0 {
                         n.drop = NONE;
                     }
@@ -4124,6 +4152,7 @@ impl Game {
         if let Some(Some(b)) = self.buildings.get_mut(n.mine_cart as usize) {
             b.horses = b.horses.saturating_add((n.cart == 2) as u8);
             b.cart_away = false;
+            b.carts_out = b.carts_out.saturating_sub(1);
             // (A workshop's hand cart stands there again - not a crystal
             // mine's horse cart from a save made while it was a mine.)
             if b.kind().fetches() && n.cart == 1 {
@@ -4262,6 +4291,29 @@ impl Game {
         b.up_work += 1;
         if b.up_work >= UPGRADE_WORK {
             let _ = self.upgraded(site);
+            self.leave_errand(n);
+            (n.state, n.timer) = (State::Wait, 0);
+        }
+    }
+
+    /// One tick of a mason mending a damaged building, as fast as they build,
+    /// while there is what it is mended with (`Building::mend`).
+    fn mend_work(&mut self, n: &mut Npc, phase: Phase, day: u32, my_turn: bool) {
+        if my_turn && (phase != Phase::Day || !self.safe_to_build(n.site)) {
+            return self.decide(n, phase, day);
+        }
+        if my_turn && self.rng.below(6) == 0 {
+            self.pick_site_spot(n);
+        }
+        self.drift(n, 0.6);
+        let pace = self.build_pace(n);
+        let Some(Some(b)) = self.buildings.get_mut(n.site as usize) else { return };
+        let work = b.kind().build_work();
+        let free = b.kind().mended_with().is_none();
+        let done = if free { pace } else { pace.min(b.mend) };
+        b.progress = (b.progress + done).min(work);
+        b.mend = if b.progress == work { 0 } else { b.mend.saturating_sub(done) };
+        if b.progress == work || (b.mend == 0 && !free) {
             self.leave_errand(n);
             (n.state, n.timer) = (State::Wait, 0);
         }
@@ -4934,6 +4986,10 @@ impl Game {
         if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.upgrading) {
             return self.upgrade_work(n, phase, day, my_turn);
         }
+        // Or a damaged building, mended by a mason.
+        if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.hurt()) {
+            return self.mend_work(n, phase, day, my_turn);
+        }
         // Clearance first: a tree still standing on the site is felled
         // before anything goes up (`clear_site`, the logs left on the site);
         // of an evening the site waits.
@@ -4974,12 +5030,32 @@ impl Game {
             // dead are near it, or a starred site calls (this one not
             // starred): `decide` gives up the site.
             let called = !self.starred.contains(&n.site) && self.star_errand(n).is_some();
+            // (A mason leaves a site for what is damaged - but not a breach.)
+            let broken = self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.broken);
+            let called = called || (!broken && self.kind_of(n.job) == Some(Kind::Mason) && self.mending_calls());
             if phase != Phase::Day || self.has_work(n.job) || !self.can_build(n.site) || !self.safe_to_build(n.site) || called {
                 self.decide(n, phase, day);
                 return;
             }
         }
         self.drift(n, 0.6);
+        for _ in 0..self.build_pace(n) {
+            self.raise_site(n);
+        }
+    }
+
+    /// How many ticks' work a builder does this tick: one, and a mason with
+    /// tools now and then one more - MASON_TOOL_BOOST of the ticks, less in
+    /// proportion with fewer tools.
+    fn build_pace(&self, n: &Npc) -> u32 {
+        let Some(b) = self.buildings.get(n.job as usize).and_then(|b| b.as_ref()).filter(|b| b.kind() == Kind::Mason) else { return 1 };
+        let more = ((b.tool_pace() - 1.0) * 100.0).round() as u64;
+        let t = self.clock.tick;
+        1 + ((t + 1) * more / 100 - t * more / 100) as u32
+    }
+
+    /// One tick's work on a site.
+    fn raise_site(&mut self, n: &mut Npc) {
         let Some(Some(b)) = self.buildings.get(n.site as usize) else { return };
         // Building uses up wood and stone as it goes: the trees felled on the
         // site first, then what has been carried to it (`haul::supplies`) -

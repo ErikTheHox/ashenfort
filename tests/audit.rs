@@ -529,7 +529,7 @@ fn audit() {
                 log.hit("more tools than a workplace keeps", today, || format!("{k:?} {i} tools {} jobs {}", b.goods[Cargo::Tools as usize], b.jobs()));
             }
             // A site's door still where it was found when it was marked out.
-            if !b.built && !k.is_yard() && !k.laid() && k != Kind::Logistics && b.pose.find_door(w) != Some(b.door) {
+            if !b.built && !k.is_yard() && !k.laid() && !matches!(k, Kind::Logistics | Kind::Mason) && b.pose.find_door(w) != Some(b.door) {
                 log.hit(&format!("site's door is no longer the first free cell before it: {k:?}"), today, || {
                     let (cx, cy) = (b.door.0 as usize / CELL, b.door.1 as usize / CELL);
                     let cell: Vec<(u8, u8)> = (0..CELL * CELL).map(|j| w.idx(cx * CELL + j % CELL, cy * CELL + j / CELL)).map(|j| (w.ground[j], w.cover[j])).collect();

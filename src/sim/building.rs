@@ -182,6 +182,10 @@ pub enum Kind {
     /// shells over it (`Game::fire_mortar`, `Game::thunder_blast`). Built
     /// with two cannons and five rune stones.
     ThunderMortar,
+    /// The mason's (the owner, 2026-12-03): a lodge, and beside it
+    /// an open yard of building materials with its two horse carts. Its
+    /// masons mend and build (`sim::mason`).
+    Mason,
     /// A stack of goods on the ground where the player pulled a building
     /// down (`Game::salvage`): what it was built of, three quarters, and
     /// all it held. Never stamped on the map - walked over, built over -
@@ -217,7 +221,7 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 71;
+pub const KINDS: usize = 72;
 /// The goods a building may be built of (`Kind::build_costs`).
 pub const BUILD_GOODS: usize = 7;
 
@@ -716,6 +720,19 @@ const TOWN_PLANNER: [Part; 2] = [rect(0.0, 0.0, 9.5, 9.5), disc(0.0, PLANNER_BAY
 const PAVING_YARD: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.0), rect(0.0, -15.0, 11.5, 8.5)];
 /// A town planner's round room: how far behind the middle, and its radius.
 const PLANNER_BAY: (f32, f32) = (-9.5, 6.5);
+// A mason's: the lodge, and at its side the yard - the materials stacked at
+// the back of it, the two horse carts in front of them.
+const MASON: [Part; 2] = [rect(0.0, 0.0, 9.5, 7.5), rect(MASON_YARD_U, 0.0, 12.5, 12.5)];
+/// The middle of a mason's yard, and where its horse carts stand there: a row each.
+pub const MASON_YARD_U: f32 = 22.0;
+pub const MASON_CARTS: [f32; crate::config::MASON_HORSES as usize] = [3.0, 9.0];
+/// The wood, stone, bricks and iron ingots in a mason's yard.
+const MASON_PILES: [Pile; 4] = [
+    pile((11.0, -10.0), 5, 2, Count::Goods(Cargo::Wood), 5, Cargo::Wood),
+    pile((18.0, -10.0), 5, 4, Count::Goods(Cargo::Stone), 5, Cargo::Stone),
+    pile((25.0, -10.0), 5, 2, Count::Goods(Cargo::RoofTiles), 5, Cargo::RoofTiles),
+    pile((31.0, -10.0), 2, 2, Count::Goods(Cargo::Iron), 5, Cargo::Iron),
+];
 // The trading post: a planked shed.
 // A logistics center: a long cart shed open to the yard, its barn of a
 // stable behind, and at its side the cart yard - open ground where the horse
@@ -1078,6 +1095,7 @@ impl Kind {
             Kind::Woodwright => "WOODWRIGHT",
             Kind::TrainingGround => "TRAINING GROUND",
             Kind::PavingYard => "PAVING YARD",
+            Kind::Mason => "MASON",
             Kind::Rampart => "RAMPARTS",
             Kind::Armory => "ARMORY",
             Kind::ArrowSupply => "ARROW SUPPLY",
@@ -1168,6 +1186,7 @@ impl Kind {
             Kind::Moat => &MOAT,
             Kind::TrainingGround => &TRAINING_GROUND,
             Kind::PavingYard => &PAVING_YARD,
+            Kind::Mason => &MASON,
             Kind::Rampart => &RAMPART,
         }
     }
@@ -1192,7 +1211,7 @@ impl Kind {
             k if k.is_home() => Some(Zone::Homes),
             Kind::FirePit | Kind::Market | Kind::Alehouse | Kind::FireBrigade => Some(Zone::Homes),
             Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::HayCutter | Kind::SheepFarm | Kind::PigFarm | Kind::Stable | Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::MushroomFarm => Some(Zone::Farmland),
-            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CrystalMine => Some(Zone::Workshops),
+            Kind::Woodcutter | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::Smelter | Kind::CharcoalBurner | Kind::ClayPit | Kind::TileKiln | Kind::Smithy | Kind::Carpenter | Kind::Woodwright | Kind::PavingYard | Kind::Mason | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::Logistics | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CrystalMine => Some(Zone::Workshops),
             Kind::Warehouse | Kind::StorageYard | Kind::Armory | Kind::ExplosiveStorage => Some(Zone::Stores),
             _ => None,
         }
@@ -1252,7 +1271,7 @@ impl Kind {
             Kind::Gate => 2400,
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::HayCutter => 2880,
             Kind::Smelter => 9600,
-            Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::TrainingGround | Kind::PavingYard | Kind::StoneCircle => 6400,
+            Kind::Alehouse | Kind::FireBrigade | Kind::TownPlanner | Kind::TrainingGround | Kind::PavingYard | Kind::StoneCircle | Kind::Mason => 6400,
             Kind::Warehouse | Kind::Mill => 12800,
             Kind::Farm | Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::SheepFarm => 11200,
             Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar => 9600,
@@ -1307,7 +1326,7 @@ impl Kind {
             Kind::Tower => 60,
             Kind::Ballista => 30,
             Kind::TrainingGround => TRAIN_WOOD,
-            Kind::PavingYard => 20,
+            Kind::PavingYard | Kind::Mason => 20,
             Kind::SulphurMine | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::ExplosiveStorage | Kind::CannonTower => self.powder_cost()[0],
             Kind::CrystalMine | Kind::StoneCircle | Kind::MageTower | Kind::ThunderMortar => self.powder_cost()[0],
             // (Planks and stringers, as a wall's own stairs are.)
@@ -1346,7 +1365,7 @@ impl Kind {
             Kind::Gate => 30,
             Kind::TrainingGround => TRAIN_STONE,
             Kind::Smelter | Kind::TileKiln => 15,
-            Kind::PavingYard => 10,
+            Kind::PavingYard | Kind::Mason => 10,
             k if k.black_powder() || k.magic() => k.powder_cost()[1],
             _ => 0,
         })
@@ -1523,6 +1542,7 @@ impl Kind {
             Kind::Farm => 4,
             Kind::Logistics => LOGISTICS_STAFF + LOGISTICS_TEMPS,
             Kind::Woodcutter => 4,
+            Kind::Mason => MASONS,
             // (4 since 2026-11-24, the owner's; 3 before.)
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => 4,
             Kind::CrystalMine => CRYSTAL_MINERS as u8,
@@ -1566,6 +1586,7 @@ impl Kind {
             Kind::CharcoalBurner => "CHARCOAL BURNER",
             Kind::Carpenter => "CARPENTER",
             Kind::Logistics => "HAULER",
+            Kind::Mason => "MASON",
             Kind::Weaponsmith => "WEAPONSMITH",
             Kind::Arrowsmith => "FLETCHER",
             Kind::Woodwright => "WOODWRIGHT",
@@ -1615,6 +1636,7 @@ impl Kind {
     pub fn tool_boost(self) -> Option<f32> {
         match self {
             Kind::Woodcutter => Some(FORESTER_TOOL_BOOST),
+            Kind::Mason => Some(MASON_TOOL_BOOST),
             Kind::Farm => Some(TOOL_BOOST),
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => Some(MINE_TOOL_BOOST),
             Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::Carpenter | Kind::Arrowsmith | Kind::Weaponsmith | Kind::Woodwright | Kind::Smelter | Kind::TileKiln => Some(WORKSHOP_TOOL_BOOST),
@@ -1630,6 +1652,8 @@ impl Kind {
         match self {
             k if k.quarries().is_some() => Some(crate::config::HORSES_PER_MINE),
             Kind::FireBrigade => Some(0),
+            // (A cart to each of its horses: `Building::carts_out`.)
+            Kind::Mason => Some(crate::config::MASON_HORSES - crate::config::MINE_CART_HORSES),
             _ => None,
         }
     }
@@ -2021,6 +2045,7 @@ impl Pose {
             (Kind::Warehouse, _) => &WAREHOUSE_PILES,
             (Kind::Dock, _) => &DOCK_PILES,
             (Kind::Logistics, _) => &LOGISTICS_PILES,
+            (Kind::Mason, _) => &MASON_PILES,
             (Kind::Market, _) => &MARKET_PILES,
             _ => &[],
         }
@@ -2325,6 +2350,9 @@ impl Pose {
                 } else {
                     M_RAIL
                 }
+            } else if self.kind == Kind::Mason && !in_body {
+                // The mason's yard: open, a post at its far corners.
+                if u > 33.0 && v.abs() > 11.0 { M_FRAME } else { M_YARD }
             } else if self.kind == Kind::Logistics && parts[2].holds(u, v, 0.0) && !parts[0].holds(u, v, 0.0) {
                 // The cart yard: open, a post at its far corners.
                 if u > 43.0 && v.abs() > 11.0 { M_FRAME } else { M_YARD }
@@ -3174,6 +3202,9 @@ impl Pose {
                 if pu * pu + pv * pv >= 7.0 { masonry } else { M_WELL }
             }
             (Kind::Logistics, 2) => M_YARD,
+            // The mason's lodge under shingles, and its yard.
+            (Kind::Mason, 0) => gable_u(1),
+            (Kind::Mason, _) => M_YARD,
             (Kind::Logistics, _) => gable_u(3),
             (Kind::Carpenter | Kind::Woodwright, 0) => gable_u(3),
             (Kind::Carpenter | Kind::Woodwright, _) => {
@@ -3429,6 +3460,10 @@ impl Pose {
             Some((self.x as u16, self.y as u16))
         } else if self.kind == Kind::Logistics {
             let (x, y) = self.world(CART_YARD_U, 0.0);
+            Some((x as u16, y as u16))
+        } else if self.kind == Kind::Mason {
+            // (So is a mason's, in its yard by the carts.)
+            let (x, y) = self.world(MASON_YARD_U, -2.0);
             Some((x as u16, y as u16))
         } else {
             None
@@ -4483,6 +4518,12 @@ pub struct Building {
     /// Ticks it has been on fire (0: not burning), and what the bucket line
     /// has thrown on the fire so far.
     pub burning: u32,
+    /// Ticks of mending the materials set down at it pay for (`sim::mason`).
+    #[serde(default)]
+    pub mend: u32,
+    /// A mason's horse carts out with its masons.
+    #[serde(default)]
+    pub carts_out: u8,
     /// A wall's section or a gatehouse a giant knocked down: a site again,
     /// raised before any other (`Game::batter`).
     pub broken: bool,
@@ -4992,7 +5033,7 @@ impl Kind {
             Spinner => &[&[Woodcutter], &[SheepFarm]],
             Weaver => &[&[Woodcutter], &[Spinner]],
             TileKiln => &[&[Woodcutter], &[ClayPit]],
-            Carpenter => &[&[Woodcutter]],
+            Carpenter | Mason => &[&[Woodcutter]],
             _ => &[],
         }
     }
