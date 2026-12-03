@@ -37,7 +37,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 |---|---|
 | Woodwright | Since 2026-11-26 (the owner): the militia's wooden spears (1 wood) and wooden shields (2 wood), a spear and a shield for each of the militia hired and waiting for them, and kept over for one company more (10) while a garrison has places free (since 2026-11-30, the owner: a smaller reserve - for every free place in the garrisons that day, which drained a young town's wood; the militia halls' places till then). Open with a forester; the weaponsmith waits for one |
 | Weaponsmith | Shields (2 wood + 1 iron), swords (2 iron + 1 coal), iron armour (2 iron + 1 coal + 2 leather), each 4 hours of work (since 2026-12-02, the owner's: mail's leather new, a shield 1.6 hours and a sword or mail 3 before; a shield's leather that day was taken off again) - the iron arms only since 2026-11-26 (the wooden spears and shields went to the woodwright). Needs a woodwright and a brick kiln, and 30 bricks (`ARMS_BRICKS` 20, +30%, up to the next 5). Open as soon as what it needs stands - a smelter built, since 2026-11-29 (the iron step by step); no day waited for since 2026-12-01 (gameplay.md, *No building waits for a day*; from the first wave's day 2026-11-27 till then); mail from the start since 2026-12-01 (from the third wave's day till then) |
-| Fletcher (the arrowsmith; by name since 2026-11-26) | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time. Bowmen shoot the iron-headed ones first. The arrowsmiths keep three quivers' worth in store for every bowman and every free place in the garrisons (no more places than a tenth of the people, or 10; `QUIVERS_IN_STORE`; one until 2026-11-21, when a long game ran out of arrows in its second autumn of raids), and another arrowsmith is founded while the stores hold under half of that. In war (`Game::at_war`) the town plan fills the war workshops' places first and shares the other hands by the plan (2026-11-21: five arrowsmiths stood empty for days while quivers ran dry). Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
+| Fletcher (the arrowsmith; by name since 2026-11-26) | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time, and which are given iron heads once there is iron (since 2026-12-03, the owner's: 1 iron a sheaf, no wood). Bowmen shoot the iron-headed ones first. The arrowsmiths keep three quivers' worth in store for every bowman and every free place in the garrisons (no more places than a tenth of the people, or 10; `QUIVERS_IN_STORE`; one until 2026-11-21, when a long game ran out of arrows in its second autumn of raids), and another arrowsmith is founded while the stores hold under half of that. In war (`Game::at_war`) the town plan fills the war workshops' places first and shares the other hands by the plan (2026-11-21: five arrowsmiths stood empty for days while quivers ran dry). Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
 | Leatherworker | Leather armour (2 leather, tanned from hides at the tannery) |
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
@@ -144,8 +144,10 @@ other castle-building games; the rules are our own.
     supply), else the nearest place that has it (`Duty::ToKit`; since 2026-11-24 - before, the nearest
     of any); someone else got there first, they try the next nearest. With none left anywhere they
     give up: out of the company, whose place opens again, back to the garrison to hand in what they
-    fetched, and a villager again. They carry no weapon until they have it. If people or kit are
-    short, the company fills as they come free.
+    fetched, and a villager again. They carry no weapon until they have it. A villager with a bow
+    of their own is raised a bowman with it, and fetches none - even with no bow in any store; raised
+    anything else, it goes into the garrison's store (since 2026-12-03, the owner's; before, it was
+    gone). If people or kit are short, the company fills as they come free.
   - kit in hand, the recruit walks to the garrison for their arrows (a bowman needs a quiver's
     worth in its store to be enlisted) and armour, and from there joins the company.
   - A company that loses soldiers takes recruits again by itself till it is back to the size it
@@ -451,7 +453,8 @@ other castle-building games; the rules are our own.
   owner: "disbanded troops walks over mountins to go hom"; before, straight to the door, over
   anything) - as do soldiers on their way to kit or to a store for arrows (`Game::route_to`). All their gear is handed in (since 2026-11-21, the owner's; before, only the weapons,
   and those lost when the store was full): the weapons, the armour worn and the arrows left in
-  the quiver (by the sheaf of 20). It goes into the garrison's store; what that has no room for
+  the quiver (by the sheaf of 20) - but a bowman keeps the bow, and 10 of the arrows, the
+  iron-headed first (since 2026-12-03, the owner's). It goes into the garrison's store; what that has no room for
   into the nearest armory (arrows an arrow supply) with room; and what none has room for into the
   garrison all the same, over its room - an accepted overflow rather than gear lost.
 - **How many:** a company is up to 60 strong (`GARRISON_SIZE`), and a garrison raises as many as the
@@ -493,6 +496,8 @@ other castle-building games; the rules are our own.
     own - from a store that keeps arms (the armory) or straight off the arrowsmith's shelf, never
     from a garrison's - and keeps it; and 10 arrows, iron-headed while there are any. A sheaf is
     20: half of it is left at that store for the next. Arrows are fetched again once all are shot.
+    One with ten wooden arrows changes them for iron-headed at any store they come by that has
+    them, and leaves the wooden ones there (since 2026-12-03, the owner's).
   - **Soldiers first:** a villager takes a bow only while the town holds more than the garrisons'
     reserve of bows wants (and those recruits are on their way to fetch). The arrowsmith makes bows
     for the villagers once the garrisons' bows are all there: every other batch while the
@@ -505,7 +510,7 @@ other castle-building games; the rules are our own.
     near, a run for shelter; they do not stand to shoot again with one that close. Not from indoors or
     the bucket line.
   - Drawn with the bow in hand while walking or standing about, drawn back while shooting. The
-    villager's note lists "BOW, N ARROWS" under EQUIPMENT; shooting, "SHOOTING AT THE DEAD".
+    villager's note lists the bow and the arrows of each kind under CARRIES; shooting, "SHOOTING AT THE DEAD".
   - In a 40-day town of the villagers' own (`--scenario settle`), the garrisons' bows were met
     about day 28; 11 villagers had bows on day 30, 58 on day 40.
 

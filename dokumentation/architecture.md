@@ -1559,7 +1559,12 @@ ticks by `count_bowmen` (the smiths ask while `npcs` is taken out, stepping). `b
 one: grown, with a home, not the town's guard. `spare_bows` is what `stock(Bows)` holds over the
 garrisons' bow want (`arm_wants`) and what recruits have claimed, no more than `kit_sources(Bows, NONE)`
 holds (no garrison's store). `bow_errand` is an evening errand after clothes (`Reason::Bow`,
-`Reason::Arrows`): the nearest source, a half sheaf's store first for arrows. `arm_villager` runs in
+`Reason::Arrows`): the nearest source, iron-headed
+arrows before wooden, a half sheaf's store first. `put_arrows` leaves half sheaves at a store (two are
+a sheaf again): a recruit's, a disbanded bowman's odd ones, and the wooden ones `arm_villager` changes
+for iron-headed. `enlist` takes the bow with the villager (`recruit_from` prefers one with a bow for a
+bowman); `dismiss` gives it back. `supplies_at` brings an arrowsmith wooden arrows while
+`heads_arrows`; `process` uses them in place of wood. `arm_villager` runs in
 `decide` wherever they stand, taking only where `kit_sources` allows (`take_kit`). From the audit of
 2026-11-24, in `decide`: a cart whose `mine_cart` building is gone loses it; `cart_back` sends a free
 hand with a hand cart and no errand to the nearest store with `shed_room`; a supply set down at a built
@@ -3539,7 +3544,7 @@ choice. `Game::explain(npc)` puts them into lines - interruptions (fleeing, the 
 talk, a break, no way found) by their state, a trade's own work by state and job, the rest by the
 reason, with names and figures from the game; `idle_why` lists why a free hand has nothing to
 do. The UI's watched villager (`Session::watched`, any villager clicked) shows them as a note,
-titled by `Game::who` (`Kind::worker` for a trade), with their load drawn from `Npc::carry`.
+titled by `Game::who` (`Kind::worker` for a trade), with what they have with them from `Game::carried_by`.
 
 ## Free hands and full stores (2026-11-20)
 

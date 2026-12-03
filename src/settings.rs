@@ -1,6 +1,7 @@
 //! The player's settings and key bindings, kept in `settings.txt` beside the
 //! saves (`save::folder`). Keys go by name ("H", "F4", "SPACE", "PERIOD"):
-//! the window turns names into its own key codes (`app.rs`). Esc is not
+//! the window turns names into its own key codes (`app.rs`); "CTRL+C" is a
+//! key with Ctrl held, "MIDDLE" a click of the middle mouse button. Esc is not
 //! listed: it puts the tool away, closes what is open, and then opens the
 //! game menu.
 
@@ -35,6 +36,7 @@ impl Action {
             Action::Game(Key::Speed(i)) => format!("SPEED X{}", SPEEDS[i]),
             Action::Game(Key::Tool(Tool::Build(kind))) => format!("BUILD {}", kind.name()),
             Action::Game(Key::Tool(Tool::Bulldoze)) => "REMOVE A BUILDING".into(),
+            Action::Game(Key::Copy) => "COPY THE BUILDING POINTED AT".into(),
             Action::Game(Key::Flip) => "FLIP THE BUILDING IN HAND".into(),
             Action::Game(Key::Confirm) => "CONFIRM".into(),
             Action::Game(Key::Help) => "HELP".into(),
@@ -95,6 +97,7 @@ pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
         (Action::Game(Key::Flip), "F"),
         (Action::Status, "R"),
         (Action::Game(Key::Tool(Tool::Bulldoze)), "DELETE G"),
+        (Action::Game(Key::Copy), "MIDDLE CTRL+C"),
         (Action::Game(Key::Confirm), "ENTER"),
         (Action::Game(Key::Help), "F1"),
         (Action::Game(Key::People), "TAB"),
@@ -143,6 +146,7 @@ pub fn shown(name: &str) -> &str {
         "KPSUBTRACT" => "NUM -",
         "PAGEUP" => "PG UP",
         "PAGEDOWN" => "PG DN",
+        "MIDDLE" => "MID MOUSE",
         _ => name,
     }
 }
@@ -190,6 +194,11 @@ impl Settings {
     /// Every key `action` is bound to.
     pub fn keys_of(&self, action: Action) -> impl Iterator<Item = &str> {
         self.keys.iter().filter(move |(a, _)| *a == action).flat_map(|(_, k)| k.iter()).filter(|k| !k.is_empty()).map(|k| k.as_str())
+    }
+
+    /// Whether anything is bound to the key `name`.
+    pub fn bound(&self, name: &str) -> bool {
+        self.keys.iter().any(|(_, keys)| keys.iter().any(|k| k == name))
     }
 
     /// Binds key `slot` (0 main, 1 second) of row `row` of the key list to

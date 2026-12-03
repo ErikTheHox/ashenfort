@@ -13,6 +13,9 @@ use super::npc::{Cargo, Npc, State};
 use super::war::Arrow;
 use super::*;
 
+/// The two kinds of arrows, the better first, and whether iron-headed.
+const HEADS: [(Cargo, bool); 2] = [(Cargo::Arrows, true), (Cargo::WoodArrows, false)];
+
 impl Game {
     /// Bows the town can hand its villagers: those it holds beyond the
     /// garrisons' reserve (`arm_wants`) and what recruits are on their way
@@ -87,14 +90,19 @@ impl Game {
         if n.arrows > 0 {
             return None;
         }
-        let halves: Vec<u16> = self.half_sheaves.iter().map(|&(i, _)| i).filter(|&i| self.keeps_stock(i)).collect();
-        let at = nearest(halves).or_else(|| nearest(Cargo::QUIVER.iter().flat_map(|&c| self.kit_sources(c, NONE).map(|(i, _)| i)).collect()))?;
+        // (Iron-headed ones wherever they lie, before any wooden.)
+        let at = HEADS.into_iter().find_map(|(c, iron)| {
+            let halves = self.half_sheaves.iter().filter(|&&(i, half)| half == iron && self.serves_villagers(i)).map(|&(i, _)| i).collect();
+            nearest(halves).or_else(|| nearest(self.kit_sources(c, NONE).map(|(i, _)| i).collect()))
+        })?;
         Some((at, false))
     }
 
     /// At a store or the arrowsmith's: a bow, if they are due one and one
     /// lies here to spare; arrows for an empty quiver - half a sheaf left
-    /// here, else a sheaf opened (iron-headed first) and half of it left.
+    /// here, else a sheaf opened and half of it left, iron-headed before
+    /// wooden. A quiver of wooden ones is changed for iron-headed at a store
+    /// that has them (the owner, 2026-12-03).
     pub(super) fn arm_villager(&mut self, n: &mut Npc, day: u32) {
         if n.at == NONE || !self.bowman(n, day) {
             return;
@@ -104,22 +112,51 @@ impl Game {
         if !n.bow && self.spare_bows() > 0 && here(self, Cargo::Bows) && self.take_kit(n.at, Cargo::Bows) {
             n.bow = true;
         }
-        if !n.bow || n.arrows > 0 {
+        let store = self.serves_villagers(n.at);
+        let change = n.arrows == VILLAGER_ARROWS && n.iron_arrows == 0 && store;
+        if !n.bow || n.arrows > 0 && !change {
             return;
         }
-        let iron = if let Some(k) = self.half_sheaves.iter().position(|&(i, _)| i == n.at && self.keeps_stock(i)) {
-            self.half_sheaves.swap_remove(k).1
-        } else if let Some(iron) = [(Cargo::Arrows, true), (Cargo::WoodArrows, false)].into_iter().find(|&(c, _)| here(self, c) && self.take_kit(n.at, c)).map(|(_, iron)| iron) {
-            // (The rest of the sheaf left here, for the next - at a store.)
-            if self.keeps_stock(n.at) {
-                self.half_sheaves.push((n.at, iron));
+        for (c, iron) in HEADS.into_iter().filter(|&(_, iron)| iron || !change) {
+            if let Some(k) = self.half_sheaves.iter().position(|&h| h == (n.at, iron) && store) {
+                self.half_sheaves.swap_remove(k);
+            } else if here(self, c) && self.take_kit(n.at, c) {
+                // (The rest of the sheaf left here, for the next - at a store.)
+                if store {
+                    self.half_sheaves.push((n.at, iron));
+                }
+            } else {
+                continue;
             }
-            iron
-        } else {
+            if change {
+                self.put_arrows(n.at, 0, VILLAGER_ARROWS);
+            }
+            (n.arrows, n.iron_arrows) = (VILLAGER_ARROWS, if iron { VILLAGER_ARROWS } else { 0 });
             return;
-        };
-        n.arrows = VILLAGER_ARROWS;
-        n.iron_arrows = if iron { VILLAGER_ARROWS } else { 0 };
+        }
+    }
+
+    /// A store whose arrows a villager may take: not a garrison's.
+    fn serves_villagers(&self, i: u16) -> bool {
+        self.keeps_stock(i) && !self.kind_of(i).is_some_and(super::war::is_garrison)
+    }
+
+    /// Half sheaves of arrows, iron-headed and wooden, left at a store for
+    /// the next villager; two of a kind there are a sheaf again. (Fewer
+    /// arrows than a half sheaf are not worth keeping.)
+    pub(super) fn put_arrows(&mut self, store: u16, iron: u8, wooden: u8) {
+        for (c, half) in HEADS {
+            if (if half { iron } else { wooden }) < VILLAGER_ARROWS {
+                continue;
+            }
+            match self.half_sheaves.iter().position(|&h| h == (store, half)) {
+                Some(k) => {
+                    self.half_sheaves.swap_remove(k);
+                    self.put_whole(store, c, 1);
+                }
+                None => self.half_sheaves.push((store, half)),
+            }
+        }
     }
 
     /// With a bow and arrows and one of the dead within BOW_RANGE, a

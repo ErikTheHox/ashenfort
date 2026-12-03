@@ -121,16 +121,16 @@ pub enum Errand {
 }
 
 use super::building::{Kind, NONE};
-use super::npc::{Npc, State};
+use super::npc::{Cargo, Npc, State};
 use super::Game;
 use crate::config::*;
 
 impl Game {
     /// What a villager is doing and why, in lines for their note under its
     /// title (`Game::who`): what they do, why, where they go on to, their
-    /// cart and why they have it, what they wear. (Their home and their next
-    /// stop were dropped from it on 2026-11-22, the owner's; what they carry
-    /// is drawn with its icon, `Npc::carry`.)
+    /// cart and why they have it. (Their home and their next stop were
+    /// dropped from it on 2026-11-22, the owner's; what they have with them
+    /// is drawn as a list, `Game::carried_by`.)
     pub fn explain(&self, n: &Npc) -> Vec<String> {
         let day = self.clock.day();
         let place = |i: u16| self.kind_of(i).map_or("NOWHERE".to_string(), |k| format!("THE {}", k.name()));
@@ -146,19 +146,6 @@ impl Game {
         if n.cart > 0 {
             lines.push(self.cart_why(n));
         }
-        // What they have with them: their cart, and what they wear.
-        let bow = format!("BOW, {} ARROWS", n.arrows);
-        let mut kit = Vec::new();
-        if n.cart > 0 {
-            kit.push(if n.cart == 2 { "HORSE CART" } else if self.with_water_cart(n) { "WATER CART" } else { "HAND CART" });
-        }
-        if n.worn_out > day as i32 {
-            kit.push(if n.coat { "WARM COAT" } else { "COAT" });
-        }
-        if n.bow {
-            kit.push(&bow);
-        }
-        lines.push(format!("EQUIPMENT: {}", if kit.is_empty() { "NONE - NO COAT".to_string() } else { kit.join(", ") }));
         // What makes them faster or slower, and by how much.
         let work = if n.adult(day) { self.work_bonuses(n).to_vec() } else { Vec::new() };
         let walk = n.walk_bonuses(self.clock.cold(), day);
@@ -169,6 +156,32 @@ impl Game {
             lines.push(format!("HUNGRY {} DAYS", n.hunger));
         }
         lines
+    }
+
+    /// What a villager has with them, for their note's list (the owner,
+    /// 2026-12-03: "like the statistics or storage views"): the good whose
+    /// icon it has, its name and how many - their cart, their load, their
+    /// bow and its arrows, their coat.
+    pub fn carried_by(&self, n: &Npc) -> Vec<(Cargo, &'static str, u32)> {
+        let mut v = Vec::new();
+        match n.cart {
+            0 => {}
+            _ if self.with_water_cart(n) => v.push((Cargo::HorseCarts, "WATER CART", 1)),
+            2 => v.push((Cargo::HorseCarts, "HORSE CART", 1)),
+            _ => v.push((Cargo::Carts, "HAND CART", 1)),
+        }
+        if n.carry > 0 {
+            v.push((n.cargo, n.cargo.name(), n.cargo.shown(n.carry as u32)));
+        }
+        if n.bow {
+            v.push((Cargo::Bows, "BOW", 1));
+        }
+        let arrows = [(Cargo::Arrows, "IRON ARROWS", n.iron_arrows), (Cargo::WoodArrows, "WOODEN ARROWS", n.arrows.saturating_sub(n.iron_arrows))];
+        v.extend(arrows.into_iter().filter(|a| a.2 > 0).map(|(c, name, k)| (c, name, k as u32)));
+        if n.worn_out > self.clock.day() as i32 {
+            v.push(if n.coat { (Cargo::Coats, "WARM COAT", 1) } else { (Cargo::Clothes, "COAT", 1) });
+        }
+        v
     }
 
     /// A villager's title: their trade (`Kind::worker`), or what else they are.

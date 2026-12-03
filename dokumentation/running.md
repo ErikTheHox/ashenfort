@@ -236,7 +236,7 @@ target-dir = "/home/<you>/.cache/cargo-target/ashenfort"
 | Click a barn or storage yard | Its goods: tick those it takes, and set how much of each it is to hold (- and +, or click the figure and type). `Esc` closes it |
 | Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
 | Click a house or a workplace | A thin white line to each grown-up who lives or works there; a second click or `Esc` clears it |
-| Click a villager | Thin white lines to their home and their workplace; `Esc` clears them |
+| Click a villager (not on a building: that click is the building's, at every zoom, since 2026-12-03) | Thin white lines to their home and their workplace; `Esc` clears them |
 | A building picked from the build menu's list | In hand, and the list closes at once (since 2026-11-20); a build key still opens its tab |
 | Build menu colours | Grey stone: locked, something must be built first (the tooltip says what). Wood with an orange name: the stores lack its wood or stone for now (since 2026-11-21) |
 | Point at a building in the build menu, or place one | Every one of its kind on the map marked in green, sites too (since 2026-11-20; while placing since 2026-11-21) |
@@ -260,6 +260,7 @@ target-dir = "/home/<you>/.cache/cargo-target/ashenfort"
 | Build menu (bottom row) | Click a category, then a building |
 | Click WORK ORDER on the town screen | Opens the work order's panel; an up or down arrow on a trade's line moves it a place |
 | `Delete` or `G` | Remove a building or site (since 2026-11-24; `X` before, now a tab) |
+| Middle click, or `Ctrl`+`C` | Copies the building pointed at (since 2026-12-03): one like it in hand, turned the same, to be placed and built as any other; it is set as the first is - a store's barred goods, targets and flows, a workplace's staff limit, priority, switch and products, a planner's sliders, a garrison's rally point (`Building::set_as`). Not its orders, upgrades or a tower's crew. A drag of the middle button still moves the view |
 | A wall, gate or tower in hand | Shows the way the dead will walk to the town hall, a dotted red line |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark - once the mouse is 40 screen px from where it went down (`DRAG_AIM`); a shorter slip, or the view moving while the button is down, aims nothing (since 2026-11-20). An aimed angle is kept for the next building |
@@ -323,7 +324,8 @@ lists them all. Each action has two keys, a main and a second (since 2026-11-20)
 move the view, and the arrows too as their second keys; `Delete` and `G` remove a building; the
 numpad's `+` and `-` zoom in and out, `Page Up` and `Page Down` too; the rest have a main key only. A `settings.txt` written before 2026-12-02 (no `key layout = 4`) has
 its keys left and the game's own come back - its old ones would clash with the tabs' letters, the
-speeds' digits and `F`. Click a key and press another; whatever had that key - another
+speeds' digits and `F`. Click a key and press another - with `Ctrl` held the two together, or a click of
+the middle mouse button (since 2026-12-03); whatever had that key - another
 action, or the same action's other slot - takes the old one (or none, for an empty slot), so no
 key does two things. A right click clears a key; an empty slot shows a dash. `RESET ALL` puts the
 game's own keys back. When not all the rows fit (in the window as it opens, 1280 x 720, 9 of 35
@@ -486,7 +488,8 @@ Windows build runs as it is, natively - `WSLENV=AF_TOWN:AF_VIEW:AF_SKIP AF_TOWN=
 ## Tests
 
 `cargo test --release` runs the tests listed below, by the file they are in, but for the ones marked
-*run by hand*. Each is listed with the start of its comment, where the rest of it is said.
+*run by hand*. Each is listed with the start of its comment, where the rest of it is said. A new
+test gets its line under its file.
 
 Run by hand:
 
@@ -497,7 +500,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (402)
+### `tests/sim.rs` (405)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -852,6 +855,9 @@ Run by hand:
 - `villagers_fetch_spare_bows_and_arrows`: Villagers take up bows (the owner, 2026-11-23): with bows to spare - more than the garrisons' reserve wants - grown villagers each fetch one and VILLAGER_ARROWS arrows from the armory, a sheaf arming two; with none to spare, the garrison's reserve wanting them all, they take none.
 - `a_villager_shoots_the_dead_then_goes_on`: A villager with a bow stands and shoots at one of the dead within BOW_RANGE till it is down, then goes on; out of arrows with the dead still coming, runs for shelter as anyone does; and with arrows left but one of the dead come within VILLAGER_RUN, runs too (the owner, 2026-11-23) - and is not struck down where they stood.
 - `an_arrowsmith_arms_the_villagers`: Bows made for the villagers (the owner, 2026-11-23: after the garrisons): with no garrison wanting any, an arrowsmith's makes a bow for every grown villager and wooden arrows for them (no iron in store), and they fetch them from its shelf.
+- `a_villagers_own_bow_goes_with_them`: A villager with a bow of their own is raised a bowman with it, though no store has one; raised a swordsman, hands it in; and a bowman let go keeps the bow and a villager's arrows (the owner, 2026-12-03).
+- `wooden_arrows_are_given_iron_heads`: An arrowsmith with iron makes no wooden arrows, swords wanted or not, and gives those in store iron heads, with no fresh wood (the owner, 2026-12-03).
+- `villagers_change_wooden_arrows_for_iron`: A villager with wooden arrows changes them for iron-headed ones at a store that has them; the wooden ones stay there (the owner, 2026-12-03).
 - `a_wall_crosses_a_river_but_not_wider_water`: A wall crosses a river up to WALL_WATER_SPAN wide (the owner, 2026-11-23), standing in it; wider water and the sea it leaves out.
 - `one_strayed_onto_a_mountain_walks_off_it`: One strayed onto a mountain walks off it.
 - `a_foresters_hut_by_a_planner_stands_out_of_its_town`: A forester's hut (or any hut of the country trades) the villagers found about a town planner stands out of its town, never beside a home (the owner, 2026-11-23: one went up beside a house in the town).
@@ -1195,7 +1201,7 @@ Run by hand:
 - `a_soldier_slides_up_beside_a_shut_spot_and_stands`: A soldier before a spot they cannot step onto - an open pixel in a cell the walking grid has shut - slides up beside it and stands: no further along than the spot lies, never past it and back again. (A full step each way took the owner's bowman to and fro before his tent's standing spot at every tick, 1.5 and 1.8 px off, for days.)
 - `soldiers_and_the_dead_wade_a_stream_but_not_a_river`: Soldiers and the dead wade a stream, slowly; villagers keep to its bridges, and a river stops everyone.
 
-### `src/ui.rs` (50)
+### `src/ui.rs` (51)
 
 - `every_build_tab_has_a_digit_for_each`: A garrison opens one window (the owner, 2026-11-30: "no building should ever launch 2 windows"): its ARMY tab first, its STORE tab the card in the panel's place; either X lets it go, and opened anew it is on ARMY again.
 - `a_garrison_opens_one_window_with_tabs`: A garrison opens one window with tabs.
@@ -1207,6 +1213,7 @@ Run by hand:
 - `house_and_site_cards_are_pictures`: A house's card: its people as pips, an empty pantry as the no-food sign; pointed at, the pips and the words.
 - `the_town_plan_names_its_icons_in_tips`: The town plan's groups are icons with their names in tips, and so are a town planner's zones on its panel.
 - `a_click_on_the_crowded_hall_pins_it`: A click on the town hall pins its card though its settlers crowd round it (the nearest of them took the click before).
+- `a_middle_click_copies_a_building_with_its_settings`: A click of the middle button - a drag of it moves the view - or Ctrl+C takes a building like the one pointed at in hand, turned the same; the one placed is a site set as the first is (the owner, 2026-12-03).
 - `a_click_on_a_manned_tower_pins_it`: A click on a tower is the tower's - its card and its panel - never that of its crew or the villagers up on it (the owner, 2026-11-30).
 - `the_hall_opens_its_plan_alone_and_the_house_shows_the_town`: A click on the town hall opens its town plan and nothing else - no card of its own, no town screen - and a second closes it; the house among the left-hand buttons opens the town screen clicked, not pointed at (the owner, 2026-11-29; shown while pointed at till 2026-11-30, the owner: "only opens if clicked not hover").
 - `the_people_open_their_card_on_a_click`: The people figure at the top bar's left opens its card on a click, not on hover (the owner, 2026-11-29); its last line clicked takes the view to where the latest loss was; Esc closes it, and so does a click anywhere else.
@@ -1299,6 +1306,3 @@ core. After: 24 over 16.6 ms, 2 over 33 ms, worst 80 ms; mean 1.5 ms (1.6 before
 | Needed at ×8 and 60 fps | 2.7 ticks per frame, after drawing it (9-12 ms at 480×270) |
 | Map generation | about 35-40 s |
 | Map-wide flow field | about 2.2 s, on the fields' own threads, every 1,800 ticks |
-925. Soldiers have ale (`tests/sim.rs`, `soldiers_have_ale_at_the_alehouse_and_at_their_tower`, since 2026-12-03): a garrison's go to the alehouse of an evening, a third at a time, home by night and not with the dead near; a tower's crew drinks what is brought there; with ale they hit a tenth harder.
-926. A brewery brews wheat and potatoes (`tests/sim.rs`, `breweries_brew_wheat_and_potatoes`, since 2026-12-03): with both in store it keeps a stack of each and brews from the one, then the other; with only one, from that.
-927. People move house nearer their work (`src/sim/plan.rs`, `people_move_house_nearer_their_work`, since 2026-12-03): one into an empty house by it, the children left behind taken in next door; with every place taken, two change homes.
