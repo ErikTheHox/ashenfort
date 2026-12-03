@@ -5797,3 +5797,4 @@ Answered:
 2026-12-03 12:09 UTC  PR #261: People move house nearer their work, one by one - into a free place or changing homes; children left alone go to the nearest home with a grown-up and a free bed
 2026-12-03 12:22 UTC  PR #263: A rune stone takes 1 crystal and 1 stone at the stone circle, not ale
 2026-12-03 12:28 UTC  PR #262: Soldiers stand on the dots of the line drawn out for them, to the pixel (up to 2 px off before), and a dot close up is the middle of a soldier
+2026-12-03 12:45 UTC  PR #265: What villagers carry, listed in their note as a store's goods (cart or horse cart, load, bow, arrows, coat); a villager's own bow goes with them as a bowman and is kept when disbanded, with 10 arrows; fletchers make iron arrows whenever the tools leave iron, and give wooden ones iron heads; villagers change wooden arrows for iron ones
