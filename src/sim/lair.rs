@@ -3,6 +3,7 @@
 //! Asleep they are no part of the war (`Game::skeletons`); soldiers come near
 //! wake the whole lair, which chases them so far and goes home to sleep.
 
+use super::building::Building;
 use super::dead::{DeadKind, Prey, RaidMix, Skeleton};
 use super::npc::Cargo;
 use super::Game;
@@ -24,9 +25,16 @@ fn apart(a: (f32, f32), b: (f32, f32)) -> f32 {
     ((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1)).sqrt()
 }
 
+/// How far `p` is from the line from `a` to `b`.
+fn from_line(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / (dx * dx + dy * dy).max(0.01)).clamp(0.0, 1.0);
+    apart(p, (a.0 + dx * t, a.1 + dy * t))
+}
+
 impl Game {
-    /// Lays a new map's lairs: the home hills' iron, then the ore (the
-    /// dearest first), then the camps.
+    /// Lays a new map's lairs: the home hills' iron, sulphur and crystal, then
+    /// the ore farther out (the dearest first), then the camps.
     pub(super) fn place_lairs(&mut self) {
         let (seed, n, start) = (self.world.seed, self.world.size as f32, self.world.start());
         let (small, large) = (MAP_SIZES[0] as f32, MAP_SIZES[2] as f32);
@@ -56,8 +64,10 @@ impl Game {
         let may = |x: f32, y: f32| edge(x, y) <= band && apart((x, y), start) >= LAIR_START && !(valley && x < start.0) && !by_road(x, y);
         let mut spots: Vec<((f32, f32), RaidMix)> = Vec::new();
         let home = self.world.home.clone();
-        if let Some(&(x, y, _)) = home.iter().find(|h| h.2 == G_IRON) {
-            spots.push(((x, y), RaidMix { skeletons: LAIR_HOME, ..Default::default() }));
+        for (ore, skeletons, giants) in [(G_IRON, LAIR_HOME, 0), (ORE_SULPHUR, 20, 2), (ORE_CRYSTAL, 20, 3)] {
+            if let Some(&(x, y, _)) = self.world.nodes.iter().find(|k| k.2 == ore && home.contains(k)) {
+                spots.push(((x, y), RaidMix { skeletons, giants, ..Default::default() }));
+            }
         }
         for (ore, skeletons, giants) in [(ORE_CRYSTAL, 20, 3), (ORE_SULPHUR, 20, 2), (G_IRON, 15, 1), (G_COAL, 15, 0), (G_ROCK, 10, 0)] {
             for &(x, y, _) in self.world.nodes.iter().filter(|k| k.2 == ore && !home.contains(k)) {
@@ -111,9 +121,20 @@ impl Game {
         self.lairs.push(Lair { at, asleep, awake: Vec::new(), loot: [2 * n, 2 * n, n / 4 + 5 * mix.giants] });
     }
 
-    /// Does a lair hold the ground at (x, y): nothing is built there.
+    /// Does a lair hold the ground at (x, y): nothing is built there, and no
+    /// newcomers camp.
     pub fn held_by_lair(&self, x: f32, y: f32) -> bool {
         self.lairs.iter().any(|l| apart(l.at, (x, y)) < LAIR_HOLDS)
+    }
+
+    /// Does a walk from `a` on along `path` keep off the lairs: LAIR_SHY, or
+    /// no nearer than the hut it is for stands itself.
+    pub(super) fn off_lairs(&self, hut: &Building, a: (f32, f32), path: &[(f32, f32)]) -> bool {
+        self.lairs.iter().all(|l| {
+            let keep = LAIR_SHY.min(apart((hut.pose.x, hut.pose.y), l.at) - hut.pose.radius());
+            let mut a = a;
+            path.iter().all(|&b| from_line(l.at, std::mem::replace(&mut a, b), b) >= keep)
+        })
     }
 
     /// Lairs wake with soldiers near, all of one together; with none near,

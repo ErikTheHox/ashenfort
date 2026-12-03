@@ -5000,6 +5000,8 @@ Answered:
   Building: Refused until cleared (Recommended)
   Reward: A stack of goods (Recommended)
   Build: Build all of it (Recommended)
+is it merged?
+sulphur and crystal near need some enemies, 2 giant for the sulphur and 3 for the crystal. Hunters and foragers will avoid to walk close to enemies in there forage runs
 
 == What came of it: pull requests merged into main ==
 
