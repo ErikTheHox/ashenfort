@@ -5051,6 +5051,9 @@ cloth and warm cloth are giving a reduction in the effect speed effect
 Answered:
   Clothes: Clothes half, coat all (Recommended)
 the yellow dots on for soldier formations does not align with the soldiers center of rendered pixels in game after the lined up.
+on the valley mak open up the north or the south one randomly picked, open a small gourge to the very east of the map on the north or south part
+  The dead: Yes, as a raid way (Recommended)
+  Old gorges: Keep them (Recommended)
 
 == Session 310ed0e3 (2026-12-03) ==
 clone down ashenfort project
@@ -5809,3 +5812,4 @@ Answered:
 2026-12-03 12:45 UTC  PR #265: What villagers carry, listed in their note as a store's goods (cart or horse cart, load, bow, arrows, coat); a villager's own bow goes with them as a bowman and is kept when disbanded, with 10 arrows; fletchers make iron arrows whenever the tools leave iron, and give wooden ones iron heads; villagers change wooden arrows for iron ones
 2026-12-03 12:54 UTC  PR #266: A middle click or Ctrl+C copies a building with its settings; keys can be bound with Ctrl; a click on a building never picks a villager
 2026-12-03 13:01 UTC  PR #267: The documentation checked against the code line by line and corrected; the test list made anew; the in-game help and building texts as the game is
+2026-12-03 13:01 UTC  PR #268: A valley has one more small gorge, through its north or south edge at the east end; the dead come by it too

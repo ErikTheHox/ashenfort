@@ -6995,8 +6995,9 @@ fn on_a_walled_map_the_dead_come_by_its_ways_in() {
             game.tick();
         }
         let ways = game.world.raid_ways.clone();
-        // (A valley: its mouth and one or two side gorges, all in the east.)
-        assert!(if layout == Layout::Valley { (2..=3).contains(&ways.len()) } else { ways.len() == 3 }, "{layout:?}: {ways:?}");
+        // (A valley: its mouth, one or two side gorges and the one through its
+        // north or south edge, all in the east.)
+        assert!(if layout == Layout::Valley { (3..=4).contains(&ways.len()) } else { ways.len() == 3 }, "{layout:?}: {ways:?}");
         // The way in a raid started nearest, and how far from it.
         let by = |(x, y): (f32, f32)| ways.iter().map(|w| (w.0 - x).hypot(w.1 - y)).enumerate().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
         for k in 0..8 {
@@ -7007,7 +7008,7 @@ fn on_a_walled_map_the_dead_come_by_its_ways_in() {
             let (way, off) = by(from);
             assert!(off < 500.0, "{layout:?}: raid {k} rose at {from:?}, {off:.0} px from the nearest way in");
             if layout == Layout::Valley {
-                assert!(from.0 > 2048.0 - 100.0, "raid {k} from the east edge of the valley: {from:?}");
+                assert!(from.0 > 2048.0 * 0.75, "raid {k} from the east end of the valley: {from:?}");
             } else if k < RAIDS_SIDES {
                 assert_eq!(way, if k < RAIDS_EAST { 0 } else { 1 }, "raid {k} by the passes in turn: {from:?}");
             }
