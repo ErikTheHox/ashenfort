@@ -1218,6 +1218,10 @@ impl Game {
         if tick % IMMIGRATION_TICKS == 11 {
             self.immigrate();
         }
+        // (Not while the dead are about: nobody is sent out of hiding.)
+        if tick % HOME_TICKS == 9 && self.skeletons.is_empty() && self.daytime(0.0..1.0) {
+            self.nearer_homes();
+        }
         if tick % 100 == 53 && self.autonomy {
             self.settle();
         }

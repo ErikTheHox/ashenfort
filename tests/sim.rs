@@ -4965,11 +4965,11 @@ fn a_crystal_mine_from_an_old_save_is_a_workshop() {
 }
 
 /// Magic, the stone circle (2026-12-01; magic-plan.md): it waits for a
-/// crystal mine, built; costs 20 wood and 120 stone; with crystals and ale
-/// in store its keepers infuse each crystal with a unit of ale into a rune
-/// stone, and stop once the town holds RUNE_KEEP of them.
+/// crystal mine, built; costs 20 wood and 120 stone; with crystals and
+/// stone in store, and no ale, its keepers make a rune stone of one of each,
+/// and stop once the town holds RUNE_KEEP of them.
 #[test]
-fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
+fn a_stone_circle_makes_rune_stones_of_crystals_and_stone() {
     if !MAGIC {
         return;
     }
@@ -4991,7 +4991,7 @@ fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
     game.place_built(pose(Kind::StorageYard, 380.0, 330.0, 0.0, -1.0)).unwrap();
     game.add_settlers(24);
     game.set_stock(Cargo::Food, 1_000);
-    for (c, n) in [(Cargo::Crystals, 40), (Cargo::Ale, 40)] {
+    for (c, n) in [(Cargo::Crystals, 40), (Cargo::Stone, 40), (Cargo::Ale, 0)] {
         game.set_stock(c, n);
     }
     run(&mut game, 3 * DAY_TICKS);
@@ -5001,8 +5001,7 @@ fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
     // (What its keepers have taken to work on is theirs, out of the count.)
     let b = game.buildings[circle as usize].as_ref().unwrap();
     assert_eq!(game.count(Cargo::Crystals) + b.input as u32, 40 - made, "a crystal to each");
-    // (And a unit of ale - the villagers drink some with their supper too.)
-    assert!(game.count(Cargo::Ale) + b.goods[Cargo::Ale as usize] <= 40 - made, "and a unit of ale");
+    assert!(game.count(Cargo::Stone) + b.goods[Cargo::Stone as usize] <= 40 - made, "and a stone");
 }
 
 /// Magic, the mage tower (2026-12-01; magic-plan.md): it waits for a stone

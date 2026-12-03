@@ -4997,6 +4997,7 @@ Lets overhaul the happines system. We are dropping it, remove it from the top me
 1: 20px/s 2: ale to towers and there kitchen tent, and they can go to ale house during the nights if safe 3: do a summary for the company 4: yes 5: do hungry, food varierity, firepit speed
 make the house buff "tiled roof" 5%, shingled will just decrease the heat requirement for the house 15% and shingled roof gives 30% more efficient heating. i mean fule consumption dropps that amount. for house heating 2 wood or 1 coal can be used to heat a house the same amount of time. ale production is another agents work in progress
 shingled will not give house bonus. shinled upgrades first then the house can be upgraded with tiled roof
+infusing crystals in the stone circle should cost 1 crystal + 1 stone > 1 rune stone
 
 == Session a28aca86 (2026-12-03) ==
 Lets make the world spawn with groups of enemies already on it, they will not move or attack unprovoked. only spawn like 25% from the world edge on the smallest map, and 40% from the edge on the largest map size. think how to make it  that tehy protect things, like they protect the mines/quarrys. they dont appear near the roads (we want the imigrants to be able to run of and set up camp in some clearing nearby without getting slaughtered). maybe some camp sites, a single necron as a leader, with 20-40 skeletons living there some hounds. around the mine sight 1-3 giants can stay depending on the value of the resource, stone/coal just base units. iron 1 giant. crystals / sulphur, yes here 2+ giants. look how other games does it like they are billions and similar games reserch, and plan how to solve this to make the game more interesting, force the player to create a small group of militia early to clear out camps of enemies.
@@ -5024,6 +5025,10 @@ validate the arrow supply and any amunition, check that it have same menu style 
 Answered:
   Menu: The three stores (Recommended)
   Explosives: Keep them separate (Recommended)
+Does npc move to hosues close to there work site? how strong is this move? if a fishing dock is placed outside town will "fishers" move into the hose close by?
+  (They did not: only jobs moved towards homes.)
+yes we need a stronger pull to move. move individual close if it shorthen there comute. if no person lives in the close then the person can just move straight in. "families" dont need to stay together, just move the npc to the better house regradless of what they job with if comute gets lowerd, if a house hould would become empty and only children is left move the children to closeby open houses that have a "grown up" and a free slot for children
+not all needs to be checked every day, caclulating some over several in game hours is fine
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
@@ -5780,3 +5785,6 @@ the yellow dots on for soldier formations does not align with the soldiers cente
 2026-12-03 11:46 UTC  PR #258: The cold slows villagers half as much in the last four days of autumn and the first four of spring (not the first spring), and hunger 5% at any time; soldiers lose nothing
 2026-12-03 12:00 UTC  PR #259: A house burns 15% less fuel under shingles and 30% less under tiles; only tiles speed up work, by 5%; a lump of coal heats like two logs (three before)
 2026-12-03 12:00 UTC  PR #260: The mill is a windmill at half the speed, no watermills; a brewery keeps wheat, potatoes and honey and brews from each in turn
+2026-12-03 12:09 UTC  PR #261: People move house nearer their work, one by one - into a free place or changing homes; children left alone go to the nearest home with a grown-up and a free bed
+2026-12-03 12:22 UTC  PR #263: A rune stone takes 1 crystal and 1 stone at the stone circle, not ale
+2026-12-03 12:28 UTC  PR #262: Soldiers stand on the dots of the line drawn out for them, to the pixel (up to 2 px off before), and a dot close up is the middle of a soldier

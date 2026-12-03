@@ -2663,6 +2663,12 @@ pub const TARGET_KEEP: f32 = 2.0;
 /// that worker's place.
 pub const SWAP_GAIN: f32 = 8.0;
 pub const COMMUTE_GAIN: f32 = 60.0;
+/// People move house too, when the walks to work get HOME_GAIN px shorter in
+/// all (about a cottage's width): by day, every HOME_TICKS ticks one villager
+/// in HOME_ROUND looks for a nearer home, so all of them in under seven hours.
+pub const HOME_GAIN: f32 = 20.0;
+pub const HOME_TICKS: u64 = 20;
+pub const HOME_ROUND: u64 = 100;
 /// A woodcutter's time is split between felling and planting: after each tree
 /// felled, this long is spent setting a sapling on bare ground near by.
 pub const PLANT_TICKS: u32 = 200;
@@ -2818,7 +2824,7 @@ pub const CRYSTAL_KEEP: u32 = 40;
 pub const CRYSTAL_POWDER: u32 = 4;
 pub const CRYSTAL_TICKS: u32 = MINE_TICKS * MINE_BATCH as u32;
 /// The stone circle (magic-plan.md): wood, stone, bricks, iron ingots. Its
-/// CIRCLE_KEEPERS infuse a crystal and a unit of ale into a rune stone in
+/// CIRCLE_KEEPERS infuse a crystal and a stone into a rune stone in
 /// INFUSE_TICKS of work - some 6 a day with all of them - while the town
 /// holds fewer than RUNE_KEEP rune stones. Built with STONE_CIRCLE_CRYSTALS
 /// crystals besides (the owner, 2026-12-02: "make Stone circkle require 10
