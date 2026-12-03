@@ -1673,6 +1673,11 @@ charcoal burner a lodge's, so theirs reaches the hall.
   the nearest jobless grown villager with a home takes over if they live `COMMUTE_GAIN` nearer
   (the furthest workers found in one pass over the villagers). A worker moved mid-task drops it
   where they are, as in `assign`. Workers per building do not change.
+- **Nearer homes:** `Game::nearer_homes`, by day, every `HOME_TICKS` ticks for one villager in
+  `HOME_ROUND`, with no dead awake: of the homes nearer their work (its field reaching the door),
+  the free place or the change of homes with a grown-up there that shortens the walks most,
+  `HOME_GAIN` at least. The jobless and a center's temps count as walking nowhere: they never look,
+  but may be changed with. Children with no grown-up are then given the nearest free child's bed.
 - **Forecast:** `Game::forecast` gives each group's `Outlook` (holds, target, yesterday's change
   from `flow_yesterday`, working, wanted, got) from the shares as set now. The panel
   (`Session::plan_panel` in `ui/army.rs`, drawn with the garrison panel's pieces) shows it while

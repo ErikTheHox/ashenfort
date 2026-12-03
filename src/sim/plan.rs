@@ -604,6 +604,106 @@ impl Game {
         }
     }
 
+    /// People move house, one by one, nearer their work (the owner,
+    /// 2026-12-03: "families dont need to stay together"): into a free place,
+    /// or changing homes with whoever lives there, if the walks get HOME_GAIN
+    /// shorter in all. One villager in HOME_ROUND looks each time. Children
+    /// left with no grown-up go to the nearest home with one and a bed for
+    /// a child.
+    pub(super) fn nearer_homes(&mut self) {
+        struct Home {
+            id: u16,
+            at: (f32, f32),
+            door: (f32, f32),
+            /// How many it sleeps, and how many of them grown (`Kind::beds`).
+            beds: (usize, usize),
+            grown: Vec<usize>,
+            young: Vec<usize>,
+        }
+        let (day, turn) = (self.clock.day(), self.clock.tick / HOME_TICKS);
+        let apart = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
+        let mut homes: Vec<Home> = Vec::new();
+        let mut home_of = vec![usize::MAX; self.buildings.len()];
+        for (i, b) in self.buildings.iter().enumerate() {
+            let Some(b) = b.as_ref().filter(|b| b.built && b.kind().is_home()) else { continue };
+            let (sleeps, adults) = b.kind().beds();
+            home_of[i] = homes.len();
+            homes.push(Home { id: i as u16, at: (b.pose.x, b.pose.y), door: b.door_px(), beds: (sleeps as usize, adults as usize), grown: Vec::new(), young: Vec::new() });
+        }
+        // Which home each lives in.
+        let mut lives: Vec<usize> = self.npcs.iter().map(|n| if n.guest { usize::MAX } else { home_of.get(n.home as usize).copied().unwrap_or(usize::MAX) }).collect();
+        for (k, n) in self.npcs.iter().enumerate() {
+            if let Some(h) = homes.get_mut(lives[k]) {
+                if n.adult(day) { &mut h.grown } else { &mut h.young }.push(k);
+            }
+        }
+        // (The jobless, and a logistics center's temps, live as well anywhere.)
+        let job = |k: usize| Some(&self.npcs[k]).filter(|n| !n.temp).and_then(|n| self.buildings.get(n.job as usize)?.as_ref());
+        let walk = |k: usize, h: &Home| job(k).map_or(0.0, |b| apart((b.pose.x, b.pose.y), h.at));
+        let reaches = |k: usize, h: &Home| job(k).is_none() || self.fields.get(self.npcs[k].job as usize).and_then(|f| f.as_ref()).is_some_and(|f| f.reaches(h.door.0, h.door.1));
+        let child_bed = |h: &Home| !h.grown.is_empty() && h.young.len() < h.beds.0 - h.beds.1;
+        for k in (0..lives.len()).filter(|&k| (self.npcs[k].id as u64 + turn).is_multiple_of(HOME_ROUND) && self.npcs[k].adult(day)) {
+            let old = lives[k];
+            let Some(from) = homes.get(old) else { continue };
+            let now = walk(k, from);
+            // (The gain, the home, and who there changes homes with them.)
+            let mut best = (HOME_GAIN, usize::MAX, None);
+            for (h, home) in homes.iter().enumerate() {
+                let gain = now - walk(k, home);
+                if gain <= 0.0 || !reaches(k, home) {
+                    continue;
+                }
+                if gain > best.0 && home.grown.len() < home.beds.1 && home.grown.len() + home.young.len() < home.beds.0 {
+                    best = (gain, h, None);
+                }
+                for &m in &home.grown {
+                    let both = gain + walk(m, home) - walk(m, from);
+                    if both > best.0 && reaches(m, from) {
+                        best = (both, h, Some(m));
+                    }
+                }
+            }
+            let (_, new, other) = best;
+            // (The last grown-up stays with the children while no other home
+            // has beds for them.)
+            let alone = other.is_none() && from.grown.len() == 1;
+            if new == usize::MAX || (alone && from.young.len() > homes.iter().enumerate().filter(|&(h, o)| h != old && child_bed(o)).map(|(_, o)| o.beds.0 - o.beds.1 - o.young.len()).sum()) {
+                continue;
+            }
+            for (who, from, to) in [(Some(k), old, new), (other, new, old)] {
+                if let Some(who) = who {
+                    homes[from].grown.retain(|&g| g != who);
+                    homes[to].grown.push(who);
+                    lives[who] = to;
+                }
+            }
+        }
+        for h in 0..homes.len() {
+            while homes[h].grown.is_empty() && !homes[h].young.is_empty() {
+                let away = |o: usize| apart(homes[o].at, homes[h].at);
+                let Some(to) = (0..homes.len()).filter(|&o| child_bed(&homes[o])).min_by(|&a, &b| away(a).total_cmp(&away(b))) else { break };
+                let child = homes[h].young.pop().unwrap();
+                homes[to].young.push(child);
+                lives[child] = to;
+            }
+        }
+        for (n, &to) in self.npcs.iter_mut().zip(&lives) {
+            let Some(to) = homes.get(to).map(|h| h.id).filter(|&to| to != n.home) else { continue };
+            if let Some(Some(b)) = self.buildings.get_mut(n.home as usize) {
+                b.residents = b.residents.saturating_sub(1);
+            }
+            if let Some(Some(b)) = self.buildings.get_mut(to as usize) {
+                b.residents += 1;
+            }
+            (n.home, n.pit) = (to, NONE);
+            // In or at the old house, or on the way there: off to the new one.
+            if matches!(n.state, State::Home | State::Porch | State::Play | State::ToHome) {
+                (n.state, n.timer, n.at) = (State::Wait, 0, NONE);
+                n.path.clear();
+            }
+        }
+    }
+
     /// How many are at work at a building just now: of those holding a job
     /// there, the ones about its work while there is work to do - none at
     /// night, at supper, or while it waits for work.
@@ -619,5 +719,55 @@ impl Game {
             })
             .count()
             .min(u8::MAX as usize) as u8
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// People move house nearer their work (the owner, 2026-12-03): into an
+    /// empty house by it, the children left behind taken in next door; and
+    /// where it is full, changing homes with one who works elsewhere.
+    #[test]
+    fn people_move_house_nearer_their_work() {
+        let mut game = Game::with_world(World::blank(512), 1);
+        game.autonomy = false;
+        let mut stand = |kind, x, y| game.place_built(Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: -1.0 }).unwrap();
+        stand(Kind::TownHall, 256.0, 256.0);
+        let [far, next, near] = [110.0, 140.0, 400.0].map(|x| stand(Kind::House, x, 330.0));
+        let (east, west) = (stand(Kind::Forager, 400.0, 400.0), stand(Kind::Woodcutter, 110.0, 400.0));
+        for _ in 0..200 {
+            game.tick();
+        }
+        game.npcs.clear();
+        game.buildings.iter_mut().flatten().for_each(|b| b.residents = 0);
+        game.add_settlers(6);
+        let live = |game: &mut Game, k: usize, home: u16, job: u16| {
+            (game.npcs[k].home, game.npcs[k].job) = (home, job);
+            game.buildings[home as usize].as_mut().unwrap().residents += 1;
+        };
+        // (Everyone has looked once.)
+        let look = |game: &mut Game| {
+            for _ in 0..HOME_ROUND {
+                game.clock.tick += HOME_TICKS;
+                game.nearer_homes();
+            }
+        };
+        live(&mut game, 0, far, east);
+        live(&mut game, 1, next, NONE);
+        game.add_child(far);
+        game.add_child(far);
+        look(&mut game);
+        let homes = |game: &Game| game.npcs.iter().map(|n| n.home).collect::<Vec<_>>();
+        assert_eq!(homes(&game), [near, next, NONE, NONE, NONE, NONE, next, next], "moved in by their work, the children next door");
+        live(&mut game, 2, near, west);
+        live(&mut game, 3, far, east);
+        live(&mut game, 4, far, NONE);
+        live(&mut game, 5, next, NONE);
+        look(&mut game);
+        assert_eq!(homes(&game)[..6], [near, next, far, near, far, next], "every place taken: the two changed homes");
+        let lived_in = [far, next, near].map(|h| game.buildings[h as usize].as_ref().unwrap().residents);
+        assert_eq!(lived_in, [2, 4, 2]);
     }
 }
