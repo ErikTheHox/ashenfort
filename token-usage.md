@@ -1,8 +1,8 @@
 # Token usage
 
-Counted 2026-12-03 11:36 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
+Counted 2026-12-03 11:46 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
 sessions that worked in a `ashenfort` folder, on every machine that has run the script,
-covering 2026-11-15T11:26:35.790Z to 2026-12-03T11:36:23.672Z (UTC).
+covering 2026-11-15T11:26:35.790Z to 2026-12-03T11:46:38.649Z (UTC).
 Each model request is counted once (by message id). The request still in progress when this
 was counted, and context-compaction summaries, are not in the transcripts and so not included.
 
@@ -10,14 +10,14 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 
 | | Tokens |
 |---|---:|
-| Model requests | 38,868 |
-| Input, uncached | 81,557 |
-| Input, written to cache | 131,739,796 |
-| Input, read from cache | 14,063,855,151 |
-| **Input, all** | **14,195,676,504** |
-| **Output** (including thinking) | **32,003,645** |
-| of which thinking | 12,196,528 |
-| **Input + output** | **14,227,680,149** |
+| Model requests | 38,897 |
+| Input, uncached | 81,617 |
+| Input, written to cache | 131,841,502 |
+| Input, read from cache | 14,072,557,656 |
+| **Input, all** | **14,204,480,775** |
+| **Output** (including thinking) | **32,034,029** |
+| of which thinking | 12,206,053 |
+| **Input + output** | **14,236,514,804** |
 
 ## By day
 
@@ -41,13 +41,13 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | 2026-11-30 | 3,317 | 1,029,767,065 | 2,254,350 |
 | 2026-12-01 | 2,019 | 510,232,779 | 1,476,620 |
 | 2026-12-02 | 2,121 | 474,414,649 | 1,500,238 |
-| 2026-12-03 | 412 | 86,055,187 | 555,672 |
+| 2026-12-03 | 441 | 94,859,458 | 586,056 |
 
 ## By agent
 
 | Agent | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| main | 38,868 | 14,195,676,504 | 32,003,645 |
+| main | 38,897 | 14,204,480,775 | 32,034,029 |
 
 ## By model
 
@@ -55,7 +55,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 |---|---:|---:|---:|
 | claude-fable-5-2 | 6,458 | 2,376,842,027 | 7,593,993 |
 | claude-haiku-5-5 | 39 | 1,078,290 | 67,697 |
-| claude-opus-5-5 | 32,371 | 11,817,756,187 | 24,341,955 |
+| claude-opus-5-5 | 32,400 | 11,826,560,458 | 24,372,339 |
 
 ## By transcript
 
@@ -69,7 +69,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | `-home-claude-dev/27eb941c-eabb-4fb7-be14-5a392c6485c3.jsonl` | 252 | 37,134,981 | 135,968 |
 | `-home-claude-dev/2af0f295-a17d-4c0a-a4e6-ceec67fdcee5.jsonl` | 393 | 85,736,072 | 255,884 |
 | `-home-claude-dev/34d41504-07fc-4576-af3e-ba2970f662c9.jsonl` | 2,555 | 1,057,301,485 | 2,002,150 |
-| `-home-claude-dev/39372640-8c54-43c7-9f74-df837b2ada53.jsonl` | 101 | 20,930,402 | 127,762 |
+| `-home-claude-dev/39372640-8c54-43c7-9f74-df837b2ada53.jsonl` | 105 | 22,136,147 | 129,370 |
 | `-home-claude-dev/4331dcca-42f6-4dc8-960c-aedf1cd9397c.jsonl` | 487 | 134,330,257 | 344,973 |
 | `-home-claude-dev/51be9c10-b0c0-41ef-a599-3225e134fd5f.jsonl` | 211 | 37,568,752 | 145,291 |
 | `-home-claude-dev/531b34f1-6237-4ae7-a79e-4f5223fb7053.jsonl` | 2,057 | 1,059,800,050 | 1,981,226 |
@@ -103,7 +103,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | `-home-claude-dev/8e61f820-fd11-4377-9b89-b00113405544.jsonl` | 390 | 92,953,456 | 236,601 |
 | `-home-claude-dev/8e61f820-fd11-4377-9b89-b00113405544/subagents/agent-ad7047dba6e5b72bb.jsonl` | 2 | 10,785 | 2,870 |
 | `-home-claude-dev/9065508d-ffbb-41fa-92b5-31a2a73dde9a.jsonl` | 488 | 115,171,556 | 314,139 |
-| `-home-claude-dev/9308d898-3a94-4673-9ec2-c4534d441334.jsonl` | 137 | 28,004,659 | 181,352 |
+| `-home-claude-dev/9308d898-3a94-4673-9ec2-c4534d441334.jsonl` | 162 | 35,603,185 | 210,128 |
 | `-home-claude-dev/96847a2d-f40c-4e8d-9790-291a9a80cfcc.jsonl` | 360 | 116,144,265 | 242,262 |
 | `-home-claude-dev/9d1afe05-4f23-4bbb-975a-c64a1f35e596.jsonl` | 63 | 6,244,151 | 41,292 |
 | `-home-claude-dev/a28aca86-5642-4524-b086-81b9fb1d9f25.jsonl` | 95 | 19,622,164 | 127,296 |

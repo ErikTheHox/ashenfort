@@ -553,6 +553,23 @@ impl Session {
             };
             p.figure(x, fy, engages, super::ENGAGE_RING, Look::Small(Cargo::Swords), tip);
         }
+        // How its soldiers are (the owner, 2026-12-03: a summary for the
+        // company): those with ale, their training, and any gone hungry.
+        let men: Vec<_> = self.game.soldiers.iter().filter(|s| c.members.contains(&s.id)).collect();
+        if !men.is_empty() {
+            let (of, day) = (men.len(), self.game.clock.day());
+            let ale = men.iter().filter(|s| s.had_ale(day)).count();
+            let drill = men.iter().map(|s| s.drill()).sum::<f32>() / of as f32 * 100.0;
+            let hungry = men.iter().filter(|s| s.hunger > 0).count();
+            let (mut x, fy) = (PANEL_PAD, y);
+            y += LINE;
+            let tip = format!("{ale} OF {of} HAD ALE IN THE PAST {ALE_DAYS} DAYS - THEY HIT {:.0}% HARDER, THEIR ARROWS FLY FASTER", TAVERN_FIGHT * 100.0);
+            x += p.figure(x, fy, format!("{ale}/{of}"), if ale > 0 { GOOD } else { DIM }, Look::Small(Cargo::Ale), tip) + 2 * CHAR_W;
+            x += p.figure(x, fy, format!("+{drill:.0}%"), if drill >= 1.0 { GOOD } else { DIM }, Look::Small(Cargo::Shields), format!("TRAINING: THEY HIT {drill:.0}% HARDER, AND STAND AS MUCH MORE")) + 2 * CHAR_W;
+            if hungry > 0 {
+                p.figure(x, fy, hungry.to_string(), WARN, Look::Small(Cargo::Bread), format!("{hungry} HUNGRY"));
+            }
+        }
         // What its soldiers carry between them (the owner, 2026-11-22): the
         // kit (a raider's sword once issued), armour, the arrows in their
         // quivers - iron-headed and wooden - and their horses.

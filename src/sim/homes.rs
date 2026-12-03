@@ -62,7 +62,7 @@ impl Game {
     /// Once a day, each lived-in house's drinkers are given the nearest inn
     /// within TAVERN_WALK_SECS' walk with seats left for them
     /// (`Building::inn`), the houses in turn; a garrison the nearest there
-    /// is (its soldiers fight TAVERN_FIGHT harder, `Game::rallied`).
+    /// is (its soldiers go there of an evening, `Duty::Ale`).
     pub(super) fn tend_inns(&mut self, day: u32) {
         let mut drinkers = vec![0; self.buildings.len()];
         for n in self.npcs.iter().filter(|n| !n.guest && n.inn_turn(day) && n.adult(day)) {

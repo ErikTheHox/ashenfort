@@ -448,7 +448,7 @@ impl Game {
             return;
         }
         // A brewery, once there are people to drink and something to brew.
-        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.honey + self.potatoes >= 40 && self.seek(Kind::Brewery, |g| g.found_in_town(Kind::Brewery, centre, (48.0, 120.0))) {
+        if afford(Kind::Brewery) && pop >= BREWERY_PEOPLE + of(Kind::Brewery) * BREWERY_MORE && self.honey + self.potatoes >= 40 && self.seek(Kind::Brewery, |g| g.found_in_town(Kind::Brewery, centre, (48.0, 120.0))) {
             return;
         }
         // A village of some size opens a coal mine and an iron mine, where
