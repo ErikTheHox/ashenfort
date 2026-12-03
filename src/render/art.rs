@@ -553,6 +553,7 @@ building_pictures!(
     "fire_brigade",
     "town_planner",
     "paving_yard",
+    "mason",
     "clear",
     "woodwright",
     "weaponsmith",

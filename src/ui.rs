@@ -350,6 +350,7 @@ const MENU: [(&str, &[Tool]); 9] = [
             Tool::Build(Kind::FireBrigade),
             // (Before the demolish tool, which has keys of its own: 2026-11-27.)
             Tool::Build(Kind::PavingYard),
+            Tool::Build(Kind::Mason),
             Tool::Bulldoze,
         ],
     ),
@@ -786,6 +787,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN, BOWMEN AND MILITIA, HOUSES UP TO 60 - CLICK IT TO HIRE"],
         Kind::TrainingGround => &["BY DAY THE SOLDIERS OF GARRISONS WITHIN A 20 SECOND WALK DRILL HERE, 64 AT ONCE", "16 DAYS OF DRILL: UP TO 50% MORE DAMAGE AND DEFENCE - 5% MORE FOR EACH TENTH OF IT"],
         Kind::PavingYard => &["SETS STONE A DAY ASIDE FOR STONE ROADS - 10 TO BEGIN WITH, UP TO 100, ON ITS PANEL", "FREE HANDS PAVE THE BUSIEST WORN PATHS WITH IT, WALKED TWICE AS FAST - NO ROADS WITHOUT ONE"],
+        Kind::Mason => &["4 MASONS WHO MEND WHAT IS DAMAGED, THEN BUILD, AND ELSE HELP WHERE THEY CAN - 30% FASTER WITH TOOLS", "KEEPS WOOD, STONE, BRICKS AND IRON INGOTS FOR THE SITES, AND 2 HORSES WITH CARTS TO HAUL THEM"],
         Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
         Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
         Kind::Rampart => &["STAIRS UP ONTO A WALL WHERE IT HAS NONE: CLICK THE WALL, THEY GO ON ITS INSIDE", "A COMPANY POSTED ON THE WALL GOES UP BY THE NEAREST STAIRS - THE WHITE BARS ARE THE WAYS UP THERE ARE"],
@@ -909,6 +911,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Garrison => "garrison",
         Kind::TrainingGround => "training_ground",
         Kind::PavingYard => "paving_yard",
+        Kind::Mason => "mason",
         Kind::StoneWall => "stone_wall",
         Kind::Moat => "moat",
         Kind::Gate => "gatehouse",
@@ -3782,6 +3785,7 @@ impl Session {
             Kind::Tent | Kind::CampFire => kind.name().to_string(),
             Kind::Garrison => format!("{} - {} OF {GARRISON_SIZE} SOLDIERS", kind.name(), b.residents),
             Kind::TownPlanner => format!("{workers} - BUILD AREA {}%", b.zone[0]),
+            Kind::Mason => format!("{workers} - {} OF {MASON_HORSES} HORSES HERE, {} CARTS OUT", b.horses, b.carts_out),
             Kind::PavingYard => format!("PAVING YARD - {} STONE A DAY FOR STONE ROADS", b.road_stone),
             Kind::FireBrigade => format!("FIRE BRIGADE - ITS WATER CART IS {}", if b.cart_away { "OUT AT A FIRE" } else { "HOME, FOR ANY FIRE" }),
             // Those drilling there, and the garrisons that send them.
