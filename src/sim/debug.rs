@@ -185,9 +185,10 @@ impl Game {
     /// Every built tower's store of what it shoots filled to its room at
     /// once - a bow tower's arrows, a ballista's bolts, a cannon tower's fire
     /// shells, a mage tower's rune stones, a thunder mortar's shells -
-    /// whatever it held: the debug tools opened (F8; the owner, 2026-11-30: "if i press f8 after loading all towers should have full
-    /// storage of amo"). Made from nothing, counted as made (`tally`); the
-    /// game marked (`Debug::used`) when anything was put in. How much.
+    /// whatever it held: the debug tools opened (F8; the owner, 2026-11-30:
+    /// "if i press f8 after loading all towers should have full storage of
+    /// amo"). Made from nothing, counted as made (`tally`); the game marked
+    /// (`Debug::used`) when anything was put in. How much.
     pub fn fill_tower_ammo(&mut self) -> u32 {
         let wants: Vec<(u16, Cargo, u32)> = self.buildings.iter().enumerate().filter_map(|(i, b)| {
             let b = b.as_ref().filter(|b| b.built)?;
