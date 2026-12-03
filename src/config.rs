@@ -1031,6 +1031,8 @@ pub const MASON_SPARE: u32 = 2;
 pub const MASON_HORSES: u32 = 2;
 pub const MASON_TOOL_BOOST: f32 = 0.3;
 pub const MASON_PEOPLE: usize = 120;
+/// Iron ingots it takes to build one (the owner, 2026-12-03).
+pub const MASON_IRON: u32 = 5;
 /// How many masons mend one building at a time.
 pub const MASON_MENDERS: u8 = 2;
 
