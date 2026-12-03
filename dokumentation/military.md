@@ -593,7 +593,9 @@ other castle-building games; the rules are our own.
   valley's start.
   - **On ore:** 10 skeletons on stone and 15 on coal (every other node of each is free), 15 and a
     giant on iron, 20 and two giants on sulphur, 20 and three on crystal. One lair to 250 px.
-  - **The home hills' iron** has 8 skeletons, which ten militia clear; the other four are free.
+  - **The home hills** (wherever they lie, near a road or west of a valley's start too): 8 skeletons
+    on the iron, which ten militia clear; 20 and two giants on the sulphur, 20 and three on the
+    crystal (the owner, the same day). The stone and coal are free.
   - **Camps** in clearings: a necromancer, 20 to 40 skeletons and 2 to 6 hounds, the more the
     nearer the edge; 3 on the smallest map, 5 on the normal, 21 on the largest.
   - **Asleep** they stand still, are no war, and let villagers by. Towers and bows do not shoot at
@@ -601,7 +603,10 @@ other castle-building games; the rules are our own.
     px of it, then home to sleep; it never comes on to the town. Its necromancer raises the fallen
     where they lie.
   - **Nothing is built within 80 px** of one (THE DEAD HOLD THIS GROUND), by the player or the
-    villagers.
+    villagers, and no newcomers camp there.
+  - **Hunters and foragers keep 120 px off** (`LAIR_SHY`, the owner, the same day), out and back: a
+    spot in the woods whose way leads nearer is passed over. A hut that stands nearer itself works
+    the woods no nearer than it stands. Other villagers walk by.
   - **Cleared, it is gone for good** and leaves a stack of food, wood and iron: two food and two
     wood for each of the dead, an ingot for every four and five for each giant - a camp's twice that.
   - A game saved before has none.

@@ -3,7 +3,7 @@
 
 use ashenfort::config::*;
 use ashenfort::sim::building::{Kind, Pose};
-use ashenfort::sim::dead::RaidMix;
+use ashenfort::sim::dead::{DeadKind, RaidMix};
 use ashenfort::sim::npc::Cargo;
 use ashenfort::sim::war::Arm;
 use ashenfort::sim::{Command, Game, Setup};
@@ -13,19 +13,27 @@ fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
     Pose { mirror: false, span: 0, kind, x, y, dx, dy }
 }
 
-/// On every layout and the two smaller sizes: one lair on the home hills'
-/// iron; the rest in the band along the edge, off the roads and away from
-/// the start; camps among them; and no war for any of them.
+/// On every layout and the two smaller sizes: the home hills' iron, sulphur
+/// and crystal guarded, their stone and coal free; the rest in the band along
+/// the edge, off the roads and away from the start; camps among them; and no
+/// war for any of them.
 #[test]
 fn lairs_lie_out_by_the_edge_and_off_the_roads() {
     for (size, share) in [(MAP_SIZES[0], 0.25), (MAP_SIZES[1], 0.28)] {
         for (k, layout) in LAYOUTS.into_iter().enumerate() {
             let game = Game::start(&Setup { layout, size, seed: 1 + k as u64, wave_later: 0 });
             let (w, n, start) = (&game.world, size as f32, game.world.start());
-            let iron = w.home.iter().find(|h| h.2 == G_IRON).map(|h| (h.0, h.1)).unwrap();
-            let (home, out): (Vec<_>, Vec<_>) = game.lairs.iter().partition(|l| l.at == iron);
-            assert_eq!(home.iter().map(|l| l.asleep.len()).collect::<Vec<_>>(), [LAIR_HOME as usize], "the home iron's guard");
-            assert!(w.home.iter().all(|h| (h.0, h.1) == iron || !game.held_by_lair(h.0, h.1)), "{} {size}: the other home ores free", layout.name());
+            let (home, out): (Vec<_>, Vec<_>) = game.lairs.iter().partition(|l| w.home.iter().any(|h| (h.0, h.1) == l.at));
+            for &(x, y, ore) in &w.home {
+                let guard = home.iter().find(|l| l.at == (x, y)).map(|l| (l.asleep.len() as u32, l.asleep.iter().filter(|s| s.kind == DeadKind::Giant).count()));
+                let want = match ore {
+                    G_IRON => Some((LAIR_HOME, 0)),
+                    ORE_SULPHUR => Some((22, 2)),
+                    ORE_CRYSTAL => Some((23, 3)),
+                    _ => None,
+                };
+                assert_eq!((guard, game.held_by_lair(x, y)), (want, want.is_some()), "{} {size}: the guard of home ore {ore}", layout.name());
+            }
             for l in &out {
                 let (x, y) = l.at;
                 assert!(x.min(y).min(n - x).min(n - y) <= share * n + 1.0, "{} {size}: in the band: {:?}", layout.name(), l.at);
@@ -38,7 +46,7 @@ fn lairs_lie_out_by_the_edge_and_off_the_roads() {
                 assert!(!road, "{} {size}: off the roads: {:?}", layout.name(), l.at);
             }
             let dead: usize = game.lairs.iter().map(|l| l.asleep.len()).sum();
-            let camps = game.lairs.iter().filter(|l| l.asleep.iter().any(|s| s.kind == ashenfort::sim::dead::DeadKind::Necromancer)).count();
+            let camps = game.lairs.iter().filter(|l| l.asleep.iter().any(|s| s.kind == DeadKind::Necromancer)).count();
             println!("{} {size}: {} lairs, {camps} of them camps, {dead} dead", layout.name(), game.lairs.len());
             assert!(out.len() >= 3 && camps >= 1, "{} {size}: {} lairs, {camps} camps", layout.name(), out.len());
             assert!(game.skeletons.is_empty() && !game.at_war(), "asleep, they are no war");
@@ -136,4 +144,48 @@ fn a_lair_drawn_off_fights_on() {
         game.tick();
         assert!(game.lairs[0].asleep.is_empty(), "{} asleep in the fight", game.lairs[0].asleep.len());
     }
+}
+
+/// Hunters and foragers with a lair in their woods work the rest of them: out
+/// and back they keep LAIR_SHY off it - one whose hut stands nearer, as far
+/// off as the hut.
+#[test]
+fn hunters_and_foragers_keep_off_a_lair() {
+    let mut world = World::blank(1024);
+    for y in (200..820).step_by(6) {
+        for x in (380..1000).step_by(6) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 9);
+    game.autonomy = false;
+    game.camping = false;
+    game.place_built(pose(Kind::TownHall, 200.0, 512.0, 1.0, 0.0)).unwrap();
+    for y in [400.0, 430.0, 600.0, 630.0] {
+        game.place_built(pose(Kind::House, 120.0, y, 1.0, 0.0)).unwrap();
+    }
+    let at = (560.0, 512.0);
+    let huts = [(Kind::Hunter, 350.0, 480.0), (Kind::Forager, 350.0, 544.0), (Kind::Forager, 470.0, 512.0)].map(|(kind, x, y)| game.place_built(pose(kind, x, y, -1.0, 0.0)).unwrap());
+    game.add_settlers(24);
+    game.lay_lair(at, RaidMix { skeletons: 20, giants: 2, ..Default::default() });
+    let mut nearest = [f32::MAX; 3];
+    for t in 0..5 * DAY_TICKS {
+        if t % DAY_TICKS == 0 {
+            // (Hungry for what they bring, so they keep at it.)
+            for c in [Cargo::Meat, Cargo::Bread, Cargo::Fish] {
+                game.set_stock(c, 0);
+            }
+            game.set_stock(Cargo::Food, 40);
+        }
+        game.tick();
+        for n in game.npcs.iter().filter(|n| n.visible()) {
+            if let Some(k) = huts.iter().position(|&h| h == n.job) {
+                nearest[k] = nearest[k].min((n.x - at.0).hypot(n.y - at.1));
+            }
+        }
+    }
+    let made = huts.map(|h| game.buildings[h as usize].as_ref().unwrap().made[0]);
+    println!("nearest {nearest:?}, made {made:?}");
+    assert!(nearest[0] > LAIR_SHY - 10.0 && nearest[1] > LAIR_SHY - 10.0 && nearest[2] > 60.0, "kept off: {nearest:?}");
+    assert!(made.iter().all(|&m| m > 20), "and still brought food in: {made:?}");
 }

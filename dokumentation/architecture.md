@@ -2786,7 +2786,8 @@ by `party_from`, its ids kept in `Game::parties` (`in_party`), its aim `least_de
 `sim/lair.rs`): `place_lairs` lays them in `Game::start`; those asleep are in `Game::lairs`, not
 `Game::skeletons`, since anything in there is war. `keep_lairs` (every 20 ticks) moves a lair's dead
 over when it wakes - their ids in `Lair::awake`, looked up by `step_skeleton` through
-`Arrays::lairs` - and back when they are home. The growth till then (2026-11-19): `RAID_GROUP` and one for each `RAID_PEOPLE` (50) of
+`Arrays::lairs` - and back when they are home. `off_lairs` is asked of each walk a hunter or forager
+might take (`wild.rs`, `safe_walk`). The growth till then (2026-11-19): `RAID_GROUP` and one for each `RAID_PEOPLE` (50) of
 `Game::pop`, times `RAID_GROWTH` to the power of the raids before, and from Y2 (the game's
 years, `Game::years_in`: 0 at the start of the founding year, `wave_later` days later with the
 first wave later - `first_raid` and `raids_year2` move by as much) at least
