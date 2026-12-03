@@ -5042,6 +5042,7 @@ The movement loss should be 10% for the last 4 days of fall, and for the first 4
 cloth and warm cloth are giving a reduction in the effect speed effect
 Answered:
   Clothes: Clothes half, coat all (Recommended)
+the yellow dots on for soldier formations does not align with the soldiers center of rendered pixels in game after the lined up.
 
 == Session 310ed0e3 (2026-12-03) ==
 clone down ashenfort project
@@ -5795,3 +5796,4 @@ Answered:
 2026-12-03 12:00 UTC  PR #260: The mill is a windmill at half the speed, no watermills; a brewery keeps wheat, potatoes and honey and brews from each in turn
 2026-12-03 12:09 UTC  PR #261: People move house nearer their work, one by one - into a free place or changing homes; children left alone go to the nearest home with a grown-up and a free bed
 2026-12-03 12:22 UTC  PR #263: A rune stone takes 1 crystal and 1 stone at the stone circle, not ale
+2026-12-03 12:28 UTC  PR #262: Soldiers stand on the dots of the line drawn out for them, to the pixel (up to 2 px off before), and a dot close up is the middle of a soldier
