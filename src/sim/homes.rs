@@ -45,15 +45,16 @@ impl Npc {
     }
 
     /// What they walk faster or slower for (the owner, 2026-12-03): the
-    /// coat they have, or have not, in winter; the evening before by a fire pit.
-    pub fn walk_bonuses(&self, winter: bool, day: u32) -> [Bonus; 2] {
-        let cold = match (winter, self.dressed(day), self.coat) {
-            (false, ..) | (true, true, true) => (1.0, ""),
-            (true, true, false) => (COAT_PACE, "A COAT, NOT A WARM ONE, IN WINTER"),
-            (true, false, _) => (COLD_PACE, "NO COAT IN WINTER"),
+    /// coat they have, or have not, in the cold (`Clock::cold`); the evening
+    /// before by a fire pit; and hunger.
+    pub fn walk_bonuses(&self, cold: f32, day: u32) -> [Bonus; 3] {
+        let (pace, why) = match (self.dressed(day), self.coat) {
+            (true, true) => (1.0, ""),
+            (true, false) => (COAT_PACE, "A COAT, NOT A WARM ONE, IN THE COLD"),
+            (false, _) => (COLD_PACE, "NO COAT IN THE COLD"),
         };
         let fire = self.fire_day.is_some_and(|d| d + 1 == day);
-        [cold, (if fire { FIRE_PACE } else { 1.0 }, "LAST EVENING BY THE FIRE PIT")]
+        [(1.0 - (1.0 - pace) * cold, why), (if fire { FIRE_PACE } else { 1.0 }, "LAST EVENING BY THE FIRE PIT"), (if self.hunger > 0 { HUNGRY_WALK } else { 1.0 }, "HUNGRY")]
     }
 }
 

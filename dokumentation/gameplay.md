@@ -2162,7 +2162,9 @@ The village starts with 32 adults and 6 children, wood for fifteen houses (300, 
   | A day or more without a meal | -10% |
 
   And walking, everyone, children too: +5% the day after an evening by a fire pit; in winter -20%
-  with no coat, -10% in a plain coat, nothing lost in a warm one. Soldiers lose nothing in winter.
+  with no coat, -10% in a plain coat, nothing lost in a warm one - and half that in the four days before
+  winter and the four after it, but the first spring's; -5% after a day without a meal (the owner,
+  2026-12-03). Soldiers lose nothing, in the cold or hungry.
   Each house is given the nearest alehouse within a 20 second walk of its door that has seats left
   for its drinkers (timed along the way there, roads quicker: about 560 px across grass, up to about
   950 px along a worn road; an alehouse seats 24), and a third of its grown-ups go there of an

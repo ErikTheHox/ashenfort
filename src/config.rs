@@ -739,9 +739,13 @@ pub const CLOTHES_DAYS: i32 = 2 * YEAR_DAYS as i32;
 pub const CLOTHES_KEEP: u32 = 10;
 /// In winter a villager with no coat walks at COLD_PACE, one in a plain coat
 /// at COAT_PACE, one in a warm coat as fast as ever (the owner, 2026-12-03);
-/// with none they gain COLD_UNDRESSED more cold each cold night.
+/// with none they gain COLD_UNDRESSED more cold each cold night. In the
+/// CHILL_DAYS before and after winter, not in the first spring, they are
+/// slowed CHILL_SHARE as much.
 pub const COLD_PACE: f32 = 0.8;
 pub const COAT_PACE: f32 = 0.9;
+pub const CHILL_DAYS: u32 = 4;
+pub const CHILL_SHARE: f32 = 0.5;
 pub const COLD_UNDRESSED: u8 = 1;
 /// Villagers found a weaver once the stores hold WEAVER_YARN yarn and
 /// someone will have nothing warm to wear by spring.
@@ -753,13 +757,15 @@ pub const WEAVER_YARN: u32 = 10;
 /// with ale at an alehouse in the past ALE_DAYS days, VARIETY_PACE with
 /// VARIETY_KINDS kinds of food in the pantry, ROOF_PACE by the house's tier
 /// and HUNGRY_PACE after a day without a meal. Walking: FIRE_PACE the day
-/// after an evening by a fire pit, and in winter COLD_PACE and COAT_PACE.
+/// after an evening by a fire pit, HUNGRY_WALK after a day without a meal,
+/// and in the cold COLD_PACE and COAT_PACE.
 pub const ALE_DAYS: u32 = 3;
 pub const ALE_PACE: f32 = 1.05;
 pub const VARIETY_KINDS: usize = 3;
 pub const VARIETY_PACE: f32 = 1.05;
 pub const ROOF_PACE: [f32; 3] = [1.0, 1.05, 1.10];
 pub const HUNGRY_PACE: f32 = 0.9;
+pub const HUNGRY_WALK: f32 = 0.95;
 pub const FIRE_PACE: f32 = 1.05;
 /// A house's drinkers go to an alehouse within TAVERN_WALK_SECS' walk of its
 /// door (along the way there, roads quicker: `Game::walk_secs`). One as near

@@ -8465,16 +8465,24 @@ fn villagers_have_bonuses_and_their_window_says_so() {
     n.hunger = 1;
     assert!(near(pace(&game.work_bonuses(&n)), VARIETY_PACE * ROOF_PACE[2] * HUNGRY_PACE), "food, roof and hunger");
     // Walking: no coat, a plain one, a warm one; and the fire last evening.
-    let coat = |n: &ashenfort::sim::npc::Npc, winter: bool| pace(&n.walk_bonuses(winter, day));
+    n.hunger = 0;
+    let coat = |n: &ashenfort::sim::npc::Npc, winter: bool| pace(&n.walk_bonuses(winter as u8 as f32, day));
     assert!(near(coat(&n, true), COAT_PACE) && near(coat(&n, false), 1.0), "a plain coat, in winter alone");
     n.coat = true;
     assert!(near(coat(&n, true), 1.0), "a warm coat: as fast as ever");
     n.worn_out = 0;
     assert!(near(coat(&n, true), COLD_PACE), "no coat");
+    // Half of that in the four days before winter and after it, but the first spring's.
+    let clock = |year: u32, season: u32, d: u32| ashenfort::time::Clock { tick: (year * YEAR_DAYS + season * SEASON_DAYS + d) as u64 * DAY_TICKS as u64 };
+    for (c, cold) in [(clock(0, 0, 0), 0.0), (clock(0, 2, 3), 0.0), (clock(0, 2, 4), 0.5), (clock(0, 3, 0), 1.0), (clock(1, 0, 3), 0.5), (clock(1, 0, 4), 0.0)] {
+        assert_eq!(c.cold(), cold, "day {}", c.day());
+    }
+    assert!(near(pace(&n.walk_bonuses(0.5, day)), 0.9), "no coat, in the days beside winter");
     n.fire_day = Some(day - 1);
     assert!(near(coat(&n, false), FIRE_PACE), "by the fire last evening");
+    n.hunger = 1;
     let lines = game.explain(&n);
-    for line in ["+5% WORK: THREE KINDS OF FOOD AT HOME", "+10% WORK: A TILED ROOF AT HOME", "-10% WORK: HUNGRY", "-20% WALKING: NO COAT IN WINTER", "+5% WALKING: LAST EVENING BY THE FIRE PIT"] {
+    for line in ["+5% WORK: THREE KINDS OF FOOD AT HOME", "+10% WORK: A TILED ROOF AT HOME", "-10% WORK: HUNGRY", "-20% WALKING: NO COAT IN THE COLD", "-5% WALKING: HUNGRY", "+5% WALKING: LAST EVENING BY THE FIRE PIT"] {
         assert!(lines.iter().any(|l| l == line), "{line}: {lines:?}");
     }
 }

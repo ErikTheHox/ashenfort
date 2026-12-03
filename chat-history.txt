@@ -5027,6 +5027,10 @@ Answered:
   Placed by: Villagers and player (Recommended)
 lets make the building more expensive 20 wood, 25 stone, 5 iron ignots.
 Now for damaged buildings, do like towers still work after taking some damage?
+The movement loss should be 10% for the last 4 days of fall, and for the first 4 days of spring(except first year for spring). during winter we have a blank 20% loss of movement speed if no cloths is used. hunger also gives a 5% slower speed. Soldiers are always exempted from movement speed loss.
+cloth and warm cloth are giving a reduction in the effect speed effect
+Answered:
+  Clothes: Clothes half, coat all (Recommended)
 
 == What came of it: pull requests merged into main ==
 

@@ -554,7 +554,7 @@ first, its kind in `making` (`output_of`). Villagers found one (`settle.rs`) at 
 store with someone uncoated. `coat_errand` sends a villager in autumn or winter, of an evening, to the
 nearest store with a coat (`Need::Clothes`), or - dressed, in a plain one, and more warm coats in store
 than undressed - with a warm one (`Need::WarmCoat`), put on there. `COLD_PACE` and `COAT_PACE` slow
-them in winter (`walk_bonuses`); the nightly cold adds `COLD_UNDRESSED` with no coat and takes
+them in the cold (`walk_bonuses`, by `Clock::cold`); the nightly cold adds `COLD_UNDRESSED` with no coat and takes
 `COAT_WARMTH` off in a warm one.
 
 The sheep farm (`Kind::SheepFarm`) keeps its flock in `Building::flock` (`FLOCK_START` when
