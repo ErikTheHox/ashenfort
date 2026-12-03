@@ -53,7 +53,11 @@ pub struct Census {
     pub by_job: [usize; KINDS],
     /// How many places each kind of workplace has in all.
     pub places: [usize; KINDS],
-    pub no_job: usize,
+    /// Grown villagers in the town (not those still on their way to it), and
+    /// those of them with no place of their own to work at: the free hands,
+    /// a hauler's temporary ones among them.
+    pub adults: usize,
+    pub free: usize,
     pub building: usize,
     pub carrying: usize,
     pub children: usize,
@@ -61,7 +65,7 @@ pub struct Census {
 
 impl Default for Census {
     fn default() -> Census {
-        Census { by_job: [0; KINDS], places: [0; KINDS], no_job: 0, building: 0, carrying: 0, children: 0 }
+        Census { by_job: [0; KINDS], places: [0; KINDS], adults: 0, free: 0, building: 0, carrying: 0, children: 0 }
     }
 }
 
@@ -77,12 +81,16 @@ pub struct LedHorse {
     pub next: usize,
 }
 
-/// How the town fared yesterday, for the top bar: the change in people
-/// from midnight to midnight.
+/// How the town fared yesterday, for the top bar: the change in people, and
+/// in grown-ups, from midnight to midnight.
 #[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct Daily {
     pub people_change: i32,
     people_at: u32,
+    #[serde(default)]
+    pub adults_change: i32,
+    #[serde(default)]
+    adults_at: u32,
 }
 
 /// A camp on the road: where a group stopped for the night.
@@ -3716,6 +3724,21 @@ impl Game {
         self.villagers() + self.soldiers.len()
     }
 
+    /// The grown-ups in the town, its soldiers among them.
+    pub fn adults(&self) -> usize {
+        self.census().adults + self.soldiers.len()
+    }
+
+    /// Those with a workplace that has nothing for them to do just now,
+    /// whatever the hour (the owner, 2026-12-03). (Guards, haulers, masons
+    /// and charcoal burners: never.)
+    pub fn workless(&self) -> usize {
+        let day = self.clock.day();
+        let idle = |i: usize, b: &Building| b.workers > 0 && !matches!(b.kind(), Kind::TownHall | Kind::Logistics | Kind::Mason | Kind::CharcoalBurner) && !self.has_work(i as u16);
+        let idle: Vec<bool> = self.buildings.iter().enumerate().map(|(i, b)| b.as_ref().is_some_and(|b| idle(i, b))).collect();
+        self.npcs.iter().filter(|n| !n.guest && n.adult(day) && !n.on_the_way() && idle.get(n.job as usize) == Some(&true)).count()
+    }
+
     /// Newcomers still on the road in.
     pub fn arriving(&self) -> usize {
         self.npcs.iter().filter(|n| n.on_the_way() && !n.guest).count()
@@ -3727,8 +3750,8 @@ impl Game {
     }
 
     /// Who does what: grown villagers by the kind of place they work at (by
-    /// `Kind as usize`), those with no job - and how many of those are
-    /// building or carrying right now - and the children.
+    /// `Kind as usize`), the free hands - and how many of those are building
+    /// or carrying right now - and the children.
     pub fn census(&self) -> Census {
         let day = self.clock.day();
         let mut c = Census::default();
@@ -3738,10 +3761,18 @@ impl Game {
         for n in self.npcs.iter().filter(|n| !n.guest) {
             if !n.adult(day) {
                 c.children += 1;
-            } else if let Some(Some(b)) = self.buildings.get(n.job as usize) {
+                continue;
+            }
+            let job = self.buildings.get(n.job as usize).and_then(|b| b.as_ref());
+            if let Some(b) = job {
                 c.by_job[b.kind() as usize] += 1;
-            } else {
-                c.no_job += 1;
+            }
+            if n.on_the_way() {
+                continue;
+            }
+            c.adults += 1;
+            if job.is_none() || n.temp {
+                c.free += 1;
                 c.building += matches!(n.state, State::Build | State::ToBuild) as usize;
                 c.carrying += (n.state == State::ToFetch || (n.state == State::ToStore && n.carry > 0)) as usize;
             }
@@ -4287,8 +4318,11 @@ impl Game {
         }
         self.paved_today = 0;
         // Yesterday's gain or loss in people.
-        let people = self.people() as u32;
+        let (people, adults) = (self.people() as u32, self.adults() as u32);
         let d = &mut self.daily;
+        // (None counted yet: a new game, or a save from before 2026-12-03.)
+        d.adults_change = if d.adults_at == 0 { 0 } else { adults as i32 - d.adults_at as i32 };
+        d.adults_at = adults;
         d.people_change = people as i32 - d.people_at as i32;
         d.people_at = people;
         // Felled trees built over or sown since are gone from the map.

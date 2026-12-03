@@ -15763,3 +15763,34 @@ fn a_horse_farms_card_says_when_the_next_foal_comes() {
     assert_eq!(foal(&game).progress, None, "no horse wanted, no ring");
     assert!(foal(&game).tip[1].starts_with("NO HORSE WANTED"));
 }
+
+/// The head count of the top bar and the people's card (the owner,
+/// 2026-12-03): grown-ups in the town, the soldiers among them - no child, and
+/// nobody still on the road; the free hands with a hauler's temporary ones;
+/// and those whose workplace has nothing for them to do.
+#[test]
+fn the_head_count_tells_free_hands_from_idle_workers() {
+    let mut game = bare_game(27);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    let mill = game.place_built(pose(Kind::Mill, 256.0, 380.0, 0.0, -1.0)).unwrap();
+    let center = game.place_built(pose(Kind::Logistics, 380.0, 256.0, -1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::Warehouse, 140.0, 256.0, 1.0, 0.0)).unwrap();
+    game.npcs.clear();
+    game.add_settlers(6);
+    let day = game.clock.day();
+    for n in game.npcs.iter_mut() {
+        (n.job, n.temp) = (NONE, false);
+    }
+    // A miller with no grain, a temporary hauler, a child and a newcomer.
+    game.npcs[0].job = mill;
+    game.buildings[mill as usize].as_mut().unwrap().workers = 1;
+    (game.npcs[1].job, game.npcs[1].temp) = (center, true);
+    game.npcs[2].born = day as i32;
+    game.npcs[3].state = State::Arrive;
+    let c = game.census();
+    assert_eq!((c.adults, c.free, c.children, game.workless()), (4, 3, 1, 1));
+    assert_eq!(game.adults(), 4, "no soldiers yet");
+    // With grain to grind the miller works.
+    game.buildings[mill as usize].as_mut().unwrap().input = 40;
+    assert_eq!((game.workless(), game.census().free), (0, 3));
+}

@@ -352,7 +352,7 @@ it. Then mark a town planner: within its ring they found what they need themselv
 their own outside it. Anything you mark is built first. Point at a building to see who lives or
 works there.
 
-The top bar shows the people and how many of them are without work - and, while there are any, the
+The top bar shows the grown-ups (the soldiers among them; no children since 2026-12-03) and the free hands - and, while there are any, the
 homeless, the soldiers, the dead on the map and the necromancers; then the food, the other goods and
 the arms as groups (pointing at one lists its goods), wood, stone, coal and iron, and last the
 arrows; at the right the date, the pause and the four speed arrows - close together, about a pixel
@@ -500,7 +500,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (405)
+### `tests/sim.rs` (406)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -907,6 +907,7 @@ Run by hand:
 - `soldiers_let_go_far_out_walk_round_a_mountain`: A company let go far out walks home round a mountain, never over it (the owner, 2026-12-01: "disbanded troops walks over mountins to go hom"): beyond its garrison's field a soldier goes by way of the hall on its map-wide field, as a horse does, not straight to the door.
 - `a_bigger_tool_boost_wears_the_tool_out_sooner`: A tool lasts TOOL_LIFE days of a worker's work where it makes the work TOOL_LIFE_BOOST faster, and as much less where it does more - a farm's (50%) 15/50 as long as a forester's (the owner, 2026-12-02).
 - `a_horse_farms_card_says_when_the_next_foal_comes`: A horse farm's card shows its next foal as a pig farm's shows its piglets (the owner, 2026-12-02: "you know when the next horse is gonna be produced"): hay > +1, the ring the breeders' work toward the foal, the tip when it comes - or why it does not.
+- `the_head_count_tells_free_hands_from_idle_workers`: The head count of the top bar and the people's card (the owner, 2026-12-03): grown-ups in the town, the soldiers among them - no child, and nobody still on the road; the free hands with a hauler's temporary ones; and those whose workplace has nothing for them to do.
 
 ### `tests/audit.rs` (1)
 
