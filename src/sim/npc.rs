@@ -1841,6 +1841,7 @@ impl Game {
         if b.built && arms_smith(b.kind()) {
             let uses = self.extras_of(i);
             v.retain(|&(c, _)| !matches!(c, Cargo::Iron | Cargo::Coal | Cargo::Leather) || uses.iter().any(|&(u, _)| u == c));
+            v.retain(|&(c, _)| c != Cargo::WoodArrows || self.heads_arrows(b));
         }
         v
     }
@@ -3827,7 +3828,8 @@ impl Game {
             // (So at a smith's.)
             Some(Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright) => self.buildings[n.job as usize].as_ref().is_none_or(|b| match self.smithing_at(b) {
                 None => b.stored == 0,
-                Some(next) => b.stored > 0 && b.orders != [0; 4] && next != b.making,
+                // (No more wooden arrows once it can make better.)
+                Some(next) => b.stored > 0 && next != b.making && (b.orders != [0; 4] || b.making == Cargo::WoodArrows),
             }),
             // (And at the black powder workshops, which take orders too.)
             Some(Kind::PowderMaker | Kind::BombForge | Kind::CannonMaker) => self.buildings[n.job as usize].as_ref().is_none_or(|b| match self.powder_next(b) {
@@ -3915,9 +3917,14 @@ impl Game {
                 let got = self.take_here(shop, c, k);
                 self.tally(c, 0, got);
             }
+            // (Iron heads for wooden arrows brought here, before fresh wood.)
+            let headed = kind == Kind::Arrowsmith && to == Cargo::Arrows && self.take_here(shop, Cargo::WoodArrows, 1) == 1;
+            if headed {
+                self.tally(Cargo::WoodArrows, 0, 1);
+            }
             let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
             b.dig = 0.0;
-            if kind != Kind::Brewery {
+            if kind != Kind::Brewery && !headed {
                 b.input -= need;
             }
             // A carpenter's first cart, while it has none of its own, is
