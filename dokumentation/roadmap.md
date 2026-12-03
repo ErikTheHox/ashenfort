@@ -5,13 +5,13 @@
 | Topic | Decision |
 |---|---|
 | Stack | Rust, macroquad as a thin window shell, everything else drawn and simulated on the CPU |
-| Scale | 4096×4096 pixel map, 10,000+ villagers |
+| Scale | Maps of 3,072, 4,096 or 8,192 pixels a side, 10,000+ villagers |
 | Size of things | Everything at twice the old scale, so villagers can show what they do (an axe or sword swing needs a 4-pixel tool on a 4-pixel body). Started 2026-11-16 with the homes (a house 21×21, a town house 45×25, their rows and streets) and grown villagers (4×3, facing, walking, swinging tools); then the town hall (57×41), farm (barn 29×17, silo 15 across), warehouse (37×21) and tavern (65 wide); then the workshops (mill, bakery, smithy, brewery) and the three mines; then the woodcutter, forager, market, dock, stable, fire pit, well and guard post, with door lights, boats and market stalls to match. Each has textured roofs or stonework, windows lit at night where people live or drink, and things in the yard. Then the roads: a two-by-two footstep, walkers straying up to three pixels and walking twice as fast (1.4 px a tick), wear blurred over four cells, old roads and old bridges twice as wide, and the bridge 17 wide. The trees, animals and the map generator are still at the old scale; the map itself stays 16384 across, so it plays like a map half that size |
-| Player role | A god, not a ruler: marks sites; villagers build, and provide for themselves |
+| Player role | Commander in chief: places the defences, raises the army and marks sites; villagers build, and found what they need inside a town planner's area |
 | Buildings | Any position, any angle, drawn in code |
 | Day and night | Dark nights with firelight |
-| Army | Indirect only: no unit selection |
-| End game | Endless escalation; the score is years survived |
+| Army | By company: picked out on the map, given a post and an order (hold, guard, attack); no soldier is picked alone |
+| End game | Endless escalation; the score is the days the town held |
 
 ## Milestone 1 — the living village (done)
 
@@ -49,54 +49,24 @@ their own fuel, the homeless sheltering in the hall or tavern on winter nights, 
 stone for two households from 100 people, horse farms whose horses power the mines, guards
 paid in coin on day and night shifts with guard posts on the roads in.
 
-Asked for and still to design: house levels that need space and resources to upgrade; stone
-circles and solstice festivals that boost those who take part for eight days; taxes from 100
-people, split between building, roads and bridges, and the military.
+(What is told above is how it was built, not how it is: travellers, coin, wells, watermills,
+barley and graveyards have since been taken out. How the game is now: [gameplay.md](gameplay.md).)
 
-Not yet: sound, save and load.
+## What came of the rest (checked against the code 2026-12-03)
 
-## Milestone 2 — economy
+**Built:** tools and weapons from iron and coal; yarn, cloth and coats from hemp and wool; leather;
+stone as a building material; stone roads where traffic is heaviest; crystal mines and magic;
+every store with its own stock and haulers between them; house tiers by roof, kitchen gardens; the
+town plan; walls and gates at any angle; raids, giants and lairs; soldiers' ale; sound, save and
+load.
 
-- Blacksmith turning iron and coal into weapons and tools, in a set proportion.
-- Ropewalk or weaver (hemp): the first use for it. Hops for the brewery. *(The tanner for
-  hides is done, 2026-11-18: hunter's lodges bring in meat and hides, the tannery tans them
-  into leather, and the leatherworker makes its armour from that.)*
-- Alcohol as a morale good for soldiers and traders; it lowers what trades cost by about 5%.
-- Traders: arrive at the end of spring, leave once about 80% of their stock is sold, or at the
-  end of summer at the latest. Barter or coin is still to be decided.
-- Stone as a building material; paved and wooden roads laid where traffic is heaviest.
-- Taxes, and a government view with sliders for how they are spent.
-- Crystal mines.
-- Weapons from the smithy (it makes tools now), in a set proportion to tools.
-- A weaver turning yarn (spun by farmers in winter) into cloth; wool from sheep as a second
-  source of yarn.
-- Every store with its own stock, and carters moving goods between them.
-- Houses in at least four layouts, and higher levels of house; level-one houses get a kitchen
-  garden (tomatoes, cucumbers, hemp), town houses do not.
-- A pagan religion: stone circles and holy places in nature, not churches.
-- Wooden roads laid by the town on its key streets when there is wood to spare.
-- Water for livestock and for brewing; demons that cannot cross deep water, making bridges the
-  choke points.
-- A town settings screen (what the town spends wood on, job priorities).
+**Dropped:** gold, taxes, traders, hops and barley; happiness and unrest (bonuses instead:
+[npc-bonuses-plan.md](npc-bonuses-plan.md)); immigration drying up (newcomers stream in every day).
 
-## Milestone 3 — the threat
+**Not built:** solstice festivals; wooden roads; water for livestock and brewing; demons in the
+trees.
 
-- Demons in the trees hunting immigrants on their way in.
-- Walls and gates drawn at any angle.
-- Raids.
-
-## Milestone 4 — late game
-
-- Magic fuelled by crystals. *(Planned 2026-12-01: [magic-plan.md](magic-plan.md).)*
-- Immigration drying up.
-- An endlessly growing horde; score in years survived.
-- Save and load, sound.
-
-## Open questions
-
-- Stone, iron, hemp and hops pile up with no use yet. Which consumer first: blacksmith, brewery,
-  stone buildings or roads?
-- Should hunger, cold and crowding also cause unrest, or only death?
+## Decided along the way
 
 Decided 2026-11-15: jobs are steered by a ranked list of trades; every store gets its own stock
 and carters move goods between them; houses move up a level by themselves; traders deal in coin.

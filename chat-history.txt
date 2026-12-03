@@ -5028,6 +5028,9 @@ Does npc move to hosues close to there work site? how strong is this move? if a 
   (They did not: only jobs moved towards homes.)
 yes we need a stronger pull to move. move individual close if it shorthen there comute. if no person lives in the close then the person can just move straight in. "families" dont need to stay together, just move the npc to the better house regradless of what they job with if comute gets lowerd, if a house hould would become empty and only children is left move the children to closeby open houses that have a "grown up" and a free slot for children
 not all needs to be checked every day, caclulating some over several in game hours is fine
+Now go over documentation, make sure it follows the code, or update the documentation to represent what the reality is in the code
+Answered:
+  Test list: Rebuild the full list
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
