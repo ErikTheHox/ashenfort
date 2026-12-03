@@ -3357,7 +3357,7 @@ Since then too: the workers' stepper draws a person per place (`PERSON`, filled 
 each with its line as its tip, words only for what has no sign (`sim::why`); STATISTICS is a
 `Row::Days` chart per good made (`card::week_and_today`: `made_days`' last six days and today's
 `made[0] - made_at_dawn`, today gold; the year's figure; its tip, and the outlined bar, the day under the mouse (`day_at`); a mine's
-horses a `Row::Recipe` of hay with `Work::Horses` (pace +50% while `Game::horsed`, the ring the day's
+horses a `Row::Recipe` of hay with `Work::Horses` (pace +30% while `Game::horsed`, the ring the day's
 fraction while fed); the good is `card::charted` - `output_of`,
 or a forager's food, a hunter's meat, a fishery's fish - and the statistics panel's `Row::Tally`
 the same) and a `Row::Marks` row (`Mark::Plan`: how many the town plan wants, `Mark::Allow`: the
