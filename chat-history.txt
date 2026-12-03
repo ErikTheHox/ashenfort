@@ -5770,3 +5770,4 @@ Answered:
 2026-12-03 11:00 UTC  PR #255: A fed pair of horses makes a mine or quarry dig 30% faster, not 50%
 2026-12-03 11:09 UTC  PR #256: Bonuses in place of happiness - each villager's coat, ale, food, roof, hunger and fire pit in their window; warm coats for plain ones; a flat price for a house's next roof; soldiers' ale next
 2026-12-03 11:30 UTC  PR #257: Soldiers' ale - brought to towers and camp kitchens, at the alehouse of an evening when safe; 10% harder hits and faster arrows with it; a company's menu shows its ale, training and hunger
+2026-12-03 11:46 UTC  PR #258: The cold slows villagers half as much in the last four days of autumn and the first four of spring (not the first spring), and hunger 5% at any time; soldiers lose nothing
