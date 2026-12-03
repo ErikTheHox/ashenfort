@@ -1683,7 +1683,7 @@ impl Kind {
         FETCHERS.contains(&self)
     }
 
-    /// Can it be upgraded for gold (`Game::upgrade`): a mine to twice the
+    /// Can it be upgraded (`Game::upgrade`): a mine to twice the
     /// miners, a logistics center to twice the haulers (owner, 2026-11-21).
     pub fn upgradable(self) -> bool {
         matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::Logistics)

@@ -796,9 +796,9 @@ fn a_mines_yard_holds_four_slots() {
     assert_eq!(why_with(&mut game, 4), Some(Why::Full), "four: full");
 }
 
-/// A mine upgraded for gold (the owner, 2026-11-21): the gold paid, twice
-/// the miners, two more sheds behind it on free ground; refused without the
-/// gold or a second time.
+/// A mine upgraded (the owner, 2026-11-21), its materials brought and built
+/// in: twice the miners, two more sheds behind it on free ground; refused a
+/// second time.
 #[test]
 fn an_upgraded_mine_takes_twice_the_miners() {
     let mut world = World::blank(512);
@@ -3298,9 +3298,8 @@ fn bowmen_take_swords_and_strike_the_dead_beside_them() {
     assert_eq!(arrows(&game), before, "no arrow shot at one so near");
 }
 
-/// A company is hired in a garrison: nobody enlists before; then - with no
-/// gold at all, soldiers cost none - it fills from the villagers - those who can be spared
-/// first - each taking their kit from the garrison's store, and its soldiers
+/// A company is hired in a garrison: nobody enlists before; then it fills
+/// from the villagers - those who can be spared first - each taking their kit from the garrison's store, and its soldiers
 /// meet at the garrison's rally point, formed up, on guard. A garrison takes
 /// only as many as it houses. Disbanded, the soldiers go home and are
 /// villagers again, their kit back in the store.
@@ -6031,7 +6030,7 @@ fn a_hauler_is_staffed_first_and_keeps_its_haulers() {
     assert!(crew(&game, center) >= before, "kept on with nothing to carry");
 }
 
-/// A hauler upgraded for gold (owner, 2026-11-21) takes twice
+/// A hauler upgraded (owner, 2026-11-21) takes twice
 /// LOGISTICS_STAFF haulers of its own; and the most allowed there, set with
 /// - and + on its card as at any workplace, holds: those over it are let go.
 #[test]
@@ -13468,8 +13467,8 @@ fn tools_are_carried_to_the_forester_and_worn_out_there() {
 
 /// Tools at the workshops (the owner, 2026-11-30): at the black powder
 /// maker's, cannon maker's, bomb forge, carpenter's, arrowsmith's,
-/// weaponsmith's, woodwright's, smelter, brick kiln and potter's a tool for
-/// every place makes the work WORKSHOP_TOOL_BOOST faster - a potter's with
+/// weaponsmith's, woodwright's, smelter and brick kiln a tool for
+/// every place makes the work WORKSHOP_TOOL_BOOST faster - a brick kiln with
 /// its tools carried to it makes its first 20 sooner than one without.
 /// The smithy makes its own; the weaver's, spinner's, leatherworker's,
 /// tannery and the food trades use none; the farms keep TOOL_BOOST, the
