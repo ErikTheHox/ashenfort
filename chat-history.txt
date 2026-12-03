@@ -5065,6 +5065,9 @@ Answered:
   Arrows kept: Keep 10, return rest (Recommended)
   Other troops: Hand it in (Recommended)
   Soldiers: Villagers only (Recommended)
+lets look into icons and numbers on the, left side screen cards, the town/house at the top that window, i want its items to be align in a table like structure. instead of the left aligned that are depending on the numbers for width
+Answered:
+  Layout: 3 fixed columns (Recommended)
 
 == What came of it: pull requests merged into main ==
 

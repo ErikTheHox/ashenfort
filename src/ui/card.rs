@@ -102,6 +102,9 @@ pub(super) enum Row {
     /// Marks with a figure each, and the words for their tips: how many
     /// the town plan wants here, the most the player allows.
     Marks(Vec<MarkItem>),
+    /// The same in TABLE_COLS columns that stand where they are whatever
+    /// the figures (the town screen: the owner, 2026-12-03).
+    Table(Vec<MarkItem>),
     /// People as pips, a group each - a person filled for each there, dim
     /// for each free place - and the words for its tip: a house's grown-ups
     /// and children, a site's builders.
@@ -158,6 +161,9 @@ pub(super) enum Mark {
 
 /// A mark, its figure, the figure's colour and the words for its tip.
 pub(super) type MarkItem = (Mark, String, [u8; 3], String);
+
+/// A `Row::Table`'s columns.
+const TABLE_COLS: i32 = 3;
 
 /// How wide a line of marks is.
 pub(super) fn marks_w(marks: &[MarkItem]) -> i32 {
@@ -328,7 +334,7 @@ impl Row {
             Row::Order { .. } | Row::Cap { .. } => ORDER_H,
             Row::Signs(_) => SIGN_W + 3,
             Row::Days { .. } => DAYS_H,
-            Row::Marks(_) => LINE + 1,
+            Row::Marks(_) | Row::Table(_) => LINE + 1,
             Row::Pips(..) => LINE,
             Row::Built(_) | Row::Stack(_) => LINE + 3,
             Row::Tally { .. } => LINE + 1,
@@ -359,6 +365,7 @@ impl Row {
             Row::Signs(v) => v.len() as i32 * (SIGN_W + SIGN_GAP),
             Row::Days { year, .. } => art::ICON + 4 + 7 * DAY_W + 2 * CHAR_W + text_width(&year.to_string()),
             Row::Marks(v) => marks_w(v),
+            Row::Table(_) => TABLE_COLS * (art::TOP_ICON + 2 + text_width("99999") + CHAR_W),
             Row::Pips(groups, _) => groups.iter().map(|&(_, _, most)| most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W).sum(),
             Row::Built(_) | Row::Stack(_) => 20 * CHAR_W,
             Row::Tally { .. } => art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999") + CHAR_W + target_w(),
@@ -1736,6 +1743,12 @@ impl Session {
                     draw_days(frame, px, py, inner, days, *year, self.mouse);
                 }
                 Row::Marks(marks) => draw_marks(frame, px, py, marks),
+                // (A narrow mark by its figure: the figures in line too.)
+                Row::Table(marks) => {
+                    for (k, m) in marks.iter().enumerate() {
+                        draw_marks(frame, px + k as i32 * inner / TABLE_COLS + art::TOP_ICON - mark_w(m.0), py, std::slice::from_ref(m));
+                    }
+                }
                 Row::Workers { have, most, set } => {
                     // A person a place at the left (filled at work), or
                     // WORKERS past PIPS_MOST; - have/most + at the right (`step_at`).
@@ -1991,6 +2004,7 @@ impl Row {
             Row::Signs(signs) => signs.get((rx / (SIGN_W + SIGN_GAP)).max(0) as usize).map(|(_, line)| vec![line.clone()]),
             Row::Days { cargo, what, days, year } => Some(vec![days_tip(&format!("{} {what}", cargo.name()), rx, days, *year)]),
             Row::Marks(marks) => marks_tip(marks, rx),
+            Row::Table(marks) => marks.get((rx * TABLE_COLS / inner) as usize).map(|m| vec![m.3.clone()]),
             Row::Recipe { from, to, work, progress } => {
                 let pct = progress.map(|p| (p * 100.0) as u32);
                 let mut lines = Vec::new();
