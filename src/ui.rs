@@ -334,6 +334,7 @@ const MENU: [(&str, &[Tool]); 9] = [
         &[
             Tool::Build(Kind::Warehouse),
             Tool::Build(Kind::StorageYard),
+            Tool::Build(Kind::Yard),
             // (The hauler just above the armory: the owner, 2026-11-25.)
             Tool::Build(Kind::Logistics),
             Tool::Build(Kind::Armory),
@@ -744,7 +745,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
     }
     let lines: &[&str] = match kind {
-        Kind::TownHall => &["A BARN AND A STORAGE YARD COME WITH IT, FOR THE FIRST FOOD AND WOOD - IT STORES NOTHING ITSELF", "KEEPS THE GUARDS"],
+        Kind::TownHall => &["A BARN AND A LARGE YARD COME WITH IT, FOR THE FIRST FOOD AND WOOD - IT STORES NOTHING ITSELF", "KEEPS THE GUARDS"],
         Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES FUEL FROM AUTUMN"],
         Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES FUEL FROM AUTUMN - NO GARDEN"],
         Kind::Farm => &["GRAIN, POTATOES OR HEMP - IT CHOOSES", "MEAT AND HIDES - HONEY - YARN IN WINTER"],
@@ -765,6 +766,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
+        Kind::Yard => &["HALF A LARGE YARD, HOLDING HALF AS MUCH"],
         Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
         Kind::Alehouse => &["24 SEATS: A THIRD OF THE GROWN-UPS OF HOUSES WITHIN A 20 SECOND WALK SPEND THEIR EVENINGS HERE", "TABLES BEFORE IT AND DOWN ONE SIDE - IN ONE OF THREE SHAPES"],
         Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "MINDED BY FARM CHILDREN"],
@@ -893,6 +895,7 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Logistics => "logistics",
         Kind::Warehouse => "barn",
         Kind::StorageYard => "yard",
+        Kind::Yard => "small_yard",
         Kind::Armory => "armory",
         Kind::ArrowSupply => "arrow_supply",
         Kind::Bridge => "bridge",
@@ -3718,7 +3721,7 @@ impl Session {
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
             Kind::Alehouse => format!("ALEHOUSE - {} SEATS", b.pose.seats().len()),
             Kind::TownHall => format!("TOWN HALL - {} GUARDS", b.workers),
-            Kind::Warehouse | Kind::StorageYard => kind.name().to_string(),
+            Kind::Warehouse | Kind::StorageYard | Kind::Yard => kind.name().to_string(),
             Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
             Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", recipes(kind).iter().map(|r| b.to_work_on(r.0)).sum::<u32>()),
             Kind::Smelter => format!("{workers} - {} ORE TO WORK ON{held}", b.input),
@@ -6014,19 +6017,22 @@ fn store_fill(g: &Game, goods: &[Cargo]) -> Option<(Kind, u32, u32)> {
     // top; an armory's room for each arm.)
     let room = kind.holds().unwrap_or_else(|| (0..GOODS).map(|c| kind.store_room(c)).sum());
     let barrels = |b: &Building| if kind == Kind::Warehouse { b.goods[Cargo::Barrels as usize].min(BARRELS_COUNTED) * BARREL_ROOM } else { 0 };
-    Some(g.built_of(kind).fold((kind, 0, 0), |(k, held, all), (_, b)| (k, held + b.held(), all + room + barrels(b))))
+    // (The yards of both sizes.)
+    let small = g.built_of(Kind::Yard).filter(|_| kind == Kind::StorageYard);
+    Some(g.built_of(kind).chain(small).fold((kind, 0, 0), |(k, held, all), (_, b)| (k, held + b.held(), all + b.kind().holds().unwrap_or(room) + barrels(b))))
 }
 
 /// `store_fill` as a goods table's or panel's top line: how full the
 /// stores are, amber from nine tenths as the top bar's figures.
 fn store_fill_line((kind, held, room): (Kind, u32, u32)) -> (String, [u8; 3]) {
     if room == 0 {
-        return (format!("NO {} YET", kind.name()), DIM);
+        let any = if kind == Kind::StorageYard { Kind::Yard } else { kind };
+        return (format!("NO {} YET", any.name()), DIM);
     }
     let all = match kind {
         Kind::Warehouse => "BARNS",
         Kind::Armory => "ARMORIES",
-        _ => "STORAGE YARDS",
+        _ => "YARDS",
     };
     (format!("{all} {}% FULL - {held} OF {room}", held.min(room) * 100 / room), if held * 10 >= room * 9 { WARN } else { INK })
 }

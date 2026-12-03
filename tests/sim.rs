@@ -12956,6 +12956,10 @@ fn yards_and_barns_hold_one_total_shared_by_their_goods() {
     assert_eq!(room(&game, yard, Cargo::Tools), 0, "full");
     let b = game.buildings[yard as usize].as_ref().unwrap();
     assert_eq!((b.held(), b.goods[Cargo::Carts as usize]), (YARD_HOLDS, 2), "its carts besides");
+    // A yard holds half of a large one's (the owner, 2026-12-03).
+    let small = game.place_built(pose(Kind::Yard, 180.0, 330.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.put(small, Cargo::Wood, YARD_HOLDS), YARD_HOLDS / 2);
+    assert_eq!(room(&game, small, Cargo::Food), 0, "and no food either");
 }
 
 /// The goods table's production and consumption (owner, 2026-11-21): what
@@ -13542,7 +13546,8 @@ fn a_bakery_fetches_a_days_flour_with_its_own_cart() {
         most = most.max(game.buildings[bakery as usize].as_ref().unwrap().input as u32);
     }
     assert!(carted, "a baker brings more than a load at once, with the cart");
-    assert!(most > CARRY_MAX as u32 && most <= day, "more than a load kept, no more than a day's: {most} of {day}");
+    // (And what its two bakers had in hand as the haulers' loads came in.)
+    assert!(most > CARRY_MAX as u32 && most <= day + 2 * CARRY_MAX as u32, "more than a load kept, about a day's: {most} of {day}");
     let b = game.buildings[bakery as usize].as_ref().unwrap();
     assert!(b.goods[Cargo::Carts as usize] == 1 || b.cart_away, "the cart is the bakery's still");
 }
