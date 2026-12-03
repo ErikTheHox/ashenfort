@@ -144,8 +144,6 @@ pub(super) enum Mark {
     Allow,
     /// A house's roof, by its tier (1 thatch, 2 shingles, 3 tiles).
     Roof(u8),
-    /// A household's mood: a face (0 happy, 1 content, 2 unhappy).
-    Face(u8),
     /// A starred site's place in the order: a small star.
     Rank,
     /// A top bar picture (people, no work, a skull ...), eight pixels.
@@ -212,11 +210,6 @@ const ALLOW_MARK: [&str; 7] = [".###.", "#...#", "#...#", "#####", "##.##", "##.
 const ROOF_MARK: [&str; 7] = ["...#...", "..###..", ".#####.", "#######", ".#...#.", ".#...#.", ".#####."];
 /// The roofs' colours: thatch, shingles, tiles.
 const ROOF_COLOURS: [[u8; 3]; 3] = [[0xD8, 0xB0, 0x5A], [0x9A, 0x66, 0x38], [0xC0, 0x48, 0x30]];
-const FACES: [[&str; 7]; 3] = [
-    ["..###..", ".#...#.", "#.#.#.#", "#.....#", "##...##", ".#####.", "..###.."],
-    ["..###..", ".#...#.", "#.#.#.#", "#.....#", "#.###.#", ".#...#.", "..###.."],
-    ["..###..", ".#...#.", "#.#.#.#", "#.....#", "#.###.#", ".##.##.", "..###.."],
-];
 const RANK_MARK: [&str; 7] = ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "##...##"];
 /// A child, smaller than a grown-up's `PERSON`.
 const CHILD: [&str; 4] = [".#.", "###", ".#.", "#.#"];
@@ -302,7 +295,6 @@ fn mark_glyph(m: Mark) -> &'static [&'static str] {
         Mark::Plan => &PLAN_MARK,
         Mark::Allow => &ALLOW_MARK,
         Mark::Roof(_) => &ROOF_MARK,
-        Mark::Face(f) => &FACES[(f as usize).min(2)],
         Mark::Rank => &RANK_MARK,
         Mark::Child => &CHILD,
         Mark::Glyph(g) => g,
@@ -1037,67 +1029,29 @@ impl Session {
         let mut rows = vec![Row::Pips(vec![(Pip::Adult, adults as u32, grown as u32)], tip)];
         // Its troubles as signs (their words in the tips), words for the rest.
         let mut signs: Vec<(Trouble, String)> = Vec::new();
-        // Its tier, by its roof, and how its household feels: the needs of
-        // its tier it goes without, and an alehouse near by.
+        // Its tier, by its roof.
         if b.residents > 0 {
-            use crate::sim::content::{HouseNeed, Mood, TAVERN_BIT};
             let roof = ["THATCH", "SHINGLES", "TILES"][(b.tier.clamp(1, 3) - 1) as usize];
-            let mood = Mood::of(b.content);
-            let (face, colour) = match mood {
-                Mood::Happy => (0, GOOD),
-                Mood::Content => (1, INK),
-                Mood::Unhappy => (2, WARN),
-            };
-            rows.push(Row::Marks(vec![
-                (Mark::Roof(b.tier), b.tier.to_string(), INK, format!("TIER {} - {roof}", b.tier)),
-                (Mark::Face(face), b.content.to_string(), colour, format!("HOUSEHOLD {} - {} OF 100", mood.name(), b.content)),
-            ]));
+            rows.push(Row::Marks(vec![(Mark::Roof(b.tier), b.tier.to_string(), INK, format!("TIER {} - {roof}", b.tier))]));
             if b.joining.is_some() {
                 // Joining the cottage beside it into a town house: the wood
                 // for it, then the work.
-                let needs = crate::sim::content::roof_needs(b);
+                let needs = crate::sim::homes::roof_needs(b);
                 let doing = if needs.iter().all(|&(c, n)| b.goods[c as usize] >= n) {
                     "BUILDING".to_string()
                 } else {
                     needs.iter().map(|&(c, n)| format!("{} {}/{n}", c.name(), b.goods[c as usize].min(n))).collect::<Vec<_>>().join(" ")
                 };
                 rows.push(Row::Pair("TOWN HOUSE".to_string(), format!("JOINING - {doing}"), GOOD));
-            } else if let Some((cargo, wanted)) = crate::sim::content::next_roof(b.tier).filter(|_| b.roofing) {
+            } else if let Some((cargo, wanted)) = crate::sim::homes::next_roof(b).filter(|_| b.roofing) {
                 let got = b.goods[cargo as usize].min(wanted);
                 let doing = if got >= wanted { "ROOFING".to_string() } else { format!("{} {got}/{wanted}", cargo.name()) };
                 let to = if b.tier == 1 { "SHINGLES" } else { "TILES" };
                 rows.push(Row::Pair("NEW ROOF".to_string(), format!("{to} - {doing}"), GOOD));
             }
-            // Unrest: how long unhappy, and when they will leave.
-            if b.leaving {
-                signs.push((Trouble::Sign(art::Sign::Unhappy), "PACKING UP TO LEAVE".to_string()));
-            } else if b.unhappy_since >= 0 && mood == Mood::Unhappy {
-                let days = (g.clock.day() as i32 - b.unhappy_since).max(0);
-                signs.push((Trouble::Sign(art::Sign::Unhappy), format!("UNHAPPY FOR {days} DAYS - LEAVES AT {}", crate::config::LEAVE_DAYS)));
-            }
-            // What it goes without: a sign where there is one, else in words.
-            let mut words = Vec::new();
-            for need in b.wants() {
-                let sign = match need {
-                    HouseNeed::Food => Some(Trouble::Short(Cargo::Food)),
-                    HouseNeed::Warmth => Some(Trouble::Sign(art::Sign::Cold)),
-                    HouseNeed::Clothes => Some(Trouble::Short(Cargo::Clothes)),
-                    HouseNeed::Ale => Some(Trouble::Short(Cargo::Ale)),
-                    _ => None,
-                };
-                match sign {
-                    Some(t) if !signs.iter().any(|(s, _)| *s == t) => signs.push((t, format!("WANTS {}", need.name()))),
-                    Some(_) => {}
-                    None => words.push(need.name()),
-                }
-            }
-            if !words.is_empty() {
-                rows.push(Row::Pair("WANTS".to_string(), words.join(", "), WARN));
-            }
-            // An inn within a walk; and where its drinkers go, or that its seats are taken.
-            if b.needs & TAVERN_BIT != 0 {
-                let inn = g.buildings.get(b.inn as usize).and_then(|i| i.as_ref()).map(|i| i.kind().name());
-                rows.push(Row::Line(inn.map_or("AN INN WITHIN A WALK - ITS SEATS ARE TAKEN".to_string(), |k| format!("DRINKS AT THE {k}")), GOOD));
+            // Where its drinkers go of an evening.
+            if let Some(inn) = g.buildings.get(b.inn as usize).and_then(|i| i.as_ref()) {
+                rows.push(Row::Line(format!("DRINKS AT THE {}", inn.kind().name()), GOOD));
             }
         }
         if b.burning > 0 {
@@ -1105,7 +1059,6 @@ impl Session {
         }
         let pantry: u32 = Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum();
         let mut put = |t: Trouble, line: &str| match signs.iter_mut().find(|(s, _)| *s == t) {
-            // (Said once: its own words before a want's.)
             Some(sign) => sign.1 = line.to_string(),
             None => signs.push((t, line.to_string())),
         };

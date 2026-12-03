@@ -214,7 +214,7 @@ impl Game {
                 let fields = self.farm_potential(b.pose.x, b.pose.y, Some(index)).feeds * YEAR_DAYS;
                 (fields as f32 * (100 + s.bonus) as f32 / 100.0).max(0.0)
             }
-            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => worked(MINE_TICKS as f32 / (self.mine_pace(b) * b.tool_pace() * self.cheer_pace)),
+            Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => worked(MINE_TICKS as f32 / (self.mine_pace(b) * b.tool_pace())),
             Kind::Dock => {
                 // Three seasons on open water: the salmon run at three times
                 // the catch; the rest of it no more than its waters grow back

@@ -53,7 +53,7 @@ impl Loss {
             Loss::OldAge => "DIED OF OLD AGE",
             Loss::Killed => "KILLED BY THE DEAD",
             Loss::Fell => "A SOLDIER FELL",
-            Loss::MovedAway => "MOVED AWAY, UNHAPPY",
+            Loss::MovedAway => "MOVED AWAY",
         }
     }
 }

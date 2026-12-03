@@ -443,7 +443,9 @@ pub const IMMIGRATION_TICKS: u64 = 600;
 /// of the people, or even 30% fewer, grew a town to 1300 by the first raid
 /// and 4000 by the end of Y2, which then starved: 4 a day and 1% of the
 /// people aim at about 200 by the end of Y1, 450 by the end of Y2.)
-pub const IMMIGRANTS_PER_DAY: f32 = 4.0;
+/// (Since 2026-12-03 both 1.4 times what they were, 4 and 1%: what the
+/// town's happiness drew, gone that day.)
+pub const IMMIGRANTS_PER_DAY: f32 = 5.6;
 pub const IMMIGRANTS_WAITING: f32 = 16.0;
 pub const GROUP_MIN: u32 = 4;
 
@@ -457,7 +459,7 @@ pub const GROUPS_PER_DAY: u8 = 1;
 /// more group a day for every GROUP_PEOPLE people (the day's wave split
 /// between them, each by its own road), and one more without a roof
 /// allowed for every HOMELESS_PEOPLE.
-pub const IMMIGRANT_SHARE: f32 = 0.01;
+pub const IMMIGRANT_SHARE: f32 = 0.014;
 pub const IMMIGRANT_DAYS: f32 = 4.0;
 pub const GROUP_PEOPLE: usize = 50;
 pub const HOMELESS_PEOPLE: usize = 20;
@@ -607,11 +609,9 @@ pub const LIGHTNING_TICKS: u64 = 240;
 pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
 /// A brewery makes two ale from two barley, honey or potatoes every
 /// BREW_TICKS. Villagers found one once they are BREWERY_PEOPLE and have
-/// something to brew. Ale is drunk at the alehouse first: of an evening every
-/// grown-up there has one while there is any; at supper the rest of the
-/// village has one too while more than ALE_RESERVE is left. The share of the
-/// grown-ups who had ale the evening before makes everyone's work up to
-/// ALE_CHEER faster.
+/// something to brew. Ale is drunk at the alehouse: of an evening every
+/// grown-up there has one while there is any (ALE_PACE). (At supper too, and
+/// the whole town's work faster by how many drank, till 2026-12-03.)
 pub const BREW_TICKS: u32 = 480;
 /// A horse farm raises a horse every HORSE_TICKS of work, while there are
 /// fewer than HORSES_PER_MINE for every mine and its horses are fed. Each
@@ -723,8 +723,6 @@ pub const LOGISTICS_ROADSIDE: f32 = 10.0;
 pub const LOGISTICS_UPGRADE: [(crate::sim::npc::Cargo, u32); 3] = [(crate::sim::npc::Cargo::Wood, 80), (crate::sim::npc::Cargo::Stone, 40), (crate::sim::npc::Cargo::RoofTiles, UPGRADE_BRICKS)];
 pub const HORSE_PEOPLE: usize = 70;
 pub const BREWERY_PEOPLE: usize = 60;
-pub const ALE_RESERVE: u32 = 20;
-pub const ALE_CHEER: f32 = 0.1;
 /// In winter, when the fields lie under snow, farmers spin yarn in the barn:
 /// a unit of hemp into a unit of yarn every SPIN_TICKS.
 pub const SPIN_TICKS: u32 = 240;
@@ -738,60 +736,45 @@ pub const CLOTHES_DAYS: i32 = 2 * YEAR_DAYS as i32;
 /// than the people who will have nothing warm to wear by spring, and
 /// CLOTHES_KEEP more.
 pub const CLOTHES_KEEP: u32 = 10;
-/// In winter, with nothing warm to wear, a villager walks at COLD_PACE and
-/// gains COLD_UNDRESSED more cold each cold night.
+/// In winter a villager with no coat walks at COLD_PACE, one in a plain coat
+/// at COAT_PACE, one in a warm coat as fast as ever (the owner, 2026-12-03);
+/// with none they gain COLD_UNDRESSED more cold each cold night.
 pub const COLD_PACE: f32 = 0.8;
+pub const COAT_PACE: f32 = 0.9;
 pub const COLD_UNDRESSED: u8 = 1;
 /// Villagers found a weaver once the stores hold WEAVER_YARN yarn and
 /// someone will have nothing warm to wear by spring.
 pub const WEAVER_YARN: u32 = 10;
 
-// --- Contentment (`dokumentation/happiness-plan.md`) ---------------------------
-/// A household's contentment (0-100) starts at CONTENT_START and moves
-/// CONTENT_STEP a day toward the share of its house's needs met, TAVERN_CHEER
-/// more with an alehouse within TAVERN_WALK_SECS' walk of its door
-/// (along the way there, roads quicker: `Game::walk_secs`). Happy from CONTENT_HAPPY, unhappy
-/// under CONTENT_UNHAPPY. A tiled house wants VARIETY_KINDS kinds of food
-/// in its pantry.
-pub const CONTENT_START: u8 = 50;
-pub const CONTENT_STEP: u8 = 10;
-pub const TAVERN_CHEER: u8 = 15;
-pub const TAVERN_WALK_SECS: f32 = 20.0;
-/// An alehouse within TAVERN_WALK_SECS of a house's door: its
-/// grown-ups work TAVERN_PACE faster (`Game::mood_pace`); of a garrison's
-/// door: its soldiers hit TAVERN_FIGHT harder - a hit of n points one more
-/// with a chance of n x TAVERN_FIGHT, a tenth more on average (the owner,
-/// 2026-11-25).
-pub const TAVERN_PACE: f32 = 1.05;
-pub const TAVERN_FIGHT: f32 = 0.1;
-pub const CONTENT_HAPPY: u8 = 70;
-pub const CONTENT_UNHAPPY: u8 = 40;
+// --- Bonuses (`dokumentation/gameplay.md`, Bonuses) -----------------------------
+/// What makes a villager faster or slower (the owner, 2026-12-03, in place of
+/// happiness; `Game::work_bonuses`, `Npc::walk_bonuses`). At work: ALE_PACE
+/// with ale at an alehouse in the past ALE_DAYS days, VARIETY_PACE with
+/// VARIETY_KINDS kinds of food in the pantry, ROOF_PACE by the house's tier
+/// and HUNGRY_PACE after a day without a meal. Walking: FIRE_PACE the day
+/// after an evening by a fire pit, and in winter COLD_PACE and COAT_PACE.
+pub const ALE_DAYS: u32 = 3;
+pub const ALE_PACE: f32 = 1.05;
 pub const VARIETY_KINDS: usize = 3;
-/// What contentment does: a happy household's grown-ups work HAPPY_PACE as
-/// fast, an unhappy one's UNHAPPY_PACE; children come MOOD_BIRTHS times as
-/// often in happy, content and unhappy houses; the town's average
-/// contentment draws newcomers and keeps travellers, from DRAW_LEAST times
-/// as many (all at 0) to DRAW_MOST (all at 100). A better roof's household
-/// works faster, ROOF_PACE by its tier - and
-/// everyone works at BASE_PACE before that ("a small 5% and 10%
-/// production boost, decrease base production with the 10% over all").
-pub const HAPPY_PACE: f32 = 1.1;
-pub const UNHAPPY_PACE: f32 = 0.85;
-pub const MOOD_BIRTHS: [f32; 3] = [1.5, 1.0, 0.5];
-pub const DRAW_LEAST: f32 = 0.5;
-pub const DRAW_MOST: f32 = 1.5;
+pub const VARIETY_PACE: f32 = 1.05;
 pub const ROOF_PACE: [f32; 3] = [1.0, 1.05, 1.10];
-pub const BASE_PACE: f32 = 0.9;
-/// A household happy for TIER_DAYS on end with all its tier's needs met
-/// earns its house a new roof: ROOF_WOOD wood carried to it for shingles,
-/// and ROOF_WORK ticks of a roofer's work. (Tiles, for tier 3, come with
-/// the tile kiln.)
-pub const TIER_DAYS: i32 = SEASON_DAYS as i32;
-pub const ROOF_WOOD: u32 = 10;
+pub const HUNGRY_PACE: f32 = 0.9;
+pub const FIRE_PACE: f32 = 1.05;
+/// A house's drinkers go to an alehouse within TAVERN_WALK_SECS' walk of its
+/// door (along the way there, roads quicker: `Game::walk_secs`). One as near
+/// a garrison's: its soldiers hit TAVERN_FIGHT harder - a hit of n points one
+/// more with a chance of n x TAVERN_FIGHT, a tenth more on average (the
+/// owner, 2026-11-25).
+pub const TAVERN_WALK_SECS: f32 = 20.0;
+pub const TAVERN_FIGHT: f32 = 0.1;
+/// A house's next roof (the owner, 2026-12-03: a flat price): ROOF_STONE
+/// stone for shingles, ROOF_TILES bricks for tiles, twice as much at a town
+/// house, carried to it, and ROOF_WORK ticks of a roofer's work. The
+/// villagers see to it while the stores hold ROOF_STONE_KEPT stone and
+/// TILES_KEEP bricks over what the sites want.
+pub const ROOF_STONE: u32 = 10;
+pub const ROOF_STONE_KEPT: u32 = 100;
 pub const ROOF_WORK: u32 = 1200;
-/// A household unhappy LEAVE_DAYS on end (two seasons) packs up and leaves
-/// by an old road - but not while any of the dead are on the map.
-pub const LEAVE_DAYS: i32 = 2 * SEASON_DAYS as i32;
 
 // --- Clay and roof tiles (`dokumentation/happiness-plan.md`, phase 5) -------
 /// A clay pit stands by water: river, lake or sea water within CLAY_WATER
@@ -2508,7 +2491,9 @@ pub const CHILD_DAYS: i32 = 24;
 pub const LIFE_DAYS: (u32, u32) = (6 * YEAR_DAYS, 8 * YEAR_DAYS);
 /// Chance per day that a house with two adults, a free bed and a fed village
 /// has a child, by season: spring, summer, autumn, winter.
-pub const BIRTH_CHANCE: [f32; 4] = [0.05, 0.026, 0.011, 0.004];
+/// (Half as much again since 2026-12-03: what the happy houses had, and
+/// nearly all were.)
+pub const BIRTH_CHANCE: [f32; 4] = [0.075, 0.039, 0.0165, 0.006];
 /// Cold builds up each winter night: fast without a home, slowly in a home
 /// with no fuel. A warm night clears it. At COLD_LIMIT a grown villager
 /// freezes to death; children and the very old at COLD_LIMIT_FRAIL, so a

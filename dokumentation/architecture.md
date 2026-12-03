@@ -438,7 +438,7 @@ Walking speed also rises with wear (`ROAD_PACE`). What keeps the network from be
 around the town hall is where people walk *between*: they eat at the nearest store, each
 neighbourhood has its own fire pit, and in the evening they stroll from one gathering place to a
 neighbouring one (`Game::neighbour`), as do the guards on their rounds (`Game::rounds`: towers when there are any; else stores, markets and fire pits by day, alehouses and fire pits by night).
-Newcomers, and households moving away, always use the old roads' gates at the map's edges (`World::gate`, `World::roads`): one per side, but none on the sea's. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
+Newcomers, and households moving away (before 2026-12-03), always use the old roads' gates at the map's edges (`World::gate`, `World::roads`): one per side, but none on the sea's. The old roads' bridges are listed in `World::old_bridges` (bank to bank), for the `old_roads` test and the `map` scenario's close-ups.
 
 ## The land's height
 
@@ -483,47 +483,39 @@ stamped from the courses) and moisture. There is no marsh (taken out 2026-11-23,
 dike and the drain mill; the ground types were renumbered, 15 now). `World::relief` is the height, which the
 renderer shades (`world_pixel`, `mountain_pixel`) and `forest_chance` reads for the treeline.
 
-## Contentment
+## Homes and bonuses
 
-`sim/content.rs`: `Game::tend_contentment` runs once a day (after the herds and flocks). It gathers
-each house's household from the villagers (`Npc::hunger`, `worn_out` against
-`Clock::next_spring`, `ale_day`), finds the built markets, fire pits and alehouses, and for each
-lived-in home sets `Building::needs` (a bit per `HouseNeed` met, `TAVERN_BIT` for an inn - an
-alehouse, `Kind::is_inn` (a tavern too till 2026-12-02) - within `TAVERN_WALK_SECS` of its door, timed by
-`Game::walk_secs` along the inn's flow field at each pixel's `pace_at`; an inn's field reaches
-`INN_RADIUS` cells) and `Building::inn` (the nearest such inn with seats left, `Kind::seats`,
-for its drinkers - a third of its grown-ups - houses taken in turn; NONE for none; the evening's
-drinkers go there), and moves `Building::content` `CONTENT_STEP` toward the share of the needs of its
-`tier` met, plus `TAVERN_CHEER`; `mood_pace` then times `TAVERN_PACE` for such a house. The same
-pass marks each garrison with an inn within that walk (`Building::needs` = `TAVERN_BIT`, a
-garrison keeping nothing else there): `Game::rallied` reads it, and `Game::hit` adds a point to a
-sword, charge, arrow (`Arrow::more`; `Arrow::rallied` until 2026-11-27) or bolt hit of n points
-with a chance of n x `TAVERN_FIGHT` (2026-11-25). Since 2026-11-27 `Game::hit(points, more)`
-takes the whole of n x more and one point more with the chance of the fraction left, `more`
-being `Game::fights_harder`: the alehouse's share and the soldier's training (`Soldier::drill`). `HouseNeed::tier` says which tier needs what; `Mood::of` reads
-happy, content or unhappy (`CONTENT_HAPPY`, `CONTENT_UNHAPPY`). `Building::loss_day` is set where
-the dead kill a villager (`dead.rs`), for the household's safety. `Game::moods` counts the houses
-for the town screen. What it does: `Game::mood_pace` (`BASE_PACE` times `ROOF_PACE` by the house's tier
-times `HAPPY_PACE` or `UNHAPPY_PACE`; since 2026-11-25 the roof here, not in the taxes, and
-`fish`, `mow` and `forage` go by it too) times the
-work - `pace_of` (the workplace's `Building::tool_pace` times the town's `cheer_pace`, and at a forester's `FORESTER_PACE`, 0.7 since 2026-11-25) sets the pace at the felling (`fell_ticks`: at `FORESTER_PACE` for everyone else with an axe too since 2026-11-27 - site clearers, charcoal burners, free hands; not a farmer on the farm's land) - from the first tree of a trip too (`State::ToSpot`, unpaced before 2026-11-25) - bucking, digging and farm work, and
-`process` divides a workshop's batch by it; `births` multiplies `BIRTH_CHANCE` by `MOOD_BIRTHS`;
-`Game::draw` (the average contentment of lived-in houses, `DRAW_LEAST` to `DRAW_MOST`)
-multiplies the newcomers decided each day (`gather_settlers`);
-the taxes weigh each grown-up by `TIER_TAX` of their house's tier.
+`sim/homes.rs` (contentment, `content.rs`, till 2026-12-03). `Game::tend_inns` runs once a day: each
+lived-in home gets `Building::inn`, the nearest alehouse (`Kind::is_inn`) within `TAVERN_WALK_SECS`
+of its door - timed by `Game::walk_secs` along the inn's flow field at each pixel's `pace_at`; an
+inn's field reaches `INN_RADIUS` cells - with seats left (`Pose::seats`) for its drinkers, houses
+taken in turn; NONE for none. Its drinkers are the third of its grown-ups whose turn it is
+(`Npc::inn_turn`, by id and day; `Game::inn_goer` goes by `evening_day`, as an evening runs past
+midnight). A garrison gets the nearest of any: `Game::rallied` reads it, and `Game::hit(points,
+more)` takes the whole of n x more and one point more with the chance of the fraction left, `more`
+being `Game::fights_harder`: the alehouse's share and the soldier's training (`Soldier::drill`).
+
+A `Bonus` is how many times as fast, and what for. `Game::work_bonuses` (ale: `Npc::had_ale`; the
+pantry's kinds; `ROOF_PACE`; hunger) multiply to `work_pace`; `pace_of` is that times the workplace's
+`Building::tool_pace`, and at a forester's `FORESTER_PACE` (0.7 since 2026-11-25), and sets the pace
+at the felling (`fell_ticks`: at `FORESTER_PACE` for everyone else with an axe too since 2026-11-27 -
+site clearers, charcoal burners, free hands; not a farmer on the farm's land), bucking, digging and
+farm work; `process` divides a workshop's batch by `work_pace`, and `fish`, `mow` and `forage` go by
+it too. `Npc::walk_bonuses` (the coat in winter; `Npc::fire_day`, set in `decide` of an evening by a
+fire pit) times the step in `walk_on`. `Game::explain` gives each one in effect as a line of the
+villager's window. Pantries: `food_for` (the kind held least of) and `eat_at_home` (most of).
 
 Tiers: a home's `style` (its roof: 0 thatch, 1 shingles, 2 tiles) is `tier - 1`, 0 when placed;
-the town house's roof follows `style` too. `tend_contentment` keeps `Building::happy_since` while
-a household is happy with all its tier's needs met; after `TIER_DAYS`, if `content::next_roof`
-gives one (wood for shingles; tiles wait for the kiln), the house is `roofing` and joins
-`Game::roofs`. `haul::supplies` asks `ROOF_WOOD` for a roofing home; `claim_errand` sends one
-free villager to a roofing house with its wood in (as to a site, `ToBuild`); `build` hands over to
-`roof`, which counts `roof_work` to `ROOF_WORK` and calls `Game::roofed`: the wood used, the tier
+the town house's roof follows `style` too. Daily, `Game::plan_roofs` sets `roofing` (and adds to
+`Game::roofs`) as many lived-in homes as the stores' stone and bricks go round over
+`Game::still_wanted` (what sites and roofing homes have yet to be brought) and `ROOF_STONE_KEPT` /
+`TILES_KEEP`; `homes::next_roof` is the price. `haul::supplies` asks for it; `claim_errand` sends one
+free villager to a roofing house with it all in (as to a site, `ToBuild`); `build` hands over to
+`roof`, which counts `roof_work` to `ROOF_WORK` and calls `Game::roofed`: the goods used, the tier
 up, the house restamped, a flag (`cheers`).
-Tiles (phase 5): `content::next_roof` gives wood for tier 1 and `RoofTiles` (`ROOF_TILES`) for
-tier 2; `supplies`, `claim_errand`, `roofed` and the house card all go by it. `plan_hauls` keeps a
-roofing house's supply full rather than topping it up at half. `Game::tiles_wanted` (recounted
-every 20 ticks) is what roofing houses still lack; a `TileKiln` (recipe 2 `Clay` -> 2
+`plan_hauls` keeps a
+roofing house's supply full rather than topping it up at half. `Game::tiles_wanted` (`still_wanted`,
+recounted every 20 ticks) is what roofing houses and sites still lack; a `TileKiln` (recipe 2 `Clay` -> 2
 `RoofTiles`, `TILE_TICKS`, a unit of wood in `extras`, wood hauled by `supplies`) works while
 `roof_tiles < tiles_wanted + TILES_KEEP`, and at least `BRICKS_LEAST` (80, since 2026-12-01) - `Game::stock_aim`. A `ClayPit` (recipe 0 -> `CLAY_BATCH` `Clay` in `CLAY_BATCH` x
 `CLAY_TICKS`, five at a time since 2026-11-26) digs while `clay < CLAY_KEEP`; `Pose::can_place` refuses one with no water within
@@ -540,43 +532,30 @@ map's grid): the distance to water for every frame pixel of the view and a margi
 chamfer (3 straight, 4 aslant) on one ground sample a pixel, then green where the ground can
 build and water is within `CLAY_WATER` + 2.5 (the pit's middle to its nearest side), faint red
 on other land. About 1.3 ms a frame at 480x270 (the ring of samples round each dot it
-replaced took 5-7 ms). `content::NEEDS` sizes the needs and `Daily::wants`. (Pottery (5b) - a
-`Potter`, `Cargo::Pottery` and `HouseNeed::Pottery`, a tier 2 need fetched from a store of an
-evening - was taken out on 2026-12-02, the owner's; a save's pottery and potter are passed over
-and pulled down on loading.)
+replaced took 5-7 ms). (Pottery (5b) was taken out on 2026-12-02,
+the owner's; a save's pottery and potter are passed over and pulled down on loading.)
 
-Unrest: `tend_contentment` keeps `Building::unhappy_since` while a household is unhappy; after
-`LEAVE_DAYS`, with no skeletons on the map, the house is `leaving`. In `npc::decide`, a villager of
-a leaving house - by day, with nothing carried, no cart and the map clear of the dead - is
-released (`release`), loses home and job, and becomes a guest (`Npc::guest`) with an `exit` at a
-reachable old road's gate (`way_out`), so `decide_guest` walks them by the hall and out (its
-only use since 2026-12-02: travellers, who rested at an inn and might stay, are gone; a save's
-walk out so too, a bed at an inn given back);
-`Game::moved_away` counts them. The last one out clears `leaving` and starts the house afresh; so
-does the household being no longer unhappy at a daily reckoning (as when kept by the dead). A
-leaving house is not given newcomers (`settle` houses list) or births.
+`Npc::guest` is set nowhere since 2026-12-03: those of an unhappy household who were leaving in a
+save walk out by the hall (`decide_guest`), counted in `Game::moved_away`.
 
 ## Clothing
 
-`Npc::worn_out` is the day what a villager wears against the cold wears out (0: nothing warm);
-`Npc::dressed(day)` is true before it. `add_settlers` and `spawn_immigrant`
-set it `CLOTHES_DAYS` ahead; a child is born without. Every 20 ticks `Game::undressed`
-counts the villagers whose clothes wear out before `Clock::next_spring`. The weaver
-(`Kind::Weaver`) has work while the stores hold fewer clothes and coats together than that and
-`CLOTHES_KEEP` more, or `MIN_STOCK` (`stock_aim(Clothes)`, `stocked_up`); villagers found one (`settle.rs`) at
-`WEAVER_YARN` yarn in store with someone undressed. `needs_clothes` sends a villager in autumn
-or winter, of an evening, to the nearest store with clothes (`Need::Clothes`), where it takes a
-set and wears it. `walk` slows the undressed to `COLD_PACE` in winter; the nightly cold adds
-`COLD_UNDRESSED` for them.
-
-Coats (`Cargo::Coats`, the weaver's since 2026-11-30): the weaver's `recipe_of` (`weave`) gives
-coats - 2 yarn, and a unit of leather as an `extras` brought by `supplies` - while there is leather
-in store or at it and no leatherworker has armour to make (`armament`), else clothes (2 yarn in
-`WEAVE_TICKS`); what is on its shelf is finished first, its kind in `making` (`output_of`). The
-leatherworker's `recipe_of` gives armour while `armament_but` wants some, else nothing (coats or
-clothes on its shelf from an older save are only carried off); `batch` shows an idle one's armour,
-the ring empty. A villager fetching takes a coat if the store has one (`Npc::coat`,
-`COAT_DAYS`); the nightly cold takes `COAT_WARMTH` off for one in a coat.
+`Npc::worn_out` is the day a villager's coat wears out (0: none); `Npc::dressed(day)` is true before
+it, `Npc::coat` a warm one. `Cargo::Clothes` is shown as coats and `Cargo::Coats` as warm coats (since
+2026-12-03; a save's goods are named as before). `add_settlers` and `spawn_immigrant` set it
+`CLOTHES_DAYS` ahead; a child is born without. Every 20 ticks `Game::undressed` counts the villagers
+whose coat wears out before `Clock::next_spring`, `Game::uncoated` those with no warm one by then. The
+weaver (`Kind::Weaver`) has work while the stores hold fewer coats of both kinds than the first and
+`CLOTHES_KEEP` more, or `MIN_STOCK` (`stock_aim(Clothes)`, `stocked_up`), or while there are warm ones
+to weave (`warm_coats_wanted`: the uncoated less the warm coats in store, as many as there is leather
+for); its `recipe_of` (`weave`) gives warm coats first - 2 yarn, and a unit of leather as an `extras`
+brought by `supplies` - else plain ones (2 yarn in `WEAVE_TICKS`); what is on its shelf is finished
+first, its kind in `making` (`output_of`). Villagers found one (`settle.rs`) at `WEAVER_YARN` yarn in
+store with someone uncoated. `coat_errand` sends a villager in autumn or winter, of an evening, to the
+nearest store with a coat (`Need::Clothes`), or - dressed, in a plain one, and more warm coats in store
+than undressed - with a warm one (`Need::WarmCoat`), put on there. `COLD_PACE` and `COAT_PACE` slow
+them in winter (`walk_bonuses`); the nightly cold adds `COLD_UNDRESSED` with no coat and takes
+`COAT_WARMTH` off in a warm one.
 
 The sheep farm (`Kind::SheepFarm`) keeps its flock in `Building::flock` (`FLOCK_START` when
 placed). Its shepherds clear the pen (`yard_clear`, `tree_in_gin`, `SHEEP_PEN_BOX`) and then walk
@@ -594,7 +573,7 @@ counting this year's; on the first day of autumn culls to `FLOCK_KEEP`, meat and
 `yard[1]` and `yard[2]`. The haulers fetch them as any workplace's (`waiting`, `pickups`). The
 spinner (`Kind::Spinner`, since 2026-11-29; a farm in winter until then) spins wool while the town
 holds any, else hemp (`recipe_of`; `recipe` gives wool, for the card), one of
-the `FETCHERS`, while `count(Yarn)` is under `stock_aim(Yarn)`: 2 for each coat or set of clothes
+the `FETCHERS`, while `count(Yarn)` is under `stock_aim(Yarn)`: 2 for each coat
 short of their aim, and `WEAVER_YARN` more, so a weaver can be founded (`stocked_up`).
 Farms no longer choose sheep. Villagers found a sheep farm with `found_lodge`, scoring open
 ground instead of forest.
@@ -1894,7 +1873,7 @@ The villagers' first alehouse comes at `ALEHOUSE_PEOPLE` (a tavern till 2026-12-
 more taverns one per `PEOPLE_PER_TAVERN`), by `Game::found_by_hall`: rings
 out from the hall, 1000 points off a pixel from it, the first ring with room (2026-11-24, the
 owner's). The others: `Game::found_alehouse` (since 2026-11-22) scores their spots, 30-90 px from the lived-in houses
-whose `needs` lack `TAVERN_BIT`, by how many of those houses stand within `ALEHOUSE_GATHER`
+with no `Building::inn`, by how many of those houses stand within `ALEHOUSE_GATHER`
 (100,000 points each, so the houses outweigh any wear), and rules out a spot with fewer than
 `ALEHOUSE_HOUSES` of them within `ALEHOUSE_NEAR` or any inn, built or a site, within
 `ALEHOUSE_SPACING` (the houses' inn flags are reckoned once a day, so a new inn's houses still
@@ -3503,7 +3482,7 @@ a pig farm's, 980 of a horse farm's - and a built pen's lane a few pixels.
 on a click, moves the camera to the next of that group (`Session::trouble_next`); clicks there
 never reach the map (`over_ui`). `Session::status_layer` (Tab while R is held) picks one of `status::LAYERS`;
 `draw_layer` draws HAULING (from `Game::hauls`, loads in flight by `Npc::drop`, store fill),
-CONTENTMENT (`Mood` per house) and WORK (the jobless by home; workplaces short of hands, reached
+and WORK (the jobless by home; workplaces short of hands, reached
 or not by their field from a jobless door), with lines by `status::ui_line` on the interface.
 
 ## Locked buildings

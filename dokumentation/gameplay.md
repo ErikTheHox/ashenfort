@@ -346,7 +346,7 @@ through water, and they bridge it as little as they can:
 
 On the fjord coast maps of seeds 1 and 2 that is 24 bridges over 340 px of water, the longest 28 px, many of
 them over thin streams (14 over 265 px in the valley with its bay, 2026-11-17); before these rules six roads made 63 bridges over
-5,177 px. Newcomers arrive by them, and households moving away leave by them, so the town's paths join them early.
+5,177 px. Newcomers arrive by them, so the town's paths join them early.
 
 Forest is slower to walk through and hides whoever is under the trees. Ground that has been
 walked before is faster, and the more it has been walked the faster: up to 70% on a road worn
@@ -479,7 +479,7 @@ Each kind has its own outline so it can be recognised at a glance.
 | Fire pit | `1 3` | Embers in a bed of ash within a ring of coursed stone, four benches round it to sit on | — | 0 (5 stone since 2026-11-27, the owner's; 5 wood before) | A neighbourhood's meeting place; burns a log a day, two in autumn and winter |
 | Barn (once warehouse) | `5 1` | Long planked shed in bays between beams, crates and barrels by the door | — | 30 | Stores food and its makings, and nothing else (the owner, 2026-11-22, "to make it distinct from the yard": until then every good): forage, meat, fish, bread, potatoes, wheat, flour, barley, hops, honey, ale, water, hay, and the barrels food is kept in. 1,000 items in all, one to an item - all forage, or half and half of two, and so on - and besides that 4 hand carts and 2 horse carts (since 2026-11-21; before, a limit for each good all at once, 5,066 in all). What an older game's barn holds of other goods stays until it is used. Barrels add room for forage, meat, fish and ale as in any store. People eat at the nearest store Crates before the door, as many as it is full, in the colours of what it holds. |
 | Storage yard | `5 2` | A yard of trodden earth, flat as a path, within a low wooden rail with a gate gap in front, in six squares of crates, each crate showing what is in it - but coal and iron ore tipped out in a round heap in the middle of its square, small, middling or filling it as the square fills (since 2026-11-21: in crates they read as progress bars), the ore grey (rust-brown before, which read as dirt) (a post at each corner and no rail before 2026-11-18) | — | 8 | Stores whatever a barn does not - materials, tools, cloth, arms; no food, drink, hay or barrels (since 2026-11-22: until then anything but forage, bread, meat, fish and water, so wheat, flour, potatoes, ale and hay fitted in both): 600 items in all, one to an item, shared by whatever it holds - 600 wood if nothing else, 300 each of two goods - and besides that 2 hand carts and a horse cart (since 2026-11-21, the owner: until then each good had room of its own in squares of space - a log 4, coal 2, a cart 20 - so a yard held 300 wood or 600 coal, and its capacity read 15,320). Its card's CAPACITY is what it holds of the 600. Drawn in six squares, a hundred to a square: wood, stone, coal and ore each in squares of their own, the rest in crates. People step in from any side to fetch and stack, but nobody takes a way across one (it costs eight times grass to walk), and a yard boxed in by others is reached across them. Quick to build |
-| Alehouse | `1 4` (`1 5` till 2026-12-02) | An inn on a town house's plot (since 2026-11-21, the owner's), in one of three shapes: a hall with a round stone tower under a red tiled cap at a back corner; a hall with a gabled wing running back at one side; or a hall with a plank lean-to at one side and a shingled kitchen behind. Before it one row of four tables with benches and a lantern at each front corner; down its free side - the one its tower, wing or lean-to is not on - two more tables and two more lanterns (since 2026-12-02, the owner's: "2 sides of the buildign can be tables"); windows lit at night. The player's alehouses take the shapes in turn, the blueprint showing which; the villagers' the one that fits best | — | 20 | Seats 24 drinkers of an evening (16 till 2026-12-02), a third of the grown villagers of the houses within a 20 s walk (as for their contentment) - an hour longer than the rest stay up (`INN_LATE`, since 2026-11-24: the inns are the last places astir, past midnight for some). Ale is carried to it. Within that walk of a house its grown-ups work 5% faster; of a garrison's door, its soldiers hit 10% harder - a hit one point more with a chance of a tenth of its points (both since 2026-11-25, the owner's). (It lodged 4 travellers a night till 2026-12-02, when the tavern - 32 seats, 20 beds and a hitching rail - and the travellers went: the owner's.) |
+| Alehouse | `1 4` (`1 5` till 2026-12-02) | An inn on a town house's plot (since 2026-11-21, the owner's), in one of three shapes: a hall with a round stone tower under a red tiled cap at a back corner; a hall with a gabled wing running back at one side; or a hall with a plank lean-to at one side and a shingled kitchen behind. Before it one row of four tables with benches and a lantern at each front corner; down its free side - the one its tower, wing or lean-to is not on - two more tables and two more lanterns (since 2026-12-02, the owner's: "2 sides of the buildign can be tables"); windows lit at night. The player's alehouses take the shapes in turn, the blueprint showing which; the villagers' the one that fits best | — | 20 | Seats 24 drinkers of an evening (16 till 2026-12-02), a third of the grown villagers of the houses within a 20 s walk, another third each evening (since 2026-12-03) - an hour longer than the rest stay up (`INN_LATE`, since 2026-11-24: the inns are the last places astir, past midnight for some). Ale is carried to it, up to 40 (10 till 2026-12-03). Who has drunk there works 5% faster for 3 days (*Bonuses*); within that walk of a garrison's door, its soldiers hit 10% harder - a hit one point more with a chance of a tenth of its points (both since 2026-11-25, the owner's). (It lodged 4 travellers a night till 2026-12-02, when the tavern - 32 seats, 20 beds and a hitching rail - and the travellers went: the owner's.) |
 | Market | `1 5` (`1 6` till 2026-12-02) | A single striped stall with a row of stock behind it - two crates between two barrels - no wider than the stall. The villagers set them up one by one (since 2026-11-25, the owner; before in pairs, 15 px apart), close among the houses (on a kitchen garden or its fence if need be) | 1 | 20 | Hands out food to the houses within 250 px; haulers stock it from the stores while a stall is minded; travellers buy provisions here for coin While its keeper is there, its counter shows the foods the town holds most of. |
 | Mill | `2 8` | Round tower under a red tiled cap, with a shed; a windmill's white sails, or a watermill's wheel at the water, turn at its side; sacks of grain by the door | 2 | 30 | Grinds grain to flour, five at a time (since 2026-12-01, the owner's: "make the mill batch produce flour in 5 instead of 1"; one at a time before): a batch takes five times as long, so the flour a day is the same, and comes out five together. Before its shed a sack bay: the millers carry grain from it in at the door, are out of sight a while at the stones, and come out with the flour. Its bay shows the grain sacks waiting and the flour sacks ground, side by side. **It works with every store full** (since 2026-12-01, the owner: "If i dont priorityze the building they dont work in it", 2,830 food in storage): the room for its flour counts what taking the barns' grain frees, as a barn's room is shared by all it holds. Till then a town whose barns were full of food had no room for flour, the mill had no work, and after a day its places went - 300 grain beside it. The same holds for every workshop whose input and output share a barn's or a yard's room (bakery, smelter, spinner, tannery, leatherworker, tile kiln) |
 | Bakery | `2 9` | Shingled house with a glowing oven of coursed stone behind, firewood stacked beside it | 2 | 25 | Bakes two of flour and a unit of coal into three loaves (the coal since 2026-12-01, the owner's: "make bakery take flour + coal to make bread"): no coal, no bread - the flour waits. A batch takes 240 ticks (120 till 2026-12-02, the owner: "half the production of a bakery per day"): a full bakery bakes 81 loaves a day of 54 flour and 27 coal, half a mill's flour. Haulers keep it a day's coal, as the smelter's; the villagers count each bakery as a hearth when they ask whether coal is short (a charcoal burner). Its oven stands beside the bakehouse with a work floor before its mouth: firewood stacked by the oven, a kneading table and a cooling rack. The bakers set loaves on the rack, feed the oven, work the peel at its mouth and knead at the table. Loaves made stand on the rack, flour sacks by the oven. |
@@ -510,7 +510,7 @@ a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to w
 | Stone circle | `7 8` | A ring of trodden earth 48 px across (30 till 2026-12-01; the owner: "make the stones larger, even the site can be alot larger"), eight standing stones round it with the way in at its front: hewn slabs about 7 px by 6, each a little turned and of its own size, pale on the side toward the light and dark on the far one, each with its own rune cut in it and painted red (the owner's: "like painted rune carvings are painted nowdays") - algiz, raido, gebo, berkano, othala, thurisaz, fehu, eihwaz; an altar slab in the middle, 10 px by 6, a red crystal stood on it; by night the runes and the crystal glow red | 4 (rune keepers) | 20, 120 stone and 10 crystals (no `COST_RAISE`; the crystals since 2026-12-02, the owner's: "make Stone circkle require 10 crystals to build") | **Magic** (since 2026-12-01; [magic-plan.md](magic-plan.md)): infuses a blue crystal with a unit of ale into a red rune stone, for the mage tower and the thunder mortar - about 6 a day with its four keepers (measured on its own: 20 in 3 days, 19 before it was made larger). Its keepers fetch the crystals; haulers keep it a day's ale. They work while the town holds fewer than 20 rune stones (`RUNE_KEEP`), going round the ring: carving at a stone, pouring ale at the altar. By day, as any workshop (the plan's night shift was left out: `magic-plan.md`). Needs a crystal mine built first; only the player places one |
 | Tannery | `4 5` | A long plank shed; beside it a work floor with six barrels in three pairs - lime water (white), then red and brown tan liquor - a scraping beam, the hides waiting, the leather made and the wood for the bark; across the shed a frame of hides stretched to dry. The tanners go along the open side of the vats: a hide from the pile, into the lime, the hair scraped off on the beam, into one tan vat and the other, stirring, and the leather stacked | 2 | 25 | 3 leather from 3 hides and 1 wood (its bark makes the tan liquor; the wood is carried to it), every hide there is while the stores have room for the leather (until 2026-11-20 it stopped at 20 leather in store, its workers let go with hides waiting). Villagers raise one once there is a leatherworker, or a weaver and someone with nothing warm by spring (for the coats' leather; since 2026-11-30), and hides to tan |
 | Spinner | `4 6` | A small cottage under thatch; in a lean-to at its side the spinning wheel, rim and spokes, the raw wool heaped before it (since 2026-11-29) | 2 | 25 | Spins a unit of wool into a unit of yarn, wool first, then hemp, all year, while the weaver will want the yarn: 2 for each coat or set of clothes still to be made and 10 more (until 2026-11-30 it left 10 wool in store for the leatherworker's coats). Villagers found one once a sheep farm stands, there is wool or hemp to spin, and someone will have nothing warm by spring |
-| Weaver | `4 7` | A small cottage under thatch; in a lean-to at its side the loom, its frame round the warp and the undyed cloth woven so far (since 2026-11-19) | 2 | 25 | Weaves coats and clothes (since 2026-11-30, the owner's: "warm coat should always be produced first over cloath"): a coat from 2 yarn and a unit of leather (brought to it), while there is leather the leatherworker's armour does not want - armour first while a garrison wants it - else a set of clothes from 2 yarn. Coats and clothes fill one aim between them: it works while the stores hold fewer of the two together than the people who will have nothing warm to wear by spring, and 10 more, or than the least kept (see *The least kept in store*) - so no clothes while there are coats enough. (Before, the coats were the leatherworker's, and the two had an aim each: both were made to it.) Villagers found one once the stores hold 10 yarn and someone will go without |
+| Weaver | `4 7` | A small cottage under thatch; in a lean-to at its side the loom, its frame round the warp and the undyed cloth woven so far (since 2026-11-19) | 2 | 25 | Weaves warm coats and plain ones (since 2026-11-30, the owner's: "warm coat should always be produced first over cloath"): a warm coat from 2 yarn and a unit of leather (brought to it), while there is leather and fewer warm coats in store than people without one (since 2026-12-03; only of leather the armour did not want till then), else a plain coat from 2 yarn. It works while there are warm coats to weave, or while the stores hold fewer coats of both kinds together than the people who will have none by spring, and 10 more, or than the least kept (see *The least kept in store*). Villagers found one once the stores hold 10 yarn and someone will have no warm coat |
 | Clay pit | `3 2` | Two work sheds under thatch side by side - tools, and the clay cut to blocks - and behind them the square pit (22 px), dug earth round its rim and the wet clay cut in streaks, its corners rounded; its diggers work from the pit's sides and stack at the sheds' doors (square with two sheds since 2026-11-20; round with one shed before) | 2 | 10 | Digs clay 5 at a time, every 1,200 ticks of work (since 2026-11-26; a unit every 240 before - the same pace) while the stores hold under 40. Must stand by water - river, lake or sea water within 40 px of it ("A CLAY PIT MUST STAND BY WATER"; since 2026-11-30, the owner's: within 8 px till 2026-11-26, then anywhere, and the villagers dug one among the farms). Villagers found one at the shore nearest the town hall inside any planner's build area, its dug end toward the water, and none while no shore there has room (since 2026-11-30; their search had set the square pit's dug end out over the water nearly everywhere since it was made square on 2026-11-20, so the pit had mostly gone by the town; before, within 1,280 px of the hall - 640 till 2026-11-26, 320 before that - and with no shore so near, by the town). While one is being placed the whole screen is dotted, every third pixel each way: green where the ground could take a building and water lies within about 42 px - a pit with its middle there stands by water - and faint red on other land, nothing over water and mountains (since 2026-11-30, the owner's; turned to the water a pit may stand a little past the last green dot, so the ghost has the last word) - the first as soon as the first days that are the player's are over - standing by the sixth day of spring (since 2026-11-26, the owner's; before, only once bricks were wanted: from the first day of summer, or once there was an iron mine, a house of tier 2 or a kiln) |
 | Brick kiln (tile kiln until 2026-11-25) | `4 8` | A workshop under red clay tiles; at one side a round brick kiln - a rim of stone, a ring of mortar, the smoke hole and the fire mouth glowing in front - at the other racks of tiles drying (since 2026-11-19) | 2 | 25 and 15 stone | Fires 2 clay into 2 bricks (roof tiles until 2026-11-25, the owner's) every 720 ticks of work (360 till 2026-12-02, the owner: "brick kiln, half the production speed"), with a unit of coal a batch (of wood till 2026-12-02, the owner: "use coal instead of weed to burn"; it stands idle without), while the stores hold fewer bricks than the houses earning tiled roofs and the sites built of bricks (smithy, smelter, weaponsmith: 10 each) still want, and 30 more (10 until 2026-11-26: now enough for the smelter, smithy and weaponsmith at once) - and **80 at least** (since 2026-12-01, the owner: "We want more bricks produced by default, like atleast 80"; 40, or 0.3 a head, till then). Villagers found one - ahead of the town's other sites, with no stone in store needed, its site waiting for it - once there is an iron mine or a house of tier 2, and two from the first day of summer, the player's counted (since 2026-11-26, the owner's; before, one, only with 15 stone in store, late in the order) |
 | Garrison | `8 1` | Long hall with stone gable ends, a yard with a row of pells behind | - | 50 | Raises companies of swordsmen (sword and shield), who are the front line, of bowmen and of militia; houses up to 60 in all. One garrison for both since 2026-11-26 (the owner's; a bowmen's and a swordsmen's before), and for the militia since 2026-11-30 (the owner's: "add militia - takes wood spear and wood shield, + leather armor if available (but not needed)"; a militia hall of their own from 2026-11-26 till then, its shield only if there were any - the hall is gone, and one in an older save is left out on loading, with its soldiers). The militia: a wooden spear and a wooden shield each, and leather armour (never iron) if the stores have it, taken as any soldier betters their kit; a weaker front line than swordsmen, one blow every 2.7 s (a swordsman one every 1.8 s), the spear reaching 6.5 px (a sword 5); the shield takes a blow more, leather one more. (Since 2026-12-01, the owner: "Make swordsmen weaker right now they tear thru the enemy like paper" - both swung every 1.4 s till then, a swordsman for two blows; measured with the `swords` scenario: 10 militia in leather with wooden shields, drilled, against 20 skeletons, 6 or 7 stand after 13 s, 9 or 10 after 7 s before.) Only once a weaponsmith or a fletcher is built (since 2026-12-01, the owner's: BUILD A WEAPONSMITH OR A FLETCHER BEFORE A GARRISON, FINISH THE ... while only a site stands; a war stable first 2026-11-24 to 26, open from the start between). Click it for its panel: the size of a new company (`-` `+`, five at a click), then a row for each troop as a smith's recipe - what a recruit takes, with what its store holds (red short of the company being hired), `>` the troop, and its `HIRE` (since 2026-11-26) - its companies (an eye at the end of each row takes the view to it, close up), and its rally point (see [military](military.md)); keeps the three troops' kit and its soldiers' food |
@@ -727,7 +727,7 @@ faster houses). In order of urgency:
 | 60 people (one more for every 60 more), and under 30 wool in store (since 2026-11-19) | A sheep farm on open ground outside the town |
 | 40 people | A carpenter's with the industry |
 | 80 people (another for every 80 more) | A hauler (since 2026-11-20; before, a logistics center at 120 people once there was a cart): where the most industry jobs are within 200 px (workshops, mines, foresters, charcoal burners, smelters), never within 250 px of another hauler, built or a site; none while no spot is that far (the owner's, 2026-11-22: before, they bunched a building apart). With no industry yet, by the houses. With a side along a road where it can (since 2026-11-24, the owner's): the best spot facing a road among the industry (its front just past the open ground left round a building) is weighed against the best anywhere among it, a side along a road - at least half of the side with road within 10 px - worth as much as ten more industry jobs near. In twelve towns grown 40 days, 54% of the haulers stood by a road when founded (15% before), the towns as big |
-| A sheep farm, wool or hemp in store, and someone with nothing warm to wear by spring (since 2026-11-29; wool beyond 10 kept for coats until 2026-11-30) | A spinner with the industry |
+| A sheep farm, wool or hemp in store, and someone with no warm coat by spring (since 2026-12-03, no coat at all before; since 2026-11-29; wool beyond 10 kept for coats until 2026-11-30) | A spinner with the industry |
 | 10 yarn in store, and someone with nothing warm to wear by spring (since 2026-11-19) | A weaver with the industry |
 | An iron mine or a house at tier 2; and from the first day of summer whatever stands (since 2026-11-26; stone no longer waited for) | A brick kiln with the industry, ahead of the other sites; two from summer on, the player's counted |
 | The same as a brick kiln (since 2026-11-26) | A clay pit at the shore nearest the town hall inside any planner's build area (since 2026-11-30; within 1,280 px of the hall before, else by the town) |
@@ -1184,11 +1184,9 @@ their line of text.
   click; the good under the mouse is named in a tip beside it with what the store does with it.
 - **A house** (in pictures since 2026-11-23, each with its words in a tip on the pinned card): a
   person for each grown-up's bed and a smaller one for each child's, filled for each there; its
-  roof (thatch gold, shingles brown, tiles red) with its tier, and a face (green happy, plain
-  content, red unhappy) with its contentment; its troubles as signs - on fire, no food (food
-  crossed), cold, unhappy (with the days and when they leave in its tip), and what it goes
-  without (clothes and ale crossed; warmth as cold) - in words only the needs with no sign
-  (a market, a fire pit, kinds of food, safety); then its food and its fuel as icons. Pointed at:
+  roof (thatch gold, shingles brown, tiles red) with its tier; the roof coming, and where its
+  drinkers go; its troubles as signs - on fire, no food (food crossed), cold; then its food and its
+  fuel as icons. (Its contentment and wants till 2026-12-03.) Pointed at:
   the people and the troubles in words. Clicked, thin white lines run
   from its door to each of its grown-ups (see *Who lives and works where*).
 - **A building site** (in pictures since 2026-11-23): its builders as people against how many it
@@ -1305,7 +1303,7 @@ panel's STORE: what waits where it was made and what is carried counted in) is u
 target, its makers work as if the town were short of it and want every place, whatever the plan
 or their own keep says - where full stores stopped them, they still do. It reaches: wood, stone, coal,
 iron ore and iron (the plan's aims); wild food, meat and fish (each its own: foragers, hunters,
-docks, though the town has food enough); tools, roof tiles, clothes and yarn (their
+docks, though the town has food enough); tools, roof tiles, coats and yarn (their
 stock aims); clay, sulphur, crystals, black powder, cannons and rune stones (their keeps);
 barrels, hand carts and horse carts (the carpenter's wants); and the smiths' arms (the garrisons'
 wants). What is made whenever it can be - flour, bread, ale, leather - and the farms' and herds'
@@ -1471,7 +1469,7 @@ Loose stones lie in fields (since 2026-11-20, as Banished has them; scattered pi
 Goods: forage (what foragers find and kitchen gardens grow), fish, potatoes, wheat, flour,
 bread, meat - all of them food - and honey (for the brewery; no longer eaten since 2026-11-19, and
 milk is no more), wood, stone, coal, iron ore, iron ingots (the iron the smiths work), hemp, hides, leather (hides tanned at the tannery),
-tools, yarn, wool (shorn at the sheep farm), clothes (woven from yarn by the weaver), coats (2 yarn and a unit of leather, from the weaver; since 2026-11-30, the leatherworker's of leather and wool before), clay (dug at a clay pit by water), bricks (fired from clay at the brick kiln; roof tiles until 2026-11-25), and wooden spears and wooden shields (from the weaponsmith, for the militia; since 2026-11-26). The top bar shows all the food as one number; pointing at it lists each
+tools, yarn, wool (shorn at the sheep farm), coats (woven from yarn by the weaver; clothes till 2026-12-03), warm coats (2 yarn and a unit of leather, from the weaver; since 2026-11-30, the leatherworker's of leather and wool before), clay (dug at a clay pit by water), bricks (fired from clay at the brick kiln; roof tiles until 2026-11-25), and wooden spears and wooden shields (from the weaponsmith, for the militia; since 2026-11-26). The top bar shows all the food as one number; pointing at it lists each
 kind, with a TOTAL row (since 2026-11-30). Beside the number, in brackets: **how many days the food lasts** at
 winter's rate, against the days till spring (since 2026-11-21; red if it runs out before). It
 counts the stores, the markets and the houses' pantries; a meal a day for everyone, for every
@@ -1834,8 +1832,8 @@ last. In the thaw the roads clear first, and the drifts against the walls are th
 Newcomers grow with the town (since 2026-11-19), and **stream in every day** (since 2026-11-26,
 the owner: "don't make them all pop in at once"): each morning, whatever the stores hold, 15.6 and
 13% of the town's people make up their minds to come - winter the same as the rest of the year
-(a third of that in winter before) - times the town's draw from its contentment, half to half
-again. That is the day's newcomers, and no more: nothing waits for another day (before, up to
+(a third of that in winter before; 5.6 and 1.4% since 2026-12-03, when the town's draw from its
+contentment, half to half again, went). That is the day's newcomers, and no more: nothing waits for another day (before, up to
 four days' worth waited, and came together after a winter or a lean spell - 60 and more at
 once). They come in one group a day and one more for every 50 people, the day's newcomers split
 between them, each by its own road, **the groups set out one by one through the day**, from
@@ -2129,70 +2127,55 @@ The village starts with 32 adults and 6 children, wood for fifteen houses (300, 
   hall, where it is warm; out in the open, winter nights kill a grown villager after four; in a
   house with no fuel the cold builds slowly — a winter without fuel takes the children and the old.
   With nothing warm to wear, each cold night counts one more (see Clothing).
-- **Contentment** (since 2026-11-19, `happiness-plan.md`): every lived-in house has a household
-  contentment of 0 to 100, starting at 50. Once a day its needs are reckoned, by its house's tier - every house is tier 1 for now:
-  - tier 1 (thatch): food (nobody in the house went hungry), warmth (fuel burning when the season calls for it);
-  - tier 2 (wood shingles) also: clothes (everyone dressed until spring), a market within 250 px,
-    and a fire pit within 110 px (pottery too, from 2026-11-19 till 2026-12-02, when the owner
-    took the potter out: "Drop pottery");
-  - tier 3 (clay tiles) also: ale (one of the grown-ups had some last evening), three kinds of food
-    or more in the pantry, safety (none of the household killed by the dead this season).
-  The contentment moves 10 a day toward the share of the tier's needs met (out of 100), with 15
-  more for an alehouse within a 20 second walk of its door (since 2026-11-21, the
-  owner's: timed along the way there, roads quicker - about 560 px across grass, up to about
-  950 px along a worn road; before, 200 px in a straight line). Happy from 70, unhappy under 40,
-  content between. Each day the houses are given their inn in turn: the nearest within the walk
-  with seats left for their drinkers (an alehouse seats 24: 16, and a tavern 32, till 2026-12-02); a house whose inns are
-  full still has the 15, but its drinkers stay at their fire. The house's
-  card shows its tier and roof, how the household feels, what it wants, and where it drinks; the
-  town screen how many houses are happy, content and unhappy. What it does:
-  - a happy household's grown-ups work a tenth faster at the work itself (the batch, the felling,
-    the sowing, the digging - not the walking and carrying), an unhappy one's 15% slower;
-  - children come half again as often in a happy house, half as often in an unhappy one;
-  - the town's average contentment draws newcomers: from half as many (all
-    at 0) to half again (all at 100);
-  - a better roof makes its household work faster again: shingles 5%, tiles 10% (since
-    2026-11-25, the owner: "houses will always pay 1 gold ... give instead a small 5% and 10%
-    production boost"; till then a better house paid two or three times the taxes, too little to
-    notice). Every house pays the same taxes. And all work goes a tenth slower than it did
-    before that (`BASE_PACE`, the same day, the owner's: "decrease base production with the 10%
-    over all"): a thatched household at peace works at 90% of the old pace, a tiled one at 99%,
-    a happy tiled one at 109%. It is every trade's work itself - a workshop's batch, a miner's
-    and a forester's strokes, the farm work, a fisher's catch, a forager's and a hunter's
-    rounds, a hay cutter's swath - not the walking and carrying.
+- **Bonuses** (since 2026-12-03, the owner's, in place of happiness; `npc-bonuses-plan.md`): what a
+  villager does and has makes them faster or slower, and their window lists each as a line, green
+  or red. At the work itself - the batch, the felling, the sowing, the digging, not the walking and
+  carrying - each times the others:
+
+  | What | Work |
+  |---|---|
+  | A mug of ale at an alehouse in the past 3 days | +5% |
+  | Three kinds of food or more in the house's pantry | +5% |
+  | The house's roof: shingles, tiles | +5%, +10% |
+  | A day or more without a meal | -10% |
+
+  And walking, everyone, children too: +5% the day after an evening by a fire pit; in winter -20%
+  with no coat, -10% in a plain coat, nothing lost in a warm one. Soldiers lose nothing in winter.
+  Each house is given the nearest alehouse within a 20 second walk of its door that has seats left
+  for its drinkers (timed along the way there, roads quicker: about 560 px across grass, up to about
+  950 px along a worn road; an alehouse seats 24), and a third of its grown-ups go there of an
+  evening - another third each evening, so each goes every third. Ale is drunk nowhere else (with
+  supper too till 2026-12-03). Households take home the kind of food their pantry holds least of,
+  and eat what it holds most of, so the kinds last.
+
+  Until then each house had a contentment of 0 to 100 from its needs (`happiness-plan.md`), which set
+  its people's pace, the births and the newcomers; nearly every house was happy all the time, so what
+  happy houses had is now everyone's: newcomers 1.4 times, children 1.5 times what they were, and the
+  work at the full pace (9% more for the happy and a tenth less for all, `BASE_PACE`, before). Nobody
+  moves away for unhappiness any more; a save's who are leaving walk on out.
 - **House tiers** (since 2026-11-19): every house - cottage or town house - starts at tier 1, under
-  thatch. A household happy for a season on end (8 days) with all its tier's needs met earns its
-  house the next roof: the house asks for 10 wood (for shingles) or 10 bricks (for tiles, from
-  the brick kiln), the haulers carry it there - all of it - and a free villager comes as roofer -
-  one to a house, by day - and works on it a while (1,200 ticks). Then the house is a tier up,
-  drawn again under its new roof, and a flag flies over it. Its card shows the new roof coming (the
-  wood or tiles so far, then the roofing); the town screen how many houses are under thatch,
-  shingles and tiles. With no brick kiln, a house earning tiles waits for them. A tier once reached
-  stays.
-- **Unrest** (since 2026-11-19): a household unhappy for two seasons on end (16 days) packs up and
-  leaves. One by one, by day and with nothing in hand, its people give up work and home and take
-  the road out - by the town hall, and out by an old
-  road - children too. The house takes no one in and has no children born while they pack; once
-  the last of them has gone it stands empty for the next newcomers, who start afresh at 50.
-  **Nobody leaves while any of the dead are on the map** (the owner): the unhappy days still count,
-  and they go once the dead are gone - unless the household is no longer unhappy by then: whenever
-  it is content or happy again, even when already packing, those still here stay (the owner,
-  2026-11-19). The house card shows how long the household has been
-  unhappy and when they will leave, then "packing up to leave"; the town screen how many people
-  have left unhappy.
-- **Clothing** (since 2026-11-19, `clothing-plan.md`): a set of clothes keeps a villager warm for
-  two years. Newcomers come in clothes as good; children
-  born here have none. From autumn, anyone with nothing warm to wear by spring goes for a set of
-  an evening, as for fuel, to the nearest store that has clothes or coats, and puts it on there -
-  a coat if the store has one. In winter, one with nothing warm walks at 0.8 of the pace and gains
-  a cold more each cold night (2 in a house with no fuel, 4 out in the open) - so freezes sooner.
-  A coat keeps them warm for three years and at full pace, and keeps a cold off each cold night
-  (none in a house with no fuel, 2 out in the open). Nobody looks any different dressed. The town
-  screen shows how many will have nothing warm by spring.
+  thatch. Its next roof has a flat price (since 2026-12-03, the owner's): 10 stone for shingles,
+  then 10 bricks for tiles, twice that at a town house. The villagers see to it on their own,
+  once a day, for as many lived-in houses as the stores have for it over what the sites want: with
+  100 stone and 30 bricks kept for the town (the player's minimum targets, if more). (Till then 10
+  wood or 10 bricks, after 8 happy days.) The haulers carry it there - all of it - and a free
+  villager comes as roofer - one to a house, by day - and works on it a while (1,200 ticks). Then
+  the house is a tier up, drawn again under its new roof, and a flag flies over it. Its card shows
+  the new roof coming (the stone or bricks so far, then the roofing); the town screen how many
+  houses are under thatch, shingles and tiles. A tier once reached stays.
+- **Clothing** (since 2026-11-19, `clothing-plan.md`): a coat keeps a villager warm for two years, a
+  warm coat - the weaver's, with leather - for three (clothes and coats till 2026-12-03: the goods
+  were renamed). Newcomers come in a coat as good as new; children born here have none. From autumn,
+  anyone with no coat to last till spring goes for one of an evening, as for fuel, to the nearest
+  store that has any, and puts it on there - a warm one if the store has one. Once there is a
+  warm coat in store for everyone with none, those in a plain one go to change it for a warm one
+  (since 2026-12-03, the owner's: the plain one is worn out, and gone). With no coat they gain a cold
+  more each cold night (2 in a house with no fuel, 4 out in the open) - so freeze sooner; a warm coat
+  keeps a cold off each (none in a house with no fuel, 2 out in the open). Nobody looks any different
+  dressed. The town screen shows how many will have no coat, and no warm one, by spring.
 - **Newcomers** come to stay in groups, not one by one:
-  - Whatever the stores hold (since 2026-11-26), about 10.9 more people a day, plus 9.1% of the
-    town's people, make up their minds to come (more to a content town, fewer to an unhappy
-    one): 30% fewer since 2026-11-26, the owner ("the game needs to slow down"; 15.6 and 13%
+  - Whatever the stores hold (since 2026-11-26), about 5.6 more people a day, plus 1.4% of the
+    town's people (10.9 and 9.1% at first), make up their minds to come: 30% fewer since 2026-11-26, the owner ("the game needs to slow down"; 15.6 and 13%
     till then).
   - They come every day, as one group (since 2026-11-26, the owner: "make sure everyone streams
     in no matter what every day, in a group per day"): the day's newcomers set out together by
@@ -2248,18 +2231,15 @@ there was no iron).
 ## Knowing how things stand
 
 The top bar is three plaques with the world between them, each figure a picture and a number.
-**Since 2026-11-29** (the owner's) its first four figures - the people, the contentment, the
-available workers and the soldiers - open on a click, not on hover: the people, the contentment
-and the soldiers each a card under the figure, in pictures with their words in tips, and the
+**Since 2026-11-29** (the owner's) its first figures - the people, the available workers and the
+soldiers (the contentment too till 2026-12-03) - open on a click, not on hover: the people and the
+soldiers each a card under the figure, in pictures with their words in tips, and the
 available workers the work order. The people's card (flush with the bar's left edge when it ends
 above the left-hand buttons, as on a tall screen; beside them otherwise - since 2026-12-02, the
 owner's: "looks strange on high resolutions"): everyone, the children and the soldiers;
 yesterday's change, those at work, the free beds; those on their way; what
 the town has lost, by cause, a picture each with when the latest was; and a last line that takes
-the view to where the latest was lost, again to the one before. The contentment's: its figure and
-how far it moved since yesterday (the tip says from what, and why when no need changed), the
-happy, content and unhappy houses as faces, and what the houses go without, a picture each with
-how many, four to a row, the most wanted first. The soldiers': those with swords and those with
+the view to where the latest was lost, again to the one before. The soldiers': those with swords and those with
 bows. The figure clicked again, a click anywhere else, or `Esc` closes the card. Under a
 figure that opens something - a card, the work order, where a good is made - a small gold arrow
 hangs below the plaque while the mouse is on it (**since 2026-11-29, later**, the owner's: only
@@ -2268,8 +2248,8 @@ open. (What follows tells what the figures showed on hover before.)
 The first holds the people: everyone, the soldiers among them (since 2026-11-26, the owner's: one
 who joins the army is "a 0 sum change", not a fall in the people; pointing at it gives grown-ups,
 children and soldiers, who is at work, who is on the way, and **what the town
-has lost**: so far by cause - starved, froze, old age, killed by the dead, soldiers fallen, moved
-away unhappy - and the latest five, each with its date and hour. Clicked, it takes the view to
+has lost**: so far by cause - starved, froze, old age, killed by the dead, soldiers fallen (and, before 2026-12-03, moved
+away) - and the latest five, each with its date and hour. Clicked, it takes the view to
 where the latest was lost, again to the one before, and so on. Where someone dies a small skull
 floats up from the spot and fades out, in 3 s at speed 1 (the owner, 2026-11-29; till then a
 skull on a red-rimmed plate marked the spot for a day, saying what it was when pointed at, and
@@ -2283,13 +2263,9 @@ while any is on the map, the **necromancers**: a hooded figure with a green staf
 in red (since 2026-11-25, the owner's: "some icon to indicate a summoner exists, and the
 amount"); pointing at it says how near the nearest is to the town hall, and a click takes the
 view to each in turn. The second holds (till 2026-11-26 the gold, then) the
-(Since 2026-11-19: free beds moved into the people figure's note, and the town's **contentment**
-took its place - the lived-in houses' average, 0 to 100, with a smiling face; pointing at it
-gives how many houses are happy, content and unhappy, whether it is rising or falling since the
-day before and why - the needs more or fewer houses went without, or that houses move a step a
-day toward what their needs are worth - and the need most go without. **Every figure is green
-if it rose yesterday and red if it fell** (people, contentment, gold, food, wood, stone, coal,
-iron), amber still meaning a store nearly full; the date shows the season in three letters.)
+(Since 2026-11-19 free beds are in the people figure's note; the town's contentment stood in
+their place till 2026-12-03. **Every figure is green if it rose yesterday and red if it fell**
+(people, food, wood, stone, coal, iron), amber still meaning a store nearly full; the date shows the season in three letters.)
 stores, sorted (since 2026-11-18, the owner: "basic resources show like wood/coal/iron but rest
 we should hide behind its own menu like food"): all the food as one figure; the other goods (a
 barrel) and the arms (a shield; that order since 2026-12-02, the owner's - the arms first before),
@@ -2342,14 +2318,15 @@ green house-to-work lines of 2026-11-18.)
 a note at the top left, laid out like a building's card, kept up to date as they go, till `Esc`
 or a click elsewhere. Its title is what they are: their trade (`Kind::worker`: FARMER, FORESTER,
 QUARRIER, HAULER, SMITH...), TEMPORARY HAULER, GUARD, FREE HAND with no job, CHILD or
-MOVING AWAY (TRAVELLER till 2026-12-02; since 2026-11-22, the owner: "make it a title like Farmer"; before, "WORKS AT THE
+MOVING AWAY (only in a save from before 2026-12-03; TRAVELLER till 2026-12-02; since 2026-11-22, the owner: "make it a title like Farmer"; before, "WORKS AT THE
 FARM"), with a rule under it. Then what they are doing; why - the choice behind it, with the places and figures (a load
 for the barn because it has run out of wood, a site needing hands, felling because wood is 120 of
 225 wanted, supper out because the pantry is empty, sheltering for a winter night with no house);
 their cart, and why they have it (a hauler takes one from the logistics center, a horse cart
 when a fed horse is there; anyone fetching from a store takes one there and takes it back once
-the load is in; a mine's or forester's own cart); their EQUIPMENT - the cart, and clothes or a
-coat, or nothing warm to wear; and what they carry, the good's icon and how much, like a
+the load is in; a mine's or forester's own cart); their EQUIPMENT - the cart, and a coat or
+a warm coat, or none; a line for each thing that makes them faster (green) or slower (red), with
+how much (since 2026-12-03, see *Bonuses*); and what they carry, the good's icon and how much, like a
 building's goods. A rule sets off the line on how to let them go. (Their home and work, and the
 next stop on their way, were taken off on 2026-11-22, the owner's.) A free hand standing about says why there is
 nothing to do: no site, no load, every site manned, haulers waiting for loads, and the wood,
@@ -2436,8 +2413,7 @@ the days to harvest, and the fuel against what winter needs. Since 2026-11-23 it
 pictures (a table of names and figures before), each picture's words in a tip on hover: the
 people and children as icons with their figures; under WORK those with no work, at
 the market and on guard, and one bar split into building (gold), carrying and idle (red); under
-HOUSES a face for happy, content and unhappy houses and those who left, a roof for each tier and
-the clothes for those with nothing warm; under YESTERDAY food and wood; under THIS YEAR people,
+HOUSES a roof for each tier and those with no coat, and no warm one, by spring; under YESTERDAY food and wood; under THIS YEAR people,
 the days food lasts, the days to harvest, and fuel against what winter needs (green or red).
 
 **The population lock** (since 2026-11-24, the owner's) is the line under the people: a padlock

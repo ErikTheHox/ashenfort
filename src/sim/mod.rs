@@ -23,7 +23,7 @@ pub mod wall;
 pub mod walkway;
 pub mod camp;
 pub mod tents;
-pub mod content;
+pub mod homes;
 pub mod noise;
 pub mod plan;
 pub mod score;
@@ -77,17 +77,11 @@ pub struct LedHorse {
 }
 
 /// How the town fared yesterday, for the top bar: the change in people
-/// from midnight to midnight; and the average contentment of its
-/// lived-in houses and how many of them went without each need
-/// (`content::HouseNeed`), today's reckoning and the one before.
+/// from midnight to midnight.
 #[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct Daily {
     pub people_change: i32,
     people_at: u32,
-    pub content: u8,
-    pub content_was: u8,
-    pub wants: [u16; content::NEEDS],
-    pub wants_was: [u16; content::NEEDS],
 }
 
 /// A camp on the road: where a group stopped for the night.
@@ -465,6 +459,9 @@ pub struct Game {
     /// every 20 ticks (`Npc::worn_out`).
     #[serde(skip)]
     pub undressed: usize,
+    /// Those with no warm coat by then, the plain coats' wearers among them.
+    #[serde(skip)]
+    pub uncoated: usize,
     /// Bricks the houses earning tiled roofs and the sites built of bricks
     /// still want, recounted every 20 ticks: the brick kiln fires while the
     /// stores hold fewer.
@@ -490,7 +487,7 @@ pub struct Game {
     #[serde(skip)]
     pub stone_cutter: Option<u32>,
     /// Cottages whose joining was finished in this tick's pass over the
-    /// villagers (`content::finish_joins`).
+    /// villagers (`homes::finish_joins`).
     #[serde(skip)]
     pub(crate) joins_done: Vec<u16>,
     /// The way planned for one of the dead to the building it aims at
@@ -581,8 +578,6 @@ pub struct Game {
     /// morning's feeding (`feed_horses`): a mine's eat MINE_HAY_PER_HORSE.
     #[serde(skip)]
     pub hay_daily: u32,
-    /// The share of the grown-ups who had ale yesterday: it cheers the work.
-    pub(crate) cheer: f32,
     /// The work order: trades from the one filled first to the one filled
     /// last. People move to a trade higher up when it has room.
     pub order: Vec<Kind>,
@@ -597,8 +592,6 @@ pub struct Game {
     /// More to aim for of each planned good (`plan::AIMS`): what the arms
     /// the garrisons still want would take. Worked out by `plan_places`.
     pub(crate) plan_extra: [u32; plan::AIMS.len()],
-    /// How much faster everyone works for the ale (1.0 = none).
-    pub(crate) cheer_pace: f32,
     /// How many tools the farms, foresters and mines are short of what they
     /// keep (TOOLS_PER_JOB a place): what the smithies make for.
     pub(crate) tool_demand: u32,
@@ -979,6 +972,7 @@ impl Game {
             pavers: 0,
             builders_short: false,
             undressed: 0,
+            uncoated: 0,
             tiles_wanted: 0,
             builders_wanted: false,
             food: 0,
@@ -1032,13 +1026,11 @@ impl Game {
             spare_horses: 0,
             horses: 0,
             hay_daily: 0,
-            cheer: 0.0,
             order: TRADES.to_vec(),
             plan: plan::GROWTH,
             paved_today: 0,
             pave_miss: 0,
             plan_extra: [0; plan::AIMS.len()],
-            cheer_pace: 1.0,
             tool_demand: 0,
             embers: 0,
             game: Vec::new(),
@@ -1190,13 +1182,9 @@ impl Game {
             self.fellers = self.npcs.iter().filter(|n| matches!(n.state, State::ToSpot | State::Chop | State::Buck) && n.site == NONE && self.kind_of(n.job) != Some(Kind::Woodcutter)).count();
             let spring = self.clock.next_spring();
             self.undressed = self.npcs.iter().filter(|n| !n.guest && n.worn_out < spring).count();
+            self.uncoated = self.npcs.iter().filter(|n| !n.guest && (n.worn_out < spring || !n.coat)).count();
             self.builders_wanted = self.sites.iter().any(|&s| self.buildings[s as usize].as_ref().is_some_and(|b| !b.built && b.builders == 0) && self.can_build(s) && self.safe_to_build(s));
-            self.tiles_wanted = self.buildings.iter().flatten().filter(|b| b.roofing && b.joining.is_none() && b.kind().is_home() && content::next_roof(b.tier).is_some_and(|(c, _)| c == Cargo::RoofTiles)).map(|b| ROOF_TILES.saturating_sub(b.goods[Cargo::RoofTiles as usize])).sum::<u32>()
-                // (And the bricks the sites built of them have yet to use.)
-                + self.buildings.iter().flatten().filter(|b| !b.built && b.kind().brick_cost() > 0).map(|b| {
-                    let (cost, work) = (b.kind().brick_cost(), b.kind().build_work().max(1));
-                    (cost - b.progress.min(work) * cost / work).saturating_sub(b.goods[Cargo::RoofTiles as usize])
-                }).sum::<u32>();
+            self.tiles_wanted = self.still_wanted(Cargo::RoofTiles);
             self.pavers = self.npcs.iter().filter(|n| n.state == State::Pave || (n.state == State::ToStore && n.reason == explain::Reason::Pave)).count();
             self.cut_stone();
             self.haulers_free = self.npcs.iter().filter(|n| n.carry == 0 && n.site == NONE && matches!(n.state, State::Loiter | State::ToLoiter | State::Wait) && self.kind_of(n.job) == Some(Kind::Logistics)).count();
@@ -1380,7 +1368,6 @@ impl Game {
                 }
             }
         }
-        self.cheer_pace = 1.0 + ALE_CHEER * self.cheer;
         self.tool_demand = tools_short;
         // A stack carried off to the last is gone - once nobody is on the
         // way to it, or at it.
@@ -1881,7 +1868,7 @@ impl Game {
             Cargo::Clothes => (self.undressed as u32 + CLOTHES_KEEP).max(least(MIN_STOCK)),
             // Yarn for what is still to be woven, 2 a coat or set, and
             // WEAVER_YARN more: what the villagers found a weaver on.
-            Cargo::Yarn => 2 * self.stock_aim(Cargo::Clothes).saturating_sub(self.clothes + self.coats) + WEAVER_YARN,
+            Cargo::Yarn => 2 * self.stock_aim(Cargo::Clothes).saturating_sub(self.clothes + self.coats).max(self.warm_coats_wanted()) + WEAVER_YARN,
             Cargo::Tools => self.tool_demand.max(least(MIN_TOOLS)),
             _ => 0,
         };
@@ -2902,14 +2889,8 @@ impl Game {
                 _ => 0,
             },
             tier: 1,
-            content: CONTENT_START,
-            needs: 0,
-            loss_day: -(SEASON_DAYS as i32),
-            happy_since: -1,
             roofing: false,
             roof_work: 0,
-            unhappy_since: -1,
-            leaving: false,
             cart_away: false,
             // A horse farm starts with its breeding pair.
             horses: if pose.kind == Kind::Stable { STABLE_KEEPS } else { 0 },
@@ -4279,10 +4260,6 @@ impl Game {
             }
         }
 
-        let adults = self.npcs.iter().filter(|n| !n.guest && n.adult(day)).count();
-        let merry = self.npcs.iter().filter(|n| !n.guest && n.ale_day.checked_add(1) == Some(day)).count();
-        self.cheer = merry as f32 / adults.max(1) as f32;
-
         let mut npcs = std::mem::take(&mut self.npcs);
         npcs.retain_mut(|n| {
             let home = self.buildings.get(n.home as usize).and_then(|b| b.as_ref());
@@ -4341,8 +4318,9 @@ impl Game {
         }
         self.tend_herds(day);
         self.tend_flocks(day);
-        self.tend_contentment(day);
+        self.tend_inns(day);
         self.plan_joins();
+        self.plan_roofs();
         self.feed_horses();
         self.gather_settlers();
         self.plan_forestry();
@@ -4363,10 +4341,8 @@ impl Game {
             return;
         }
         for (i, &grown) in self.adults_by_home().iter().enumerate() {
-            let room = self.buildings[i].as_ref().is_some_and(|b| b.residents < b.kind().beds().0 && !b.leaving);
-            // (More often in a happy house, seldom in an unhappy one.)
-            let mood = self.buildings[i].as_ref().map_or(1.0, |b| MOOD_BIRTHS[content::Mood::of(b.content) as usize]);
-            if grown >= 2 && room && self.rng.f32() < BIRTH_CHANCE[season] * mood {
+            let room = self.buildings[i].as_ref().is_some_and(|b| b.residents < b.kind().beds().0);
+            if grown >= 2 && room && self.rng.f32() < BIRTH_CHANCE[season] {
                 self.add_child(i as u16);
             }
         }
@@ -4565,7 +4541,7 @@ impl Game {
             let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
             match b.kind() {
                 // (Not one whose household is packing up to leave.)
-                k if k.is_home() && b.residents < k.beds().0 && !b.leaving => houses.push(i as u16),
+                k if k.is_home() && b.residents < k.beds().0 => houses.push(i as u16),
                 Kind::FirePit => pits.push(i as u16),
                 Kind::Market => {
                     markets += 1;
@@ -4862,8 +4838,7 @@ impl Game {
         }
         self.settlers_due = 0.0;
         if self.hall_built() {
-            // (Word gets round: more come to a content town, fewer to an unhappy one.)
-            let daily = (IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE) * self.draw();
+            let daily = IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE;
             self.settlers_due = daily * IMMIGRATION_BY_SEASON[self.clock.season()];
         }
     }

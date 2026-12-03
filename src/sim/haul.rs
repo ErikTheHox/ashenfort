@@ -51,7 +51,7 @@ const THUNDER_RUNES_HELD: u32 = 2;
 pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
     // The wood or tiles for a house's new roof.
     if b.built && b.roofing && b.kind().is_home() {
-        return super::content::roof_needs(b);
+        return super::homes::roof_needs(b);
     }
     use Cargo::*;
     let load = CARRY_MAX as u32;
@@ -74,7 +74,8 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
     }
     let mut v = match b.kind() {
         Kind::FirePit => vec![(Wood, 6)],
-        Kind::Alehouse => vec![(Ale, load)],
+        // (An evening's: a mug for each of its 24 seats.)
+        Kind::Alehouse => vec![(Ale, 4 * load)],
         Kind::Brewery => vec![(Barrels, b.day_units(1, BREW_TICKS))],
         // A day's work of each (`Building::day_units`, the owner,
         // 2026-11-23): a smith's at its hungriest - swords for the

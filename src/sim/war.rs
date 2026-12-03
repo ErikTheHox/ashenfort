@@ -1592,7 +1592,7 @@ impl Game {
         let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * BOLT_SPREAD;
         let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
         let left = ((ax - at.0).hypot(ay - at.1) / BOLT_SPEED).ceil().max(1.0) as u16;
-        let rallied = self.buildings[b as usize].as_ref().is_some_and(|b| b.needs & super::content::TAVERN_BIT != 0);
+        let rallied = self.buildings[b as usize].as_ref().is_some_and(|b| b.inn != NONE);
         let more = if rallied { TAVERN_FIGHT } else { 0.0 };
         self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, more, shell: false, thunder: false, from: b });
         self.hear(Noise::Ballista, at.0, at.1);
@@ -1673,7 +1673,7 @@ impl Game {
             return;
         }
         let at = (bd.pose.x, bd.pose.y);
-        let rallied = bd.needs & super::content::TAVERN_BIT != 0;
+        let rallied = bd.inn != NONE;
         let Some(target) = self.cannon_aim(b) else { return };
         if self.take(b, Cargo::FireShells, 1) == 0 {
             return;
@@ -1700,7 +1700,7 @@ impl Game {
             return;
         }
         let at = (bd.pose.x, bd.pose.y);
-        let rallied = bd.needs & super::content::TAVERN_BIT != 0;
+        let rallied = bd.inn != NONE;
         let Some(target) = self.mortar_aim(b) else { return };
         if self.take(b, Cargo::ThunderShells, 1) == 0 {
             return;
@@ -1790,7 +1790,7 @@ impl Game {
         if crew == 0 || bd.winding > 0 || (bd.charge == 0 && bd.goods[Cargo::RuneStones as usize] == 0) {
             return;
         }
-        let (at, rallied) = ((bd.pose.x, bd.pose.y), bd.needs & super::content::TAVERN_BIT != 0);
+        let (at, rallied) = ((bd.pose.x, bd.pose.y), bd.inn != NONE);
         let Some(first) = self.mage_aim(b) else { return };
         if self.buildings[b as usize].as_ref().is_some_and(|bd| bd.charge == 0) {
             if self.take(b, Cargo::RuneStones, 1) == 0 {
@@ -3636,9 +3636,9 @@ impl Game {
     }
 
     /// Does this soldier's garrison have an alehouse within a walk
-    /// (marked daily, `Game::tend_contentment`): they fight TAVERN_FIGHT harder.
+    /// (marked daily, `Game::tend_inns`): they fight TAVERN_FIGHT harder.
     pub fn rallied(&self, s: &Soldier) -> bool {
-        self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).is_some_and(|b| is_garrison(b.kind()) && b.needs & super::content::TAVERN_BIT != 0)
+        self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).is_some_and(|b| is_garrison(b.kind()) && b.inn != NONE)
     }
 
     /// How much harder this soldier strikes: TAVERN_FIGHT rallied, and

@@ -3013,16 +3013,12 @@ fn audit(game: &mut Game, args: &Args) {
         let sites = game.buildings.iter().flatten().filter(kind_of).filter(|b| !b.built).count();
         println!("{:<22} {:>5} {:>6} {:>8} {:>8.0} {:>7} {:>9}  {}{fill}{short}", name, built, sites, made, expected, ratio, per_hand, shares.join(", "));
     }
-    // The homes: how many at each tier, and what those not content lack.
+    // The homes: how many at each tier.
     let mut tiers: BTreeMap<u8, u32> = BTreeMap::new();
-    let mut lacking: BTreeMap<String, u32> = BTreeMap::new();
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0) {
         *tiers.entry(b.tier).or_default() += 1;
-        for n in b.wants() {
-            *lacking.entry(n.name().to_string()).or_default() += 1;
-        }
     }
-    println!("homes by tier {tiers:?}; lacking {lacking:?}");
+    println!("homes by tier {tiers:?}");
     // The workplaces the town never built.
     let never: Vec<&str> = WORKPLACES.iter().filter(|k| !tally.contains_key(k.name())).map(|k| k.name()).collect();
     println!("never built: {never:?}");
@@ -3060,11 +3056,6 @@ fn ui_shots(game: Game, args: &Args) {
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
     snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
-    // The town's contentment, its card opened by a click (2026-11-29; a
-    // tip on hover till then): why it is rising or falling.
-    session.top_card = Some(crate::ui::TopCard::Content);
-    snap(&mut session, Input { mx: 45, my: 8, ..Default::default() }, "contentment");
-    session.top_card = None;
     // The arms and the other goods: each a group in the top bar, pointed at
     // (found by moving the mouse along the bar).
     let (mut probe, mut probe_ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
@@ -3420,8 +3411,8 @@ fn ui_shots(game: Game, args: &Args) {
     session.pinned = None;
     // The status overlay held: a sign over each building in trouble.
     snap(&mut session, Input { mx: 400, my: 250, status: true, ..Default::default() }, "status");
-    // Its other layers (Tab while R is held): hauling, contentment, work.
-    for (k, name) in ["status_hauling", "status_contentment", "status_work"].into_iter().enumerate() {
+    // Its other layers (Tab while R is held): hauling, work.
+    for (k, name) in ["status_hauling", "status_work"].into_iter().enumerate() {
         session.status_layer = k as u8 + 1;
         snap(&mut session, Input { mx: 400, my: 250, status: true, ..Default::default() }, name);
     }

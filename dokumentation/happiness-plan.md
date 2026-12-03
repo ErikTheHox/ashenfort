@@ -1,5 +1,8 @@
 # Contentment, unrest and house tiers (plan)
 
+**Taken out 2026-12-03** (the owner): contentment and unrest are gone, each villager has bonuses
+instead, and a house's next roof a flat price (`npc-bonuses-plan.md`). The rest is kept as it was.
+
 Status: plan, 2026-11-19, with the owner's choices (end of this file). Phase 1 (contentment)
 built 2026-11-19: the needs reckoned daily by tier (pottery waits for the kiln), contentment, a
 tavern near by worth 15 more, the house card and the town screen; no effects yet. Every house is

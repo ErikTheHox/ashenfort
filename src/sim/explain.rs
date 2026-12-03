@@ -149,13 +149,17 @@ impl Game {
             kit.push(if n.cart == 2 { "HORSE CART" } else if self.with_water_cart(n) { "WATER CART" } else { "HAND CART" });
         }
         if n.worn_out > day as i32 {
-            kit.push(if n.coat { "COAT" } else { "CLOTHES" });
+            kit.push(if n.coat { "WARM COAT" } else { "COAT" });
         }
         if n.bow {
             kit.push(&bow);
         }
-        if n.adult(day) {
-            lines.push(format!("EQUIPMENT: {}", if kit.is_empty() { "NONE - NOTHING WARM TO WEAR".to_string() } else { kit.join(", ") }));
+        lines.push(format!("EQUIPMENT: {}", if kit.is_empty() { "NONE - NO COAT".to_string() } else { kit.join(", ") }));
+        // What makes them faster or slower, and by how much.
+        let work = if n.adult(day) { self.work_bonuses(n).to_vec() } else { Vec::new() };
+        let walk = n.walk_bonuses(self.clock.season() == crate::time::WINTER, day);
+        for ((pace, why), what) in work.into_iter().map(|b| (b, "WORK")).chain(walk.map(|b| (b, "WALKING"))).filter(|((pace, _), _)| *pace != 1.0) {
+            lines.push(format!("{:+.0}% {what}: {why}", (pace - 1.0) * 100.0));
         }
         if n.adult(day) && n.hunger > 0 {
             lines.push(format!("HUNGRY {} DAYS", n.hunger));
@@ -286,7 +290,7 @@ impl Game {
             Reason::SupperHome => (s("GOING HOME FOR SUPPER"), v("EVENING, NOT EATEN TODAY, FOOD IN THE PANTRY")),
             Reason::SupperOut => (format!("GOING TO {} FOR SUPPER", place(n.dest)), v("EVENING, NOT EATEN TODAY, AND NO FOOD AT HOME")),
             Reason::Fuel => (format!("GOING TO {} FOR FUEL", place(n.dest)), v("THE HOUSE IS LOW ON FIREWOOD")),
-            Reason::Clothes => (format!("GOING TO {} FOR CLOTHES", place(n.dest)), v("NOTHING WARM TO WEAR BEFORE WINTER")),
+            Reason::Clothes => (format!("GOING TO {} FOR A COAT", place(n.dest)), v(if n.dressed(self.clock.next_spring() as u32 - 1) { "A WARMER ONE FOR THE WINTER" } else { "NONE TO WEAR THROUGH THE WINTER" })),
             Reason::Bow => (format!("GOING TO {} FOR A BOW", place(n.dest)), v("THE TOWN HAS BOWS TO SPARE: ONE FOR EVERY GROWN-UP")),
             Reason::Arrows => (format!("GOING TO {} FOR ARROWS", place(n.dest)), v("THEIR BOW HAS NO ARROWS LEFT")),
             Reason::Pantry => (format!("GOING TO {} FOR FOOD FOR THE PANTRY", place(n.dest)), v("THE PANTRY HAS ROOM AND THE STORES FOOD TO SPARE")),

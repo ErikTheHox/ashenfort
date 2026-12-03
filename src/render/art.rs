@@ -644,18 +644,16 @@ pub enum Pic {
     Bed,
     Homeless,
     Skull,
-    Content,
     Necromancer,
 }
 
-const PICS: [&[u8]; 8] = [
+const PICS: [&[u8]; 7] = [
     include_bytes!("../../assets/ui/buildings/market.png"),
     include_bytes!("../../assets/ui/top/people.png"),
     include_bytes!("../../assets/ui/top/no_work.png"),
     include_bytes!("../../assets/ui/top/bed.png"),
     include_bytes!("../../assets/ui/top/homeless.png"),
     include_bytes!("../../assets/ui/top/skull.png"),
-    include_bytes!("../../assets/ui/top/content.png"),
     include_bytes!("../../assets/ui/top/necromancer.png"),
 ];
 
@@ -770,17 +768,15 @@ pub enum Sign {
     Damaged,
     NoWorkers,
     Full,
-    Unhappy,
     Cold,
     Disabled,
 }
 
-const SIGNS: [&[u8]; 7] = [
+const SIGNS: [&[u8]; 6] = [
     include_bytes!("../../assets/ui/status/fire.png"),
     include_bytes!("../../assets/ui/status/damaged.png"),
     include_bytes!("../../assets/ui/status/no_workers.png"),
     include_bytes!("../../assets/ui/status/full.png"),
-    include_bytes!("../../assets/ui/status/unhappy.png"),
     include_bytes!("../../assets/ui/status/cold.png"),
     include_bytes!("../../assets/ui/status/disabled.png"),
 ];

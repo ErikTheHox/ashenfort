@@ -1,12 +1,11 @@
 //! The status overlay: while its key is held (R), the world is dimmed and
 //! every building in trouble shows a sign over it - on fire, knocked down,
 //! nobody working, full and waiting for carriers, short of a good (that
-//! good's own icon), a household unhappy or cold. Pointing at a sign gives
+//! good's own icon), a household cold. Pointing at a sign gives
 //! the one line that explains it.
 
 use super::*;
 use crate::render::art::Sign;
-use crate::sim::content::Mood;
 
 /// What a sign shows: one of the overlay's own, or the good a building is
 /// short of.
@@ -53,18 +52,11 @@ impl Session {
                 return None;
             }
             let pantry: u32 = Cargo::EDIBLE.iter().map(|&c| b.goods[c as usize]).sum();
-            if b.leaving {
-                return sign(Sign::Unhappy, "UNHAPPY TOO LONG - PACKING UP TO LEAVE");
-            }
             if pantry == 0 {
                 return short(Cargo::Food, "NO FOOD IN THE HOUSE".to_string());
             }
             if HEAT_BY_SEASON[g.clock.season()] > 0 && b.heat == 0 {
                 return sign(Sign::Cold, "COLD - NO FIRE IN THE HEARTH");
-            }
-            if Mood::of(b.content) == Mood::Unhappy {
-                let wants: Vec<&str> = b.wants().iter().map(|n| n.name()).collect();
-                return Some((Trouble::Sign(Sign::Unhappy), format!("UNHAPPY - WANTS {}", wants.join(", "))));
             }
             return None;
         }
@@ -236,28 +228,6 @@ impl Session {
                     }
                 }
             }
-            "CONTENTMENT" => {
-                for b in g.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0) {
-                    let mood = crate::sim::content::Mood::of(b.content);
-                    let colour = match mood {
-                        crate::sim::content::Mood::Happy => art::pal::SUCCESS,
-                        crate::sim::content::Mood::Content => art::pal::WARNING,
-                        crate::sim::content::Mood::Unhappy => art::pal::DANGER,
-                    };
-                    let (x, y) = to_ui(b.pose.x, b.pose.y);
-                    ui.rect(x - 3, y - 3, 7, 7, art::pal::EDGE);
-                    ui.rect(x - 2, y - 2, 5, 5, colour);
-                    if near((x, y), 4) {
-                        let wants: Vec<&str> = b.wants().iter().map(|n| n.name()).collect();
-                        let word = match mood {
-                            crate::sim::content::Mood::Happy => "HAPPY",
-                            crate::sim::content::Mood::Content => "CONTENT",
-                            crate::sim::content::Mood::Unhappy => "UNHAPPY",
-                        };
-                        pointed = Some(if wants.is_empty() { word.to_string() } else { format!("{word} - WANTS {}", wants.join(", ")) });
-                    }
-                }
-            }
             "WORK" => {
                 // The grown-ups without work, by home; and every workplace
                 // short of hands, green if one of them can walk to it, red if
@@ -299,7 +269,7 @@ impl Session {
         // The layers as a row of signs, the one shown rimmed in gold, and
         // its name; Tab goes to the next (2026-11-28: "TROUBLE - TAB:
         // HAULING" before, which ran past both ends of its plaque).
-        const SIGNS: [art::Sign; 4] = [art::Sign::Damaged, art::Sign::Full, art::Sign::Unhappy, art::Sign::NoWorkers];
+        const SIGNS: [art::Sign; LAYERS.len()] = [art::Sign::Damaged, art::Sign::Full, art::Sign::NoWorkers];
         let now = self.status_layer as usize % LAYERS.len();
         let step = art::SIGN_ICON + 4;
         let names = LAYERS.iter().map(|l| text_width(l)).max().unwrap_or(0);
@@ -320,7 +290,7 @@ impl Session {
 }
 
 /// The overlay's layers, in the order Tab goes through them (R held).
-pub const LAYERS: [&str; 4] = ["TROUBLE", "HAULING", "CONTENTMENT", "WORK"];
+pub const LAYERS: [&str; 3] = ["TROUBLE", "HAULING", "WORK"];
 
 /// A line `width` pixels wide on the interface, from `a` to `b`.
 fn ui_line(ui: &mut Frame, a: (i32, i32), b: (i32, i32), width: i32, colour: [u8; 3]) {
