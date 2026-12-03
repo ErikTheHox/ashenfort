@@ -760,7 +760,7 @@ pub const ALE_DAYS: u32 = 3;
 pub const ALE_PACE: f32 = 1.05;
 pub const VARIETY_KINDS: usize = 3;
 pub const VARIETY_PACE: f32 = 1.05;
-pub const ROOF_PACE: [f32; 3] = [1.0, 1.05, 1.10];
+pub const ROOF_PACE: [f32; 3] = [1.0, 1.0, 1.05];
 pub const HUNGRY_PACE: f32 = 0.9;
 pub const FIRE_PACE: f32 = 1.05;
 /// A house's drinkers go to an alehouse within TAVERN_WALK_SECS' walk of its
@@ -2542,9 +2542,11 @@ pub const FRAIL_DAYS: i32 = 24;
 /// pits burn FIRE_LOGS a day. A house - a cottage or a town house - burns
 /// HOUSE_HEAT_PERCENT of it (since 2026-11-25, the owner: 25% more), the
 /// part of a log made up over the days (`sim::house_heat`); the town hall
-/// the plain figure.
+/// the plain figure. Under shingles it burns 15% less than under thatch,
+/// under tiles 30% (ROOF_FUEL, percent by tier; the owner, 2026-12-03).
 pub const HEAT_BY_SEASON: [u32; 4] = [0, 0, 1, 2];
 pub const HOUSE_HEAT_PERCENT: u32 = 125;
+pub const ROOF_FUEL: [u32; 3] = [100, 85, 70];
 /// A house keeps its own fuel, up to HOUSE_FUEL units of heat - autumn and
 /// winter's worth (24 before the 25% more) - and burns only that. From summer on, while there is room
 /// for a load, its grown-ups (and children past half their childhood) carry
@@ -2556,7 +2558,8 @@ pub const HOUSE_FUEL: u8 = 30;
 /// every villager, one of them carries a load home from a store of an
 /// evening, after supper.
 pub const PANTRY_DAYS: u32 = 2;
-pub const COAL_HEAT: u32 = 3;
+/// A lump of coal heats as long as two logs (the owner, 2026-12-03; three before).
+pub const COAL_HEAT: u32 = 2;
 pub const FIRE_LOGS: [u32; 4] = [1, 1, 2, 2];
 /// Walking speed in deep snow (off the trodden paths), relative to normal.
 pub const SNOW_PACE: f32 = 0.7;

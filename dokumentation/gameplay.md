@@ -2158,7 +2158,7 @@ The village starts with 32 adults and 6 children, wood for fifteen houses (300, 
   |---|---|
   | A mug of ale at an alehouse in the past 3 days | +5% |
   | Three kinds of food or more in the house's pantry | +5% |
-  | The house's roof: shingles, tiles | +5%, +10% |
+  | The house's roof: tiles (shingles +5% and tiles +10% for a few hours on 2026-12-03) | +5% |
   | A day or more without a meal | -10% |
 
   And walking, everyone, children too: +5% the day after an evening by a fire pit; in winter -20%
@@ -2539,11 +2539,12 @@ shows its food.
 From autumn on houses must be heated: a log and a quarter's worth a day in autumn, two and a
 half in winter - cottages and town houses alike (25% more since 2026-11-25, the owner's; a log
 and two before). Whole logs are burnt: in autumn 1, 1, 1, 2 over four days, in winter 2, 3. The
-town hall still burns a log a day in autumn, two in winter. A house
+town hall still burns a log a day in autumn, two in winter. A house under shingles burns 15% less
+than one under thatch, under tiles 30% less (since 2026-12-03, the owner's). A house
 burns only the fuel its own people have carried home: it keeps up to 30 logs' worth (24 before),
 enough for autumn and winter, and from summer on, while there is room for a load, its grown-ups - and its
 children past half their childhood - bring a load home from a store of an evening, wood while
-the store has any, else coal (a lump of coal heats like three logs; since 2026-11-19 the coal is
+the store has any, else coal (a lump of coal heats like two logs, three till 2026-12-03; since 2026-11-19 the coal is
 left for the furnaces and forges first). Pointing at a house shows its fuel. A heated
 house keeps its roof clear of snow and its chimney smoking; an empty or unheated one is dusted
 white - lightly, so the roof's colour and the shading of its faces still show. A fire pit without wood goes dark.
