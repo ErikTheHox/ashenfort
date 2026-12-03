@@ -1275,6 +1275,29 @@ pub fn run(args: &Args) {
             game.tick();
             snap(&game, &mut renderer, "salvage_site");
         }
+        "lairs" => {
+            // The dead asleep on a new map (`sim/lair.rs`): each lair
+            // printed, and the home iron's, the first with giants and the
+            // first camp close by; then the whole map, the lairs marked.
+            use crate::sim::dead::DeadKind;
+            let game = Game::start(&crate::sim::Setup { layout: crate::world::Layout::Passes, size: crate::config::MAP_SIZES[0], seed: args.seed, wave_later: 0 });
+            let has = |l: &crate::sim::lair::Lair, kind: DeadKind| l.asleep.iter().filter(|s| s.kind == kind).count();
+            for l in &game.lairs {
+                println!("({:.0}, {:.0}): {} skeletons, {} giants, {} hounds, {} necromancers", l.at.0, l.at.1, has(l, DeadKind::Skeleton), has(l, DeadKind::Giant), has(l, DeadKind::Hound), has(l, DeadKind::Necromancer));
+            }
+            let mut snap = |name: &str, (x, y): (f32, f32), zoom: i32, (w, h): (usize, usize), scale: usize| {
+                let mut frame = Frame::new(w, h);
+                renderer.render(&game, &Camera { x, y, zoom }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), scale);
+            };
+            for (name, kind) in [("lair_home", DeadKind::Skeleton), ("lair_giants", DeadKind::Giant), ("lair_camp", DeadKind::Necromancer)] {
+                if let Some(l) = game.lairs.iter().find(|l| has(l, kind) > 0) {
+                    snap(name, l.at, 1, (180, 120), 5);
+                }
+            }
+            let mid = game.world.size as f32 / 2.0;
+            snap("lairs_map", (mid, mid), 4, (game.world.size / 4, game.world.size / 4), 1);
+        }
         "mortar" => {
             // Magic, the top weapon (`config::MAGIC`, magic-plan.md): a
             // thunder mortar 60 px behind a wall, its crew of six at it,

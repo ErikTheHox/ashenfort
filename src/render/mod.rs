@@ -1378,6 +1378,7 @@ fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
     marks.extend(game.soldiers.iter().filter(|s| s.visible()).map(|s| (s.x, s.y, big - 1, OURS)));
     marks.extend(game.skeletons.iter().map(|d| (d.x, d.y, if d.giant() { big + 1 } else { big - 1 }, THEIRS)));
+    marks.extend(game.lairs.iter().flat_map(|l| &l.asleep).map(|d| (d.x, d.y, if d.giant() { big + 1 } else { big - 1 }, [150, 70, 62])));
     // Every ring first, then every middle: a crowd reads as one patch of
     // colour with a dark edge, not as a dark blot.
     for ring in [true, false] {
@@ -1503,7 +1504,10 @@ pub fn war_alerts(game: &Game) -> Vec<(f32, f32, WarAlert)> {
 fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
-    for s in game.skeletons.iter().filter(|s| w.inside(s.x as i32, s.y as i32)) {
+    // (Those asleep in their lairs stand still.)
+    let asleep = game.lairs.iter().flat_map(|l| l.asleep.iter().map(|s| (s, true)));
+    for (s, asleep) in game.skeletons.iter().map(|s| (s, false)).chain(asleep).filter(|(s, _)| w.inside(s.x as i32, s.y as i32)) {
+        let time = if asleep { 0.0 } else { time };
         let (fx, fy) = cam.to_frame(frame.w, frame.h, s.x, s.y);
         if fx < -14 || fy < -14 || fx > frame.w as i32 + 13 || fy > frame.h as i32 + 13 {
             continue;
@@ -1560,7 +1564,7 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             frame.put(sx, sy - 5, [200, 255, 200]);
         }
         if 4 / z >= 4 {
-            let act = if s.striking && !necro { Act::Slash } else if necro && s.step == (0.0, 0.0) { Act::Stand } else { Act::Walk };
+            let act = if s.striking && !necro { Act::Slash } else if asleep || necro && s.step == (0.0, 0.0) { Act::Stand } else { Act::Walk };
             let (frames, fps) = act.frames();
             let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps * 0.6) as u32 % frames;
             figure::draw(frame, fx, fy, &Figure { face, act, step, head, body, load: None, lamp: false, kit: Kit::None });

@@ -1444,6 +1444,26 @@ pub const PARTY_CHANCE: f32 = 0.5;
 pub const PARTY_SHARE: f32 = 0.15;
 pub const PARTY_DRIFT: f32 = 0.5;
 pub const PARTY_NEAR: f32 = 300.0;
+/// Lairs (`sim/lair.rs`; the owner, 2026-12-03): the dead asleep on the map
+/// from the start, within LAIR_BAND of the side from its edge (the smallest
+/// map's share, the largest's), LAIR_START and more from the start and
+/// LAIR_ROAD from an old road (newcomers camp CAMP_ASIDE off it, a hound sees
+/// HOUND_SIGHT), LAIR_APART from each other. LAIR_HOME skeletons guard the
+/// home hills' iron.
+pub const LAIR_BAND: (f32, f32) = (0.25, 0.4);
+pub const LAIR_START: f32 = 800.0;
+pub const LAIR_ROAD: f32 = 200.0;
+pub const LAIR_APART: f32 = 250.0;
+pub const LAIR_HOME: u32 = 8;
+/// A soldier within LAIR_WAKE of any of it wakes a lair. Awake, they see
+/// LAIR_SIGHT far and go for those within LAIR_LEASH of it, then home: within
+/// LAIR_REST they sleep. Nothing is built within LAIR_HOLDS (the home hills'
+/// coal lies HOME_PAIR from their iron, and is free).
+pub const LAIR_WAKE: f32 = 100.0;
+pub const LAIR_SIGHT: f32 = 160.0;
+pub const LAIR_LEASH: f32 = 300.0;
+pub const LAIR_REST: f32 = 40.0;
+pub const LAIR_HOLDS: f32 = 80.0;
 /// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
 /// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
 /// start of Y2, four by its middle, forty by mid Y3, a hundred and more by

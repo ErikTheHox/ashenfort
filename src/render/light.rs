@@ -171,7 +171,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
             lamps.push(Lamp::new(fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, f * dark.powf(0.7)));
         }
         // A necromancer's staff glows.
-        for s in game.skeletons.iter().filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer) {
+        for s in game.skeletons.iter().chain(game.lairs.iter().flat_map(|l| &l.asleep)).filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer) {
             let (fx, fy) = cam.to_frame(fw, fh, s.x, s.y - 5.0);
             let r = (if s.striking { 14.0 } else { 7.0 } / z).max(1.5);
             if (fx as f32) < -r || (fy as f32) < -r || fx as f32 > fw as f32 + r || fy as f32 > fh as f32 + r {

@@ -350,6 +350,8 @@ fn every_ore_on_the_home_hills() {
         for layout in LAYOUTS {
             for seed in seeds.clone() {
                 let mut game = Game::start(&Setup { layout, size, seed, wave_later: 0 });
+                // (The iron's guard cleared: `tests/lairs.rs`.)
+                game.lairs.clear();
                 let (sx, sy) = game.world.start();
                 let n = size as f32;
                 let at = format!("{} {size} seed {seed}", layout.name());
