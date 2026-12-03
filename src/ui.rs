@@ -153,6 +153,9 @@ pub enum Key {
     Flip,
     /// The war map on or off.
     WarMap,
+    /// Takes a building like the one under the mouse in hand, set as it is
+    /// (`Session::copy_at`).
+    Copy,
     /// Enter: builds the wall or moat drawn out.
     Confirm,
     /// The debug view on or off: ranges of buildings and companies on guard.
@@ -228,6 +231,8 @@ pub struct Input {
     /// The status overlay's key held down.
     pub status: bool,
     pub keys: Vec<Key>,
+    /// The keys a click of the middle button stands for (a drag moves the view).
+    pub middle: Vec<Key>,
     /// What was typed this frame: digits, and '\u{8}' for Backspace (a
     /// figure being typed into a field, `Session::typing`).
     pub typed: Vec<char>,
@@ -1075,7 +1080,7 @@ struct TopTips {
     wave: Option<Vec<String>>,
 }
 
-const HELP: [&str; 19] = [
+const HELP: [&str; 20] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
@@ -1083,6 +1088,7 @@ const HELP: [&str; 19] = [
     "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - AND THE WORK ORDER, ARROWS TO MOVE A TRADE",
     "< Z X C V B N M, THEN 1-9 0  A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
     "DEL / G                      REMOVE A BUILDING OR SITE",
+    "MIDDLE CLICK / CTRL+C        COPY THE BUILDING POINTED AT, WITH ITS SETTINGS",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
     "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
     "F                            FLIP IT FRONT TO BACK - THE DOOR TO THE OTHER SIDE",
@@ -1340,6 +1346,9 @@ pub struct Session {
     drag: Option<(i32, i32)>,
     dragged: bool,
     right_was_down: bool,
+    /// The building the one in hand was copied from (`copy_at`): its index
+    /// and serial.
+    copied: Option<(u16, u32)>,
     /// Where a right-button drag drawing out the picked companies' line
     /// began, in world pixels (Total War style: the line is its front).
     form_from: Option<(f32, f32)>,
@@ -1570,6 +1579,7 @@ impl Session {
             drag: None,
             dragged: false,
             right_was_down: false,
+            copied: None,
             form_from: None,
             boxing: None,
             mouse: (0, 0),
@@ -1900,6 +1910,7 @@ impl Session {
     /// still locked is not picked up: the player is told what to build
     /// first (`Game::locked`).
     pub fn pick(&mut self, tool: Tool) {
+        self.copied = None;
         let offered = if self.game.hall.is_none() { tool == HALL_BUTTON } else { category(tool).is_some() };
         if let Tool::Build(kind) = tool
             && offered
@@ -1915,6 +1926,34 @@ impl Session {
             // (Taken in hand, the list closes - by click, digit or a key
             // of its own alike; the owner, 2026-11-23.)
             self.menu = if self.tool != Tool::None && self.game.hall.is_some() { None } else { category(tool).or(self.menu) };
+        }
+    }
+
+    /// Takes a building like the one at (x, y) in hand, turned as it is; what
+    /// is placed is set as it is too (the owner, 2026-12-03).
+    fn copy_at(&mut self, x: f32, y: f32) {
+        let Some((i, b)) = self.game.building_at(x, y).and_then(|i| Some((i, self.game.buildings[i as usize].as_ref()?))) else { return };
+        let (tool, pose, serial) = (Tool::Build(b.kind()), b.pose, b.serial);
+        if category(tool).is_none() {
+            return;
+        }
+        self.tool = Tool::None;
+        self.pick(tool);
+        if self.tool == tool {
+            (self.angle, self.mirror) = (pose.dy.atan2(pose.dx), pose.mirror);
+            self.copied = Some((i, serial));
+        }
+    }
+
+    /// Sets the building just placed as the one it was copied from, if that
+    /// still stands.
+    fn set_copied(&mut self) {
+        let all = || self.game.buildings.iter().enumerate().filter_map(|(i, b)| Some((b.as_ref()?.serial, i as u16)));
+        if let Some((of, serial)) = self.copied
+            && all().any(|b| b == (serial, of))
+            && let Some((_, new)) = all().max()
+        {
+            let _ = self.game.apply(Command::CopySettings(of, new));
         }
     }
 
@@ -1969,6 +2008,10 @@ impl Session {
         // A figure being typed takes the keys: digits, Backspace, Enter to
         // set it, Escape to leave it - and nothing else reacts to them.
         let mut keys = input.keys.clone();
+        // (The middle button let go without a drag: `move_camera`.)
+        if self.drag.is_some() && !self.dragged && !self.right_was_down && !input.right_down && !input.middle_down {
+            keys.extend(&input.middle);
+        }
         let typed_figure = self.typing.is_some();
         if let Some((kind, idx, mut digits)) = self.typing.take() {
             for &ch in &input.typed {
@@ -2042,8 +2085,9 @@ impl Session {
                         self.game_menu = true;
                     }
                 }
-                // (Taken up by the wall tool, below.)
-                Key::Confirm => {}
+                // (Taken up below: by the wall tool, and once the spot under
+                // the mouse is known.)
+                Key::Confirm | Key::Copy => {}
                 Key::Help => self.help = !self.help,
                 // (R held: Tab goes through the overlay's layers.)
                 Key::People if input.status => self.status_layer = (self.status_layer + 1) % status::LAYERS.len() as u8,
@@ -2538,6 +2582,9 @@ impl Session {
         let m = if self.magnified { 2 } else { 1 };
         let (wfw, wfh) = (vw / m, vh / m);
         let (wx, wy) = self.cam.to_world(wfw, wfh, wmx / m as i32, wmy / m as i32);
+        if keys.contains(&Key::Copy) && !over_ui && self.draft.is_none() {
+            self.copy_at(wx, wy);
+        }
         // A right click on the map with nothing in hand and a garrison's
         // panel open: its rally point there (the owner, 2026-11-26).
         let rally = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar))).filter(|_| right_click && !in_hand && !over_ui && self.picked.is_empty());
@@ -2800,7 +2847,11 @@ impl Session {
                 ghost = vec![(fitted, self.game.check_place_player(&fitted).err())];
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
-                    match self.game.apply(Command::Place(pose)) {
+                    let placed = self.game.apply(Command::Place(pose));
+                    if placed.is_ok() {
+                        self.set_copied();
+                    }
+                    match placed {
                         // One town hall, and one mine to a node: the tool is put away.
                         Ok(()) if kind == Kind::TownHall || kind.vein().is_some() => self.tool = Tool::None,
                         Ok(()) => self.shape_turn = self.shape_turn.wrapping_add(1),
@@ -2877,14 +2928,11 @@ impl Session {
                 // A villager under the click: lines to their home and work,
                 // and their note - what they do and why (`Game::explain`);
                 // else a house or a workplace: lines to its grown-ups. A click
-                // on the town hall is the hall's, though its people crowd
-                // round it (the owner, 2026-11-24: its card, and its ring);
-                // one on a tower or ballista is the building's, never its
-                // crew's or the villagers' up on it (the owner, 2026-11-30).
+                // on a building is the building's, never a villager's on it or
+                // by it (the owner, 2026-12-03; the hall's and the towers'
+                // alone till then).
                 let grab = 6.0 * self.view().max(1.0);
-                let on_hall = hit.is_some() && hit == self.game.hall;
-                let on_tower = self.tower_at(wx, wy);
-                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| !on_hall && !on_tower && near(n) < grab).map(|n| n.id);
+                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| hit.is_none() && near(n) < grab).map(|n| n.id);
                 self.watched = villager;
                 let place = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().is_home() || b.kind().jobs() > 0));
                 self.linked = match (villager, place) {
@@ -6435,6 +6483,64 @@ mod tests {
         let px = world.px[ry as usize * w + rx as usize];
         let gold = art::pal::TRIM_LIGHT;
         assert!(!(0..3).all(|c| (px[c] as i32 - gold[c] as i32).abs() < 30), "no ring at {PLAN_REACH} px: {px:?}");
+    }
+
+    /// A click of the middle button - a drag of it moves the view - or
+    /// Ctrl+C takes a building like the one pointed at in hand, turned the
+    /// same; the one placed is a site set as the first is (the owner,
+    /// 2026-12-03). One picked from the menu is not. And a click on a building
+    /// with a villager on it is the building's.
+    #[test]
+    fn a_middle_click_copies_a_building_with_its_settings() {
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let pose = |kind, x, y| Pose { mirror: false, span: 0, kind, x, y, dx: 1.0, dy: 0.0 };
+        game.place_built(pose(Kind::TownHall, 100.0, 256.0)).unwrap();
+        let yard = game.place_built(pose(Kind::StorageYard, 256.0, 256.0)).unwrap();
+        game.apply(Command::Bar(yard, Some(Cargo::Wood), true)).unwrap();
+        game.apply(Command::StoreTarget(yard, Cargo::Stone, 40)).unwrap();
+        game.add_settlers(1);
+        (game.npcs[0].x, game.npcs[0].y) = (256.0, 256.0);
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.paused = true;
+        let (w, h) = (640, 360);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let mut frame = |s: &mut Session, at: (i32, i32), how: &dyn Fn(&mut Input)| {
+            let mut input = Input { mx: at.0, my: at.1, world_mouse: Some(at), middle: vec![Key::Copy], ..Default::default() };
+            how(&mut input);
+            s.frame(&input, 0.0, &mut world, &mut ui);
+        };
+        let on = s.cam.to_frame(w, h, 256.0, 256.0);
+        frame(&mut s, on, &|i| (i.left_pressed, i.left_down) = (true, true));
+        frame(&mut s, on, &|_| ());
+        assert_eq!((s.pinned, s.watched), (Some(yard), None), "the yard, not the villager on it");
+        // A drag moves the view, and copies nothing.
+        frame(&mut s, on, &|i| i.middle_down = true);
+        frame(&mut s, (on.0 + 9, on.1), &|i| i.middle_down = true);
+        frame(&mut s, (on.0 + 9, on.1), &|_| ());
+        assert!(s.tool == Tool::None, "a drag copies nothing");
+        // A click: one in hand, placed beside it.
+        let on = s.cam.to_frame(w, h, 256.0, 256.0);
+        frame(&mut s, on, &|i| i.middle_down = true);
+        frame(&mut s, on, &|_| ());
+        assert!(s.tool == Tool::Build(Kind::StorageYard) && s.angle == 0.0, "a yard in hand, turned as the first");
+        let mut place = |s: &mut Session, y: f32| {
+            let there = s.cam.to_frame(w, h, 256.0, y);
+            frame(s, there, &|i| (i.left_pressed, i.left_down) = (true, true));
+            frame(s, there, &|_| ());
+            let b = s.game.buildings.iter().flatten().max_by_key(|b| b.serial).unwrap();
+            assert!(!b.built && (b.pose.y - y).abs() < 2.0, "a site there");
+            (b.barred[Cargo::Wood as usize], b.targets[Cargo::Stone as usize])
+        };
+        assert_eq!(place(&mut s, 340.0), (true, 40), "set as the first");
+        s.tool = Tool::None;
+        s.pick(Tool::Build(Kind::StorageYard));
+        assert_eq!(place(&mut s, 172.0), (false, 0), "one from the menu is not");
+        // By the keyboard too.
+        s.tool = Tool::None;
+        let there = s.cam.to_frame(w, h, 256.0, 256.0);
+        frame(&mut s, there, &|i| i.keys = vec![Key::Copy]);
+        assert!(s.tool == Tool::Build(Kind::StorageYard), "and by its key");
     }
 
     /// A click on a tower is the tower's - its card and its panel - never
