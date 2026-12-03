@@ -700,7 +700,7 @@ mod tests {
         assert!(BEDS.iter().all(|b| SFX.iter().any(|(n, _)| n == b)), "every bed has its sound (else the levels slip a place)");
     }
 
-    /// A crowd is counted only by the hall (a market, a tavern) and only on
+    /// A crowd is counted only by the hall (a market, an alehouse) and only on
     /// screen: villagers out in the fields are not one.
     #[test]
     fn a_crowd_is_where_people_gather_in_sight() {

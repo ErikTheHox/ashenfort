@@ -153,6 +153,9 @@ pub enum Key {
     Flip,
     /// The war map on or off.
     WarMap,
+    /// Takes a building like the one under the mouse in hand, set as it is
+    /// (`Session::copy_at`).
+    Copy,
     /// Enter: builds the wall or moat drawn out.
     Confirm,
     /// The debug view on or off: ranges of buildings and companies on guard.
@@ -228,6 +231,8 @@ pub struct Input {
     /// The status overlay's key held down.
     pub status: bool,
     pub keys: Vec<Key>,
+    /// The keys a click of the middle button stands for (a drag moves the view).
+    pub middle: Vec<Key>,
     /// What was typed this frame: digits, and '\u{8}' for Backspace (a
     /// figure being typed into a field, `Session::typing`).
     pub typed: Vec<char>,
@@ -737,7 +742,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Spinner => "WOOL FIRST, THEN HEMP - WHILE THE WEAVER WILL WANT THE YARN".to_string(),
             Kind::Weaver => "OR A WARM COAT FROM 2 YARN AND 1 LEATHER, THOSE FIRST - IN WINTER PEOPLE WALK 20% SLOWER WITH NO COAT, 10% IN A PLAIN ONE, AND FREEZE SOONER WITHOUT".to_string(),
             Kind::ClayPit => format!("STANDS BY WATER, WITHIN {CLAY_WATER:.0} PX - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
-            Kind::TileKiln => format!("AND A UNIT OF COAL A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
+            Kind::TileKiln => format!("AND A UNIT OF COAL A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY ({}), SMELTER AND WEAPONSMITH ({} EACH)", Kind::Smithy.brick_cost(), Kind::Smelter.brick_cost()),
             Kind::MushroomFarm => format!("MUSHROOMS GROWN ON WOOD, ALL YEAR, WINTER TOO - {MUSHROOM_BATCHES} BATCHES A DAY - WHILE THE TOWN IS SHORT OF FOOD"),
             Kind::CrystalMine => "BLASTED OUT OF THE ROCK, FOR THE STONE CIRCLE - GOES ONTO A CRYSTAL VEIN, OF WHICH THERE ARE FEW, AND TURNS ROUND IT".to_string(),
             _ => String::new(),
@@ -748,14 +753,14 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::TownHall => &["A BARN AND A LARGE YARD COME WITH IT, FOR THE FIRST FOOD AND WOOD - IT STORES NOTHING ITSELF", "KEEPS THE GUARDS"],
         Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES FUEL FROM AUTUMN"],
         Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES FUEL FROM AUTUMN - NO GARDEN"],
-        Kind::Farm => &["GRAIN, POTATOES OR HEMP - IT CHOOSES", "MEAT AND HIDES - HONEY - YARN IN WINTER"],
+        Kind::Farm => &["GRAIN, POTATOES OR HEMP - IT CHOOSES", "MEAT AND HIDES - HONEY"],
         Kind::FirePit => &["A MEETING PLACE FOR THE HOUSES AROUND", "BURNS 1 WOOD A DAY, 2 IN AUTUMN AND WINTER"],
         Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
         Kind::Forager => &["MAKES FOOD FROM MUSHROOMS, BERRIES AND ROOTS - NOT IN WINTER"],
         Kind::HayCutter => &["MAKES HAY FROM THE OPEN GRASS AROUND IT - NOT IN WINTER", "MOWS WHILE THE HORSES WANT MORE HAY THAN THE STORES HOLD"],
-        Kind::Hunter => &["MAKES MEAT FROM SMALL GAME, ALL YEAR - A HIDE FROM EVERY OTHER KILL", "RANGES FAR OUT: NO GAME IS LEFT WHERE THE FOREST IS CUT"],
+        Kind::Hunter => &["MAKES MEAT FROM SMALL GAME, ALL YEAR - A HIDE FROM EVERY OTHER KILL", "WORKS THE WOODS WITHIN 250 PX: NO GAME IS LEFT WHERE THE FOREST IS CUT"],
         Kind::Dock => &["MAKES FISH - IN WINTER A QUARTER AS MUCH, THROUGH THE ICE", "FISHES THE WATER WITHIN 200 PX OF THE PIER, WHICH RUNS DOWN AND GROWS BACK - THE SALMON RUN BRINGS PLENTY"],
-        Kind::CannonTower => &["A CANNON WORKED BY ITS OWN CREW OF FOUR (STAFF CANNON TOWER), OR FOUR OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A FIRE SHELL AT THE MIDDLE OF THE DENSEST OF THE DEAD, A FIFTH BEYOND A BALLISTA'S REACH: 6 TO ALL WITHIN 12 PX, THEN A WAVE OF FIRE OUT TO 20 PX FOR 2, TEN OF THEM AT MOST EACH - NEVER AT FEWER THAN THREE", "OF STONE, IT DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
+        Kind::CannonTower => &["A CANNON WORKED BY ITS OWN CREW OF FOUR (STAFF CANNON TOWER), OR FOUR OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A FIRE SHELL AT THE MIDDLE OF THE DENSEST OF THE DEAD, A FIFTH BEYOND A BALLISTA'S REACH: 6 TO ALL WITHIN 10 PX, THEN A WAVE OF FIRE OUT TO 14 PX FOR 2, TEN OF THEM AT MOST EACH - NEVER AT FEWER THAN THREE", "OF STONE, IT DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
         Kind::MageTower => &["ITS OWN MAGE (STAFF MAGE TOWER) CASTS LIGHTNING FROM ITS RUNE STONES, 300 PX: A NECROMANCER FIRST, THEN CROWS, THEN THE NEAREST - NEVER A GIANT ALONE", "THE BOLT JUMPS FROM ONE OF THE DEAD TO THE NEXT, SIX IN ALL; A RUNE STONE IS GOOD FOR FIVE BOLTS", "BUILT WITH FIVE RUNE STONES - OF STONE, IT DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
         Kind::ThunderMortar => &["THE TOP WEAPON: A THUNDER SHELL OVER THE WALL AT THE DENSEST OF THE DEAD, 324 PX, EVERY 30 S WITH ITS CREW OF SIX (STAFF THUNDER MORTAR)", "8 TO THE 20 NEAREST WITHIN 16 PX, A GIANT TOO, A WAVE OF FIRE TO 26 PX, AND FOUR FORKS OF LIGHTNING OUT FROM THE BURST", "NEVER ON A WALL: SET IT BEHIND ONE - BUILT WITH TWO CANNONS AND FIVE RUNE STONES"],
         Kind::PowderMaker => &["MAKES BLACK POWDER BY THE BARREL, OF SULPHUR, COAL AND A BARREL - FOR THE BOMB FORGE"],
@@ -767,30 +772,30 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
         Kind::Yard => &["HALF A LARGE YARD, HOLDING HALF AS MUCH"],
-        Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 4 DAYS INTO 25 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
+        Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 2 DAYS INTO 50 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
         Kind::Alehouse => &["24 SEATS: A THIRD OF THE GROWN-UPS OF HOUSES WITHIN A 20 SECOND WALK SPEND THEIR EVENINGS HERE", "TABLES BEFORE IT AND DOWN ONE SIDE - IN ONE OF THREE SHAPES"],
         Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "MINDED BY FARM CHILDREN"],
         Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
-        Kind::TownPlanner => &["THE VILLAGERS BUILD OF THEIR OWN ONLY WITHIN ITS RING, OR THE TOWN HALL'S - SET HOW WIDE ON ITS PANEL", "AND HOW MUCH OF HOMES, FARMLAND, WORKSHOPS AND STORES GOES THERE - ONE CLERK"],
+        Kind::TownPlanner => &["THE VILLAGERS BUILD OF THEIR OWN ONLY WITHIN ITS RING - SET HOW WIDE ON ITS PANEL", "AND HOW MUCH OF HOMES, FARMLAND, WORKSHOPS AND STORES GOES THERE - ONE CLERK"],
         Kind::FireBrigade => &["ONE WATER CART: THE NEAREST BRIGADE WITH ITS CART HOME TAKES IT TO ANY FIRE AND PUTS IT OUT - NO BUCKET LINE, NO WATER NEAR NEEDED", "NOBODY WORKS HERE - THOSE NEAREST IT RUN TO IT - A SECOND FIRE WHILE THE CART IS OUT GETS ANOTHER BRIGADE OR A BUCKET LINE"],
-        Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
+        Kind::SheepFarm => &["WOOL ALL YEAR, 2 A HEAD AT EACH SHEARING - TWICE IN 9 DAYS", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
         Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG 30% FASTER"],
-        Kind::Brewery => &["MAKES 2 ALE FROM 2 WHEAT, POTATOES OR HONEY, FILLING A BARREL", "ALE IS DRUNK AT THE ALEHOUSE FIRST - IT CHEERS THE WORK"],
+        Kind::Brewery => &["MAKES 2 ALE FROM 2 WHEAT, POTATOES OR HONEY, FILLING A BARREL", "DRUNK AT THE ALEHOUSE, AND BY SOLDIERS - IT SPEEDS WORK AND HARDENS BLOWS"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
-        Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
-        Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD AND 1 IRON - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF - NEEDS A WOODWRIGHT AND A SMELTER FIRST"],
+        Kind::Logistics => &["6 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
+        Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD AND 1 IRON - A SWORD FROM 2 IRON AND 1 COAL, IRON ARMOUR FROM THE SAME AND 2 LEATHER", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF - NEEDS A WOODWRIGHT AND A SMELTER FIRST"],
         Kind::Woodwright => &["A WOODEN SPEAR FROM 1 WOOD, A WOODEN SHIELD FROM 2", "THE MILITIA'S ARMS - WANTS NO IRON"],
         Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD, GIVEN IRON HEADS LATER", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE GARRISONS' BOWMEN ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         // (What each recruit takes is their band: `hired`.)
-        Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN, BOWMEN AND MILITIA, HOUSES UP TO 60 - CLICK IT TO HIRE"],
+        Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN, BOWMEN AND MILITIA, UP TO 60 EACH - CLICK IT TO HIRE"],
         Kind::TrainingGround => &["BY DAY THE SOLDIERS OF GARRISONS WITHIN A 20 SECOND WALK DRILL HERE, 64 AT ONCE", "16 DAYS OF DRILL: UP TO 50% MORE DAMAGE AND DEFENCE - 5% MORE FOR EACH TENTH OF IT"],
         Kind::PavingYard => &["SETS STONE A DAY ASIDE FOR STONE ROADS - 10 TO BEGIN WITH, UP TO 100, ON ITS PANEL", "FREE HANDS PAVE THE BUSIEST WORN PATHS WITH IT, WALKED TWICE AS FAST - NO ROADS WITHOUT ONE"],
         Kind::Mason => &["4 MASONS WHO MEND WHAT IS DAMAGED, THEN BUILD, AND ELSE HELP WHERE THEY CAN - 30% FASTER WITH TOOLS", "KEEPS WOOD, STONE, BRICKS AND IRON INGOTS FOR THE SITES, AND 2 HORSES WITH CARTS TO HAUL THEM"],
-        Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "THE DEAD CANNOT CLIMB IT, ONLY GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
-        Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - NOBODY CROSSES, NOTHING BURNS IT"],
+        Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "SKELETONS CLIMB IT SLOWLY, GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
+        Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - EVERYONE WADES IT, SLOWLY - NOTHING BURNS IT"],
         Kind::Rampart => &["STAIRS UP ONTO A WALL WHERE IT HAS NONE: CLICK THE WALL, THEY GO ON ITS INSIDE", "A COMPANY POSTED ON THE WALL GOES UP BY THE NEAREST STAIRS - THE WHITE BARS ARE THE WAYS UP THERE ARE"],
         Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BATTER IT DOWN", "OF STONE, AS ITS WALL"],
         Kind::Tower => &["ITS OWN CREW (A SLIDER ON ITS PANEL), THEN THOSE HIDING IN IT, THEN THE GUARDS", "10 BOWS ON TOP, NEARLY TWICE AS FAR - SET BY A WALL, IT GOES ONTO IT", "OF STONE, IT DOES NOT BURN"],
@@ -1075,16 +1080,17 @@ struct TopTips {
     wave: Option<Vec<String>>,
 }
 
-const HELP: [&str; 19] = [
+const HELP: [&str; 20] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
-    "AND BUILD FOR THEMSELVES WHEN THEY LACK SOMETHING.",
+    "AND BUILD FOR THEMSELVES WITHIN A TOWN PLANNER'S RING.",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
     "WHEEL / NUM + - / PGUP PGDN  ZOOM",
-    "TAB, OR CLICK THE TOWN HALL  WHO DOES WHAT - AND THE WORK ORDER, ARROWS TO MOVE A TRADE",
-    "< Z X C V B N M, THEN 1-9 0  A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
+    "TAB                          WHO DOES WHAT - AND THE WORK ORDER, ARROWS TO MOVE A TRADE",
+    "< Z X C V B N M , THEN 1-9 0  A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
     "DEL / G                      REMOVE A BUILDING OR SITE",
+    "MIDDLE CLICK / CTRL+C        COPY THE BUILDING POINTED AT, WITH ITS SETTINGS",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
-    "Q  E                         TURN IT SMOOTHLY, TO ANY ANGLE",
+    "Q  E                         TURN IT, 15 DEGREES A PRESS",
     "F                            FLIP IT FRONT TO BACK - THE DOOR TO THE OTHER SIDE",
     "J                            HOUSES SNAP INTO ROWS: ON OR OFF",
     "CLICK A GARRISON             HIRE A COMPANY: - + FIVE AT A TIME, HIRE",
@@ -1340,6 +1346,9 @@ pub struct Session {
     drag: Option<(i32, i32)>,
     dragged: bool,
     right_was_down: bool,
+    /// The building the one in hand was copied from (`copy_at`): its index
+    /// and serial.
+    copied: Option<(u16, u32)>,
     /// Where a right-button drag drawing out the picked companies' line
     /// began, in world pixels (Total War style: the line is its front).
     form_from: Option<(f32, f32)>,
@@ -1570,6 +1579,7 @@ impl Session {
             drag: None,
             dragged: false,
             right_was_down: false,
+            copied: None,
             form_from: None,
             boxing: None,
             mouse: (0, 0),
@@ -1900,6 +1910,7 @@ impl Session {
     /// still locked is not picked up: the player is told what to build
     /// first (`Game::locked`).
     pub fn pick(&mut self, tool: Tool) {
+        self.copied = None;
         let offered = if self.game.hall.is_none() { tool == HALL_BUTTON } else { category(tool).is_some() };
         if let Tool::Build(kind) = tool
             && offered
@@ -1915,6 +1926,34 @@ impl Session {
             // (Taken in hand, the list closes - by click, digit or a key
             // of its own alike; the owner, 2026-11-23.)
             self.menu = if self.tool != Tool::None && self.game.hall.is_some() { None } else { category(tool).or(self.menu) };
+        }
+    }
+
+    /// Takes a building like the one at (x, y) in hand, turned as it is; what
+    /// is placed is set as it is too (the owner, 2026-12-03).
+    fn copy_at(&mut self, x: f32, y: f32) {
+        let Some((i, b)) = self.game.building_at(x, y).and_then(|i| Some((i, self.game.buildings[i as usize].as_ref()?))) else { return };
+        let (tool, pose, serial) = (Tool::Build(b.kind()), b.pose, b.serial);
+        if category(tool).is_none() {
+            return;
+        }
+        self.tool = Tool::None;
+        self.pick(tool);
+        if self.tool == tool {
+            (self.angle, self.mirror) = (pose.dy.atan2(pose.dx), pose.mirror);
+            self.copied = Some((i, serial));
+        }
+    }
+
+    /// Sets the building just placed as the one it was copied from, if that
+    /// still stands.
+    fn set_copied(&mut self) {
+        let all = || self.game.buildings.iter().enumerate().filter_map(|(i, b)| Some((b.as_ref()?.serial, i as u16)));
+        if let Some((of, serial)) = self.copied
+            && all().any(|b| b == (serial, of))
+            && let Some((_, new)) = all().max()
+        {
+            let _ = self.game.apply(Command::CopySettings(of, new));
         }
     }
 
@@ -1969,6 +2008,10 @@ impl Session {
         // A figure being typed takes the keys: digits, Backspace, Enter to
         // set it, Escape to leave it - and nothing else reacts to them.
         let mut keys = input.keys.clone();
+        // (The middle button let go without a drag: `move_camera`.)
+        if self.drag.is_some() && !self.dragged && !self.right_was_down && !input.right_down && !input.middle_down {
+            keys.extend(&input.middle);
+        }
         let typed_figure = self.typing.is_some();
         if let Some((kind, idx, mut digits)) = self.typing.take() {
             for &ch in &input.typed {
@@ -2042,8 +2085,9 @@ impl Session {
                         self.game_menu = true;
                     }
                 }
-                // (Taken up by the wall tool, below.)
-                Key::Confirm => {}
+                // (Taken up below: by the wall tool, and once the spot under
+                // the mouse is known.)
+                Key::Confirm | Key::Copy => {}
                 Key::Help => self.help = !self.help,
                 // (R held: Tab goes through the overlay's layers.)
                 Key::People if input.status => self.status_layer = (self.status_layer + 1) % status::LAYERS.len() as u8,
@@ -2538,6 +2582,9 @@ impl Session {
         let m = if self.magnified { 2 } else { 1 };
         let (wfw, wfh) = (vw / m, vh / m);
         let (wx, wy) = self.cam.to_world(wfw, wfh, wmx / m as i32, wmy / m as i32);
+        if keys.contains(&Key::Copy) && !over_ui && self.draft.is_none() {
+            self.copy_at(wx, wy);
+        }
         // A right click on the map with nothing in hand and a garrison's
         // panel open: its rally point there (the owner, 2026-11-26).
         let rally = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar))).filter(|_| right_click && !in_hand && !over_ui && self.picked.is_empty());
@@ -2800,7 +2847,11 @@ impl Session {
                 ghost = vec![(fitted, self.game.check_place_player(&fitted).err())];
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
-                    match self.game.apply(Command::Place(pose)) {
+                    let placed = self.game.apply(Command::Place(pose));
+                    if placed.is_ok() {
+                        self.set_copied();
+                    }
+                    match placed {
                         // One town hall, and one mine to a node: the tool is put away.
                         Ok(()) if kind == Kind::TownHall || kind.vein().is_some() => self.tool = Tool::None,
                         Ok(()) => self.shape_turn = self.shape_turn.wrapping_add(1),
@@ -2877,14 +2928,11 @@ impl Session {
                 // A villager under the click: lines to their home and work,
                 // and their note - what they do and why (`Game::explain`);
                 // else a house or a workplace: lines to its grown-ups. A click
-                // on the town hall is the hall's, though its people crowd
-                // round it (the owner, 2026-11-24: its card, and its ring);
-                // one on a tower or ballista is the building's, never its
-                // crew's or the villagers' up on it (the owner, 2026-11-30).
+                // on a building is the building's, never a villager's on it or
+                // by it (the owner, 2026-12-03; the hall's and the towers'
+                // alone till then).
                 let grab = 6.0 * self.view().max(1.0);
-                let on_hall = hit.is_some() && hit == self.game.hall;
-                let on_tower = self.tower_at(wx, wy);
-                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| !on_hall && !on_tower && near(n) < grab).map(|n| n.id);
+                let villager = self.game.npcs.iter().filter(|n| n.visible()).min_by(|a, b| near(a).total_cmp(&near(b))).filter(|n| hit.is_none() && near(n) < grab).map(|n| n.id);
                 self.watched = villager;
                 let place = hit.filter(|&i| self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().is_home() || b.kind().jobs() > 0));
                 self.linked = match (villager, place) {
@@ -5886,7 +5934,7 @@ impl Session {
                 match &self.draft {
                     None => "PRESS WHERE IT STARTS - A MOAT: OR CLICK A WALL",
                     Some(d) if d.bends.is_empty() => "DRAG, OR CLICK, WHERE IT ENDS",
-                    Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - C: OUTSIDE",
+                    Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - F: OUTSIDE",
                 }
             } else if matches!(self.tool, Tool::Build(k) if k.is_home()) {
                 if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - Q/E TO TURN - J: SNAP INTO ROWS" }
@@ -6435,6 +6483,64 @@ mod tests {
         let px = world.px[ry as usize * w + rx as usize];
         let gold = art::pal::TRIM_LIGHT;
         assert!(!(0..3).all(|c| (px[c] as i32 - gold[c] as i32).abs() < 30), "no ring at {PLAN_REACH} px: {px:?}");
+    }
+
+    /// A click of the middle button - a drag of it moves the view - or
+    /// Ctrl+C takes a building like the one pointed at in hand, turned the
+    /// same; the one placed is a site set as the first is (the owner,
+    /// 2026-12-03). One picked from the menu is not. And a click on a building
+    /// with a villager on it is the building's.
+    #[test]
+    fn a_middle_click_copies_a_building_with_its_settings() {
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let pose = |kind, x, y| Pose { mirror: false, span: 0, kind, x, y, dx: 1.0, dy: 0.0 };
+        game.place_built(pose(Kind::TownHall, 100.0, 256.0)).unwrap();
+        let yard = game.place_built(pose(Kind::StorageYard, 256.0, 256.0)).unwrap();
+        game.apply(Command::Bar(yard, Some(Cargo::Wood), true)).unwrap();
+        game.apply(Command::StoreTarget(yard, Cargo::Stone, 40)).unwrap();
+        game.add_settlers(1);
+        (game.npcs[0].x, game.npcs[0].y) = (256.0, 256.0);
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.paused = true;
+        let (w, h) = (640, 360);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let mut frame = |s: &mut Session, at: (i32, i32), how: &dyn Fn(&mut Input)| {
+            let mut input = Input { mx: at.0, my: at.1, world_mouse: Some(at), middle: vec![Key::Copy], ..Default::default() };
+            how(&mut input);
+            s.frame(&input, 0.0, &mut world, &mut ui);
+        };
+        let on = s.cam.to_frame(w, h, 256.0, 256.0);
+        frame(&mut s, on, &|i| (i.left_pressed, i.left_down) = (true, true));
+        frame(&mut s, on, &|_| ());
+        assert_eq!((s.pinned, s.watched), (Some(yard), None), "the yard, not the villager on it");
+        // A drag moves the view, and copies nothing.
+        frame(&mut s, on, &|i| i.middle_down = true);
+        frame(&mut s, (on.0 + 9, on.1), &|i| i.middle_down = true);
+        frame(&mut s, (on.0 + 9, on.1), &|_| ());
+        assert!(s.tool == Tool::None, "a drag copies nothing");
+        // A click: one in hand, placed beside it.
+        let on = s.cam.to_frame(w, h, 256.0, 256.0);
+        frame(&mut s, on, &|i| i.middle_down = true);
+        frame(&mut s, on, &|_| ());
+        assert!(s.tool == Tool::Build(Kind::StorageYard) && s.angle == 0.0, "a yard in hand, turned as the first");
+        let mut place = |s: &mut Session, y: f32| {
+            let there = s.cam.to_frame(w, h, 256.0, y);
+            frame(s, there, &|i| (i.left_pressed, i.left_down) = (true, true));
+            frame(s, there, &|_| ());
+            let b = s.game.buildings.iter().flatten().max_by_key(|b| b.serial).unwrap();
+            assert!(!b.built && (b.pose.y - y).abs() < 2.0, "a site there");
+            (b.barred[Cargo::Wood as usize], b.targets[Cargo::Stone as usize])
+        };
+        assert_eq!(place(&mut s, 340.0), (true, 40), "set as the first");
+        s.tool = Tool::None;
+        s.pick(Tool::Build(Kind::StorageYard));
+        assert_eq!(place(&mut s, 172.0), (false, 0), "one from the menu is not");
+        // By the keyboard too.
+        s.tool = Tool::None;
+        let there = s.cam.to_frame(w, h, 256.0, 256.0);
+        frame(&mut s, there, &|i| i.keys = vec![Key::Copy]);
+        assert!(s.tool == Tool::Build(Kind::StorageYard), "and by its key");
     }
 
     /// A click on a tower is the tower's - its card and its panel - never

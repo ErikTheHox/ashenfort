@@ -3,10 +3,11 @@
 A straight top-down, extremely pixelated, gritty end-of-the-world city builder. The last
 community against the demon horde. Written in Rust.
 
-**Status:** milestone 1, *the living village*, plus the first resources. No combat yet.
+**Status:** in development, playable: the town, its trades, the army, walls, raids, saves and sound.
 
-The player is a god, not a ruler: you mark where buildings should stand, the villagers build
-them — and build for themselves when they lack a roof, food, fuel or a fire.
+You are the commander in chief: you place the defences, raise the army and mark what else you
+want built; the villagers build it. Inside a town planner's area they also found the houses,
+farms, workshops and stores they need themselves.
 
 ## Contents
 
@@ -21,7 +22,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [architecture.md](architecture.md) | How the code works |
 | [roadmap.md](roadmap.md) | Decisions taken and what comes next |
 | [clothing-plan.md](clothing-plan.md) | Clothes and coats against the winter cold: the weaver, the sheep farm, wool, leather coats |
-| [happiness-plan.md](happiness-plan.md) | Contentment, unrest and house tiers by roof (thatch, shingles, tiles), the tile kiln and pottery (pottery taken out 2026-12-02) |
+| [happiness-plan.md](happiness-plan.md) | Contentment and unrest (both taken out 2026-12-03: npc-bonuses-plan.md) and house tiers by roof (thatch, shingles, tiles), the tile kiln and pottery (pottery taken out 2026-12-02) |
 | [npc-bonuses-plan.md](npc-bonuses-plan.md) | Happiness out, bonuses for each villager and soldier instead (coats, ale), flat prices for house tiers: what was measured, the owner's answers, and what is built |
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [mushroom-farm/](mushroom-farm/README.md) | Screenshots of the mushroom farm (2026-12-02): its shed, the racks of mushroom logs, the log stack and the baskets of forage |
@@ -83,34 +84,74 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [walls-plan.md](walls-plan.md) | Research and plan (2026-11-17): walls as curved lines, gatehouses where roads cross, sealing against rock and water, a walkway on top |
 | [buildings-life-plan.md](buildings-life-plan.md) | Research and plan (2026-11-17): workshops in several parts, outdoor work spots their people walk between, stock that shows |
 | [early-pace-plan.md](early-pace-plan.md) | Measurements and plan (2026-11-27): a slower first year - felling at the forester's pace everywhere, iron arms opening with the waves, iron step by step; the levers not built |
+| [enemies/](enemies/README.md) | Screenshots of the kinds of dead: hounds, crows, the armoured, the bloated |
+| [farmyards/](farmyards/README.md) | Screenshots of the farms' yards |
+| [fishery/](fishery/README.md) | Screenshots of fisheries by the water |
+| [floors/](floors/README.md) | Screenshots of the storage yards' and the tannery's floors |
+| [giants/](giants/README.md) | Screenshots of giants at a wall and a ballista |
+| [home-hills/](home-hills/README.md) | Screenshots of the rock and ore near the start |
+| [menus/](menus/README.md) | Screenshots of the menus |
+| [tents/](tents/README.md) | Screenshots of the homeless' tent cities |
+| [town-planner/](town-planner/README.md) | Screenshots of the town planner's build area and zones |
+| [trader-plan.md](trader-plan.md) | Gold and the trader (both taken out 2026-11-26) |
+| [trees/](trees/README.md) | Screenshots of a forest being cleared |
+| [ui-art/](ui-art/README.md) | The interface's art: the owner's component library, the fonts |
+| [workshops/](workshops/README.md) | Screenshots of the workshops |
 
 ## Source layout
 
 ```
 src/main.rs            argument parsing: window or --headless
 src/app.rs             the window (the only code that uses macroquad)
-src/ui.rs              camera, build tools, auras, HUD
+src/config.rs          every tunable number
+src/world.rs           pixel layers, ground types, map generation, crop growth
+src/terrain.rs         the land's height grid: erosion, drainage, river chains
+src/peaks.rs           the mountains' own height map, for drawing only
+src/time.rs            calendar, daylight
+src/clock.rs           the time, wherever the game runs
+src/rng.rs             deterministic random numbers and noise
+src/save.rs            saves; src/lenient.rs reads those of other builds
+src/settings.rs        settings and key bindings
+src/audio.rs           what is heard; audio_kira.rs and audio_web.rs play it
+src/browser.rs         what the page gives the browser build
+src/scene.rs           the title screen's scene
 src/headless.rs        scripted scenarios that write PNG screenshots
 src/promo.rs           the promotion pictures for the website (`--scenario promo`)
 src/trailer.rs         the trailer: the game filming itself (`--scenario trailer`, `tools/trailer.sh`)
-src/config.rs          every tunable number
-src/world.rs           pixel layers, ground types, map generation, crop growth
-src/terrain.rs         the land's height grid: erosion filter, drainage, river chains
-src/time.rs            calendar, daylight, snow
-src/rng.rs             deterministic random numbers and noise
-src/sim/mod.rs         game state, tick, placing buildings, births, deaths, fuel
-src/sim/building.rs    building kinds, footprints, staged construction, heat
+
+src/sim/mod.rs         game state, tick, placing buildings, stores
+src/sim/building.rs    building kinds, footprints, costs, staged construction
 src/sim/npc.rs         villagers: daily routine, jobs, walking, building
-src/sim/sweep.rs       work spreading out from a building: sowing, reaping, quarrying
-src/sim/wild.rs        forest regrowth, game and forage, finding trees, hunting and gathering grounds
-src/sim/land.rs        what a spot promises a farm, a hunter, a mine
+src/sim/homes.rs       the homes and what living in them is worth
+src/sim/tents.rs       the homeless' tent cities
 src/sim/settle.rs      what villagers found on their own
-src/sim/war.rs         the military: soldiers, garrisons, the dead, fighting
+src/sim/plan.rs        the town plan: how much of each good, how many workers
+src/sim/haul.rs        what is carried where
+src/sim/sweep.rs       farm work, pixel by pixel: sowing and reaping
+src/sim/herd.rs        what an animal farm's card shows of its work
+src/sim/wild.rs        forest regrowth, game and forage
+src/sim/land.rs        what a spot promises a farm, a hunter, a mine
+src/sim/roads.rs       stone roads
+src/sim/mason.rs       the mason's
+src/sim/fire.rs        lightning, fires and the bucket lines
 src/sim/remember.rs    the dead, bones and blood, burned buildings
+src/sim/war.rs         soldiers, companies, garrisons
+src/sim/archers.rs     villagers with bows
+src/sim/camp.rs        a company's camp
+src/sim/wall.rs        walls as lines: the geometry; walkway.rs the way along their tops
+src/sim/dead.rs        the dead: raids, their fronts, each one's step
+src/sim/tide.rs        the land's height to the dead round the town
+src/sim/lair.rs        the dead asleep on the map
 src/sim/nav.rs         cost grid, flow fields, path smoothing
-src/render/            compositor, palettes, light, smoke, weather, font
+src/sim/squares.rs     points by square
+src/sim/noise.rs       the moments that make a sound
+src/sim/why.rs         why a workplace or a site is not working; explain.rs why a villager does what they do
+src/sim/score.rs       the end of a town and its score
+src/sim/debug.rs       the debug tools' side of the game
+
+src/ui.rs              camera, build tools, HUD
+src/ui/                cards, the army's panels, menus, the status overlay, badges, scrollbars, debug tools
+src/render/            the compositor and its passes: palettes, light, smoke, figures, bubbles, fonts, the UI's art
 src/render/life.rs     clutter, animals and grit, only to look at
-tests/sim.rs           the integration tests
-tests/old_roads.rs     the old roads on generated maps
-tests/land.rs          the land: roads reach the edges, mountains wall off little
+tests/                 the tests (listed in running.md)
 ```

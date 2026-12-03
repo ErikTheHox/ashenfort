@@ -1683,7 +1683,7 @@ impl Kind {
         FETCHERS.contains(&self)
     }
 
-    /// Can it be upgraded for gold (`Game::upgrade`): a mine to twice the
+    /// Can it be upgraded (`Game::upgrade`): a mine to twice the
     /// miners, a logistics center to twice the haulers (owner, 2026-11-21).
     pub fn upgradable(self) -> bool {
         matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::Logistics)
@@ -4697,6 +4697,14 @@ pub struct Building {
 }
 
 impl Building {
+    /// Takes over what the player has set `of` to (`Command::CopySettings`).
+    pub fn set_as(&mut self, of: &Building) {
+        (self.staff, self.first, self.disabled) = (of.staff, of.first, of.disabled);
+        (self.zone, self.auto_off, self.road_stone) = (of.zone, of.auto_off, of.road_stone);
+        (self.policy, self.barred, self.targets) = (of.policy, of.barred, of.targets);
+        (self.off, self.clear_cut, self.rally) = (of.off, of.clear_cut, of.rally);
+    }
+
     /// How much of `from` a workshop has at hand to work on: a brewery keeps
     /// a stack of each thing it brews from.
     pub fn to_work_on(&self, from: super::npc::Cargo) -> u32 {
