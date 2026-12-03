@@ -1017,6 +1017,23 @@ pub const BRIDGE_SEARCH: f32 = 800.0;
 /// (3 until 2026-11-27, the owner: "2-3 px more into the land").
 pub const BRIDGE_ONTO_LAND: u8 = 6;
 
+// --- The mason ----------------------------------------------------------------
+/// The mason's (the owner, 2026-12-03): MASONS masons who mend what is
+/// damaged first, then build, and else are free hands (`sim::mason`). Its
+/// yard keeps MASON_STORE for sites and mending - of each good only while the
+/// stores hold MASON_SPARE times as much, so that it hoards nothing the
+/// town is short of - and MASON_HORSES horses, each with a cart. With tools
+/// they build and mend MASON_TOOL_BOOST faster than anyone else. Villagers
+/// found one for every MASON_PEOPLE people.
+pub const MASONS: u8 = 4;
+pub const MASON_STORE: [(crate::sim::npc::Cargo, u32); 4] = [(crate::sim::npc::Cargo::Wood, 50), (crate::sim::npc::Cargo::Stone, 100), (crate::sim::npc::Cargo::RoofTiles, 50), (crate::sim::npc::Cargo::Iron, 20)];
+pub const MASON_SPARE: u32 = 2;
+pub const MASON_HORSES: u32 = 2;
+pub const MASON_TOOL_BOOST: f32 = 0.3;
+pub const MASON_PEOPLE: usize = 120;
+/// How many masons mend one building at a time.
+pub const MASON_MENDERS: u8 = 2;
+
 // --- Tools --------------------------------------------------------------------
 /// A smithy forges two tools from a unit of iron in TOOL_TICKS, for the
 /// stores. From there they are carried to the farms, foresters and mines
@@ -1946,9 +1963,10 @@ pub const DEAD_LURE: f32 = 50.0;
 pub const HALL_FALL_TICKS: u32 = 600;
 pub const HALL_HELD_TICKS: u32 = 1200;
 pub const HALL_GUARD: f32 = 96.0;
-/// A damaged building mends by itself, all of it in MEND_DAYS, while none
+/// A damaged building mends by itself, all of it in MEND_DAYS (12 since
+/// 2026-12-03, the owner: a mason mends it sooner; 4 till then), while none
 /// of the dead are within FEAR_RADIUS of it and it is not on fire.
-pub const MEND_DAYS: u32 = 4;
+pub const MEND_DAYS: u32 = 12;
 /// A villager who sees one of the dead within FEAR_RADIUS runs for the
 /// nearest building that is not on fire and hides in it for at least
 /// HIDE_TICKS, until none of the dead is that near.

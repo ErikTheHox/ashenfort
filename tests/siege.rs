@@ -151,7 +151,8 @@ fn the_town_falls_with_its_hall_no_sooner_than_two_hours() {
 }
 
 /// A damaged building mends by itself with none of the dead near: a house
-/// knocked to half is whole again in two days and no sooner than one.
+/// knocked to half is whole again in six days (two till 2026-12-03: a
+/// mason mends it sooner, `tests/mason.rs`).
 #[test]
 fn a_damaged_house_mends() {
     let (mut game, _, house) = town(Kind::House);
@@ -162,8 +163,8 @@ fn a_damaged_house_mends() {
         game.tick();
     }
     let after = health(&game, house).unwrap();
-    assert!(after > whole * 7 / 10 && after < whole, "a quarter of it a day: {after} of {whole}");
-    for _ in 0..DAY_TICKS + DAY_TICKS / 12 {
+    assert!(after > whole * 11 / 20 && after < whole * 6 / 10, "a twelfth of it a day: {after} of {whole}");
+    for _ in 0..DAY_TICKS * 5 + DAY_TICKS / 4 {
         game.tick();
     }
     assert_eq!(health(&game, house), Some(whole), "whole again");

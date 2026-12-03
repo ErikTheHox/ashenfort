@@ -5018,6 +5018,13 @@ Answered:
   Menu: The three stores (Recommended)
   Explosives: Keep them separate (Recommended)
 
+== Session 39372640 (2026-12-03) ==
+Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
+Answered:
+  Name: Mason (Recommended)
+  Repairs: Slow self-mending (Recommended)
+  Placed by: Villagers and player (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -5751,3 +5758,4 @@ Answered:
 2026-12-03 09:41 UTC  PR #250: Bonuses in place of happiness, the plan (not built) - what happiness does today measured in three towns, the owner's coat and ale rules and what each needs, flat prices for house tiers, further bonuses to pick from
 2026-12-03 09:52 UTC  PR #251: Lairs near the start - 20 skeletons and two giants on the home hills' sulphur, 20 and three on their crystal; hunters and foragers keep 120 px off the sleeping dead, out and back, and newcomers do not camp by them
 2026-12-03 10:10 UTC  PR #252: The armory, the arrow supply and the explosive storage get the yard's menu, ticks and targets; their arrows no longer shown 20 times too many; the armory's room for wooden arrows and bolts put right
+2026-12-03 10:40 UTC  PR #253: The mason - four masons who mend what is damaged, then build, and else are free hands; a yard of materials and two horse carts; 30% faster with tools; buildings mend by themselves in 12 days (4 before)

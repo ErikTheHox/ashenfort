@@ -114,6 +114,10 @@ pub enum Errand {
     /// A load by the player's targets and ticks on the yards and barns
     /// (2026-12-03).
     Asked,
+    /// A mason mending a damaged building, or fetching what it is mended
+    /// with (2026-12-03).
+    Mend,
+    MendLoad,
 }
 
 use super::building::{Kind, NONE};
@@ -331,6 +335,8 @@ impl Game {
             Errand::OwnOutput => "THEIR OWN WORKPLACE HAS MADE MORE THAN IT CAN KEEP: IT IS CARRIED OUT FIRST".to_string(),
             Errand::UrgentInto => format!("{to} HAS RUN OUT OF {cargo}: AN URGENT LOAD, TAKEN BEFORE ANY OTHER WORK"),
             Errand::Build => "A SITE NEEDING HANDS - THE FORESTER'S HUT FIRST, ELSE THE NEAREST".to_string(),
+            Errand::Mend => "IT IS DAMAGED: A MASON MENDS BEFORE BUILDING".to_string(),
+            Errand::MendLoad => format!("{to} IS DAMAGED: {cargo} TO MEND IT WITH"),
             Errand::Roof => "A HOUSE HAS EARNED A NEW ROOF AND ITS MATERIAL IS THERE".to_string(),
             Errand::Upgrade => "AN UPGRADE IS ORDERED AND ITS MATERIALS ARE THERE".to_string(),
             Errand::Pickup => format!("GOODS WAIT AT {} FOR A STORE", place(n.site)),
@@ -342,7 +348,7 @@ impl Game {
             Errand::UpgradeLoad => format!("{to} IS BEING UPGRADED: ITS {cargo} GOES BEFORE ANY OTHER CIVIL LOAD"),
             Errand::Same | Errand::None => "AN ERRAND TAKEN ON EARLIER".to_string(),
         }];
-        if n.job != NONE && self.kind_of(n.job) != Some(Kind::Logistics) {
+        if n.job != NONE && !matches!(self.kind_of(n.job), Some(Kind::Logistics | Kind::Mason)) {
             why.push(if self.builders_short { format!("{} CAN SPARE THEM: MORE SITES WANT HANDS THAN THERE ARE", place(n.job)) } else { format!("{} HAS NO WORK FOR THEM JUST NOW", place(n.job)) });
         }
         why

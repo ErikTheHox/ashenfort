@@ -2557,6 +2557,18 @@ storm, flickering for a dozen ticks. The simulation reads the weather only for t
 downpour sends them to their porch, wet ground to the puddles); the palette reads it for wet
 ground and thatch, puddles, grey light, the flash and whether the washing is out.
 
+## The mason (`sim/mason.rs`)
+
+`claim_errand` asks `mason_errand` first for a mason; None falls through to what any free hand
+does. `Game::hurt` lists the damaged buildings (`Building::hurt`), made anew by `take_stock`.
+`plan_hauls` sends what they are mended with, and may take a site's goods from a mason's yard as
+from a store; the yard is no store (`is_store`), so nobody else draws on it, but its four goods stay
+in the count (`count_the_rest`). Mending material set down (`set_down_to_mend`) is tallied as used
+and kept as ticks of work in `Building::mend`, which `npc::mend_work` uses up. `build_pace` gives a
+mason with tools a whole extra tick of work on `MASON_TOOL_BOOST` of the ticks, so that costs and
+stages fall due as ever. A mason's carts are counted in `Building::carts_out` (two, where a mine's
+one is `cart_away`), taken by `take_mason_cart` and parked by `park_mine_cart`.
+
 ## Fire (`sim/fire.rs`)
 
 `Clock::strike_tick` is the moment of the day's ground strike, if any: a pure function of the

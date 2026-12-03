@@ -2791,7 +2791,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
     }
     // A mine's own horse cart, parked at its side with its horse hitched,
     // while it is home.
-    for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind() != Kind::FireBrigade && b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin)) {
+    for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && !matches!(b.kind(), Kind::FireBrigade | Kind::Mason) && b.kind().own_cart().is_some_and(|gin| b.horses as u32 > gin)) {
         let (u, v) = (12.0, b.kind().front() + 9.0);
         let side = 11.0;
         let (cx, cy) = b.pose.world(u, v);
@@ -2799,6 +2799,16 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         let along = (hy - cy).atan2(hx - cx);
         sprite(frame, cam, cx, cy, along, 6.0, |u, v| wagon(u, v, false, None));
         horse(frame, hx, hy, along);
+    }
+    // A mason's horse carts in its yard, a row each, those that are home.
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Mason) {
+        for &v in crate::sim::building::MASON_CARTS.iter().take(b.horses as usize) {
+            let (cx, cy) = b.pose.world(crate::sim::building::MASON_YARD_U - 5.0, v);
+            let (hx, hy) = b.pose.world(crate::sim::building::MASON_YARD_U + 6.0, v);
+            let along = (hy - cy).atan2(hx - cx);
+            sprite(frame, cam, cx, cy, along, 6.0, |u, v| wagon(u, v, false, None));
+            horse(frame, hx, hy, along);
+        }
     }
     // Horses on their way to where they are to be kept.
     for h in &game.led {
@@ -3039,6 +3049,7 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
         Cargo::Iron => {
             if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }
         }
+        Cargo::RoofTiles => lump([168, 82, 58], [130, 58, 42]),
         Cargo::Hay => lump([214, 178, 84], [176, 144, 66]),
         Cargo::Ale | Cargo::Barrels => lump([110, 80, 52], [146, 110, 70]),
         Cargo::Meat | Cargo::Fish => lump([150, 62, 52], [170, 184, 192]),
