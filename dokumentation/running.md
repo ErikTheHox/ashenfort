@@ -1452,3 +1452,4 @@ core. After: 24 over 16.6 ms, 2 over 33 ms, worst 80 ms; mean 1.5 ms (1.6 before
 | Map generation | about 35-40 s |
 | Map-wide flow field | about 2.2 s, on the fields' own threads, every 1,800 ticks |
 925. Soldiers have ale (`tests/sim.rs`, `soldiers_have_ale_at_the_alehouse_and_at_their_tower`, since 2026-12-03): a garrison's go to the alehouse of an evening, a third at a time, home by night and not with the dead near; a tower's crew drinks what is brought there; with ale they hit a tenth harder.
+926. People move house nearer their work (`src/sim/plan.rs`, `people_move_house_nearer_their_work`, since 2026-12-03): one into an empty house by it, the children left behind taken in next door; with every place taken, two change homes.

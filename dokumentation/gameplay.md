@@ -1315,7 +1315,14 @@ goods, which go by the seasons and their animals, it does not change. A save kee
 same trade at different workplaces swap them when each walk gets at least 8 px shorter; and a
 free villager living 60 px nearer a workplace than its furthest worker takes that worker's place,
 who is then free. No workplace gains or loses a hand by it; the watch and the stalls are left as
-they are. Nobody moves house.
+they are.
+
+**People move house nearer their work** (since 2026-12-03, the owner's; before, nobody moved). By
+day everyone looks for a nearer home about every seven hours, one by one - a family is no tie:
+into a free place, or changing homes with whoever lives there, whatever their work, if the two
+walks get at least 20 px (a cottage's width) shorter in all. The children of a house left with no
+grown-up go to the nearest home that has one and a free child's bed; while there are not beds
+enough, the last grown-up stays. Nobody moves while the dead are about.
 
 Those not wanted are let go, the one living furthest from the work first, and become free hands
 (hauling, building, felling) - and the first the garrisons recruit. Any other workplace (a mill,

@@ -2664,6 +2664,12 @@ pub const TARGET_KEEP: f32 = 2.0;
 /// that worker's place.
 pub const SWAP_GAIN: f32 = 8.0;
 pub const COMMUTE_GAIN: f32 = 60.0;
+/// People move house too, when the walks to work get HOME_GAIN px shorter in
+/// all (about a cottage's width): by day, every HOME_TICKS ticks one villager
+/// in HOME_ROUND looks for a nearer home, so all of them in under seven hours.
+pub const HOME_GAIN: f32 = 20.0;
+pub const HOME_TICKS: u64 = 20;
+pub const HOME_ROUND: u64 = 100;
 /// A woodcutter's time is split between felling and planting: after each tree
 /// felled, this long is spent setting a sapling on bare ground near by.
 pub const PLANT_TICKS: u32 = 200;
