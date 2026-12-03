@@ -184,8 +184,8 @@ impl Game {
 impl Game {
     /// Every built tower's store of what it shoots filled to its room at
     /// once - a bow tower's arrows, a ballista's bolts, a cannon tower's fire
-    /// shells - whatever it held: the debug tools opened (F8; the owner,
-    /// 2026-11-30: "if i press f8 after loading all towers should have full
+    /// shells, a mage tower's rune stones, a thunder mortar's shells -
+    /// whatever it held: the debug tools opened (F8; the owner, 2026-11-30: "if i press f8 after loading all towers should have full
     /// storage of amo"). Made from nothing, counted as made (`tally`); the
     /// game marked (`Debug::used`) when anything was put in. How much.
     pub fn fill_tower_ammo(&mut self) -> u32 {
@@ -196,6 +196,8 @@ impl Game {
                 Kind::Tower => (Cargo::Arrows, Cargo::QUIVER.iter().map(|&q| b.goods[q as usize]).sum::<u32>()),
                 Kind::Ballista => (Cargo::Bolts, b.goods[Cargo::Bolts as usize]),
                 Kind::CannonTower => (Cargo::FireShells, b.goods[Cargo::FireShells as usize]),
+                Kind::MageTower => (Cargo::RuneStones, b.goods[Cargo::RuneStones as usize]),
+                Kind::ThunderMortar => (Cargo::ThunderShells, b.goods[Cargo::ThunderShells as usize]),
                 _ => return None,
             };
             Some((i as u16, c, b.room(c as usize).saturating_sub(have)))

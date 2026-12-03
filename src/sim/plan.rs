@@ -377,7 +377,8 @@ impl Game {
                 let short = want.saturating_sub(self.arm_held(c));
                 let (w, i, k) = match c {
                     Cargo::Arrows | Cargo::Bolts => (1, 1, 0),
-                    Cargo::Shields | Cargo::Bows => (2, 0, 0),
+                    Cargo::Shields => (2, 1, 0),
+                    Cargo::Bows => (2, 0, 0),
                     Cargo::Mail | Cargo::Swords => (0, 2, 1),
                     Cargo::WoodArrows | Cargo::WoodSpears => (1, 0, 0),
                     Cargo::WoodShields => (2, 0, 0),

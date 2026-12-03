@@ -1452,9 +1452,9 @@ impl WarAlert {
 /// kit for the soldiers they are raising or of food for those they have,
 /// and towers and ballistas low on what they shoot.
 pub fn war_alerts(game: &Game) -> Vec<(f32, f32, WarAlert)> {
-    use crate::sim::npc::Cargo;
+    use crate::sim::npc::{Cargo, MEALS};
     use crate::sim::war;
-    let food = |b: &crate::sim::building::Building| [Cargo::Food, Cargo::Bread, Cargo::Fish, Cargo::Meat].iter().map(|&c| b.goods[c as usize]).sum::<u32>();
+    let food = |b: &crate::sim::building::Building| MEALS.iter().map(|&c| b.goods[c as usize]).sum::<u32>();
     let mut alerts = Vec::new();
     for (i, b) in game.buildings.iter().enumerate() {
         let Some(b) = b.as_ref() else { continue };

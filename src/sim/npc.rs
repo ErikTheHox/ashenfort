@@ -2261,7 +2261,7 @@ impl Game {
             && phase == Phase::Day
             && n.rank >= 1
             && !keeper
-            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::HayCutter | Kind::Market | Kind::TownHall));
+            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::MushroomFarm | Kind::PigFarm | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::HayCutter | Kind::Market | Kind::TownHall));
         let working = (adult || keeper) && !guard && !helping && self.has_work(n.job) && self.farm_hand(n);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.

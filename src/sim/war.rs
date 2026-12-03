@@ -1581,7 +1581,9 @@ impl Game {
             // those of a company posted by it - never by the guards.
             // (So is a cannon tower's cannon.)
             if b.kind().gun() {
-                let crew = self.soldiers.iter().filter(|s| s.visible() && pose.contains(s.x, s.y, 1.0)).count();
+                // (A mage tower by its own mage alone.)
+                let own = b.kind() == Kind::MageTower;
+                let crew = self.soldiers.iter().filter(|s| s.visible() && pose.contains(s.x, s.y, 1.0) && (!own || s.garrison == tower)).count();
                 match b.kind() {
                     Kind::Ballista => self.loose_bolt(tower, crew.min(BALLISTA_CREW)),
                     Kind::MageTower => self.cast(tower, crew.min(MAGE_CREW)),
@@ -2071,7 +2073,7 @@ impl Game {
     /// its door and their place on it - when the company stands at its post
     /// within TOWER_NEAR of one with no crew of its own: on a tower its first
     /// TOWER_ARCHERS bowmen, at a ballista its first BALLISTA_CREW bowmen (or
-    /// front-line men, with no bowmen).
+    /// front-line men, with no bowmen). Never a mage tower.
     fn tower_post(&self, s: &Soldier, k: usize, place: usize) -> Option<(u16, (f32, f32), (f32, f32))> {
         let c = &self.companies[k];
         let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
@@ -2079,7 +2081,7 @@ impl Game {
             return None;
         }
         let t = self.towers.iter().copied().find(|&t| {
-            !self.crewed(t) && self.buildings[t as usize].as_ref().is_some_and(|b| b.built && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
+            !self.crewed(t) && self.buildings[t as usize].as_ref().is_some_and(|b| b.built && b.kind() != Kind::MageTower && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
         })?;
         let b = self.buildings[t as usize].as_ref()?;
         let spot = if b.kind().gun() {

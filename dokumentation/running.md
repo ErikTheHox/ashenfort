@@ -289,8 +289,8 @@ on it never reaches the game. (`dokumentation/debug-tools/`)
 **Opened in a game, every tower's ammunition is full at once** (since 2026-11-30, the owner: "if i
 press f8 after loading all towers should have full storage of amo"): each built bow tower's
 arrows (topped up with iron arrows to its quiver's room, the wooden ones it has kept), each
-ballista's bolts and each cannon tower's fire shells, whatever they held - made from nothing,
-counted as made, and the town marked as one the tools were used in (`Game::fill_tower_ammo`).
+ballista's bolts, each cannon tower's fire shells, each mage tower's rune stones and each thunder
+mortar's shells, whatever they held - made from nothing, counted as made, and the town marked as one the tools were used in (`Game::fill_tower_ammo`).
 
 **COMMANDS** - three switches, each kept with the game (and its save):
 
@@ -500,7 +500,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (406)
+### `tests/sim.rs` (407)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -662,7 +662,7 @@ Run by hand:
 - `haulers_carry_an_upgrade_before_other_loads`: An upgrade's materials go before any other civil load (the owner, 2026-11-30: they went last of all): with a site beside it out of everything - urgent loads - a center's haulers all set out first with the upgrade's.
 - `logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart`: The center's haulers bring wood in from a yard far out all day - on foot with no carts, by hand cart, by horse cart, or both - each load by what there is: a hand cart taken off by a hauler gone to other work is fetched back, and carts go home to the center at the end of the day.
 - `every_building_says_why_it_is_not_working`: Why a building is not working (`sim::why`): a site with no wood waits for it; one holding its wood with nobody about waits for builders; at night everything rests; a bakery with bakers and no flour is short of it.
-- `workers_help_build_when_hands_are_short`: While more sites want hands than there are free hands, the workmates beyond the first of each workplace help build (the owner, 2026-11-20: a growing town's 45 sites waited on a handful of jobless builders).
+- `workers_help_build_when_hands_are_short`: While more sites want hands than there are free hands, the workmates beyond the first of each workplace help build (the owner, 2026-11-20: a growing town's 45 sites waited on a handful of jobless builders) - but not those who make food.
 - `a_house_in_hand_snaps_to_sites_and_turns_free`: A house in the player's hand snaps to the plot beside a house - one still being built too - while it is turned the row's way; turned away, it goes where it is put; turned back, it snaps again (the owner, 2026-11-20).
 - `removing_an_untouched_site_leaves_no_footprint`: A site removed before anyone worked on it leaves the ground as it was: no bare footprint (the owner, 2026-11-20: a yard placed and removed at once left one); a building that stood leaves trodden earth.
 - `a_foresters_site_is_built_first`: A forester's hut is built before any other site, however far (the owner, 2026-11-20: "woodcutters should always be built first").
@@ -809,6 +809,7 @@ Run by hand:
 - `workers_living_by_each_others_work_swap`: The nearer worker takes over: woodcutters living by each other's hut, across the village, swap huts at midnight - each walk shorter, and the whole walked less.
 - `a_staffed_ballista_brings_down_a_giant_from_afar`: A ballista staffed with its own crew of two, bolts in its store: the first harm to a giant walking in is a bolt's, struck beyond a tower bow's reach, and the giant is brought down.
 - `a_company_posted_by_a_ballista_works_it`: A company posted by a ballista with no crew of its own works it - two of its men, swordsmen when it has no bowmen - and looses its bolts at a giant coming in.
+- `a_company_posted_by_a_mage_tower_casts_nothing`: A mage tower is its own mage's alone: a company posted by one without works nothing there, up on it or beside it, and it casts at none of the dead in reach (magic-plan.md).
 - `an_arrowsmith_makes_bolts_for_a_ballista`: An arrowsmith with a ballista to keep makes bolts - wood carried to it, iron from the stores - and the haulers carry them to the ballista.
 - `woodcutters_drive_their_logs_in_a_timber_wagon`: A woodcutter's hut with a horse keeps a timber wagon: its woodcutters stack the logs at the hut, and once a wagon load is there one of them drives it to a store and back.
 - `a_felled_tree_lies_until_it_is_chopped_up`: A forester's felled tree lies on the ground, its crown gone, until the same forester has chopped it up there - as long again as felling it - and only then is there wood; then it is gone from the map.
@@ -901,7 +902,7 @@ Run by hand:
 - `an_animal_farms_rings_come_true`: An animal farm's rings come true (the owner, 2026-11-29): a fed pig farm's slaughter falls on the night `pig_nights` says, its ring full just before; a sheep farm's cull on the first night of autumn.
 - `no_field_is_sown_in_a_pen`: No farm sows on ground an animal farm keeps (the owner, 2026-11-30): a sheep farm's, a pig farm's and a horse farm's pen and the lane to its gate - built, and still sites with no fence up.
 - `a_farmer_walks_round_a_house_in_the_field`: A farmer stopped by something in the field other than their own barn - a house, a market, a stable - walks round it (`Game::drift_round`, a way from `Nav::search`), or else works from where they stand: never stands an hour idle against it. (Till 2026-11-30 they stepped to and fro a pixel there all day: the owner's town simulations, `tests/farm_stuck.rs`, a farm's hands stood so a whole spring.)
-- `a_villagers_site_not_begun_gives_way_to_the_players`: The villagers' sites do not block the player's (the owner, 2026-11-30: "we dont want auto geneated things to block buildings"): what `settle` marks is known as theirs (`Building::founded`), the player's never; a site of theirs nobody has begun gives way to a building the player places over it - taken away, the new one marked there - while one with work done on it, and the player's own site, still stand in the way.
+- `a_villagers_site_not_begun_gives_way_to_the_players`: The villagers' sites do not block the player's (the owner, 2026-11-30: "we dont want auto geneated things to block buildings"): what `settle` marks is known as theirs (`Building::founded`), the player's never; a site of theirs nobody has begun gives way to a building the player places over it - taken away, what was carried to it left there in a stack, the new one marked there - while one with work done on it, and the player's own site, still stand in the way.
 - `ctrl_click_stars_every_site_of_a_kind`: Ctrl+click on a site's star stars every site of its kind still going up (`Command::StarKind`, the owner, 2026-11-30), in the order they were marked, after those starred before; again, all starred, it takes their stars away - another kind's site keeps its own.
 - `the_town_hall_takes_in_nothing`: The town hall keeps nothing (since 2026-11-29), and nothing is put in it (the owner, 2026-11-30): a yard full of stone pulled down, the other yards full too, its stone goes over their room into the nearest - none into the hall, and none lost.
 - `soldiers_let_go_far_out_walk_round_a_mountain`: A company let go far out walks home round a mountain, never over it (the owner, 2026-12-01: "disbanded troops walks over mountins to go hom"): beyond its garrison's field a soldier goes by way of the hall on its map-wide field, as a horse does, not straight to the door.
@@ -983,7 +984,7 @@ Run by hand:
 - `the_start_is_a_steppe`: Round the start a steppe, room for a small town (the owner, 2026-11-26): on open land and in a valley, no tree's crown within 160 px of the start (200 px, its edge ragged by up to 40), and forest again further out.
 - `no_quarry_in_the_starting_opening`: No stone node in the opening the first town stands in (the owner, 2026-11-29: the coal and iron outcrops by the start, plain rock where they are no node of their own, had put a quarry's spot in it on 8 maps of 18) - and stone still within the villagers' reach of the start.
 - `a_node_cracks_the_ground`: A node shows as cracks in the ground with nothing in hand, the same every time; a building over it hides them.
-- `a_valley_has_side_gorges_beside_its_mouth`: A valley's side gorges (dokumentation/valley-ways-plan.md; the owner, 2026-11-30): one or two beside the mouth, on the east edge, the mouth first among the dead's ways; each opening apart from the mouth's, with mountain between them at the edge; each walked to from the start; and each as narrow as a small way (`RAID_SMALL_WAY`). The last of them through the north or the south edge, at its east end (the owner, 2026-12-03): both among these maps.
+- `a_valley_has_side_gorges_beside_its_mouth`: A valley's side gorges (dokumentation/valley-ways-plan.md; the owner, 2026-11-30): one or two beside the mouth, on the east edge, the mouth first among the dead's ways; each opening apart from the mouth's, with mountain between them at the edge; each walked to from the start; and each as narrow as a small way (`RAID_SMALL_WAY`).
 - `every_ore_on_the_home_hills`: The home hills (the owner, 2026-12-02: one of each mine "closer to the player spawn area, but not directly in his spawn area", and no resources within 100 px of the map's edge): on every layout and map size a node of each of the five ores out of the opening and within the villagers' mine search of the start, a mine of its kind placed on each; and no node within NODE_EDGE of the edge.
 
 ### `tests/mason.rs` (4)
@@ -1264,9 +1265,10 @@ Run by hand:
 - `a_towers_crew_slider_sets_its_crew`: A tower's panel has a slider for its crew: pressed two fifths along, a crew of four (the owner, 2026-11-26).
 - `a_ballista_shows_its_bolts_and_its_reload`: A ballista's and a cannon tower's panel show their ammunition and their reload as a ring, as a workshop's batch (the owner, 2026-11-30): the bolts or shells in store of the most, and how far wound or loaded - a quarter wound, a quarter of the ring.
 
-### `src/ui/card.rs` (3)
+### `src/ui/card.rs` (4)
 
 - `a_days_tip_is_the_day_pointed_at`: Pointed at, a chart of the days names that day alone; off its bars, the year (the owner, 2026-11-24).
+- `a_workplace_put_first_says_so_pointed_at`: A workplace put first says so when it is only pointed at.
 - `a_yards_card_lists_its_goods_with_boxes`: An arrow supply is one box of 600 arrows, iron-headed and wooden sharing it (the owner, 2026-11-26: its card said 60, the sheaves of both kinds added up): its card counts by the arrow.
 - `an_arrow_supply_holds_six_hundred_arrows`: An arrow supply holds six hundred arrows.
 
