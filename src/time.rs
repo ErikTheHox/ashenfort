@@ -95,6 +95,18 @@ impl Clock {
         (strength, toward.fract())
     }
 
+    /// How much of winter's cold there is: all of it in winter, CHILL_SHARE
+    /// in the CHILL_DAYS before and after it - not in the first spring.
+    pub fn cold(&self) -> f32 {
+        let d = self.day_of_season();
+        match self.season() {
+            WINTER => 1.0,
+            AUTUMN if d >= SEASON_DAYS - CHILL_DAYS => CHILL_SHARE,
+            SPRING if d < CHILL_DAYS && self.year() > 0 => CHILL_SHARE,
+            _ => 0.0,
+        }
+    }
+
     pub fn day_of_season(&self) -> u32 {
         self.day() % SEASON_DAYS
     }
