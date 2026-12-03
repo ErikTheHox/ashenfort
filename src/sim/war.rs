@@ -813,21 +813,34 @@ impl Game {
             // (A ballista's crew works the machine: no kit, no quiver.)
             // (Nor a cannon tower's.)
             let ballista = b.kind().gun();
-            let kitted = |arm: Arm| {
+            let stocked = |arm: Arm| {
                 let gear: &[(Cargo, u32)] = if ballista { &[] } else { kit(arm) };
+                !gear.iter().any(|&(c, n)| self.kit_sources(c, g as u16).map(|(_, have)| have).sum::<u32>() < n + self.kit_claimed(c))
+            };
+            // (No bow in store: a villager with their own will do.)
+            let kitted = |arm: Arm| {
                 let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
-                quiver && !gear.iter().any(|&(c, n)| self.kit_sources(c, g as u16).map(|(_, have)| have).sum::<u32>() < n + self.kit_claimed(c))
+                quiver && (stocked(arm) || arm.bow() && self.recruit_from(day, true, true).is_some())
             };
             let Some(k) = self.companies.iter().position(|c| c.home == g as u16 && c.short() && kitted(c.arm)) else { return false };
             let arm = self.companies[k].arm;
             let gear: &[(Cargo, u32)] = if ballista { &[] } else { kit(arm) };
-            let Some(i) = self.recruit_from(day) else { return false };
+            let bowman = arm.bow() && !ballista;
+            let Some(i) = self.recruit_from(day, bowman, bowman && !stocked(arm)) else { return false };
             let n = self.npcs.swap_remove(i);
             self.release(&n);
+            // Their own bow is a bowman's kit (the owner, 2026-12-03; gone
+            // with them before); any other hands it in. Their few arrows go
+            // to the garrison, where a bowman's quiver is filled.
+            let own_bow = n.bow && bowman;
+            if n.bow && !bowman {
+                self.put_whole(g as u16, Cargo::Bows, 1);
+            }
+            self.put_arrows(g as u16, n.iron_arrows, n.arrows - n.iron_arrows);
             let company = self.companies[k].id;
             let mut s = Soldier::fresh(n.id, n.x, n.y, g as u16, arm, company);
             (s.born, s.dies) = (n.born, n.dies);
-            s.kit_due = gear.iter().flat_map(|&(c, n)| std::iter::repeat_n(c, n as usize)).collect();
+            s.kit_due = gear.iter().filter(|&&(c, _)| !(own_bow && c == Cargo::Bows)).flat_map(|&(c, n)| std::iter::repeat_n(c, n as usize)).collect();
             // (Found at the levy just now, so a source is there.)
             self.fetch_kit(&mut s);
             if let Some(b) = self.buildings[g].as_mut() {
@@ -845,9 +858,11 @@ impl Game {
     /// The villager a garrison takes next, if any may go: one who can be
     /// spared - without work, or a logistics center's temp - first, then
     /// anyone grown, those in the trades last in the work order first (at a
-    /// workplace put first, last of all). Never a guard of the hall.
-    fn recruit_from(&self, day: u32) -> Option<usize> {
-        let grown = |n: &npc::Npc| !n.guest && n.adult(day) && !n.on_the_way() && self.hall != Some(n.job);
+    /// workplace put first, last of all). Never a guard of the hall. Of those
+    /// alike, for a bowman (`bow`) one with a bow of their own, else one
+    /// without; with `must`, only those with one.
+    fn recruit_from(&self, day: u32, bow: bool, must: bool) -> Option<usize> {
+        let grown = |n: &npc::Npc| !n.guest && n.adult(day) && !n.on_the_way() && self.hall != Some(n.job) && (n.bow || !must);
         let spare = |n: &npc::Npc| match self.kind_of(n.job) {
             _ if n.temp => usize::MAX,
             None => usize::MAX,
@@ -855,7 +870,7 @@ impl Game {
             Some(_) if self.buildings[n.job as usize].as_ref().is_some_and(|b| b.first) => 0,
             Some(kind) => self.order.iter().position(|&k| k == kind).unwrap_or(0),
         };
-        (0..self.npcs.len()).filter(|&i| grown(&self.npcs[i])).map(|i| (spare(&self.npcs[i]), self.npcs[i].id, i)).max().map(|(.., i)| i)
+        (0..self.npcs.len()).filter(|&i| grown(&self.npcs[i])).map(|i| (spare(&self.npcs[i]), self.npcs[i].bow == bow, self.npcs[i].id, i)).max().map(|(.., i)| i)
     }
 
     /// Where a recruit of garrison `g` can take a piece of kit, and how
@@ -951,7 +966,8 @@ impl Game {
 
     /// A soldier at their garrison is let go: a villager again, at the age
     /// they were, coming out of its door; their kit goes back into its
-    /// store, a rider's horse into the stable.
+    /// store - but a bowman keeps the bow and a villager's few arrows, the
+    /// iron-headed first (the owner, 2026-12-03).
     fn dismiss(&mut self, i: usize) {
         let s = self.soldiers.swap_remove(i);
         self.discharge(&s);
@@ -963,7 +979,7 @@ impl Game {
         // (Less what a recruit had still to fetch.)
         // (A wooden shield by `shield`: a militiaman of a save from before
         // 2026-11-30 may have none.)
-        let mut gear: Vec<(Cargo, u32)> = kit(s.arm).iter().copied().filter(|&(c, _)| !s.kit_due.contains(&c) && c != Cargo::WoodShields).collect();
+        let mut gear: Vec<(Cargo, u32)> = kit(s.arm).iter().copied().filter(|&(c, _)| !s.kit_due.contains(&c) && !matches!(c, Cargo::WoodShields | Cargo::Bows)).collect();
         if s.arm == Arm::Bow && s.sword {
             gear.push((Cargo::Swords, 1));
         }
@@ -975,14 +991,21 @@ impl Game {
             2 => gear.push((Cargo::Mail, 1)),
             _ => {}
         }
+        // (A gun's crew has no bow.)
+        let bow = s.arm.bow() && !s.kit_due.contains(&Cargo::Bows) && !self.kind_of(g).is_some_and(|k| k.gun());
+        let wooden = s.arrows.saturating_sub(s.iron_arrows);
+        let iron_kept = if bow { s.iron_arrows.min(VILLAGER_ARROWS) } else { 0 };
+        let wood_kept = if bow { wooden.min(VILLAGER_ARROWS - iron_kept) } else { 0 };
+        let (iron, wood) = (s.iron_arrows - iron_kept, wooden - wood_kept);
         let sheaf = ARROW_SHEAF as u8;
-        gear.push((Cargo::Arrows, (s.iron_arrows / sheaf) as u32));
-        gear.push((Cargo::WoodArrows, (s.arrows.saturating_sub(s.iron_arrows) / sheaf) as u32));
+        gear.push((Cargo::Arrows, (iron / sheaf) as u32));
+        gear.push((Cargo::WoodArrows, (wood / sheaf) as u32));
         for (c, n) in gear.into_iter().filter(|&(_, n)| n > 0) {
             self.hand_in(g, c, n);
         }
+        self.put_arrows(g, iron % sheaf, wood % sheaf);
         let mut n = npc::Npc::new(s.id, door.0, door.1, s.born, s.dies);
-        n.at = g;
+        (n.at, n.bow, n.arrows, n.iron_arrows) = (g, bow, iron_kept + wood_kept, iron_kept);
         self.npcs.push(n);
     }
 

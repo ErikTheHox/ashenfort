@@ -1256,7 +1256,13 @@ impl Session {
             let mut ins = Vec::new();
             if need > 0 {
                 let most = if kind == Kind::CharcoalBurner { crate::config::KILN_WOOD } else { g.input_target(i) };
-                ins.push(stock(from, need as u32, b.input as u32 + b.goods[from as usize], most));
+                // (An arrowsmith's wooden arrows are given iron heads first.)
+                let wooden = b.goods[Cargo::WoodArrows as usize];
+                if kind == Kind::Arrowsmith && to == Cargo::Arrows && wooden > 0 {
+                    ins.push(stock(Cargo::WoodArrows, 1, wooden, crate::config::WOOD_ARROWS_HELD));
+                } else {
+                    ins.push(stock(from, need as u32, b.input as u32 + b.goods[from as usize], most));
+                }
             }
             // (A brewery's barrel for each brew.)
             let barrel = (kind == Kind::Brewery).then_some((Cargo::Barrels, 1));

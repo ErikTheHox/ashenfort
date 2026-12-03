@@ -779,7 +779,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
         Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD AND 1 IRON - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF - NEEDS A WOODWRIGHT AND A SMELTER FIRST"],
         Kind::Woodwright => &["A WOODEN SPEAR FROM 1 WOOD, A WOODEN SHIELD FROM 2", "THE MILITIA'S ARMS - WANTS NO IRON"],
-        Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE GARRISONS' BOWMEN ARE SHORT OF"],
+        Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD, GIVEN IRON HEADS LATER", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE GARRISONS' BOWMEN ARE SHORT OF"],
         Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
         Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
         // (What each recruit takes is their band: `hired`.)
@@ -3311,17 +3311,19 @@ impl Session {
 
         // The watched villager's note, at the top left, kept up to date, laid
         // out like a building's card (the owner, 2026-11-22): their title,
-        // a rule; what they do and why, their cart, what they wear
-        // (`Game::explain`); what they carry, its icon and figure; a rule,
-        // and how to let them go.
+        // a rule; what they do and why (`Game::explain`); what they have with
+        // them as a store's goods are listed, icon, name and figure
+        // (`Game::carried_by`); a rule, and how to let them go.
         if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
             let title = self.game.who(n);
             let lines: Vec<String> = self.game.explain(n).iter().flat_map(|l| wrap(l, (fw as i32 / 2).max(160))).collect();
-            let carry = (n.carry > 0).then(|| (n.cargo, format!("CARRYING {} {}", n.cargo.shown(n.carry as u32), n.cargo.name())));
+            let carried = self.game.carried_by(n);
             let close = "ESC OR A CLICK ELSEWHERE LETS THEM GO";
             const RULE_H: i32 = 5;
-            let carry_h = if carry.is_some() { art::ICON + 2 } else { 0 };
-            let w = lines.iter().map(|l| text_width(l)).chain([text_width(&title), text_width(close)]).chain(carry.iter().map(|(_, t)| art::ICON + 3 + text_width(t))).chain([text_width(&title) + 40]).max().unwrap_or(0) + 2 * NOTE_PAD;
+            const ROW_H: i32 = LINE + 2;
+            let figure_w = carried.iter().map(|(.., k)| text_width(&k.to_string())).max().unwrap_or(0) + CHAR_W;
+            let carry_h = LINE + RULE_H + carried.len().max(1) as i32 * ROW_H;
+            let w = lines.iter().map(|l| text_width(l)).chain([text_width(&title), text_width(close)]).chain(carried.iter().map(|(_, name, _)| art::TOP_ICON + 3 + figure_w + text_width(name))).chain([text_width(&title) + 40]).max().unwrap_or(0) + 2 * NOTE_PAD;
             let h = (lines.len() as i32 + 2) * LINE + 2 * RULE_H + carry_h + 2 * NOTE_PAD - 3;
             // (Right of the left-hand buttons, so as not to cover them.)
             let (x, y) = (beside_side_buttons(), TOP_BAR + 4);
@@ -3338,10 +3340,20 @@ impl Session {
                 text(ui, px, py, line, colour);
                 py += LINE;
             }
-            if let Some((cargo, t)) = &carry {
-                art::goods_icon(ui, *cargo as usize, px, py);
-                text(ui, px + art::ICON + 3, py + (art::ICON - CHAR_H) / 2, t, INK);
-                py += carry_h;
+            ui.rect(px, py + 1, inner, 1, art::pal::WOOD_LIGHT);
+            py += RULE_H;
+            text(ui, px, py, "CARRIES", DIM);
+            py += LINE;
+            if carried.is_empty() {
+                text(ui, px, py, "NOTHING", DIM);
+                py += ROW_H;
+            }
+            for (cargo, name, k) in &carried {
+                let ty = py + (ROW_H - 1 - CHAR_H) / 2;
+                art::goods_icon_small(ui, *cargo as usize, px, py + (ROW_H - 1 - art::TOP_ICON) / 2);
+                text(ui, px + art::TOP_ICON + 3, ty, &k.to_string(), INK);
+                text(ui, px + art::TOP_ICON + 3 + figure_w, ty, name, INK);
+                py += ROW_H;
             }
             ui.rect(px, py + 1, inner, 1, art::pal::WOOD_LIGHT);
             py += RULE_H;

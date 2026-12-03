@@ -1096,6 +1096,10 @@ pub const ARROW_TICKS: u32 = 480;
 pub const WOOD_ARROW_TICKS: u32 = 360;
 pub const WOOD_ARROW_BITE: f32 = 0.5;
 pub const ARROW_SHEAF: u32 = 20;
+/// Wooden arrows are given iron heads (the owner, 2026-12-03): an arrowsmith
+/// with iron to be had is brought up to WOOD_ARROWS_HELD sheaves of them, and
+/// makes its iron-headed ones from those before fresh wood.
+pub const WOOD_ARROWS_HELD: u32 = 4;
 /// A weaponsmith also makes iron armour from two units of iron, one of
 /// coal and MAIL_LEATHER of leather, drawn from the stores; a leatherworker leather armour from two
 /// hides. Soldiers put it on at their garrison - bowmen leather first,

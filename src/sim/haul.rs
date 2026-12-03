@@ -86,7 +86,8 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         // (And a day's leather for mail, since 2026-12-02.)
         Kind::Weaponsmith if b.goods[Iron as usize] >= 2 => vec![(Iron, b.day_units(2, SWORD_TICKS)), (Coal, b.day_units(1, SWORD_TICKS)), (Leather, b.day_units(MAIL_LEATHER, MAIL_TICKS))],
         Kind::Weaponsmith => vec![(Iron, b.day_units(2, SWORD_TICKS)), (Leather, b.day_units(MAIL_LEATHER, MAIL_TICKS))],
-        Kind::Arrowsmith => vec![(Iron, b.day_units(1, ARROW_TICKS))],
+        // (And wooden arrows, to be given iron heads: `Game::supplies_at`.)
+        Kind::Arrowsmith => vec![(Iron, b.day_units(1, ARROW_TICKS)), (WoodArrows, WOOD_ARROWS_HELD)],
         // Leather for its coats.
         Kind::Weaver => vec![(Leather, b.day_units(1, COAT_TICKS))],
         Kind::Smelter => vec![(Coal, b.day_units(SMELT_BATCH as u32, SMELT_TICKS * SMELT_BATCH as u32))],
@@ -641,12 +642,15 @@ impl Game {
                     continue;
                 }
                 // (The soldiers' ale is theirs: never an alehouse's.)
-                let holds = |&&(s, sb): &&(u16, &Building)| free(s, sb, c) > 0 && !(c == Cargo::Ale && sb.kind().is_military());
+                // (Nor their wooden arrows, for iron heads, while they hold
+                // fewer iron-headed ones - but the armory's.)
+                let quivers = |sb: &Building| c == Cargo::WoodArrows && sb.kind().is_military() && sb.kind() != Kind::Armory && sb.goods[Cargo::Arrows as usize] < sb.goods[c as usize];
+                let holds = |&&(s, sb): &&(u16, &Building)| free(s, sb, c) > 0 && !(c == Cargo::Ale && sb.kind().is_military()) && !quivers(sb);
                 if let Some(&(s, sb)) = stores.iter().chain(yards.iter().filter(|_| !b.built)).filter(holds).min_by(|x, y| apart(x.1, b).total_cmp(&apart(y.1, b))) {
                     let loads = (keep - have).div_ceil(load).clamp(1, 3);
                     // (Tools while it has fewer than one a place.)
                     let tools_short = c == Cargo::Tools && b.goods[c as usize] < b.jobs() as u32;
-                    hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: starred || tools_short || (b.goods[c as usize] + felled == 0 && c != Cargo::Carts && !yard), amount: (keep - have).min(free(s, sb, c)), asked: false });
+                    hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: starred || tools_short || (b.goods[c as usize] + felled == 0 && !matches!(c, Cargo::Carts | Cargo::WoodArrows) && !yard), amount: (keep - have).min(free(s, sb, c)), asked: false });
                 }
             }
         }

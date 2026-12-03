@@ -13867,6 +13867,87 @@ fn an_arrowsmith_arms_the_villagers() {
     assert!(game.buildings[fletcher as usize].as_ref().unwrap().made[0] > 0, "made at the arrowsmith's");
 }
 
+/// A villager with a bow of their own is raised a bowman with it, though no
+/// store has one; raised a swordsman, hands it in; and a bowman let go keeps
+/// the bow and a villager's arrows (the owner, 2026-12-03).
+#[test]
+fn a_villagers_own_bow_goes_with_them() {
+    let town = |arm: Arm| {
+        let (mut game, _) = bow_town(101, 0, 0, true);
+        let g = game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::Garrison)).unwrap() as u16;
+        for n in game.npcs.iter_mut() {
+            (n.bow, n.arrows, n.iron_arrows) = (true, VILLAGER_ARROWS, 0);
+        }
+        for (c, n) in [(Cargo::Arrows, 20), (Cargo::Swords, 2), (Cargo::Shields, 2)] {
+            game.put(g, c, n);
+        }
+        game.apply(Command::Hire(g, 2, arm)).unwrap();
+        run(&mut game, DAY_TICKS / 2);
+        assert_eq!(game.soldiers.len(), 2, "both raised");
+        (game, g)
+    };
+    let (mut game, g) = town(Arm::Bow);
+    assert_eq!(game.stock(Cargo::Bows), 0, "no bow taken from a store, none left over");
+    assert!(game.soldiers.iter().all(|s| s.kit_due.is_empty() && s.iron_arrows as u32 == ARROWS_CARRIED), "bows in hand, quivers of iron-headed arrows");
+    let ids: Vec<u32> = game.soldiers.iter().map(|s| s.id).collect();
+    let company = game.companies[0].id;
+    game.apply(Command::Disband(company)).unwrap();
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if game.soldiers.is_empty() {
+            break;
+        }
+    }
+    let kept: Vec<_> = game.npcs.iter().filter(|n| ids.contains(&n.id)).map(|n| (n.bow, n.arrows, n.iron_arrows)).collect();
+    assert_eq!(kept, vec![(true, VILLAGER_ARROWS, VILLAGER_ARROWS); 2], "villagers again, their bows with them");
+    assert_eq!(game.buildings[g as usize].as_ref().unwrap().goods[Cargo::Bows as usize], 0, "no bow handed in");
+    let (game, _) = town(Arm::Sword);
+    assert_eq!(game.stock(Cargo::Bows), 2, "the swordsmen's bows handed in");
+}
+
+/// An arrowsmith with iron makes no wooden arrows, swords wanted or not, and
+/// gives those in store iron heads, with no fresh wood (the owner, 2026-12-03).
+#[test]
+fn wooden_arrows_are_given_iron_heads() {
+    let (mut game, armory) = bow_town(102, 0, 0, true);
+    let fletcher = game.place_built(pose(Kind::Arrowsmith, 256.0, 120.0, 0.0, 1.0)).unwrap();
+    game.set_stock(Cargo::Wood, 400);
+    game.set_stock(Cargo::Iron, 200);
+    game.put(armory, Cargo::WoodArrows, 8);
+    run(&mut game, 10);
+    assert!(game.arm_wants(Kind::Weaponsmith).iter().any(|&(c, n)| c == Cargo::Swords && n > 0), "swords wanted too");
+    assert!(game.arm_wants(Kind::Arrowsmith).iter().all(|w| w.0 != Cargo::WoodArrows), "no wooden arrows wanted with iron there");
+    let mut most = 0;
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        let b = game.buildings[fletcher as usize].as_ref().unwrap();
+        assert!(b.stored == 0 || b.making != Cargo::WoodArrows, "a wooden sheaf made with iron there");
+        most = most.max(b.goods[Cargo::WoodArrows as usize]);
+    }
+    assert!((1..=WOOD_ARROWS_HELD).contains(&most), "wooden sheaves brought to be headed: {most}");
+    assert!(game.stock(Cargo::WoodArrows) < 8 && game.count(Cargo::Arrows) > 0, "wooden {} iron-headed {}", game.stock(Cargo::WoodArrows), game.count(Cargo::Arrows));
+}
+
+/// A villager with wooden arrows changes them for iron-headed ones at a
+/// store that has them; the wooden ones stay there (the owner, 2026-12-03).
+#[test]
+fn villagers_change_wooden_arrows_for_iron() {
+    let (mut game, _) = bow_town(103, 0, 0, false);
+    for n in game.npcs.iter_mut() {
+        (n.bow, n.arrows, n.iron_arrows) = (true, VILLAGER_ARROWS, 0);
+    }
+    // (In every store that takes them, so some lie where villagers go.)
+    for i in 0..game.buildings.len() as u16 {
+        if game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store()) {
+            game.put(i, Cargo::Arrows, 10);
+        }
+    }
+    run(&mut game, 2 * DAY_TICKS);
+    let iron = game.npcs.iter().filter(|n| n.iron_arrows == VILLAGER_ARROWS).count() as u32;
+    let wooden = game.stock(Cargo::WoodArrows) * 2 + game.half_sheaves.iter().filter(|h| !h.1).count() as u32;
+    assert!(iron > 0 && wooden == iron, "{iron} changed, {wooden} half sheaves of wooden arrows left for them");
+}
+
 /// A wall crosses a river up to WALL_WATER_SPAN wide (the owner,
 /// 2026-11-23), standing in it; wider water and the sea it leaves out.
 #[test]

@@ -1452,3 +1452,6 @@ core. After: 24 over 16.6 ms, 2 over 33 ms, worst 80 ms; mean 1.5 ms (1.6 before
 | Map generation | about 35-40 s |
 | Map-wide flow field | about 2.2 s, on the fields' own threads, every 1,800 ticks |
 925. Soldiers have ale (`tests/sim.rs`, `soldiers_have_ale_at_the_alehouse_and_at_their_tower`, since 2026-12-03): a garrison's go to the alehouse of an evening, a third at a time, home by night and not with the dead near; a tower's crew drinks what is brought there; with ale they hit a tenth harder.
+926. A villager's own bow goes with them (`tests/sim.rs`, `a_villagers_own_bow_goes_with_them`, since 2026-12-03): raised a bowman with it, no bow in any store; a swordsman hands it in; disbanded, the bowman keeps it and ten iron-headed arrows.
+927. Wooden arrows are given iron heads (`tests/sim.rs`, `wooden_arrows_are_given_iron_heads`, since 2026-12-03): with iron there an arrowsmith makes no wooden ones, swords wanted too, and those in the armory are brought to it and headed.
+928. Villagers change wooden arrows for iron-headed at a store that has them, the wooden ones left there (`tests/sim.rs`, `villagers_change_wooden_arrows_for_iron`, since 2026-12-03).
