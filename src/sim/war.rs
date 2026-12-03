@@ -65,6 +65,9 @@ pub enum Duty {
     /// By day, at the training ground `Soldier::store` or on the way there
     /// from their garrison (`Game::train`): drilling there is training.
     Train,
+    /// Of an evening, at the alehouse `Soldier::store` or on the way there
+    /// from their garrison.
+    Ale,
 }
 
 /// A company's order, the player's: how it meets the dead.
@@ -340,8 +343,7 @@ pub struct Arrow {
     /// A ballista's bolt: BOLT_HIT where it comes down within BOLT_REACH.
     pub bolt: bool,
     /// How much harder it strikes than a plain arrow: loosed by soldiers
-    /// of a garrison with an inn near (`Game::rallied`), or trained
-    /// (`Soldier::drill`) - `Game::hit`.
+    /// with ale (`Soldier::had_ale`) or trained (`Soldier::drill`) - `Game::hit`.
     #[serde(default)]
     pub more: f32,
     /// A cannon tower's fire shell: where it comes down, a blast
@@ -475,6 +477,9 @@ pub struct Soldier {
     /// Days of drill at a training ground (`Game::train`), up to TRAIN_DAYS.
     #[serde(default)]
     pub trained: f32,
+    /// The day they last had ale (`had_ale`).
+    #[serde(default)]
+    pub ale_day: Option<u32>,
 }
 
 impl Soldier {
@@ -513,7 +518,13 @@ impl Soldier {
             born: 0,
             dies: i32::MAX,
             trained: 0.0,
+            ale_day: None,
         }
+    }
+
+    /// Ale in the past ALE_DAYS days.
+    pub fn had_ale(&self, day: u32) -> bool {
+        self.ale_day.is_some_and(|d| d <= day && day - d <= ALE_DAYS)
     }
 
     /// The blows it takes to fell this soldier: more in armour.
@@ -1017,16 +1028,17 @@ impl Game {
         (s.path, s.next, s.duty) = (path, 0, Duty::ToGarrison);
     }
 
-    /// Out of their garrison's front door and on the way to training ground
-    /// `t` (`Duty::Train`) - false, staying in, with no way there.
-    fn to_ground(&mut self, s: &mut Soldier, t: u16) -> bool {
+    /// Out of their garrison's front door and on the way to `t`: a training
+    /// ground (`Duty::Train`) or an alehouse (`Duty::Ale`) - false, staying
+    /// in, with no way there.
+    fn set_out(&mut self, s: &mut Soldier, t: u16, duty: Duty) -> bool {
         let door = |i: u16| self.buildings.get(i as usize).and_then(|b| b.as_ref()).map(|b| b.door_px());
         let (Some(from), Some(to)) = (door(s.garrison), door(t)) else { return false };
         let mut path = Vec::new();
         if !self.fields.get(t as usize).and_then(|f| f.as_ref()).is_some_and(|f| self.nav.route(f, from, to, false, s.id, STRAY, &mut path)) {
             return false;
         }
-        (s.x, s.y, s.path, s.next, s.duty, s.store, s.drilling) = (from.0, from.1, path, 0, Duty::Train, t, false);
+        (s.x, s.y, s.path, s.next, s.duty, s.store, s.drilling) = (from.0, from.1, path, 0, duty, t, false);
         true
     }
 
@@ -1051,11 +1063,21 @@ impl Game {
     /// garrison. Those with nothing to eat for STARVE_DAYS die.
     pub(super) fn keep_soldiers(&mut self) {
         self.issue_swords();
+        let day = self.clock.day();
         let mut soldiers = std::mem::take(&mut self.soldiers);
         soldiers.retain_mut(|s| {
             // Out with their company at its post, they live on its camp's
             // kitchen tent: a meal and water a day, or they go hungry.
             let out = (s.duty != Duty::Garrison && self.company(s.company).is_some_and(|c| c.formed && c.out)).then_some(s.company);
+            // Ale too, every ALE_DAYS: from the camp's kitchen, or the post
+            // whose crew they are.
+            if s.ale_day.is_none_or(|d| day >= d + ALE_DAYS) {
+                let from = if let Some(company) = out { self.kitchen_of(company) } else { Some(s.garrison).filter(|&g| self.kind_of(g).is_some_and(crew_post)) };
+                if from.is_some_and(|g| self.take(g, Cargo::Ale, 1) == 1) {
+                    self.tally(Cargo::Ale, 0, 1);
+                    s.ale_day = Some(day);
+                }
+            }
             if let Some(company) = out {
                 // A meal from the camp's kitchen, else from their own
                 // garrison's store, which haulers keep stocked, else from
@@ -1257,11 +1279,12 @@ impl Game {
         }
         self.step_companies();
         let t = self.clock.day_frac();
-        let (wake, evening, _) = self.clock.schedule();
+        let (wake, evening, bed) = self.clock.schedule();
         // No drill while the dead are near: those at drill run back in, to
         // come out of the front door with the rest.
         let (cx, cy) = self.centre();
-        let daytime = t >= wake && t < evening && !self.dead_near(cx, cy, THREAT_RADIUS);
+        let safe = t >= wake && t < bed && !self.dead_near(cx, cy, THREAT_RADIUS);
+        let (daytime, outing, today) = (safe && t < evening, safe && t >= evening, self.evening_day());
         // Each soldier's place at drill: by their order in their garrison, so
         // it stays theirs while others come and go.
         let mut order: Vec<(u16, u32, usize)> = self.soldiers.iter().enumerate().map(|(i, s)| (s.garrison, s.id, i)).collect();
@@ -1331,7 +1354,7 @@ impl Game {
                 Duty::Garrison => {
                     let Some(Some(b)) = self.buildings.get(s.garrison as usize) else { continue };
                     let k = place[i];
-                    let (pose, kind) = (b.pose, b.kind());
+                    let (pose, kind, inn) = (b.pose, b.kind(), b.inn);
                     // The drill yard is behind: out by the back door, to one's
                     // place; and back in the same way when drill is over.
                     let back = pose.world(0.0, -b.kind().front() - 1.0);
@@ -1355,8 +1378,15 @@ impl Game {
                     // ground, while it has room and there is more to learn
                     // (those at drill in the yard stay there till evening).
                     let ground = self.ground_of.get(s.garrison as usize).copied().unwrap_or(NONE);
-                    if daytime && !called && !s.drilling && !s.trained_up() && on_ground.get(ground as usize).is_some_and(|&n| n < TRAIN_PLACES) && self.to_ground(s, ground) {
+                    if daytime && !called && !s.drilling && !s.trained_up() && on_ground.get(ground as usize).is_some_and(|&n| n < TRAIN_PLACES) && self.set_out(s, ground, Duty::Train) {
                         on_ground[ground as usize] += 1;
+                        continue;
+                    }
+                    // Of an evening, a third of them to the alehouse near by.
+                    let turn = (s.id + today).is_multiple_of(3) && s.ale_day != Some(today);
+                    let ale = self.buildings.get(inn as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.goods[Cargo::Ale as usize] > 0);
+                    if outing && turn && ale && !called && !s.drilling && self.set_out(s, inn, Duty::Ale) {
+                        s.timer = 0;
                         continue;
                     }
                     if daytime && k < DRILL_PLACES && !called {
@@ -1408,6 +1438,41 @@ impl Game {
                     } else {
                         stride(s, at);
                     }
+                }
+                Duty::Ale => {
+                    let inn = s.store;
+                    let company = self.company(s.company);
+                    // Called out: from here to the company.
+                    if company.is_some_and(|c| c.formed) {
+                        (s.duty, s.next) = (Duty::Line, 0);
+                        s.path.clear();
+                        continue;
+                    }
+                    let pose = self.buildings.get(inn as usize).and_then(|b| b.as_ref()).filter(|b| b.built && b.kind().is_inn()).map(|b| b.pose);
+                    let Some(pose) = pose.filter(|_| outing && company.is_some()) else {
+                        let g = s.garrison;
+                        self.route_soldier(s, g);
+                        continue;
+                    };
+                    if s.next < s.path.len() {
+                        walk(s, s.speed());
+                        continue;
+                    }
+                    // A mug, drunk at a table; then home. None left: home.
+                    if s.timer == 0 && s.ale_day != Some(today) && self.take_here(inn, Cargo::Ale, 1) == 1 {
+                        self.tally(Cargo::Ale, 0, 1);
+                        (s.ale_day, s.timer) = (Some(today), SOLDIER_MUG);
+                    }
+                    s.timer = s.timer.saturating_sub(1);
+                    if s.timer == 0 {
+                        let g = s.garrison;
+                        self.route_soldier(s, g);
+                        continue;
+                    }
+                    let seats = pose.seats();
+                    let ((u, v), (lu, lv)) = seats[s.id as usize % seats.len()];
+                    stride(s, pose.world(u, v));
+                    s.look = pose.world(lu, lv);
                 }
                 Duty::Line => self.fight(s),
                 Duty::Asleep => {
@@ -1546,7 +1611,7 @@ impl Game {
                 let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
                 let d = (ax - at.0).hypot(ay - at.1).max(0.01);
                 let left = (d / ARROW_SPEED).ceil() as u16;
-                // (The town guards are no soldiers: never rallied; only the
+                // (The town guards are no soldiers: no ale of theirs; only the
                 // tower's training.)
                 self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, more, shell: false, thunder: false, from: tower });
                 self.hear(Noise::Bow, at.0, at.1);
@@ -1592,8 +1657,7 @@ impl Game {
         let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * BOLT_SPREAD;
         let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
         let left = ((ax - at.0).hypot(ay - at.1) / BOLT_SPEED).ceil().max(1.0) as u16;
-        let rallied = self.buildings[b as usize].as_ref().is_some_and(|b| b.inn != NONE);
-        let more = if rallied { TAVERN_FIGHT } else { 0.0 };
+        let more = self.crew_ale(b);
         self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, more, shell: false, thunder: false, from: b });
         self.hear(Noise::Ballista, at.0, at.1);
     }
@@ -1673,7 +1737,6 @@ impl Game {
             return;
         }
         let at = (bd.pose.x, bd.pose.y);
-        let rallied = bd.inn != NONE;
         let Some(target) = self.cannon_aim(b) else { return };
         if self.take(b, Cargo::FireShells, 1) == 0 {
             return;
@@ -1685,7 +1748,7 @@ impl Game {
             (bd.winding, bd.aim) = (CANNON_RELOAD * CANNON_CREW as u16, (ax, ay));
         }
         let left = ((ax - at.0).hypot(ay - at.1) / SHELL_SPEED).ceil().max(1.0) as u16;
-        let more = if rallied { TAVERN_FIGHT } else { 0.0 };
+        let more = self.crew_ale(b);
         self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: false, more, shell: true, thunder: false, from: b });
         self.hear(Noise::Cannon, at.0, at.1);
     }
@@ -1700,7 +1763,6 @@ impl Game {
             return;
         }
         let at = (bd.pose.x, bd.pose.y);
-        let rallied = bd.inn != NONE;
         let Some(target) = self.mortar_aim(b) else { return };
         if self.take(b, Cargo::ThunderShells, 1) == 0 {
             return;
@@ -1712,7 +1774,7 @@ impl Game {
             (bd.winding, bd.aim) = (MORTAR_RELOAD * MORTAR_CREW as u16, (ax, ay));
         }
         let left = ((ax - at.0).hypot(ay - at.1) / MORTAR_SPEED).ceil().max(1.0) as u16;
-        let more = if rallied { TAVERN_FIGHT } else { 0.0 };
+        let more = self.crew_ale(b);
         self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: false, more, shell: true, thunder: true, from: b });
         self.hear(Noise::Mortar, at.0, at.1);
     }
@@ -1790,7 +1852,7 @@ impl Game {
         if crew == 0 || bd.winding > 0 || (bd.charge == 0 && bd.goods[Cargo::RuneStones as usize] == 0) {
             return;
         }
-        let (at, rallied) = ((bd.pose.x, bd.pose.y), bd.inn != NONE);
+        let at = (bd.pose.x, bd.pose.y);
         let Some(first) = self.mage_aim(b) else { return };
         if self.buildings[b as usize].as_ref().is_some_and(|bd| bd.charge == 0) {
             if self.take(b, Cargo::RuneStones, 1) == 0 {
@@ -1805,7 +1867,7 @@ impl Game {
         if let Some(Some(bd)) = self.buildings.get_mut(b as usize) {
             (bd.winding, bd.aim, bd.charge) = (MAGE_RELOAD * MAGE_CREW as u16, first_at, bd.charge - 1);
         }
-        let more = if rallied { TAVERN_FIGHT } else { 0.0 };
+        let more = self.crew_ale(b);
         let struck = self.chain(first, MAGE_HIT, MAGE_JUMPS, more, b);
         self.zaps.push(Zap { from: at, struck, tick });
         self.hear(Noise::Zap, at.0, at.1);
@@ -2988,8 +3050,8 @@ impl Game {
                     let s = &mut self.soldiers[i];
                     (s.x, s.y, s.duty, s.path, s.next) = (door.0, door.1, Duty::Line, path, 0);
                 }
-                // (At the training ground, or on the way: from there.)
-                Duty::ToGarrison | Duty::Train if !recruit => {
+                // (At the training ground or the alehouse, or on the way: from there.)
+                Duty::ToGarrison | Duty::Train | Duty::Ale if !recruit => {
                     let s = &mut self.soldiers[i];
                     (s.duty, s.next, s.drilling) = (Duty::Line, 0, false);
                     s.path.clear();
@@ -3484,7 +3546,7 @@ impl Game {
                 (s.cool, s.fought) = (MILITIA_SWING, 0);
             }
             Arm::Bow if s.arrows > 0 => {
-                let aim = self.lead(k, (s.x, s.y), ARROW_SPEED);
+                let aim = self.lead(k, (s.x, s.y), self.arrow_speed(s));
                 self.loose(s, aim)
             }
             // Out of arrows, and nowhere near to be had with the way clear
@@ -3635,26 +3697,38 @@ impl Game {
         })
     }
 
-    /// Does this soldier's garrison have an alehouse within a walk
-    /// (marked daily, `Game::tend_inns`): they fight TAVERN_FIGHT harder.
-    pub fn rallied(&self, s: &Soldier) -> bool {
-        self.buildings.get(s.garrison as usize).and_then(|b| b.as_ref()).is_some_and(|b| is_garrison(b.kind()) && b.inn != NONE)
+    /// How much harder the shots of a ballista, cannon, mortar or mage tower
+    /// hit: TAVERN_FIGHT, for the share of the soldiers at it with ale.
+    fn crew_ale(&self, b: u16) -> f32 {
+        let Some(Some(bd)) = self.buildings.get(b as usize) else { return 0.0 };
+        let day = self.clock.day();
+        let (mut crew, mut merry) = (0, 0);
+        for s in self.soldiers.iter().filter(|s| s.visible() && bd.pose.contains(s.x, s.y, 1.0)) {
+            crew += 1;
+            merry += s.had_ale(day) as u32;
+        }
+        TAVERN_FIGHT * merry as f32 / crew.max(1) as f32
     }
 
-    /// How much harder this soldier strikes: TAVERN_FIGHT rallied, and
+    /// How much harder this soldier strikes: TAVERN_FIGHT with ale, and
     /// their training (`Soldier::drill`) on top.
     pub fn fights_harder(&self, s: &Soldier) -> f32 {
-        (if self.rallied(s) { TAVERN_FIGHT } else { 0.0 }) + s.drill()
+        (if s.had_ale(self.clock.day()) { TAVERN_FIGHT } else { 0.0 }) + s.drill()
     }
 
     /// A hit of `points`, `more` harder: `points` x `more` points more on
     /// average - the whole of it, and one more with the chance of what is
-    /// left over (rallied alone, one more with a chance of `points` x
+    /// left over (with ale alone, one more with a chance of `points` x
     /// TAVERN_FIGHT, as before the training ground).
     fn hit(&mut self, points: u8, more: f32) -> u8 {
         let extra = points as f32 * more;
         let whole = extra.floor();
         points.saturating_add(whole as u8).saturating_add((extra > whole && self.rng.f32() < extra - whole) as u8)
+    }
+
+    /// How fast this soldier's arrows fly: ALE_ARROW faster with ale.
+    fn arrow_speed(&self, s: &Soldier) -> f32 {
+        ARROW_SPEED + if s.had_ale(self.clock.day()) { ALE_ARROW } else { 0.0 }
     }
 
     /// A soldier looses an arrow from their quiver at the dead at `at`
@@ -3663,7 +3737,7 @@ impl Game {
         let spread = |r: &mut crate::rng::Rng| (r.f32() - 0.5) * 2.0 * ARROW_SPREAD;
         let (ax, ay) = (tx + spread(&mut self.rng), ty + spread(&mut self.rng));
         let d = (ax - s.x).hypot(ay - s.y).max(0.01);
-        let left = (d / ARROW_SPEED).ceil() as u16;
+        let left = (d / self.arrow_speed(s)).ceil() as u16;
         let iron = s.iron_arrows > 0;
         // (Up on a tower: their own training or the tower's, the better.)
         let from = self.tower_under(s.x, s.y);

@@ -69,12 +69,20 @@ soldiers at home by day: out of the front door, along the way to it, into their 
 rows (`train_slot`, by id, 64 places), drilling before the pells (`Duty::Train`). Every tick
 there adds a day's drill's share of a day (`Soldier::trained`, up to `TRAIN_DAYS` = 16); the
 bonus is `TRAIN_MOST` (0.5) x trained / 16 (`Soldier::drill`). They strike that much harder -
-`Game::hit` with the tavern's `TAVERN_FIGHT` added on (`Game::fights_harder`, `Arrow::more`) -
+`Game::hit` with the ale's `TAVERN_FIGHT` added on (`Game::fights_harder`, `Arrow::more`) -
 and a blow on them is turned aside with a chance of bonus / (1 + bonus) (`dead.rs` `strike`), so
 it takes 1 + bonus times the blows to fell them. At evening, with the dead near the town, trained
 up, or the ground gone, they walk home; called out, they go from the ground to their company.
 Companies standing out at their post do not train, nor do tower and ballista crews. Kept for as
 long as they are soldiers (lost when they fall or are let go).
+
+**Ale** (since 2026-12-03, the owner's: `npc-bonuses-plan.md`). `Soldier::ale_day` is the day they
+last had a mug; `had_ale` (`ALE_DAYS`, 3) makes them hit `TAVERN_FIGHT` harder and their arrows fly
+`ALE_ARROW` faster (`Game::arrow_speed`). `keep_soldiers` gives a mug every third midnight from the
+camp's kitchen tent or their own post's store (`POST_ALE`, `CAMP_ALE`: `store_room_plain`; never drawn
+off to an alehouse, `plan_hauls`). Those at home in a garrison with an inn (`Building::inn`) walk
+there of an evening, a third at a time (`Duty::Ale`, `set_out`), while none of the dead are near. An
+engine's shots count the share of its crew with ale (`crew_ale`).
 
 **A tower trains with its own crew** (since 2026-11-30, the owner: "if a tower is staffed, make it
 train like the training yard, but over a year"): each of its crew (the `CREW` slider's bowmen)
