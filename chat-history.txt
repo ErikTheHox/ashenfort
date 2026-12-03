@@ -5009,6 +5009,11 @@ Answered:
   Target 0: Keep it, hidden (Recommended)
   Layout: As statistics (Recommended)
   Below target: Everyone who uses it (Recommended)
+validate the arrow supply and any amunition, check that it have same menu style as yard. check armory and the arrow supply storage(does this support storing explosives?)
+  (They had the old menu; neither stores explosives: the explosive storage and the yards do. Found: arrows shown 20 times too many on the armory's and arrow supply's cards; the armory's room one off since the spears went; a target's - stuck on arrows)
+Answered:
+  Menu: The three stores (Recommended)
+  Explosives: Keep them separate (Recommended)
 
 == What came of it: pull requests merged into main ==
 

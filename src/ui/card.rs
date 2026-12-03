@@ -22,7 +22,7 @@ pub(super) struct Cell {
     pub off: Option<bool>,
     /// Shown as "have/room" (what a site has been brought of all it costs).
     pub of: bool,
-    /// A yard's or barn's good, a line of its list.
+    /// A good of a store with targets, a line of its list.
     pub kept: Option<Kept>,
 }
 
@@ -404,7 +404,7 @@ pub(super) struct Card {
 /// A cell's size: the icon, its figure beside it, a fill bar under that.
 const CELL_W: i32 = art::ICON + 2 + 4 * CHAR_W + 3;
 const CELL_H: i32 = art::ICON + 3;
-/// A list's line (a yard's or barn's goods, `Card::is_list`), as on the
+/// A list's line (`Card::is_list`), as on the
 /// statistics: the box that bars it, the small icon, what is here - from
 /// LIST_HELD_X - and the target's - [field] +.
 const LIST_ROW_H: i32 = LINE + 2;
@@ -503,8 +503,8 @@ impl Card {
         self
     }
 
-    /// The goods as lines, not a grid: a yard's or barn's (the owner,
-    /// 2026-12-02), `per_row` of them side by side.
+    /// The goods as lines, not a grid: a store's with targets
+    /// (`Kind::has_targets`), `per_row` of them side by side.
     fn is_list(&self) -> bool {
         self.cells.iter().any(|c| c.kept.is_some())
     }
@@ -819,7 +819,7 @@ fn draw_mark(frame: &mut Frame, x: i32, y: i32, flow: Flow, pinned: bool) {
     }
 }
 
-/// A yard's or barn's good as a line of its list (`Card::is_list`), at (x, y):
+/// A store's good as a line of its list (`Card::is_list`), at (x, y):
 /// its box - ticked while let in, empty and the line dimmed while barred -
 /// the top bar's icon, what is here, and its target.
 fn draw_line(frame: &mut Frame, cell: &Cell, kept: &Kept, x: i32, y: i32, over: bool) {
@@ -844,8 +844,10 @@ fn draw_line(frame: &mut Frame, cell: &Cell, kept: &Kept, x: i32, y: i32, over: 
     let ty = y + (LIST_ROW_H - 1 - CHAR_H) / 2;
     let near_full = cell.room > 0 && cell.have * 10 >= cell.room * 9;
     let colour = if barred || cell.have == 0 { DIM } else if near_full { WARN } else { INK };
-    text(frame, x + LIST_HELD_X, ty, &cell.have.to_string(), colour);
-    draw_target(frame, x + list_w(), ty, cell.have, kept.target, kept.typing.as_ref());
+    // (Arrows by the arrow: `Cargo::shown`.)
+    let c = cell.cargo;
+    text(frame, x + LIST_HELD_X, ty, &c.shown(cell.have).to_string(), colour);
+    draw_target(frame, x + list_w(), ty, c.shown(cell.have), c.shown(kept.target), kept.typing.as_ref());
 }
 
 impl Session {
@@ -897,7 +899,7 @@ impl Session {
                 // (In hundredths: what is whole is the work it took to build.
                 // Damaged, it has its sign too - `status::trouble` - which
                 // the card pointed at says in words.)
-                // (A store's under its capacity, so that a yard's or barn's
+                // (A store's under its capacity, so that its
                 // CHECK ALL / CLEAR stands right over its goods.)
                 let health = Row::Bar("HEALTH".to_string(), b.progress.min(whole) * 100 / whole.max(1), 100);
                 match card.rows.iter().position(|r| matches!(r, Row::Bar(l, ..) if l == "CAPACITY")) {
@@ -919,22 +921,21 @@ impl Session {
     /// A store. Pinned, on one page under headings (owner, 2026-11-21; tabs
     /// before): a logistics center's WORK and HAULING first (`hauler_rows`),
     /// then STORAGE - its capacity, what is nearly full - and LOGISTICS,
-    /// every good it has room for, to set what it gathers and sends - a
-    /// yard's or barn's, which it takes and how much of each it is to hold.
+    /// every good it has room for, to set what it gathers and sends - with
+    /// targets, which it takes and how much of each it is to hold.
     /// Pointed at: what it holds or gathers, and whether it is nearly full.
     fn store_card(&self, b: &Building, i: u16, pinned: bool) -> Card {
-        // A yard or a barn, pinned: its goods as lines, two side by side,
+        // One with targets, pinned: its goods as lines, two side by side,
         // each with its box to bar it (the owner, 2026-12-02) and its target
         // (2026-12-03, in place of what it gathers and sends away).
-        let list = pinned && b.kind().holds().is_some();
+        let list = pinned && b.kind().has_targets();
         let typing = |c: Cargo| self.typing.as_ref().filter(|t| (t.0, t.1) == (STORE_TYPING, c as u8) && self.order_at() == Some(i)).map(|t| t.2.clone());
-        let kept = |c: Cargo| Kept { barred: b.barred[c as usize], target: c.shown(b.targets[c as usize]), typing: typing(c) };
+        let kept = |c: Cargo| Kept { barred: b.barred[c as usize], target: b.targets[c as usize], typing: typing(c) };
         let mut cells: Vec<Cell> = Cargo::ALL
             .iter()
             // (A barred good has no room: listed all the same, to let it in again.)
             .filter(|&&c| (b.room(c as usize) > 0 || (list && b.barred[c as usize])) && (pinned || b.goods[c as usize] > 0 || b.flow[c as usize] == Flow::Pull))
-            // (Arrows by the arrow, as everywhere: `Cargo::shown`.)
-            .map(|&c| Cell { cargo: c, have: c.shown(b.goods[c as usize]), room: c.shown(b.room(c as usize)), flow: (!list).then_some(b.flow[c as usize]), off: None, of: false, kept: list.then(|| kept(c)) })
+            .map(|&c| Cell { cargo: c, have: b.goods[c as usize], room: b.room(c as usize), flow: (!list).then_some(b.flow[c as usize]), off: None, of: false, kept: list.then(|| kept(c)) })
             .collect();
         // Pinned, the goods in their groups, each under its name, as Whisker
         // Wood's warehouse (a list's without the names); pointed at, what it
@@ -1884,16 +1885,17 @@ impl Session {
 
     /// `card_tip` for the card of building `at`.
     pub(super) fn card_tip_for(&self, at: Option<u16>, card: &Card, x: i32, y: i32, mx: i32, my: i32) -> Option<Vec<String>> {
-        // A yard's or barn's line: its good, and what is under the mouse.
+        // A list's line: its good, and what is under the mouse.
         if let Some((cell, hit)) = card.cell_hit(x, y, mx, my)
             && let Some(kept) = &cell.kept
         {
-            let name = cell.cargo.name();
+            let (c, name) = (cell.cargo, cell.cargo.name());
+            let (have, room, target) = (c.shown(cell.have), c.shown(cell.room), c.shown(kept.target));
             return Some(match hit {
-                Some(OrderHit::Name) | None if kept.barred => vec![format!("{name} {} - NOT TAKEN: WHAT IS HERE IS CARRIED AWAY", cell.have), "CLICK THE BOX TO TAKE IT".to_string()],
-                Some(OrderHit::Name) | None => vec![format!("{name} {}/{}", cell.have, cell.room), "CLICK THE BOX TO STOP TAKING IT".to_string()],
+                Some(OrderHit::Name) | None if kept.barred => vec![format!("{name} {have} - NOT TAKEN: WHAT IS HERE IS CARRIED AWAY"), "CLICK THE BOX TO TAKE IT".to_string()],
+                Some(OrderHit::Name) | None => vec![format!("{name} {have}/{room}"), "CLICK THE BOX TO STOP TAKING IT".to_string()],
                 _ => vec![
-                    if kept.target > 0 { format!("{name} - TARGET {}, {} HERE", kept.target, cell.have) } else { format!("{name} - NO TARGET, {} HERE", cell.have) },
+                    if target > 0 { format!("{name} - TARGET {target}, {have} HERE") } else { format!("{name} - NO TARGET, {have} HERE") },
                     "HAULERS FILL IT UP TO THIS FROM STORES WITH MORE THAN THEIR OWN TARGET".to_string(),
                     "CLICK THE FIGURE TO TYPE ONE - 0: NO TARGET".to_string(),
                 ],
@@ -2200,6 +2202,9 @@ mod tests {
         assert_eq!(s.game.put(box_, Cargo::WoodArrows, 15), 10, "the two kinds share the box");
         assert_eq!(capacity(&s), (600, 600), "full: 600 arrows");
         let cells = s.card(box_, true).unwrap().cells;
-        assert!(cells.iter().any(|c| c.cargo == Cargo::Arrows && c.have == 400), "iron-headed by the arrow: {:?}", cells.iter().map(|c| (c.cargo, c.have, c.room)).collect::<Vec<_>>());
+        assert!(cells.iter().any(|c| c.cargo == Cargo::Arrows && c.have == 20), "in sheaves, drawn by the arrow (twice over until 2026-12-03: 8,000): {:?}", cells.iter().map(|c| (c.cargo, c.have, c.room)).collect::<Vec<_>>());
+        // Its target steps by the sheaf, down as well as up (by 10 arrows
+        // until 2026-12-03, which - rounded back up).
+        assert_eq!((s.stepped(Cargo::Arrows, 2, OrderHit::Less), s.stepped(Cargo::Arrows, 2, OrderHit::More)), (1, 3));
     }
 }

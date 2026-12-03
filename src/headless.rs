@@ -3316,6 +3316,24 @@ fn ui_shots(game: Game, args: &Args) {
     } else {
         println!("  no room for card_horsefarm");
     }
+    // The soldiers' stores' cards, with some of what they keep.
+    let stores: [(Kind, &str, &[(Cargo, u32)]); 3] = [
+        (Kind::Armory, "card_armory", &[(Cargo::Bows, 12), (Cargo::Arrows, 20), (Cargo::WoodArrows, 30), (Cargo::Bolts, 40), (Cargo::Swords, 8)]),
+        (Kind::ArrowSupply, "card_arrow_supply", &[(Cargo::Arrows, 20), (Cargo::WoodArrows, 5)]),
+        (Kind::ExplosiveStorage, "card_explosive_storage", &[(Cargo::FireShells, 50), (Cargo::Powder, 10), (Cargo::ThunderShells, 5)]),
+    ];
+    for (kind, name, goods) in stores {
+        let Some(i) = spots.iter().find_map(|&(dx, dy)| session.game.place_built(Pose { mirror: false, span: 0, kind, x: hx + dx, y: hy + dy, dx: 0.0, dy: 1.0 }).ok()) else {
+            println!("  no room for {name}");
+            continue;
+        };
+        for &(c, n) in goods {
+            session.game.put(i, c, n);
+        }
+        session.pinned = Some(i);
+        snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, name);
+        session.pinned = None;
+    }
     // A farm marked out, picked: all of it marked - barn, silo and shed -
     // and its land (the owner, 2026-11-26).
     let farm = [(-200.0, 160.0), (200.0, 160.0), (-200.0, -160.0), (200.0, -160.0)].iter().find_map(|&(dx, dy)| {

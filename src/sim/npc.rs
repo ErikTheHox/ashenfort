@@ -1775,12 +1775,12 @@ impl Game {
     }
 
     /// How much of `c` may be carried from store `from` on to `to`: between
-    /// two yards or barns no more than is over the first's target
+    /// two with targets no more than the first may give
     /// (`Building::gives`), and up to the other's target, if it is under it,
     /// in whole loads. No limit otherwise.
     fn store_load(&self, from: u16, to: u16, c: Cargo) -> u32 {
         let (Some(Some(f)), Some(Some(t))) = (self.buildings.get(from as usize), self.buildings.get(to as usize)) else { return u32::MAX };
-        if !t.built || t.kind().holds().is_none() {
+        if !t.built || !t.kind().has_targets() {
             return u32::MAX;
         }
         let gap = t.targets[c as usize].saturating_sub(t.goods[c as usize]);

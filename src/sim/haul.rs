@@ -4,10 +4,11 @@
 //! Every store has a setting for every good it keeps (`Flow`). Left on
 //! `Auto`, it follows from what stands around the store: a good is pulled to
 //! the store nearest those who use it, and emptied from a store that only has
-//! its makers near. A yard or a barn is always on `Auto`: the player sets
-//! which goods it takes (`Building::barred`) and how much of each it is to
-//! hold (`Building::targets`) instead. `plan_hauls` turns it all into loads,
-//! and anyone with free hands takes the nearest (`Game::claim_errand`).
+//! its makers near. One with targets (`Kind::has_targets`) is always on
+//! `Auto`: the player sets which goods it takes (`Building::barred`) and how
+//! much of each it is to hold (`Building::targets`) instead. `plan_hauls`
+//! turns it all into loads, and anyone with free hands takes the nearest
+//! (`Game::claim_errand`).
 
 use super::building::{Building, Flow, Kind, NONE};
 use super::npc::Cargo;
@@ -28,7 +29,7 @@ pub struct Haul {
     /// How much is wanted in all (not yet set out for): a hauler weighs it
     /// against the walk (`Game::claim_errand`).
     pub amount: u32,
-    /// By the player's hand: up to a yard's or barn's target (unless urgent),
+    /// By the player's hand: up to a store's target (unless urgent),
     /// or a barred good out of one.
     pub asked: bool,
 }
@@ -217,10 +218,10 @@ impl Game {
         weight * h.amount.clamp(1, capacity) as f32 / (walk + HAUL_WALK)
     }
 
-    /// Sets what a store does with a good (not a yard or a barn: theirs is
+    /// Sets what a store does with a good (not one with targets: theirs is
     /// `set_store_target`).
     pub(super) fn set_flow(&mut self, store: u16, cargo: Cargo, flow: Flow) -> Result<(), &'static str> {
-        let b = self.buildings.get_mut(store as usize).and_then(|b| b.as_mut()).filter(|b| b.kind().is_store() && b.kind().holds().is_none()).ok_or("THAT CANNOT BE SET HERE")?;
+        let b = self.buildings.get_mut(store as usize).and_then(|b| b.as_mut()).filter(|b| b.kind().is_store() && !b.kind().has_targets()).ok_or("THAT CANNOT BE SET HERE")?;
         if b.kind().store_room(cargo as usize) == 0 {
             return Err("IT DOES NOT KEEP THAT");
         }
@@ -229,12 +230,12 @@ impl Game {
         Ok(())
     }
 
-    /// Bars yard or barn `store` from taking `cargo` in (`barred`), or lets
+    /// Bars a store with targets from taking `cargo` in (`barred`), or lets
     /// it again; with None, every good it keeps (the owner, 2026-12-02: "a
     /// button to disable/allow all, then ability to disable individual
     /// input"). What it holds of a barred good is sent away.
     pub(super) fn bar_good(&mut self, store: u16, cargo: Option<Cargo>, barred: bool) -> Result<(), &'static str> {
-        let b = self.buildings.get_mut(store as usize).and_then(|b| b.as_mut()).filter(|b| b.kind().holds().is_some()).ok_or("ONLY A YARD OR A BARN")?;
+        let b = self.buildings.get_mut(store as usize).and_then(|b| b.as_mut()).filter(|b| b.kind().has_targets()).ok_or("IT HAS NO TARGETS")?;
         match cargo {
             Some(c) if b.kind().store_room(c as usize) == 0 => return Err("IT DOES NOT KEEP THAT"),
             Some(c) => b.barred[c as usize] = barred,
@@ -248,10 +249,10 @@ impl Game {
         Ok(())
     }
 
-    /// Sets how much of a good a yard or barn is to hold (0: no target), at
+    /// Sets how much of a good a store is to hold (0: no target), at
     /// most what it has room for.
     pub(super) fn set_store_target(&mut self, store: u16, cargo: Cargo, n: u32) -> Result<(), &'static str> {
-        let b = self.buildings.get_mut(store as usize).and_then(|b| b.as_mut()).filter(|b| b.kind().holds().is_some()).ok_or("ONLY A YARD OR A BARN")?;
+        let b = self.buildings.get_mut(store as usize).and_then(|b| b.as_mut()).filter(|b| b.kind().has_targets()).ok_or("IT HAS NO TARGETS")?;
         b.targets[cargo as usize] = n.min(b.kind().store_room(cargo as usize));
         Ok(())
     }
@@ -277,6 +278,11 @@ impl Game {
                 Some((s, b.pose.x, b.pose.y, STORE_KINDS.iter().position(|&k| k == b.kind())?))
             })
             .collect();
+        // (Where there are targets, no longer the player's to set, since
+        // 2026-12-03: one set in an older save is let go.)
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.kind().has_targets()) {
+            b.policy = [Flow::Auto; GOODS];
+        }
         let mut wants = vec![[false; GOODS]; stores.len()];
         let mut gives = vec![[false; GOODS]; stores.len()];
         // (What each bars the player has barred: `Building::barred`.)
@@ -329,8 +335,8 @@ impl Game {
                 b.flow[g] = match b.policy[g] {
                     // (What it has no room for and holds all the same - the
                     // wood left over from building it - is sent away.)
-                    _ if b.kind().store_room(g) == 0 && b.goods[g] > 0 => Flow::Empty,
-                    _ if b.kind().store_room(g) == 0 => Flow::Keep,
+                    _ if (b.kind().store_room(g) == 0 || b.barred[g]) && b.goods[g] > 0 => Flow::Empty,
+                    _ if b.kind().store_room(g) == 0 || b.barred[g] => Flow::Keep,
                     Flow::Auto => Flow::Pull,
                     set => set,
                 };
@@ -338,11 +344,6 @@ impl Game {
         }
         for (k, &(s, ..)) in stores.iter().enumerate() {
             let Some(b) = self.buildings[s as usize].as_mut() else { continue };
-            // (A yard's or barn's are no longer the player's to set, since
-            // 2026-12-03: one set in an older save is let go.)
-            if b.kind().holds().is_some() {
-                b.policy = [Flow::Auto; GOODS];
-            }
             for g in 0..GOODS {
                 b.flow[g] = match b.policy[g] {
                     // (What it holds with no room for it - the wood left over
@@ -367,10 +368,10 @@ impl Game {
     /// Lists the loads to be moved, from the stores' settings and what they
     /// hold now, counting what is already on its way:
     ///
-    /// - A yard or barn under its target of a good is filled up to it from
-    ///   another with some over its own target. Between yards and barns
-    ///   nothing under a target is ever moved (`Building::gives`); whoever
-    ///   uses the good takes it all the same.
+    /// - A store under its target of a good is filled up to it from another
+    ///   with some over its own target. Between yards and barns, and between
+    ///   the soldiers' stores, nothing under a target is ever moved
+    ///   (`Building::gives`); whoever uses the good takes it all the same.
     /// - A pulling store under half full of a good draws it from the nearest
     ///   store that empties it, or keeps it and has a load to spare. One that
     ///   has run out draws from any store with plenty, and that load is urgent.
@@ -416,8 +417,8 @@ impl Game {
             let mut due: Vec<u32> = stores.iter().map(|&(s, b)| b.goods[g] + coming(s, c)).collect();
             // (Of what is left, what a store of kind `to` may have of it.)
             let gives = |left: &[u32], s: usize, to: Kind| left[s].saturating_sub(stores[s].1.goods[g] - stores[s].1.gives(to, g));
-            // The targets first: from the yard or barn with the most to carry
-            // for the walk.
+            // The targets first: from the store with the most to carry for the
+            // walk - a yard or barn never from a soldiers' store.
             for t in 0..stores.len() {
                 let (ti, tb) = stores[t];
                 let gap = tb.targets[g].min(tb.room(g)).saturating_sub(due[t]);
@@ -427,7 +428,7 @@ impl Game {
                 let worth = |s: usize| gives(&left, s, tb.kind()).min(load) as f32 / (apart(stores[s].1, tb).sqrt() + HAUL_WALK);
                 let has = |&s: &usize| {
                     let n = gives(&left, s, tb.kind());
-                    s != t && stores[s].1.kind().holds().is_some() && n > 0 && (n >= load.min(tb.targets[g]) || apart(stores[s].1, tb) < TARGET_NEAR * TARGET_NEAR)
+                    s != t && stores[s].1.kind().has_targets() && (tb.kind().holds().is_none() || stores[s].1.kind().holds().is_some()) && n > 0 && (n >= load.min(tb.targets[g]) || apart(stores[s].1, tb) < TARGET_NEAR * TARGET_NEAR)
                 };
                 let Some(s) = (0..stores.len()).filter(has).max_by(|&a, &b| worth(a).total_cmp(&worth(b))) else { continue };
                 let most = gives(&left, s, tb.kind());
@@ -505,7 +506,7 @@ impl Game {
                 let first = if camp(sb.kind()) { to_camp() } else { None };
                 // (A barred good goes anywhere that takes it and has room.)
                 let anywhere = || {
-                    let takes = |&t: &usize| t != s && sb.barred[g] && stores[t].1.kind().holds().is_some() && due[t] + load <= stores[t].1.room(g);
+                    let takes = |&t: &usize| t != s && sb.barred[g] && stores[t].1.kind().has_targets() && due[t] + load <= stores[t].1.room(g);
                     (0..stores.len()).filter(takes).min_by(|&a, &b| apart(stores[a].1, sb).total_cmp(&apart(stores[b].1, sb)))
                 };
                 let Some(t) = first.or_else(|| nearest(Flow::Pull)).or_else(|| nearest(Flow::Keep)).or_else(anywhere) else { continue };
