@@ -130,11 +130,9 @@ pub fn run(args: &Args) {
                 shot(&game, &mut renderer, sx, sy, zoom, &format!("map_z{zoom}"), &args.out);
             }
             // The home hills, close up (`World::home_hills`): a node of each ore near the start.
-            let home = &game.world.home;
-            if !home.is_empty() {
-                let (hx, hy) = (home.iter().map(|n| n.0).sum::<f32>() / home.len() as f32, home.iter().map(|n| n.1).sum::<f32>() / home.len() as f32);
-                println!("home hills: {:.0} px from the start", (hx - sx).hypot(hy - sy));
-                shot(&game, &mut renderer, hx, hy, 1, "map_home", &args.out);
+            for &(x, y, ore) in &game.world.home {
+                println!("home hills: ore {ore} {:.0} px from the start", (x - sx).hypot(y - sy));
+                shot(&game, &mut renderer, x, y, 1, &format!("map_home_{ore}"), &args.out);
             }
             // The sulphur pit nearest the start, close up (`config::BLACK_POWDER`).
             let far = |n: &&(f32, f32, u8)| (n.0 - sx).hypot(n.1 - sy);

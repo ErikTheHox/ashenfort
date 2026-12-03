@@ -2180,7 +2180,9 @@ impl World {
         // Nor any node within NODE_EDGE of the map's edge (the owner,
         // 2026-12-02; a generated map's, as the opening).
         let n = self.size as f32;
-        let inland = |x: f32, y: f32| !opening || x.min(y).min(n - x).min(n - y) >= NODE_EDGE;
+        // Nor on the home hills' rock, but for their own.
+        let home = &self.home;
+        let inland = |x: f32, y: f32| !opening || x.min(y).min(n - x).min(n - y) >= NODE_EDGE && home.iter().all(|h| (h.0 - x).hypot(h.1 - y) > HOME_ROCK);
         found.retain(|&(_, x, y, _)| inland(x, y) && (!opening || (x - sx).hypot(y - sy) > START_OPENING));
         found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
         // The home hills' first (`home_hills`): one of each ore near the
@@ -2365,92 +2367,93 @@ impl World {
         x >= 0 && y >= 0 && (x as usize) < self.size && (y as usize) < self.size
     }
 
-    /// The home hills (HOME_HILLS): five knolls of rock HOME_SPREAD round a
-    /// middle HOME_HILLS from the start, turned as the seed says, each with
-    /// a node of its own ore (`home`, put first by `find_nodes`). They go in
-    /// the first of 24 directions round the start, at that distance or a
-    /// little nearer or farther, where every knoll has dry, open land
-    /// within HOME_CLEAR of its node (no water, mountain, stream or old
-    /// road) and NODE_EDGE from the map's edge - else where least is in
-    /// the way. No tree grows on them (`forest_chance`).
+    /// The home hills (HOME_HILLS): stone by itself, coal and iron together,
+    /// a sulphur pit and a crystal vein, each lot in its own rock, a way of
+    /// its own from the start (`home`, put first by `find_nodes`). A lot goes
+    /// in the first of 200 random spots about its distance from the start
+    /// with dry, open land within HOME_CLEAR of its nodes (no water,
+    /// mountain, stream or old road), NODE_EDGE from the map's edge and
+    /// HOME_APART from the other lots - else where least is in the way.
     fn home_hills(&mut self) {
         use std::f32::consts::TAU;
-        const ORES: [u8; 5] = [G_ROCK, G_COAL, G_IRON, ORE_SULPHUR, ORE_CRYSTAL];
-        let (s, (sx, sy), n) = (self.seed, self.start(), self.size as f32);
-        let (turn, spin) = (hash01(s, 1, 0x26) * TAU, hash01(s, 2, 0x26) * TAU);
-        let knolls = |a: f32, r: f32| -> [(f32, f32); 5] {
-            let (cx, cy) = (sx + a.cos() * r, sy + a.sin() * r);
-            std::array::from_fn(|k| {
-                let b = spin + k as f32 * TAU / 5.0;
-                ((cx + b.cos() * HOME_SPREAD).floor() + 0.5, (cy + b.sin() * HOME_SPREAD).floor() + 0.5)
-            })
-        };
-        // (What is in the way of a knoll: on a 3 px grid, the points round
-        // it no building may stand on; the map's edge, worst of all.)
-        let in_way = |&(x, y): &(f32, f32)| -> usize {
-            let r = HOME_CLEAR;
-            if x - r < NODE_EDGE || y - r < NODE_EDGE || x + r > n - NODE_EDGE || y + r > n - NODE_EDGE {
-                return 1 << 20;
-            }
-            let k = (r / 3.0) as i32;
-            (-k..=k).flat_map(|j| (-k..=k).map(move |i| (i, j))).filter(|&(i, j)| i * i + j * j <= k * k && !can_build(self.ground[self.idx((x as i32 + 3 * i) as usize, (y as i32 + 3 * j) as usize)])).count()
-        };
-        let mut best = (usize::MAX, knolls(turn, HOME_HILLS));
-        'search: for r in [1.0, 0.85, 1.15].map(|f| f * HOME_HILLS) {
-            for k in 0..24 {
-                let at = knolls(turn + k as f32 * TAU / 24.0, r);
-                let cost = at.iter().map(in_way).sum();
+        let (s, (sx, sy), n, q) = (self.seed, self.start(), self.size as f32, (HOME_CLEAR / 3.0) as i32);
+        let lots: [(&[u8], f32); 4] = [(&[G_ROCK], HOME_HILLS), (&[G_COAL, G_IRON], HOME_HILLS), (&[ORE_SULPHUR], HOME_FAR), (&[ORE_CRYSTAL], HOME_FAR)];
+        for (lot, (ores, far)) in lots.into_iter().enumerate() {
+            let mut best: (usize, Vec<(f32, f32, u8)>) = (usize::MAX, Vec::new());
+            for k in 0..200 {
+                let roll = |c: u32| hash01(s ^ lot as u32, k, 0x26 + c);
+                let (a, b, r) = (roll(0) * TAU, roll(1) * TAU, far * (0.9 + 0.2 * roll(2)));
+                let (cx, cy) = (sx + a.cos() * r, sy + a.sin() * r);
+                // (Two ores together lie HOME_PAIR apart, any way turned.)
+                let off = if ores.len() > 1 { HOME_PAIR / 2.0 } else { 0.0 };
+                let at: Vec<(f32, f32, u8)> = ores.iter().zip([off, -off]).map(|(&ore, o)| ((cx + b.cos() * o).floor() + 0.5, (cy + b.sin() * o).floor() + 0.5, ore)).collect();
+                if at.iter().any(|&(x, y, _)| x.min(y).min(n - x).min(n - y) < HOME_CLEAR + NODE_EDGE) {
+                    continue;
+                }
+                // What is in the way: on a 3 px grid, the points round the
+                // nodes no building may stand on; another lot, worse.
+                let blocked = |&(x, y, _): &(f32, f32, u8)| {
+                    let shut = |&(i, j): &(i32, i32)| {
+                        let p = self.idx((x as i32 + 3 * i) as usize, (y as i32 + 3 * j) as usize);
+                        i * i + j * j <= q * q && (!can_build(self.ground[p]) || self.wear[p] > 0)
+                    };
+                    (-q..=q).flat_map(|j| (-q..=q).map(move |i| (i, j))).filter(shut).count()
+                };
+                let crowded = self.home.iter().any(|&(hx, hy, _)| (hx - cx).hypot(hy - cy) < HOME_APART);
+                let cost = at.iter().map(blocked).sum::<usize>() + if crowded { 1 << 16 } else { 0 };
                 if cost < best.0 {
                     best = (cost, at);
                 }
                 if cost == 0 {
-                    break 'search;
+                    break;
                 }
             }
+            // (None on a map too small to keep it off the edge - smaller than
+            // any a game is played on, `MAP_SIZES`.)
+            self.outcrop(&best.1, s ^ lot as u32);
+            self.home.extend(best.1);
         }
-        // (A map too small for them to keep off the edge anywhere - smaller
-        // than any a game is played on, `MAP_SIZES` - has none.)
-        if best.0 >= 1 << 20 {
-            return;
-        }
-        let at = best.1;
-        for (k, &(x, y)) in at.iter().enumerate() {
-            self.outcrop(x, y, if ORES[k] == G_COAL || ORES[k] == G_IRON { ORES[k] } else { G_ROCK }, s ^ k as u32);
-        }
-        self.home = at.iter().zip(ORES).map(|(&(x, y), ore)| (x, y, ore)).collect();
     }
 
-    /// Raises a rocky outcrop around a point, with a seam of `vein` through
-    /// it - over open land only: water, mountain, a stream or an old road
-    /// stays as it is.
-    fn outcrop(&mut self, cx: f32, cy: f32, vein: u8, seed: u32) {
-        for y in (cy - 70.0) as i32..(cy + 70.0) as i32 {
-            for x in (cx - 70.0) as i32..(cx + 70.0) as i32 {
+    /// Lays bare rock round a lot of nodes, with a seam of coal or iron at
+    /// its node - over open land only: water, mountain, a stream or an old
+    /// road (the only wear on a new map) stays as it is. Ragged, with smaller
+    /// rocks broken off round it.
+    fn outcrop(&mut self, nodes: &[(f32, f32, u8)], seed: u32) {
+        let Some(&(cx, cy, _)) = nodes.first() else { return };
+        let r = HOME_PAIR + HOME_ROCK;
+        for y in (cy - r) as i32..(cy + r) as i32 {
+            for x in (cx - r) as i32..(cx + r) as i32 {
                 if !self.inside(x, y) {
                     continue;
                 }
                 let i = self.idx(x as usize, y as usize);
-                // A ragged blob of rock about 45 px across, the seam at its heart.
-                let d = ((x as f32 - cx).powi(2) + (y as f32 - cy).powi(2)).sqrt();
-                let ragged = 0.55 + 0.9 * fbm(x as f32 / 40.0, y as f32 / 40.0, 3, seed ^ 0x27);
-                let grain = hash01(x as u32, y as u32, seed ^ 0x28) * 1.5;
-                if !can_build(self.ground[i]) || d + grain > 46.0 * ragged {
+                let (fx, fy) = (x as f32, y as f32);
+                let Some((d, ore)) = nodes.iter().map(|n| ((n.0 - fx).hypot(n.1 - fy), n.2)).min_by(|a, b| a.0.total_cmp(&b.0)) else { continue };
+                if d > HOME_ROCK || !can_build(self.ground[i]) || self.wear[i] > 0 {
                     continue;
                 }
-                self.ground[i] = if d + grain < 22.0 * ragged { vein } else { G_ROCK };
+                let grain = hash01(x as u32, y as u32, seed ^ 0x28) * 0.04;
+                let lump = (fbm(fx / 46.0, fy / 46.0, 4, seed ^ 0x27) - 0.5) * 2.4 - grain;
+                let seam = (fbm(fx / 22.0, fy / 22.0, 3, seed ^ 0x29) - 0.5) * 1.6 - grain;
+                if (ore == G_COAL || ore == G_IRON) && d / 30.0 - seam < 0.75 {
+                    self.ground[i] = ore;
+                } else if d / 80.0 - lump.max(seam * 0.3 - 0.05) < 0.65 {
+                    self.ground[i] = G_ROCK;
+                }
             }
         }
     }
 
     /// Chance of a tree at a point: the forest's natural density there, less on
     /// rock, none on sand or water or above the treeline, nor on the steppe
-    /// round the start (START_STEPPE), nor on the home hills (within
-    /// HOME_CLEAR of their nodes, so they are seen).
+    /// round the start (START_STEPPE), nor on the home hills' rock (so they
+    /// are seen).
     pub fn forest_chance(&self, x: f32, y: f32) -> f32 {
-        if self.home.iter().any(|&(hx, hy, _)| (hx - x).powi(2) + (hy - y).powi(2) < HOME_CLEAR * HOME_CLEAR) {
+        let g = self.ground[(y as usize).min(self.size - 1) * self.size + (x as usize).min(self.size - 1)];
+        if matches!(g, G_ROCK | G_COAL | G_IRON) && self.home.iter().any(|&(hx, hy, _)| (hx - x).powi(2) + (hy - y).powi(2) < HOME_ROCK * HOME_ROCK) {
             return 0.0;
         }
-        let g = self.ground[(y as usize).min(self.size - 1) * self.size + (x as usize).min(self.size - 1)];
         // Above the treeline, high on the mountainsides, nothing grows.
         let treeline = 1.0 - smoothstep(MOUNT_T - 0.3, MOUNT_T - 0.13, self.height(x, y));
         // (The steppe round the start, its edge ragged.)

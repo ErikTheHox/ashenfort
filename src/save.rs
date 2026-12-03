@@ -35,8 +35,9 @@ use std::path::PathBuf;
 /// 5: the stone map, stones under the trees too (2026-11-26).
 /// 7: side gorges beside a valley's mouth (2026-11-30). 8: the home hills,
 /// one node of each ore near the start, and none by the map's edge or in
-/// the opening (2026-12-02).
-pub const MAP_TURN: u32 = 8;
+/// the opening (2026-12-02). 9: the home hills each their own way from the
+/// start (2026-12-03).
+pub const MAP_TURN: u32 = 9;
 /// A save's first bytes: those since 2026-11-24, CBOR; and those from
 /// before, bincode, which cannot be read.
 const MAGIC: &[u8; 8] = b"FDSAVE\x00\x02";
