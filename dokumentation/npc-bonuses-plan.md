@@ -78,3 +78,6 @@ several kinds); in Banished a warm coat takes both leather and wool and keeps it
 3. A summary of the company in its panel, not a window for each soldier.
 4. The flat prices above, seen to by the villagers.
 5. Hunger, varied food and the fire pit; no grief.
+
+Later the same day: tiles +5% work, shingles none; a house burns 15% less fuel under shingles and 30%
+less under tiles; a lump of coal heats like two logs (three before).

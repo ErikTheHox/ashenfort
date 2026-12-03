@@ -6552,7 +6552,8 @@ fn a_felled_tree_goes_whole() {
 
 /// In winter a lived-in house - a cottage or a town house alike - burns two
 /// and a half logs' worth a day from its own fuel (a quarter more since
-/// 2026-11-25): ten in four days, where it burnt eight.
+/// 2026-11-25): ten in four days, where it burnt eight. Under shingles 15%
+/// less, under tiles 30% (the owner, 2026-12-03): whole logs, over a season.
 #[test]
 fn houses_burn_a_quarter_more_in_winter() {
     let mut game = bare_game(31);
@@ -6573,6 +6574,16 @@ fn houses_burn_a_quarter_more_in_winter() {
         assert!(b.residents > 0, "{:?} lived in", b.kind());
         assert_eq!(HOUSE_FUEL - b.input, 10, "{:?}: four winter days' fuel", b.kind());
     }
+    // A whole winter under each roof, and back to a full store each time.
+    let mut burnt = Vec::new();
+    for tier in 1..=3u8 {
+        game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 3;
+        let b = game.buildings[houses[0] as usize].as_mut().unwrap();
+        (b.tier, b.input) = (tier, HOUSE_FUEL);
+        run(&mut game, (SEASON_DAYS - 1) * DAY_TICKS);
+        burnt.push(HOUSE_FUEL - game.buildings[houses[0] as usize].as_ref().unwrap().input);
+    }
+    assert!(burnt[0] > burnt[1] && burnt[1] > burnt[2], "less under a better roof: {burnt:?}");
 }
 
 /// Households carry food home to a pantry of a couple of days, and eat
@@ -8482,7 +8493,7 @@ fn villagers_have_bonuses_and_their_window_says_so() {
     assert!(near(coat(&n, false), FIRE_PACE), "by the fire last evening");
     n.hunger = 1;
     let lines = game.explain(&n);
-    for line in ["+5% WORK: THREE KINDS OF FOOD AT HOME", "+10% WORK: A TILED ROOF AT HOME", "-10% WORK: HUNGRY", "-20% WALKING: NO COAT IN THE COLD", "-5% WALKING: HUNGRY", "+5% WALKING: LAST EVENING BY THE FIRE PIT"] {
+    for line in ["+5% WORK: THREE KINDS OF FOOD AT HOME", "+5% WORK: A TILED ROOF AT HOME", "-10% WORK: HUNGRY", "-20% WALKING: NO COAT IN THE COLD", "-5% WALKING: HUNGRY", "+5% WALKING: LAST EVENING BY THE FIRE PIT"] {
         assert!(lines.iter().any(|l| l == line), "{line}: {lines:?}");
     }
 }
@@ -8567,7 +8578,8 @@ fn an_alehouse_seats_twenty_four_on_two_sides() {
     }
 }
 
-/// A better roof's household works faster (ROOF_PACE): a mill grinds more.
+/// A household with tiles and ale works faster (ROOF_PACE, ALE_PACE): a mill
+/// grinds more.
 #[test]
 fn a_tiled_household_grinds_more() {
     let town = |tier: u8| {
@@ -8594,6 +8606,10 @@ fn a_tiled_household_grinds_more() {
         for b in game.buildings.iter_mut().flatten().filter(|b| b.kind() == Kind::House) {
             b.tier = tier;
         }
+        let day = game.clock.day();
+        for n in game.npcs.iter_mut().filter(|_| tier == 3) {
+            n.ale_day = day;
+        }
         let before = game.buildings[mill as usize].as_ref().unwrap().made[0];
         // (One day: by the second, the town has the flour it wants and the
         // plan stops the mill either way.)
@@ -8601,7 +8617,7 @@ fn a_tiled_household_grinds_more() {
         game.buildings[mill as usize].as_ref().unwrap().made[0] - before
     };
     let (tiled, thatched) = (town(3), town(1));
-    assert!(tiled as f32 > thatched as f32 * 1.03, "a tiled household grinds more: {tiled} against {thatched}");
+    assert!(tiled as f32 > thatched as f32 * 1.03, "tiles and ale, and more ground: {tiled} against {thatched}");
 }
 
 /// A mill beside a barn of grain keeps its millers with every store full
