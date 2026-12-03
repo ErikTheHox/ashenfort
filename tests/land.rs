@@ -343,7 +343,7 @@ fn a_valley_has_side_gorges_beside_its_mouth() {
 /// and no node within NODE_EDGE of the edge.
 #[test]
 fn every_ore_on_the_home_hills() {
-    use ashenfort::config::{MAP_SIZES, MINE_SEARCH, NODE_EDGE};
+    use ashenfort::config::{HOME_ROCK, MAP_SIZES, MINE_SEARCH, NODE_EDGE};
     use ashenfort::sim::{Game, Setup};
     let mines = [(Kind::Mine, G_ROCK), (Kind::CoalMine, G_COAL), (Kind::IronMine, G_IRON), (Kind::SulphurMine, ORE_SULPHUR), (Kind::CrystalMine, ORE_CRYSTAL)];
     for (size, seeds) in [(MAP_SIZES[0], 1..=4u64), (MAP_SIZES[1], 5..=6), (MAP_SIZES[2], 7..=7)] {
@@ -357,6 +357,12 @@ fn every_ore_on_the_home_hills() {
                 for &(x, y, _) in &game.world.nodes {
                     assert!(x.min(y).min(n - x).min(n - y) >= NODE_EDGE, "{at}: a node at ({x:.0}, {y:.0}), by the edge");
                     assert!((x - sx).hypot(y - sy) > START_OPENING, "{at}: a node at ({x:.0}, {y:.0}), in the opening");
+                }
+                // Nothing but their own nodes on the home hills' rock.
+                let home = &game.world.home;
+                assert_eq!(home.len(), 5, "{at}: the home hills");
+                for q in game.world.nodes.iter().filter(|q| !home.contains(q)) {
+                    assert!(home.iter().all(|h| (h.0 - q.0).hypot(h.1 - q.1) > HOME_ROCK), "{at}: a node at ({:.0}, {:.0}), on the home hills", q.0, q.1);
                 }
                 for (kind, ore) in mines {
                     let &(x, y, _) = game.world.nodes.iter().filter(|q| q.2 == ore).min_by(|a, b| (a.0 - sx).hypot(a.1 - sy).total_cmp(&(b.0 - sx).hypot(b.1 - sy))).unwrap_or_else(|| panic!("{at}: no {kind:?} node"));

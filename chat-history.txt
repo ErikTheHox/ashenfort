@@ -4987,6 +4987,12 @@ Answered:
   Ores: All five (Recommended)
   Old saves: Remake the map (Recommended)
 
+== Session 9308d898 (2026-12-03) ==
+lets look into how to move the 5 base resources around, that we added like 600px out. right now they spawn in a circkle, looks fake. these garantueed resources, i want them to spawn in like 5 cluseter. stone by it self, just som gray rock around it. coal+iron can spawn together also grey rock around them. crystal and sulphur, can spawn 800px out, also gray rock around
+Answered:
+  Clusters: i meant "5 resource nodes" stone,coal,iron,sulphur,crystals.
+  Directions: Spread out, random (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
