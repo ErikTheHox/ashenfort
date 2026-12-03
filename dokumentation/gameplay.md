@@ -2418,7 +2418,8 @@ there, as at the carpenter's: it is then made only to order.
 buttons, which closes it clicked again (since 2026-11-29, the owner's; a click on the town hall
 till then). Pointed at, it opens nothing - none of the four left-hand buttons does (since
 2026-11-30, the owner: "only opens if clicked not hover"; from 2026-11-29 the house showed the
-screen while pointed at). The scroll under it, which opened the town screen alone, is gone (2026-11-29, the owner's: the house does it now); the left-hand buttons are the house, statistics, the war panel and help. Its line WORK ORDER opens the **work
+screen while pointed at). Its icons and figures stand in three columns, in line from section to
+section whatever the figures (since 2026-12-03, the owner's). The scroll under it, which opened the town screen alone, is gone (2026-11-29, the owner's: the house does it now); the left-hand buttons are the house, statistics, the war panel and help. Its line WORK ORDER opens the **work
 order**, a panel of its own since 2026-11-23 (the owner's, asked 2026-11-21; before, a list on
 the town screen that ran off the bottom of it): the
 trades from the one filled first to the one filled last, each with its hands at work out of the

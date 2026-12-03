@@ -4436,7 +4436,7 @@ impl Session {
         let (logs, logs_c) = change(wood[0], wood[1]);
         let (people, people_c) = change(came, died);
         let rows = vec![
-            Row::Marks(vec![
+            Row::Table(vec![
                 mark(Mark::Pic(art::Pic::People), g.people().to_string(), INK, format!("PEOPLE {}, SOLDIERS {} AMONG THEM", g.people(), g.soldiers.len())),
                 mark(Mark::Child, c.children.to_string(), INK, format!("CHILDREN {}", c.children)),
             ]),
@@ -4445,7 +4445,7 @@ impl Session {
             Row::Line(if self.orders { "WORK ORDER - CLICK TO HIDE" } else { "WORK ORDER - CLICK TO OPEN" }.to_string(), DIM),
             Row::Rule,
             Row::Heading("WORK".to_string()),
-            Row::Marks(vec![
+            Row::Table(vec![
                 mark(Mark::Pic(art::Pic::NoWork), c.free.to_string(), warn_if(c.free as u32), format!("FREE HANDS {} - WITH NO WORKPLACE OF THEIR OWN", c.free)),
                 mark(Mark::Pic(art::Pic::Market), job(Kind::Market).to_string(), INK, format!("AT THE MARKET {}", job(Kind::Market))),
                 mark(Mark::Good(Cargo::Shields), job(Kind::TownHall).to_string(), INK, format!("GUARDS {}", job(Kind::TownHall))),
@@ -4457,21 +4457,23 @@ impl Session {
             ]),
             Row::Rule,
             Row::Heading("HOUSES".to_string()),
-            Row::Marks(vec![
+            Row::Table(vec![
                 mark(Mark::Roof(1), tier(1).to_string(), INK, format!("THATCH ROOFS {}", tier(1))),
                 mark(Mark::Roof(2), tier(2).to_string(), INK, format!("SHINGLE ROOFS {}", tier(2))),
                 mark(Mark::Roof(3), tier(3).to_string(), INK, format!("TILE ROOFS {}", tier(3))),
+            ]),
+            Row::Table(vec![
                 mark(Mark::Good(Cargo::Clothes), g.undressed.to_string(), warn_if(g.undressed as u32), format!("NO COAT BY SPRING {}", g.undressed)),
                 mark(Mark::Good(Cargo::Coats), g.uncoated.to_string(), INK, format!("NO WARM COAT BY SPRING {}", g.uncoated)),
             ]),
             Row::Rule,
             Row::Heading("YESTERDAY".to_string()),
-            Row::Marks(vec![
+            Row::Table(vec![
                 mark(Mark::Good(Cargo::Food), food.clone(), food_c, format!("FOOD YESTERDAY {food}")),
                 mark(Mark::Good(Cargo::Wood), logs.clone(), logs_c, format!("WOOD YESTERDAY {logs}")),
             ]),
             Row::Heading("THIS YEAR".to_string()),
-            Row::Marks(vec![
+            Row::Table(vec![
                 mark(Mark::Pic(art::Pic::People), people.clone(), people_c, format!("PEOPLE THIS YEAR {people}")),
                 mark(
                     Mark::Good(Cargo::Food),
@@ -4486,7 +4488,7 @@ impl Session {
                     if harvest_in == 0 { "HARVEST NOW".to_string() } else { format!("HARVEST IN {harvest_in} DAYS") },
                 ),
             ]),
-            Row::Marks(vec![mark(Mark::Good(Cargo::Wood), format!("{fuel}/{winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }, format!("FUEL {fuel} - WINTER NEEDS {winter_fuel}"))]),
+            Row::Table(vec![mark(Mark::Good(Cargo::Wood), format!("{fuel}/{winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }, format!("FUEL {fuel} - WINTER NEEDS {winter_fuel}"))]),
             Row::Line("TAB OR THE HOUSE AT THE LEFT: HIDE - DRAG TO MOVE".to_string(), DIM),
         ];
         card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
