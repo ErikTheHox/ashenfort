@@ -1884,7 +1884,7 @@ impl Game {
 
     /// The day an evening belongs to: the one it began on, though it runs on
     /// past midnight.
-    fn evening_day(&self) -> u32 {
+    pub(super) fn evening_day(&self) -> u32 {
         (self.clock.tick.saturating_sub(DAY_TICKS as u64 / 4) / DAY_TICKS as u64) as u32
     }
 
@@ -3410,7 +3410,7 @@ impl Game {
     }
 
     fn footing(&self) -> Footing<'_> {
-        Footing { world: &self.world, winter: self.clock.season() == WINTER, day: self.clock.day(), one_by_one: self.plain & super::PLAIN_STEPS != 0 }
+        Footing { world: &self.world, cold: self.clock.cold(), day: self.clock.day(), one_by_one: self.plain & super::PLAIN_STEPS != 0 }
     }
 
     /// The walkers moved ahead of everyone's turn this tick, on all cores
@@ -5765,7 +5765,7 @@ pub fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
 /// for those with nothing warm to wear.
 struct Footing<'a> {
     world: &'a World,
-    winter: bool,
+    cold: f32,
     day: u32,
     /// (The speed tests': a step's footsteps marked one by one, `PLAIN_STEPS`.)
     one_by_one: bool,
@@ -5798,8 +5798,8 @@ fn walk_on(g: &Footing, n: &mut Npc, deep_snow: bool, marks: &mut Vec<Mark>) -> 
     if deep_snow && wear < WEAR_TRAMPLED {
         speed *= SNOW_PACE;
     }
-    // Their coat in winter, and an evening by the fire.
-    for (pace, _) in n.walk_bonuses(g.winter, g.day) {
+    // Their coat in the cold, an evening by the fire, and hunger.
+    for (pace, _) in n.walk_bonuses(g.cold, g.day) {
         speed *= pace;
     }
     if n.cart == 2 {

@@ -1801,6 +1801,8 @@ impl Kind {
             Kind::MageTower if cargo == super::npc::Cargo::RuneStones as usize => MAGE_STONES,
             Kind::ThunderMortar if cargo == super::npc::Cargo::ThunderShells as usize => MORTAR_SHELLS,
             Kind::ExplosiveStorage if cargo == super::npc::Cargo::ThunderShells as usize => EXPLOSIVE_THUNDER,
+            // (And ale for a crew of its own.)
+            Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar if cargo == super::npc::Cargo::Ale as usize => POST_ALE,
             // (And two days' meals for a crew of its own, who eat from it.)
             Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar if matches!(super::npc::Cargo::ALL[cargo], super::npc::Cargo::Food | super::npc::Cargo::Bread | super::npc::Cargo::Fish | super::npc::Cargo::Meat) => {
                 2 * match self {
@@ -1821,6 +1823,7 @@ impl Kind {
                     c if super::npc::MEALS.contains(&c) => CAMP_FOOD,
                     Cargo::Arrows | Cargo::WoodArrows => CAMP_ARROWS,
                     Cargo::Hay => CAMP_HAY,
+                    Cargo::Ale => CAMP_ALE,
                     _ => 0,
                 }
             }

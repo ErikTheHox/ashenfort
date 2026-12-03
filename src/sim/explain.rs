@@ -161,7 +161,7 @@ impl Game {
         lines.push(format!("EQUIPMENT: {}", if kit.is_empty() { "NONE - NO COAT".to_string() } else { kit.join(", ") }));
         // What makes them faster or slower, and by how much.
         let work = if n.adult(day) { self.work_bonuses(n).to_vec() } else { Vec::new() };
-        let walk = n.walk_bonuses(self.clock.season() == crate::time::WINTER, day);
+        let walk = n.walk_bonuses(self.clock.cold(), day);
         for ((pace, why), what) in work.into_iter().map(|b| (b, "WORK")).chain(walk.map(|b| (b, "WALKING"))).filter(|((pace, _), _)| *pace != 1.0) {
             lines.push(format!("{:+.0}% {what}: {why}", (pace - 1.0) * 100.0));
         }

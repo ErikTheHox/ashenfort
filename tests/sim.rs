@@ -8499,16 +8499,24 @@ fn villagers_have_bonuses_and_their_window_says_so() {
     n.hunger = 1;
     assert!(near(pace(&game.work_bonuses(&n)), VARIETY_PACE * ROOF_PACE[2] * HUNGRY_PACE), "food, roof and hunger");
     // Walking: no coat, a plain one, a warm one; and the fire last evening.
-    let coat = |n: &ashenfort::sim::npc::Npc, winter: bool| pace(&n.walk_bonuses(winter, day));
+    n.hunger = 0;
+    let coat = |n: &ashenfort::sim::npc::Npc, winter: bool| pace(&n.walk_bonuses(winter as u8 as f32, day));
     assert!(near(coat(&n, true), COAT_PACE) && near(coat(&n, false), 1.0), "a plain coat, in winter alone");
     n.coat = true;
     assert!(near(coat(&n, true), 1.0), "a warm coat: as fast as ever");
     n.worn_out = 0;
     assert!(near(coat(&n, true), COLD_PACE), "no coat");
+    // Half of that in the four days before winter and after it, but the first spring's.
+    let clock = |year: u32, season: u32, d: u32| ashenfort::time::Clock { tick: (year * YEAR_DAYS + season * SEASON_DAYS + d) as u64 * DAY_TICKS as u64 };
+    for (c, cold) in [(clock(0, 0, 0), 0.0), (clock(0, 2, 3), 0.0), (clock(0, 2, 4), 0.5), (clock(0, 3, 0), 1.0), (clock(1, 0, 3), 0.5), (clock(1, 0, 4), 0.0)] {
+        assert_eq!(c.cold(), cold, "day {}", c.day());
+    }
+    assert!(near(pace(&n.walk_bonuses(0.5, day)), 0.9), "no coat, in the days beside winter");
     n.fire_day = Some(day - 1);
     assert!(near(coat(&n, false), FIRE_PACE), "by the fire last evening");
+    n.hunger = 1;
     let lines = game.explain(&n);
-    for line in ["+5% WORK: THREE KINDS OF FOOD AT HOME", "+10% WORK: A TILED ROOF AT HOME", "-10% WORK: HUNGRY", "-20% WALKING: NO COAT IN WINTER", "+5% WALKING: LAST EVENING BY THE FIRE PIT"] {
+    for line in ["+5% WORK: THREE KINDS OF FOOD AT HOME", "+10% WORK: A TILED ROOF AT HOME", "-10% WORK: HUNGRY", "-20% WALKING: NO COAT IN THE COLD", "-5% WALKING: HUNGRY", "+5% WALKING: LAST EVENING BY THE FIRE PIT"] {
         assert!(lines.iter().any(|l| l == line), "{line}: {lines:?}");
     }
 }
@@ -14929,12 +14937,68 @@ fn soldiers_drill_at_a_training_ground_by_day() {
     }
 }
 
-/// A tavern or alehouse within TAVERN_WALK_SECS of a garrison's door marks
-/// it, day by day: its soldiers hit TAVERN_FIGHT harder (`Game::rallied`;
-/// the owner, 2026-11-25). A garrison out of that walk is not marked; the
+/// Soldiers' ale (the owner, 2026-12-03). Those at home go to the alehouse of
+/// an evening, a third at a time, back for the night - not with the dead near;
+/// a tower's crew is brought its own. Who had ale hits TAVERN_FIGHT harder.
+#[test]
+fn soldiers_have_ale_at_the_alehouse_and_at_their_tower() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::war::Duty;
+    let mut game = bare_game(33);
+    game.camping = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Garrison, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    let inn = game.place_built(pose(Kind::Alehouse, 400.0, 320.0, -1.0, 0.0)).unwrap();
+    let tower = game.place_built(pose(Kind::Tower, 130.0, 320.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(30);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Swords, Cargo::Shields, Cargo::Mail] {
+        game.put(g, c, 20);
+    }
+    game.put(tower, Cargo::Bows, 2);
+    game.put(tower, Cargo::WoodArrows, 20);
+    // (In the hall: the tower's is brought there.)
+    game.set_stock(Cargo::Ale, 100);
+    game.apply(Command::Hire(g, 9, Arm::Sword)).unwrap();
+    game.apply(Command::Hire(tower, 2, Arm::Bow)).unwrap();
+    run(&mut game, DAY_TICKS);
+    for id in game.companies.iter().map(|c| c.id).collect::<Vec<_>>() {
+        game.apply(Command::Home(id)).unwrap();
+    }
+    let (mut most, mut late) = (0, 0);
+    for _ in 0..4 * DAY_TICKS {
+        game.buildings[inn as usize].as_mut().unwrap().goods[Cargo::Ale as usize] = 40;
+        game.tick();
+        let out = game.soldiers.iter().filter(|s| s.duty == Duty::Ale).count();
+        most = most.max(out);
+        if game.clock.day_frac() < game.clock.schedule().0 {
+            late = late.max(out);
+        }
+    }
+    let day = game.clock.day();
+    assert!((1..=5).contains(&most) && late == 0, "a few at a time, of an evening: {most}, {late} in the night");
+    assert!(game.soldiers.len() >= 10 && game.soldiers.iter().all(|s| s.had_ale(day)), "all of them have had ale: {:?}", game.soldiers.iter().map(|s| (s.garrison, s.ale_day)).collect::<Vec<_>>());
+    let with = game.fights_harder(&game.soldiers[0]);
+    game.soldiers[0].ale_day = None;
+    assert!((with - game.fights_harder(&game.soldiers[0]) - TAVERN_FIGHT).abs() < 1e-4, "a tenth harder with ale");
+    // The dead near the town: nobody goes.
+    for s in &mut game.soldiers {
+        s.ale_day = None;
+    }
+    game.skeletons.push(Skeleton::new(9_000, 256.0, 250.0, DeadKind::Skeleton));
+    game.clock.tick = (game.clock.tick / DAY_TICKS as u64) * DAY_TICKS as u64 + (game.clock.schedule().1 * DAY_TICKS as f32) as u64 + 10;
+    game.tick();
+    assert!(game.soldiers.iter().all(|s| s.duty != Duty::Ale), "not with the dead near");
+}
+
+/// An alehouse within TAVERN_WALK_SECS of a garrison's door marks it, day by
+/// day: where its soldiers go (`Game::tend_inns`; the owner, 2026-11-25). A garrison out of that walk is not marked; the
 /// houses by it are, as before.
 #[test]
-fn an_alehouse_rallies_the_garrisons_within_a_walk() {
+fn an_alehouse_marks_the_garrisons_within_a_walk() {
     // (A 20 s walk is some 560 px over open ground: a map wider than that.)
     let mut game = Game::with_world(World::blank(2048), 61);
     game.autonomy = false;
@@ -14947,7 +15011,7 @@ fn an_alehouse_rallies_the_garrisons_within_a_walk() {
     game.set_stock(Cargo::Food, 1_000);
     run(&mut game, DAY_TICKS + DAY_TICKS / 4);
     let marked = |i: u16| game.buildings[i as usize].as_ref().unwrap().inn != NONE;
-    assert!(marked(near), "the garrison by the alehouse rallied");
+    assert!(marked(near), "the garrison by the alehouse has its inn");
     assert!(!marked(far), "the garrison out of its walk not");
     assert!(marked(house), "the house by it has its inn");
 }

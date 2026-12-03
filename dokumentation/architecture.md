@@ -491,9 +491,10 @@ of its door - timed by `Game::walk_secs` along the inn's flow field at each pixe
 inn's field reaches `INN_RADIUS` cells - with seats left (`Pose::seats`) for its drinkers, houses
 taken in turn; NONE for none. Its drinkers are the third of its grown-ups whose turn it is
 (`Npc::inn_turn`, by id and day; `Game::inn_goer` goes by `evening_day`, as an evening runs past
-midnight). A garrison gets the nearest of any: `Game::rallied` reads it, and `Game::hit(points,
-more)` takes the whole of n x more and one point more with the chance of the fraction left, `more`
-being `Game::fights_harder`: the alehouse's share and the soldier's training (`Soldier::drill`).
+midnight). A garrison gets the nearest of any: where its soldiers go (`Duty::Ale`, `military.md`).
+`Game::hit(points, more)` takes the whole of n x more and one point more with the chance of the
+fraction left, `more` being `Game::fights_harder`: the soldier's ale and their training
+(`Soldier::drill`).
 
 A `Bonus` is how many times as fast, and what for. `Game::work_bonuses` (ale: `Npc::had_ale`; the
 pantry's kinds; `ROOF_PACE`; hunger) multiply to `work_pace`; `pace_of` is that times the workplace's
@@ -554,7 +555,7 @@ first, its kind in `making` (`output_of`). Villagers found one (`settle.rs`) at 
 store with someone uncoated. `coat_errand` sends a villager in autumn or winter, of an evening, to the
 nearest store with a coat (`Need::Clothes`), or - dressed, in a plain one, and more warm coats in store
 than undressed - with a warm one (`Need::WarmCoat`), put on there. `COLD_PACE` and `COAT_PACE` slow
-them in winter (`walk_bonuses`); the nightly cold adds `COLD_UNDRESSED` with no coat and takes
+them in the cold (`walk_bonuses`, by `Clock::cold`); the nightly cold adds `COLD_UNDRESSED` with no coat and takes
 `COAT_WARMTH` off in a warm one.
 
 The sheep farm (`Kind::SheepFarm`) keeps its flock in `Building::flock` (`FLOCK_START` when

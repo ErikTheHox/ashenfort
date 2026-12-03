@@ -610,10 +610,12 @@ pub const LIGHTNING_TICKS: u64 = 240;
 pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
 /// A brewery makes two ale from two wheat, potatoes or honey every
 /// BREW_TICKS. Villagers found one once they are BREWERY_PEOPLE and have
-/// something to brew. Ale is drunk at the alehouse: of an evening every
-/// grown-up there has one while there is any (ALE_PACE). (At supper too, and
-/// the whole town's work faster by how many drank, till 2026-12-03.)
+/// something to brew, and another for every BREWERY_MORE more. Ale is drunk
+/// at the alehouse: of an evening every grown-up there has one while there is
+/// any (ALE_PACE). (At supper too, and the whole town's work faster by how
+/// many drank, till 2026-12-03.)
 pub const BREW_TICKS: u32 = 480;
+pub const BREWERY_MORE: usize = 150;
 /// A horse farm raises a horse every HORSE_TICKS of work, while there are
 /// fewer than HORSES_PER_MINE for every mine and its horses are fed. Each
 /// mine's pair walks its capstan, which then digs HORSE_BOOST times as fast
@@ -740,9 +742,13 @@ pub const CLOTHES_DAYS: i32 = 2 * YEAR_DAYS as i32;
 pub const CLOTHES_KEEP: u32 = 10;
 /// In winter a villager with no coat walks at COLD_PACE, one in a plain coat
 /// at COAT_PACE, one in a warm coat as fast as ever (the owner, 2026-12-03);
-/// with none they gain COLD_UNDRESSED more cold each cold night.
+/// with none they gain COLD_UNDRESSED more cold each cold night. In the
+/// CHILL_DAYS before and after winter, not in the first spring, they are
+/// slowed CHILL_SHARE as much.
 pub const COLD_PACE: f32 = 0.8;
 pub const COAT_PACE: f32 = 0.9;
+pub const CHILL_DAYS: u32 = 4;
+pub const CHILL_SHARE: f32 = 0.5;
 pub const COLD_UNDRESSED: u8 = 1;
 /// Villagers found a weaver once the stores hold WEAVER_YARN yarn and
 /// someone will have nothing warm to wear by spring.
@@ -754,21 +760,32 @@ pub const WEAVER_YARN: u32 = 10;
 /// with ale at an alehouse in the past ALE_DAYS days, VARIETY_PACE with
 /// VARIETY_KINDS kinds of food in the pantry, ROOF_PACE by the house's tier
 /// and HUNGRY_PACE after a day without a meal. Walking: FIRE_PACE the day
-/// after an evening by a fire pit, and in winter COLD_PACE and COAT_PACE.
+/// after an evening by a fire pit, HUNGRY_WALK after a day without a meal,
+/// and in the cold COLD_PACE and COAT_PACE.
 pub const ALE_DAYS: u32 = 3;
 pub const ALE_PACE: f32 = 1.05;
 pub const VARIETY_KINDS: usize = 3;
 pub const VARIETY_PACE: f32 = 1.05;
 pub const ROOF_PACE: [f32; 3] = [1.0, 1.05, 1.10];
 pub const HUNGRY_PACE: f32 = 0.9;
+pub const HUNGRY_WALK: f32 = 0.95;
 pub const FIRE_PACE: f32 = 1.05;
 /// A house's drinkers go to an alehouse within TAVERN_WALK_SECS' walk of its
 /// door (along the way there, roads quicker: `Game::walk_secs`). One as near
-/// a garrison's: its soldiers hit TAVERN_FIGHT harder - a hit of n points one
-/// more with a chance of n x TAVERN_FIGHT, a tenth more on average (the
-/// owner, 2026-11-25).
+/// a garrison's is where its soldiers go. One with ale hits TAVERN_FIGHT
+/// harder - a hit of n points one more with a chance of n x TAVERN_FIGHT, a
+/// tenth more on average (the owner, 2026-11-25).
 pub const TAVERN_WALK_SECS: f32 = 20.0;
 pub const TAVERN_FIGHT: f32 = 0.1;
+/// A soldier with ale in the past ALE_DAYS days hits that much harder, and a
+/// bowman's arrows fly ALE_ARROW px a tick (20 px/s) faster (the owner,
+/// 2026-12-03). It is brought to the camps' kitchen tents (CAMP_ALE) and the
+/// posts with a crew of their own (POST_ALE); those at home in a garrison go
+/// to their alehouse of an evening, SOLDIER_MUG ticks there.
+pub const ALE_ARROW: f32 = 1.0;
+pub const CAMP_ALE: u32 = 30;
+pub const POST_ALE: u32 = 10;
+pub const SOLDIER_MUG: u16 = 600;
 /// A house's next roof (the owner, 2026-12-03: a flat price): ROOF_STONE
 /// stone for shingles, ROOF_TILES bricks for tiles, twice as much at a town
 /// house, carried to it, and ROOF_WORK ticks of a roofer's work. The

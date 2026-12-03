@@ -641,7 +641,8 @@ impl Game {
                 if have >= keep || !low {
                     continue;
                 }
-                let holds = |&&(s, sb): &&(u16, &Building)| free(s, sb, c) > 0;
+                // (The soldiers' ale is theirs: never an alehouse's.)
+                let holds = |&&(s, sb): &&(u16, &Building)| free(s, sb, c) > 0 && !(c == Cargo::Ale && sb.kind().is_military());
                 if let Some(&(s, sb)) = stores.iter().chain(yards.iter().filter(|_| !b.built)).filter(holds).min_by(|x, y| apart(x.1, b).total_cmp(&apart(y.1, b))) {
                     let loads = (keep - have).div_ceil(load).clamp(1, 3);
                     // (Tools while it has fewer than one a place.)

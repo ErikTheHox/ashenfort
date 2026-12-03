@@ -1,7 +1,7 @@
 # Bonuses in place of happiness (plan)
 
-Status: phase 1 (villagers) and flat house prices built 2026-12-03; phase 2 (soldiers' ale, the
-company's summary) next. The owner's answers are at the end. The owner: happiness goes, also from the top bar; each
+Status: built 2026-12-03 - villagers' bonuses and flat house prices first, then soldiers' ale and
+the company's summary. The owner's answers are at the end. The owner: happiness goes, also from the top bar; each
 villager gets bonuses directly, shown in their window. The house designs he asked to see are a
 page of their own (the game's renders of every layout at every tier).
 
