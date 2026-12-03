@@ -186,7 +186,12 @@ impl Game {
                     spot
                 };
                 let near_home = (spot.0 - home.0).powi(2) + (spot.1 - home.1).powi(2) < reach * reach;
-                if worth >= 1.0 && near_home && best.is_none_or(|(most, _)| worth + luck > most) {
+                if worth >= 1.0
+                    && near_home
+                    && best.is_none_or(|(most, _)| worth + luck > most)
+                    && self.off_lairs(lodge, (x, y), &[spot])
+                    && field.is_none_or(|f| self.safe_walk(lodge, f, spot))
+                {
                     best = Some((worth + luck, spot));
                 }
             }
@@ -234,11 +239,12 @@ impl Game {
     /// the trees to walk to.
     pub(super) fn find_forage(&self, from: (f32, f32), hut: u16, hunting: bool) -> Option<(f32, f32)> {
         let field = self.fields.get(hut as usize)?.as_ref()?;
+        let lodge = self.buildings.get(hut as usize)?.as_ref()?;
         // (A hunter keeps away from where its lodge has hunted lately.)
-        let hunted: &[(u16, u16)] = if hunting { self.buildings.get(hut as usize)?.as_ref().map_or(&[], |b| &b.trail) } else { &[] };
+        let hunted: &[(u16, u16)] = if hunting { &lodge.trail } else { &[] };
         // (A hunter's or forager's own hut: only its woods. Free hands
         // gathering for a store go as far as the store's field reaches.)
-        let area = self.buildings.get(hut as usize)?.as_ref().and_then(woods_area);
+        let area = woods_area(lodge);
         let per_row = (self.world.size / GAME_REGION) as i32;
         let (cx, cy) = (from.0 as i32 / GAME_REGION as i32, from.1 as i32 / GAME_REGION as i32);
         let reach = match area {
@@ -260,7 +266,7 @@ impl Game {
                     }
                     let Some(spot) = self.spot_under_trees(rx as usize, ry as usize, field, hunted, area) else { continue };
                     let d = (spot.0 - from.0).powi(2) + (spot.1 - from.1).powi(2);
-                    if best.is_none_or(|(best_d, _)| d < best_d) {
+                    if best.is_none_or(|(best_d, _)| d < best_d) && self.safe_walk(lodge, field, spot) {
                         best = Some((d, spot));
                     }
                 }
@@ -270,6 +276,13 @@ impl Game {
             }
         }
         None
+    }
+
+    /// Does the walk between a hut and a spot in the woods keep off the lairs
+    /// of the dead (the owner, 2026-12-03)?
+    fn safe_walk(&self, hut: &Building, field: &Field, spot: (f32, f32)) -> bool {
+        let mut path = Vec::new();
+        self.lairs.is_empty() || (self.nav.route(field, spot, hut.door_px(), false, 0, 0.0, &mut path) && self.off_lairs(hut, spot, &path))
     }
 
     /// A reachable point under trees somewhere in a region, none within

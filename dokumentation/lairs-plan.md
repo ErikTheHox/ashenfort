@@ -106,7 +106,8 @@ and sleeps; a mine is refused until its lair is cleared.
 All three as recommended, and to build all of it.
 
 1. **Guard the home hills' iron** with 8 skeletons? Recommended: yes. It is the only thing here that
-   asks for militia early.
+   asks for militia early. (Later that day, the owner: the home sulphur and crystal too, with two and
+   three giants.)
 2. **No building by a lair** until it is cleared? Recommended: yes. The other way is to let builders
    go there and be killed.
 3. **A stack of goods** from a cleared lair? Recommended: yes. Without it a camp that guards no mine

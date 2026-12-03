@@ -1092,7 +1092,7 @@ impl Game {
             let side = (-(q.1 - p.1) / d, (q.0 - p.0) / d);
             for off in [0.0, 20.0, -20.0, CAMP_ASIDE, -CAMP_ASIDE] {
                 let spot = (p.0 + side.0 * off, p.1 + side.1 * off);
-                if self.open_px(spot.0, spot.1) && self.clear_walk(p, spot) && self.trees_on(spot.0, spot.1) == 0 {
+                if self.open_px(spot.0, spot.1) && self.clear_walk(p, spot) && self.trees_on(spot.0, spot.1) == 0 && !self.held_by_lair(spot.0, spot.1) {
                     self.camps.push(Camp { x: spot.0, y: spot.1, party: n.party, people: 0, trees: 0, logs: 0, guests: [0; 3] });
                     return (spot.0 - n.x).hypot(spot.1 - n.y) < CAMP_STOP;
                 }
@@ -1212,7 +1212,7 @@ impl Game {
             for r in [CAMP_ASIDE / 2.0, CAMP_ASIDE] {
                 for &(ux, uy) in super::camp::ROUND.iter().step_by(2) {
                     let (x, y) = (n.x + ux * r, n.y + uy * r);
-                    if self.open_px(x, y) && self.clear_walk((n.x, n.y), (x, y)) {
+                    if self.open_px(x, y) && self.clear_walk((n.x, n.y), (x, y)) && !self.held_by_lair(x, y) {
                         let trees = self.trees_on(x, y);
                         if trees < best.0 {
                             best = (trees, x, y);
