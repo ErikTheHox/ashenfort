@@ -11,6 +11,9 @@ mod card;
 pub const ORDER_TYPING: u8 = 3;
 pub const CAP_TYPING: u8 = 4;
 pub const TARGET_TYPING: u8 = 5;
+/// A yard's or barn's target on its card (its index the good; the store:
+/// `order_at`).
+pub const STORE_TYPING: u8 = 6;
 /// A minimum target's - and + step (`Session::step`).
 const TARGET_STEP: u32 = 10;
 pub mod sounds;
@@ -1974,12 +1977,15 @@ impl Session {
             let order = kind == ORDER_TYPING;
             let cap = kind == CAP_TYPING;
             let target = (kind == TARGET_TYPING).then(|| Cargo::ALL[idx as usize]);
+            let store = (kind == STORE_TYPING).then(|| Cargo::ALL[idx as usize]).zip(self.order_at());
             if keys.contains(&Key::Confirm) {
                 if let Ok(n) = digits.parse::<u32>() {
                     if cap {
                         let _ = self.game.apply(Command::PopulationCap(n));
                     } else if let Some(c) = target {
                         let _ = self.game.apply(Command::MinTarget(c, c.unshown(n)));
+                    } else if let Some((c, i)) = store {
+                        let _ = self.game.apply(Command::StoreTarget(i, c, c.unshown(n)));
                     } else if order {
                         // (Arrows are typed by the arrow: `Cargo::unshown`.)
                         let kind = self.order_at().and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
@@ -1987,7 +1993,7 @@ impl Session {
                         self.set_order(idx as usize, n);
                     }
                 }
-            } else if !keys.contains(&Key::Cancel) && (if cap { self.people } else if target.is_some() { self.stats } else { order && self.order_at().is_some() }) {
+            } else if !keys.contains(&Key::Cancel) && (if cap { self.people } else if target.is_some() { self.stats } else { store.is_some() || (order && self.order_at().is_some()) }) {
                 self.typing = Some((kind, idx, digits));
             }
             keys.clear();
@@ -2182,13 +2188,7 @@ impl Session {
                 self.typing = Some((TARGET_TYPING, c as u8, String::new()));
                 self.say("TYPE THE MIN TARGET - ENTER SETS IT, ESCAPE LEAVES IT");
             } else {
-                let now = c.shown(self.game.min_target[c as usize]);
-                let by = self.step(TARGET_STEP);
-                let to = match (hit == card::OrderHit::More, by) {
-                    (true, by) => now + by.unwrap_or(100 * TARGET_STEP),
-                    (false, Some(by)) => now.saturating_sub(by),
-                    (false, None) => 0,
-                };
+                let to = self.stepped(c.shown(self.game.min_target[c as usize]), hit);
                 let _ = self.game.apply(Command::MinTarget(c, c.unshown(to)));
             }
         }
@@ -2196,13 +2196,11 @@ impl Session {
             let (_, (x, y, card)) = &slots[k];
             (*x, *y - bars[k].map_or(0, |b| b.first as i32), card)
         });
-        // (On a yard's or barn's list, a good's box is apart from the rest of
-        // its line: `card_box`.)
-        let (card_hit, card_box) = match pinned.as_ref().and_then(|(x, y, card)| card.cell_hit(*x, *y, cmx, cmy)) {
-            Some((cell, true)) => (None, Some((cell.cargo, cell.barred == Some(true)))),
-            Some((cell, false)) => (Some(cell.cargo), None),
-            None => (None, None),
-        };
+        // (A yard's or barn's line is not a good of a grid: `card_line`.)
+        let card_cell = pinned.as_ref().and_then(|(x, y, card)| card.cell_hit(*x, *y, cmx, cmy));
+        let card_over = card_cell.map(|(cell, _)| cell.cargo);
+        let card_hit = card_over.filter(|_| card_cell.is_some_and(|(cell, _)| cell.kept.is_none()));
+        let card_line = card_cell.filter(|(cell, _)| cell.kept.is_some()).and_then(|(cell, hit)| Some((cell.cargo, hit?)));
         let star_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.star_at(*x, *y, cmx, cmy));
         let off_hit = pinned.as_ref().is_some_and(|(x, y, card)| card.off_at(*x, *y, cmx, cmy));
         // A building's panel tab pressed on its card: the panel shown in its
@@ -2219,19 +2217,29 @@ impl Session {
             let _ = self.game.apply(Command::Upgrade(i));
         }
         // A forester's CUT & PLANT (0) or CLEAR CUT (1) pressed; a yard's
-        // or barn's ALLOW ALL (0) or FORBID ALL (1).
+        // or barn's CHECK ALL (0) or CLEAR (1).
         if input.left_pressed
             && let (Some(i), Some(k)) = (card_i, pinned.as_ref().and_then(|(x, y, card)| card.choice_at(*x, *y, cmx, cmy)))
         {
             let store = self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().holds().is_some());
             let _ = self.game.apply(if store { Command::Bar(i, None, k == 1) } else { Command::ClearCut(i, k == 1) });
         }
-        // A good's box on a yard's or barn's list: barred, or let in again.
+        // A yard's or barn's good: its box, barred or let in again; its
+        // target, by - and + or typed in.
         if input.left_pressed
-            && let (Some(i), Some((cargo, barred))) = (card_i, card_box)
-            && let Err(why) = self.game.apply(Command::Bar(i, Some(cargo), !barred))
+            && let (Some(i), Some((c, hit))) = (card_i, card_line)
+            && let Some((barred, target)) = self.game.buildings[i as usize].as_ref().map(|b| (b.barred[c as usize], b.targets[c as usize]))
         {
-            self.say(why);
+            let _ = match hit {
+                card::OrderHit::Name => self.game.apply(Command::Bar(i, Some(c), !barred)),
+                card::OrderHit::Field => {
+                    self.order_card = Some(i);
+                    self.typing = Some((STORE_TYPING, c as u8, String::new()));
+                    self.say("TYPE THE TARGET - ENTER SETS IT, ESCAPE LEAVES IT");
+                    Ok(())
+                }
+                _ => self.game.apply(Command::StoreTarget(i, c, c.unshown(self.stepped(c.shown(target), hit)))),
+            };
         }
         // A workplace's - and +: the most allowed to work there, down to
         // none, up to all its places (then as the town plan wants).
@@ -3365,7 +3373,7 @@ impl Session {
         for (k, (i, (x, y, card))) in slots.iter().enumerate() {
             let (b @ (bx, by, bw, bh), bar, mine) = (bands[k], bars[k], at == Some(k));
             let y = y - bar.map_or(0, |b| b.first as i32);
-            ui.clipped(b, |ui| self.draw_card(ui, card, *x, y, card_hit.filter(|_| mine)));
+            ui.clipped(b, |ui| self.draw_card(ui, card, *x, y, card_over.filter(|_| mine)));
             if let Some(bar) = bar {
                 art::library_frame(ui, bx, by, bw, bh, 3);
                 bar.draw(ui, mine && (self.card_grab.is_some() || matches!(bar_hit, Some(scroll::Hit::Thumb(_)))));
@@ -3487,6 +3495,16 @@ impl Session {
             (true, false) => Some(unit * 100),
             (false, true) => Some(unit * 10),
             _ => Some(unit),
+        }
+    }
+
+    /// A target of `now` after a click on its - or + (`hit`): TARGET_STEP a
+    /// click (`step`), never under 0.
+    fn stepped(&self, now: u32, hit: card::OrderHit) -> u32 {
+        match (hit == card::OrderHit::More, self.step(TARGET_STEP)) {
+            (true, by) => now + by.unwrap_or(100 * TARGET_STEP),
+            (false, Some(by)) => now.saturating_sub(by),
+            (false, None) => 0,
         }
     }
 
@@ -3800,6 +3818,10 @@ impl Session {
             let named = |flow: Flow| Cargo::ALL.iter().filter(|&&c| b.flow[c as usize] == flow).map(|c| c.name()).collect::<Vec<_>>().join(", ");
             let (pulls, empties) = (named(Flow::Pull), named(Flow::Empty));
             let mut lines = vec![format!("HOLDS {}", here.join(", ")), format!("THE VILLAGE HOLDS {}", village.join(", "))];
+            if b.kind().holds().is_some() {
+                lines.push("CLICK TO SET WHAT IT TAKES AND HOW MUCH OF EACH".to_string());
+                return lines;
+            }
             if !pulls.is_empty() {
                 lines.push(format!("GATHERS {pulls}"));
             }
@@ -4361,7 +4383,7 @@ impl Session {
                 ])])
             }
         };
-        card::Card { title: title.to_string(), rows, cells: Vec::new(), per_row: 1, pinned: false, star: None, off: None, groups: Vec::new(), list: None }
+        card::Card { title: title.to_string(), rows, cells: Vec::new(), per_row: 1, pinned: false, star: None, off: None, groups: Vec::new() }
     }
 
     /// The town screen, as a card (in pictures since 2026-11-23, each with
@@ -4452,7 +4474,7 @@ impl Session {
             Row::Marks(vec![mark(Mark::Good(Cargo::Wood), format!("{fuel}/{winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }, format!("FUEL {fuel} - WINTER NEEDS {winter_fuel}"))]),
             Row::Line("TAB OR THE HOUSE AT THE LEFT: HIDE - DRAG TO MOVE".to_string(), DIM),
         ];
-        card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new(), list: None }
+        card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
     }
 
     /// Where the town screen is, if it is open: its box, and its card.
@@ -4634,7 +4656,7 @@ impl Session {
                 .filter(|&(_, have, (days, year), target)| have > 0 || year > 0 || target > 0 || days.iter().any(|&d| d > 0))
                 .map(|(cargo, held, (days, year), target)| card::Row::Tally { cargo, held, days, year, target, typing: typing(cargo) }),
         );
-        card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new(), list: None }
+        card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
     }
 
     /// The statistics while open: where, the card, and its scrollbar if it
@@ -7325,15 +7347,24 @@ mod tests {
         let (hx, hy, held) = s.held_card(fw as i32).expect("the held card");
         let (ox, _, other) = s.pinned_card(fw as i32).expect("the yard's card");
         assert!(ox + other.size().0 <= hx, "the yard's card beside the held one, not over it: {ox} + {} > {hx}", other.size().0);
-        // A good on the held card clicked: its flow set at the barn. (Off its
-        // box, which bars it: since 2026-12-02.)
+        // A good on the held card: its box clicked bars it at the barn, its +
+        // and its field, typed in, set its target there.
         let (hw, hh) = held.size();
-        let (mx, my) = (hx..hx + hw).flat_map(|mx| (hy..hy + hh.min(fh as i32 - hy - 4)).map(move |my| (mx, my))).find(|&(mx, my)| matches!(held.cell_hit(hx, hy, mx, my), Some((_, false)))).expect("a good on the held card");
+        let spot = |on: card::OrderHit| (hx..hx + hw).flat_map(|mx| (hy..hy + hh.min(fh as i32 - hy - 4)).map(move |my| (mx, my))).find(|&(mx, my)| held.cell_hit(hx, hy, mx, my).is_some_and(|(_, h)| h == Some(on))).expect("a good on the held card");
+        let (mx, my) = spot(card::OrderHit::Name);
         let cargo = held.cell_at(hx, hy, mx, my).unwrap().cargo;
-        let policy = |s: &Session| s.game.buildings[barn as usize].as_ref().unwrap().policy[cargo as usize];
-        let before = policy(&s);
+        let set = |s: &Session| s.game.buildings[barn as usize].as_ref().map(|b| (b.barred[cargo as usize], b.targets[cargo as usize])).unwrap();
         at(&mut s, mx, my, true, vec![]);
-        assert_ne!(policy(&s), before, "a click on the held card works it");
+        assert_eq!(set(&s), (true, 0), "its box bars it");
+        at(&mut s, mx, my, true, vec![]);
+        let (mx, my) = spot(card::OrderHit::More);
+        at(&mut s, mx, my, true, vec![]);
+        assert_eq!(set(&s), (false, 10), "let in again; + adds 10");
+        let (mx, my) = spot(card::OrderHit::Field);
+        at(&mut s, mx, my, true, vec![]);
+        s.typing.as_mut().expect("typing").2 = "75".to_string();
+        at(&mut s, 5, 300, false, vec![Key::Confirm]);
+        assert_eq!(set(&s), (false, 75), "typed in");
         assert_eq!((s.held, s.pinned), (Some(barn), Some(yard)), "both still open");
         // Esc closes the other card; the held one stays.
         at(&mut s, 5, 300, false, vec![Key::Cancel]);
@@ -7494,15 +7525,12 @@ mod tests {
         assert_eq!(s.cam.zoom, zoom, "and does not zoom");
         // A good drawn in the band now that was below the room before.
         let room = s.card_foot(x, w, fw as i32, fh as i32) - y;
-        // (Off its box, which bars it: since 2026-12-02.)
-        let spot = (y + 20..y + room - 4).flat_map(|my| (x..x + w - PANEL_PAD).map(move |mx| (mx, my))).find(|&(mx, my)| my + last as i32 >= y + room && matches!(card.cell_hit(x, y - last as i32, mx, my), Some((_, false))));
+        let spot = (y + 20..y + room - 4).flat_map(|my| (x..x + w - PANEL_PAD).map(move |mx| (mx, my))).find(|&(mx, my)| my + last as i32 >= y + room && matches!(card.cell_hit(x, y - last as i32, mx, my), Some((_, Some(card::OrderHit::More)))));
         let (mx, my) = spot.expect("a good scrolled into view");
         let cargo = card.cell_at(x, y - last as i32, mx, my).unwrap().cargo;
-        let policy = |s: &Session| s.game.buildings[barn as usize].as_ref().unwrap().policy[cargo as usize];
-        let before = policy(&s);
         at(&mut s, mx, my, 0, true, true);
         at(&mut s, mx, my, 0, false, false);
-        assert_ne!(policy(&s), before, "{} clicked where it is drawn", cargo.name());
+        assert_eq!(s.game.buildings[barn as usize].as_ref().unwrap().targets[cargo as usize], 10, "{}'s + clicked where it is drawn", cargo.name());
         // The thumb taken and dragged to the top.
         let (tx, ty, ..) = card_bar(x, y, (w, h), s.card_foot(x, w, fw as i32, fh as i32), last).unwrap().thumb();
         at(&mut s, tx + 2, ty + 2, 0, true, true);

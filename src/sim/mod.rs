@@ -177,6 +177,9 @@ pub enum Command {
     /// Bars a yard or barn from taking a good in, or lets it again (true:
     /// barred); None, every good it keeps at once (`Game::bar_good`).
     Bar(u16, Option<Cargo>, bool),
+    /// Sets how much of a good a yard or barn is to hold
+    /// (`Building::targets`); 0 takes the target off.
+    StoreTarget(u16, Cargo, u32),
     /// A wall or a moat from one point to another, bent through a third
     /// (else straight), its outside flipped to face the middle of the
     /// village if asked (`wall.rs`).
@@ -478,6 +481,10 @@ pub struct Game {
     /// any wait, the jobless leave the loads to them (`claim_errand`).
     #[serde(skip)]
     pub haulers_free: usize,
+    /// Errands taken on since the last load by the stores' targets and ticks
+    /// (`Haul::asked`, TARGET_TRIPS).
+    #[serde(default)]
+    pub since_asked: u32,
     /// The villager sent to mine loose stone while the stores hold under
     /// STONE_KEEP and nobody else is at it (`cut_stone`).
     #[serde(skip)]
@@ -965,6 +972,7 @@ impl Game {
             start: false,
             fellers: 0,
             haulers_free: 0,
+            since_asked: 0,
             stone_cutter: None,
             joins_done: Vec::new(),
             dead_ways: Default::default(),
@@ -2613,6 +2621,7 @@ impl Game {
             }
             Command::Flow(store, cargo, flow) => self.set_flow(store, cargo, flow),
             Command::Bar(store, cargo, barred) => self.bar_good(store, cargo, barred),
+            Command::StoreTarget(store, cargo, n) => self.set_store_target(store, cargo, n),
             Command::Hire(garrison, size, arm) => self.hire(garrison, size, arm).map(|_| ()),
             Command::Order(company, order) => self.order_company(company, order),
             Command::Move(company, at) => self.move_company(company, at),
@@ -2936,6 +2945,7 @@ impl Game {
             }),
             flow: [Flow::Keep; GOODS],
             barred: [false; GOODS],
+            targets: [0; GOODS],
             goods: [0; GOODS],
             trail: Vec::new(),
             planting: false,
