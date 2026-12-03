@@ -1302,7 +1302,8 @@ impl Kind {
         // (Nor the black powder buildings': the owner's own figures, 2026-11-30.)
         // (Nor the magic buildings', as theirs: 2026-12-01.)
         // (Nor a forester's or a stone quarry's: the owner's own figures, 2026-11-30.)
-        if self.is_home() || self.black_powder() || self.magic() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::TrainingGround | Kind::Rampart | Kind::Woodcutter | Kind::Mine) { cost } else { ((cost as f32 * COST_RAISE / 5.0).ceil() as u32) * 5 }
+        // (Nor a mason's, the same: 2026-12-03.)
+        if self.is_home() || self.black_powder() || self.magic() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::TrainingGround | Kind::Rampart | Kind::Woodcutter | Kind::Mine | Kind::Mason) { cost } else { ((cost as f32 * COST_RAISE / 5.0).ceil() as u32) * 5 }
     }
 
     fn base_wood(self) -> u32 {
@@ -1365,7 +1366,8 @@ impl Kind {
             Kind::Gate => 30,
             Kind::TrainingGround => TRAIN_STONE,
             Kind::Smelter | Kind::TileKiln => 15,
-            Kind::PavingYard | Kind::Mason => 10,
+            Kind::PavingYard => 10,
+            Kind::Mason => 25,
             k if k.black_powder() || k.magic() => k.powder_cost()[1],
             _ => 0,
         })
@@ -1393,8 +1395,12 @@ impl Kind {
     /// 2026-11-30: the sulphur mine and the cannon tower; a tower since
     /// 2026-12-01), as they are.
     pub fn iron_cost(self) -> u32 {
-        // (A tower's: the owner, 2026-12-01, as it is.)
-        if self == Kind::Tower { TOWER_IRON } else { self.powder_cost()[3] }
+        match self {
+            // (A tower's: the owner, 2026-12-01, as it is.)
+            Kind::Tower => TOWER_IRON,
+            Kind::Mason => MASON_IRON,
+            _ => self.powder_cost()[3],
+        }
     }
 
     /// Cannons it takes to build one: a cannon tower's, a thunder mortar's
