@@ -4581,24 +4581,12 @@ pub struct Building {
     pub yard_clear: bool,
     /// A sheep farm's flock (`Game::tend_flocks`).
     pub flock: u8,
-    /// A house's tier (1 thatch, 2 wood shingles, 3 clay tiles), its
-    /// household's contentment (0-100), the needs it had met at the last
-    /// reckoning (`sim::content`), and the day the dead last killed one of
-    /// it (for its safety).
+    /// A house's tier (1 thatch, 2 wood shingles, 3 clay tiles), whether its
+    /// next roof is coming (`Game::plan_roofs`), and how far its roofer has
+    /// come (`Game::roof`).
     pub tier: u8,
-    pub content: u8,
-    pub needs: u16,
-    pub loss_day: i32,
-    /// Since when (day) the household has been happy with all its tier's
-    /// needs met (-1: not now); whether the house is earning its next roof,
-    /// and how far its roofer has come (`Game::roof`).
-    pub happy_since: i32,
     pub roofing: bool,
     pub roof_work: u32,
-    /// Since when (day) the household has been unhappy (-1: not now), and
-    /// whether it is packing up to leave (`npc::decide`).
-    pub unhappy_since: i32,
-    pub leaving: bool,
     /// A mine's own horse cart is out on the road with one of its miners.
     pub cart_away: bool,
     /// The horses kept here: a mine's pair at its gin, a horse farm's herd,
@@ -4642,9 +4630,9 @@ pub struct Building {
     pub making: super::npc::Cargo,
     /// Food on its way home to this house's pantry, carried by its people.
     pub pantry_due: u32,
-    /// A house's inn (`Game::tend_contentment`): the nearest tavern or
-    /// alehouse within TAVERN_WALK_SECS of it with seats left for its
-    /// drinkers, where they go of an evening; NONE for none.
+    /// A house's inn (`Game::tend_inns`): the nearest alehouse within
+    /// TAVERN_WALK_SECS of it with seats left for its drinkers, where they
+    /// go of an evening; a garrison's, the nearest; NONE for none.
     #[serde(default = "no_building")]
     pub inn: u16,
     /// The goods a workshop that makes several is not to make (a bit for

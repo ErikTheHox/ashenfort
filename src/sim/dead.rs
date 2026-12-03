@@ -3669,11 +3669,6 @@ impl Game {
                 if let Some(n) = self.npcs.iter_mut().find(|n| n.id == id && n.state != State::Gone) {
                     n.state = State::Gone;
                     self.killed += 1;
-                    // (The household's loss: it does not feel safe this season.)
-                    let (home, day) = (n.home, self.clock.day() as i32);
-                    if let Some(Some(b)) = self.buildings.get_mut(home as usize) {
-                        b.loss_day = day;
-                    }
                     let (x, y) = (n.x, n.y);
                     self.hear(Noise::Falls, x, y);
                     self.leave_remains(x, y, false);

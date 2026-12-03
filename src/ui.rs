@@ -587,9 +587,8 @@ enum MenuTip {
 }
 
 /// A level line, for a figure that did not move (beside `art::ARROW_UP`
-/// and `ARROW_DOWN`), and a fire pit's flame.
+/// and `ARROW_DOWN`).
 const LEVEL: [&str; 3] = [".....", "#####", "....."];
-const FLAME: [&str; 6] = ["..#..", ".##..", ".###.", "##.##", "#...#", ".###."];
 /// A clock face, the hours a building takes.
 const CLOCK: [&str; 7] = ["..###..", ".#...#.", "#..#..#", "#..##.#", "#.....#", ".#...#.", "..###.."];
 const TIP_GOLD: [u8; 3] = art::pal::TRIM_LIGHT;
@@ -735,7 +734,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
             Kind::Tannery => "AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - EVERY HIDE THERE IS, WHILE THERE IS ROOM FOR THE LEATHER".to_string(),
             Kind::Leatherworker => "FOR THE SOLDIERS WITHOUT ARMOUR AND THE FREE PLACES IN THE GARRISONS".to_string(),
             Kind::Spinner => "WOOL FIRST, THEN HEMP - WHILE THE WEAVER WILL WANT THE YARN".to_string(),
-            Kind::Weaver => "OR A COAT FROM 2 YARN AND 1 LEATHER, COATS FIRST - COATS AND CLOTHES TOGETHER FOR THOSE WITH NOTHING WARM BY SPRING, AND A STOCK BY THE PEOPLE - WITHOUT, THEY GO SLOWER IN WINTER AND FREEZE SOONER".to_string(),
+            Kind::Weaver => "OR A WARM COAT FROM 2 YARN AND 1 LEATHER, THOSE FIRST - IN WINTER PEOPLE WALK 20% SLOWER WITH NO COAT, 10% IN A PLAIN ONE, AND FREEZE SOONER WITHOUT".to_string(),
             Kind::ClayPit => format!("STANDS BY WATER, WITHIN {CLAY_WATER:.0} PX - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
             Kind::TileKiln => format!("AND A UNIT OF COAL A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY, SMELTER AND WEAPONSMITH, {SMITH_BRICKS} EACH"),
             Kind::MushroomFarm => format!("MUSHROOMS GROWN ON WOOD, ALL YEAR, WINTER TOO - {MUSHROOM_BATCHES} BATCHES A DAY - WHILE THE TOWN IS SHORT OF FOOD"),
@@ -1058,11 +1057,10 @@ enum Tip {
 
 /// The cards the top bar's first figures open on a click, under the figure
 /// (the owner, 2026-11-29: on a click, not on hover; in pictures, the words
-/// in their tips): the people, the contentment, the soldiers.
+/// in their tips): the people, the soldiers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum TopCard {
     People,
-    Content,
     Soldiers,
 }
 
@@ -3335,7 +3333,9 @@ impl Session {
             ui.rect(px, py + 1, inner, 1, art::pal::TRIM);
             py += RULE_H;
             for line in &lines {
-                text(ui, px, py, line, INK);
+                // (A bonus green, what slows them in the warning's colour.)
+                let colour = if line.starts_with('+') { GOOD } else if line.starts_with('-') { WARN } else { INK };
+                text(ui, px, py, line, colour);
                 py += LINE;
             }
             if let Some((cargo, t)) = &carry {
@@ -4252,10 +4252,8 @@ impl Session {
     }
 
     /// A card of the top bar's (`TopCard`), in pictures, the words in their
-    /// tips (the owner, 2026-11-29: "with icons as much as possible", the
-    /// contentment "multi row at least").
+    /// tips (the owner, 2026-11-29: "with icons as much as possible").
     fn top_card_of(&self, which: TopCard) -> card::Card {
-        use crate::sim::content::HouseNeed;
         use crate::sim::remember::Loss;
         use card::{Mark, Row};
         let g = &self.game;
@@ -4324,62 +4322,6 @@ impl Session {
                 }
                 ("PEOPLE", rows)
             }
-            TopCard::Content => {
-                let [happy, content, unhappy] = g.moods();
-                let change = d.content as i64 - d.content_was as i64;
-                let wanting: Vec<HouseNeed> = {
-                    let mut v: Vec<HouseNeed> = HouseNeed::ALL.into_iter().filter(|&n| d.wants[n as usize] > 0).collect();
-                    v.sort_by_key(|&n| std::cmp::Reverse(d.wants[n as usize]));
-                    v
-                };
-                // (Why, when no need changed: houses move a step a day toward
-                // what their needs are worth.)
-                let why = match (change.signum(), wanting.is_empty()) {
-                    (1, true) => " - ALL THEIR NEEDS MET, HOUSES GROW HAPPIER DAY BY DAY",
-                    (1, false) => " - HOUSES STILL GROW HAPPIER, TOWARD WHAT THEIR NEEDS ARE WORTH",
-                    (-1, _) => " - HOUSES GROW UNHAPPIER DAY BY DAY WHILE THEY GO WITHOUT",
-                    _ => "",
-                };
-                let way = match change.signum() {
-                    1 => "RISING",
-                    -1 => "FALLING",
-                    _ => "THE SAME",
-                };
-                let mut rows = vec![
-                    Row::Marks(vec![
-                        mark(Mark::Pic(art::Pic::Content), d.content.to_string(), by_change(change), format!("CONTENTMENT {} OF 100", d.content)),
-                        mark(Mark::Glyph(trend(change)), format!("{change:+}"), by_change(change), format!("{way} SINCE YESTERDAY, FROM {}{why}", d.content_was)),
-                    ]),
-                    Row::Marks(vec![
-                        mark(Mark::Face(0), happy.to_string(), GOOD, format!("HAPPY HOUSES {happy}")),
-                        mark(Mark::Face(1), content.to_string(), INK, format!("CONTENT HOUSES {content}")),
-                        mark(Mark::Face(2), unhappy.to_string(), if unhappy > 0 { WARN } else { INK }, format!("UNHAPPY HOUSES {unhappy}")),
-                    ]),
-                ];
-                // What the houses go without, the most wanted first, four to
-                // a row; each tipped with yesterday's count.
-                if wanting.is_empty() {
-                    rows.push(Row::Line("EVERY NEED MET".to_string(), GOOD));
-                } else {
-                    rows.push(Row::Heading("HOUSES WITHOUT".to_string()));
-                    let need_mark = |n: HouseNeed| match n {
-                        HouseNeed::Food => Mark::Good(Cargo::Bread),
-                        HouseNeed::Warmth => Mark::Good(Cargo::Wood),
-                        HouseNeed::Clothes => Mark::Good(Cargo::Clothes),
-                        HouseNeed::Market => Mark::Pic(art::Pic::Market),
-                        HouseNeed::FirePit => Mark::Glyph(&FLAME),
-                        HouseNeed::Ale => Mark::Good(Cargo::Ale),
-                        HouseNeed::Variety => Mark::Good(Cargo::Meat),
-                        HouseNeed::Safe => Mark::Good(Cargo::Shields),
-                    };
-                    for chunk in wanting.chunks(4) {
-                        rows.push(Row::Marks(
-                            chunk.iter().map(|&n| mark(need_mark(n), d.wants[n as usize].to_string(), WARN, format!("{} HOUSES WITHOUT {} - {} YESTERDAY", d.wants[n as usize], n.name(), d.wants_was[n as usize]))).collect(),
-                        ));
-                    }
-                }
-                ("CONTENTMENT", rows)
-            }
             TopCard::Soldiers => {
                 let (soldiers, bowmen) = g.under_arms();
                 ("SOLDIERS", vec![Row::Marks(vec![
@@ -4415,7 +4357,6 @@ impl Session {
         let mark = |m: Mark, figure: String, colour: [u8; 3], tip: String| (m, figure, colour, tip);
         let warn_if = |n: u32| if n > 0 { WARN } else { INK };
         let idle = c.no_job - c.building - c.carrying;
-        let [happy, content, unhappy] = g.moods();
         let tier = |t: u8| g.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.tier == t).count();
         let (food, food_c) = change(eaten[0], eaten[1]);
         let (logs, logs_c) = change(wood[0], wood[1]);
@@ -4443,16 +4384,11 @@ impl Session {
             Row::Rule,
             Row::Heading("HOUSES".to_string()),
             Row::Marks(vec![
-                mark(Mark::Face(0), happy.to_string(), GOOD, format!("HAPPY HOUSES {happy}")),
-                mark(Mark::Face(1), content.to_string(), INK, format!("CONTENT HOUSES {content}")),
-                mark(Mark::Face(2), unhappy.to_string(), warn_if(unhappy as u32), format!("UNHAPPY HOUSES {unhappy}")),
-                mark(Mark::Pic(art::Pic::Homeless), g.moved_away.to_string(), warn_if(g.moved_away as u32), format!("PEOPLE LEFT, UNHAPPY {}", g.moved_away)),
-            ]),
-            Row::Marks(vec![
                 mark(Mark::Roof(1), tier(1).to_string(), INK, format!("THATCH ROOFS {}", tier(1))),
                 mark(Mark::Roof(2), tier(2).to_string(), INK, format!("SHINGLE ROOFS {}", tier(2))),
                 mark(Mark::Roof(3), tier(3).to_string(), INK, format!("TILE ROOFS {}", tier(3))),
-                mark(Mark::Good(Cargo::Clothes), g.undressed.to_string(), warn_if(g.undressed as u32), format!("NOTHING WARM BY SPRING {}", g.undressed)),
+                mark(Mark::Good(Cargo::Clothes), g.undressed.to_string(), warn_if(g.undressed as u32), format!("NO COAT BY SPRING {}", g.undressed)),
+                mark(Mark::Good(Cargo::Coats), g.uncoated.to_string(), INK, format!("NO WARM COAT BY SPRING {}", g.uncoated)),
             ]),
             Row::Rule,
             Row::Heading("YESTERDAY".to_string()),
@@ -5494,11 +5430,6 @@ impl Session {
         // work order. (The people with the soldiers: one who joins the army
         // is not lost - the owner, 2026-11-26.)
         let mut people = vec![(TopPic::Pic(art::Pic::People), g.people().to_string(), by_change(d.people_change as i64), Tip::Card(TopCard::People))];
-        // Contentment: the lived-in houses' average, green rising and red
-        // falling since the reckoning before.
-        if g.moods().iter().sum::<usize>() > 0 {
-            people.push((TopPic::Pic(art::Pic::Content), d.content.to_string(), by_change(d.content as i64 - d.content_was as i64), Tip::Card(TopCard::Content)));
-        }
         people.push((TopPic::Pic(art::Pic::NoWork), census.no_job.to_string(), if census.no_job > 0 { INK } else { DIM }, Tip::Click));
         if g.homeless() > 0 {
             people.push((TopPic::Pic(art::Pic::Homeless), g.homeless().to_string(), WARN, Tip::Lines(vec![format!("HOMELESS {} - THEY NEED HOUSES", g.homeless())])));

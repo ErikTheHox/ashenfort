@@ -23,6 +23,8 @@ fn town(tools: u32) -> (Game, u16, u16) {
     game.place_built(pose(Kind::House, 160.0, 300.0)).unwrap();
     game.place_built(pose(Kind::StorageYard, 256.0, 340.0)).unwrap();
     let mason = game.place_built(pose(Kind::Mason, 330.0, 256.0)).unwrap();
+    // (Under tiles already: no roofers.)
+    game.buildings.iter_mut().flatten().for_each(|b| b.tier = 3);
     game.add_settlers(16);
     game.set_stock(Cargo::Food, 3_000);
     for (c, keep) in MASON_STORE {

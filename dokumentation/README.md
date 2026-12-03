@@ -22,7 +22,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [roadmap.md](roadmap.md) | Decisions taken and what comes next |
 | [clothing-plan.md](clothing-plan.md) | Clothes and coats against the winter cold: the weaver, the sheep farm, wool, leather coats |
 | [happiness-plan.md](happiness-plan.md) | Contentment, unrest and house tiers by roof (thatch, shingles, tiles), the tile kiln and pottery (pottery taken out 2026-12-02) |
-| [npc-bonuses-plan.md](npc-bonuses-plan.md) | Plan: happiness out, bonuses for each villager and soldier instead (coats, ale), flat prices for house tiers |
+| [npc-bonuses-plan.md](npc-bonuses-plan.md) | Happiness out, bonuses for each villager and soldier instead (coats, ale), flat prices for house tiers: what was measured, the owner's answers, and what is built |
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [mushroom-farm/](mushroom-farm/README.md) | Screenshots of the mushroom farm (2026-12-02): its shed, the racks of mushroom logs, the log stack and the baskets of forage |
 | [bottom-bar/](bottom-bar/README.md) | Screenshots of the bottom bar (2026-12-02): the build menu's nine tabs, the food in two, and the minimap at 1920, 1600 and 1366 wide |

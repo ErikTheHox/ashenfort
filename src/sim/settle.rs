@@ -535,20 +535,20 @@ impl Game {
             return;
         }
         // A spinner once there is wool or hemp to spin and people will have
-        // nothing warm to wear by spring.
-        if afford(Kind::Spinner) && of(Kind::Spinner) == 0 && (self.wool > 0 || self.hemp > 0) && self.undressed > 0 && self.seek(Kind::Spinner, |g| g.found_in_town(Kind::Spinner, centre, (48.0, 120.0))) {
+        // no warm coat by spring.
+        if afford(Kind::Spinner) && of(Kind::Spinner) == 0 && (self.wool > 0 || self.hemp > 0) && self.uncoated > 0 && self.seek(Kind::Spinner, |g| g.found_in_town(Kind::Spinner, centre, (48.0, 120.0))) {
             return;
         }
-        // A weaver once there is yarn to weave and people will have nothing
-        // warm to wear by spring.
-        if afford(Kind::Weaver) && of(Kind::Weaver) == 0 && self.yarn >= WEAVER_YARN && self.undressed > 0 && self.seek(Kind::Weaver, |g| g.found_in_town(Kind::Weaver, centre, (48.0, 120.0))) {
+        // A weaver once there is yarn to weave and people will have no warm
+        // coat by spring.
+        if afford(Kind::Weaver) && of(Kind::Weaver) == 0 && self.yarn >= WEAVER_YARN && self.uncoated > 0 && self.seek(Kind::Weaver, |g| g.found_in_town(Kind::Weaver, centre, (48.0, 120.0))) {
             return;
         }
         // (The clay pit and brick kilns: up at the top, with the bricks.)
         // A tannery once a leatherworker stands, or a weaver and people with
-        // nothing warm to wear (the leather for coats), and hides to tan:
+        // no warm coat (its leather), and hides to tan:
         // the leatherworker is locked till it does (`Kind::requires`).
-        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || of(Kind::Weaponsmith) > 0 || (of(Kind::Weaver) > 0 && self.undressed > 0)) && self.hides > 0 && self.seek(Kind::Tannery, |g| g.found_in_town(Kind::Tannery, centre, (48.0, 120.0))) {
+        if afford(Kind::Tannery) && of(Kind::Tannery) == 0 && (of(Kind::Leatherworker) > 0 || of(Kind::Weaponsmith) > 0 || (of(Kind::Weaver) > 0 && self.uncoated > 0)) && self.hides > 0 && self.seek(Kind::Tannery, |g| g.found_in_town(Kind::Tannery, centre, (48.0, 120.0))) {
             return;
         }
         if afford(Kind::Armory) && stone(Kind::Armory) && of(Kind::Armory) == 0 && pop >= ARMORY_PEOPLE && of(Kind::Garrison) > 0 && self.seek(Kind::Armory, |g| g.found_in_town(Kind::Armory, centre, (48.0, 120.0))) {
@@ -795,7 +795,7 @@ impl Game {
     /// was most worn). False if nowhere fits.
     pub fn found_alehouse(&mut self) -> bool {
         let at = |b: &Building| (b.pose.x, b.pose.y);
-        let dry: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.needs & super::content::TAVERN_BIT == 0).map(at).collect();
+        let dry: Vec<(f32, f32)> = self.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && b.inn == super::building::NONE).map(at).collect();
         if dry.len() < ALEHOUSE_HOUSES {
             return false;
         }

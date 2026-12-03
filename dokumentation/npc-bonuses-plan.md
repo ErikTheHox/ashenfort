@@ -1,6 +1,7 @@
 # Bonuses in place of happiness (plan)
 
-Status: plan, 2026-12-03, nothing built. The owner: happiness goes, also from the top bar; each
+Status: phase 1 (villagers) and flat house prices built 2026-12-03; phase 2 (soldiers' ale, the
+company's summary) next. The owner's answers are at the end. The owner: happiness goes, also from the top bar; each
 villager gets bonuses directly, shown in their window. The house designs he asked to see are a
 page of their own (the game's renders of every layout at every tier).
 
@@ -62,6 +63,18 @@ several kinds); in Banished a warm coat takes both leather and wool and keeps it
 ## Phases
 
 1. Happiness out, the averages fixed; coats, ale and the villager's window.
-2. Soldiers' ale and their window.
+2. Soldiers' ale and their company's summary.
 3. Flat house prices.
 4. The further bonuses the owner picks.
+
+## The owner's answers (2026-12-03)
+
+> 1: 20px/s 2: ale to towers and there kitchen tent, and they can go to ale house during the nights
+> if safe 3: do a summary for the company 4: yes 5: do hungry, food varierity, firepit speed
+
+1. Arrows of a bowman with ale fly 20 px/s faster (120 to 140).
+2. Ale is carried to the towers and the camps' kitchen tents; soldiers at home go to the alehouse at
+   night when it is safe.
+3. A summary of the company in its panel, not a window for each soldier.
+4. The flat prices above, seen to by the villagers.
+5. Hunger, varied food and the fire pit; no grief.

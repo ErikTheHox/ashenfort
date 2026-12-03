@@ -2044,6 +2044,8 @@ fn horses_eat_only_hay() {
     game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
     let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, -1.0, 0.0)).unwrap();
     game.set_stock(Cargo::Food, 100_000);
+    // (No newcomers: they bring hay, and a horse.)
+    game.apply(Command::LockPopulation(true)).unwrap();
     // (Not the hay the settlers brought.)
     game.set_stock(Cargo::Hay, 0);
     if let Some(b) = game.buildings[mine as usize].as_mut() {
@@ -2083,6 +2085,8 @@ fn horses_eat_only_hay() {
     run(&mut game, DAY_TICKS);
     assert!(kept(&game, Cargo::Hay) > 0 && game.hay < 20, "hay carried to the mine: {} there, {} in store", kept(&game, Cargo::Hay), game.hay);
     // The next spring they graze the pen, and need neither.
+    // (Its ground grass, the rock it was dug in gone.)
+    game.world.ground.iter_mut().filter(|g| **g == G_ROCK).for_each(|g| *g = G_GRASS);
     keep(&mut game, Cargo::Hay, 0);
     game.set_stock(Cargo::Hay, 0);
     game.clock.tick = 4 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
@@ -2534,7 +2538,7 @@ fn a_weaver_clothes_the_village_against_the_winter() {
     // (Before either reaches the hall.)
     run(&mut game, 200);
     let gone = |id: u32| game.npcs.iter().find(|n| n.id == id).map(|n| (n.x - 40.0).hypot(n.y - 470.0)).unwrap();
-    assert!(gone(bare) < gone(warm) * 0.9, "cold, slower: {:.0} px against {:.0}", gone(bare), gone(warm));
+    assert!(gone(bare) < gone(warm) * 0.95, "no coat, slower than in a plain one: {:.0} px against {:.0}", gone(bare), gone(warm));
 
     // A winter night in houses with no fuel - and no clothes left to fetch.
     for b in game.buildings.iter_mut().flatten().filter(|b| matches!(b.kind(), Kind::House | Kind::Weaver)) {
@@ -2589,6 +2593,12 @@ fn a_weaver_makes_coats_warmer_than_clothes() {
     let coats = game.npcs.iter().filter(|n| !n.guest && n.dressed(day) && n.coat).count();
     assert!(coats > 0, "coats taken before clothes");
     assert!(game.npcs.iter().filter(|n| !n.guest && n.id <= first).all(|n| n.dressed(day)), "everyone dressed for the winter");
+
+    // With warm coats over, the plain ones are changed for them (the owner,
+    // 2026-12-03).
+    game.set_stock(Cargo::Coats, 20);
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(game.npcs.iter().filter(|n| !n.guest && n.id <= first).all(|n| n.coat), "everyone in a warm coat");
 
     // Winter: a night in houses with no fuel, one in a coat, one in clothes.
     game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 3;
@@ -2815,8 +2825,9 @@ fn a_weaver_weaves_coats_first_and_clothes_to_one_aim() {
     let (coats, clothes) = (game.count(Cargo::Coats), game.count(Cargo::Clothes));
     assert!(coats > 0 && clothes == 0, "coats first: {coats} coats, {clothes} clothes");
     assert_eq!(made(&game, leatherworker), 0, "nothing but armour at the leatherworker's");
-    // Coats enough in store for the aim: nothing more woven.
-    game.set_stock(Cargo::Coats, game.stock_aim(Cargo::Clothes));
+    // Coats enough in store for the aim, and a warm one for everyone (since
+    // 2026-12-03): nothing more woven.
+    game.set_stock(Cargo::Coats, 100);
     let was = made(&game, weaver);
     run(&mut game, DAY_TICKS);
     assert_eq!((made(&game, weaver), game.count(Cargo::Clothes)), (was, 0), "no clothes with coats enough");
@@ -5890,6 +5901,8 @@ fn haulers_trade_hand_carts_for_horse_carts_once_a_horse_is_fed() {
     let center = game.place_built(pose(Kind::Logistics, 220.0, 380.0, 0.0, -1.0)).unwrap();
     game.add_settlers(5);
     game.set_stock(Cargo::Food, 300);
+    // (No newcomers: one may lead in a horse.)
+    game.apply(Command::LockPopulation(true)).unwrap();
     game.put(center, Cargo::HorseCarts, 2);
     game.put(center, Cargo::Carts, 6);
     // No horse at the center: by late morning every hauler is out with a
@@ -8239,7 +8252,8 @@ fn a_bakery_bakes_only_with_coal_and_a_mill_grinds_five_at_a_time() {
     let bakery = game.place_built(pose(Kind::Bakery, 380.0, 330.0, 0.0, 1.0)).unwrap();
     let mill = game.place_built(pose(Kind::Mill, 150.0, 330.0, 0.0, 1.0)).unwrap();
     game.add_settlers(8);
-    game.set_stock(Cargo::Food, 100_000);
+    // (No more than the hall has room for: overfull, there is none for bread.)
+    game.set_stock(Cargo::Food, 400);
     game.set_stock(Cargo::Grain, 1_000);
     game.set_stock(Cargo::Coal, 0);
     // (The flour the mill's own: a store full of it stops the mill.)
@@ -8420,52 +8434,49 @@ fn the_war_map_flags_breaches_kit_food_and_arrows() {
     assert_eq!(flags(&game), vec![], "all put right");
 }
 
-/// Contentment: households with a cottage's needs met - food, water,
-/// warmth - grow happy day by day; going without water and warmth they grow
-/// unhappy; a tavern near by keeps a household from it.
+/// What makes a villager faster or slower (the owner, 2026-12-03, in place of
+/// happiness): ale at the alehouse in the past three days, three kinds of
+/// food at home, the roof and hunger at work; in winter the coat, and the
+/// evening before by the fire pit, walking - each a line in their window.
 #[test]
-fn households_grow_happy_or_unhappy_by_their_needs() {
-    use ashenfort::sim::content::{HouseNeed, Mood};
+fn villagers_have_bonuses_and_their_window_says_so() {
     let mut game = bare_game(53);
     game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
-    let houses: Vec<u16> = [150.0, 180.0, 330.0, 360.0].iter().map(|&x| game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap()).collect();
+    let house = game.place_built(pose(Kind::House, 150.0, 140.0, 0.0, 1.0)).unwrap();
     game.npcs.clear();
-    game.add_settlers(8);
-    game.set_stock(Cargo::Food, 2_000);
-    game.set_stock(Cargo::Wood, 400);
-    run(&mut game, 6 * DAY_TICKS);
-    let lived: Vec<_> = houses.iter().map(|&h| game.buildings[h as usize].as_ref().unwrap()).filter(|b| b.residents > 0).collect();
-    assert!(!lived.is_empty());
-    for b in &lived {
-        assert_eq!(Mood::of(b.content), Mood::Happy, "fed and warm in spring: happy ({}, wants {:?})", b.content, b.wants());
-        assert_eq!(b.tier, 1, "every house starts under thatch");
+    game.add_settlers(1);
+    game.clock.tick = (3 * SEASON_DAYS as u64 + 4) * DAY_TICKS as u64;
+    let day = game.clock.day();
+    let mut n = game.npcs.pop().unwrap();
+    let pace = |bonuses: &[(f32, &str)]| bonuses.iter().map(|b| b.0).product::<f32>();
+    let near = |a: f32, b: f32| (a - b).abs() < 0.001;
+    game.buildings[house as usize].as_mut().unwrap().goods = [0; GOODS];
+    (n.home, n.hunger, n.worn_out) = (house, 0, day as i32 + 50);
+    assert!(near(pace(&game.work_bonuses(&n)), 1.0), "nothing yet, and never at an alehouse");
+    n.ale_day = day - ALE_DAYS;
+    assert!(near(pace(&game.work_bonuses(&n)), ALE_PACE), "ale three days ago");
+    n.ale_day = day - ALE_DAYS - 1;
+    assert!(near(pace(&game.work_bonuses(&n)), 1.0), "four days ago: no more");
+    let b = game.buildings[house as usize].as_mut().unwrap();
+    for c in [Cargo::Bread, Cargo::Meat, Cargo::Fish] {
+        b.goods[c as usize] = 1;
     }
-
-    // Winter, no fuel - but food enough; the same two houses with an
-    // alehouse a short walk away and without.
-    let winter = |inn: bool| {
-        let mut game = bare_game(54);
-        game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
-        let near = game.place_built(pose(Kind::House, 120.0, 140.0, 0.0, 1.0)).unwrap();
-        let far = game.place_built(pose(Kind::House, 400.0, 400.0, 0.0, -1.0)).unwrap();
-        if inn {
-            game.place_built(pose(Kind::Alehouse, 120.0, 220.0, 0.0, -1.0)).unwrap();
-        }
-        game.npcs.clear();
-        game.add_settlers(4);
-        game.set_stock(Cargo::Food, 2_000);
-        game.set_stock(Cargo::Wood, 0);
-        game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
-        run(&mut game, 3 * DAY_TICKS);
-        let (n, f) = (game.buildings[near as usize].as_ref().unwrap(), game.buildings[far as usize].as_ref().unwrap());
-        assert!(n.residents > 0 && f.residents > 0, "both lived in");
-        assert!(!f.need_met(HouseNeed::Warmth) && f.need_met(HouseNeed::Food), "wants warmth (water is no need since 2026-11-20): {:?}", f.wants());
-        // (One unmet need of three, since water is none: content, no longer unhappy.)
-        assert!(Mood::of(f.content) != Mood::Happy, "without warmth: not happy ({})", f.content);
-        n.content
-    };
-    let (with, without) = (winter(true), winter(false));
-    assert!(with > without, "an alehouse a walk away lifts a house ({with} against {without})");
+    b.tier = 3;
+    n.hunger = 1;
+    assert!(near(pace(&game.work_bonuses(&n)), VARIETY_PACE * ROOF_PACE[2] * HUNGRY_PACE), "food, roof and hunger");
+    // Walking: no coat, a plain one, a warm one; and the fire last evening.
+    let coat = |n: &ashenfort::sim::npc::Npc, winter: bool| pace(&n.walk_bonuses(winter, day));
+    assert!(near(coat(&n, true), COAT_PACE) && near(coat(&n, false), 1.0), "a plain coat, in winter alone");
+    n.coat = true;
+    assert!(near(coat(&n, true), 1.0), "a warm coat: as fast as ever");
+    n.worn_out = 0;
+    assert!(near(coat(&n, true), COLD_PACE), "no coat");
+    n.fire_day = Some(day - 1);
+    assert!(near(coat(&n, false), FIRE_PACE), "by the fire last evening");
+    let lines = game.explain(&n);
+    for line in ["+5% WORK: THREE KINDS OF FOOD AT HOME", "+10% WORK: A TILED ROOF AT HOME", "-10% WORK: HUNGRY", "-20% WALKING: NO COAT IN WINTER", "+5% WALKING: LAST EVENING BY THE FIRE PIT"] {
+        assert!(lines.iter().any(|l| l == line), "{line}: {lines:?}");
+    }
 }
 
 /// An inn serves the houses within TAVERN_WALK_SECS' walk of it, along the
@@ -8495,7 +8506,7 @@ fn an_inn_serves_the_houses_a_walk_away() {
             assert_eq!(b(h).inn, inn, "a house near by drinks at the alehouse");
         }
     }
-    assert!(b(far).residents > 0 && b(far).inn == NONE && b(far).needs & ashenfort::sim::content::TAVERN_BIT == 0, "the far house is lived in, and has no inn");
+    assert!(b(far).residents > 0 && b(far).inn == NONE, "the far house is lived in, and has no inn");
     // Of an evening, some are at the alehouse.
     let mut seen = 0;
     for _ in 0..DAY_TICKS / 20 {
@@ -8503,6 +8514,14 @@ fn an_inn_serves_the_houses_a_walk_away() {
         seen = seen.max(game.npcs.iter().filter(|n| !n.guest && n.at == inn).count());
     }
     assert!(seen > 0, "drinkers at the alehouse of an evening");
+    // Another third each evening: in three, all the grown-ups of the houses
+    // near by have had their ale (the same third every evening till
+    // 2026-12-03).
+    run(&mut game, 2 * DAY_TICKS);
+    let today = game.clock.day();
+    let locals: Vec<_> = game.npcs.iter().filter(|n| near.contains(&n.home) && n.adult(today)).collect();
+    let dry = locals.iter().filter(|n| !n.had_ale(today)).count();
+    assert!(locals.len() >= 6 && dry * 5 <= locals.len(), "{dry} of {} without ale in three evenings", locals.len());
     // And they stay on there an hour longer than they would go in (INN_LATE,
     // the owner, 2026-11-24) - past midnight too: the latest of them, a
     // little before their evening ends, still out.
@@ -8540,13 +8559,10 @@ fn an_alehouse_seats_twenty_four_on_two_sides() {
     }
 }
 
-/// What contentment does: a happy household works faster than an unhappy
-/// one (a mill grinds more), a content town draws more newcomers, and a
-/// better roof's household works faster again (ROOF_PACE) - its taxes the
-/// same (since 2026-11-25; till then a better house paid more).
+/// A better roof's household works faster (ROOF_PACE): a mill grinds more.
 #[test]
-fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
-    let town = |content: u8, tier: u8| {
+fn a_tiled_household_grinds_more() {
+    let town = |tier: u8| {
         let mut game = bare_game(59);
         game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
         for x in [150.0, 180.0, 330.0, 360.0] {
@@ -8568,24 +8584,16 @@ fn contentment_speeds_work_draws_newcomers_and_tiers_pay_more() {
         game.set_stock(Cargo::Wood, 200);
         run(&mut game, DAY_TICKS);
         for b in game.buildings.iter_mut().flatten().filter(|b| b.kind() == Kind::House) {
-            (b.content, b.tier) = (content, tier);
+            b.tier = tier;
         }
-        let draw = game.draw();
         let before = game.buildings[mill as usize].as_ref().unwrap().made[0];
         // (One day: by the second, the town has the flour it wants and the
         // plan stops the mill either way.)
         run(&mut game, DAY_TICKS);
-        (game.buildings[mill as usize].as_ref().unwrap().made[0] - before, draw)
+        game.buildings[mill as usize].as_ref().unwrap().made[0] - before
     };
-    let (happy, draw_happy) = town(100, 1);
-    let (unhappy, draw_unhappy) = town(0, 1);
-    // (Only the work itself goes faster, not the fetching and carrying: the
-    // mill grinds some 8% more over the day.)
-    assert!(happy as f32 > unhappy as f32 * 1.05, "a happy household grinds more: {happy} against {unhappy}");
-    assert!((draw_happy - DRAW_MOST).abs() < 0.01 && (draw_unhappy - DRAW_LEAST).abs() < 0.01, "draws {draw_happy}, {draw_unhappy}");
-    // A better roof makes its household work faster - tiles 10%.
-    let (tiled, _) = town(100, 3);
-    assert!(tiled as f32 > happy as f32 * 1.03, "a tiled household grinds more: {tiled} against {happy}");
+    let (tiled, thatched) = (town(3), town(1));
+    assert!(tiled as f32 > thatched as f32 * 1.03, "a tiled household grinds more: {tiled} against {thatched}");
 }
 
 /// A mill beside a barn of grain keeps its millers with every store full
@@ -8621,92 +8629,42 @@ fn a_mill_grinds_with_the_barns_full() {
     assert!(game.count(Cargo::Flour) >= 50, "and grinds the barn's grain: {} flour", game.count(Cargo::Flour));
 }
 
-/// House tiers: a household happy a season on end with its cottage's needs
-/// met earns its house a shingled roof - the wood carried to it, a roofer's
-/// work - and the house is drawn again under it, a tier up. Every house
-/// starts under thatch; tiles wait for a kiln.
+/// House tiers (the owner, 2026-12-03: a flat price): with stone to spare the
+/// villagers put a shingled roof on the houses for ROOF_STONE each - carried
+/// there, a roofer's work - and the house is drawn again under it, a tier
+/// up; a town house takes twice that. With none to spare they let it be,
+/// and tiles wait for bricks.
 #[test]
-fn a_happy_household_earns_its_house_a_shingled_roof() {
+fn houses_are_reroofed_from_spare_stone() {
+    let town = |stone: u32| {
+        let mut game = bare_game(61);
+        game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
+        let houses: Vec<u16> = [150.0, 180.0, 330.0, 360.0].iter().map(|&x| game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap()).collect();
+        game.npcs.clear();
+        game.add_settlers(12);
+        game.settlers_due = f32::NEG_INFINITY;
+        game.set_stock(Cargo::Food, 3_000);
+        game.set_stock(Cargo::Wood, 400);
+        game.set_stock(Cargo::Stone, stone);
+        run(&mut game, 5 * DAY_TICKS);
+        let roofs: Vec<_> = houses.iter().map(|&h| game.buildings[h as usize].as_ref().map_or((0, 0), |b| (b.tier, b.style))).collect();
+        (roofs, game.count(Cargo::Stone))
+    };
+    let (roofs, left) = town(ROOF_STONE_KEPT + 4 * ROOF_STONE);
+    let shingled = roofs.iter().filter(|&&r| r == (2, 1)).count() as u32;
+    assert!(shingled > 0 && roofs.iter().all(|&(t, s)| t <= 2 && s == t - 1), "under shingles, and no tiles without bricks: {roofs:?}");
+    assert!(left >= ROOF_STONE_KEPT, "the town's own stone kept: {left}");
+    assert!(town(ROOF_STONE_KEPT).0.iter().all(|&r| r == (1, 0)), "none to spare: thatch");
     let mut game = bare_game(61);
     game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
-    let houses: Vec<u16> = [150.0, 180.0, 330.0, 360.0].iter().map(|&x| game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap()).collect();
-    game.npcs.clear();
-    game.add_settlers(12);
-    game.set_stock(Cargo::Food, 3_000);
-    game.set_stock(Cargo::Wood, 400);
-    let roofs = |game: &Game| houses.iter().map(|&h| game.buildings[h as usize].as_ref().map_or((0, 0), |b| (b.tier, b.style))).collect::<Vec<_>>();
-    assert!(roofs(&game).iter().all(|&r| r == (1, 0)), "every house starts under thatch: {:?}", roofs(&game));
-    run(&mut game, (TIER_DAYS as u32 + 8) * DAY_TICKS);
-    let now = roofs(&game);
-    assert!(now.iter().any(|&r| r == (2, 1)), "a house a tier up, under shingles: {now:?}");
-    assert!(now.iter().all(|&(t, s)| t <= 2 && s == t - 1), "the roof follows the tier, and no tiles without a kiln: {now:?}");
-}
-
-/// Unrest: a household unhappy two seasons on end packs up and leaves by an
-/// old road - its people walk out, the house left empty - but
-/// nobody leaves while any of the dead are on the map.
-#[test]
-fn an_unhappy_household_leaves_but_not_while_the_dead_walk() {
-    use ashenfort::sim::dead::{DeadKind, Skeleton};
-    let mut game = bare_game(62);
-    // (Two seasons in, so a streak can have begun on a real day.)
-    game.clock.tick = (LEAVE_DAYS as u64 + 1) * DAY_TICKS as u64;
-    game.place_built(pose(Kind::TownHall, 256.0, 260.0, 0.0, 1.0)).unwrap();
-    for x in [180.0, 330.0] {
-        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
-    }
-    game.npcs.clear();
-    game.add_settlers(6);
-    game.set_stock(Cargo::Food, 3_000);
-    run(&mut game, DAY_TICKS);
-    let house = game.npcs.iter().map(|n| n.home).find(|&h| h != u16::MAX).expect("a household");
-    let family: Vec<u32> = game.npcs.iter().filter(|n| n.home == house).map(|n| n.id).collect();
-    let unhappy = |game: &mut Game| {
-        let day = game.clock.day() as i32;
-        let b = game.buildings[house as usize].as_mut().unwrap();
-        (b.content, b.unhappy_since) = (0, day - LEAVE_DAYS);
-    };
-    let living = |game: &Game| game.npcs.iter().filter(|n| family.contains(&n.id) && !n.guest && n.home == house).count();
-    // One of the dead far off at the map's edge, held there: the household stays.
-    let (sx, sy) = (12.0, 500.0);
-    game.skeletons.push(Skeleton::new(0, sx, sy, DeadKind::Skeleton));
-    for _ in 0..(2 * DAY_TICKS / 50) {
-        unhappy(&mut game);
-        if let Some(s) = game.skeletons.first_mut() {
-            (s.x, s.y) = (sx, sy);
-        }
-        run(&mut game, 50);
-    }
-    assert_eq!(living(&game), family.len(), "nobody leaves while the dead are on the map");
-    assert_eq!(game.moved_away, 0);
-    // The dead gone: they pack up and walk out, and the house stands empty.
-    game.skeletons.clear();
-    unhappy(&mut game);
-    run(&mut game, 3 * DAY_TICKS);
-    assert_eq!(living(&game), 0, "the household has left");
-    assert_eq!(game.moved_away as usize, family.len());
-    assert!(game.npcs.iter().filter(|n| family.contains(&n.id)).all(|n| n.guest), "those still on the map are on the road out");
-    let b = game.buildings[house as usize].as_ref().unwrap();
-    assert!(!b.leaving && b.content >= CONTENT_START.saturating_sub(CONTENT_STEP), "the house open afresh: leaving {} content {}", b.leaving, b.content);
-    // The other household packing up, then kept in town by the dead: happy
-    // again meanwhile, they stay once the dead are gone (the owner).
-    let other = game.npcs.iter().filter(|n| !n.guest && n.home != u16::MAX && n.home != house).map(|n| n.home).next().expect("the other household");
-    let stayers: Vec<u32> = game.npcs.iter().filter(|n| n.home == other).map(|n| n.id).collect();
-    game.skeletons.push(Skeleton::new(1, sx, sy, DeadKind::Skeleton));
-    let b = game.buildings[other as usize].as_mut().unwrap();
-    (b.leaving, b.content) = (true, CONTENT_HAPPY + 20);
-    for _ in 0..(2 * DAY_TICKS / 50) {
-        if let Some(s) = game.skeletons.first_mut() {
-            (s.x, s.y) = (sx, sy);
-        }
-        run(&mut game, 50);
-    }
-    assert!(!game.buildings[other as usize].as_ref().unwrap().leaving, "happy again: no longer leaving");
-    game.skeletons.clear();
-    run(&mut game, 2 * DAY_TICKS);
-    // (A child grown up may have moved out to a home of their own.)
-    assert!(stayers.iter().all(|id| game.npcs.iter().any(|n| n.id == *id && !n.guest)), "they stay");
-    assert_eq!(game.moved_away as usize, family.len(), "none of them left");
+    let big = game.place_built(pose(Kind::TownHouse, 150.0, 140.0, 0.0, 1.0)).unwrap();
+    let price = ashenfort::sim::homes::next_roof(game.buildings[big as usize].as_ref().unwrap());
+    assert_eq!(price, Some((Cargo::Stone, 2 * ROOF_STONE)), "a town house's is double");
+    // Damaged, a house is mended before its roof.
+    game.buildings[big as usize].as_mut().unwrap().roofing = true;
+    game.batter(big, 0.5);
+    run(&mut game, 40);
+    assert!(!game.buildings[big as usize].as_ref().unwrap().roofing, "the roof of a damaged house waits");
 }
 
 /// A building burnt down is marked out again as it stood - the same kind,
@@ -11760,7 +11718,7 @@ fn a_min_target_puts_the_makers_back_to_work() {
     run(&mut game, 200);
     assert_eq!((staff(&game, cutter), staff(&game, forager)), (0, 0), "plenty of both: nobody at either");
     game.apply(Command::MinTarget(Cargo::Wood, target * 3)).unwrap();
-    game.apply(Command::MinTarget(Cargo::Food, 50)).unwrap();
+    game.apply(Command::MinTarget(Cargo::Food, 1_000)).unwrap();
     run(&mut game, DAY_TICKS);
     assert_eq!(staff(&game, cutter), Kind::Woodcutter.jobs(), "under the wood's minimum target: every forester's place filled");
     assert_eq!(staff(&game, forager), Kind::Forager.jobs(), "and every forager's");
@@ -13078,7 +13036,8 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
     game.add_settlers(8 + AS_BEFORE);
     game.set_stock(Cargo::Food, 100_000);
     game.set_stock(Cargo::Wood, 300);
-    game.set_stock(Cargo::Stone, 200);
+    // (None over what is kept from the roofs: ROOF_STONE_KEPT.)
+    game.set_stock(Cargo::Stone, 100);
     // A well-worn path east of the hall, three pixels wide.
     for y in 278..281 {
         for x in 230..400 {
@@ -13091,7 +13050,7 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
     // No paving yard: no road stone, nothing paved.
     assert_eq!(game.road_budget(), 0);
     run(&mut game, DAY_TICKS / 2);
-    assert_eq!((paved(&game), game.stone), (0, 200), "no paving yard, no stone roads");
+    assert_eq!((paved(&game), game.stone), (0, 100), "no paving yard, no stone roads");
     let yard = game.place_built(pose(Kind::PavingYard, 300.0, 160.0, 0.0, 1.0)).unwrap();
     assert_eq!(game.road_budget(), ROAD_BUDGET as u32, "a new yard's road stone");
     assert_eq!(game.apply(Command::Roads(game.hall.unwrap(), 10)), Err("NOT A PAVING YARD"));
@@ -13102,7 +13061,7 @@ fn free_hands_pave_the_busiest_path_with_the_days_road_stone() {
     let day_one = paved(&game);
     assert!(day_one > 0, "the path should be paved");
     // (The day's run spans a dawn: two days' road stone.)
-    let used = 200 - game.stone;
+    let used = 100 - game.stone;
     assert!(used <= 2 * 10, "no more than the day's road stone is taken ({used})");
     // (A step lays its pixel and up to 8 packed ones beside it at once, so
     // a load's last stone may lay up to 8 more.)
@@ -14859,32 +14818,6 @@ fn a_woodwright_before_the_weaponsmith() {
     assert_eq!(Kind::Arrowsmith.name(), "FLETCHER");
 }
 
-/// The top bar's day: each midnight the town's average contentment and how many houses go
-/// without each need - with the reckoning before kept, for the trend.
-#[test]
-fn the_days_figures_for_the_top_bar() {
-    use ashenfort::sim::content::HouseNeed;
-    let mut game = bare_game(37);
-    // (Nobody new comes: newcomers stream in every day since 2026-11-26.)
-    game.settlers_due = -1_000.0;
-    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    for x in [150.0, 180.0, 330.0, 360.0] {
-        game.place_built(pose(Kind::House, x, 140.0, 0.0, 1.0)).unwrap();
-    }
-    game.set_stock(Cargo::Food, 2_000);
-    run(&mut game, 2 * DAY_TICKS);
-    run(&mut game, DAY_TICKS);
-    let d = game.daily;
-    let homes: Vec<_> = game.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.residents > 0).collect();
-    assert!(!homes.is_empty());
-    let avg = homes.iter().map(|b| b.content as u32).sum::<u32>() / homes.len() as u32;
-    assert_eq!(d.content as u32, avg, "the houses' average contentment");
-    for n in HouseNeed::ALL {
-        let without = homes.iter().filter(|b| b.wants().contains(&n)).count();
-        assert_eq!(d.wants[n as usize] as usize, without, "houses without {}", n.name());
-    }
-}
-
 /// An alehouse keeps its drinking yard, before it and down its free side:
 /// no house goes up on it, though one may stand just beyond (the owner,
 /// 2026-11-20, a tavern's then; the side since 2026-12-02).
@@ -14965,10 +14898,9 @@ fn soldiers_drill_at_a_training_ground_by_day() {
 /// A tavern or alehouse within TAVERN_WALK_SECS of a garrison's door marks
 /// it, day by day: its soldiers hit TAVERN_FIGHT harder (`Game::rallied`;
 /// the owner, 2026-11-25). A garrison out of that walk is not marked; the
-/// houses by it are, as before (their grown-ups now TAVERN_PACE faster).
+/// houses by it are, as before.
 #[test]
 fn an_alehouse_rallies_the_garrisons_within_a_walk() {
-    use ashenfort::sim::content::TAVERN_BIT;
     // (A 20 s walk is some 560 px over open ground: a map wider than that.)
     let mut game = Game::with_world(World::blank(2048), 61);
     game.autonomy = false;
@@ -14980,7 +14912,7 @@ fn an_alehouse_rallies_the_garrisons_within_a_walk() {
     game.add_settlers(6);
     game.set_stock(Cargo::Food, 1_000);
     run(&mut game, DAY_TICKS + DAY_TICKS / 4);
-    let marked = |i: u16| game.buildings[i as usize].as_ref().unwrap().needs & TAVERN_BIT != 0;
+    let marked = |i: u16| game.buildings[i as usize].as_ref().unwrap().inn != NONE;
     assert!(marked(near), "the garrison by the alehouse rallied");
     assert!(!marked(far), "the garrison out of its walk not");
     assert!(marked(house), "the house by it has its inn");

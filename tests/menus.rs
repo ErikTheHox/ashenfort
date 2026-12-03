@@ -158,7 +158,7 @@ fn the_status_overlay_counts_and_goes_to_trouble() {
 }
 
 /// With R held, Tab goes through the overlay's layers (trouble, hauling,
-/// contentment, work, and round again); without it, Tab opens the town
+/// work, and round again); without it, Tab opens the town
 /// screen as ever.
 #[test]
 fn tab_with_r_held_goes_through_the_overlays_layers() {
@@ -166,9 +166,9 @@ fn tab_with_r_held_goes_through_the_overlays_layers() {
     let (mut world, mut ui) = (Frame::new(160, 90), Frame::layer(160, 90, UI_DETAIL));
     let tab = |status: bool| Input { keys: vec![Key::People], status, ..Default::default() };
     let people = s.people;
-    for k in 1..=4u8 {
+    for k in 1..=3u8 {
         s.frame(&tab(true), 0.0, &mut world, &mut ui);
-        assert_eq!(s.status_layer, k % 4, "the next layer");
+        assert_eq!(s.status_layer, k % 3, "the next layer");
     }
     assert_eq!(s.people, people, "the town screen left alone");
     s.frame(&tab(false), 0.0, &mut world, &mut ui);
