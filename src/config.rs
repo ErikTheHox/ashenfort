@@ -2824,7 +2824,7 @@ pub const CRYSTAL_KEEP: u32 = 40;
 pub const CRYSTAL_POWDER: u32 = 4;
 pub const CRYSTAL_TICKS: u32 = MINE_TICKS * MINE_BATCH as u32;
 /// The stone circle (magic-plan.md): wood, stone, bricks, iron ingots. Its
-/// CIRCLE_KEEPERS infuse a crystal and a unit of ale into a rune stone in
+/// CIRCLE_KEEPERS infuse a crystal and a stone into a rune stone in
 /// INFUSE_TICKS of work - some 6 a day with all of them - while the town
 /// holds fewer than RUNE_KEEP rune stones. Built with STONE_CIRCLE_CRYSTALS
 /// crystals besides (the owner, 2026-12-02: "make Stone circkle require 10
