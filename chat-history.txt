@@ -5023,6 +5023,8 @@ Answered:
   Name: Mason (Recommended)
   Repairs: Slow self-mending (Recommended)
   Placed by: Villagers and player (Recommended)
+lets make the building more expensive 20 wood, 25 stone, 5 iron ignots.
+Now for damaged buildings, do like towers still work after taking some damage?
 
 == What came of it: pull requests merged into main ==
 
