@@ -600,7 +600,7 @@ other castle-building games; the rules are our own.
     them. A soldier within 100 px of any of them wakes the whole lair. It goes for anyone within 300
     px of it, then home to sleep; it never comes on to the town. Its necromancer raises the fallen
     where they lie.
-  - **Nothing is built within 100 px** of one (THE DEAD HOLD THIS GROUND), by the player or the
+  - **Nothing is built within 80 px** of one (THE DEAD HOLD THIS GROUND), by the player or the
     villagers.
   - **Cleared, it is gone for good** and leaves a stack of food, wood and iron: two food and two
     wood for each of the dead, an ingot for every four and five for each giant - a camp's twice that.

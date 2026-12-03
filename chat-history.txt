@@ -4987,6 +4987,12 @@ Answered:
   Ores: All five (Recommended)
   Old saves: Remake the map (Recommended)
 
+== Session 9308d898 (2026-12-03) ==
+lets look into how to move the 5 base resources around, that we added like 600px out. right now they spawn in a circkle, looks fake. these garantueed resources, i want them to spawn in like 5 cluseter. stone by it self, just som gray rock around it. coal+iron can spawn together also grey rock around them. crystal and sulphur, can spawn 800px out, also gray rock around
+Answered:
+  Clusters: i meant "5 resource nodes" stone,coal,iron,sulphur,crystals.
+  Directions: Spread out, random (Recommended)
+
 == Session a28aca86 (2026-12-03) ==
 Lets make the world spawn with groups of enemies already on it, they will not move or attack unprovoked. only spawn like 25% from the world edge on the smallest map, and 40% from the edge on the largest map size. think how to make it  that tehy protect things, like they protect the mines/quarrys. they dont appear near the roads (we want the imigrants to be able to run of and set up camp in some clearing nearby without getting slaughtered). maybe some camp sites, a single necron as a leader, with 20-40 skeletons living there some hounds. around the mine sight 1-3 giants can stay depending on the value of the resource, stone/coal just base units. iron 1 giant. crystals / sulphur, yes here 2+ giants. look how other games does it like they are billions and similar games reserch, and plan how to solve this to make the game more interesting, force the player to create a small group of militia early to clear out camps of enemies.
 Answered:
@@ -5722,3 +5728,4 @@ Answered:
 2026-12-02 21:53 UTC  PR #242: The main army by a fixed table - 20 plain skeletons at the first wave to 150 at Y2's last (wave 12), some 20% a wave and on without end, whatever the town; the armoured on top; the people and year rules gone
 2026-12-02 22:08 UTC  PR #243: Raiding parties - from after the second wave, about every other day, 15% to 30% of the last wave, no horn, muster or mark, rising on the edge nearest the least defended building (farthest from every company and tower) and going for it
 2026-12-02 22:28 UTC  PR #245: Home hills - five bare knolls of rock about 600 px from the start (the same walk on every map and layout), one node each of stone, coal, iron, sulphur and crystal, in the first of 24 directions where dry open land lies round them; no node within 100 px of the map's edge, nor of any ore in the start opening; the two start outcrops gone; old saves' maps made anew (MAP_TURN 8), keeping the nodes their mines stand on
+2026-12-03 07:02 UTC  PR #247: Home hills scattered - stone by itself and coal with iron about 600 px from the start, sulphur and crystal each by itself about 800 px, each its own random way, in ragged grey rock with the forest up to its edge (a ring of five round knolls before); never on an old road; no other node on their rock; old saves' maps made anew (MAP_TURN 9)

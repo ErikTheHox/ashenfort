@@ -321,7 +321,7 @@ directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go
   as it is read and taken away once loaded (`Game::after_load`, `pull_down` not whole: its
   ground and the stock left as they are), and the player told in a notice. `after_load` also
   puts every trade in the work order once and sizes the searches by kind.
-- **The map maker's turn** (`save::MAP_TURN`, 8 since 2026-12-02): a save keeps its map as a seed, so a change to
+- **The map maker's turn** (`save::MAP_TURN`, 9 since 2026-12-03): a save keeps its map as a seed, so a change to
   what a seed makes (the mountains of 2026-11-23) raises it by hand. A save of an older turn
   loads on the map made anew from its seed: its changed chunks and tree edits are not laid back,
   the buildings that no longer fit (`Pose::can_place` on the bare map) are pulled down and the
@@ -3007,21 +3007,24 @@ Per frame:
    `START_OPENING` of the start or `NODE_EDGE` of the map's edge - on a generated map; a blank
    one, as the tests lay out, has neither - before it thins the spots to `NODE_SPACING`, so the
    next richest outside takes its place.)
-   **The home hills** (`World::home_hills`, since 2026-12-02; `MAP_TURN` 8): after the old
-   roads are laid and before the forest grows, five knolls (`outcrop`, which since then leaves
-   any ground a building cannot stand on as it is) `HOME_SPREAD` round a middle `HOME_HILLS`
-   from the start, turned by the seed, one ore each: stone, coal, iron, a sulphur pit, a crystal
-   vein. The middle tries 24 directions from the seed's at `HOME_HILLS` and at 0.85 and 1.15 of
-   it, taking the first where no point within `HOME_CLEAR` of any knoll's node (a 3 px grid) is
-   ground no building may stand on, and every node keeps `NODE_EDGE` from the edge - else the
-   one with fewest such points; a map too small for any to keep off the edge (under about
-   1,600 px, smaller than any of `MAP_SIZES`: some of the tests' maps) has none. Their nodes
+   **The home hills** (`World::home_hills`, since 2026-12-02; each lot its own way since
+   2026-12-03, `MAP_TURN` 9): after the old roads are laid and before the forest grows, four
+   lots of nodes: stone, and coal with iron (`HOME_PAIR` apart), about `HOME_HILLS` from the
+   start; a sulphur pit and a crystal vein about `HOME_FAR`, each a tenth more or less. A lot
+   tries up to 200 spots rolled from the seed and takes the first where no point within
+   `HOME_CLEAR` of its nodes (a 3 px grid) is ground no building may stand on or an old road
+   (wear: a new map has no other), every node keeps `NODE_EDGE` and `HOME_CLEAR` from the edge and
+   the other lots are `HOME_APART` off - else the one with least in the way; on a map too small
+   to keep it off the edge (smaller than any of `MAP_SIZES`: some of the tests' maps) a lot is
+   left out. `outcrop` lays the rock round a lot by noise, at most `HOME_ROCK` from its nodes,
+   ragged and with smaller rocks broken off, solid close to the node. Their nodes
    are kept in `World::home` (not saved: made with the map, and copied from the map made anew
-   when a save loads); `find_nodes` puts them first, so
-   no richer node near them takes their place, and counts the home pit and vein among the
-   sulphur pits and crystal veins it places. `forest_chance` is nought within `HOME_CLEAR` of
-   them, so the forest neither grows nor seeds there. A save of an older `MAP_TURN` takes the
-   remade map's nodes, keeping those its mines stand on (`save::decode`).
+   when a save loads); `find_nodes` puts them first, so no richer node near them takes their
+   place, lets no other node lie within `HOME_ROCK` of them (their rock would else make stone
+   nodes of its own), and counts the home pit and vein among the sulphur pits and crystal veins
+   it places. `forest_chance` is nought on their rock, so the forest neither grows nor seeds
+   there. A save of an older `MAP_TURN` takes the remade map's nodes, keeping those its mines
+   stand on (`save::decode`).
    **A sulphur pit** (black powder, `config::BLACK_POWDER`, since 2026-11-30) is a node whose
    ore is `world::ORE_SULPHUR` - a tag, not a ground byte, so nothing about the ground, the
    palette or a save's chunks changes. `find_nodes` rolls each square with enough rock by the

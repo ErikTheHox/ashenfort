@@ -54,8 +54,7 @@ So a first company of 10 can clear 10 skeletons, and a camp of 40 is work for a 
 - **At least 200 px from an old road.** Newcomers camp up to 40 px beside it and a hound sees 120.
 - **The home hills** lie about 600 px out, so by these rules the first mine of every ore is free and
   nothing forces an early militia. Proposed exception: **8 skeletons on the home hills' iron**. The
-  other four stay free: the knolls are some 140 px apart, so giants on the sulphur or the crystal
-  would wake while a first company fights for the iron.
+  other four stay free.
 
 ## 4. Who lies there
 
@@ -79,7 +78,7 @@ counted on two seeds of each layout, the guards come to some 300-500 dead on a n
 - **Asleep** they stand still and harm nobody; a villager may walk past.
 - **They wake, all together,** when a soldier comes within 100 px of any of them (a bow reaches 90).
 - **They chase up to 300 px** from the lair, then walk home and sleep. They never march on the town.
-- **Nothing can be built within 100 px** of a lair, by the player or the villagers, until it is
+- **Nothing can be built within 80 px** of a lair, by the player or the villagers, until it is
   cleared: that is how it guards its mine.
 - **Cleared, it is gone for good** and leaves a stack of goods for the haulers, larger for a camp.
 

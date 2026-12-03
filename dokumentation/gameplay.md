@@ -127,16 +127,14 @@ camps of their own; nothing is built by them till soldiers clear them ([military
 *Lairs*).
 
 **The home hills** (since 2026-12-02, the owner: one of each mine "closer to the player spawn
-area, but not directly in his spawn area"): five bare knolls of rock about 600 px from the start
-(40% of the way to the edge on the smallest map, the same walk on every map and layout), 120 px
-round their middle, each with a node of its own - stone, coal, iron, a sulphur pit and a crystal
-vein. The seed picks the direction; where water, mountain, a stream or an old road would be within
-72 px of a node, or a node would come within 100 px of the map's edge, the next of 24 directions
-round the start is tried, a little nearer or farther if need be. No tree grows on them. On 24
-small open maps looked at every ore had a node 322 to 720 px from the start (coal and iron till
-then up to 1,450, sulphur and crystal up to 1,820). Till then two outcrops of coal and iron lay
-230 to 300 px out, too small to make a node on most maps. Pictures in
-[home-hills/](home-hills/README.md).
+area, but not directly in his spawn area"): bare grey rock near the start with a node of each ore,
+on every map and layout. Since 2026-12-03 (the owner: in a circle they looked fake) they lie
+scattered, each its own way from the start and at least 450 px from the next: **stone** by itself
+and **coal with iron** on one hill, both about 600 px out; a **sulphur pit** and a **crystal vein**,
+each by itself, about 800 px out (a tenth more or less). The rock is ragged, no two alike, with
+smaller rocks round it; no tree grows on it, the forest comes up to its edge, and no other node
+lies on it. The seed picks the spots, clear of water, mountains, streams, old roads and the map's
+edge. Pictures in [home-hills/](home-hills/README.md).
 
 ### Map layouts
 

@@ -25,6 +25,7 @@ fn lairs_lie_out_by_the_edge_and_off_the_roads() {
             let iron = w.home.iter().find(|h| h.2 == G_IRON).map(|h| (h.0, h.1)).unwrap();
             let (home, out): (Vec<_>, Vec<_>) = game.lairs.iter().partition(|l| l.at == iron);
             assert_eq!(home.iter().map(|l| l.asleep.len()).collect::<Vec<_>>(), [LAIR_HOME as usize], "the home iron's guard");
+            assert!(w.home.iter().all(|h| (h.0, h.1) == iron || !game.held_by_lair(h.0, h.1)), "{} {size}: the other home ores free", layout.name());
             for l in &out {
                 let (x, y) = l.at;
                 assert!(x.min(y).min(n - x).min(n - y) <= share * n + 1.0, "{} {size}: in the band: {:?}", layout.name(), l.at);

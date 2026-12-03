@@ -1457,12 +1457,13 @@ pub const LAIR_APART: f32 = 250.0;
 pub const LAIR_HOME: u32 = 8;
 /// A soldier within LAIR_WAKE of any of it wakes a lair. Awake, they see
 /// LAIR_SIGHT far and go for those within LAIR_LEASH of it, then home: within
-/// LAIR_REST they sleep. Nothing is built within LAIR_HOLDS.
+/// LAIR_REST they sleep. Nothing is built within LAIR_HOLDS (the home hills'
+/// coal lies HOME_PAIR from their iron, and is free).
 pub const LAIR_WAKE: f32 = 100.0;
 pub const LAIR_SIGHT: f32 = 160.0;
 pub const LAIR_LEASH: f32 = 300.0;
 pub const LAIR_REST: f32 = 40.0;
-pub const LAIR_HOLDS: f32 = 100.0;
+pub const LAIR_HOLDS: f32 = 80.0;
 /// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
 /// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
 /// start of Y2, four by its middle, forty by mid Y3, a hundred and more by
@@ -2737,14 +2738,18 @@ pub const NODE_REACH: f32 = 24.0;
 pub const NODE_EDGE: f32 = 100.0;
 /// The home hills (`World::home_hills`; the owner, 2026-12-02: one of each
 /// mine "closer to the player spawn area, but not directly in his spawn
-/// area"): five rocky knolls HOME_SPREAD px round a middle HOME_HILLS px
-/// from the start - 40% of the way to the edge on the smallest map, the
-/// same walk on every map - each with a node of its own: stone, coal,
-/// iron, a sulphur pit and a crystal vein. All within HOME_CLEAR of each
-/// node is dry, open land, and no tree grows there.
+/// area"; 2026-12-03: not in a ring): stone, and coal with iron, HOME_HILLS px
+/// from the start, sulphur and crystal HOME_FAR, a tenth more or less. Each
+/// lot goes its own way from the start, HOME_APART from the others, two ores
+/// of one HOME_PAIR apart (room for both mines, upgraded). All within
+/// HOME_CLEAR of a node is dry, open land; its rock reaches HOME_ROCK at the
+/// most, where no tree grows on it and no other node lies.
 pub const HOME_HILLS: f32 = 600.0;
-pub const HOME_SPREAD: f32 = 120.0;
+pub const HOME_FAR: f32 = 800.0;
+pub const HOME_APART: f32 = 450.0;
+pub const HOME_PAIR: f32 = 90.0;
 pub const HOME_CLEAR: f32 = 72.0;
+pub const HOME_ROCK: f32 = 130.0;
 /// Sulphur pits (`World::find_nodes`): this share of the coal nodes' number,
 /// rounded, and at least one; none this near a node of another ore.
 pub const SULPHUR_SHARE: f32 = 0.4;
