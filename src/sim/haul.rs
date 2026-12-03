@@ -69,6 +69,7 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
             k if k.quarries().is_some() => mine_horses(),
             Kind::Stable | Kind::Farm => horses(b.horses as u32),
             Kind::FireBrigade => horses(BRIGADE_HORSES),
+            Kind::Mason => horses(MASON_HORSES),
             _ => Vec::new(),
         };
     }
@@ -100,6 +101,8 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         // (A stone circle: a day's ale.)
         Kind::StoneCircle => vec![(Ale, b.day_units(1, INFUSE_TICKS))],
         Kind::Stable => horses(b.horses as u32),
+        // (And its horses' hay.)
+        Kind::Mason => MASON_STORE.into_iter().chain(horses(MASON_HORSES)).collect(),
         k if k.quarries().is_some() => mine_horses(),
         // A fire brigade's wagon horse.
         Kind::FireBrigade => horses(BRIGADE_HORSES),
@@ -188,6 +191,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::CannonMaker => (&[Iron, Wood, Coal], &[Cannons]),
         Kind::StoneCircle => (&[Crystals, Ale], &[RuneStones]),
         Kind::Woodcutter => (&[Tools], &[Wood]),
+        Kind::Mason => (&[Wood, Stone, RoofTiles, Iron, Hay, Tools], &[]),
         Kind::Forager => (&[], &[Food]),
         Kind::HayCutter => (&[], &[Hay]),
         Kind::Hunter => (&[], &[Meat, Hides]),
@@ -612,6 +616,8 @@ impl Game {
         // holding it once it is down to half - urgently, when it is out. A
         // starred site is kept full, always urgently; so is a house's new
         // roof, which takes all of it.
+        // (A site's from a mason's yard too.)
+        let yards: Vec<(u16, &Building)> = self.built_of(Kind::Mason).collect();
         for (i, b) in self.buildings.iter().enumerate() {
             let Some(b) = b.as_ref().filter(|b| !(b.kind().is_store() && (b.built || self.hall == Some(i as u16)))) else { continue };
             let starred = self.starred.contains(&(i as u16));
@@ -627,16 +633,33 @@ impl Game {
                 // (A workshop's stock once down to a quarter: from half its
                 // own workers go for it - but tools and its cart as any.)
                 let part = if b.built && b.kind().fetches() && !matches!(c, Cargo::Tools | Cargo::Carts) { 4 } else { 2 };
-                if have >= keep || (have * part > keep && !full) {
+                // (A mason's yard is kept all but full - never urgently, and
+                // only of what the stores have plenty of: MASON_SPARE.)
+                let yard = b.built && b.kind() == Kind::Mason && MASON_STORE.iter().any(|&(k, _)| k == c);
+                let low = if yard { have * 4 <= keep * 3 && self.stock(c) >= MASON_SPARE * keep } else { have * part <= keep || full };
+                if have >= keep || !low {
                     continue;
                 }
                 let holds = |&&(s, sb): &&(u16, &Building)| free(s, sb, c) > 0;
-                if let Some(&(s, sb)) = stores.iter().filter(holds).min_by(|x, y| apart(x.1, b).total_cmp(&apart(y.1, b))) {
+                if let Some(&(s, sb)) = stores.iter().chain(yards.iter().filter(|_| !b.built)).filter(holds).min_by(|x, y| apart(x.1, b).total_cmp(&apart(y.1, b))) {
                     let loads = (keep - have).div_ceil(load).clamp(1, 3);
                     // (Tools while it has fewer than one a place.)
                     let tools_short = c == Cargo::Tools && b.goods[c as usize] < b.jobs() as u32;
-                    hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: starred || tools_short || (b.goods[c as usize] + felled == 0 && c != Cargo::Carts), amount: (keep - have).min(free(s, sb, c)), asked: false });
+                    hauls.push(Haul { from: s, to: i as u16, cargo: c, loads: loads as u8, urgent: starred || tools_short || (b.goods[c as usize] + felled == 0 && c != Cargo::Carts && !yard), amount: (keep - have).min(free(s, sb, c)), asked: false });
                 }
+            }
+        }
+        // What a damaged building is mended with, while there is a mason to
+        // mend it: from the nearest mason's yard or store holding it.
+        for &h in self.hurt.iter().filter(|_| !yards.is_empty()) {
+            let Some(b) = self.buildings[h as usize].as_ref().filter(|b| !b.upgrading && !b.roofing) else { continue };
+            let Some((c, _)) = b.kind().mended_with() else { continue };
+            let need = b.mend_needs(c).saturating_sub(coming(h, c));
+            let holds = |&&(s, sb): &&(u16, &Building)| s != h && free(s, sb, c) > 0;
+            if need > 0
+                && let Some(&(s, sb)) = stores.iter().chain(&yards).filter(holds).min_by(|x, y| apart(x.1, b).total_cmp(&apart(y.1, b)))
+            {
+                hauls.push(Haul { from: s, to: h, cargo: c, loads: need.div_ceil(load).min(3) as u8, urgent: false, amount: need.min(free(s, sb, c)), asked: false });
             }
         }
         // An upgrade ordered (`Game::upgrade`): all its materials, into its

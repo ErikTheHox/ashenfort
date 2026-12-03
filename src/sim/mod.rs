@@ -34,6 +34,7 @@ mod roads;
 mod archers;
 pub mod herd;
 pub mod lair;
+mod mason;
 
 use crate::config::*;
 use crate::rng::{hash2, Rng};
@@ -234,7 +235,7 @@ pub enum Command {
 
 /// The trades the player can rank, in the order villagers fill them to begin
 /// with: what keeps people alive first - food, then warmth - and the rest after.
-pub const TRADES: [Kind; 37] = [
+pub const TRADES: [Kind; 38] = [
     // The haulers first (owner, 2026-11-20): every other trade waits on what
     // they carry.
     Kind::Logistics,
@@ -270,6 +271,7 @@ pub const TRADES: [Kind; 37] = [
     Kind::Stable,
     Kind::Smithy,
     Kind::Carpenter,
+    Kind::Mason,
     Kind::Mine,
     Kind::Brewery,
     Kind::Tannery,
@@ -745,6 +747,9 @@ pub struct Game {
     /// anew each tick by `take_stock`.
     #[serde(skip)]
     pub(crate) stacks: Vec<u16>,
+    /// The damaged buildings (`Building::hurt`), as of the last stocktake.
+    #[serde(skip)]
+    pub(crate) hurt: Vec<u16>,
     /// The stores' room for each good, as worked out by `take_stock` this
     /// tick: `capacity` adds up every building, too slow for the hot paths.
     #[serde(with = "crate::save::by_good")]
@@ -1089,6 +1094,7 @@ impl Game {
             layout: (usize::MAX, 0),
             pickups: Vec::new(),
             stacks: Vec::new(),
+            hurt: Vec::new(),
             rooms: [0; GOODS],
             market_food: 0,
             town_reach: None,
@@ -1275,6 +1281,7 @@ impl Game {
         self.stores.clear();
         self.pickups.clear();
         self.stacks.clear();
+        self.hurt.clear();
         self.taverns.clear();
         self.haunts.clear();
         self.towers.clear();
@@ -1314,9 +1321,17 @@ impl Game {
         // A full load to fetch (at an arms smith, any: `npc::fetch_least`),
         // with room for it in the stores.
         let fetch = |c: Cargo, amount: u8, least: u8| amount >= least && have[c as usize] < self.rooms[c as usize];
-        for (i, b) in self.buildings.iter().enumerate() {
-            let Some(b) = b.as_ref().filter(|b| b.built) else { continue };
+        for (i, b) in self.buildings.iter_mut().enumerate() {
+            let Some(b) = b.as_mut().filter(|b| b.built) else { continue };
             self.kinds[b.kind() as usize].push(i as u16);
+            if b.hurt() {
+                self.hurt.push(i as u16);
+                // (Mended before its next roof, which `plan_roofs` takes up again.)
+                if b.roofing && b.joining.is_none() {
+                    b.roofing = false;
+                    self.roofs.retain(|&r| r != i as u16);
+                }
+            }
             if b.kind().is_store() {
                 self.roomy.push(i as u16);
             }
@@ -1659,10 +1674,11 @@ impl Game {
                 let want = match b.kind() {
                     k if k.quarries().is_some() && b.yard_clear => HORSES_PER_MINE + MINE_CART_HORSES,
                     Kind::FireBrigade => BRIGADE_HORSES,
+                    Kind::Mason => MASON_HORSES,
                     Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
                     _ => return None,
                 };
-                let have = b.horses as u32 + b.cart_away as u32 + self.led.iter().filter(|h| h.to == i as u16).count() as u32;
+                let have = b.horses as u32 + b.cart_away as u32 + b.carts_out as u32 + self.led.iter().filter(|h| h.to == i as u16).count() as u32;
                 (have < want).then_some((i, want - have))
             })
             .collect();
@@ -1755,8 +1771,8 @@ impl Game {
     /// for its cart, and one for every horse cart, less the spare ones.
     pub fn horses_wanted(&self) -> u32 {
         let coming = |i: usize| self.led.iter().filter(|h| h.to == i as u16).count() as u32;
-        let at_mines: u32 = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).filter_map(|(i, b)| b.kind().own_cart().filter(|_| b.built).map(|gin| (gin + MINE_CART_HORSES).saturating_sub(b.horses as u32 + b.cart_away as u32 + coming(i)))).sum();
-        let carts = (self.horse_carts + self.carts_out[1]).saturating_sub(self.spare_horses);
+        let at_mines: u32 = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).filter_map(|(i, b)| b.kind().own_cart().filter(|_| b.built).map(|gin| (gin + MINE_CART_HORSES).saturating_sub(b.horses as u32 + b.cart_away as u32 + b.carts_out as u32 + coming(i)))).sum();
+        let carts = (self.horse_carts + self.horse_carts_out()).saturating_sub(self.spare_horses);
         at_mines + carts
     }
 
@@ -1977,7 +1993,7 @@ impl Game {
         [
             (Cargo::Barrels, self.barrels, (pop / BARREL_PEOPLE).min(stores * BARRELS_COUNTED) + breweries * 4),
             (Cargo::Carts, self.carts + self.carts_out[0] + parked, (pop / CART_PEOPLE).min(CARTS_LOOSE + centers * Kind::Logistics.jobs() as u32) + shops),
-            (Cargo::HorseCarts, self.horse_carts + self.carts_out[1], (pop / HORSE_CART_PEOPLE).min(centers * RAIL_SPOTS.len() as u32)),
+            (Cargo::HorseCarts, self.horse_carts + self.horse_carts_out(), (pop / HORSE_CART_PEOPLE).min(centers * RAIL_SPOTS.len() as u32)),
         ]
         .into_iter()
         // (Backwards, so that barrels win a tie: `max_by` keeps the last.)
@@ -2245,6 +2261,12 @@ impl Game {
             }
             waiting[Cargo::Wood as usize] += b.felled as u32;
             waiting[Cargo::Stone as usize] += b.stone_pile as u32;
+            // (A mason's yard: there for any site, till it is built with.)
+            if b.built && b.kind() == Kind::Mason {
+                for (c, _) in MASON_STORE {
+                    waiting[c as usize] += b.goods[c as usize];
+                }
+            }
             // (A stack on the ground: all of it, waiting to be fetched.)
             if b.kind() == Kind::Stack {
                 for c in 0..GOODS {
@@ -2852,6 +2874,8 @@ impl Game {
             style,
             built: false,
             broken: false,
+            mend: 0,
+            carts_out: 0,
             trees: false,
             stones: false,
             auto_off: false,

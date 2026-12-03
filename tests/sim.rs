@@ -8660,6 +8660,11 @@ fn houses_are_reroofed_from_spare_stone() {
     let big = game.place_built(pose(Kind::TownHouse, 150.0, 140.0, 0.0, 1.0)).unwrap();
     let price = ashenfort::sim::homes::next_roof(game.buildings[big as usize].as_ref().unwrap());
     assert_eq!(price, Some((Cargo::Stone, 2 * ROOF_STONE)), "a town house's is double");
+    // Damaged, a house is mended before its roof.
+    game.buildings[big as usize].as_mut().unwrap().roofing = true;
+    game.batter(big, 0.5);
+    run(&mut game, 40);
+    assert!(!game.buildings[big as usize].as_ref().unwrap().roofing, "the roof of a damaged house waits");
 }
 
 /// A building burnt down is marked out again as it stood - the same kind,

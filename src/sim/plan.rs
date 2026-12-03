@@ -255,7 +255,7 @@ impl Game {
         // has had nothing to do for a whole day.
         for i in 0..self.buildings.len() {
             let Some(b) = self.buildings[i].as_ref().filter(|b| b.built && b.kind().jobs() > 0 && aim(b.kind()).is_none()) else { continue };
-            if matches!(b.kind(), Kind::Farm | Kind::CharcoalBurner | Kind::Market | Kind::Logistics | Kind::TownHall) {
+            if matches!(b.kind(), Kind::Farm | Kind::CharcoalBurner | Kind::Market | Kind::Logistics | Kind::Mason | Kind::TownHall) {
                 continue;
             }
             let busy = self.work_wanted(i as u16);

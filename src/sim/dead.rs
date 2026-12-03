@@ -3109,10 +3109,10 @@ impl Game {
     /// A damaged building mends by itself (siege-plan.md, B): all of it in
     /// MEND_DAYS, by the hour, while it stands, is not on fire and none of
     /// the dead are within FEAR_RADIUS of it. Not the town hall once it
-    /// has fallen.
+    /// has fallen. (A mason mends it sooner: `npc::mend_work`.)
     pub(super) fn mend(&mut self) {
-        let hours = (MEND_DAYS * 24).max(1);
-        let hurt: Vec<u16> = (0..self.buildings.len() as u16).filter(|&i| self.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.burning == 0 && b.progress > 0 && b.progress < b.kind().build_work())).collect();
+        let hours = MEND_DAYS * 24;
+        let hurt: Vec<u16> = (0..self.buildings.len() as u16).filter(|&i| self.buildings[i as usize].as_ref().is_some_and(|b| b.hurt())).collect();
         for i in hurt {
             let Some(b) = self.buildings[i as usize].as_ref() else { continue };
             if self.dead_near(b.pose.x, b.pose.y, FEAR_RADIUS) {
@@ -3120,7 +3120,9 @@ impl Game {
             }
             if let Some(b) = self.buildings[i as usize].as_mut() {
                 let work = b.kind().build_work();
-                b.progress = (b.progress + (work / hours).max(1)).min(work);
+                b.progress = (b.progress + work.div_ceil(hours)).min(work);
+                // (Whole: what is left of its mending materials is used up.)
+                b.mend = b.mend.min(work - b.progress);
             }
         }
     }

@@ -125,7 +125,7 @@ impl Game {
         // (A cottage to be joined into a town house gets no roof meanwhile.)
         let partners: Vec<u16> = self.buildings.iter().flatten().filter_map(|b| b.joining).collect();
         for (i, b) in self.buildings.iter_mut().enumerate() {
-            let Some(b) = b.as_mut().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && !b.roofing && !partners.contains(&(i as u16))) else { continue };
+            let Some(b) = b.as_mut().filter(|b| b.built && b.kind().is_home() && b.residents > 0 && !b.roofing && !b.hurt() && !partners.contains(&(i as u16))) else { continue };
             let Some((cargo, wanted)) = next_roof(b) else { continue };
             let left = if cargo == Cargo::Stone { &mut stone } else { &mut bricks };
             if *left >= wanted {

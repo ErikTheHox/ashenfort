@@ -509,7 +509,7 @@ Tiers: a home's `style` (its roof: 0 thatch, 1 shingles, 2 tiles) is `tier - 1`,
 the town house's roof follows `style` too. Daily, `Game::plan_roofs` sets `roofing` (and adds to
 `Game::roofs`) as many lived-in homes as the stores' stone and bricks go round over
 `Game::still_wanted` (what sites and roofing homes have yet to be brought) and `ROOF_STONE_KEPT` /
-`TILES_KEEP`; `homes::next_roof` is the price. `haul::supplies` asks for it; `claim_errand` sends one
+`TILES_KEEP`; `homes::next_roof` is the price. A damaged one's is called off (`hurt`) till it is mended. `haul::supplies` asks for it; `claim_errand` sends one
 free villager to a roofing house with it all in (as to a site, `ToBuild`); `build` hands over to
 `roof`, which counts `roof_work` to `ROOF_WORK` and calls `Game::roofed`: the goods used, the tier
 up, the house restamped, a flag (`cheers`).
@@ -2535,6 +2535,18 @@ overhead. `Clock::flash` gives lightning: a strike in some of the `LIGHTNING_TIC
 storm, flickering for a dozen ticks. The simulation reads the weather only for the children (a
 downpour sends them to their porch, wet ground to the puddles); the palette reads it for wet
 ground and thatch, puddles, grey light, the flash and whether the washing is out.
+
+## The mason (`sim/mason.rs`)
+
+`claim_errand` asks `mason_errand` first for a mason; None falls through to what any free hand
+does. `Game::hurt` lists the damaged buildings (`Building::hurt`), made anew by `take_stock`.
+`plan_hauls` sends what they are mended with, and may take a site's goods from a mason's yard as
+from a store; the yard is no store (`is_store`), so nobody else draws on it, but its four goods stay
+in the count (`count_the_rest`). Mending material set down (`set_down_to_mend`) is tallied as used
+and kept as ticks of work in `Building::mend`, which `npc::mend_work` uses up. `build_pace` gives a
+mason with tools a whole extra tick of work on `MASON_TOOL_BOOST` of the ticks, so that costs and
+stages fall due as ever. A mason's carts are counted in `Building::carts_out` (two, where a mine's
+one is `cart_away`), taken by `take_mason_cart` and parked by `park_mine_cart`.
 
 ## Fire (`sim/fire.rs`)
 

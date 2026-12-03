@@ -327,6 +327,10 @@ impl Game {
         if afford(Kind::Logistics) && (of(Kind::Logistics) as usize) < pop as usize / LOGISTICS_PEOPLE && self.seek(Kind::Logistics, |g| g.found_logistics(centre)) {
             return;
         }
+        // A mason's for every MASON_PEOPLE people.
+        if afford(Kind::Mason) && (of(Kind::Mason) as usize) < pop as usize / MASON_PEOPLE && self.seek(Kind::Mason, |g| g.found_in_town(Kind::Mason, centre, (48.0, 140.0))) {
+            return;
+        }
         // A bridge over the river, and more as the village grows.
         if afford(Kind::Bridge) && pop >= BRIDGE_PEOPLE + of(Kind::Bridge) * PEOPLE_PER_BRIDGE && self.seek(Kind::Bridge, |g| g.found_bridge(centre)) {
             return;
@@ -1975,7 +1979,7 @@ impl Game {
             let k = b.kind();
             // (A yard's "door" is its middle, a hauler's in its cart yard,
             // a wall's where its builders stand.)
-            if doorless(k) || k.laid() || k.is_yard() || k == Kind::Logistics {
+            if doorless(k) || k.laid() || k.is_yard() || matches!(k, Kind::Logistics | Kind::Mason) {
                 continue;
             }
             let (x0, y0) = (b.door.0 as i32 / c * c, b.door.1 as i32 / c * c);
@@ -2125,7 +2129,7 @@ enum Quarter {
 /// the rest of the trades out where their work is.)
 fn quarter(kind: Kind) -> Option<Quarter> {
     match kind {
-        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Logistics | Kind::Stable => Some(Quarter::Industry),
+        Kind::Smithy | Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::TileKiln | Kind::Logistics | Kind::Mason | Kind::Stable => Some(Quarter::Industry),
         Kind::Armory => Some(Quarter::Storage),
         Kind::Mill | Kind::Bakery | Kind::Brewery | Kind::MushroomFarm | Kind::Warehouse => Some(Quarter::Food),
         _ => None,

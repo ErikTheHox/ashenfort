@@ -100,7 +100,8 @@ impl Game {
         if b.workers == 0 {
             return Some(if super::places(b) == 0 { if b.made() >= b.yard_room() { Why::Full } else { Why::NotWanted } } else { Why::NoWorkers });
         }
-        if self.has_work(i) {
+        // (A mason's people are always at something: free hands at the least.)
+        if self.has_work(i) || kind == Kind::Mason {
             return Some(Why::Working);
         }
         if self.bare(i) && self.work_wanted(i) {
