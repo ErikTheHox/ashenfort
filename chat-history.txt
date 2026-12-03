@@ -5757,3 +5757,4 @@ Answered:
 2026-12-03 09:41 UTC  PR #250: Bonuses in place of happiness, the plan (not built) - what happiness does today measured in three towns, the owner's coat and ale rules and what each needs, flat prices for house tiers, further bonuses to pick from
 2026-12-03 09:52 UTC  PR #251: Lairs near the start - 20 skeletons and two giants on the home hills' sulphur, 20 and three on their crystal; hunters and foragers keep 120 px off the sleeping dead, out and back, and newcomers do not camp by them
 2026-12-03 10:10 UTC  PR #252: The armory, the arrow supply and the explosive storage get the yard's menu, ticks and targets; their arrows no longer shown 20 times too many; the armory's room for wooden arrows and bolts put right
+2026-12-03 10:40 UTC  PR #253: The mason - four masons who mend what is damaged, then build, and else are free hands; a yard of materials and two horse carts; 30% faster with tools; buildings mend by themselves in 12 days (4 before)
