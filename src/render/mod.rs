@@ -1240,8 +1240,8 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         // (What a square holds: one to an item.)
         const YARD_SQUARE: u32 = YARD_HOLDS / YARD_SQUARES as u32;
         let squares = b.kind().squares();
-        // (The trader's two squares side by side, a storage yard's in two rows of three.)
-        let at = |square: usize| if squares == 2 { (-7.0 + square as f32 * 8.0, -3.0) } else { (-11.0 + (square % 3) as f32 * 8.0, -7.0 + (square / 3) as f32 * 8.0) };
+        // (Rows of three: a yard's one, a large yard's two.)
+        let at = |square: usize| (-11.0 + (square % 3) as f32 * 8.0, 1.0 - (squares / 3) as f32 * 4.0 + (square / 3) as f32 * 8.0);
         let mut crates: Vec<(usize, i32, Cargo)> = Vec::new();
         // Coal and ore tipped out in a heap, one to a square, spreading out
         // round the middle as it fills (the owner, 2026-11-21: in crates

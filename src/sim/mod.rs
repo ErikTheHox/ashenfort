@@ -1611,7 +1611,7 @@ impl Game {
         let keeper = self.hall.filter(|_| barn_takes(c) && cargo != Cargo::Barrels).or_else(|| {
             let (x, y) = at?;
             (0..self.buildings.len())
-                .filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind().store_room(c) > 0 && matches!(b.kind(), Kind::StorageYard | Kind::Warehouse)))
+                .filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.built && b.kind().store_room(c) > 0 && b.kind().holds().is_some()))
                 .min_by(|&a, &b| {
                     let d = |i: usize| self.buildings[i].as_ref().map_or(f32::MAX, |b| (b.pose.x - x).hypot(b.pose.y - y));
                     d(a).total_cmp(&d(b))

@@ -590,7 +590,8 @@ pub const MARKET_FOOD: u32 = 60;
 /// two of flour and BAKE_COAL coal into three loaves in BAKE_TICKS (no coal
 /// till 2026-12-01, the owner: "make bakery take flour + coal to make
 /// bread"; BAKE_TICKS 120 till 2026-12-02, the owner: "half the production
-/// of a bakery per day" - the same batch, twice as long). Villagers found a mill once
+/// of a bakery per day" - the same batch, twice as long; 240 till 2026-12-03,
+/// the owner: "40% longer to produce a single batch"). Villagers found a mill once
 /// there is this much grain in store, a bakery for every mill, and a pair of
 /// them for every PEOPLE_PER_MILL people (100 till 2026-11-30, the owner's:
 /// "decrease the mills by 30%, first can stay unchanged" - the first comes
@@ -921,7 +922,7 @@ pub const PIGS_CULLED: u8 = 2;
 pub const MEAT_PER_PIG: u8 = 20;
 pub const HERD_YARD: u8 = 60;
 pub const PIG_PEOPLE: usize = 80;
-pub const BAKE_TICKS: u32 = 240;
+pub const BAKE_TICKS: u32 = 336;
 /// The mushroom farm (the owner, 2026-12-02): mushrooms grown on wood in a
 /// dark log shed, all year, winter too - MUSHROOM_WOOD wood into
 /// MUSHROOM_FOOD forage a batch, MUSHROOM_BATCHES batches a day for its
@@ -2198,13 +2199,12 @@ pub const BARN_HOLDS: u32 = 1000;
 pub const YARD_HOLDS: u32 = 600;
 /// The carts a yard or a barn keeps besides, outside its total (hand carts,
 /// horse carts): the loose hand carts any hauler fetching there takes, and
-/// newcomers' wagons. A storage yard, a barn. (The small
-/// yard and small barn were taken out on 2026-11-22, the owner: not worth
-/// having.)
-pub const CART_SLOTS: [(u32, u32); 2] = [(2, 1), (4, 2)];
+/// newcomers' wagons. A large yard, a barn, a yard.
+pub const CART_SLOTS: [(u32, u32); 3] = [(2, 1), (4, 2), (1, 0)];
 /// Its squares, for the eye: wood, stone, coal and ore in whole squares of
 /// their own, everything else in crates in the squares left
-/// (`render::world`), YARD_HOLDS / YARD_SQUARES to a square.
+/// (`render::world`), YARD_HOLDS / YARD_SQUARES to a square. (A yard, half a
+/// large yard, has half of them: the owner, 2026-12-03.)
 pub const YARD_SQUARES: usize = 6;
 /// A workplace this far beyond the town, with no home within REMOTE_HOME_NEAR,
 /// gets a house built beside it for its people.
