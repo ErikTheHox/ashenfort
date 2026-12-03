@@ -760,7 +760,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::PowderMaker => &["MAKES BLACK POWDER BY THE BARREL, OF SULPHUR, COAL AND A BARREL - FOR THE BOMB FORGE"],
         Kind::CannonMaker => &["CASTS A CANNON IN TWO DAYS - ONE TO A CANNON TOWER", "KEEPS IRON, WOOD AND COAL FOR TWO; THE CANNONS CAST WAIT IN ITS YARD"],
         Kind::BombForge => &["MAKES FIRE SHELLS OF IRON INGOTS AND BLACK POWDER - WHAT A CANNON TOWER SHOOTS"],
-        Kind::StoneCircle => &["INFUSES A BLUE CRYSTAL WITH ALE INTO A RED RUNE STONE - FOR THE MAGE TOWER AND THE THUNDER MORTAR", "ITS RUNES ARE PAINTED RED, AND GLOW AT NIGHT"],
+        Kind::StoneCircle => &["INFUSES A STONE WITH A BLUE CRYSTAL INTO A RED RUNE STONE - FOR THE MAGE TOWER AND THE THUNDER MORTAR", "ITS RUNES ARE PAINTED RED, AND GLOW AT NIGHT"],
         Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS, 40 THUNDER SHELLS AND 20 BARRELS OF BLACK POWDER", "GATHERS THEM FROM THE STORES"],
         Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
@@ -3212,11 +3212,17 @@ impl Session {
                     // Where each soldier will stand in it (the owner,
                     // 2026-11-26), company by company.
                     // (White and gold by turns, so each company's stretch shows.)
-                    for (k, (_, _, _, _, spots)) in self.line_out(from, (wx, wy)).into_iter().enumerate() {
+                    // (A soldier is four pixels across and three deep, as they
+                    // face: two pixels are their middle, close up.)
+                    for (k, (_, _, facing, _, spots)) in self.line_out(from, (wx, wy)).into_iter().enumerate() {
                         let colour = if k % 2 == 0 { [255, 255, 255] } else { [250, 200, 70] };
+                        let beside = if facing.0.abs() > facing.1.abs() { (0, -1) } else { (-1, 0) };
                         for p in spots {
                             let at = self.cam.to_frame(target.w, target.h, p.0, p.1);
                             self.mark(target, at, (0, 0), colour, 255);
+                            if self.fine() == 1 {
+                                self.mark(target, at, beside, colour, 255);
+                            }
                         }
                     }
                 }

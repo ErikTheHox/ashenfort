@@ -3080,8 +3080,8 @@ Per frame:
    `lead_horses` leads its horses (and the one its cart brings back, `park_mine_cart` putting no
    hand cart down for it) to the hall. Their costs are `powder_cost` too.
    **The stone circle** (`Kind::StoneCircle`) is a plain workshop and a `FETCHER`: `npc::recipe`
-   a crystal into a rune stone in `INFUSE_TICKS`, `npc::extras(RuneStones)` a unit of ale,
-   `haul::supplies` a day's ale, `stocked_up` at `RUNE_KEEP`. Its one part is a disc; every
+   a crystal into a rune stone in `INFUSE_TICKS`, `npc::extras(RuneStones)` a stone,
+   `haul::supplies` a day's stone, `stocked_up` at `RUNE_KEEP`. Its one part is a disc; every
    pixel of it, rim and all, is `Pose::circle`'s - the eight `CIRCLE_STONES`, each a `Slab`
    (a rectangle along the ring, its corners knocked off) of its own size and turn, the `ALTAR`
    one more, the rest `M_YARD`, so it is walked on as a yard is - and its keepers' round is

@@ -3606,7 +3606,12 @@ fn a_company_drawn_out_in_a_line() {
     run(&mut game, DAY_TICKS / 4);
     let k = game.companies.iter().position(|c| c.id == id).unwrap();
     let c = &game.companies[k];
-    assert!((c.anchor.0 - 380.0).hypot(c.anchor.1 - 300.0) < 2.0, "it stands where it was sent");
+    // (Each soldier on the dot the line drawn out showed for them: the owner, 2026-12-03.)
+    for (place, m) in c.members.iter().enumerate() {
+        let dot = game.spot_in_line((380.0, 300.0), (0.0, -1.0), (c.front.min(c.members.len()), c.members.len()), 5, place);
+        let s = game.soldiers.iter().find(|s| s.id == *m).unwrap();
+        assert!((s.x - dot.0).hypot(s.y - dot.1) < 0.1, "soldier {place} at {:?}, the dot at {dot:?}", (s.x, s.y));
+    }
     assert!(c.facing.1 < -0.99, "facing north as drawn, not east the way it came ({:?})", c.facing);
     let places: Vec<(f32, f32)> = (0..10).map(|p| game.place_in(k, p)).collect();
     assert!(places[..5].iter().all(|p| (p.1 - places[0].1).abs() < 1.0) && places[5].1 > places[0].1 + 3.0, "five across, the second rank behind: {places:?}");
@@ -4959,11 +4964,11 @@ fn a_crystal_mine_from_an_old_save_is_a_workshop() {
 }
 
 /// Magic, the stone circle (2026-12-01; magic-plan.md): it waits for a
-/// crystal mine, built; costs 20 wood and 120 stone; with crystals and ale
-/// in store its keepers infuse each crystal with a unit of ale into a rune
-/// stone, and stop once the town holds RUNE_KEEP of them.
+/// crystal mine, built; costs 20 wood and 120 stone; with crystals and
+/// stone in store, and no ale, its keepers make a rune stone of one of each,
+/// and stop once the town holds RUNE_KEEP of them.
 #[test]
-fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
+fn a_stone_circle_makes_rune_stones_of_crystals_and_stone() {
     if !MAGIC {
         return;
     }
@@ -4985,7 +4990,7 @@ fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
     game.place_built(pose(Kind::StorageYard, 380.0, 330.0, 0.0, -1.0)).unwrap();
     game.add_settlers(24);
     game.set_stock(Cargo::Food, 1_000);
-    for (c, n) in [(Cargo::Crystals, 40), (Cargo::Ale, 40)] {
+    for (c, n) in [(Cargo::Crystals, 40), (Cargo::Stone, 40), (Cargo::Ale, 0)] {
         game.set_stock(c, n);
     }
     run(&mut game, 3 * DAY_TICKS);
@@ -4995,8 +5000,7 @@ fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
     // (What its keepers have taken to work on is theirs, out of the count.)
     let b = game.buildings[circle as usize].as_ref().unwrap();
     assert_eq!(game.count(Cargo::Crystals) + b.input as u32, 40 - made, "a crystal to each");
-    // (And a unit of ale - the villagers drink some with their supper too.)
-    assert!(game.count(Cargo::Ale) + b.goods[Cargo::Ale as usize] <= 40 - made, "and a unit of ale");
+    assert!(game.count(Cargo::Stone) + b.goods[Cargo::Stone as usize] <= 40 - made, "and a stone");
 }
 
 /// Magic, the mage tower (2026-12-01; magic-plan.md): it waits for a stone

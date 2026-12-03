@@ -4997,6 +4997,7 @@ Lets overhaul the happines system. We are dropping it, remove it from the top me
 1: 20px/s 2: ale to towers and there kitchen tent, and they can go to ale house during the nights if safe 3: do a summary for the company 4: yes 5: do hungry, food varierity, firepit speed
 make the house buff "tiled roof" 5%, shingled will just decrease the heat requirement for the house 15% and shingled roof gives 30% more efficient heating. i mean fule consumption dropps that amount. for house heating 2 wood or 1 coal can be used to heat a house the same amount of time. ale production is another agents work in progress
 shingled will not give house bonus. shinled upgrades first then the house can be upgraded with tiled roof
+infusing crystals in the stone circle should cost 1 crystal + 1 stone > 1 rune stone
 
 == Session a28aca86 (2026-12-03) ==
 Lets make the world spawn with groups of enemies already on it, they will not move or attack unprovoked. only spawn like 25% from the world edge on the smallest map, and 40% from the edge on the largest map size. think how to make it  that tehy protect things, like they protect the mines/quarrys. they dont appear near the roads (we want the imigrants to be able to run of and set up camp in some clearing nearby without getting slaughtered). maybe some camp sites, a single necron as a leader, with 20-40 skeletons living there some hounds. around the mine sight 1-3 giants can stay depending on the value of the resource, stone/coal just base units. iron 1 giant. crystals / sulphur, yes here 2+ giants. look how other games does it like they are billions and similar games reserch, and plan how to solve this to make the game more interesting, force the player to create a small group of militia early to clear out camps of enemies.
@@ -5044,6 +5045,7 @@ The movement loss should be 10% for the last 4 days of fall, and for the first 4
 cloth and warm cloth are giving a reduction in the effect speed effect
 Answered:
   Clothes: Clothes half, coat all (Recommended)
+the yellow dots on for soldier formations does not align with the soldiers center of rendered pixels in game after the lined up.
 
 == What came of it: pull requests merged into main ==
 
@@ -5787,3 +5789,5 @@ Answered:
 2026-12-03 12:00 UTC  PR #259: A house burns 15% less fuel under shingles and 30% less under tiles; only tiles speed up work, by 5%; a lump of coal heats like two logs (three before)
 2026-12-03 12:00 UTC  PR #260: The mill is a windmill at half the speed, no watermills; a brewery keeps wheat, potatoes and honey and brews from each in turn
 2026-12-03 12:09 UTC  PR #261: People move house nearer their work, one by one - into a free place or changing homes; children left alone go to the nearest home with a grown-up and a free bed
+2026-12-03 12:22 UTC  PR #263: A rune stone takes 1 crystal and 1 stone at the stone circle, not ale
+2026-12-03 12:28 UTC  PR #262: Soldiers stand on the dots of the line drawn out for them, to the pixel (up to 2 px off before), and a dot close up is the middle of a soldier
