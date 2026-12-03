@@ -948,7 +948,9 @@ in `generate_laid`:
   openings follow the mouth in `World::raid_ways`, their breadths in `raid_sizes`, and
   `World::raid_gorge` marks them (taken from the map as made when a save loads). A stream
   often runs down a gorge and out by its opening: the dead wade it, the living need a
-  bridge. `MAP_TURN` 7;
+  bridge. `MAP_TURN` 7. The last gorge (since 2026-12-03, `MAP_TURN` 10) opens through the north
+  or the south edge, by the seed, `GORGE_FAR` of the side in from the west, winding
+  `GORGE_WIND`, and ends 3% of the side into the floor or in the side gorge it meets;
 - the land's `tilt` rises away from the ways' mouths (`Way::away`) instead of from every edge,
   so the water runs out by them and none is caught behind the walls.
 

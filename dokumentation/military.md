@@ -525,7 +525,8 @@ other castle-building games; the rules are our own.
   spot for every wave. On the owner's valley (the mouth's spot was the same for every wave, and
   every path from it went through his wall at one point): of the next 30 waves half through
   the wall, a quarter round the south of the rock island beside it, a quarter up the far south
-  corridor. Where the war map's skull stands is still where it rises.
+  corridor. Since 2026-12-03 one gorge more comes in through the north or the south edge, at the
+  map's east end. Where the war map's skull stands is still where it rises.
   **A stretch of the town of its own** (since 2026-12-01, the owner: "spread them out against
   the wall, pick parts that is not fastest to walk by, but are possible to attack. that the
   attack path does not make sense, makes it behave better"). On a walled map each body of a

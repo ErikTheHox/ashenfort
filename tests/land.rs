@@ -174,10 +174,10 @@ fn walled_maps_keep_their_ways_in() {
         match layout {
             Layout::Valley => {
                 assert_eq!(w.gates.len(), 1, "{what}: one old road");
-                assert!((2..=3).contains(&w.raid_ways.len()), "{what}: the mouth and one or two gorges for the dead, not {}", w.raid_ways.len());
+                assert!((3..=4).contains(&w.raid_ways.len()), "{what}: the mouth and two or three gorges for the dead, not {}", w.raid_ways.len());
                 assert!(w.gates[0].0 < 10.0, "{what}: the old road comes in from the west");
-                assert!(w.raid_ways.iter().all(|way| way.0 > n - 10.0), "{what}: the dead come in from the east only");
-                assert!(closed[0] > 0.9 && closed[1] > 0.9, "{what}: ranges along the north and the south");
+                assert!(w.raid_ways.iter().all(|way| way.0 > n * 0.75), "{what}: the dead come in from the east only");
+                assert!(closed[0].max(closed[1]) > 0.9 && closed[0].min(closed[1]) > 0.8, "{what}: ranges along the north and the south, one with a gorge through it");
                 assert!(closed[2] < 0.7, "{what}: open to the west");
                 // (The side gorges cut the east range and the ranges behind
                 // it: seed 1's two took it from 61% to 41% closed, 48% to 39%
@@ -306,13 +306,17 @@ fn a_node_cracks_the_ground() {
 /// 2026-11-30): one or two beside the mouth, on the east edge, the mouth
 /// first among the dead's ways; each opening apart from the mouth's, with
 /// mountain between them at the edge; each walked to from the start; and
-/// each as narrow as a small way (`RAID_SMALL_WAY`).
+/// each as narrow as a small way (`RAID_SMALL_WAY`). The last of them through
+/// the north or the south edge, at its east end (the owner, 2026-12-03):
+/// both among these maps.
 #[test]
 fn a_valley_has_side_gorges_beside_its_mouth() {
+    let mut sides = [0, 0];
     for (size, seed) in [(4096, 1), (4096, 2), (4096, 3), (4096, 4), (4096, 5), (8192, 3)] {
         let w = World::generate_laid(size, seed, MapKind::of(seed), Layout::Valley);
         let what = format!("valley {size}, seed {seed}");
         let n = w.size as f32;
+        let last = w.raid_ways.len() - 1;
         assert_eq!(w.raid_gorge.len(), w.raid_ways.len(), "{what}");
         assert!(!w.raid_gorge[0] && w.raid_gorge[1..].iter().all(|&g| g), "{what}: the mouth first, then the gorges: {:?}", w.raid_gorge);
         let all: f32 = w.raid_sizes.iter().sum();
@@ -322,17 +326,28 @@ fn a_valley_has_side_gorges_beside_its_mouth() {
         let mouth = w.raid_ways[0];
         for (k, &way) in w.raid_ways.iter().enumerate().skip(1) {
             assert!(w.raid_sizes[k] < RAID_SMALL_WAY * all, "{what}: gorge {k} is {:.0} px of {all:.0}", w.raid_sizes[k]);
+            let half = w.raid_sizes[k] / 2.0;
+            let across = |j: usize| -half + 8.0 * j as f32;
+            let steps = 0..=(2.0 * half / 8.0) as usize;
+            if k == last {
+                let north = way.1 < n / 2.0;
+                sides[north as usize] += 1;
+                assert!(way.0 > n * 0.75 && way.1.min(n - way.1) < 10.0, "{what}: the last gorge at {way:?}, not through the north or south edge in the east");
+                let y = if north { 40.0 } else { n - 40.0 };
+                assert!(steps.clone().any(|j| walked(way.0 + across(j), y)), "{what}: the gorge at {way:?} cannot be walked to from the start");
+                continue;
+            }
             assert!((way.1 - mouth.1).abs() >= RAID_WAYS_APART, "{what}: gorge {k} at {way:?}, the mouth at {mouth:?}");
             // Along the edge, 40 px in, from the mouth's middle to the gorge's.
             let x = n - 40.0;
             let (lo, hi) = (mouth.1.min(way.1) as usize, mouth.1.max(way.1) as usize);
             let rock = (lo..hi).step_by(4).any(|y| w.ground[w.idx(x as usize, y)] == G_MOUNTAIN);
             assert!(rock, "{what}: no mountain between the mouth and gorge {k} at the edge");
-            let half = w.raid_sizes[k] / 2.0;
-            let open = (0..=(2.0 * half / 8.0) as usize).any(|j| walked(x, way.1 - half + 8.0 * j as f32));
+            let open = steps.clone().any(|j| walked(x, way.1 + across(j)));
             assert!(open, "{what}: gorge {k}'s opening at {way:?} cannot be walked to from the start");
         }
     }
+    assert!(sides[0] > 0 && sides[1] > 0, "south {}, north {}: both sides", sides[0], sides[1]);
 }
 
 /// The home hills (the owner, 2026-12-02: one of each mine "closer to the

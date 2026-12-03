@@ -630,6 +630,11 @@ const GORGE_HALF_LEAST: f32 = 130.0;
 const GORGE_SPUR: f32 = 0.03;
 const GORGE_EDGE: f32 = 0.04;
 const GORGE_EXIT: (f32, f32) = (0.06, 0.16);
+/// One more gorge, through the north or the south edge by the seed (the
+/// owner, 2026-12-03), at the map's east end: GORGE_FAR of the side in from
+/// the west (least, most), winding GORGE_WIND of the side.
+const GORGE_FAR: (f32, f32) = (0.84, 0.90);
+const GORGE_WIND: f32 = 0.2;
 /// How high a walled map's ranges stand (the owner, 2026-11-25: high tops
 /// everywhere looked bad - more grey rock): bare rock round WALL_ROCK, a
 /// little over mountain height, rolling WALL_ROLL either way over
@@ -780,9 +785,9 @@ impl Way {
     }
 }
 
-/// A side gorge beside a valley's mouth (`valley_gorges`): its line, from
-/// its opening on the east edge to where it comes down into the floor, and
-/// how far it is open either way of it.
+/// A valley's side gorge (`valley_gorges`): its line, from its opening on the
+/// map's edge to where it comes down into the floor, and how far it is open
+/// either way of it.
 pub struct Gorge {
     pub half: f32,
     pub points: Vec<(f32, f32)>,
@@ -799,9 +804,10 @@ impl Gorge {
         }).fold(f32::MAX, f32::min)
     }
 
-    /// Its opening on the east edge (as a way in's middle, `Way::at`).
+    /// Its opening on the map's edge (as a way in's middle, `Way::at`).
     pub fn at(&self, size: f32) -> (f32, f32) {
-        (size - 6.0, self.points[0].1)
+        let (x, y) = self.points[0];
+        (x.clamp(6.0, size - 6.0), y.clamp(6.0, size - 6.0))
     }
 }
 
@@ -810,7 +816,8 @@ impl Gorge {
 /// room. The opening lies GORGE_SPUR of rock beyond the mouth's own edge as
 /// the range stands; the line runs straight in through the east range, then
 /// west through the middle of the rock between the map's edge and the
-/// floor, and down into the floor GORGE_EXIT east of the start.
+/// floor, and down into the floor GORGE_EXIT east of the start. Last, the one
+/// through the north or the south edge (GORGE_FAR).
 fn valley_gorges(size: usize, s: u32, start: (f32, f32), ways: &[Way]) -> Vec<Gorge> {
     let n = size as f32;
     let Some(mouth) = ways.iter().find(|w| w.raid) else { return Vec::new() };
@@ -872,6 +879,19 @@ fn valley_gorges(size: usize, s: u32, start: (f32, f32), ways: &[Way]) -> Vec<Go
         points.push(end);
         gorges.push(Gorge { half, points });
     }
+    // (Down to the floor, or into the side gorge it meets on the way.)
+    let (dir, mut y) = if hash01(s, 71, 0xA1) < 0.5 { (-1.0, -40.0) } else { (1.0, n + 40.0) };
+    let far = n * (GORGE_FAR.0 + (GORGE_FAR.1 - GORGE_FAR.0) * hash01(s, 72, 0xA1));
+    let mut points = Vec::new();
+    loop {
+        let x = far + (fbm(y / (n * 0.12), 23.0, 2, s ^ 0xE9) - 0.5) * n * GORGE_WIND;
+        points.push((x, y));
+        if (floor_edge(x, dir) - y) * dir > n * 0.03 || gorges.iter().any(|g| g.off(x, y) < g.half) {
+            break;
+        }
+        y -= dir * n * 0.03;
+    }
+    gorges.push(Gorge { half, points });
     gorges
 }
 
