@@ -1873,7 +1873,7 @@ impl Game {
 
     /// The day an evening belongs to: the one it began on, though it runs on
     /// past midnight.
-    fn evening_day(&self) -> u32 {
+    pub(super) fn evening_day(&self) -> u32 {
         (self.clock.tick.saturating_sub(DAY_TICKS as u64 / 4) / DAY_TICKS as u64) as u32
     }
 
