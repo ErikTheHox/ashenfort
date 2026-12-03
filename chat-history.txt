@@ -5785,3 +5785,4 @@ Answered:
 2026-12-03 12:00 UTC  PR #259: A house burns 15% less fuel under shingles and 30% less under tiles; only tiles speed up work, by 5%; a lump of coal heats like two logs (three before)
 2026-12-03 12:00 UTC  PR #260: The mill is a windmill at half the speed, no watermills; a brewery keeps wheat, potatoes and honey and brews from each in turn
 2026-12-03 12:09 UTC  PR #261: People move house nearer their work, one by one - into a free place or changing homes; children left alone go to the nearest home with a grown-up and a free bed
+2026-12-03 12:22 UTC  PR #263: A rune stone takes 1 crystal and 1 stone at the stone circle, not ale
