@@ -486,7 +486,7 @@ impl Card {
     }
 
     /// Only the glance a pointed-at building gives: the name, the first
-    /// figure (workers, people, how far built) and any problem.
+    /// figure (workers, people, how far built), any problem and its priority.
     fn glance(mut self) -> Card {
         // (Signs in words: a pointed-at card has no tips.)
         let rows: Vec<Row> = std::mem::take(&mut self.rows)
@@ -497,7 +497,7 @@ impl Card {
             })
             .collect();
         let first = rows.iter().position(|r| matches!(r, Row::Pair(..) | Row::Pips(..)));
-        self.rows = rows.into_iter().enumerate().filter(|(k, r)| Some(*k) == first || matches!(r, Row::Built(_)) || matches!(r, Row::Line(_, c) if *c == WARN)).map(|(_, r)| r).collect();
+        self.rows = rows.into_iter().enumerate().filter(|(k, r)| Some(*k) == first || matches!(r, Row::Built(_)) || matches!(r, Row::Line(_, c) if *c == WARN || *c == GOLD)).map(|(_, r)| r).collect();
         self.cells.clear();
         self
     }
@@ -2126,6 +2126,20 @@ mod tests {
         assert_eq!(at(5), vec!["STONE MADE YESTERDAY: 6"]);
         assert_eq!(at(0), vec!["STONE MADE 6 DAYS AGO: 1"]);
         assert_eq!(row.tip(0, 200).unwrap(), vec!["STONE MADE THE PAST YEAR: 90"]);
+    }
+
+    /// A workplace put first says so when it is only pointed at.
+    #[test]
+    fn a_workplace_put_first_says_so_pointed_at() {
+        use crate::sim::building::Pose;
+        let mut s = Session::new(512, 3);
+        s.game.autonomy = false;
+        s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let hut = s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Woodcutter, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
+        let says = |s: &Session| s.card(hut, false).unwrap().rows.iter().any(|r| matches!(r, Row::Line(l, _) if l.starts_with("PRIORITY")));
+        assert!(!says(&s));
+        s.game.buildings[hut as usize].as_mut().unwrap().first = true;
+        assert!(says(&s));
     }
 
     /// An arrow supply is one box of 600 arrows, iron-headed and wooden

@@ -6236,22 +6236,30 @@ fn every_building_says_why_it_is_not_working() {
 
 /// While more sites want hands than there are free hands, the workmates
 /// beyond the first of each workplace help build (the owner, 2026-11-20: a
-/// growing town's 45 sites waited on a handful of jobless builders).
+/// growing town's 45 sites waited on a handful of jobless builders) - but
+/// not those who make food.
 #[test]
 fn workers_help_build_when_hands_are_short() {
+    assert!(workmates_build(Kind::Woodcutter), "a forester beyond the first helped build");
+    assert!(!workmates_build(Kind::PigFarm), "a pig farm's keepers stay with the pigs");
+}
+
+/// Four house sites with their wood, and hands only for the places of one
+/// workplace of `kind`: does a workmate beyond the first build?
+fn workmates_build(kind: Kind) -> bool {
     let mut game = bare_game(23);
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [150.0, 190.0, 320.0, 360.0] {
         game.place_built(pose(Kind::House, x, 130.0, 0.0, 1.0)).unwrap();
     }
-    let hut = game.place_built(pose(Kind::Woodcutter, 120.0, 300.0, 0.0, 1.0)).unwrap();
+    let hut = game.place_built(pose(kind, 120.0, 300.0, 0.0, 1.0)).unwrap();
     let sites: Vec<u16> = [(220.0, 320.0), (270.0, 320.0), (320.0, 320.0), (370.0, 320.0)].iter().map(|&(x, y)| game.place(pose(Kind::House, x, y, 0.0, 1.0)).unwrap()).collect();
     for &s in &sites {
         game.buildings[s as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = 20;
     }
     game.npcs.clear();
     // Hands for the forester's places only: nobody left over to build.
-    game.add_settlers(Kind::Woodcutter.jobs() as u32);
+    game.add_settlers(kind.jobs() as u32);
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 0);
     let mut helped = false;
@@ -6259,9 +6267,9 @@ fn workers_help_build_when_hands_are_short() {
         game.tick();
         helped |= game.npcs.iter().any(|n| n.job == hut && n.rank >= 1 && matches!(n.state, State::Build | State::ToBuild));
     }
-    assert!(game.buildings[hut as usize].as_ref().unwrap().workers >= 2, "the foresters hired");
-    assert!(helped, "a forester beyond the first helped build");
-    assert!(sites.iter().any(|&s| game.buildings[s as usize].as_ref().is_some_and(|b| b.progress > 0)), "the sites went up");
+    assert!(game.buildings[hut as usize].as_ref().unwrap().workers >= 2, "{}: its people hired", kind.name());
+    assert!(!helped || sites.iter().any(|&s| game.buildings[s as usize].as_ref().is_some_and(|b| b.progress > 0)), "the sites went up");
+    helped
 }
 
 /// A house in the player's hand snaps to the plot beside a house - one still
@@ -8479,7 +8487,8 @@ fn the_war_map_flags_breaches_kit_food_and_arrows() {
     game.buildings[section as usize].as_mut().unwrap().broken = false;
     game.put(tower, Cargo::Arrows, TOWER_ARROWS);
     game.put(archery, Cargo::Bows, 6);
-    game.put(archery, Cargo::Food, 10);
+    // (Potatoes: soldiers eat any of `MEALS`.)
+    game.put(archery, Cargo::Potatoes, 10);
     assert_eq!(flags(&game), vec![], "all put right");
 }
 
@@ -11867,6 +11876,10 @@ fn a_war_focus_raises_the_aims_for_what_arms_take() {
     for (k, good) in ["wood", "iron", "coal", "iron ore"].iter().enumerate() {
         assert!(war[k] > even[k], "at war the aim for {good} rises: {} -> {}", even[k], war[k]);
     }
+    // Shields take iron too: with enough of them in store, less is wanted.
+    game.set_stock(Cargo::Shields, 100);
+    run(&mut game, 100);
+    assert!(aims(&game)[1] < war[1], "the shields' iron: {} -> {}", war[1], aims(&game)[1]);
 }
 
 /// A smithy is built of bricks (the owner, 2026-11-25): none can be placed
@@ -12207,6 +12220,45 @@ fn a_company_posted_by_a_ballista_works_it() {
     });
     assert!(struck, "the giant struck by a bolt ({} of {GIANT_HP} left)", hp(&game));
     assert!(game.bolts < BALLISTA_BOLTS, "with the ballista's bolts");
+}
+
+/// A mage tower is its own mage's alone: a company posted by one without
+/// works nothing there, up on it or beside it, and it casts at none of the
+/// dead in reach (magic-plan.md).
+#[test]
+fn a_company_posted_by_a_mage_tower_casts_nothing() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    if !MAGIC {
+        return;
+    }
+    let mut game = bare_game(63);
+    game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 70.0, 0.0, 1.0)).unwrap();
+    }
+    let t = game.place_built(pose(Kind::MageTower, 256.0, 260.0, 0.0, 1.0)).unwrap();
+    let barracks = game.place_built(pose(Kind::Garrison, 120.0, 300.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    for c in [Cargo::Swords, Cargo::Shields] {
+        game.put(barracks, c, 10);
+    }
+    game.put(t, Cargo::RuneStones, 2);
+    game.apply(Command::Hire(barracks, 5, Arm::Sword)).unwrap();
+    run(&mut game, DAY_TICKS);
+    let company = game.companies.last().unwrap().id;
+    game.apply(Command::Move(company, (256.0, 232.0))).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    assert!(game.soldiers.iter().all(|s| game.mage_at(s.x, s.y).is_none()), "none of them goes up");
+    // One of them beside it, and the dead in its reach.
+    for k in 0..6 {
+        game.skeletons.push(Skeleton::new(1 + k, 236.0 + k as f32 * 7.0, 440.0, DeadKind::Skeleton));
+    }
+    for _ in 0..60 {
+        (game.soldiers[0].x, game.soldiers[0].y) = (256.0, 260.0);
+        game.tick();
+    }
+    assert!(game.zaps.is_empty(), "no mage, no lightning");
 }
 
 /// An arrowsmith with a ballista to keep makes bolts - wood carried to it,
@@ -15569,8 +15621,9 @@ fn a_farmer_walks_round_a_house_in_the_field() {
 /// "we dont want auto geneated things to block buildings"): what `settle`
 /// marks is known as theirs (`Building::founded`), the player's never; a
 /// site of theirs nobody has begun gives way to a building the player
-/// places over it - taken away, the new one marked there - while one with
-/// work done on it, and the player's own site, still stand in the way.
+/// places over it - taken away, what was carried to it left there in a
+/// stack, the new one marked there - while one with work done on it, and
+/// the player's own site, still stand in the way.
 #[test]
 fn a_villagers_site_not_begun_gives_way_to_the_players() {
     // What the villagers mark is theirs: a new game's town left to them
@@ -15605,7 +15658,10 @@ fn a_villagers_site_not_begun_gives_way_to_the_players() {
     assert!(game.apply(Command::Place(woodcutter)).is_err());
     game.buildings[theirs as usize].as_mut().unwrap().progress = 0;
     assert!(game.check_place_player(&woodcutter).is_ok(), "not begun: it gives way");
+    game.buildings[theirs as usize].as_mut().unwrap().goods[Cargo::Wood as usize] = 7;
     game.apply(Command::Place(woodcutter)).unwrap();
+    let left: u32 = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Stack).map(|b| b.goods[Cargo::Wood as usize]).sum();
+    assert_eq!(left, 7, "the wood carried to it lies on the ground");
     assert!(game.buildings[theirs as usize].as_ref().is_none_or(|b| b.kind() != Kind::House || b.pose.x != 120.0), "the villagers' site is gone");
     let new = game.buildings.iter().flatten().find(|b| b.kind() == Kind::Woodcutter).expect("the player's woodcutter is marked");
     assert!(!new.founded && !new.built);

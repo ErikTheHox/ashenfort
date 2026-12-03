@@ -2621,7 +2621,7 @@ impl Game {
                     }
                     self.check_place_player(&fitted)?;
                     for i in over {
-                        self.demolish(i)?;
+                        self.salvage(i)?;
                     }
                 }
                 // The player's building is built as its blueprint showed it

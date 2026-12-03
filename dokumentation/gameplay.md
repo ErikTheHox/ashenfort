@@ -679,15 +679,15 @@ places its people have worked lately.
 For the first two days after the town hall is marked they build only what you mark, so there
 is time to lay the village out (no countdown on screen since 2026-11-20).
 
-**Their sites give way to yours** (since 2026-11-30, the owner: "we dont want auto geneated
-things to block buildings, this also makes the auto generated towns look less dense than human
-created ones"). A site the villagers marked themselves (`Building::founded`) on which no work
-is done yet - the brown ground in a frame - does not stand in the way of a building you place:
-the ghost shows green over it, and placing it takes their site away (what was carried to it is lost with
-it) and marks yours there; they mark what they still want somewhere else. A site of theirs with work done
-on it, your own sites, walls and moats, and whatever is built still stand in the way. Before, their sites
-blocked yours like any building, and a town left to them showed brown squares round its houses where
-nothing could go.
+**Their sites give way to yours** (since 2026-11-30, the owner: "we dont want auto geneated things to
+block buildings, this also makes the auto generated towns look less dense than human created ones"). A
+site the villagers marked themselves (`Building::founded`) on which no work is done yet - the brown
+ground in a frame - does not stand in the way of a building you place: the ghost shows green over it,
+and placing it takes their site away (what was carried to it is left there in a stack, as with any site
+cleared) and marks yours there; they mark what they still want somewhere else. A site of theirs with
+work done on it, your own sites, walls and moats, and whatever is built still stand in the way. Before,
+their sites blocked yours like any building, and a town left to them showed brown squares round its
+houses where nothing could go.
 
 Since 2026-11-23 they build only inside a build area (*The build area and its zones*, below),
 since 2026-11-26 (the owner) only in one whose **AUTO BUILD** box is ticked, and since
@@ -1297,10 +1297,10 @@ buttons opened it too; it shows the town screen now.)
   farms, at first - on the watch, at a stall). The forecast shows a change of shares at once;
   the town follows over the next hours.
 
-**What arms take** (since 2026-11-18): the arms the garrisons still want raise the aims for what
-they are made of - a sheaf of arrows a wood and an iron, a shield or a bow two wood, a sword or mail two
-iron and a coal, wooden arrows a wood - and for each iron, an ore and a coal to smelt it. (The iron a
-shield takes besides, and mail's two leather, are not counted.) So a larger share of war sets the
+**What arms take** (since 2026-11-18): the arms the garrisons still want raise the aims for what they
+are made of - a sheaf of arrows a wood and an iron, a shield two wood and an iron, a bow two wood, a
+sword or mail two iron and a coal, wooden arrows a wood - and for each iron, an ore and a coal to smelt
+it. (Not mail's two leather: the plan has no aim for leather.) So a larger share of war sets the
 foresters, the coal and iron mines and the smelter to work as well as the smiths. And an industry that
 holds under half its aim with every place filled gets another workplace from the villagers, while there
 are free hands and wood for it (*What the villagers do on their own*).
@@ -1748,7 +1748,7 @@ with Ctrl or Shift held, - goes straight to none and + to all.
 places are filled before every trade's (only the hall's night watch comes before), drawing hands
 from any other work however far away it is, and all its places are wanted whatever the town plan
 says (up to the most set with - and +); its people are the last a garrison takes. The star shows
-gold while on. Not on a logistics center, the hall or a market.
+gold while on, and the card pointed at says so too. Not on a logistics center, the hall or a market.
 **The switch** right of the star (a power sign; since 2026-11-30, the owner's: "I want to be able to
 disable a building") **disables the workplace**: nobody works there - its people are let go to
 other work at once - nothing is made there, and nothing is carried to it but its horses' hay;
@@ -1847,8 +1847,8 @@ and mend 30% faster, less with fewer tools than masons.
 
 While more building sites want hands (their material there or on its way) than there are
 villagers without work, the workmates beyond the first of every workplace leave their work to
-build and carry for the sites - all but those who make food (farms, foragers, hunters, fishers,
-millers, bakers, hay cutters) and the logistics haulers
+build and carry for the sites - all but those who make food (farms, foragers, hunters, fishers, mushroom and pig
+farms, millers, bakers, hay cutters) and the logistics haulers
 (since 2026-11-20; before, only villagers without work built, and a fast-growing town's sites
 waited on a handful of them).
 
