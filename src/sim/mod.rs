@@ -33,6 +33,7 @@ pub mod explain;
 mod roads;
 mod archers;
 pub mod herd;
+pub mod lair;
 
 use crate::config::*;
 use crate::rng::{hash2, Rng};
@@ -358,6 +359,9 @@ pub struct Game {
     /// The dead walking, where they come from, how many groups have set out,
     /// and the next one's number.
     pub skeletons: Vec<dead::Skeleton>,
+    /// The dead asleep on the map (`lair`); those awake are in `skeletons`.
+    #[serde(default)]
+    pub lairs: Vec<lair::Lair>,
     pub raid_from: Option<(f32, f32)>,
     /// How many of the dead are on each building, tearing at it or turned
     /// to it (`dead::Skeleton::lured`): counted as each tick begins.
@@ -890,6 +894,7 @@ impl Game {
         game.world.made = game.world.chunk_hashes();
         game.raids = true;
         game.wave_later = setup.wave_later;
+        game.place_lairs();
         game
     }
 
@@ -922,6 +927,7 @@ impl Game {
             tower_up: Vec::new(),
             slain: 0,
             skeletons: Vec::new(),
+            lairs: Vec::new(),
             raid_from: None,
             swarm: Vec::new(),
             hall_siege: None,
@@ -1236,6 +1242,9 @@ impl Game {
         }
         if tick % 20 == 11 {
             self.raise_party();
+        }
+        if tick % 20 == 7 {
+            self.keep_lairs();
         }
         if tick % 60 == 37 {
             self.keep_score();
@@ -2750,6 +2759,9 @@ impl Game {
             (Kind::TownHall, None) => {}
             (_, None) => return Err("BUILD A TOWN HALL FIRST"),
             _ => {}
+        }
+        if self.held_by_lair(pose.x, pose.y) {
+            return Err("THE DEAD HOLD THIS GROUND");
         }
         let door = pose.can_place_over(&self.world, &self.buildings, false, over)?;
         // A mine stands on a node of what it digs, one mine to a node - a

@@ -585,6 +585,26 @@ other castle-building games; the rules are our own.
   comes in with no muster or halt, on the dead's way, then straight for it from 300 px
   (`PARTY_NEAR`). Once that is alight it goes for the next least defended from where it stands,
   the nearer the better (`PARTY_DRIFT`). It fights soldiers that come at it, as all the dead do.
+- **Lairs** (since 2026-12-03, the owner: "make the world spawn with groups of enemies already on
+  it, they will not move or attack unprovoked"; [lairs-plan.md](lairs-plan.md), pictures in
+  [lairs/](lairs/README.md)): a new map has groups of the dead asleep on it. They lie within 25% of
+  the side from the edge on the smallest map, 28% on the normal and 40% on the largest
+  (`LAIR_BAND`), 800 px and more from the start, 200 px and more from an old road, none west of a
+  valley's start.
+  - **On ore:** 10 skeletons on stone and 15 on coal (every other node of each is free), 15 and a
+    giant on iron, 20 and two giants on sulphur, 20 and three on crystal. One lair to 250 px.
+  - **The home hills' iron** has 8 skeletons, which ten militia clear; the other four are free.
+  - **Camps** in clearings: a necromancer, 20 to 40 skeletons and 2 to 6 hounds, the more the
+    nearer the edge; 3 on the smallest map, 5 on the normal, 21 on the largest.
+  - **Asleep** they stand still, are no war, and let villagers by. Towers and bows do not shoot at
+    them. A soldier within 100 px of any of them wakes the whole lair. It goes for anyone within 300
+    px of it, then home to sleep; it never comes on to the town. Its necromancer raises the fallen
+    where they lie.
+  - **Nothing is built within 100 px** of one (THE DEAD HOLD THIS GROUND), by the player or the
+    villagers.
+  - **Cleared, it is gone for good** and leaves a stack of food, wood and iron: two food and two
+    wood for each of the dead, an ingot for every four and five for each giant - a camp's twice that.
+  - A game saved before has none.
 - **Raids grow without end** (2026-11-19 to 2026-12-02, the owner: "at some point" a raid kills the
   town): 4 skeletons and one more for every 50 of the town's people, the first raid half as big
   again (since 2026-11-21, the owner: `FIRST_RAID` 1.5); **the second half as big again as the

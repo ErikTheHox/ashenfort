@@ -1,0 +1,162 @@
+//! Lairs of the dead (`dokumentation/lairs-plan.md`): groups of them asleep
+//! on the map from the start, on the ore they guard or camped on their own.
+//! Asleep they are no part of the war (`Game::skeletons`); soldiers come near
+//! wake the whole lair, which chases them so far and goes home to sleep.
+
+use super::dead::{DeadKind, Prey, RaidMix, Skeleton};
+use super::npc::Cargo;
+use super::Game;
+use crate::config::*;
+use crate::rng::hash01;
+use crate::world::{is_road, Layout, G_COAL, G_IRON, G_ROCK, ORE_CRYSTAL, ORE_SULPHUR};
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Lair {
+    pub at: (f32, f32),
+    pub asleep: Vec<Skeleton>,
+    /// Those awake, by id: they are in `Game::skeletons` meanwhile.
+    pub awake: Vec<u32>,
+    /// What it leaves when the last of it falls: food, wood, iron.
+    pub loot: [u32; 3],
+}
+
+fn apart(a: (f32, f32), b: (f32, f32)) -> f32 {
+    ((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1)).sqrt()
+}
+
+impl Game {
+    /// Lays a new map's lairs: the home hills' iron, then the ore (the
+    /// dearest first), then the camps.
+    pub(super) fn place_lairs(&mut self) {
+        let (seed, n, start) = (self.world.seed, self.world.size as f32, self.world.start());
+        let (small, large) = (MAP_SIZES[0] as f32, MAP_SIZES[2] as f32);
+        let band = n * (LAIR_BAND.0 + (LAIR_BAND.1 - LAIR_BAND.0) * ((n - small) / (large - small)).clamp(0.0, 1.0));
+        // (The old roads, by 32 px square.)
+        const SQ: usize = 32;
+        let side = self.world.size.div_ceil(SQ);
+        let mut road = vec![false; side * side];
+        for y in (0..self.world.size).step_by(4) {
+            for x in (0..self.world.size).step_by(4) {
+                let i = self.world.idx(x, y);
+                road[y / SQ * side + x / SQ] |= is_road(self.world.ground[i], self.world.wear[i]);
+            }
+        }
+        let by_road = |x: f32, y: f32| {
+            let r = (LAIR_ROAD / SQ as f32).ceil() as i32 + 1;
+            let (cx, cy) = (x as i32 / SQ as i32, y as i32 / SQ as i32);
+            (-r..=r).flat_map(|j| (-r..=r).map(move |i| (cx + i, cy + j))).any(|(i, j)| {
+                let on = i >= 0 && j >= 0 && (i as usize) < side && (j as usize) < side && road[j as usize * side + i as usize];
+                // (To the square's nearest side.)
+                let gap = |p: f32, c: i32| (c as f32 * SQ as f32 - p).max(p - (c + 1) as f32 * SQ as f32).max(0.0);
+                on && apart((gap(x, i), gap(y, j)), (0.0, 0.0)) < LAIR_ROAD
+            })
+        };
+        let valley = self.world.layout == Layout::Valley;
+        let edge = |x: f32, y: f32| x.min(y).min(n - x).min(n - y);
+        let may = |x: f32, y: f32| edge(x, y) <= band && apart((x, y), start) >= LAIR_START && !(valley && x < start.0) && !by_road(x, y);
+        let mut spots: Vec<((f32, f32), RaidMix)> = Vec::new();
+        let home = self.world.home.clone();
+        if let Some(&(x, y, _)) = home.iter().find(|h| h.2 == G_IRON) {
+            spots.push(((x, y), RaidMix { skeletons: LAIR_HOME, ..Default::default() }));
+        }
+        for (ore, skeletons, giants) in [(ORE_CRYSTAL, 20, 3), (ORE_SULPHUR, 20, 2), (G_IRON, 15, 1), (G_COAL, 15, 0), (G_ROCK, 10, 0)] {
+            for &(x, y, _) in self.world.nodes.iter().filter(|k| k.2 == ore && !home.contains(k)) {
+                // (Every other one of the plain ores is free.)
+                let free = giants == 0 && hash01(x as u32, y as u32, seed ^ 0x1A12) < 0.5;
+                if !free && may(x, y) && spots.iter().all(|s| apart(s.0, (x, y)) >= LAIR_APART) {
+                    spots.push(((x, y), RaidMix { skeletons, giants, ..Default::default() }));
+                }
+            }
+        }
+        // Camps, in clearings: the nearer the map's edge, the larger.
+        let want = ((n / 1024.0) * (n / 1024.0) / 3.0).round() as usize;
+        let mut camps = 0;
+        for k in 0..400 * want as u32 {
+            if camps == want {
+                break;
+            }
+            let (x, y) = (hash01(seed, k, 0xCA3A) * n, hash01(seed, k, 0xCA3B) * n);
+            let clear = (-4i32..=4).flat_map(|j| (-4i32..=4).map(move |i| (x + i as f32 * 10.0, y + j as f32 * 10.0)));
+            if edge(x, y) < NODE_EDGE || !may(x, y) || spots.iter().any(|s| apart(s.0, (x, y)) < LAIR_APART) {
+                continue;
+            }
+            if clear.filter(|&(px, py)| self.dead_may_stand(px, py) && self.world.canopy[self.world.idx(px as usize, py as usize)] == 0).count() < 70 {
+                continue;
+            }
+            let out = 1.0 - edge(x, y) / band;
+            spots.push(((x, y), RaidMix { skeletons: 20 + (20.0 * out) as u32, hounds: 2 + (4.0 * out) as u32, necros: 1, ..Default::default() }));
+            camps += 1;
+        }
+        for (at, mix) in spots {
+            self.lay_lair(at, mix);
+        }
+    }
+
+    /// A lair at `at`, asleep.
+    pub fn lay_lair(&mut self, at: (f32, f32), mix: RaidMix) {
+        let kinds = [(DeadKind::Necromancer, mix.necros), (DeadKind::Giant, mix.giants), (DeadKind::Skeleton, mix.skeletons), (DeadKind::Hound, mix.hounds)];
+        let r = 8.0 * (mix.total() as f32).sqrt();
+        let mut asleep = Vec::new();
+        for kind in kinds.into_iter().flat_map(|(kind, n)| (0..n).map(move |_| kind)) {
+            let id = self.next_skeleton;
+            self.next_skeleton += 1;
+            let roll = |k: u32| 2.0 * hash01(id, k, self.world.seed ^ 0x1A13) - 1.0;
+            let (x, y) = (0..16).map(|k| (at.0 + roll(2 * k) * r, at.1 + roll(2 * k + 1) * r)).find(|&p| apart(p, at) <= r && self.dead_may_stand(p.0, p.1)).unwrap_or(at);
+            let mut s = Skeleton::new(id, x, y, kind);
+            s.look = (x + roll(40), y + roll(41));
+            asleep.push(s);
+        }
+        let camp = if mix.necros > 0 { 2 } else { 1 };
+        let n = mix.total() * camp;
+        self.lairs.push(Lair { at, asleep, awake: Vec::new(), loot: [2 * n, 2 * n, n / 4 + 5 * mix.giants] });
+    }
+
+    /// Does a lair hold the ground at (x, y): nothing is built there.
+    pub fn held_by_lair(&self, x: f32, y: f32) -> bool {
+        self.lairs.iter().any(|l| apart(l.at, (x, y)) < LAIR_HOLDS)
+    }
+
+    /// Lairs wake with soldiers near, all of one together; with none near,
+    /// those with no one to go for sleep, once home or with no way there. One
+    /// with none left is gone, its goods left in a stack.
+    pub(super) fn keep_lairs(&mut self) {
+        if self.lairs.is_empty() {
+            return;
+        }
+        let soldiers: Vec<(f32, f32)> = self.soldiers.iter().filter(|s| s.visible()).map(|s| (s.x, s.y)).collect();
+        let mut lairs = std::mem::take(&mut self.lairs);
+        for l in &mut lairs {
+            // (Near any of them: one may sleep off its ground, no farther than LAIR_LEASH.)
+            let near = |&s: &(f32, f32)| apart(s, l.at) < LAIR_LEASH + LAIR_WAKE && (apart(s, l.at) < LAIR_WAKE || l.asleep.iter().any(|d| apart(s, (d.x, d.y)) < LAIR_WAKE));
+            if soldiers.iter().any(near) {
+                l.awake.extend(l.asleep.iter().map(|s| s.id));
+                self.skeletons.append(&mut l.asleep);
+            } else if !l.awake.is_empty() {
+                let mut k = 0;
+                while k < self.skeletons.len() {
+                    let s = &self.skeletons[k];
+                    let still = s.step.0.abs() + s.step.1.abs() < 0.05;
+                    if l.awake.contains(&s.id) && s.prey == Prey::None && (still || apart((s.x, s.y), l.at) < LAIR_REST) {
+                        let mut s = self.skeletons.remove(k);
+                        (s.striking, s.wait, s.step) = (false, 0, (0.0, 0.0));
+                        l.asleep.push(s);
+                    } else {
+                        k += 1;
+                    }
+                }
+            }
+            if !l.awake.is_empty() {
+                l.awake.retain(|&id| self.skeletons.iter().any(|s| s.id == id));
+            }
+        }
+        let (held, cleared): (Vec<Lair>, Vec<Lair>) = lairs.into_iter().partition(|l| !l.asleep.is_empty() || !l.awake.is_empty());
+        self.lairs = held;
+        for l in cleared {
+            let mut goods = [0; GOODS];
+            for (c, n) in [Cargo::Food, Cargo::Wood, Cargo::Iron].into_iter().zip(l.loot) {
+                goods[c as usize] = n;
+            }
+            self.stack_at(l.at, &goods);
+        }
+    }
+}

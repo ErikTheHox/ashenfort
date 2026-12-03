@@ -405,6 +405,8 @@ struct Arrays {
     /// Each hound running with a raid (`Muster::hounds`), by id, and the
     /// middle of that raid's walkers.
     packs: Vec<(u32, (f32, f32))>,
+    /// Each one awake from a lair (`lair`), by id: the lair's middle.
+    lairs: std::collections::HashMap<u32, (f32, f32)>,
     /// The living out of doors, by square, when the dead are many
     /// (`Living`).
     living: Option<Living>,
@@ -1615,7 +1617,9 @@ impl Game {
             return self.fly(s);
         }
         let necro = s.kind == DeadKind::Necromancer;
-        if necro && self.conjure(s) {
+        // (One of a lair's, awake: the lair's middle.)
+        let lair = arrays.lairs.get(&s.id).copied();
+        if necro && self.conjure(s, lair) {
             return;
         }
         // At a wall or a building: it bursts (`step_dead`).
@@ -1636,7 +1640,7 @@ impl Game {
         s.striking = s.wait > swing - if giant { GIANT_SWING / 3 } else { 6 };
         // (A necromancer fights no one; the bloated go for walls, not people.)
         if (self.clock.tick + s.id as u64).is_multiple_of(10) && !necro && s.kind != DeadKind::Bloated {
-            s.prey = self.nearest_prey(s.x, s.y, if hound { HOUND_SIGHT } else { SKELETON_SIGHT }, arrays.living.as_ref());
+            s.prey = self.nearest_prey(s.x, s.y, if lair.is_some() { LAIR_SIGHT } else if hound { HOUND_SIGHT } else { SKELETON_SIGHT }, arrays.living.as_ref());
         }
         let at = match s.prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
@@ -1661,7 +1665,7 @@ impl Game {
             None => cut_off && self.wade_far.as_ref().is_some_and(|f| f.reaches(px, py)),
         };
         // (A hound with its raid: those within HOUND_LEASH of its middle.)
-        let leashed = |px: f32, py: f32| pack.is_none_or(|(cx, cy)| (px - cx).hypot(py - cy) <= HOUND_LEASH);
+        let leashed = |px: f32, py: f32| pack.is_none_or(|(cx, cy)| (px - cx).hypot(py - cy) <= HOUND_LEASH) && lair.is_none_or(|(cx, cy)| (px - cx).hypot(py - cy) <= LAIR_LEASH);
         if let Some((px, py)) = at.filter(|&(px, py)| !apart(px, py) && leashed(px, py)) {
             s.look = (px, py);
             let d = (px - s.x).hypot(py - s.y);
@@ -1686,6 +1690,13 @@ impl Game {
             if self.shamble(s, (px, py)) {
                 return;
             }
+        }
+        // One of a lair's, with no one to go for: home, never on to the town.
+        if let Some(at) = lair {
+            if (at.0 - s.x).hypot(at.1 - s.y) > LAIR_REST / 2.0 {
+                self.shamble(s, at);
+            }
+            return;
         }
         // A hound with its raid hunts about it - unless it has lost it
         // (HOUND_LOST), when it goes on by the dead's way, as one running free.
@@ -1935,7 +1946,7 @@ impl Game {
     /// that all came up together; then for a few hours the skeletons at
     /// once and the rest later). And where each raid's front is.
     fn keep_musters(&mut self) -> Arrays {
-        let mut arrays = Arrays { slots: vec![None; self.skeletons.len()], fronts: Vec::new(), packs: Vec::new(), living: None };
+        let mut arrays = Arrays { slots: vec![None; self.skeletons.len()], fronts: Vec::new(), packs: Vec::new(), lairs: self.lairs.iter().flat_map(|l| l.awake.iter().map(|&id| (id, l.at))).collect(), living: None };
         if self.musters.is_empty() {
             return arrays;
         }
@@ -2762,8 +2773,9 @@ impl Game {
     /// NECRO_SEEK, and once within NECRO_REACH, raising it as a skeleton
     /// every NECRO_RAISE ticks - the body gone, the skeleton risen on the
     /// map's edge. False with nothing to do: it walks on with
-    /// its raid.
-    fn conjure(&mut self, s: &mut Skeleton) -> bool {
+    /// its raid. A lair's (its middle given) raises only those fallen within
+    /// LAIR_WAKE of it, where they lie, as more of the lair.
+    fn conjure(&mut self, s: &mut Skeleton, lair: Option<(f32, f32)>) -> bool {
         s.wait = s.wait.saturating_sub(1);
         // (Its staff up for a while after each one it raises.)
         s.striking = s.wait > NECRO_RAISE - 40;
@@ -2778,7 +2790,7 @@ impl Game {
         // (Of the town's dead, or of the fallen dead: k past the town's dead
         // is one of those.)
         let lying = self.bodies.iter().map(|b| (b.x, b.y)).enumerate().chain(self.foes.iter().map(|b| (b.x, b.y)).enumerate().map(|(k, p)| (k + self.bodies.len(), p)));
-        let body = lying.map(|(k, p)| (k, p, (p.0 - s.x).hypot(p.1 - s.y))).filter(|b| b.2 < NECRO_SEEK).min_by(|a, b| a.2.total_cmp(&b.2));
+        let body = lying.map(|(k, p)| (k, p, (p.0 - s.x).hypot(p.1 - s.y))).filter(|b| b.2 < NECRO_SEEK && lair.is_none_or(|l| (b.1.0 - l.0).hypot(b.1.1 - l.1) < LAIR_WAKE)).min_by(|a, b| a.2.total_cmp(&b.2));
         let Some((k, at, d)) = body else { return false };
         s.look = at;
         if d > NECRO_REACH {
@@ -2804,7 +2816,10 @@ impl Game {
             let id = self.next_skeleton;
             self.next_skeleton += 1;
             let from = self.raid_from.or_else(|| self.find_raid_from()).unwrap_or_else(|| self.nearest_edge((s.x, s.y)));
-            let rise = self.edge_place(from, id % 48, 6.0);
+            let rise = if lair.is_some() { at } else { self.edge_place(from, id % 48, 6.0) };
+            if let Some(l) = self.lairs.iter_mut().find(|l| Some(l.at) == lair) {
+                l.awake.push(id);
+            }
             let mut risen = Skeleton::new(id, rise.0, rise.1, DeadKind::Skeleton);
             risen.look = (s.x, s.y);
             self.skeletons.push(risen);

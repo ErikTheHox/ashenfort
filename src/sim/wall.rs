@@ -854,6 +854,9 @@ impl Game {
         if self.hall.is_none() {
             return Err("BUILD A TOWN HALL FIRST");
         }
+        if plan.sections.iter().any(|s| self.held_by_lair(s.0.x, s.0.y)) {
+            return Err("THE DEAD HOLD THIS GROUND");
+        }
         let id = match self.lines.iter().position(|l| l.is_none()) {
             Some(i) => i,
             None => {

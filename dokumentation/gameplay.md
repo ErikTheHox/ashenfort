@@ -122,6 +122,10 @@ ground behaves differently.
 | Mountain | - | Impassable | The crests and peaks of the ranges: nobody crosses them, nothing is built on them |
 | Sea | - | Impassable | Along the south or west edge and up its fjords; never freezes |
 
+**Lairs** (since 2026-12-03): the dead lie asleep on much of the ore out by the map's edge, and in
+camps of their own; nothing is built by them till soldiers clear them ([military.md](military.md),
+*Lairs*).
+
 **The home hills** (since 2026-12-02, the owner: one of each mine "closer to the player spawn
 area, but not directly in his spawn area"): five bare knolls of rock about 600 px from the start
 (40% of the way to the edge on the smallest map, the same walk on every map and layout), 120 px

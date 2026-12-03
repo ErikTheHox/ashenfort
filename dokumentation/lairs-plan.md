@@ -1,4 +1,6 @@
-# Lairs of the dead (plan, 2026-12-03; not built)
+# Lairs of the dead (plan, 2026-12-03; built the same day)
+
+The rules as built are in [military.md](military.md), *Lairs*; where this plan differs, they hold.
 
 The owner's ask (2026-12-03): the world starts with groups of the dead already on it, which do not
 move or attack unprovoked. They keep to the outer 25% of the smallest map and 40% of the largest,
@@ -44,7 +46,7 @@ So a first company of 10 can clear 10 skeletons, and a camp of 40 is work for a 
 
 ## 3. Where they lie
 
-- **The band:** within 25% of the side from the edge on the 3072 map, 29% on 4096, 40% on 8192.
+- **The band:** within 25% of the side from the edge on the 3072 map, 28% on 4096, 40% on 8192.
   With the start in the middle that leaves some 770-860 px round it free on every size.
 - **At least 800 px from the start** as well: a valley's start is not in the middle, and on the
   largest valley it lies inside the band.
@@ -68,14 +70,14 @@ So a first company of 10 can clear 10 skeletons, and a camp of 40 is work for a 
 | Camp | a necromancer, 20 skeletons at the band's inner side to 40 at the edge, 2-6 hounds | 30 soldiers to a real army |
 
 Half the stone and coal is left free so that there is always somewhere to expand. Camps lie in
-clearings away from the nodes: 3 on the small map, 5 on the normal, 12 on the large. By the nodes
+clearings away from the nodes: 3 on the small map, 5 on the normal, 21 on the large. By the nodes
 counted on two seeds of each layout, the guards come to some 300-500 dead on a normal map and
-1,300-2,200 on the largest.
+1,300-2,200 on the largest. (As built, camps and all: 320-600 and 1,440-2,530.)
 
 ## 5. How they behave
 
 - **Asleep** they stand still and harm nobody; a villager may walk past.
-- **They wake, all together,** when a soldier comes within 100 px (a bow reaches 90).
+- **They wake, all together,** when a soldier comes within 100 px of any of them (a bow reaches 90).
 - **They chase up to 300 px** from the lair, then walk home and sleep. They never march on the town.
 - **Nothing can be built within 100 px** of a lair, by the player or the villagers, until it is
   cleared: that is how it guards its mine.
@@ -91,7 +93,7 @@ counted on two seeds of each layout, the guards come to some 300-500 dead on a n
   the dead. `step_skeleton` gets one branch for the marked: prey within the leash, else home.
 - **The necromancer** of a lair raises the fallen at the lair, marked as its own. A raid's raises
   them on the map's edge, from where they would march on the town.
-- **Drawing, the war map and the right click** take the sleepers too.
+- **Drawing and the war map** take the sleepers too. (A right click on one is a plain move there.)
 - **Saves:** an older save has no lairs and gets none.
 
 Phases, a commit each: (1) placing and drawing; (2) waking, chasing, going home; (3) no building by
@@ -100,7 +102,9 @@ a lair, and the stack it leaves; (4) `gameplay.md`, `military.md`, pictures.
 Tests: where lairs may lie, on each layout and size; a sleeping lair is no war; a woken one goes home
 and sleeps; a mine is refused until its lair is cleared.
 
-## 7. For the owner to decide
+## 7. The owner's answers (2026-12-03)
+
+All three as recommended, and to build all of it.
 
 1. **Guard the home hills' iron** with 8 skeletons? Recommended: yes. It is the only thing here that
    asks for militia early.

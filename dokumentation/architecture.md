@@ -2772,7 +2772,11 @@ people; `mix_over` puts the armoured on top. Raiding parties (2026-12-02): `rais
 ticks) rises one on a day and hour `party_at` gives, sized from `raid_size(raids_sent)`, on the edge
 by `party_from`, its ids kept in `Game::parties` (`in_party`), its aim `least_defended`; no
 `Muster`, so `step_skeleton` walks it on the dead's way till within `PARTY_NEAR` of its aim
-(`reached`), keeps its aim till alight and skips the garrisons' pull. Till then (2026-11-19): `RAID_GROUP` and one for each `RAID_PEOPLE` (50) of
+(`reached`), keeps its aim till alight and skips the garrisons' pull. **Lairs** (2026-12-03,
+`sim/lair.rs`): `place_lairs` lays them in `Game::start`; those asleep are in `Game::lairs`, not
+`Game::skeletons`, since anything in there is war. `keep_lairs` (every 20 ticks) moves a lair's dead
+over when it wakes - their ids in `Lair::awake`, looked up by `step_skeleton` through
+`Arrays::lairs` - and back when they are home. The growth till then (2026-11-19): `RAID_GROUP` and one for each `RAID_PEOPLE` (50) of
 `Game::pop`, times `RAID_GROWTH` to the power of the raids before, and from Y2 (the game's
 years, `Game::years_in`: 0 at the start of the founding year, `wave_later` days later with the
 first wave later - `first_raid` and `raids_year2` move by as much) at least
