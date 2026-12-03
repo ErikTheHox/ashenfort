@@ -585,7 +585,8 @@ pub const MARKET_CLUSTER: f32 = 200.0;
 pub const MARKET_FOOD: u32 = 60;
 /// A mill grinds a unit of grain to flour in MILL_TICKS, MILL_BATCH units a
 /// batch (the owner, 2026-12-01: "make the mill batch produce flour in 5
-/// instead of 1" - five times as long, the same flour a day); a bakery bakes
+/// instead of 1" - five times as long, the same flour a day; MILL_TICKS 60
+/// till 2026-12-03, the owner: "make windmill 50% slower"); a bakery bakes
 /// two of flour and BAKE_COAL coal into three loaves in BAKE_TICKS (no coal
 /// till 2026-12-01, the owner: "make bakery take flour + coal to make
 /// bread"; BAKE_TICKS 120 till 2026-12-02, the owner: "half the production
@@ -596,7 +597,7 @@ pub const MARKET_FOOD: u32 = 60;
 /// at any size; past the first few the grain, not the cap, set how many, so
 /// the cap is set below what the towns had: two grown 80 days had one per
 /// 145 people).
-pub const MILL_TICKS: u32 = 60;
+pub const MILL_TICKS: u32 = 120;
 pub const MILL_BATCH: u8 = 5;
 /// The wind changes over about this many ticks (some hours of a day). A
 /// windmill turns at a speed set by the wind: in a gale it grinds WIND_MILL.1
@@ -607,7 +608,7 @@ pub const WIND_TICKS: f32 = 1800.0;
 pub const DRY_DAYS: f32 = 0.33;
 pub const LIGHTNING_TICKS: u64 = 240;
 pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
-/// A brewery makes two ale from two barley, honey or potatoes every
+/// A brewery makes two ale from two wheat, potatoes or honey every
 /// BREW_TICKS. Villagers found one once they are BREWERY_PEOPLE and have
 /// something to brew, and another for every BREWERY_MORE more. Ale is drunk
 /// at the alehouse: of an evening every grown-up there has one while there is
@@ -989,8 +990,6 @@ pub const WATER_SEARCH: f32 = 400.0;
 pub const WATER_BONUS: f32 = 25.0;
 pub const WATER_REACH: f32 = 200.0;
 pub const WATER_DRY: i32 = 10;
-/// A mill with water within MILL_WATER pixels is a watermill: it grinds twice as fast.
-pub const MILL_WATER: f32 = 30.0;
 /// A mine upgraded (on its card) takes twice the miners, and gets two more
 /// sheds behind it where there is room (the owner, 2026-11-21) - for
 /// MINE_UPGRADE, brought and built in (100 gold till 2026-11-26, the owner:

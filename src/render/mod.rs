@@ -2492,7 +2492,7 @@ fn walking(s: State) -> bool {
 }
 
 /// Windmill sails: four arms turning over the tower, the cap turned into the
-/// wind, faster the harder it blows. A watermill's wheel needs no sails.
+/// wind, faster the harder it blows.
 fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
@@ -2501,57 +2501,8 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     // How far round the sails have gone: they creep in a calm and race in a gale.
     let turn = time * (0.3 + strength * 3.0);
     let z = cam.zoom as f32;
-    let w = &game.world;
     for (i, b) in game.buildings.iter().enumerate() {
         let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Mill) else { continue };
-        // (A drain mill pumps by the wind: sails, though it stands by the water.)
-        if b.kind() == Kind::Mill && b.water <= crate::config::MILL_WATER {
-            // A watermill: its wheel stands across the water's edge on the
-            // side nearest the water, on an axle from the tower wall. From
-            // above a wheel is a rectangle - its width along the axle, its
-            // round along the bank - with the paddles running across it.
-            let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
-            let nearest = (0..32)
-                .filter_map(|k| {
-                    let (uy, ux) = (k as f32 * std::f32::consts::TAU / 32.0).sin_cos();
-                    (10..40).find(|&r| wet(b.pose.x + ux * r as f32, b.pose.y + uy * r as f32)).map(|r| (r, ux, uy))
-                })
-                .min_by_key(|t| t.0);
-            let Some((near, ux, uy)) = nearest else { continue };
-            let (vx, vy) = (-uy, ux);
-            let at = near as f32 + 1.0;
-            let put = |frame: &mut Frame, along: f32, round: f32, colour: Rgb| {
-                let (x, y) = (b.pose.x + ux * along + vx * round, b.pose.y + uy * along + vy * round);
-                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-                frame.put(fx, fy, colour);
-            };
-            // The axle, from the wall out to the wheel.
-            for k in 0..((at - 10.0) * 2.0) as i32 {
-                put(frame, 10.0 + k as f32 * 0.5, 0.0, [70, 54, 40]);
-            }
-            // The wheel: 16 across, 5 wide; a paddle every 4, moving along.
-            let spin = time * 6.0 + i as f32;
-            for t in -16..=16 {
-                let round = t as f32 * 0.5;
-                let paddle = (round + spin).rem_euclid(4.0) < 1.2;
-                for s in -5i32..=5 {
-                    let along = at + s as f32 * 0.5;
-                    let rim = s.abs() >= 4;
-                    let colour = if rim { [86, 62, 40] } else if paddle { [150, 112, 66] } else { [62, 46, 32] };
-                    put(frame, along, round, colour);
-                }
-            }
-            // White water churned up at the wheel's ends, where it is wet.
-            for k in 0..14u32 {
-                let h = crate::rng::hash2(i as u32, k, (time * 6.0) as u32);
-                let end = if h & 1 == 0 { 1.0 } else { -1.0 };
-                let (along, round) = (at + ((h >> 1) & 7) as f32 * 0.5 - 1.0, end * (8.5 + ((h >> 4) & 7) as f32 * 0.5));
-                if wet(b.pose.x + ux * along + vx * round, b.pose.y + uy * along + vy * round) {
-                    put(frame, along, round, [210, 228, 240]);
-                }
-            }
-            continue;
-        }
         // A windmill: its sails on the cap, at the edge of the tower facing
         // into the wind, standing across it - seen from above, a turning
         // white cross, foreshortened.

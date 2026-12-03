@@ -1962,12 +1962,13 @@ impl Game {
 
     /// Whether a workplace out of a supply says so: tools only once there
     /// is a smithy to make them, a workshop's hand cart once there is a
-    /// carpenter's (the owner, 2026-11-23); the rest always.
+    /// carpenter's (the owner, 2026-11-23); what a brewery brews from never,
+    /// as any of them will do; the rest always.
     pub fn warns_out_of(&self, c: Cargo) -> bool {
         match c {
             Cargo::Tools => self.built_of(Kind::Smithy).next().is_some(),
             Cargo::Carts => self.built_of(Kind::Carpenter).next().is_some(),
-            _ => true,
+            c => npc::BREWS.iter().all(|b| b.0 != c),
         }
     }
 
@@ -2853,8 +2854,7 @@ impl Game {
         if piece.is_none() {
             pose.clear_ground(&mut self.world, door);
         }
-        // (A mill's wheel turns only in a river or stream, not a lake.)
-        let water = if pose.kind == Kind::Mill && !self.world.river_near(pose.x, pose.y, MILL_WATER) { WATER_SEARCH } else { self.water_distance(pose.x, pose.y, WATER_SEARCH) };
+        let water = self.water_distance(pose.x, pose.y, WATER_SEARCH);
         match &piece {
             Some(p) => p.stamp(&mut self.world, 0.0),
             None => pose.stamp(&mut self.world, style, 0.0, 0),
@@ -3619,6 +3619,10 @@ impl Game {
             b.dug = 0;
         }
         self.tally(Cargo::Powder, 0, powder);
+        // A brewery kept one heap till 2026-12-03: potatoes, say.
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Brewery) {
+            b.goods[Cargo::Potatoes as usize] += std::mem::take(&mut b.input) as u32;
+        }
         // A farm of a crop gone (hops or barley, before 2026-12-02) sows
         // wheat.
         for b in self.buildings.iter_mut().flatten() {
