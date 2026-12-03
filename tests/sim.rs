@@ -2148,6 +2148,40 @@ fn breweries_need_barrels_which_add_room() {
     assert_eq!(brewed(&game), 5 * 2, "five barrels, five batches of two");
 }
 
+/// Ale is brewed of wheat as well as of potatoes: a stack of each at the
+/// brewery, and a batch of the one, then of the other (the owner, 2026-12-03).
+/// With only the one in store, it brews from that.
+#[test]
+fn breweries_brew_wheat_and_potatoes() {
+    for (wheat, potatoes) in [(200, 200), (200, 0), (0, 200)] {
+        let mut game = bare_game(18);
+        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        for x in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+        }
+        let brewery = game.place_built(pose(Kind::Brewery, 256.0, 280.0, 0.0, -1.0)).unwrap();
+        game.add_settlers(8);
+        for (c, n) in [(Cargo::Food, 500), (Cargo::Barrels, 20), (Cargo::Grain, wheat), (Cargo::Potatoes, potatoes)] {
+            game.set_stock(c, n);
+        }
+        let (mut both, mut from) = (false, Vec::new());
+        for _ in 0..2 * DAY_TICKS / 60 {
+            run(&mut game, 60);
+            let b = game.buildings[brewery as usize].as_ref().unwrap();
+            both |= b.to_work_on(Cargo::Grain) >= 10 && b.to_work_on(Cargo::Potatoes) >= 10;
+            let (c, ..) = game.recipe_of(brewery).unwrap();
+            if b.dig > 0.0 && !from.contains(&c) {
+                from.push(c);
+            }
+        }
+        let brewed = game.buildings[brewery as usize].as_ref().unwrap().made[0];
+        println!("{brewed} ale of {wheat} wheat and {potatoes} potatoes, from {from:?}");
+        assert!(brewed >= 20, "{brewed} ale of {wheat} wheat and {potatoes} potatoes");
+        assert_eq!(both, wheat > 0 && potatoes > 0, "a stack of each");
+        assert_eq!((from.contains(&Cargo::Grain), from.contains(&Cargo::Potatoes)), (wheat > 0, potatoes > 0), "brewed from {from:?}");
+    }
+}
+
 /// A carpenter's turns wood into the barrels the stores want and the carts
 /// the people want.
 #[test]
@@ -4926,11 +4960,11 @@ fn a_crystal_mine_from_an_old_save_is_a_workshop() {
 }
 
 /// Magic, the stone circle (2026-12-01; magic-plan.md): it waits for a
-/// crystal mine, built; costs 20 wood and 120 stone; with crystals and ale
-/// in store its keepers infuse each crystal with a unit of ale into a rune
-/// stone, and stop once the town holds RUNE_KEEP of them.
+/// crystal mine, built; costs 20 wood and 120 stone; with crystals and
+/// stone in store, and no ale, its keepers make a rune stone of one of each,
+/// and stop once the town holds RUNE_KEEP of them.
 #[test]
-fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
+fn a_stone_circle_makes_rune_stones_of_crystals_and_stone() {
     if !MAGIC {
         return;
     }
@@ -4952,7 +4986,7 @@ fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
     game.place_built(pose(Kind::StorageYard, 380.0, 330.0, 0.0, -1.0)).unwrap();
     game.add_settlers(24);
     game.set_stock(Cargo::Food, 1_000);
-    for (c, n) in [(Cargo::Crystals, 40), (Cargo::Ale, 40)] {
+    for (c, n) in [(Cargo::Crystals, 40), (Cargo::Stone, 40), (Cargo::Ale, 0)] {
         game.set_stock(c, n);
     }
     run(&mut game, 3 * DAY_TICKS);
@@ -4962,8 +4996,7 @@ fn a_stone_circle_infuses_crystals_with_ale_into_rune_stones() {
     // (What its keepers have taken to work on is theirs, out of the count.)
     let b = game.buildings[circle as usize].as_ref().unwrap();
     assert_eq!(game.count(Cargo::Crystals) + b.input as u32, 40 - made, "a crystal to each");
-    // (And a unit of ale - the villagers drink some with their supper too.)
-    assert!(game.count(Cargo::Ale) + b.goods[Cargo::Ale as usize] <= 40 - made, "and a unit of ale");
+    assert!(game.count(Cargo::Stone) + b.goods[Cargo::Stone as usize] <= 40 - made, "and a stone");
 }
 
 /// Magic, the mage tower (2026-12-01; magic-plan.md): it waits for a stone
@@ -6552,7 +6585,8 @@ fn a_felled_tree_goes_whole() {
 
 /// In winter a lived-in house - a cottage or a town house alike - burns two
 /// and a half logs' worth a day from its own fuel (a quarter more since
-/// 2026-11-25): ten in four days, where it burnt eight.
+/// 2026-11-25): ten in four days, where it burnt eight. Under shingles 15%
+/// less, under tiles 30% (the owner, 2026-12-03): whole logs, over a season.
 #[test]
 fn houses_burn_a_quarter_more_in_winter() {
     let mut game = bare_game(31);
@@ -6573,6 +6607,16 @@ fn houses_burn_a_quarter_more_in_winter() {
         assert!(b.residents > 0, "{:?} lived in", b.kind());
         assert_eq!(HOUSE_FUEL - b.input, 10, "{:?}: four winter days' fuel", b.kind());
     }
+    // A whole winter under each roof, and back to a full store each time.
+    let mut burnt = Vec::new();
+    for tier in 1..=3u8 {
+        game.clock.tick = 3 * SEASON_DAYS as u64 * DAY_TICKS as u64 + DAY_TICKS as u64 / 3;
+        let b = game.buildings[houses[0] as usize].as_mut().unwrap();
+        (b.tier, b.input) = (tier, HOUSE_FUEL);
+        run(&mut game, (SEASON_DAYS - 1) * DAY_TICKS);
+        burnt.push(HOUSE_FUEL - game.buildings[houses[0] as usize].as_ref().unwrap().input);
+    }
+    assert!(burnt[0] > burnt[1] && burnt[1] > burnt[2], "less under a better roof: {burnt:?}");
 }
 
 /// Households carry food home to a pantry of a couple of days, and eat
@@ -8482,7 +8526,7 @@ fn villagers_have_bonuses_and_their_window_says_so() {
     assert!(near(coat(&n, false), FIRE_PACE), "by the fire last evening");
     n.hunger = 1;
     let lines = game.explain(&n);
-    for line in ["+5% WORK: THREE KINDS OF FOOD AT HOME", "+10% WORK: A TILED ROOF AT HOME", "-10% WORK: HUNGRY", "-20% WALKING: NO COAT IN THE COLD", "-5% WALKING: HUNGRY", "+5% WALKING: LAST EVENING BY THE FIRE PIT"] {
+    for line in ["+5% WORK: THREE KINDS OF FOOD AT HOME", "+5% WORK: A TILED ROOF AT HOME", "-10% WORK: HUNGRY", "-20% WALKING: NO COAT IN THE COLD", "-5% WALKING: HUNGRY", "+5% WALKING: LAST EVENING BY THE FIRE PIT"] {
         assert!(lines.iter().any(|l| l == line), "{line}: {lines:?}");
     }
 }
@@ -8567,7 +8611,8 @@ fn an_alehouse_seats_twenty_four_on_two_sides() {
     }
 }
 
-/// A better roof's household works faster (ROOF_PACE): a mill grinds more.
+/// A household with tiles and ale works faster (ROOF_PACE, ALE_PACE): a mill
+/// grinds more.
 #[test]
 fn a_tiled_household_grinds_more() {
     let town = |tier: u8| {
@@ -8594,6 +8639,10 @@ fn a_tiled_household_grinds_more() {
         for b in game.buildings.iter_mut().flatten().filter(|b| b.kind() == Kind::House) {
             b.tier = tier;
         }
+        let day = game.clock.day();
+        for n in game.npcs.iter_mut().filter(|_| tier == 3) {
+            n.ale_day = day;
+        }
         let before = game.buildings[mill as usize].as_ref().unwrap().made[0];
         // (One day: by the second, the town has the flour it wants and the
         // plan stops the mill either way.)
@@ -8601,7 +8650,7 @@ fn a_tiled_household_grinds_more() {
         game.buildings[mill as usize].as_ref().unwrap().made[0] - before
     };
     let (tiled, thatched) = (town(3), town(1));
-    assert!(tiled as f32 > thatched as f32 * 1.03, "a tiled household grinds more: {tiled} against {thatched}");
+    assert!(tiled as f32 > thatched as f32 * 1.03, "tiles and ale, and more ground: {tiled} against {thatched}");
 }
 
 /// A mill beside a barn of grain keeps its millers with every store full

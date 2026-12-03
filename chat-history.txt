@@ -4995,6 +4995,9 @@ Answered:
 is it done?
 Lets overhaul the happines system. We are dropping it, remove it from the top menu. we are instead gonna give npcs bonuses directly. this needs to be shown in the card/window when clicking on an npc. Lets start it of coat / warm coat during winter -20% movment speed if the npc does not have a coat, -10% if he has a coat and 0% loss if he has a warm coat. (soldiers have 0% movment speed loss always). if a npc have visited a alehouse in the past 3 days he gets a 5% work bonus (like tools). If a soldier have had ale in the past 3 days he gets a 10% damage bonus and bowmen get 1px/s faster arrows. all of these states needs to be visible in the npc windowoe. same for coat if they have one. npc will upgrade coat to warm coat if opertunity present it self. Any other thing we can do? House levels how should we handle this, flat upgrade cost with stone / bricks, give me an artifact for the designs for all house tiers and layouts, want to see them. what can we do more? plan reserch how we can improve this part of the game.
 1: 20px/s 2: ale to towers and there kitchen tent, and they can go to ale house during the nights if safe 3: do a summary for the company 4: yes 5: do hungry, food varierity, firepit speed
+make the house buff "tiled roof" 5%, shingled will just decrease the heat requirement for the house 15% and shingled roof gives 30% more efficient heating. i mean fule consumption dropps that amount. for house heating 2 wood or 1 coal can be used to heat a house the same amount of time. ale production is another agents work in progress
+shingled will not give house bonus. shinled upgrades first then the house can be upgraded with tiled roof
+infusing crystals in the stone circle should cost 1 crystal + 1 stone > 1 rune stone
 
 == Session a28aca86 (2026-12-03) ==
 Lets make the world spawn with groups of enemies already on it, they will not move or attack unprovoked. only spawn like 25% from the world edge on the smallest map, and 40% from the edge on the largest map size. think how to make it  that tehy protect things, like they protect the mines/quarrys. they dont appear near the roads (we want the imigrants to be able to run of and set up camp in some clearing nearby without getting slaughtered). maybe some camp sites, a single necron as a leader, with 20-40 skeletons living there some hounds. around the mine sight 1-3 giants can stay depending on the value of the resource, stone/coal just base units. iron 1 giant. crystals / sulphur, yes here 2+ giants. look how other games does it like they are billions and similar games reserch, and plan how to solve this to make the game more interesting, force the player to create a small group of militia early to clear out camps of enemies.
@@ -5006,6 +5009,10 @@ Answered:
 is it merged?
 sulphur and crystal near need some enemies, 2 giant for the sulphur and 3 for the crystal. Hunters and foragers will avoid to walk close to enemies in there forage runs
 For mines make them only get 30% boost from horses, crystal quary does not have horses.
+how much "wheat" will 3 farms produce in a year, how long to convert that to flour and how long to convert that to bread
+make windmill 50% slower in producing flour. Also make "ale" be producible by wheat as well as potato.
+actually remove the water part from the mill. name it windmill
+brewer can have stack of both and produce both as different recipies
 
 == Session dbbd04f4 (2026-12-03) ==
 Lets rework the storage yard and barn. i want the inventory menu to be like the "statistics", but we can have 2 columns instead of one. I think a cechkbox  left of the icon (this is if the building recives the resource). in the top we want a button "check all" and "clear". like statistics we have a number field with +- on the side. 0 is no target. but if you set 100, haulers will want to fill up to that number of that resource. if a building does not accept a resource and there is it haulers will remove it, if there is space. We are gonna remove the flag we hade before if the building is taking or sending out. everything above target is free to move to any other building for any reason. if a hauler can pick resources to that exist above limit in one storage it shold prefer it, but it is still gonna be a weighted decision so he does not travvel across the world just to pick 5 leather. If material is targeting a producing building, then there is no restiction on where to pick the resource(target value is ignored). so workers/haulers can pick resources from closes storage to fill a building to produce new items. Haulers if they dont have "priority" work or any other real work (we still want a minimum of like 10% of all work trip to be moving goods to fill yards with targets if there is posibility to move from one storage that has more resources than they have targeted.
@@ -5018,6 +5025,10 @@ validate the arrow supply and any amunition, check that it have same menu style 
 Answered:
   Menu: The three stores (Recommended)
   Explosives: Keep them separate (Recommended)
+Does npc move to hosues close to there work site? how strong is this move? if a fishing dock is placed outside town will "fishers" move into the hose close by?
+  (They did not: only jobs moved towards homes.)
+yes we need a stronger pull to move. move individual close if it shorthen there comute. if no person lives in the close then the person can just move straight in. "families" dont need to stay together, just move the npc to the better house regradless of what they job with if comute gets lowerd, if a house hould would become empty and only children is left move the children to closeby open houses that have a "grown up" and a free slot for children
+not all needs to be checked every day, caclulating some over several in game hours is fine
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
@@ -5780,3 +5791,7 @@ Answered:
 2026-12-03 11:09 UTC  PR #256: Bonuses in place of happiness - each villager's coat, ale, food, roof, hunger and fire pit in their window; warm coats for plain ones; a flat price for a house's next roof; soldiers' ale next
 2026-12-03 11:30 UTC  PR #257: Soldiers' ale - brought to towers and camp kitchens, at the alehouse of an evening when safe; 10% harder hits and faster arrows with it; a company's menu shows its ale, training and hunger
 2026-12-03 11:46 UTC  PR #258: The cold slows villagers half as much in the last four days of autumn and the first four of spring (not the first spring), and hunger 5% at any time; soldiers lose nothing
+2026-12-03 12:00 UTC  PR #259: A house burns 15% less fuel under shingles and 30% less under tiles; only tiles speed up work, by 5%; a lump of coal heats like two logs (three before)
+2026-12-03 12:00 UTC  PR #260: The mill is a windmill at half the speed, no watermills; a brewery keeps wheat, potatoes and honey and brews from each in turn
+2026-12-03 12:09 UTC  PR #261: People move house nearer their work, one by one - into a free place or changing homes; children left alone go to the nearest home with a grown-up and a free bed
+2026-12-03 12:22 UTC  PR #263: A rune stone takes 1 crystal and 1 stone at the stone circle, not ale

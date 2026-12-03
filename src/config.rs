@@ -585,7 +585,8 @@ pub const MARKET_CLUSTER: f32 = 200.0;
 pub const MARKET_FOOD: u32 = 60;
 /// A mill grinds a unit of grain to flour in MILL_TICKS, MILL_BATCH units a
 /// batch (the owner, 2026-12-01: "make the mill batch produce flour in 5
-/// instead of 1" - five times as long, the same flour a day); a bakery bakes
+/// instead of 1" - five times as long, the same flour a day; MILL_TICKS 60
+/// till 2026-12-03, the owner: "make windmill 50% slower"); a bakery bakes
 /// two of flour and BAKE_COAL coal into three loaves in BAKE_TICKS (no coal
 /// till 2026-12-01, the owner: "make bakery take flour + coal to make
 /// bread"; BAKE_TICKS 120 till 2026-12-02, the owner: "half the production
@@ -596,7 +597,7 @@ pub const MARKET_FOOD: u32 = 60;
 /// at any size; past the first few the grain, not the cap, set how many, so
 /// the cap is set below what the towns had: two grown 80 days had one per
 /// 145 people).
-pub const MILL_TICKS: u32 = 60;
+pub const MILL_TICKS: u32 = 120;
 pub const MILL_BATCH: u8 = 5;
 /// The wind changes over about this many ticks (some hours of a day). A
 /// windmill turns at a speed set by the wind: in a gale it grinds WIND_MILL.1
@@ -607,7 +608,7 @@ pub const WIND_TICKS: f32 = 1800.0;
 pub const DRY_DAYS: f32 = 0.33;
 pub const LIGHTNING_TICKS: u64 = 240;
 pub const WIND_MILL: (f32, f32) = (0.4, 1.6);
-/// A brewery makes two ale from two barley, honey or potatoes every
+/// A brewery makes two ale from two wheat, potatoes or honey every
 /// BREW_TICKS. Villagers found one once they are BREWERY_PEOPLE and have
 /// something to brew, and another for every BREWERY_MORE more. Ale is drunk
 /// at the alehouse: of an evening every grown-up there has one while there is
@@ -765,7 +766,7 @@ pub const ALE_DAYS: u32 = 3;
 pub const ALE_PACE: f32 = 1.05;
 pub const VARIETY_KINDS: usize = 3;
 pub const VARIETY_PACE: f32 = 1.05;
-pub const ROOF_PACE: [f32; 3] = [1.0, 1.05, 1.10];
+pub const ROOF_PACE: [f32; 3] = [1.0, 1.0, 1.05];
 pub const HUNGRY_PACE: f32 = 0.9;
 pub const HUNGRY_WALK: f32 = 0.95;
 pub const FIRE_PACE: f32 = 1.05;
@@ -989,8 +990,6 @@ pub const WATER_SEARCH: f32 = 400.0;
 pub const WATER_BONUS: f32 = 25.0;
 pub const WATER_REACH: f32 = 200.0;
 pub const WATER_DRY: i32 = 10;
-/// A mill with water within MILL_WATER pixels is a watermill: it grinds twice as fast.
-pub const MILL_WATER: f32 = 30.0;
 /// A mine upgraded (on its card) takes twice the miners, and gets two more
 /// sheds behind it where there is room (the owner, 2026-11-21) - for
 /// MINE_UPGRADE, brought and built in (100 gold till 2026-11-26, the owner:
@@ -2552,9 +2551,11 @@ pub const FRAIL_DAYS: i32 = 24;
 /// pits burn FIRE_LOGS a day. A house - a cottage or a town house - burns
 /// HOUSE_HEAT_PERCENT of it (since 2026-11-25, the owner: 25% more), the
 /// part of a log made up over the days (`sim::house_heat`); the town hall
-/// the plain figure.
+/// the plain figure. Under shingles it burns 15% less than under thatch,
+/// under tiles 30% (ROOF_FUEL, percent by tier; the owner, 2026-12-03).
 pub const HEAT_BY_SEASON: [u32; 4] = [0, 0, 1, 2];
 pub const HOUSE_HEAT_PERCENT: u32 = 125;
+pub const ROOF_FUEL: [u32; 3] = [100, 85, 70];
 /// A house keeps its own fuel, up to HOUSE_FUEL units of heat - autumn and
 /// winter's worth (24 before the 25% more) - and burns only that. From summer on, while there is room
 /// for a load, its grown-ups (and children past half their childhood) carry
@@ -2566,7 +2567,8 @@ pub const HOUSE_FUEL: u8 = 30;
 /// every villager, one of them carries a load home from a store of an
 /// evening, after supper.
 pub const PANTRY_DAYS: u32 = 2;
-pub const COAL_HEAT: u32 = 3;
+/// A lump of coal heats as long as two logs (the owner, 2026-12-03; three before).
+pub const COAL_HEAT: u32 = 2;
 pub const FIRE_LOGS: [u32; 4] = [1, 1, 2, 2];
 /// Walking speed in deep snow (off the trodden paths), relative to normal.
 pub const SNOW_PACE: f32 = 0.7;
@@ -2665,6 +2667,12 @@ pub const TARGET_KEEP: f32 = 2.0;
 /// that worker's place.
 pub const SWAP_GAIN: f32 = 8.0;
 pub const COMMUTE_GAIN: f32 = 60.0;
+/// People move house too, when the walks to work get HOME_GAIN px shorter in
+/// all (about a cottage's width): by day, every HOME_TICKS ticks one villager
+/// in HOME_ROUND looks for a nearer home, so all of them in under seven hours.
+pub const HOME_GAIN: f32 = 20.0;
+pub const HOME_TICKS: u64 = 20;
+pub const HOME_ROUND: u64 = 100;
 /// A woodcutter's time is split between felling and planting: after each tree
 /// felled, this long is spent setting a sapling on bare ground near by.
 pub const PLANT_TICKS: u32 = 200;
@@ -2820,7 +2828,7 @@ pub const CRYSTAL_KEEP: u32 = 40;
 pub const CRYSTAL_POWDER: u32 = 4;
 pub const CRYSTAL_TICKS: u32 = MINE_TICKS * MINE_BATCH as u32;
 /// The stone circle (magic-plan.md): wood, stone, bricks, iron ingots. Its
-/// CIRCLE_KEEPERS infuse a crystal and a unit of ale into a rune stone in
+/// CIRCLE_KEEPERS infuse a crystal and a stone into a rune stone in
 /// INFUSE_TICKS of work - some 6 a day with all of them - while the town
 /// holds fewer than RUNE_KEEP rune stones. Built with STONE_CIRCLE_CRYSTALS
 /// crystals besides (the owner, 2026-12-02: "make Stone circkle require 10

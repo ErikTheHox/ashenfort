@@ -727,7 +727,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
     if let Some((from, to, need, gives, _)) = recipe(kind) {
         let made = if need == 0 { format!("MAKES {}", to.name()) } else { format!("MAKES {} {} FROM {need} {}", to.shown(gives as u32), to.name(), from.name()) };
         let extra = match kind {
-            Kind::Mill => "TWICE AS FAST ON THE WATER, ELSE AS FAST AS THE WIND".to_string(),
+            Kind::Mill => "AS FAST AS THE WIND".to_string(),
             Kind::Bakery => format!("AND {BAKE_COAL} COAL A BATCH FOR THE OVEN - NO BREAD WITHOUT IT"),
             Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
             Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
@@ -760,7 +760,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::PowderMaker => &["MAKES BLACK POWDER BY THE BARREL, OF SULPHUR, COAL AND A BARREL - FOR THE BOMB FORGE"],
         Kind::CannonMaker => &["CASTS A CANNON IN TWO DAYS - ONE TO A CANNON TOWER", "KEEPS IRON, WOOD AND COAL FOR TWO; THE CANNONS CAST WAIT IN ITS YARD"],
         Kind::BombForge => &["MAKES FIRE SHELLS OF IRON INGOTS AND BLACK POWDER - WHAT A CANNON TOWER SHOOTS"],
-        Kind::StoneCircle => &["INFUSES A BLUE CRYSTAL WITH ALE INTO A RED RUNE STONE - FOR THE MAGE TOWER AND THE THUNDER MORTAR", "ITS RUNES ARE PAINTED RED, AND GLOW AT NIGHT"],
+        Kind::StoneCircle => &["INFUSES A STONE WITH A BLUE CRYSTAL INTO A RED RUNE STONE - FOR THE MAGE TOWER AND THE THUNDER MORTAR", "ITS RUNES ARE PAINTED RED, AND GLOW AT NIGHT"],
         Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS, 40 THUNDER SHELLS AND 20 BARRELS OF BLACK POWDER", "GATHERS THEM FROM THE STORES"],
         Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
@@ -774,7 +774,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
         Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
         Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG 30% FASTER"],
-        Kind::Brewery => &["MAKES 2 ALE FROM 2 HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE ALEHOUSE FIRST - IT CHEERS THE WORK"],
+        Kind::Brewery => &["MAKES 2 ALE FROM 2 WHEAT, POTATOES OR HONEY, FILLING A BARREL", "ALE IS DRUNK AT THE ALEHOUSE FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
         Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD AND 1 IRON - A SWORD OR IRON ARMOUR FROM 2 IRON AND 1 COAL", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF - NEEDS A WOODWRIGHT AND A SMELTER FIRST"],
@@ -3677,10 +3677,7 @@ impl Session {
             let waiting = if kind.wood_cost() > 0 && g.wood == 0 { " - WAITING FOR WOOD" } else { "" };
             return format!("{} SITE {}%{waiting}", kind.name(), b.progress * 100 / kind.build_work());
         }
-        let name = match kind {
-            Kind::Mill if b.water <= MILL_WATER => "WATERMILL",
-            _ => kind.name(),
-        };
+        let name = kind.name();
         // (Those at work there just now, against its places.)
         let workers = format!("{name} {}/{}", index.map_or(0, |i| g.at_work(i)), b.jobs());
         let held: String = g.held(b).iter().map(|(cargo, n)| format!(" - {} {}", cargo.shown(*n as u32), cargo.name())).collect();
@@ -3729,7 +3726,7 @@ impl Session {
             Kind::TownHall => format!("TOWN HALL - {} GUARDS", b.workers),
             Kind::Warehouse | Kind::StorageYard => kind.name().to_string(),
             Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
-            Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", b.input),
+            Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", recipes(kind).iter().map(|r| b.to_work_on(r.0)).sum::<u32>()),
             Kind::Smelter => format!("{workers} - {} ORE TO WORK ON{held}", b.input),
             Kind::CharcoalBurner if b.kiln > 0 => format!("{workers} - THE KILN IS BURNING: {:.1} DAYS LEFT", b.kiln as f32 / DAY_TICKS as f32),
             Kind::CharcoalBurner if b.stored > 0 => format!("{workers} - {} COAL WAITING TO BE FETCHED", b.stored),
@@ -4362,10 +4359,10 @@ impl Session {
         let (came, died) = g.this_year();
         let food_days = g.food_outlook().days;
         let harvest_in = g.days_to_harvest();
-        let (houses, _) = g.housing();
         // Fuel in logs' worth, and what the houses burn through a winter.
         let fuel = g.wood + g.coal * COAL_HEAT;
-        let winter_fuel = houses as u32 * SEASON_DAYS * HEAT_BY_SEASON[3] * HOUSE_HEAT_PERCENT / 100;
+        let roofs: u32 = g.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home()).map(|b| ROOF_FUEL[b.tier.clamp(1, 3) as usize - 1]).sum();
+        let winter_fuel = roofs * SEASON_DAYS * HEAT_BY_SEASON[3] * HOUSE_HEAT_PERCENT / 10_000;
         let mark = |m: Mark, figure: String, colour: [u8; 3], tip: String| (m, figure, colour, tip);
         let warn_if = |n: u32| if n > 0 { WARN } else { INK };
         let idle = c.no_job - c.building - c.carrying;

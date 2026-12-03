@@ -695,11 +695,15 @@ fn ordered(kind: Kind, to: Cargo) -> Recipe {
 /// (`extras`).
 const THUNDER_RECIPE: Recipe = (Cargo::Iron, Cargo::ThunderShells, THUNDER_IRON, THUNDER_BATCH, SHELL_TICKS);
 
+/// What a brewery brews ale from, and how much a batch: it keeps a stack of
+/// each (`haul::supplies`).
+pub static BREWS: [(Cargo, u32); 3] = [(Cargo::Grain, 2), (Cargo::Potatoes, 2), (Cargo::Honey, 2)];
+
 pub fn recipes(kind: Kind) -> Vec<Recipe> {
     match kind {
         // (Its thunder shells too, with magic: `config::MAGIC`.)
         Kind::BombForge if MAGIC => vec![recipe(kind).unwrap_or(THUNDER_RECIPE), THUNDER_RECIPE],
-        Kind::Brewery => [Cargo::Honey, Cargo::Potatoes].map(|from| (from, Cargo::Ale, 2, 2, BREW_TICKS)).to_vec(),
+        Kind::Brewery => BREWS.map(|(from, need)| (from, Cargo::Ale, need as u8, 2, BREW_TICKS)).to_vec(),
         Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => super::order_goods(kind).iter().map(|&to| ordered(kind, to)).collect(),
         Kind::Weaver => vec![weave(Cargo::Coats), weave(Cargo::Clothes)],
         Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => {
@@ -741,7 +745,7 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         // barrel of powder; iron ingots into fire shells, and into a cannon.
         Kind::PowderMaker => Some((Cargo::Sulphur, Cargo::Powder, POWDER_SULPHUR, 1, POWDER_TICKS)),
         Kind::BombForge => Some((Cargo::Iron, Cargo::FireShells, SHELL_BATCH, SHELL_BATCH, SHELL_TICKS)),
-        // (A crystal infused with a unit of ale: `extras`.)
+        // (A crystal, and a stone: `extras`.)
         Kind::StoneCircle => Some((Cargo::Crystals, Cargo::RuneStones, 1, 1, INFUSE_TICKS)),
         // (A crystal mine: a barrel of black powder blasts a batch of
         // crystals out of its vein - a workshop since 2026-12-02.)
@@ -760,12 +764,10 @@ fn weave(to: Cargo) -> Recipe {
 /// A workshop's recipe: (goods in, goods out, units in, units out, ticks per batch).
 pub type Recipe = (Cargo, Cargo, u8, u8, u32);
 
-/// The ticks a batch takes at this workshop at a plain pace: a mill on the
-/// water is driven by its wheel, steady and fast; a windmill turns as fast
-/// as the wind lets it.
+/// The ticks a batch takes at this workshop at a plain pace: a windmill turns
+/// as fast as the wind lets it.
 fn shop_ticks(b: &Building, ticks: u32, clock: &crate::time::Clock) -> u32 {
     match b.kind() {
-        Kind::Mill if b.water <= MILL_WATER => ticks / 2,
         Kind::Mill => {
             let (strength, _) = clock.wind();
             (ticks as f32 / (WIND_MILL.0 + (WIND_MILL.1 - WIND_MILL.0) * strength)) as u32
@@ -1559,13 +1561,15 @@ impl Game {
                 let from = if self.wool > 0 { Cargo::Wool } else { Cargo::Hemp };
                 Some((from, Cargo::Yarn, 1, 1, SPIN_TICKS))
             }
-            // A brewery brews from barley if there is any, else from honey or
-            // potatoes, whichever the stores hold more of.
+            // A brewery brews from whichever it has most of at hand, so from
+            // each in turn; with none, from what the stores hold most of.
             Kind::Brewery => {
-                // (Of honey or potatoes, whichever there is more of: barley
-                // gone with the trader, the owner, 2026-11-26.)
-                let from = [Cargo::Honey, Cargo::Potatoes].into_iter().max_by_key(|&c| self.stock(c))?;
-                Some((from, Cargo::Ale, 2, 2, BREW_TICKS))
+                let b = self.buildings[job as usize].as_ref()?;
+                let (from, need) = BREWS.into_iter().rev().max_by_key(|&(c, need)| {
+                    let have = b.to_work_on(c);
+                    if have >= need { (have, 0) } else { (0, self.stock(c)) }
+                })?;
+                Some((from, Cargo::Ale, need as u8, 2, BREW_TICKS))
             }
             // A carpenter's finishes what is on its benches before it starts
             // on whatever is wanted most.
@@ -1719,7 +1723,7 @@ impl Game {
             // beside 300 grain.)
             let shared = need > 0 && barn_takes(from as usize) == barn_takes(to as usize);
             let room = self.capacity(to) + if shared { self.stock(from) } else { 0 };
-            b.made() + gives <= SLOTS_FULL && self.count(to) < room && (b.input >= need || self.stock(from) > 0 || self.producer_with(from).is_some()) && self.batch_waits_for(b, to).is_none()
+            b.made() + gives <= SLOTS_FULL && self.count(to) < room && (b.to_work_on(from) >= need as u32 || self.stock(from) > 0 || self.producer_with(from).is_some()) && self.batch_waits_for(b, to).is_none()
         })
     }
 
@@ -1750,6 +1754,8 @@ impl Game {
             Some(_) if b.kind() == Kind::CannonMaker => CANNON_HELD * CANNON_IRON as u32,
             // (A crystal mine CRYSTAL_POWDER barrels: the owner, 2026-12-02.)
             Some(_) if b.kind() == Kind::CrystalMine => CRYSTAL_POWDER,
+            // (A brewery's are its supplies.)
+            Some(_) if b.kind() == Kind::Brewery => 0,
             Some((_, _, need, _, ticks)) if need > 0 => b.day_units(need as u32, shop_ticks(b, ticks, &self.clock)).clamp(CARRY_MAX as u32, u8::MAX as u32),
             _ => 0,
         }
@@ -1794,7 +1800,12 @@ impl Game {
     }
 
     pub fn extras_of(&self, job: u16) -> &'static [(Cargo, u32)] {
-        self.recipe_of(job).map_or(&[], |(_, to, ..)| extras(to))
+        match self.recipe_of(job) {
+            // (A brewery's is what it brews from.)
+            Some((from, Cargo::Ale, ..)) => BREWS.iter().find(|b| b.0 == from).map_or(&[], std::slice::from_ref),
+            Some((_, to, ..)) => extras(to),
+            None => &[],
+        }
     }
 
     /// The first of a workshop's supplies it has too little of for a batch,
@@ -2254,7 +2265,7 @@ impl Game {
         let working = (adult || keeper) && !guard && !helping && self.has_work(n.job) && self.farm_hand(n);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.
-        let input = self.recipe_of(n.job).filter(|r| working && r.2 > 0);
+        let input = self.recipe_of(n.job).filter(|r| working && r.2 > 0 && trade != Some(Kind::Brewery));
         // What the workshop is out of besides: coal for the furnace, iron for
         // the smiths, wood for the tannery's liquor.
         let supply = if working { self.supply_short(n.job) } else { None };
@@ -2277,7 +2288,8 @@ impl Game {
             // kept for tools.)
             let most = if from == Cargo::Iron && at_store && trade.is_some_and(arms_smith) { most.min(self.iron_spare()) } else { most };
             let sack = if at_store { self.take(n.at, from, most) } else { self.take_made(n.at, from, most) };
-            self.tally(from, 0, if at_store { sack } else { 0 });
+            // (A supply counts as used when it is: `process`.)
+            self.tally(from, 0, if at_store && input_short { sack } else { 0 });
             if sack > 0 {
                 n.take_load(from, sack as u8);
                 // A supply goes in with the workshop's supplies, as a hauler's load would.
@@ -3589,6 +3601,7 @@ impl Game {
                 // A sack brought for the workshop is set down inside.
                 if n.dest == n.job
                     && n.carry > 0
+                    && self.kind_of(n.job) != Some(Kind::Brewery)
                     && self.recipe_of(n.job).is_some_and(|(from, _, need, ..)| need > 0 && from == n.cargo)
                     && let Some(Some(b)) = self.buildings.get_mut(n.job as usize)
                 {
@@ -3830,12 +3843,12 @@ impl Game {
         // A cannon maker between casts is filled before the next is begun
         // (`fills_up`), while more is to be had.
         let filling = self.buildings[n.job as usize].as_ref().is_some_and(fills_up) && self.running_low(n.job);
-        let (Some((_, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {
+        let (Some((from, to, need, gives, ticks)), Some(Some(b))) = (made, self.buildings.get_mut(n.job as usize)) else {
             return self.rethink(n, phase, day);
         };
         // (And its tools, at a workshop that uses them: `Building::tool_pace`.)
         let ticks = ((shop_ticks(b, ticks, &self.clock) as f32 / (pace * b.tool_pace())).round() as u32).max(1);
-        if phase != Phase::Day || b.input < need || b.made() + gives > SLOTS_FULL || unwanted || filling {
+        if phase != Phase::Day || b.to_work_on(from) < need as u32 || b.made() + gives > SLOTS_FULL || unwanted || filling {
             let (made_here, full, cart_out) = (b.made(), b.made() + gives > SLOTS_FULL, b.cart_away);
             // What it made goes to a store only while one has room for it
             // (none is thrown away at the hall); else it waits on the shelf
@@ -3889,6 +3902,8 @@ impl Game {
                     return self.rethink(n, phase, day);
                 }
                 self.tally(Cargo::Barrels, 0, 1);
+                let used = self.take_here(shop, from, need as u32);
+                self.tally(from, 0, used);
             }
             // A sheaf of arrows takes a unit of iron for its
             // heads; iron armour two of iron and one of coal.
@@ -3909,7 +3924,9 @@ impl Game {
             }
             let Some(Some(b)) = self.buildings.get_mut(n.job as usize) else { return };
             b.dig = 0.0;
-            b.input -= if headed { 0 } else { need };
+            if kind != Kind::Brewery && !headed {
+                b.input -= need;
+            }
             // A carpenter's first cart, while it has none of its own, is
             // its own hand cart: it stays there, not carried to a store and
             // brought back (the owner, 2026-11-27).
@@ -5742,9 +5759,9 @@ pub fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
         Cargo::Powder => &[(Cargo::Coal, POWDER_COAL), (Cargo::Barrels, 1)],
         Cargo::FireShells => &[(Cargo::Powder, 1)],
         Cargo::Cannons => &[(Cargo::Wood, CANNON_WOOD), (Cargo::Coal, CANNON_COAL)],
-        // A rune stone: the ale poured on the stones as its crystal is
-        // infused (magic-plan.md).
-        Cargo::RuneStones => &[(Cargo::Ale, 1)],
+        // A rune stone: the stone its crystal is infused into (the owner,
+        // 2026-12-03; a unit of ale before).
+        Cargo::RuneStones => &[(Cargo::Stone, 1)],
         // A thunder shell: a fire shell's powder, and a rune stone at its heart.
         Cargo::ThunderShells => &[(Cargo::Powder, 1), (Cargo::RuneStones, 1)],
         _ => &[],

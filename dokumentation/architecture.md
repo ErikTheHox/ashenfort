@@ -1673,6 +1673,11 @@ charcoal burner a lodge's, so theirs reaches the hall.
   the nearest jobless grown villager with a home takes over if they live `COMMUTE_GAIN` nearer
   (the furthest workers found in one pass over the villagers). A worker moved mid-task drops it
   where they are, as in `assign`. Workers per building do not change.
+- **Nearer homes:** `Game::nearer_homes`, by day, every `HOME_TICKS` ticks for one villager in
+  `HOME_ROUND`, with no dead awake: of the homes nearer their work (its field reaching the door),
+  the free place or the change of homes with a grown-up there that shortens the walks most,
+  `HOME_GAIN` at least. The jobless and a center's temps count as walking nowhere: they never look,
+  but may be changed with. Children with no grown-up are then given the nearest free child's bed.
 - **Forecast:** `Game::forecast` gives each group's `Outlook` (holds, target, yesterday's change
   from `flow_yesterday`, working, wanted, got) from the shares as set now. The panel
   (`Session::plan_panel` in `ui/army.rs`, drawn with the garrison panel's pieces) shows it while
@@ -3081,8 +3086,8 @@ Per frame:
    `lead_horses` leads its horses (and the one its cart brings back, `park_mine_cart` putting no
    hand cart down for it) to the hall. Their costs are `powder_cost` too.
    **The stone circle** (`Kind::StoneCircle`) is a plain workshop and a `FETCHER`: `npc::recipe`
-   a crystal into a rune stone in `INFUSE_TICKS`, `npc::extras(RuneStones)` a unit of ale,
-   `haul::supplies` a day's ale, `stocked_up` at `RUNE_KEEP`. Its one part is a disc; every
+   a crystal into a rune stone in `INFUSE_TICKS`, `npc::extras(RuneStones)` a stone,
+   `haul::supplies` a day's stone, `stocked_up` at `RUNE_KEEP`. Its one part is a disc; every
    pixel of it, rim and all, is `Pose::circle`'s - the eight `CIRCLE_STONES`, each a `Slab`
    (a rectangle along the ring, its corners knocked off) of its own size and turn, the `ALTAR`
    one more, the rest `M_YARD`, so it is walked on as a yard is - and its keepers' round is

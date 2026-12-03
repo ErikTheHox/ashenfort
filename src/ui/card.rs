@@ -903,7 +903,7 @@ impl Session {
         Some(if pinned { card } else { card.glance() })
     }
 
-    /// The card's name: the building's, as its line has it (a watermill, a water source).
+    /// The card's name: the building's, as its line has it.
     fn card_title(&self, b: &Building, i: u16) -> String {
         let described = self.describe(b, Some(i));
         let name = described.split(" - ").next().unwrap_or(&described);
@@ -1032,7 +1032,15 @@ impl Session {
         // Its tier, by its roof.
         if b.residents > 0 {
             let roof = ["THATCH", "SHINGLES", "TILES"][(b.tier.clamp(1, 3) - 1) as usize];
-            rows.push(Row::Marks(vec![(Mark::Roof(b.tier), b.tier.to_string(), INK, format!("TIER {} - {roof}", b.tier))]));
+            let t = (b.tier.clamp(1, 3) - 1) as usize;
+            let mut tip = format!("TIER {} - {roof}", b.tier);
+            if ROOF_FUEL[t] < 100 {
+                tip += &format!(" - {}% LESS FUEL", 100 - ROOF_FUEL[t]);
+            }
+            if ROOF_PACE[t] > 1.0 {
+                tip += &format!(" - {:.0}% FASTER WORK", (ROOF_PACE[t] - 1.0) * 100.0);
+            }
+            rows.push(Row::Marks(vec![(Mark::Roof(b.tier), b.tier.to_string(), INK, tip)]));
             if b.joining.is_some() {
                 // Joining the cottage beside it into a town house: the wood
                 // for it, then the work.
@@ -1250,12 +1258,16 @@ impl Session {
         // the grids below.
         let mut shown: Vec<Cargo> = Vec::new();
         let batch = g.batch(i);
-        if let Some(((from, to, need, gives, ticks), progress)) = batch {
+        // (A brewery's: one for each thing it brews from, the ring at the one
+        // it brews from now - the owner, 2026-12-03.)
+        let brews = if kind == Kind::Brewery { crate::sim::npc::recipes(kind) } else { batch.iter().map(|b| b.0).collect() };
+        for (from, to, need, gives, ticks) in brews {
+            let progress = batch.and_then(|(now, progress)| progress.filter(|_| now.0 == from));
             let supplied = g.supplies_at(i, b);
             let keep = |c: Cargo| supplied.iter().find(|s| s.0 == c).map_or(0, |s| s.1);
             let mut ins = Vec::new();
             if need > 0 {
-                let most = if kind == Kind::CharcoalBurner { crate::config::KILN_WOOD } else { g.input_target(i) };
+                let most = if kind == Kind::CharcoalBurner { crate::config::KILN_WOOD } else { g.input_target(i).max(keep(from)) };
                 // (An arrowsmith's wooden arrows are given iron heads first.)
                 let wooden = b.goods[Cargo::WoodArrows as usize];
                 if kind == Kind::Arrowsmith && to == Cargo::Arrows && wooden > 0 {
@@ -1322,7 +1334,7 @@ impl Session {
         if let Some((from, to, need, _, _)) = g.recipe_of(i) {
             if need > 0 {
                 cells.push(cell(from, b.input as u32, 0));
-                if b.input < need && b.workers > 0 {
+                if b.to_work_on(from) < need as u32 && b.workers > 0 {
                     problems.push((Some(Trouble::Short(from)), format!("SHORT OF {}", from.name())));
                 }
             }

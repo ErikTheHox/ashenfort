@@ -878,12 +878,13 @@ fn no_targets() -> [u32; GOODS] {
     [0; GOODS]
 }
 
-/// The heat a lived-in house burns on `day` in `season`: HEAT_BY_SEASON
-/// and HOUSE_HEAT_PERCENT of it, the parts of a log made up over the days
-/// (in autumn 1, 1, 1, 2; in winter 2, 3).
-fn house_heat(season: usize, day: u32) -> u32 {
-    let per = HEAT_BY_SEASON[season] * HOUSE_HEAT_PERCENT;
-    per * (day + 1) / 100 - per * day / 100
+/// The heat a lived-in house of `tier` burns on `day` in `season`:
+/// HEAT_BY_SEASON, HOUSE_HEAT_PERCENT of it and ROOF_FUEL of that, the parts
+/// of a log made up over the days (under thatch in autumn 1, 1, 1, 2; in
+/// winter 2, 3).
+fn house_heat(season: usize, day: u32, tier: u8) -> u32 {
+    let per = HEAT_BY_SEASON[season] * HOUSE_HEAT_PERCENT * ROOF_FUEL[tier.clamp(1, 3) as usize - 1];
+    per * (day + 1) / 10_000 - per * day / 10_000
 }
 
 impl Game {
@@ -1216,6 +1217,10 @@ impl Game {
         self.lightning();
         if tick % IMMIGRATION_TICKS == 11 {
             self.immigrate();
+        }
+        // (Not while the dead are about: nobody is sent out of hiding.)
+        if tick % HOME_TICKS == 9 && self.skeletons.is_empty() && self.daytime(0.0..1.0) {
+            self.nearer_homes();
         }
         if tick % 100 == 53 && self.autonomy {
             self.settle();
@@ -1961,14 +1966,15 @@ impl Game {
 
     /// Whether a workplace out of a supply says so: tools only once there
     /// is a smithy to make them, a workshop's hand cart once there is a
-    /// carpenter's (the owner, 2026-11-23); the rest always.
+    /// carpenter's (the owner, 2026-11-23); what a brewery brews from never,
+    /// as any of them will do; the rest always.
     pub fn warns_out_of(&self, c: Cargo) -> bool {
         match c {
             Cargo::Tools => self.built_of(Kind::Smithy).next().is_some(),
             Cargo::Carts => self.built_of(Kind::Carpenter).next().is_some(),
             // (Only there to be given iron heads.)
             Cargo::WoodArrows => false,
-            _ => true,
+            c => npc::BREWS.iter().all(|b| b.0 != c),
         }
     }
 
@@ -2866,8 +2872,7 @@ impl Game {
         if piece.is_none() {
             pose.clear_ground(&mut self.world, door);
         }
-        // (A mill's wheel turns only in a river or stream, not a lake.)
-        let water = if pose.kind == Kind::Mill && !self.world.river_near(pose.x, pose.y, MILL_WATER) { WATER_SEARCH } else { self.water_distance(pose.x, pose.y, WATER_SEARCH) };
+        let water = self.water_distance(pose.x, pose.y, WATER_SEARCH);
         match &piece {
             Some(p) => p.stamp(&mut self.world, 0.0),
             None => pose.stamp(&mut self.world, style, 0.0, 0),
@@ -3632,6 +3637,10 @@ impl Game {
             b.dug = 0;
         }
         self.tally(Cargo::Powder, 0, powder);
+        // A brewery kept one heap till 2026-12-03: potatoes, say.
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Brewery) {
+            b.goods[Cargo::Potatoes as usize] += std::mem::take(&mut b.input) as u32;
+        }
         // A farm of a crop gone (hops or barley, before 2026-12-02) sows
         // wheat.
         for b in self.buildings.iter_mut().flatten() {
@@ -4418,7 +4427,7 @@ impl Game {
             let in_use = b.residents > 0 || b.kind() == Kind::TownHall;
             let wanted = match (in_use, b.kind().is_home()) {
                 (false, _) => 0,
-                (true, true) => house_heat(season, day),
+                (true, true) => house_heat(season, day, b.tier),
                 (true, false) => HEAT_BY_SEASON[season],
             };
             let mut need = wanted;
