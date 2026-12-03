@@ -546,6 +546,7 @@ building_pictures!(
     "logistics",
     "barn",
     "yard",
+    "small_yard",
     "armory",
     "arrow_supply",
     "explosive_storage",

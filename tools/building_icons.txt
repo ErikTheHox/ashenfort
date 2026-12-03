@@ -35,6 +35,7 @@ horse_farm|large brown horse standing in front of a wooden stable, a small fence
 logistics|wooden depot with a horse-drawn cart and a hand cart loaded with crates before its wide doors
 barn|long planked storage barn with a wide door, crates and barrels stacked by the door
 yard|fenced storage yard of trodden earth full of stacked wooden crates inside a low rail
+small_yard|two stacks of wooden crates on open ground with a post at each corner
 armory|thick-walled stone armory with a tiled roof, shields and swords on a rack by its iron-bound door
 arrow_supply|large wooden box full of arrows under a small plank roof on posts
 explosive_storage|low stone shed with a red tiled roof and a heavy door, and beside it a small fenced yard with stacked dark powder barrels and a pile of round black iron bombs
