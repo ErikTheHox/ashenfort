@@ -696,20 +696,23 @@ pub fn run(args: &Args) {
             }
         }
         "yard_goods" => {
-            // A storage yard holding coal, iron ore, stone, wood and iron,
-            // close up: how each good lies in its squares.
+            // A large yard holding coal, iron ore, stone, wood and iron, and a
+            // yard of stone and tools, close up: how each good lies in its squares.
             let mut game = Game::with_world(World::blank(512), args.seed);
             game.autonomy = false;
             let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 150.5, y: 256.5, dx: 1.0, dy: 0.0 });
             let yard = game.place_built(Pose { mirror: false, span: 0, kind: Kind::StorageYard, x: 300.5, y: 256.5, dx: 0.0, dy: 1.0 }).unwrap_or(0);
+            let small = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Yard, x: 334.5, y: 256.5, dx: 0.0, dy: 1.0 }).unwrap_or(0);
             game.npcs.clear();
             // (A square full of coal, one half full, a little ore, and iron
             // in crates.)
             for (cargo, n) in [(Cargo::Coal, 150), (Cargo::IronOre, 22), (Cargo::Stone, 12), (Cargo::Wood, 6), (Cargo::Iron, 6)] {
                 game.put(yard, cargo, n);
             }
+            game.put(small, Cargo::Stone, 150);
+            game.put(small, Cargo::Tools, 60);
             let mut frame = Frame::new(100, 56);
-            renderer.render(&game, &Camera { x: 300.0, y: 256.0, zoom: 1 }, &mut frame, 0.0);
+            renderer.render(&game, &Camera { x: 316.0, y: 256.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("yard_goods.png"), 8);
             let goods = |i: u16| game.buildings[i as usize].as_ref().map(|b| [Cargo::Coal, Cargo::IronOre, Cargo::Stone, Cargo::Wood, Cargo::Iron].map(|c| b.goods[c as usize]));
             println!("yard {:?} (coal, ore, stone, wood, iron)", goods(yard));
