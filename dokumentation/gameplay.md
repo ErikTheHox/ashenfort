@@ -1454,7 +1454,7 @@ its cart horse alike (`MINE_HAY_PER_HORSE`, since 2026-12-02, the owner's: six a
 their only feed - of what is kept where they stand (a store's own, or the hay haulers bring to a mine, a horse
 farm or a farm), all of it or none: short of enough for every horse there, none is eaten and none is fed. A
 mine's pair walks the horse gin while its miners are at work, round and round the pole, and the
-mine digs half again as fast - but only on a day both were fed; otherwise they rest in the
+mine digs 30% faster (half again as fast until 2026-12-03) - but only on a day both were fed; otherwise they rest in the
 mine's pen by the hay. A horse farm's herd goes about its pen in pairs between the grass and the
 hay; it raises more only while its herd is fed and horses are wanted. Fed horses beyond the
 farms' breeding pairs, and wagon horses, are the spare ones that draw horse carts. Hay comes from the farms: while the stores hold less
@@ -1704,7 +1704,7 @@ shows its ore out and its dig batch; a charcoal burner its kiln (50 wood > 50 co
 are used (mines, woodcutters, foresters, farms, and the workshops above since 2026-11-30) a second
 block: the tools, one used up at a time, here of the most kept (two a place), > how much faster its
 people work for them ("+50%" with one a worker, "+30%" at a mine, "+15%" at a workshop), and the ring how far the next tool has worn out; a mine a third block for its horses
-(since 2026-11-24): the hay they eat (two a horse a day since 2026-12-02) here of the most kept, > "+50%" while a
+(since 2026-11-24): the hay they eat (two a horse a day since 2026-12-02) here of the most kept, > "+30%" while a
 fed pair walks its gin (+0% without), and the ring the day their feed lasts ("-" unfed), its tip
 saying how many horses there are and whether they were fed or graze; its pen; its problems as the status overlay's signs (on fire, nobody
 works here, full, a good crossed for what it is out of or short of; words only for what has no

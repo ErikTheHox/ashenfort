@@ -774,7 +774,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::FireBrigade => &["ONE WATER CART: THE NEAREST BRIGADE WITH ITS CART HOME TAKES IT TO ANY FIRE AND PUTS IT OUT - NO BUCKET LINE, NO WATER NEAR NEEDED", "NOBODY WORKS HERE - THOSE NEAREST IT RUN TO IT - A SECOND FIRE WHILE THE CART IS OUT GETS ANOTHER BRIGADE OR A BUCKET LINE"],
         Kind::SheepFarm => &["WOOL AT SHEARING, THE FIRST DAY OF SUMMER - A UNIT A HEAD", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
         Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
-        Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG HALF AGAIN AS FAST"],
+        Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG 30% FASTER"],
         Kind::Brewery => &["MAKES 2 ALE FROM 2 HONEY OR POTATOES, FILLING A BARREL", "ALE IS DRUNK AT THE ALEHOUSE FIRST - IT CHEERS THE WORK"],
         Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
         Kind::Logistics => &["3 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
@@ -7209,7 +7209,7 @@ mod tests {
     }
 
     /// A mine's card shows its horses as its tools: the hay they eat, and
-    /// +50% while a fed pair walks the gin, nothing without (the owner,
+    /// +30% while a fed pair walks the gin, nothing without (the owner,
     /// 2026-11-24).
     #[test]
     fn a_mines_horses_are_shown_as_its_tools() {
@@ -7230,7 +7230,7 @@ mod tests {
         assert_eq!(horses(&s), Some((Cargo::Hay, 0)), "no horses yet: no boost");
         let b = s.game.buildings[mine as usize].as_mut().unwrap();
         (b.horses, b.horsed) = (2, true);
-        assert_eq!(horses(&s), Some((Cargo::Hay, 50)), "a fed pair: +50%");
+        assert_eq!(horses(&s), Some((Cargo::Hay, 30)), "a fed pair: +30%");
     }
 
     /// The war panel's figures are marks with tips: the first line's first
