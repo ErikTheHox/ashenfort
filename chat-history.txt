@@ -5049,6 +5049,15 @@ on the valley mak open up the north or the south one randomly picked, open a sma
   The dead: Yes, as a raid way (Recommended)
   Old gorges: Keep them (Recommended)
 
+== Session 310ed0e3 (2026-12-03) ==
+clone down ashenfort project
+when i click on an npc, i want to see if they carry a bow & arrows. if a bowmen is reqruited and the npc has a bow he does not pick it up. if disbanded the npc keeps the bow on them. same for the basic levels of arrows, npc will ofcourse change to better arrow if they have the opertunity, they will always try to use iron arrows. arrow smiths should have the ability to upgrade wooden arrows, wooden arrows should never be produced if they fletcher can produce iron arrows. also if they are using horse + carrige or if they are using a cart i wnat to see that as well. what they are carrying, i want that to be like the "statistics" or storage views, but with no target input level ofcourse.
+Answered:
+  Iron use: After tools only (Recommended)
+  Arrows kept: Keep 10, return rest (Recommended)
+  Other troops: Hand it in (Recommended)
+  Soldiers: Villagers only (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -5794,3 +5803,4 @@ on the valley mak open up the north or the south one randomly picked, open a sma
 2026-12-03 12:22 UTC  PR #263: A rune stone takes 1 crystal and 1 stone at the stone circle, not ale
 2026-12-03 12:28 UTC  PR #262: Soldiers stand on the dots of the line drawn out for them, to the pixel (up to 2 px off before), and a dot close up is the middle of a soldier
 2026-12-03 12:39 UTC  PR #264: A yard, half the size and room of the storage yard, which is now the large yard; a batch of bread takes 40% longer
+2026-12-03 12:45 UTC  PR #265: What villagers carry, listed in their note as a store's goods (cart or horse cart, load, bow, arrows, coat); a villager's own bow goes with them as a bowman and is kept when disbanded, with 10 arrows; fletchers make iron arrows whenever the tools leave iron, and give wooden ones iron heads; villagers change wooden arrows for iron ones
