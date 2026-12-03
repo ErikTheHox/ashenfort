@@ -77,7 +77,8 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
         Kind::FirePit => vec![(Wood, 6)],
         // (An evening's: a mug for each of its 24 seats.)
         Kind::Alehouse => vec![(Ale, 4 * load)],
-        Kind::Brewery => vec![(Barrels, b.day_units(1, BREW_TICKS))],
+        // (A stack of each thing it brews from: the owner, 2026-12-03.)
+        Kind::Brewery => super::npc::BREWS.iter().map(|&(c, need)| (c, b.day_units(need, BREW_TICKS))).chain([(Barrels, b.day_units(1, BREW_TICKS))]).collect(),
         // A day's work of each (`Building::day_units`, the owner,
         // 2026-11-23): a smith's at its hungriest - swords for the
         // weaponsmith's iron and coal, arrows for the arrowsmith's. (Coal
@@ -165,7 +166,7 @@ pub fn trades(b: &Building) -> (&'static [Cargo], &'static [Cargo]) {
         Kind::Smithy => (&[Iron], &[Tools]),
         Kind::Smelter => (&[IronOre, Coal], &[Iron]),
         Kind::CharcoalBurner => (&[], &[Coal]),
-        Kind::Brewery => (&[Honey, Potatoes, Barrels], &[Ale]),
+        Kind::Brewery => (&[Honey, Grain, Potatoes, Barrels], &[Ale]),
         Kind::Carpenter => (&[Wood], &[Barrels, Carts, HorseCarts]),
         Kind::Weaponsmith => (&[Wood, Iron, Coal], &[Shields, Swords, Mail]),
         Kind::Woodwright => (&[Wood], &[WoodSpears, WoodShields]),

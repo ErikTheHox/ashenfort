@@ -448,7 +448,7 @@ impl Game {
             return;
         }
         // A brewery, once there are people to drink and something to brew.
-        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.honey + self.potatoes >= 40 && self.seek(Kind::Brewery, |g| g.found_in_town(Kind::Brewery, centre, (48.0, 120.0))) {
+        if afford(Kind::Brewery) && of(Kind::Brewery) == 0 && pop >= BREWERY_PEOPLE && self.honey + self.grain + self.potatoes >= 40 && self.seek(Kind::Brewery, |g| g.found_in_town(Kind::Brewery, centre, (48.0, 120.0))) {
             return;
         }
         // A village of some size opens a coal mine and an iron mine, where
@@ -965,20 +965,15 @@ impl Game {
             if pull(x, y) == f32::NEG_INFINITY {
                 continue;
             }
-            // A mill goes on the water if it can.
-            let wheel = match kind {
-                Kind::Mill => self.world.river_near(x, y, MILL_WATER),
-                _ => false,
-            };
-            let busy = self.traffic(x, y) + if wheel { 100_000 } else { 0 };
+            let busy = self.traffic(x, y);
             // Built tight against a neighbour, side or back to it - most
             // square to it, some a little askew: every town building (the
             // owner, 2026-11-23; until then the bakery, smithy, brewery,
-            // carpenter's, mill and barn) but a market stall, a fire
-            // pit and a mill on its wheel. (A storage yard too since
+            // carpenter's, mill and barn) but a market stall and a fire
+            // pit. (A storage yard too since
             // 2026-12-01: in the owner's own town his yards stood against
             // the mines and workshops they served, as his barns did.)
-            let tight = !wheel && !matches!(kind, Kind::Market | Kind::FirePit);
+            let tight = !matches!(kind, Kind::Market | Kind::FirePit);
             let snug = if tight { self.snug(pose) } else { None };
             // (A hauler is weighed where it was put too, if it stands there:
             // tight against a neighbour may take it off its road.)

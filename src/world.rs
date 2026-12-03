@@ -353,13 +353,6 @@ pub const CANOPY_KINDS: usize = 10;
 /// and `Game::with_world` go; read by the window while it waits.
 pub static PROGRESS: std::sync::Mutex<(f32, &str)> = std::sync::Mutex::new((0.0, ""));
 
-/// The rivers and their streams of each map made, by seed, size and kind:
-/// points along each, with the half-width there. Kept beside the map rather
-/// than in it, so saves stay as they are; loading a save makes its map, and
-/// so its rivers, again.
-#[allow(clippy::type_complexity)]
-static RIVERS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<(u64, usize, &'static str, Layout), Vec<Vec<(f32, f32, f32)>>>>> = std::sync::LazyLock::new(Default::default);
-
 /// Notes how far making the world has got (`PROGRESS`).
 pub fn progress(done: f32, what: &'static str) {
     if let Ok(mut p) = PROGRESS.lock() {
@@ -1527,7 +1520,6 @@ impl World {
         for course in &courses {
             w.lay_river(course);
         }
-        RIVERS.lock().unwrap().insert((w.map_seed, w.size, w.kind, w.layout), courses);
         w.drop_small_lakes();
 
         // The renderer shades the slopes and lays the snow by the same height.
@@ -2070,22 +2062,6 @@ impl World {
         for (i, g) in laid {
             self.ground[i] = g;
         }
-    }
-
-    /// Does a river or stream run within `reach` of a point? On a map made
-    /// without rivers (a blank one), any water counts.
-    pub fn river_near(&self, x: f32, y: f32, reach: f32) -> bool {
-        let rivers = RIVERS.lock().unwrap();
-        let Some(courses) = rivers.get(&(self.map_seed, self.size, self.kind, self.layout)) else {
-            let r = reach as i32;
-            return (-r..=r).step_by(2).any(|dy| (-r..=r).step_by(2).any(|dx| self.inside(x as i32 + dx, y as i32 + dy) && is_water(self.ground[self.idx((x as i32 + dx) as usize, (y as i32 + dy) as usize)])));
-        };
-        courses.iter().flat_map(|c| c.windows(2)).any(|p| {
-            let ((ax, ay, aw), (bx, by, _)) = (p[0], p[1]);
-            let (dx, dy) = (bx - ax, by - ay);
-            let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(0.001)).clamp(0.0, 1.0);
-            (ax + dx * t - x).hypot(ay + dy * t - y) <= reach + aw
-        })
     }
 
     /// One step of an old road: a round patch six pixels across worn to the

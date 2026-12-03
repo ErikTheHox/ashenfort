@@ -669,8 +669,7 @@ const ALEHOUSE_REACH: f32 = 28.0;
 
 // behind the other, the hitching yard between them.
 // A round tower, and its sails: seen from above, a long bar across the back.
-// A round tower with a shed beside it; a windmill's sails, or a
-// watermill's wheel, are drawn turning at its other side.
+// A round tower with a shed beside it; its sails are drawn turning.
 // Before the shed, the sack bay.
 const MILL: [Part; 3] = [disc(0.0, 0.0, 10.0), rect(-16.0, 2.0, 4.5, 6.0), rect(-16.0, 11.0, 4.5, 2.5)];
 // A house with a round oven behind it.
@@ -1074,7 +1073,7 @@ impl Kind {
             Kind::Alehouse => "ALEHOUSE",
             Kind::FireBrigade => "FIRE BRIGADE",
             Kind::TownPlanner => "TOWN PLANNER",
-            Kind::Mill => "MILL",
+            Kind::Mill => "WINDMILL",
             Kind::Bakery => "BAKERY",
             Kind::Market => "MARKET",
             Kind::Dock => "FISHERY",
@@ -4486,8 +4485,8 @@ pub struct Building {
     #[serde(default)]
     pub dig: f32,
     pub input: u8,
-    /// How far it is to open water, up to WATER_SEARCH: what a farm's fields
-    /// and a mill's wheel depend on.
+    /// How far it is to open water, up to WATER_SEARCH: what a farm's
+    /// fields depend on.
     pub water: f32,
     /// The day it was finished: a mine digs less as it ages. A site: the
     /// day it was marked out (since 2026-11-26).
@@ -4687,6 +4686,12 @@ pub struct Building {
 }
 
 impl Building {
+    /// How much of `from` a workshop has at hand to work on: a brewery keeps
+    /// a stack of each thing it brews from.
+    pub fn to_work_on(&self, from: super::npc::Cargo) -> u32 {
+        if self.kind() == Kind::Brewery { self.goods[from as usize] } else { self.input as u32 }
+    }
+
     /// How many cells of a pile its stock fills.
     pub fn pile_cells(&self, p: &Pile) -> usize {
         let n = match p.count {
