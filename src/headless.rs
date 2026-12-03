@@ -3333,12 +3333,15 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some(store) = (0..session.game.buildings.len() as u16).find(|&i| session.game.buildings[i as usize].as_ref().is_some_and(|b| b.built && b.kind().is_store() && b.kind() != Kind::TownHall)) {
         session.pinned = Some(store);
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store");
-        // Two of its goods forbidden (2026-12-02: a yard's or barn's list,
-        // each good's box): unticked, dimmed, neither ALLOW ALL nor FORBID
-        // ALL pressed in.
+        // Two of its goods unticked (2026-12-02: a yard's or barn's list,
+        // each good's box): dimmed, neither CHECK ALL nor CLEAR pressed in;
+        // and two with a target (2026-12-03), one of them met.
         let kept: Vec<Cargo> = Cargo::ALL.into_iter().filter(|&c| session.game.buildings[store as usize].as_ref().is_some_and(|b| b.kind().store_room(c as usize) > 0)).take(2).collect();
         for &c in &kept {
             let _ = session.game.apply(crate::sim::Command::Bar(store, Some(c), true));
+        }
+        for (c, n) in [(Cargo::Stone, 10), (Cargo::Bread, 50), (Cargo::Coal, 100), (Cargo::Grain, 10)] {
+            let _ = session.game.apply(crate::sim::Command::StoreTarget(store, c, n));
         }
         snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "card_store_forbidden");
         let _ = session.game.apply(crate::sim::Command::Bar(store, None, false));

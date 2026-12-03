@@ -2445,7 +2445,17 @@ resolves `Auto` from `trades(building)`, the goods a building uses and makes: ea
 the nearest store that keeps a good (the nearest of each kind of store is found in one pass over
 the stores), and a store pulls what anyone near uses, else empties what anyone near makes, else
 keeps. It runs when the count of built buildings or of sites has changed, when a policy is set,
-and every `FLOW_TICKS`.
+and every `FLOW_TICKS`. A yard's or barn's policy is always `Auto` (since 2026-12-03; one set in
+an older save is let go): the player sets `Building::barred` and `Building::targets` there.
+
+`Building::gives(to, good)` is the one rule of the targets: what a store may give up to a building
+of kind `to` - all it holds, but to a yard or barn only what is over its own target. `plan_hauls`
+goes by it for every load between stores, and `Npc`s again when they pick one up (`store_load`: a
+cart takes more than the load planned), which also stops at the target being filled, in whole
+loads. Loads by the player's hand are marked `Haul::asked` (up to a target, or an unticked good
+out): `claim_errand` takes one last of all real work, in place of a load that only evens the
+stores out - or before most other work once `Game::since_asked` errands have gone by without one
+(`TARGET_TRIPS`).
 
 Every 20 ticks `plan_hauls` lists the loads to move (`Game::hauls`, a `Haul` each: from, to, good,
 loads, urgent) by the rules in `gameplay.md`. It counts what is already on its way to a place
@@ -3327,7 +3337,8 @@ closing line: `Session::card_tip` gives the words for what is under the mouse - 
 closing line did, with what it makes a day) or a row drawn as a picture (`Row::tip`: the
 recipe, the workers, a capacity bar, an order's good) - and `ui::draw_tip` draws them in a note
 box beside the mouse, kept on the screen (`icon-cards-plan.md`). Clicks on a pinned store's cells send
-`Command::Flow` with the next setting. They replaced the store panel.
+`Command::Flow` with the next setting; a yard's or barn's are lines (`Cell::kept`, `draw_line`), their box
+sending `Command::Bar` and their target `Command::StoreTarget`. They replaced the store panel.
 A pinned store's card is one page under `Row::Heading`s (STORAGE, LOGISTICS: its cells, every
 good it has room for); a logistics center's starts with `hauler_rows` (WORK: `Row::Workers` and
 the upgrade's `Row::Button`; HAULING IN THE TOWN: `Game::hauls`' loads and `Game::haulers_free`).

@@ -1874,8 +1874,70 @@ fn a_yard_barred_from_a_good_sends_it_away() {
     assert!(game.apply(Command::Bar(yard, Some(Cargo::Bread), true)).is_err(), "a yard does not keep bread");
 }
 
+/// Two yards with 8 settlers and a hall: (game, the hall's yard, the other).
+fn two_yards() -> (Game, u16, u16) {
+    let mut game = bare_game(20);
+    let hall = game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    let other = game.place_built(pose(Kind::StorageYard, 400.0, 256.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(8);
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 600);
+    run(&mut game, 40);
+    let yard = hall_yards(&game, hall)[0];
+    (game, yard, other)
+}
+
+/// A yard is filled up to its target (the owner, 2026-12-03) from another
+/// with more than its own - never from what that one's target keeps - while
+/// those who use the good take it whatever the target.
+#[test]
+fn a_yard_is_filled_to_its_target_from_what_others_have_over_theirs() {
+    let (mut game, yard, other) = two_yards();
+    let iron = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().goods[Cargo::Iron as usize];
+    game.put(yard, Cargo::Iron, 100);
+    game.apply(Command::StoreTarget(yard, Cargo::Iron, 60)).unwrap();
+    game.apply(Command::StoreTarget(other, Cargo::Iron, 25)).unwrap();
+    run(&mut game, DAY_TICKS);
+    assert!((25..35).contains(&iron(&game, other)), "filled to its target, to the load: {}", iron(&game, other));
+    game.apply(Command::StoreTarget(other, Cargo::Iron, 100)).unwrap();
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+        assert!(iron(&game, yard) >= 60, "never under the other's target: {}", iron(&game, yard));
+    }
+    assert_eq!((iron(&game, yard), iron(&game, other)), (60, 40), "all that is over it");
+    // A smithy takes what it works on from under the targets.
+    game.place_built(pose(Kind::Smithy, 250.0, 330.0, 0.0, -1.0)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    assert!(iron(&game, yard) + iron(&game, other) < 100, "the smithy has its iron");
+}
+
+/// With more building to do than hands, one errand in TARGET_TRIPS at least
+/// is still a load to a target (the owner, 2026-12-03).
+#[test]
+fn targets_have_their_share_of_the_errands() {
+    let (mut game, yard, other) = two_yards();
+    assert_eq!(game.put(yard, Cargo::Iron, 100), 100);
+    game.put(yard, Cargo::Wood, 400);
+    game.apply(Command::StoreTarget(other, Cargo::Iron, 100)).unwrap();
+    for k in 0..12 {
+        let _ = game.place(pose(Kind::House, 60.0 + 36.0 * k as f32, if k % 2 == 0 { 120.0 } else { 400.0 }, 0.0, if k % 2 == 0 { 1.0 } else { -1.0 }));
+    }
+    let waits = |game: &Game| game.hauls.iter().any(|h| h.asked && h.loads > 0);
+    while !waits(&game) {
+        game.tick();
+    }
+    // From the first load waiting for one to be taken: the errands before it.
+    game.since_asked = 1;
+    let mut most = 0;
+    while game.since_asked > 0 {
+        most = most.max(game.since_asked);
+        game.tick();
+    }
+    assert!(most < TARGET_TRIPS, "{most} errands before one to the target");
+}
+
 /// A storage yard with only a woodcutter near empties its wood toward the
-/// houses, into the hall's yards - until the player tells it to keep it.
+/// houses, into the hall's yards - but for what the player's target keeps.
 #[test]
 fn a_yard_by_a_woodcutter_empties_its_wood() {
     let mut game = bare_game(20);
@@ -1893,11 +1955,19 @@ fn a_yard_by_a_woodcutter_empties_its_wood() {
     assert_eq!(game.buildings[yard as usize].as_ref().unwrap().flow[Cargo::Wood as usize], Flow::Empty, "only a woodcutter is near");
     let yards = hall_yards(&game, hall);
     assert!(game.hauls.iter().any(|h| h.from == yard && yards.contains(&h.to) && h.cargo == Cargo::Wood), "a load for the haulers: {:?}", game.hauls);
-    game.apply(Command::Flow(yard, Cargo::Wood, Flow::Keep)).unwrap();
+    assert!(game.apply(Command::Flow(yard, Cargo::Wood, Flow::Keep)).is_err(), "a yard goes by its targets");
+    game.apply(Command::StoreTarget(yard, Cargo::Wood, 150)).unwrap();
     run(&mut game, 40);
     // (A load already on its way may finish: none waits to be set out for.)
-    assert!(!game.hauls.iter().any(|h| h.from == yard && h.loads > 0), "told to keep it, the yard sends nothing: {:?}", game.hauls);
-    game.apply(Command::Flow(yard, Cargo::Wood, Flow::Auto)).unwrap();
+    assert!(!game.hauls.iter().any(|h| h.from == yard && yards.contains(&h.to) && h.loads > 0), "under its target, the yard sends nothing: {:?}", game.hauls);
+    game.apply(Command::StoreTarget(yard, Cargo::Wood, 0)).unwrap();
+    // The hall's yard with a target of its own: brought that much, no more.
+    let to = yards[0];
+    game.apply(Command::StoreTarget(to, Cargo::Wood, held(&game, to) + 20)).unwrap();
+    run(&mut game, 40);
+    let wanted: u32 = game.hauls.iter().filter(|h| h.from == yard && h.to == to && h.cargo == Cargo::Wood).map(|h| h.amount).sum();
+    assert!(wanted <= 20, "no more than its target: {:?}", game.hauls);
+    game.apply(Command::StoreTarget(to, Cargo::Wood, 0)).unwrap();
     run(&mut game, DAY_TICKS);
     let by_hall: u32 = yards.iter().map(|&y| held(&game, y)).sum();
     assert!(held(&game, yard) < 150 && by_hall > 0, "wood should have gone from the yard ({}) to the hall's yards ({by_hall})", held(&game, yard));
@@ -3814,7 +3884,7 @@ fn haulers_weigh_need_against_the_walk() {
     let near = game.place_built(pose(Kind::FirePit, 256.0, 330.0, 0.0, 1.0)).unwrap();
     let further = game.place_built(pose(Kind::FirePit, 256.0, 360.0, 0.0, 1.0)).unwrap();
     let far = game.place_built(pose(Kind::FirePit, 256.0, 480.0, 0.0, 1.0)).unwrap();
-    let load = |to: u16, amount: u32| Haul { from: hall, to, cargo: Cargo::Wood, loads: 1, urgent: false, amount };
+    let load = |to: u16, amount: u32| Haul { from: hall, to, cargo: Cargo::Wood, loads: 1, urgent: false, amount, asked: false };
     let at = (256.0, 270.0);
     let cap = CARRY_MAX as u32;
     assert!(game.haul_worth(&load(further, 10), at, cap) > game.haul_worth(&load(near, 1), at, cap), "ten wood 30 px further first");
