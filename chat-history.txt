@@ -5819,3 +5819,4 @@ Answered:
 2026-12-03 13:01 UTC  PR #267: The documentation checked against the code line by line and corrected; the test list made anew; the in-game help and building texts as the game is
 2026-12-03 13:01 UTC  PR #268: A valley has one more small gorge, through its north or south edge at the east end; the dead come by it too
 2026-12-03 14:32 UTC  PR #269: The top bar counts adults (soldiers among them, no children) and free hands; the people's card shows who works, who is employed with no work, and what the free hands do
+2026-12-03 14:41 UTC  PR #270: The town screen's icons and figures stand in three columns, in line from section to section whatever the figures
