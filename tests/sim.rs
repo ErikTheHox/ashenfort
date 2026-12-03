@@ -2148,6 +2148,40 @@ fn breweries_need_barrels_which_add_room() {
     assert_eq!(brewed(&game), 5 * 2, "five barrels, five batches of two");
 }
 
+/// Ale is brewed of wheat as well as of potatoes: a stack of each at the
+/// brewery, and a batch of the one, then of the other (the owner, 2026-12-03).
+/// With only the one in store, it brews from that.
+#[test]
+fn breweries_brew_wheat_and_potatoes() {
+    for (wheat, potatoes) in [(200, 200), (200, 0), (0, 200)] {
+        let mut game = bare_game(18);
+        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        for x in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+        }
+        let brewery = game.place_built(pose(Kind::Brewery, 256.0, 280.0, 0.0, -1.0)).unwrap();
+        game.add_settlers(8);
+        for (c, n) in [(Cargo::Food, 500), (Cargo::Barrels, 20), (Cargo::Grain, wheat), (Cargo::Potatoes, potatoes)] {
+            game.set_stock(c, n);
+        }
+        let (mut both, mut from) = (false, Vec::new());
+        for _ in 0..2 * DAY_TICKS / 60 {
+            run(&mut game, 60);
+            let b = game.buildings[brewery as usize].as_ref().unwrap();
+            both |= b.to_work_on(Cargo::Grain) >= 10 && b.to_work_on(Cargo::Potatoes) >= 10;
+            let (c, ..) = game.recipe_of(brewery).unwrap();
+            if b.dig > 0.0 && !from.contains(&c) {
+                from.push(c);
+            }
+        }
+        let brewed = game.buildings[brewery as usize].as_ref().unwrap().made[0];
+        println!("{brewed} ale of {wheat} wheat and {potatoes} potatoes, from {from:?}");
+        assert!(brewed >= 20, "{brewed} ale of {wheat} wheat and {potatoes} potatoes");
+        assert_eq!(both, wheat > 0 && potatoes > 0, "a stack of each");
+        assert_eq!((from.contains(&Cargo::Grain), from.contains(&Cargo::Potatoes)), (wheat > 0, potatoes > 0), "brewed from {from:?}");
+    }
+}
+
 /// A carpenter's turns wood into the barrels the stores want and the carts
 /// the people want.
 #[test]

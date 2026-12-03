@@ -903,7 +903,7 @@ impl Session {
         Some(if pinned { card } else { card.glance() })
     }
 
-    /// The card's name: the building's, as its line has it (a watermill, a water source).
+    /// The card's name: the building's, as its line has it.
     fn card_title(&self, b: &Building, i: u16) -> String {
         let described = self.describe(b, Some(i));
         let name = described.split(" - ").next().unwrap_or(&described);
@@ -1258,12 +1258,16 @@ impl Session {
         // the grids below.
         let mut shown: Vec<Cargo> = Vec::new();
         let batch = g.batch(i);
-        if let Some(((from, to, need, gives, ticks), progress)) = batch {
+        // (A brewery's: one for each thing it brews from, the ring at the one
+        // it brews from now - the owner, 2026-12-03.)
+        let brews = if kind == Kind::Brewery { crate::sim::npc::recipes(kind) } else { batch.iter().map(|b| b.0).collect() };
+        for (from, to, need, gives, ticks) in brews {
+            let progress = batch.and_then(|(now, progress)| progress.filter(|_| now.0 == from));
             let supplied = g.supplies_at(i, b);
             let keep = |c: Cargo| supplied.iter().find(|s| s.0 == c).map_or(0, |s| s.1);
             let mut ins = Vec::new();
             if need > 0 {
-                let most = if kind == Kind::CharcoalBurner { crate::config::KILN_WOOD } else { g.input_target(i) };
+                let most = if kind == Kind::CharcoalBurner { crate::config::KILN_WOOD } else { g.input_target(i).max(keep(from)) };
                 ins.push(stock(from, need as u32, b.input as u32 + b.goods[from as usize], most));
             }
             // (A brewery's barrel for each brew.)
@@ -1324,7 +1328,7 @@ impl Session {
         if let Some((from, to, need, _, _)) = g.recipe_of(i) {
             if need > 0 {
                 cells.push(cell(from, b.input as u32, 0));
-                if b.input < need && b.workers > 0 {
+                if b.to_work_on(from) < need as u32 && b.workers > 0 {
                     problems.push((Some(Trouble::Short(from)), format!("SHORT OF {}", from.name())));
                 }
             }

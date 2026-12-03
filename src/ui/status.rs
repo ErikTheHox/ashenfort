@@ -70,7 +70,7 @@ impl Session {
         }
         if let Some((from, _, need, _, _)) = g.recipe_of(i)
             && need > 0
-            && b.input < need
+            && b.to_work_on(from) < need as u32
             && b.workers > 0
         {
             return short(from, format!("SHORT OF {}", from.name()));

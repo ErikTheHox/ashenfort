@@ -150,7 +150,7 @@ impl Game {
         }
         // A workshop with nothing to make, or short of what it makes it from.
         if let Some((from, _, need, ..)) = self.recipe_of(i) {
-            if need > 0 && b.input < need && self.stock(from) == 0 {
+            if need > 0 && b.to_work_on(from) < need as u32 && self.stock(from) == 0 {
                 return Some(Why::Short(from));
             }
         } else if matches!(kind, Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright) && self.arm_wants(kind).iter().any(|&(c, want)| self.arm_held(c) < want && !super::npc::extras(c).is_empty()) {
