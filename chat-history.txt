@@ -5033,6 +5033,7 @@ The movement loss should be 10% for the last 4 days of fall, and for the first 4
 cloth and warm cloth are giving a reduction in the effect speed effect
 Answered:
   Clothes: Clothes half, coat all (Recommended)
+the yellow dots on for soldier formations does not align with the soldiers center of rendered pixels in game after the lined up.
 
 == What came of it: pull requests merged into main ==
 
