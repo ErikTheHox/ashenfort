@@ -1975,6 +1975,8 @@ impl Game {
         match c {
             Cargo::Tools => self.built_of(Kind::Smithy).next().is_some(),
             Cargo::Carts => self.built_of(Kind::Carpenter).next().is_some(),
+            // (Only there to be given iron heads.)
+            Cargo::WoodArrows => false,
             c => npc::BREWS.iter().all(|b| b.0 != c),
         }
     }
@@ -2058,6 +2060,15 @@ impl Game {
             let floor = |c: Cargo| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Bows);
             self.arming(smith, shelf, off, self.arm_wants(smith).into_iter().filter(|&(c, _)| floor(c)).map(|(c, _)| (c, ARMS_FLOOR)).collect())
         })
+        // Nothing more wanted: the wooden arrows brought here given iron heads.
+        .or_else(|| shelf.filter(|b| b.goods[Cargo::WoodArrows as usize] > 0 && self.heads_arrows(b)).map(|_| Cargo::Arrows))
+    }
+
+    /// Whether arrowsmith's `b` can make iron-headed arrows: the iron there
+    /// or to spare in the stores, room for them, and not switched off.
+    pub(super) fn heads_arrows(&self, b: &Building) -> bool {
+        let c = Cargo::Arrows;
+        b.kind() == Kind::Arrowsmith && b.goods[Cargo::Iron as usize] + self.iron_spare() > 0 && b.off & (1 << c as u64) == 0 && self.stock(c) < self.capacity(c)
     }
 
     /// Of `wants`, the one a smith makes next: the furthest short, that it
@@ -2068,6 +2079,8 @@ impl Game {
         // (`iron_spare`) - and what has been carried to the smith's.
         let at_smiths = |c: Cargo| shelf.map_or_else(|| self.built_of(smith).map(|(_, b)| b.goods[c as usize]).sum::<u32>(), |b| b.goods[c as usize]);
         let (iron, coal, leather) = (self.iron_spare() + at_smiths(Cargo::Iron), self.coal + at_smiths(Cargo::Coal), self.stock(Cargo::Leather) + at_smiths(Cargo::Leather));
+        // (Arrows wanted are iron-headed while this smith has the iron.)
+        let quiver = if iron > 0 && off & (1 << Cargo::Arrows as u64) == 0 { Cargo::Arrows } else { Cargo::WoodArrows };
         let short = |&(c, want): &(Cargo, u32)| 1.0 - self.arm_held(c) as f32 / want.max(1) as f32;
         let armour = |c: Cargo| matches!(c, Cargo::Mail | Cargo::LeatherArmour);
         let rank = |c: Cargo| if armour(c) { 0 } else if matches!(c, Cargo::Shields | Cargo::WoodShields) { 1 } else { 2 };
@@ -2076,6 +2089,7 @@ impl Game {
         let armour_now = weapons >= ARMOUR_AFTER_WEAPONS || (!self.soldiers.is_empty() && makers > 1);
         let can: Vec<(Cargo, u32)> = wants
             .into_iter()
+            .map(|(c, want)| (if Cargo::QUIVER.contains(&c) { quiver } else { c }, want))
             .filter(|&(c, want)| {
                 let metal = match c {
                     // (A shield's rim too: `extras`. Left out till 2026-11-28,
@@ -2135,10 +2149,10 @@ impl Game {
             }
             Kind::Arrowsmith => {
                 let (free, bowmen) = (kit(room(Kind::Garrison)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
-                // Iron-headed arrows while there is iron the tools, swords
-                // and mail do not want, else wooden ones.
-                let iron_kit = self.arm_wants(Kind::Weaponsmith).into_iter().any(|(c, want)| matches!(c, Cargo::Swords | Cargo::Mail) && self.arm_held(c) < want);
-                let arrows = if self.iron_spare() > 0 && !iron_kit { Cargo::Arrows } else { Cargo::WoodArrows };
+                // Iron-headed arrows while there is iron the tools do not
+                // want, else wooden ones (the owner, 2026-12-03: never wooden
+                // while iron-headed can be made; after swords and mail before).
+                let arrows = if self.iron_spare() > 0 { Cargo::Arrows } else { Cargo::WoodArrows };
                 // Bolts: a ballista's store full, and as many again in reserve.
                 let ballistas = self.built_of(Kind::Ballista).count() as u32;
                 vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
