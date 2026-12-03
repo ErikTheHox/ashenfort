@@ -1032,7 +1032,15 @@ impl Session {
         // Its tier, by its roof.
         if b.residents > 0 {
             let roof = ["THATCH", "SHINGLES", "TILES"][(b.tier.clamp(1, 3) - 1) as usize];
-            rows.push(Row::Marks(vec![(Mark::Roof(b.tier), b.tier.to_string(), INK, format!("TIER {} - {roof}", b.tier))]));
+            let t = (b.tier.clamp(1, 3) - 1) as usize;
+            let mut tip = format!("TIER {} - {roof}", b.tier);
+            if ROOF_FUEL[t] < 100 {
+                tip += &format!(" - {}% LESS FUEL", 100 - ROOF_FUEL[t]);
+            }
+            if ROOF_PACE[t] > 1.0 {
+                tip += &format!(" - {:.0}% FASTER WORK", (ROOF_PACE[t] - 1.0) * 100.0);
+            }
+            rows.push(Row::Marks(vec![(Mark::Roof(b.tier), b.tier.to_string(), INK, tip)]));
             if b.joining.is_some() {
                 // Joining the cottage beside it into a town house: the wood
                 // for it, then the work.

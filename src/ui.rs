@@ -4347,10 +4347,10 @@ impl Session {
         let (came, died) = g.this_year();
         let food_days = g.food_outlook().days;
         let harvest_in = g.days_to_harvest();
-        let (houses, _) = g.housing();
         // Fuel in logs' worth, and what the houses burn through a winter.
         let fuel = g.wood + g.coal * COAL_HEAT;
-        let winter_fuel = houses as u32 * SEASON_DAYS * HEAT_BY_SEASON[3] * HOUSE_HEAT_PERCENT / 100;
+        let roofs: u32 = g.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home()).map(|b| ROOF_FUEL[b.tier.clamp(1, 3) as usize - 1]).sum();
+        let winter_fuel = roofs * SEASON_DAYS * HEAT_BY_SEASON[3] * HOUSE_HEAT_PERCENT / 10_000;
         let mark = |m: Mark, figure: String, colour: [u8; 3], tip: String| (m, figure, colour, tip);
         let warn_if = |n: u32| if n > 0 { WARN } else { INK };
         let idle = c.no_job - c.building - c.carrying;

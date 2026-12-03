@@ -878,12 +878,13 @@ fn no_targets() -> [u32; GOODS] {
     [0; GOODS]
 }
 
-/// The heat a lived-in house burns on `day` in `season`: HEAT_BY_SEASON
-/// and HOUSE_HEAT_PERCENT of it, the parts of a log made up over the days
-/// (in autumn 1, 1, 1, 2; in winter 2, 3).
-fn house_heat(season: usize, day: u32) -> u32 {
-    let per = HEAT_BY_SEASON[season] * HOUSE_HEAT_PERCENT;
-    per * (day + 1) / 100 - per * day / 100
+/// The heat a lived-in house of `tier` burns on `day` in `season`:
+/// HEAT_BY_SEASON, HOUSE_HEAT_PERCENT of it and ROOF_FUEL of that, the parts
+/// of a log made up over the days (under thatch in autumn 1, 1, 1, 2; in
+/// winter 2, 3).
+fn house_heat(season: usize, day: u32, tier: u8) -> u32 {
+    let per = HEAT_BY_SEASON[season] * HOUSE_HEAT_PERCENT * ROOF_FUEL[tier.clamp(1, 3) as usize - 1];
+    per * (day + 1) / 10_000 - per * day / 10_000
 }
 
 impl Game {
@@ -4408,7 +4409,7 @@ impl Game {
             let in_use = b.residents > 0 || b.kind() == Kind::TownHall;
             let wanted = match (in_use, b.kind().is_home()) {
                 (false, _) => 0,
-                (true, true) => house_heat(season, day),
+                (true, true) => house_heat(season, day, b.tier),
                 (true, false) => HEAT_BY_SEASON[season],
             };
             let mut need = wanted;

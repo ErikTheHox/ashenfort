@@ -293,7 +293,7 @@ impl Game {
         [
             (if n.had_ale(self.clock.day()) { ALE_PACE } else { 1.0 }, "AT THE ALEHOUSE IN THE PAST 3 DAYS"),
             (if varied { VARIETY_PACE } else { 1.0 }, "THREE KINDS OF FOOD AT HOME"),
-            (ROOF_PACE[tier - 1], ["", "A SHINGLED ROOF AT HOME", "A TILED ROOF AT HOME"][tier - 1]),
+            (ROOF_PACE[tier - 1], "A TILED ROOF AT HOME"),
             (if n.hunger > 0 { HUNGRY_PACE } else { 1.0 }, "HUNGRY"),
         ]
     }
