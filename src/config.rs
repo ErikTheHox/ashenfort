@@ -618,9 +618,10 @@ pub const BREW_TICKS: u32 = 480;
 /// mine's pair walks its capstan, which then digs HORSE_BOOST times as fast
 /// - on days the pair has been fed: a unit of hay a horse a day (hay only),
 /// MINE_HAY_PER_HORSE at a mine. Villagers found a horse farm by the stores
-/// once they have a mine and HORSE_PEOPLE people.
+/// once they have a mine and HORSE_PEOPLE people. (The boost 1.5 until
+/// 2026-12-03, the owner: "only get 30% boost from horses".)
 pub const HORSE_TICKS: u32 = 4800;
-pub const HORSE_BOOST: f32 = 1.5;
+pub const HORSE_BOOST: f32 = 1.3;
 pub const HORSES_PER_MINE: u32 = 2;
 /// The hay a horse at a mine or quarry eats a day, gin and cart horses alike
 /// (the owner, 2026-12-02: "2x in all the mines / quarrys"); 1 elsewhere.
@@ -1013,6 +1014,8 @@ pub const MASON_SPARE: u32 = 2;
 pub const MASON_HORSES: u32 = 2;
 pub const MASON_TOOL_BOOST: f32 = 0.3;
 pub const MASON_PEOPLE: usize = 120;
+/// Iron ingots it takes to build one (the owner, 2026-12-03).
+pub const MASON_IRON: u32 = 5;
 /// How many masons mend one building at a time.
 pub const MASON_MENDERS: u8 = 2;
 

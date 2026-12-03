@@ -234,7 +234,7 @@ impl Game {
         Some(year as u32)
     }
 
-    /// How fast a mine digs for its horses: half again with a fed pair at its
+    /// How fast a mine digs for its horses: HORSE_BOOST with a fed pair at its
     /// capstan. (It dug less as it aged too, down to half after 20 years,
     /// till 2026-11-29: the owner took that out.)
     pub fn mine_yield(&self, b: &Building) -> f32 {

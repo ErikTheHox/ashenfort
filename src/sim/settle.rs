@@ -327,8 +327,8 @@ impl Game {
         if afford(Kind::Logistics) && (of(Kind::Logistics) as usize) < pop as usize / LOGISTICS_PEOPLE && self.seek(Kind::Logistics, |g| g.found_logistics(centre)) {
             return;
         }
-        // A mason's for every MASON_PEOPLE people.
-        if afford(Kind::Mason) && (of(Kind::Mason) as usize) < pop as usize / MASON_PEOPLE && self.seek(Kind::Mason, |g| g.found_in_town(Kind::Mason, centre, (48.0, 140.0))) {
+        // A mason's for every MASON_PEOPLE people, once there is iron for it.
+        if afford(Kind::Mason) && self.iron >= MASON_IRON && (of(Kind::Mason) as usize) < pop as usize / MASON_PEOPLE && self.seek(Kind::Mason, |g| g.found_in_town(Kind::Mason, centre, (48.0, 140.0))) {
             return;
         }
         // A bridge over the river, and more as the village grows.
