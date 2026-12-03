@@ -1485,6 +1485,13 @@ impl Kind {
         }
     }
 
+    /// A store whose goods the player ticks and sets targets for
+    /// (`Building::barred`, `Building::targets`): a yard, a barn, and the
+    /// soldiers' stores that are nobody's own kit (since 2026-12-03).
+    pub fn has_targets(self) -> bool {
+        self.holds().is_some() || matches!(self, Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage)
+    }
+
     /// A home: a house, or a town house.
     pub fn is_home(self) -> bool {
         matches!(self, Kind::House | Kind::TownHouse)
@@ -4571,9 +4578,9 @@ pub struct Building {
     /// as ever. All false: it takes everything it keeps.
     #[serde(with = "crate::save::by_good")]
     pub barred: [bool; GOODS],
-    /// How much of each good the player wants a yard or barn to hold (the
-    /// owner, 2026-12-03); 0: no target. Haulers fill it up to that from the
-    /// other yards and barns, and take only what is over it to them (`gives`).
+    /// How much of each good the player wants a store to hold
+    /// (`Kind::has_targets`; the owner, 2026-12-03); 0: no target. Haulers
+    /// fill it up to that from other stores' spare goods (`gives`).
     #[serde(default = "super::no_targets", with = "crate::save::by_good")]
     pub targets: [u32; GOODS],
     /// A wall's or moat's section: its own pixels along the line (`wall.rs`).
@@ -4719,10 +4726,11 @@ impl Building {
     }
 
     /// How much of a good it may give up to a building of kind `to`: all it
-    /// holds - but to another yard or barn only what is over its own target
-    /// (of a barred good, all of it).
+    /// holds - but only what is over its own target to a yard or barn, and a
+    /// soldiers' store's to another (of a barred good, all of it).
     pub fn gives(&self, to: Kind, cargo: usize) -> u32 {
-        let kept = if to.holds().is_some() && !self.barred[cargo] { self.targets[cargo] } else { 0 };
+        let stores = to.holds().is_some() || (to.has_targets() && self.kind().holds().is_none());
+        let kept = if stores && !self.barred[cargo] { self.targets[cargo] } else { 0 };
         self.goods[cargo].saturating_sub(kept)
     }
 

@@ -11,7 +11,7 @@ mod card;
 pub const ORDER_TYPING: u8 = 3;
 pub const CAP_TYPING: u8 = 4;
 pub const TARGET_TYPING: u8 = 5;
-/// A yard's or barn's target on its card (its index the good; the store:
+/// A store's target for a good on its card (its index the good; the store:
 /// `order_at`).
 pub const STORE_TYPING: u8 = 6;
 /// A minimum target's - and + step (`Session::step`).
@@ -761,7 +761,7 @@ fn kind_makes(kind: Kind) -> Vec<String> {
         Kind::CannonMaker => &["CASTS A CANNON IN TWO DAYS - ONE TO A CANNON TOWER", "KEEPS IRON, WOOD AND COAL FOR TWO; THE CANNONS CAST WAIT IN ITS YARD"],
         Kind::BombForge => &["MAKES FIRE SHELLS OF IRON INGOTS AND BLACK POWDER - WHAT A CANNON TOWER SHOOTS"],
         Kind::StoneCircle => &["INFUSES A BLUE CRYSTAL WITH ALE INTO A RED RUNE STONE - FOR THE MAGE TOWER AND THE THUNDER MORTAR", "ITS RUNES ARE PAINTED RED, AND GLOW AT NIGHT"],
-        Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS AND 20 BARRELS OF BLACK POWDER WHERE THE CANNON TOWERS WANT THEM", "GATHERS THEM FROM THE STORES"],
+        Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS, 40 THUNDER SHELLS AND 20 BARRELS OF BLACK POWDER", "GATHERS THEM FROM THE STORES"],
         Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
         Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
         Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
@@ -2188,15 +2188,15 @@ impl Session {
                 self.typing = Some((TARGET_TYPING, c as u8, String::new()));
                 self.say("TYPE THE MIN TARGET - ENTER SETS IT, ESCAPE LEAVES IT");
             } else {
-                let to = self.stepped(c.shown(self.game.min_target[c as usize]), hit);
-                let _ = self.game.apply(Command::MinTarget(c, c.unshown(to)));
+                let to = self.stepped(c, self.game.min_target[c as usize], hit);
+                let _ = self.game.apply(Command::MinTarget(c, to));
             }
         }
         let pinned = at.map(|k| {
             let (_, (x, y, card)) = &slots[k];
             (*x, *y - bars[k].map_or(0, |b| b.first as i32), card)
         });
-        // (A yard's or barn's line is not a good of a grid: `card_line`.)
+        // (A list's line is not a good of a grid: `card_line`.)
         let card_cell = pinned.as_ref().and_then(|(x, y, card)| card.cell_hit(*x, *y, cmx, cmy));
         let card_over = card_cell.map(|(cell, _)| cell.cargo);
         let card_hit = card_over.filter(|_| card_cell.is_some_and(|(cell, _)| cell.kept.is_none()));
@@ -2216,15 +2216,15 @@ impl Session {
         {
             let _ = self.game.apply(Command::Upgrade(i));
         }
-        // A forester's CUT & PLANT (0) or CLEAR CUT (1) pressed; a yard's
-        // or barn's CHECK ALL (0) or CLEAR (1).
+        // A forester's CUT & PLANT (0) or CLEAR CUT (1) pressed; a
+        // store's CHECK ALL (0) or CLEAR (1).
         if input.left_pressed
             && let (Some(i), Some(k)) = (card_i, pinned.as_ref().and_then(|(x, y, card)| card.choice_at(*x, *y, cmx, cmy)))
         {
-            let store = self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().holds().is_some());
+            let store = self.game.buildings[i as usize].as_ref().is_some_and(|b| b.kind().has_targets());
             let _ = self.game.apply(if store { Command::Bar(i, None, k == 1) } else { Command::ClearCut(i, k == 1) });
         }
-        // A yard's or barn's good: its box, barred or let in again; its
+        // A good of a store's list: its box, barred or let in again; its
         // target, by - and + or typed in.
         if input.left_pressed
             && let (Some(i), Some((c, hit))) = (card_i, card_line)
@@ -2238,7 +2238,7 @@ impl Session {
                     self.say("TYPE THE TARGET - ENTER SETS IT, ESCAPE LEAVES IT");
                     Ok(())
                 }
-                _ => self.game.apply(Command::StoreTarget(i, c, c.unshown(self.stepped(c.shown(target), hit)))),
+                _ => self.game.apply(Command::StoreTarget(i, c, self.stepped(c, target, hit))),
             };
         }
         // A workplace's - and +: the most allowed to work there, down to
@@ -3498,14 +3498,15 @@ impl Session {
         }
     }
 
-    /// A target of `now` after a click on its - or + (`hit`): TARGET_STEP a
-    /// click (`step`), never under 0.
-    fn stepped(&self, now: u32, hit: card::OrderHit) -> u32 {
-        match (hit == card::OrderHit::More, self.step(TARGET_STEP)) {
-            (true, by) => now + by.unwrap_or(100 * TARGET_STEP),
+    /// A target of `n` of good `c` after a click on its - or + (`hit`):
+    /// TARGET_STEP a click (`step`), of arrows a sheaf; never under 0.
+    fn stepped(&self, c: Cargo, n: u32, hit: card::OrderHit) -> u32 {
+        let (now, unit) = (c.shown(n), TARGET_STEP.max(c.shown(1)));
+        c.unshown(match (hit == card::OrderHit::More, self.step(unit)) {
+            (true, by) => now + by.unwrap_or(100 * unit),
             (false, Some(by)) => now.saturating_sub(by),
             (false, None) => 0,
-        }
+        })
     }
 
     /// Frame pixels to a pixel of the setting's size.
@@ -3818,7 +3819,7 @@ impl Session {
             let named = |flow: Flow| Cargo::ALL.iter().filter(|&&c| b.flow[c as usize] == flow).map(|c| c.name()).collect::<Vec<_>>().join(", ");
             let (pulls, empties) = (named(Flow::Pull), named(Flow::Empty));
             let mut lines = vec![format!("HOLDS {}", here.join(", ")), format!("THE VILLAGE HOLDS {}", village.join(", "))];
-            if b.kind().holds().is_some() {
+            if b.kind().has_targets() {
                 lines.push("CLICK TO SET WHAT IT TAKES AND HOW MUCH OF EACH".to_string());
                 return lines;
             }

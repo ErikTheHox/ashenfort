@@ -1911,6 +1911,32 @@ fn a_yard_is_filled_to_its_target_from_what_others_have_over_theirs() {
     assert!(iron(&game, yard) + iron(&game, other) < 100, "the smithy has its iron");
 }
 
+/// The soldiers' stores go by targets as the yards do (the owner,
+/// 2026-12-03): one is filled from what another has over its own, and it
+/// stays there; an unticked good is carried to a yard. Each of the arms has
+/// its own room in the armory (one off from 2026-11-23, the spears gone).
+#[test]
+fn the_soldiers_stores_go_by_their_targets() {
+    let (mut game, yard, _) = two_yards();
+    let [a, b] = [(256.0, 120.0), (256.0, 400.0)].map(|(x, y)| game.place_built(pose(Kind::ExplosiveStorage, x, y, 0.0, 1.0)).unwrap());
+    let held = |game: &Game, i: u16, c: Cargo| game.buildings[i as usize].as_ref().unwrap().goods[c as usize];
+    game.put(a, Cargo::FireShells, 40);
+    game.put(a, Cargo::Powder, 10);
+    game.apply(Command::StoreTarget(a, Cargo::FireShells, 20)).unwrap();
+    game.apply(Command::StoreTarget(b, Cargo::FireShells, 60)).unwrap();
+    for i in [a, b] {
+        game.apply(Command::Bar(i, Some(Cargo::Powder), true)).unwrap();
+    }
+    run(&mut game, DAY_TICKS);
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        assert_eq!((held(&game, a, Cargo::FireShells), held(&game, b, Cargo::FireShells)), (20, 20), "what is over the first's target, and it stays");
+    }
+    assert_eq!((held(&game, a, Cargo::Powder), held(&game, yard, Cargo::Powder)), (0, 10), "the powder carried to the yard");
+    let room = |c: Cargo| Kind::Armory.store_room(c as usize);
+    assert_eq!((room(Cargo::WoodArrows), room(Cargo::Bolts)), (600, 100));
+}
+
 /// With more building to do than hands, one errand in TARGET_TRIPS at least
 /// is still a load to a target (the owner, 2026-12-03).
 #[test]

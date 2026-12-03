@@ -2216,13 +2216,13 @@ pub const YARD_BULKY: [usize; 4] = {
     [Wood as usize, Stone as usize, Coal as usize, IronOre as usize]
 };
 
-/// The armory keeps only arms and armour, and plenty of them: bows, sheaves
-/// of arrows, shields, leather armour, iron armour, swords, sheaves of
-/// wooden arrows. An arrow supply
+/// The armory keeps only arms and armour, and plenty of them, a figure to
+/// each of `Cargo::ARMS` in its order (until 2026-12-03 one too many, left
+/// from the spears: wooden arrows had 200, bolts 600). An arrow supply
 /// keeps only arrows, a few sheaves where the bowmen will want them - its
 /// ARROW_SUPPLY_STORE sheaves (600 arrows) shared by the iron-headed and
 /// the wooden (`Building::room`).
-pub const ARMORY_STORE: [u32; 11] = [200, 600, 200, 200, 200, 200, 200, 600, 100, 200, 200];
+pub const ARMORY_STORE: [u32; crate::sim::npc::Cargo::ARMS.len()] = [200, 600, 200, 200, 200, 200, 600, 100, 200, 200];
 pub const ARROW_SUPPLY_STORE: u32 = 30;
 /// The debug tools (F8, `sim::debug`): an arrow supply placed with instant
 /// build on is filled with arrows, and INSTANT_BOLTS bolts are set down in

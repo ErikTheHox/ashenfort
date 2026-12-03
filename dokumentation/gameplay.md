@@ -1076,8 +1076,9 @@ teleports"). Pointing at a store shows its card (see "Building cards").
 
 ### What a store gathers and sends away
 
-Every store has a setting for every good it keeps (a storage yard or a barn always on `AUTO`
-since 2026-12-03, the player setting what it takes and how much instead: *Targets*, below):
+Every store has a setting for every good it keeps (a storage yard, a barn, an armory, an
+arrow supply and an explosive storage always on `AUTO` since 2026-12-03, the player setting what
+they take and how much instead: *Targets*, below):
 
 | Setting | What the store does with the good |
 |---|---|
@@ -1129,18 +1130,23 @@ away). Each good at a yard or barn may have a target (`Building::targets`,
   targets; a store with a target is never brought more than that this way. (It may hold more: people
   hand in what they bring at the nearest store with room, and a nearly full store sends a load on.)
 - A store that has run out of a good used near it is brought a load urgently, target or not.
-- These loads, and unticked goods carried away, wait for other work - but at least one errand in
+- An armory, an arrow supply and an explosive storage have ticks and targets too. With no target
+  they stock themselves as ever, from any store. With one they are filled up to it, and between
+  them only what is over a store's own target is moved; a yard or barn is never filled from them.
+  Their loads go first, as all the soldiers' do. Explosives - black powder, fire shells, thunder
+  shells - are kept in the explosive storage or a yard, never in an armory or an arrow supply.
+- The other loads to a target, and unticked goods carried away, wait for other work - but at least one errand in
   `TARGET_TRIPS` (10) is one of them while there is one to carry, before all but the starred
   sites, the soldiers' loads, arms waiting at a smith and an upgrade's materials. While a logistics
   center's haulers wait for loads, the carrying is theirs.
 
-Click a store to pin its card. On a garrison's, an armory's or another store's of the soldiers or
-the haulers, click a good to change what the store does with it: gather (pull), send away
+Click a store to pin its card. On a garrison's, a tower's or a logistics center's, click a good to change what the store does with it: gather (pull), send away
 (empty), keep, and back to auto; the mouse over a good names it with its setting, "(auto)" if the
-store worked it out, "(set)" if you did. **A yard's or barn's card** lists its goods two side by
+store worked it out, "(set)" if you did. **A yard's, a barn's, an armory's, an arrow
+supply's and an explosive storage's card** lists its goods two side by
 side, as the statistics do (since 2026-12-03, the owner's): a box, the small icon (the name in its
 tip), what is here, and the target between a - and a +. A click on the box or the icon ticks the
-good or unticks it (the icon dimmed). The - and + step the target by 10 (Shift 100, Ctrl 1,000),
+good or unticks it (the icon dimmed). The - and + step the target by 10 (Shift 100, Ctrl 1,000; arrows by the sheaf of 20),
 a click on the figure types it (Enter sets it, Escape leaves it); it is gold once met, red while
 the store holds less. Over the goods, CHECK ALL and CLEAR tick and untick them all, pressed in
 when all are; the targets stay. Its health is under its capacity. The town hall has no card since 2026-11-29: what it stored is its barn's and yard's, each
@@ -1680,7 +1686,7 @@ batch to show. A store's card,
 pinned, is one page under headings (since 2026-11-21; two tabs before): STORAGE - its capacity as
 a bar, what is nearly full - and LOGISTICS - every good it has room for, held or not, to set what
 it gathers and sends, or a yard's or barn's ticks and targets (a logistics center's WORK and HAULING IN THE TOWN come first). Pinned, the
-goods stand in groups under their names (a yard's or barn's in the same order, without the names), as Whisker Wood's warehouse (2026-11-20): FOOD (what is
+goods stand in groups under their names (in a store with targets in the same order, without the names), as Whisker Wood's warehouse (2026-11-20): FOOD (what is
 eaten), RAW MATERIALS (wood, stone, clay, hemp, grain, hides, wool, hay, water), ORES
 AND FUEL (coal, iron ore), GOODS (the rest made in the town) and ARMS AND GEAR.
 
