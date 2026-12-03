@@ -3215,11 +3215,17 @@ impl Session {
                     // Where each soldier will stand in it (the owner,
                     // 2026-11-26), company by company.
                     // (White and gold by turns, so each company's stretch shows.)
-                    for (k, (_, _, _, _, spots)) in self.line_out(from, (wx, wy)).into_iter().enumerate() {
+                    // (A soldier is four pixels across and three deep, as they
+                    // face: two pixels are their middle, close up.)
+                    for (k, (_, _, facing, _, spots)) in self.line_out(from, (wx, wy)).into_iter().enumerate() {
                         let colour = if k % 2 == 0 { [255, 255, 255] } else { [250, 200, 70] };
+                        let beside = if facing.0.abs() > facing.1.abs() { (0, -1) } else { (-1, 0) };
                         for p in spots {
                             let at = self.cam.to_frame(target.w, target.h, p.0, p.1);
                             self.mark(target, at, (0, 0), colour, 255);
+                            if self.fine() == 1 {
+                                self.mark(target, at, beside, colour, 255);
+                            }
                         }
                     }
                 }

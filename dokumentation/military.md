@@ -235,7 +235,9 @@ other castle-building games; the rules are our own.
     nearest where it is now so none crosses another, all facing the line's left. While the
     line is drawn **each soldier's spot shows** as a dot - white and gold company by company -
     where it will stand, pulled back onto its own side of a house or water as the soldiers
-    will be (`Session::line_out`, `Game::spot_in_line`).
+    will be (`Session::line_out`, `Game::spot_in_line`). They stand on those dots to the
+    pixel, and close up a dot is two pixels, the middle of a soldier (since 2026-12-03; up to 2 px off
+    before).
   - **Against an enemy army** (since 2026-12-02, the owner: "right click an enemy army and get
     the selected soldiers to attack that group"): with one company or several picked, a right
     click on one of the dead sends all of them against its army - the dead linked to the one
