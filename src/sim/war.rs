@@ -2982,10 +2982,12 @@ impl Game {
                     if d > 0.5 {
                         c.facing = (dx / d, dy / d);
                     }
-                } else if out && let Some(stand) = c.stand {
-                    // At its post: facing the way it was drawn out.
-                    c.facing = stand;
-                } else if !out && !self.strike_camp(k) {
+                } else if out {
+                    // At its post, to the pixel: its soldiers stand where the
+                    // line drawn out showed them, facing the way it was drawn.
+                    c.anchor = c.post;
+                    c.facing = c.stand.unwrap_or(c.facing);
+                } else if !self.strike_camp(k) {
                     self.stand_down(k);
                 }
                 k += 1;
@@ -3778,7 +3780,7 @@ impl Game {
     fn step_to(&self, s: &mut Soldier, to: (f32, f32)) {
         let (dx, dy) = (to.0 - s.x, to.1 - s.y);
         let d = dx.hypot(dy);
-        if d < 0.3 {
+        if d < 0.01 {
             return;
         }
         let step = self.pace_here(s).min(d);
