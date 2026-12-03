@@ -222,6 +222,9 @@ pub enum Command {
     /// Sets a forester's hut to CLEAR CUT (true: fells, never plants) or
     /// back to CUT & PLANT (`Building::clear_cut`).
     ClearCut(u16, bool),
+    /// Sets the second building as the player has set the first, of its
+    /// kind (`Building::set_as`).
+    CopySettings(u16, u16),
     /// Locks the population (newcomers grown only, into free beds, under
     /// the cap) or unlocks it; locked the first time, the cap is the
     /// villagers rounded up to the next POP_CAP_STEP.
@@ -2565,6 +2568,14 @@ impl Game {
                 b.planting &= !on;
                 Ok(())
             }
+            Command::CopySettings(of, to) => {
+                let Ok([Some(of), Some(b)]) = self.buildings.get_disjoint_mut([of as usize, to as usize]) else { return Err("NO SUCH BUILDING") };
+                if b.kind() != of.kind() {
+                    return Err("NOT OF ITS KIND");
+                }
+                b.set_as(of);
+                Ok(())
+            }
             Command::MakeOrder(i, cargo, n) => {
                 let b = self.buildings.get_mut(i as usize).and_then(|b| b.as_mut()).ok_or("NO SUCH BUILDING")?;
                 let k = order_goods(b.kind()).iter().position(|&c| c == cargo).ok_or("NOT MADE HERE")?;
@@ -3309,11 +3320,12 @@ impl Game {
             b.heat = 255;
             pose.set_heat(&mut self.world, 255);
         }
-        // A new garrison's companies meet at the spawn point, if one is set.
+        // A new garrison's companies meet at the spawn point, if one is set
+        // (one copied where the other's do: `Building::set_as`).
         if war::is_garrison(kind)
             && let Some(b) = self.buildings[idx as usize].as_mut()
         {
-            b.rally = self.spawn_point;
+            b.rally = b.rally.or(self.spawn_point);
         }
         // A finished bridge opens the way across.
         if kind == Kind::Bridge {

@@ -236,7 +236,7 @@ target-dir = "/home/<you>/.cache/cargo-target/ashenfort"
 | Click a barn or storage yard | Its goods: tick those it takes, and set how much of each it is to hold (- and +, or click the figure and type). `Esc` closes it |
 | Click a villager with a cart | Where it came from and where it is going, both marked; `Esc` lets it go |
 | Click a house or a workplace | A thin white line to each grown-up who lives or works there; a second click or `Esc` clears it |
-| Click a villager | Thin white lines to their home and their workplace; `Esc` clears them |
+| Click a villager (not on a building: that click is the building's, at every zoom, since 2026-12-03) | Thin white lines to their home and their workplace; `Esc` clears them |
 | A building picked from the build menu's list | In hand, and the list closes at once (since 2026-11-20); a build key still opens its tab |
 | Build menu colours | Grey stone: locked, something must be built first (the tooltip says what). Wood with an orange name: the stores lack its wood or stone for now (since 2026-11-21) |
 | Point at a building in the build menu, or place one | Every one of its kind on the map marked in green, sites too (since 2026-11-20; while placing since 2026-11-21) |
@@ -261,6 +261,7 @@ target-dir = "/home/<you>/.cache/cargo-target/ashenfort"
 | Build menu (bottom row) | Click a category, then a building |
 | Click WORK ORDER on the town screen | Opens the work order's panel; an up or down arrow on a trade's line moves it a place |
 | `Delete` or `G` | Remove a building or site (since 2026-11-24; `X` before, now a tab) |
+| Middle click, or `Ctrl`+`C` | Copies the building pointed at (since 2026-12-03): one like it in hand, turned the same, to be placed and built as any other; it is set as the first is - a store's barred goods, targets and flows, a workplace's staff limit, priority, switch and products, a planner's sliders, a garrison's rally point (`Building::set_as`). Not its orders, upgrades or a tower's crew. A drag of the middle button still moves the view |
 | A wall, gate or tower in hand | Shows the way the dead will walk to the town hall, a dotted red line |
 | Click | Mark the site (the tool stays active) |
 | Press and drag | Aim the door, release to mark - once the mouse is 40 screen px from where it went down (`DRAG_AIM`); a shorter slip, or the view moving while the button is down, aims nothing (since 2026-11-20). An aimed angle is kept for the next building |
@@ -324,7 +325,8 @@ lists them all. Each action has two keys, a main and a second (since 2026-11-20)
 move the view, and the arrows too as their second keys; `Delete` and `G` remove a building; the
 numpad's `+` and `-` zoom in and out, `Page Up` and `Page Down` too; the rest have a main key only. A `settings.txt` written before 2026-11-24 (no `key layout = 3`) has
 its keys left and the game's own come back - its old ones would clash with the tabs' letters, the
-speeds' digits and `F`. Click a key and press another; whatever had that key - another
+speeds' digits and `F`. Click a key and press another - with `Ctrl` held the two together, or a click of
+the middle mouse button (since 2026-12-03); whatever had that key - another
 action, or the same action's other slot - takes the old one (or none, for an empty slot), so no
 key does two things. A right click clears a key; an empty slot shows a dash. `RESET ALL` puts the
 game's own keys back. When not all the rows fit (in the window as it opens, 1280 x 720, 9 of 28
@@ -1454,3 +1456,4 @@ core. After: 24 over 16.6 ms, 2 over 33 ms, worst 80 ms; mean 1.5 ms (1.6 before
 925. Soldiers have ale (`tests/sim.rs`, `soldiers_have_ale_at_the_alehouse_and_at_their_tower`, since 2026-12-03): a garrison's go to the alehouse of an evening, a third at a time, home by night and not with the dead near; a tower's crew drinks what is brought there; with ale they hit a tenth harder.
 926. A brewery brews wheat and potatoes (`tests/sim.rs`, `breweries_brew_wheat_and_potatoes`, since 2026-12-03): with both in store it keeps a stack of each and brews from the one, then the other; with only one, from that.
 927. People move house nearer their work (`src/sim/plan.rs`, `people_move_house_nearer_their_work`, since 2026-12-03): one into an empty house by it, the children left behind taken in next door; with every place taken, two change homes.
+928. Copying a building (`src/ui.rs`, `a_middle_click_copies_a_building_with_its_settings`, since 2026-12-03): a middle click on a storage yard, or the key, puts one in hand turned the same, and the site placed has its barred goods and targets; a middle drag copies nothing, one from the menu has no settings; a click on the yard with a villager on it is the yard's.

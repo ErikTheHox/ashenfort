@@ -86,9 +86,19 @@ fn held(a: KeyCode, b: KeyCode) -> bool {
     is_key_down(a) || is_key_down(b)
 }
 
+/// Whether the key `name` is pressed or held down (`test`). "CTRL+C" is C
+/// with Ctrl held - and then C alone is not, if anything is bound to the two.
+fn on(s: &Settings, name: &str, test: fn(KeyCode) -> bool) -> bool {
+    let ctrl = || held(KeyCode::LeftControl, KeyCode::RightControl);
+    match name.strip_prefix("CTRL+") {
+        Some(key) => code(key).is_some_and(test) && ctrl(),
+        None => code(name).is_some_and(test) && !(ctrl() && s.bound(&format!("CTRL+{name}"))),
+    }
+}
+
 /// Whether a key bound to `action` was pressed this frame.
 fn pressed(s: &Settings, action: Action) -> bool {
-    s.keys_of(action).filter_map(code).any(is_key_pressed)
+    s.keys_of(action).any(|n| on(s, n, is_key_pressed))
 }
 
 /// `scale`: screen pixels per world frame pixel.
@@ -97,9 +107,9 @@ fn read_input(scale: f32, s: &Settings, burst: &mut ashenfort::ui::WheelBurst) -
     let (mx, my) = mouse_position();
     let wheel = mouse_wheel().1;
     let axis = |neg: bool, pos: bool| pos as i32 as f32 - neg as i32 as f32;
-    let down = |action: Action| s.keys_of(action).filter_map(code).any(is_key_down);
+    let down = |action: Action| s.keys_of(action).any(|n| on(s, n, is_key_down));
     // (Either of an action's keys; once, if both are pressed together.)
-    let mut keys: Vec<Key> = s.keys.iter().filter_map(|(a, names)| if let Action::Game(k) = *a { names.iter().filter_map(|n| code(n)).any(is_key_pressed).then_some(k) } else { None }).collect();
+    let mut keys: Vec<Key> = s.keys.iter().filter_map(|(a, names)| if let Action::Game(k) = *a { names.iter().any(|n| on(s, n, is_key_pressed)).then_some(k) } else { None }).collect();
     if is_key_pressed(KeyCode::Escape) {
         keys.push(Key::Cancel);
     }
@@ -125,6 +135,7 @@ fn read_input(scale: f32, s: &Settings, burst: &mut ashenfort::ui::WheelBurst) -
         zoom: pressed(s, Action::Zoom(1)) as i32 - pressed(s, Action::Zoom(-1)) as i32,
         status: down(Action::Status),
         keys,
+        middle: s.keys.iter().filter_map(|(a, names)| if let Action::Game(k) = *a { names.iter().any(|n| n == "MIDDLE").then_some(k) } else { None }).collect(),
         typed: {
             let mut typed: Vec<char> = std::iter::from_fn(macroquad::input::get_char_pressed).filter(|c| c.is_ascii_digit()).collect();
             if is_key_pressed(KeyCode::Backspace) {
@@ -350,10 +361,16 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                     Some(KeyCode::Escape) => *picking = None,
                     Some(c) => {
                         if let Some(&(_, name)) = KEY_NAMES.iter().find(|(k, _)| *k == c) {
-                            settings.rebind(row, slot, name);
+                            settings.rebind(row, slot, &if input.ctrl { format!("CTRL+{name}") } else { name.to_string() });
                             *picking = None;
                             changed(settings);
                         }
+                    }
+                    // (The middle button: for the game's own keys.)
+                    None if is_mouse_button_pressed(MouseButton::Middle) && matches!(settings.keys[row].0, Action::Game(_)) => {
+                        settings.rebind(row, slot, "MIDDLE");
+                        *picking = None;
+                        changed(settings);
                     }
                     None => {}
                 }
