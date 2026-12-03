@@ -745,7 +745,7 @@ pub fn recipe(kind: Kind) -> Option<Recipe> {
         // barrel of powder; iron ingots into fire shells, and into a cannon.
         Kind::PowderMaker => Some((Cargo::Sulphur, Cargo::Powder, POWDER_SULPHUR, 1, POWDER_TICKS)),
         Kind::BombForge => Some((Cargo::Iron, Cargo::FireShells, SHELL_BATCH, SHELL_BATCH, SHELL_TICKS)),
-        // (A crystal infused with a unit of ale: `extras`.)
+        // (A crystal, and a stone: `extras`.)
         Kind::StoneCircle => Some((Cargo::Crystals, Cargo::RuneStones, 1, 1, INFUSE_TICKS)),
         // (A crystal mine: a barrel of black powder blasts a batch of
         // crystals out of its vein - a workshop since 2026-12-02.)
@@ -5752,9 +5752,9 @@ pub fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
         Cargo::Powder => &[(Cargo::Coal, POWDER_COAL), (Cargo::Barrels, 1)],
         Cargo::FireShells => &[(Cargo::Powder, 1)],
         Cargo::Cannons => &[(Cargo::Wood, CANNON_WOOD), (Cargo::Coal, CANNON_COAL)],
-        // A rune stone: the ale poured on the stones as its crystal is
-        // infused (magic-plan.md).
-        Cargo::RuneStones => &[(Cargo::Ale, 1)],
+        // A rune stone: the stone its crystal is infused into (the owner,
+        // 2026-12-03; a unit of ale before).
+        Cargo::RuneStones => &[(Cargo::Stone, 1)],
         // A thunder shell: a fire shell's powder, and a rune stone at its heart.
         Cargo::ThunderShells => &[(Cargo::Powder, 1), (Cargo::RuneStones, 1)],
         _ => &[],

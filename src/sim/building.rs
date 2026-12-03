@@ -170,7 +170,7 @@ pub enum Kind {
     MushroomFarm,
     /// The stone circle: a ring of standing stones with runes cut in them
     /// and painted red, an altar stone in the middle, where its keepers
-    /// infuse a crystal with ale into a rune stone. By night the runes glow.
+    /// infuse a crystal and a stone into a rune stone. By night the runes glow.
     StoneCircle,
     /// The mage tower: a round tower of stone, as the cannon tower, with
     /// five rune stones standing round it as its corners and a red crystal
@@ -761,8 +761,8 @@ pub const FETCHERS: [Kind; 20] = [
 // The stone circle (magic, `config::MAGIC`): a ring of trodden earth
 // CIRCLE_R across the middle, eight standing stones round it with the gap
 // of the way in at its front, and the altar stone in the middle
-// (`Pose::circle`); its keepers' round, carving at a stone and pouring ale
-// on the altar, by turns. 48 px across since 2026-12-01 (the owner: "make
+// (`Pose::circle`); its keepers' round, carving at a stone and at the
+// altar, by turns. 48 px across since 2026-12-01 (the owner: "make
 // the stones larger, even the site can be alot larger"; 30 till then).
 pub const CIRCLE_R: f32 = 24.0;
 const STONE_CIRCLE: [Part; 1] = [disc(0.0, 0.0, CIRCLE_R)];
