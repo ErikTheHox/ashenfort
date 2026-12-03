@@ -2111,7 +2111,7 @@ fn logistics(game: &mut Game, renderer: &mut Renderer, args: &Args) {
             b.workers,
             Kind::Logistics.jobs(),
             b.wanted.saturating_sub(LOGISTICS_STAFF).min(LOGISTICS_TEMPS),
-            census.no_job,
+            census.free,
             census.building,
             game.carts_out
         );
@@ -2178,7 +2178,7 @@ fn logistics(game: &mut Game, renderer: &mut Renderer, args: &Args) {
             }
             let c = game.census();
             let workers = game.buildings[center as usize].as_ref().map_or(0, |b| b.workers);
-            println!("  {:02}:00  center workers {workers}/{}  without work {}  wood brought in {brought}", h + 1, Kind::Logistics.jobs(), c.no_job);
+            println!("  {:02}:00  center workers {workers}/{}  without work {}  wood brought in {brought}", h + 1, Kind::Logistics.jobs(), c.free);
         }
         println!("  loads: {} on foot, {} by hand cart, {} by horse cart; brought in {brought} wood in the day", loads[0], loads[1], loads[2]);
     }

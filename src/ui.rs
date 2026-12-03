@@ -4336,20 +4336,28 @@ impl Session {
         let (title, rows) = match which {
             TopCard::People => {
                 let census = g.census();
-                let adults = g.villagers() - census.children;
+                let (adults, soldiers, workless) = (census.adults + g.soldiers.len(), g.soldiers.len(), g.workless());
+                let line = |name: &str, n: usize, colour: [u8; 3]| Row::Pair(name.to_string(), n.to_string(), colour);
                 let (_, free_beds) = g.housing();
                 let mut rows = vec![
                     Row::Marks(vec![
-                        mark(Mark::Pic(art::Pic::People), g.people().to_string(), INK, format!("PEOPLE {} - GROWN-UPS {adults}", g.people())),
+                        mark(Mark::Pic(art::Pic::People), adults.to_string(), INK, format!("ADULTS {adults}, SOLDIERS AMONG THEM - {} PEOPLE IN ALL", g.people())),
                         mark(Mark::Child, census.children.to_string(), INK, format!("CHILDREN {}", census.children)),
-                        mark(Mark::Good(Cargo::Swords), g.soldiers.len().to_string(), INK, format!("SOLDIERS {}", g.soldiers.len())),
+                        mark(Mark::Good(Cargo::Swords), soldiers.to_string(), INK, format!("SOLDIERS {soldiers}")),
                     ]),
                     Row::Marks(vec![
                         mark(Mark::Glyph(trend(d.people_change as i64)), format!("{:+}", d.people_change), by_change(d.people_change as i64), format!("YESTERDAY {:+}", d.people_change)),
-                        mark(Mark::Good(Cargo::Tools), (adults - census.no_job).to_string(), INK, format!("AT WORK {}", adults - census.no_job)),
                         mark(Mark::Pic(art::Pic::Bed), free_beds.to_string(), if free_beds == 0 { WARN } else { INK }, format!("FREE BEDS {free_beds}")),
                     ]),
                     Row::Marks(vec![mark(Mark::Good(Cargo::Carts), g.arriving().to_string(), INK, format!("ON THEIR WAY HERE {}", g.arriving()))]),
+                    // Who works, and who has nothing to do (the owner, 2026-12-03).
+                    Row::Rule,
+                    line("WORKING", census.adults - census.free - workless, INK),
+                    line("EMPLOYED, NO WORK", workless, if workless > 0 { WARN } else { DIM }),
+                    line("FREE HANDS", census.free, INK),
+                    line("  BUILDING", census.building, DIM),
+                    line("  HAULING", census.carrying, DIM),
+                    line("  IDLE", census.free - census.building - census.carrying, DIM),
                 ];
                 // What the town has lost (the owner, 2026-11-26: "a way to
                 // troubleshoot this as a player"), by cause, each tipped with
@@ -4422,7 +4430,7 @@ impl Session {
         let winter_fuel = roofs * SEASON_DAYS * HEAT_BY_SEASON[3] * HOUSE_HEAT_PERCENT / 10_000;
         let mark = |m: Mark, figure: String, colour: [u8; 3], tip: String| (m, figure, colour, tip);
         let warn_if = |n: u32| if n > 0 { WARN } else { INK };
-        let idle = c.no_job - c.building - c.carrying;
+        let idle = c.free - c.building - c.carrying;
         let tier = |t: u8| g.buildings.iter().flatten().filter(|b| b.built && b.kind().is_home() && b.tier == t).count();
         let (food, food_c) = change(eaten[0], eaten[1]);
         let (logs, logs_c) = change(wood[0], wood[1]);
@@ -4438,7 +4446,7 @@ impl Session {
             Row::Rule,
             Row::Heading("WORK".to_string()),
             Row::Marks(vec![
-                mark(Mark::Pic(art::Pic::NoWork), c.no_job.to_string(), warn_if(c.no_job as u32), format!("AVAILABLE WORKERS {} - WITH NO WORKPLACE", c.no_job)),
+                mark(Mark::Pic(art::Pic::NoWork), c.free.to_string(), warn_if(c.free as u32), format!("FREE HANDS {} - WITH NO WORKPLACE OF THEIR OWN", c.free)),
                 mark(Mark::Pic(art::Pic::Market), job(Kind::Market).to_string(), INK, format!("AT THE MARKET {}", job(Kind::Market))),
                 mark(Mark::Good(Cargo::Shields), job(Kind::TownHall).to_string(), INK, format!("GUARDS {}", job(Kind::TownHall))),
             ]),
@@ -5493,10 +5501,11 @@ impl Session {
         let d = &g.daily;
         // The first four open a card of their own on a click, not on hover
         // (the owner, 2026-11-29: `TopCard`) - the available workers the
-        // work order. (The people with the soldiers: one who joins the army
-        // is not lost - the owner, 2026-11-26.)
-        let mut people = vec![(TopPic::Pic(art::Pic::People), g.people().to_string(), by_change(d.people_change as i64), Tip::Card(TopCard::People))];
-        people.push((TopPic::Pic(art::Pic::NoWork), census.no_job.to_string(), if census.no_job > 0 { INK } else { DIM }, Tip::Click));
+        // work order. (The grown-ups, the soldiers among them: one who joins
+        // the army is not lost - the owner, 2026-11-26; the children in the
+        // card alone since 2026-12-03.)
+        let mut people = vec![(TopPic::Pic(art::Pic::People), (census.adults + g.soldiers.len()).to_string(), by_change(d.adults_change as i64), Tip::Card(TopCard::People))];
+        people.push((TopPic::Pic(art::Pic::NoWork), census.free.to_string(), if census.free > 0 { INK } else { DIM }, Tip::Click));
         if g.homeless() > 0 {
             people.push((TopPic::Pic(art::Pic::Homeless), g.homeless().to_string(), WARN, Tip::Lines(vec![format!("HOMELESS {} - THEY NEED HOUSES", g.homeless())])));
         }

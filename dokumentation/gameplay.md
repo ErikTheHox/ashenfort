@@ -2255,11 +2255,16 @@ soldiers - open on a click, not on hover: the people and the
 soldiers each a card under the figure, in pictures with their words in tips, and the
 available workers the work order. The people's card (flush with the bar's left edge when it ends
 above the left-hand buttons, as on a tall screen; beside them otherwise - since 2026-12-02, the
-owner's: "looks strange on high resolutions"): everyone, the children and the soldiers;
-yesterday's change, those at work, the free beds; those on their way; what
+owner's: "looks strange on high resolutions"): the grown-ups, the children and the soldiers;
+yesterday's change, the free beds; those on their way; who works (since 2026-12-03); what
 the town has lost, by cause, a picture each with when the latest was; and a last line that takes
 the view to where the latest was lost, again to the one before. The soldiers': those with swords and those with
-bows. The figure clicked again, a click anywhere else, or `Esc` closes the card. Under a
+bows. Who works, in the people's card (since 2026-12-03): those working; those employed with no work,
+whose workplace has nothing for them to do just now, whatever the hour (`Game::workless`: many of
+them, and there is too much of some workplace, or it lacks what it works on); and the free hands,
+with no workplace of their own - a hauler's temporary hands among them, nobody still on the road -
+and how many of those are building, hauling and idle. The top bar's two figures are the grown-ups
+and the free hands. The figure clicked again, a click anywhere else, or `Esc` closes the card. Under a
 figure that opens something - a card, the work order, where a good is made - a small gold arrow
 hangs below the plaque while the mouse is on it (**since 2026-11-29, later**, the owner's: only
 on hover; before, under every such figure always), and stays, bright, while what it opens is
