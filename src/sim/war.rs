@@ -143,6 +143,13 @@ pub struct Company {
     /// owner, 2026-11-26: raiders rode on after flyers over a lake).
     #[serde(default)]
     pub marching: bool,
+    /// On the way where the player sent it, fighting what of the dead it
+    /// meets (Ctrl with the right click: the owner, 2026-12-04).
+    #[serde(default)]
+    pub sweeping: bool,
+    /// The player's group it is kept in, 1 to 5 (`Key::Group`); 0: none.
+    #[serde(default)]
+    pub group: u8,
     /// The enemy army it was sent against with a right click on one of them
     /// (`Command::Target`, the owner, 2026-12-02): the dead linked to that
     /// one by gaps of ARMY_LINK or less, by id, and the one its flag stands
@@ -295,6 +302,8 @@ impl Company {
             anchor: post,
             facing: (0.0, 1.0),
             mustering: None,
+            sweeping: false,
+            group: 0,
             field: None,
             goal: (-1, -1),
             way: Vec::new(),
@@ -2321,14 +2330,16 @@ impl Game {
         }
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         let rally = self.rally_of(self.companies[k].home);
-        let tick = self.clock.tick;
+        // (Out already, it does as it is told at once: since 2026-12-04, the
+        // owner's; it formed up first, up to MUSTER_TICKS.)
+        let mustering = (!self.companies[k].formed).then_some(self.clock.tick);
         if self.companies[k].formed {
             self.companies[k].post = self.companies[k].anchor;
         } else {
             self.call_out_to(k, rally.ok_or("ITS GARRISON IS GONE")?);
         }
         let c = &mut self.companies[k];
-        (c.out, c.order, c.mustering, c.marching) = (true, order, Some(tick), false);
+        (c.out, c.order, c.mustering, c.marching, c.sweeping) = (true, order, mustering, false, false);
         c.hunt.clear();
         // Attacking, down off a wall and after the dead; else they stay up.
         if order == Order::Attack {
@@ -2379,8 +2390,19 @@ impl Game {
         }
         // (Moved without a line drawn: it faces the way it came.) On the
         // march till it is there, whatever the dead do.
-        (c.out, c.post, c.wall, c.stand, c.marching) = (true, at, wall, None, true);
+        (c.out, c.post, c.wall, c.stand, c.marching, c.sweeping) = (true, at, wall, None, true, false);
         c.hunt.clear();
+        Ok(())
+    }
+
+    /// A company just sent somewhere fights what it meets on the way
+    /// (`Command::Sweep`); up onto a wall it only marches.
+    pub(super) fn sweep_company(&mut self, id: u32) -> Result<(), &'static str> {
+        let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
+        let c = &mut self.companies[k];
+        if c.wall.is_none() {
+            (c.marching, c.sweeping) = (false, c.marching);
+        }
         Ok(())
     }
 
@@ -2419,16 +2441,16 @@ impl Game {
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         let army = self.army_of(dead);
         let at = self.skeletons.iter().find(|d| d.id == dead).map(|d| (d.x, d.y)).ok_or("NO ENEMY THERE")?;
+        let mustering = (!self.companies[k].formed).then_some(self.clock.tick);
         if !self.companies[k].formed {
             let rally = self.rally_of(self.companies[k].home).ok_or("ITS GARRISON IS GONE")?;
             self.call_out_to(k, rally);
         }
-        let tick = self.clock.tick;
         let c = &mut self.companies[k];
         if c.order == Order::Attack {
             c.order = Order::Hold;
         }
-        (c.out, c.post, c.wall, c.stand, c.marching, c.mustering) = (true, at, None, None, false, Some(tick));
+        (c.out, c.post, c.wall, c.stand, c.marching, c.sweeping, c.mustering) = (true, at, None, None, false, false, mustering);
         (c.hunt, c.hunted) = (army, dead);
         Ok(())
     }
@@ -2462,7 +2484,8 @@ impl Game {
     /// the dead come near.)
     pub(super) fn call_home(&mut self, id: u32) -> Result<(), &'static str> {
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
-        (self.companies[k].out, self.companies[k].wall, self.companies[k].marching) = (false, None, false);
+        let c = &mut self.companies[k];
+        (c.out, c.wall, c.marching, c.sweeping) = (false, None, false, false);
         self.companies[k].hunt.clear();
         if self.companies[k].formed && !self.strike_camp(k) {
             self.stand_down(k);
@@ -2991,7 +3014,7 @@ impl Game {
                 continue;
             }
             let c = &self.companies[k];
-            let (order, out, post, anchor, marching) = (c.order, c.out, c.post, c.anchor, c.marching);
+            let (order, out, post, anchor, marching, sweeping) = (c.order, c.out, c.post, c.anchor, c.marching, c.sweeping);
             let pace = self.march_pace(k, &index);
             // Keeping its ground - on guard round its post, at home round
             // its garrison's door: it fights the dead close by that it can
@@ -3007,6 +3030,9 @@ impl Game {
                 (None, None)
             } else if let Some(army) = hunt {
                 (self.quarry(BOW_RANGE, anchor, shoots).or(Some(army)), None)
+            } else if sweeping {
+                // (Those it can walk straight to: never round by a bridge.)
+                (self.nearest_on_foot(anchor.0, anchor.1, BOW_RANGE).map(|d| (self.skeletons[d].x, self.skeletons[d].y)), None)
             } else if !out || order == Order::Guard {
                 match self.guard_aim(k, if out { post } else { door }, anchor, pace, shoots, bows) {
                     Aim::Fight(d) => (Some(d), None),
@@ -3040,6 +3066,7 @@ impl Game {
                 let away = (anchor.0 - to.0).hypot(anchor.1 - to.1);
                 // (There: its order again.)
                 c.marching &= away > 2.0;
+                c.sweeping &= away > 2.0;
                 if away > 2.0 {
                     let (dx, dy) = (to.0 - anchor.0, to.1 - anchor.1);
                     c.facing = (dx / away, dy / away);
@@ -3062,15 +3089,16 @@ impl Game {
                 continue;
             };
             // Holding: they face the dead but do not move off their ground.
-            let holding = out && self.companies[k].order == Order::Hold && !hunting;
+            let holding = out && self.companies[k].order == Order::Hold && !hunting && !sweeping;
             let (dx, dy) = (target.0 - anchor.0, target.1 - anchor.1);
             let d = dx.hypot(dy).max(0.01);
             if let Some(since) = self.companies[k].mustering {
-                // Formed up, facing the dead, before setting out.
+                // Formed up, facing the dead, before setting out. (Those away
+                // for arrows or their kit are not waited for: 2026-12-04.)
                 let formed = self.companies[k].members.iter().enumerate().all(|(place, id)| {
                     let at = self.place_in(k, place);
                     let s = &self.soldiers[index[id]];
-                    s.duty == Duty::Line && (s.x - at.0).hypot(s.y - at.1) < 6.0
+                    matches!(s.duty, Duty::Refill | Duty::ToKit | Duty::ToGarrison) || s.duty == Duty::Line && (s.x - at.0).hypot(s.y - at.1) < 6.0
                 });
                 self.companies[k].facing = (dx / d, dy / d);
                 if formed || self.clock.tick >= since + MUSTER_TICKS {
@@ -3085,7 +3113,7 @@ impl Game {
             let blades = members.iter().any(|s| s.arm == Arm::Sword);
             // (Bowmen alone keeping their ground stand where the dead came
             // into reach: `bow_aim`; the owner, 2026-11-30.)
-            let keeping = (!out || order == Order::Guard) && !hunting;
+            let keeping = (!out || order == Order::Guard) && !hunting && !sweeping;
             let hold = if blades { ENGAGE_RANGE / 2.0 } else if front { FRONT_HOLD } else if keeping { f32::INFINITY } else { BOW_RANGE * 0.7 };
             if !blades || d > ENGAGE_RANGE {
                 self.companies[k].facing = (dx / d, dy / d);
@@ -3538,7 +3566,7 @@ impl Game {
         // it - round by a bridge he went, 2026-11-29.)
         // (On HOLD he keeps the line: only one that comes up to his place in it.)
         let c = &self.companies[k];
-        let holds = c.out && c.order == Order::Hold && c.hunt.is_empty() && !c.marching;
+        let holds = c.out && c.order == Order::Hold && c.hunt.is_empty() && !c.marching && !c.sweeping;
         let chase = if watch.is_some() || !blade || s.up.is_some() || c.marching {
             None
         } else if holds {
