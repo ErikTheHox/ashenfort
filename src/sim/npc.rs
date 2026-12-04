@@ -2742,7 +2742,7 @@ impl Game {
         let dist2 = |i: u16| self.buildings[i as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - n.x).powi(2) + (b.pose.y - n.y).powi(2));
         for &s in &self.starred {
             let Some(b) = self.buildings[s as usize].as_ref() else { continue };
-            if b.builders < b.kind().max_builders() && (b.trees || b.stones || self.can_build(s)) && self.safe_to_build(s) {
+            if b.builders < b.kind().max_builders() && (b.trees || self.can_build(s)) && self.safe_to_build(s) {
                 return Some((s, None));
             }
             if let Some((k, h)) = self.hauls.iter().enumerate().filter(|(_, h)| h.to == s && h.loads > 0).min_by(|a, b| dist2(a.1.from).total_cmp(&dist2(b.1.from))) {
@@ -2888,7 +2888,7 @@ impl Game {
             // has a builder before a near one has its third - the owner's
             // builders first, 2026-11-26: a barn 700 px out waited a day.)
             let d = if b.builders == 0 { d / 16.0 } else { d };
-            if b.builders < b.kind().max_builders() && d < best_d && (b.trees || b.stones || self.can_build(s)) && self.safe_to_build(s) {
+            if b.builders < b.kind().max_builders() && d < best_d && (b.trees || self.can_build(s)) && self.safe_to_build(s) {
                 (best, best_d, why) = (s, d, super::explain::Errand::Build);
             }
         }
@@ -4195,10 +4195,10 @@ impl Game {
 
     /// Until the ground for a mine's horse gin and pen, or a horse farm's
     /// pen, is clear: a tick of felling the trees there, a patch at a time,
-    /// standing at the tree, then of mining its loose stones. The trees are
-    /// wood for the village. False once it is clear. (Its builders clear it
-    /// before the building goes up, `Game::site_tree`/`site_stone`; this is
-    /// for what they left, a building put up whole, and old saves.)
+    /// standing at the tree. The trees are wood for the village. False once
+    /// it is clear. (Its builders clear it before the building goes up,
+    /// `Game::site_tree`; this is for what they left, a building put up
+    /// whole, and old saves.)
     fn clearing_yard(&mut self, n: &mut Npc) -> bool {
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return false };
         if b.yard_clear {
@@ -4212,31 +4212,6 @@ impl Game {
         let pose = b.pose;
         let tree = pose.tree_in_gin(&self.world);
         let Some((x, y)) = tree else {
-            // Then the loose stones lying there - left by its builders, or
-            // from before sites were cleared of them (2026-11-29): each one
-            // mined and carried to a store. (With no straight way to it - the
-            // mine's own hut between - from where they stand, since 2026-12-04:
-            // they set out for it for ever till then, and nothing was dug.)
-            if let Some(cell) = pose.stone_in_gin(&self.world) {
-                if n.carry > 0 {
-                    return false;
-                }
-                let Some(stone) = self.world.stone(cell) else { return false };
-                let way = self.clear_walk((n.x, n.y), (stone.cx(), stone.cy()));
-                if way && self.world.stone_at(n.tx as i32, n.ty as i32) != Some(cell) {
-                    (n.tx, n.ty, n.timer) = (stone.cx(), stone.cy(), stone.size as u32 * STONE_UNIT_TICKS);
-                    return true;
-                }
-                if !way || (n.tx - n.x).hypot(n.ty - n.y) <= CLEAR_REACH {
-                    let got = self.world.mine_stone(cell, false);
-                    n.take_up(Cargo::Stone, got);
-                    (n.state, n.timer, n.at) = (State::Wait, 0, NONE);
-                    return true;
-                }
-                if !self.drift(n, 0.8) {
-                    return true;
-                }
-            }
             if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
                 b.yard_clear = true;
             }
@@ -4833,14 +4808,7 @@ impl Game {
     /// One tick of mining a loose stone (the stone map, since 2026-11-26):
     /// a while at it, STONE_UNIT_TICKS for each unit it gives (`n.timer`,
     /// set on getting there), then the whole of it taken up and carried in.
-    /// A builder clearing a site of its stones mines them the same way, the
-    /// stone going toward the building, and what it has no need of carried
-    /// to a store (`clear_stone`).
     fn pick_stones(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        let clearing = n.site != NONE && self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| !b.built && b.stones);
-        if clearing {
-            return self.clear_stone(n, phase, day);
-        }
         if phase != Phase::Day || n.carry > 0 {
             return self.rethink(n, phase, day);
         }
@@ -4852,7 +4820,7 @@ impl Game {
             return;
         }
         if let Some(cell) = self.world.stone_at(n.tx as i32, n.ty as i32) {
-            let got = self.world.mine_stone(cell, false);
+            let got = self.world.mine_stone(cell);
             if got > 0 {
                 n.take_up(Cargo::Stone, got);
             }
@@ -4862,61 +4830,6 @@ impl Game {
             b.since_stone = 0;
         }
         self.rethink(n, phase, day)
-    }
-
-    /// A builder at a stone on its site (`build`, `site_stone`): across the
-    /// site's own ground to it, a while at it, and mined - the stone into
-    /// the site's stock as far as the building still wants it (the town
-    /// hall's into its store), the rest taken up and carried to a store;
-    /// then back to the building. What cannot be got to is left (it goes
-    /// when the building is finished) and the building is got on with.
-    fn clear_stone(&mut self, n: &mut Npc, phase: Phase, day: u32) {
-        let site = n.site;
-        if phase != Phase::Day || !self.safe_to_build(site) {
-            return self.rethink(n, phase, day);
-        }
-        let (dx, dy) = (n.tx - n.x, n.ty - n.y);
-        let d = dx.hypot(dy);
-        if d > CLEAR_REACH {
-            let step = d.min(1.0);
-            let (nx, ny) = (n.x + dx / d * step, n.y + dy / d * step);
-            if self.open_px(nx, ny) || self.building_at(nx, ny) == Some(site) {
-                (n.x, n.y) = (nx, ny);
-            } else {
-                if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
-                    b.stones = false;
-                }
-                (n.state, n.timer) = (State::Build, 0);
-            }
-            return;
-        }
-        if n.timer > 0 {
-            n.timer -= 1;
-            return;
-        }
-        let got = self.world.stone_at(n.tx as i32, n.ty as i32).map_or(0, |cell| self.world.mine_stone(cell, true)) as u32;
-        let kept = if self.keeps_stock(site) {
-            let put = self.put_whole(site, Cargo::Stone, got);
-            self.tally(Cargo::Stone, put, 0);
-            put
-        } else if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
-            // (As much as the rest of its building wants, less what is there.)
-            let work = b.kind().build_work().max(1);
-            let cost = b.kind().build_costs().iter().find(|(c, _)| *c == Cargo::Stone).map_or(0, |&(_, c)| c);
-            let wanted = (cost - b.progress.min(work) * cost / work).saturating_sub(b.goods[Cargo::Stone as usize]);
-            let put = got.min(wanted);
-            b.goods[Cargo::Stone as usize] += put;
-            self.tally(Cargo::Stone, put, 0);
-            put
-        } else {
-            0
-        };
-        if got > kept {
-            // (Taken to a store; the building is come back to after.)
-            n.take_up(Cargo::Stone, (got - kept) as u8);
-            return self.rethink(n, phase, day);
-        }
-        (n.state, n.timer) = (State::Build, 0);
     }
 
     /// While there is no farm to mow and the horses are short of hay: one
@@ -5036,21 +4949,6 @@ impl Game {
                 None => {
                     if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
                         b.trees = false;
-                    }
-                }
-            }
-        }
-        // Then the loose stones on its ground, mined (`clear_stone`).
-        if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stones) {
-            match self.site_stone(n.site, (n.x, n.y)) {
-                Some(_) if phase != Phase::Day => return self.decide(n, phase, day),
-                Some((spot, size)) => {
-                    (n.tx, n.ty, n.state, n.timer) = (spot.0, spot.1, State::Stones, size as u32 * STONE_UNIT_TICKS);
-                    return;
-                }
-                None => {
-                    if let Some(Some(b)) = self.buildings.get_mut(n.site as usize) {
-                        b.stones = false;
                     }
                 }
             }

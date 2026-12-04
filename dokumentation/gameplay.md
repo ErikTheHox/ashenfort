@@ -1448,13 +1448,15 @@ its rail, eight to a center, noses in the hay. A logistics center gathers carts,
 the other stores.
 
 **A site is cleared whole before anything goes up** (the owner's, 2026-11-29): its builders fell
-every tree and mine every loose stone on all of its ground - its buildings and, beyond them, a
-mine's horse gin and pen, a sheep, pig or horse farm's pen (only
-the buildings themselves before; a pen's stones were never mined). What they leave (a stone
-they cannot get to), a building put up whole, and an old save's are cleared by its people
-first: a new mine's miners, a shepherd, a horse breeder fell the trees there and
-then mine the stones (carried to a store) before their own work, and the trees are wood for the
-village.
+every tree on all of its ground - its buildings and, beyond them, a
+mine's horse gin and pen, a sheep, pig or horse farm's pen. What they leave, and the trees of a
+building put up whole, are felled by its people first: a new mine's miners, a shepherd, a horse
+breeder, before their own work; the trees are wood for the village.
+
+**Loose stones at a building are cut at once as it is placed** (the owner's, 2026-12-04): under it,
+in its yard or pen and before its door. Their stone goes to the building as far as it needs it, the
+rest into the stores. (Its builders mined them one by one before: a house on stones took 22 hours
+to build, not 5.) The stones in a farm's field are still its farmers' to gather.
 
 Every horse belongs somewhere: to a mine, a fire brigade or a mason's, to a horse farm, or - one that came
 with settlers - to the nearest horse farm, else a logistics center (farms kept two in a pen by the barn

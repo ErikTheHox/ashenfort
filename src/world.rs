@@ -1741,15 +1741,14 @@ impl World {
         }
     }
 
-    /// Mines a stone whole: its pixels cleared - on a site, back to the
-    /// site's ground - and the stone it gives.
-    pub fn mine_stone(&mut self, cell: usize, site: bool) -> u8 {
+    /// Mines a stone whole: its pixels cleared, and the stone it gives.
+    pub fn mine_stone(&mut self, cell: usize) -> u8 {
         let Some(stone) = self.stone(cell) else { return 0 };
         for (x, y) in stone.pixels(self.seed) {
             if self.inside(x, y) {
                 let i = self.idx(x as usize, y as usize);
                 if self.cover[i] == C_STONES {
-                    self.cover[i] = if site { M_SITE } else { C_NONE };
+                    self.cover[i] = C_NONE;
                     self.touch(x as usize, y as usize);
                 }
             }
