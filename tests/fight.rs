@@ -127,3 +127,35 @@ fn a_fight_shows_on_those_struck_and_the_companys_strength() {
     assert!(dead > 0 && soldiers > 0, "struck: {dead} of the dead, {soldiers} soldiers");
     assert!(game.company_strength(c).unwrap() < 1.0, "weaker after it");
 }
+
+/// Called out just now, its soldiers still far from their places, a company
+/// forms up before it attacks.
+#[test]
+fn a_company_still_gathering_forms_up_first() {
+    let (mut game, c) = battle(Order::Hold);
+    for s in game.soldiers.iter_mut() {
+        s.x -= 200.0;
+    }
+    game.apply(Command::Order(c, Order::Attack)).unwrap();
+    assert!(game.company(c).unwrap().mustering.is_some(), "it waits for them");
+}
+
+/// Ctrl with the right click, or with the line drawn, sends the picked
+/// company on fighting; without it, on past the dead.
+#[test]
+fn ctrl_with_the_right_button_sends_a_company_fighting() {
+    use ashenfort::render::{Camera, Frame};
+    use ashenfort::ui::{Input, Session};
+    let (mut game, c) = battle(Order::Guard);
+    game.skeletons.clear();
+    let mut s = Session::with_game(game, Camera { x: 1200.0, y: 1024.0, zoom: 1 });
+    let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+    for (ctrl, to) in [(true, (250, 60)), (true, (330, 60)), (false, (250, 60))] {
+        s.picked = vec![c];
+        s.frame(&Input { mx: 250, my: 60, right_down: true, ctrl, ..Default::default() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { mx: to.0, my: to.1, right_down: true, ctrl, ..Default::default() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { mx: to.0, my: to.1, ctrl, ..Default::default() }, 0.0, &mut world, &mut ui);
+        let co = s.game.company(c).unwrap();
+        assert_eq!((co.sweeping, co.marching), (ctrl, !ctrl), "with ctrl: {ctrl}, let go at {to:?}");
+    }
+}

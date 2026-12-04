@@ -924,10 +924,10 @@ fn a_spinner_spins_wool_then_hemp_and_the_farmers_no_more() {
     let spun = |game: &Game, at: Option<u16>| game.yarn + at.map_or(0, |i| game.buildings[i as usize].as_ref().unwrap().stored as u32);
     // Summer: wool spun first.
     let (mut game, at) = town(1, true);
-    game.set_stock(Cargo::Wool, 16);
+    game.set_stock(Cargo::Wool, 8);
     game.set_stock(Cargo::Hemp, 40);
     run(&mut game, DAY_TICKS);
-    assert!(spun(&game, at) > 0 && game.wool < 16, "wool spun in summer: {} yarn, {} wool left", spun(&game, at), game.wool);
+    assert!(spun(&game, at) > 0 && game.wool < 8, "wool spun in summer: {} yarn, {} wool left", spun(&game, at), game.wool);
     // Then hemp.
     run(&mut game, DAY_TICKS);
     assert!(game.hemp < 40, "then hemp: {} left", game.hemp);
@@ -6439,6 +6439,44 @@ fn foresters_keep_to_their_own_area() {
     }
     assert!(farthest.iter().all(|&d| d > 0.0 && d < 300.0), "each fells round its own hut: {farthest:?}");
     assert!(nearest_other.iter().all(|&d| d > 150.0), "never in the other's area: {nearest_other:?}");
+}
+
+/// A planted tree is left till it is full-grown, TREE_GROW_DAYS on (the
+/// owner, 2026-12-04: "wait to cut the planted tree untill fully grown"),
+/// however short of wood - by the foresters and by free hands. One where a
+/// house is placed is felled for it, and does not come up again.
+#[test]
+fn planted_trees_are_left_till_full_grown() {
+    let mut game = bare_game(18);
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Woodcutter, 250.0, 256.0, 1.0, 0.0)).unwrap();
+    game.add_settlers(8);
+    // Planted 28 days ago: big enough to fell, but not full-grown.
+    let planted = game.clock.day() as i32 - 28;
+    for k in 0..60u16 {
+        let (x, y) = (300 + 10 * (k % 10), 216 + 10 * (k / 10));
+        game.world.plant_as(x as f32 + 0.5, y as f32 + 0.5, 3.8, true);
+        game.saplings.push((x, y, planted));
+    }
+    let house = game.place(pose(Kind::House, 345.5, 241.5, 0.0, 1.0)).unwrap() as usize;
+    let standing = |game: &Game| (0..60usize).filter(|k| game.world.canopy[game.world.idx(300 + 10 * (k % 10), 216 + 10 * (k / 10))] != 0).count();
+    let mut left = 0;
+    for d in 0..TREE_GROW_DAYS - 28 + 8 {
+        game.set_stock(Cargo::Food, 10_000);
+        game.set_stock(Cargo::Wood, 40);
+        run(&mut game, DAY_TICKS);
+        if d == 5 {
+            assert!(game.buildings[house].as_ref().unwrap().built, "the house is built");
+            left = standing(&game);
+            assert!((20..60).contains(&left), "felled for the house, and only there: {left} of 60 left");
+        } else if d > 5 && d < TREE_GROW_DAYS - 28 - 1 {
+            assert_eq!(standing(&game), left, "left to grow, on day {d}");
+        }
+    }
+    assert!(standing(&game) < left, "full-grown, they are felled: {} of {left} left", standing(&game));
 }
 
 /// A forester's hut fells for FELL_DAYS days, setting no saplings, then

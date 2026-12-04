@@ -2475,13 +2475,18 @@ impl World {
     /// there is replaced), its middle on that pixel's middle and its crown
     /// to the nearest TREE_R_STEP.
     pub fn plant(&mut self, x: f32, y: f32, r: f32) {
+        self.plant_as(x, y, r, false);
+    }
+
+    /// `plant`, and with `growing` it is on its way up still (`Tree::growing`).
+    pub fn plant_as(&mut self, x: f32, y: f32, r: f32, growing: bool) {
         let (ux, uy, s) = (x as u32, y as u32, self.seed);
         let conifer = hash01(ux, uy, s ^ 0x88) < fbm(x / 300.0, y / 300.0, 2, s ^ 0x99) * 1.3 - 0.35;
         let species = if conifer { 2 } else { (hash2(ux, uy, s ^ 0xDD) % 5 < 2) as u8 };
         if !self.inside(x as i32, y as i32) {
             return;
         }
-        let tree = Tree { x: ux as u16, y: uy as u16, step: ((r - 1.0) / TREE_R_STEP).round().clamp(0.0, 15.0) as u8, species, state: TreeState::Standing, fall: 0 };
+        let tree = Tree { x: ux as u16, y: uy as u16, step: ((r - 1.0) / TREE_R_STEP).round().clamp(0.0, 15.0) as u8, species, state: TreeState::Standing, fall: growing as u8 };
         self.set_tree(tree.cell(self.size), Some(tree));
         self.stamp_tree(tree.cx(), tree.cy(), tree.r(), species);
     }
@@ -2529,6 +2534,18 @@ impl World {
     pub fn tree_at_point(&self, x: f32, y: f32) -> Option<usize> {
         let reach = (7.0 / TREE_CELL as f32).ceil() as i32 + 1;
         self.cells_round(x, y, reach).filter(|&c| self.standing(c).is_some_and(|t| (t.cx() - x).powi(2) + (t.cy() - y).powi(2) <= t.r() * t.r())).last()
+    }
+
+    /// The tree not yet felled that is rooted at a pixel, and its square.
+    pub fn rooted(&self, x: u16, y: u16) -> Option<(usize, Tree)> {
+        let cell = (y as usize / TREE_CELL) * self.size.div_ceil(TREE_CELL) + x as usize / TREE_CELL;
+        self.tree(cell).filter(|t| t.state == TreeState::Standing && (t.x, t.y) == (x, y)).map(|t| (cell, t))
+    }
+
+    /// Is the tree whose crown shows at a point (a pixel's middle) still
+    /// growing?
+    pub fn growing_at(&self, x: f32, y: f32) -> bool {
+        self.tree_at_point(x, y).and_then(|c| self.tree(c)).is_some_and(|t| t.growing())
     }
 
     /// Fells the tree of a square: its whole crown goes, and the crowns of
@@ -3203,8 +3220,9 @@ impl Stone {
 /// A tree of the tree map: the pixel its crown is round, its crown's size
 /// (`step`: 1.0 + step * TREE_R_STEP px across), its kind (0 and 1 broadleaf,
 /// 2 conifer), its state, and - felled - the way it fell (0 east, 1 south,
-/// 2 west, 3 north). Packed into two bytes: where in its square (3 + 3
-/// bits), the step (4), the kind (2), the state (2), the fall (2).
+/// 2 west, 3 north); standing, 1 while it is still growing. Packed into two
+/// bytes: where in its square (3 + 3 bits), the step (4), the kind (2), the
+/// state (2), the fall (2).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Tree {
     pub x: u16,
@@ -3226,6 +3244,12 @@ impl Tree {
 
     pub fn r(&self) -> f32 {
         1.0 + self.step as f32 * TREE_R_STEP
+    }
+
+    /// A sapling on its way up (`Game::saplings`): left to grow, felled only
+    /// to clear the ground.
+    pub fn growing(&self) -> bool {
+        self.state == TreeState::Standing && self.fall == 1
     }
 
     /// The wood it gives, chopped up: by the size of its crown.

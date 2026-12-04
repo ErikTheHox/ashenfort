@@ -505,7 +505,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (409)
+### `tests/sim.rs` (410)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -673,6 +673,7 @@ Run by hand:
 - `a_foresters_site_is_built_first`: A forester's hut is built before any other site, however far (the owner, 2026-11-20: "woodcutters should always be built first").
 - `a_hay_cutter_mows_hay_for_the_horses`: A hay cutter's mowers cut the open grass round it while the horses want more hay than the stores hold, and the hay is carried to the stores (the owner, 2026-11-20: hay is a key chain, and farms alone made too little).
 - `foresters_keep_to_their_own_area`: Two foresters' huts 500 px apart, in one forest: each fells and chops round its own hut, never in the other's area (the trunks lying there).
+- `planted_trees_are_left_till_full_grown`: A planted tree is left till it is full-grown, however short of wood; one where a house is placed is felled for it.
 - `foresters_fell_two_days_then_plant_one`: A forester's hut fells for FELL_DAYS days, setting no saplings, then spends a day planting round the spots felled - felling again that day only once the last of them is planted (since 2026-11-28: before, its foresters stood at the door for the rest of it).
 - `foresters_fell_again_once_the_planting_is_done`: A planting day ends when the last felled spot is planted: with wood still wanted the foresters fell again. (Till 2026-11-28 they stood at the hut's door for the rest of the day: `planting` stayed set, and there was nothing to plant.)
 - `hunters_with_no_game_in_reach_do_not_stand_at_the_door`: Hunters with no game within reach are free hands for a while - at a site, a load, the fire - and the lodge says why. (Till 2026-11-28 they stood at its door, looking again every minute, the lodge "at work".)
@@ -968,8 +969,10 @@ Run by hand:
 
 - `the_fog_hides_the_dead_but_marks_the_main_army`: The dead are seen only near the town's own; the main army is marked, a raiding party is not; a lair once seen stays known; and the debug tools' switch shows it all
 
-### `tests/fight.rs` (5)
+### `tests/fight.rs` (7)
 
+- `ctrl_with_the_right_button_sends_a_company_fighting`: Ctrl with the right click, or with the line drawn, sends the picked company on fighting; without it, on past the dead.
+- `a_company_still_gathering_forms_up_first`: Called out just now, its soldiers still far from their places, a company forms up before it attacks.
 - `a_fight_shows_on_those_struck_and_the_companys_strength`: Those struck show it for a moment, and a company's strength, full before the fight, goes down with the blows and the fallen.
 - `a_company_out_attacks_at_once`: Ordered to attack, a company out of doors goes at once, though one of it is away from his place (it formed up first, up to 30 s, till 2026-12-04).
 - `a_company_sweeping_fights_on_its_way`: Sent on with Ctrl held a company fights what it meets, then goes on where it was sent; sent plainly it marches past the dead.

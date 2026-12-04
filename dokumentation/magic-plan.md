@@ -150,7 +150,7 @@ in this plan.)
 | | Ballista | Cannon tower | Mage tower |
 |---|---|---|---|
 | Reach | 270 px | 324 px | 300 px |
-| Shoots every | 160 ticks (8 s) | 320 ticks (16 s) | 240 ticks (12 s) |
+| Shoots every | 160 ticks (8 s) | 240 ticks (12 s; 16 till 2026-12-04) | 240 ticks (12 s) |
 | Crew | 2 | 4 | 1 |
 | Ammunition | 12 bolts | 12 fire shells | 6 rune stones, 5 bolts each |
 | First aim | the nearest giant, else the nearest | the middle of the densest group | a necromancer, else crows, else the nearest |
