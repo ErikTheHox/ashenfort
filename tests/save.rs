@@ -64,7 +64,7 @@ fn a_mined_stone_stays_gone() {
     let under = cells.iter().filter_map(|&c| w.stone(c)).filter(|st| w.canopy[w.idx(st.x as usize, st.y as usize)] != 0).count();
     assert!(under > 0, "some under the trees");
     let gone = cells[cells.len() / 2];
-    assert!(w.mine_stone(gone, false) > 0);
+    assert!(w.mine_stone(gone) > 0);
     let loaded = save::decode(&save::encode(&s)).unwrap();
     let after = on_map(&loaded.game.world);
     assert!(!after.contains(&gone), "the mined stone is gone");

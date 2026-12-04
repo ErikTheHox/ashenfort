@@ -626,7 +626,7 @@ A site keeps its trees when it is marked (`Pose::clear_ground` only wears the wa
 `Piece::stamp` leaves the canopy). `Building::trees` says some still stand on it, worked out at
 placement by `Game::site_tree` (the canopy on the footprint, SITE_MARGIN round it and its yard's ground; a
 wall's own
-pixels). Builders choose such a site as any other (`b.trees || b.stones || can_build`); `build` sends them to
+pixels). Builders choose such a site as any other (`b.trees || can_build`); `build` sends them to
 `clear_site` (state `Chop`) while a tree stands: each walks to the nearest crown - across its own
 site's ground, which `building_at` lets it on - and after `fell_ticks` brings it down (`fell_to_ground`), then
 cuts it up where it lies, as long again, the wood going to `Building::felled` (or into a site that
@@ -2084,12 +2084,14 @@ save's changed cover chunks are laid back on the map made anew and `recount_ston
 the stones some of whose pixels are still `C_STONES` - so an old save's picked-over stones stay
 gone. Each 64-pixel chunk counts its stones (`stone_count`, by their middles), so a villager's
 search (`Game::find_stones`) looks chunk by chunk outward only into chunks that have some; a
-stone built over is found out (`stone_lies`) and taken off the map. A site's stamp leaves
-`C_STONES` pixels till it is finished (`Pose::stamp`), so `Game::site_stone` finds them and its
-builders mine them (`Building::stones`, `clear_stone`). Both `site_stone` and `site_tree` also
-look over the yard's ground beyond the parts (`Pose::yard_ground`: a pen, a horse gin;
-since 2026-11-29), so a site is cleared whole before it goes up; the
-workers' `clearing_yard` (`tree_in_gin`, then `stone_in_gin`) is the fallback for what is left.
+stone built over is found out (`stone_lies`) and taken off the map. The stones at
+a building are cut as it is placed (`Game::clear_stones`, since 2026-12-04; its builders mined them
+one by one before, and a house on stones took four times as long): all that lie under it, within
+SITE_MARGIN of it, on its yard's ground (`Pose::yard_ground`, `Pose::owns`) or within `DOORWAY` px
+of its door. Their stone goes into the site's goods as far as it wants it, the rest into the stores. The same
+on an upgrade, on two houses made one, and for every building in `after_load` (older saves).
+`site_tree` looks over the yard's ground too, and the workers' `clearing_yard` (`tree_in_gin`) is
+the fallback for the trees left. A loose stone stops nobody: `C_STONES` is under `C_BUILDING`.
 
 ## Stone roads
 

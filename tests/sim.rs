@@ -1662,51 +1662,61 @@ fn run_and_clear(game: &mut Game) -> bool {
     game.stone_cutter.is_none()
 }
 
-/// A site marked over loose stones (since 2026-11-26): they lie on it till
-/// its builders mine them, and nothing goes up before; their stone goes to
-/// the building as far as it wants it - a town house's twenty, three stones
-/// of five toward it - and the rest is carried to a store (a house wants
-/// none: both its stones go there).
+/// Loose stones at a building are cut at once as it is placed (the owner's,
+/// 2026-12-04: "we should probably just have that stone cut instantly"):
+/// under it, in its yard and before its door, whatever the building. The
+/// stone goes to the building as far as it wants it - a town house's twenty
+/// - and the rest into the stores. In an older save, on loading.
 #[test]
-fn a_site_on_stones_is_cleared_of_them_first() {
-    let mut game = bare_game(15);
-    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
-    for y in [150.0, 180.0, 330.0, 360.0] {
-        game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
-    }
-    game.add_settlers(8);
-    game.set_stock(Cargo::Food, 100_000);
-    game.set_stock(Cargo::Wood, 300);
-    game.set_stock(Cargo::Stone, 100);
-    let stones = [(290.5, 256.5), (300.5, 256.5), (312.5, 256.5), (300.5, 330.5), (314.5, 330.5)];
-    for &(x, y) in &stones {
-        assert!(game.world.lay_stone(x, y, 5));
-    }
-    let cells: Vec<usize> = stones.iter().map(|&(x, y)| game.world.stone_at(x as i32, y as i32).unwrap()).collect();
-    let town = game.place(pose(Kind::TownHouse, 300.5, 256.5, 0.0, 1.0)).unwrap();
-    let house = game.place(pose(Kind::House, 306.5, 330.5, 0.0, 1.0)).unwrap();
-    assert!(game.buildings[town as usize].as_ref().unwrap().stones && game.buildings[house as usize].as_ref().unwrap().stones, "both marked as on stones");
-    assert!(game.world.cover[game.world.idx(300, 256)] == C_STONES, "the stones lie on the site");
-    let b = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map(|b| (b.built, b.progress)).unwrap();
-    for _ in 0..4 * DAY_TICKS {
-        game.tick();
-        for (i, these) in [(town, &cells[..3]), (house, &cells[3..])] {
-            if b(&game, i).1 > 0 {
-                assert!(these.iter().all(|&c| game.world.stone(c).is_none()), "nothing goes up on {i} before its stones are mined");
-            }
+fn stones_at_a_building_are_cut_at_once() {
+    let left = |game: &Game, i: u16| {
+        let b = game.buildings[i as usize].as_ref().unwrap();
+        let (mut n, p, d) = (0, b.pose, b.door_px());
+        for (y, x) in (0..512).flat_map(|y| (0..512).map(move |x| (y, x))) {
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            let at_door = (px - d.0).abs() < 5.0 && (py - d.1).abs() < 5.0;
+            n += (game.world.cover[y * 512 + x] == C_STONES && (p.contains(px, py, 1.0) || p.owns(px, py) || at_door)) as u32;
         }
-        if b(&game, town).0 && b(&game, house).0 && game.npcs.iter().all(|n| n.carry == 0) {
-            break;
+        p.yard_ground(|x, y| {
+            n += (game.world.cover[game.world.idx(x as usize, y as usize)] == C_STONES) as u32;
+            false
+        });
+        n
+    };
+    let strew = |game: &mut Game| {
+        for k in 0..196 {
+            game.world.lay_stone(228.5 + 14.0 * (k % 14) as f32, 158.5 + 14.0 * (k / 14) as f32, 5);
         }
+    };
+    let mut again = 0;
+    for kind in [Kind::House, Kind::TownHouse, Kind::Alehouse, Kind::Smithy, Kind::SheepFarm, Kind::Stable, Kind::Mine, Kind::StorageYard, Kind::TrainingGround] {
+        let mut game = bare_game(15);
+        game.locks_off = true;
+        game.world.nodes = vec![(320.5, 256.5, G_ROCK)];
+        game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+        game.set_stock(Cargo::Stone, 0);
+        strew(&mut game);
+        let before: u32 = (0..game.world.stones.len()).filter_map(|c| game.world.stone(c)).map(|s| s.size as u32).sum();
+        let i = game.place(pose(kind, 320.5, 256.5, 0.0, 1.0)).unwrap();
+        let after: u32 = (0..game.world.stones.len()).filter_map(|c| game.world.stone(c)).map(|s| s.size as u32).sum();
+        assert_eq!(left(&game, i), 0, "no stone left at a {}", kind.name());
+        let on_site = game.buildings[i as usize].as_ref().unwrap().goods[Cargo::Stone as usize];
+        assert!(before > after, "stones were cut for a {}", kind.name());
+        assert_eq!(game.stone + on_site, before - after, "every stone of a {} kept", kind.name());
+        let cost = kind.build_costs().iter().find(|c| c.0 == Cargo::Stone).map_or(0, |c| c.1);
+        assert_eq!(on_site, cost.min(before - after), "a {}'s own first", kind.name());
+        // An older save's: they lie there till it is loaded.
+        strew(&mut game);
+        again += left(&game, i);
+        game.after_load(&[], false);
+        assert_eq!(left(&game, i), 0, "cut as a {} is loaded", kind.name());
     }
-    assert!(b(&game, town).0 && b(&game, house).0, "both built");
-    // (The town house took five from the stores; the house's ten came in.)
-    assert_eq!(game.stone, 100 - 5 + 10, "fifteen to the town house, ten carried in");
+    assert!(again > 0, "stones lay there before loading");
 }
 
-/// A sheep farm marked over a stone and a tree in its pen (the owner's,
-/// 2026-11-29): the whole of its ground - the pen too, not only the shed
-/// and fold - is cleared before anything goes up.
+/// A sheep farm marked over a tree in its pen (the owner's, 2026-11-29): the
+/// whole of its ground - the pen too, not only the shed and fold - is
+/// cleared before anything goes up.
 #[test]
 fn a_sheep_farms_pen_is_cleared_before_it_is_built() {
     let mut game = bare_game(16);
@@ -1719,54 +1729,21 @@ fn a_sheep_farms_pen_is_cleared_before_it_is_built() {
     game.set_stock(Cargo::Wood, 300);
     game.set_stock(Cargo::Stone, 100);
     let farm = pose(Kind::SheepFarm, 320.5, 256.5, 1.0, 0.0);
-    let (sx, sy) = farm.world(6.0, -30.0);
-    assert!(game.world.lay_stone(sx, sy, 4));
-    let cell = game.world.stone_at(sx as i32, sy as i32).unwrap();
     let (tx, ty) = farm.world(-4.0, -40.0);
     game.world.plant(tx, ty, 3.0);
     let i = game.place(farm).unwrap();
-    let b = |game: &Game| game.buildings[i as usize].as_ref().map(|b| (b.built, b.progress, b.trees, b.stones)).unwrap();
-    assert!(b(&game).2 && b(&game).3, "marked as under a tree and on a stone: {:?}", b(&game));
+    let b = |game: &Game| game.buildings[i as usize].as_ref().map(|b| (b.built, b.progress, b.trees)).unwrap();
+    assert!(b(&game).2, "marked as under a tree");
     for _ in 0..4 * DAY_TICKS {
         game.tick();
         if b(&game).1 > 0 {
-            assert!(game.world.stone(cell).is_none(), "nothing goes up before the pen's stone is mined");
-            assert!(farm.tree_in_gin(&game.world).is_none(), "nor before the pen's tree is down");
+            assert!(farm.tree_in_gin(&game.world).is_none(), "nothing goes up before the pen's tree is down");
         }
         if b(&game).0 {
             break;
         }
     }
     assert!(b(&game).0, "built");
-}
-
-/// A sheep farm with a stone left in its pen (an old save's): its shepherd
-/// mines it before the flock comes, and it is carried to a store.
-#[test]
-fn a_shepherd_mines_a_stone_left_in_the_pen() {
-    let mut game = bare_game(17);
-    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
-    for y in [150.0, 180.0, 330.0, 360.0] {
-        game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
-    }
-    let farm = pose(Kind::SheepFarm, 320.5, 256.5, 1.0, 0.0);
-    let (sx, sy) = farm.world(6.0, -30.0);
-    assert!(game.world.lay_stone(sx, sy, 4));
-    let cell = game.world.stone_at(sx as i32, sy as i32).unwrap();
-    let i = game.place_built(farm).unwrap();
-    game.add_settlers(4);
-    game.set_stock(Cargo::Food, 100_000);
-    // (Plenty of stone: nobody is sent out to gather it.)
-    game.set_stock(Cargo::Stone, 100);
-    for _ in 0..2 * DAY_TICKS {
-        game.tick();
-        if game.buildings[i as usize].as_ref().unwrap().yard_clear && game.npcs.iter().all(|n| n.carry == 0) {
-            break;
-        }
-    }
-    assert!(game.world.stone(cell).is_none(), "the pen's stone is mined");
-    assert!(game.buildings[i as usize].as_ref().unwrap().yard_clear, "and the pen is clear");
-    assert_eq!(game.count(Cargo::Stone), 104, "its stone is in the count");
 }
 
 /// A woodcutter far from any store gets a (small) storage yard beside it, not a warehouse.
@@ -6735,35 +6712,6 @@ fn farms_sow_at_once() {
     let b = game.buildings[farm as usize].as_ref().unwrap();
     let logged = (b.cleared_days.iter().sum::<u32>(), b.cleared_today);
     assert!(logged.0 + logged.1 > 100, "the farm's wood logged: {logged:?}");
-}
-
-/// A mine with a loose stone left in its horse gin's yard, its own hut between
-/// it and the miners (2026-12-04: seven mines on five of eight maps stood so,
-/// AT WORK and digging nothing for good): the stone is mined, and they dig.
-#[test]
-fn a_stone_behind_the_hut_does_not_stop_a_mine() {
-    let mut game = bare_game(32);
-    game.world.nodes = vec![(390.5, 260.5, G_ROCK)];
-    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
-    for y in [150.0, 180.0, 330.0, 360.0] {
-        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
-    }
-    assert!(game.world.lay_stone(424.5, 255.5, 2));
-    let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, 0.0, 1.0)).unwrap();
-    assert!(game.buildings[mine as usize].as_ref().unwrap().pose.stone_in_gin(&game.world).is_some(), "a stone lies in the yard");
-    game.npcs.clear();
-    game.add_settlers(4);
-    game.set_stock(Cargo::Food, 1000);
-    // (Stone enough that nobody is sent out to gather it, and a mine still wanted.)
-    game.set_stock(Cargo::Stone, 100);
-    game.min_target[Cargo::Stone as usize] = 500;
-    // (One day: on the second free hands may gather the stone.)
-    for _ in 0..DAY_TICKS {
-        game.tick();
-    }
-    let b = game.buildings[mine as usize].as_ref().unwrap();
-    assert!(b.pose.stone_in_gin(&game.world).is_none(), "the stone is mined");
-    assert!(b.made[0] > 0, "and the mine digs");
 }
 
 /// A new mine in the forest: its miners first fell the trees where the horse
