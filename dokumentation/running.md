@@ -301,6 +301,7 @@ mortar's shells, whatever they held - made from nothing, counted as made, and th
 | INSTANT BUILD | What *you* place stands at once and costs nothing: buildings, walls, moats, a gatehouse cut into a wall, a mine's or a hauler's upgrade. What the villagers mark themselves they still build. An **arrow supply** placed so is full of iron-headed arrows (30 sheaves, 600 arrows), with 240 bolts set down in it too: it keeps no bolts of its own, so the haulers carry them on to the ballistas and the armory. |
 | INSTANT GARRISON | A company you raise in a garrison - or fill again, or a tower's crew you set - stands at once: new people on top of the town's (none is taken from it), in iron (the militia in leather behind a wooden shield), the bowmen with a sword and a full quiver of iron-headed arrows, all with their 16 days of drill. They come out of the garrison's door to where the company meets, as any company does. Those it loses later are replaced the usual way, from the villagers. Let go, they are villagers. |
 | THE DEAD COME ON THEIR OWN | The waves on their days, as in any game. Off: none comes but those spawned under ENEMIES. (A game behind its waves' days, switched on, catches up a wave a day.) |
+| FOG OF WAR | The dead are seen only near the town's own ([fog-plan.md](fog-plan.md)). Off: the whole map is seen. |
 
 **ENEMIES** - a wave spawned at once, at the map's edge, the horn blown; it comes on arrayed
 as a raid does. The raids' own days, count and sizes are left as they were.
@@ -962,6 +963,10 @@ Run by hand:
 
 - `a_field_is_the_same_as_the_plain_build`: A field is the same, direction for direction, as the plain build: map-wide, and in windows at the edge and in the middle.
 - `map_wide_field_speed` (run by hand): How long a map-wide flow field takes on a 4,096-cell grid (the 16,384 px map's) - run by hand: `cargo test --release --test field_speed -- --ignored --nocapture`.
+
+### `tests/fog.rs` (1)
+
+- `the_fog_hides_the_dead_but_marks_the_main_army`: The dead are seen only near the town's own; the main army is marked, a raiding party is not; a lair once seen stays known; and the debug tools' switch shows it all
 
 ### `tests/fight.rs` (5)
 

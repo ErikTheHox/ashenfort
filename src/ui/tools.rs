@@ -45,10 +45,11 @@ pub enum ToolHit {
 }
 
 /// COMMANDS' switches: what each is called, and what it does.
-const SWITCHES: [(&str, &str); 3] = [
+const SWITCHES: [(&str, &str); 4] = [
     ("INSTANT BUILD", "WHAT YOU PLACE STANDS AT ONCE, FOR NOTHING"),
     ("INSTANT GARRISON", "A COMPANY YOU RAISE STANDS AT ONCE: NEW PEOPLE, ARMED AND DRILLED"),
     ("THE DEAD COME ON THEIR OWN", "THEIR WAVES ON THEIR DAYS. OFF: ONLY WAVES SPAWNED BY HAND"),
+    ("FOG OF WAR", "THE DEAD SEEN ONLY NEAR YOUR OWN. OFF: THE WHOLE MAP SEEN"),
 ];
 const MARKED: &str = "DEBUG TOOLS USED: THIS TOWN'S FALL IS KEPT OUT OF THE TABLE";
 const UNMARKED: &str = "USING ONE KEEPS THIS TOWN'S FALL OUT OF THE TABLE";
@@ -317,7 +318,8 @@ impl Tools {
                 match k {
                     0 => game.debug.instant_build = !game.debug.instant_build,
                     1 => game.debug.instant_garrison = !game.debug.instant_garrison,
-                    _ => game.raids = !game.raids,
+                    2 => game.raids = !game.raids,
+                    _ => game.debug.no_fog = !game.debug.no_fog,
                 }
                 game.debug.used = true;
             }
@@ -379,7 +381,7 @@ impl Tools {
         match self.tab {
             Tab::Audio => {}
             Tab::Commands => {
-                let set = [game.debug.instant_build, game.debug.instant_garrison, game.raids];
+                let set = [game.debug.instant_build, game.debug.instant_garrison, game.raids, !game.debug.no_fog];
                 for (k, (name, what)) in SWITCHES.into_iter().enumerate() {
                     let row @ (rx, ry, ..) = Self::switch(panel, k);
                     art::checkbox(ui, rx, ry, set[k], on(row));

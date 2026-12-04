@@ -1031,7 +1031,7 @@ impl Session {
     /// screen pixels.
     pub(super) fn dead_at(&self, wx: f32, wy: f32) -> Option<u32> {
         let reach = 4.0 * self.view().max(1.0);
-        self.game.skeletons.iter().map(|d| ((d.x - wx).hypot(d.y - wy), d.id)).filter(|&(r, _)| r < reach).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id)| id)
+        self.game.dead_seen().map(|d| ((d.x - wx).hypot(d.y - wy), d.id)).filter(|&(r, _)| r < reach).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id)| id)
     }
 
     /// The picked companies against the enemy army `dead` stands in (the

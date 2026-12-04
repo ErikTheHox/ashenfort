@@ -2290,9 +2290,9 @@ says each loss as it happens, old age too.
 The first plaque holds the people: everyone, the soldiers among them (since 2026-11-26, the owner's: one
 who joins the army is "a 0 sum change", not a fall in the people), those without work, and - only
 when there are any - the homeless, soldiers and the
-dead on the map (clicked, since 2026-11-25, the skull takes the view to each group of the dead in
+dead in sight (all on the map till 2026-12-04, [fog-plan.md](fog-plan.md); clicked, since 2026-11-25, the skull takes the view to each group of the dead in
 turn, the biggest first: those within 120 px of one another, chained, are a group), and after it,
-while any is on the map, the **necromancers**: a hooded figure with a green staff and their count
+while any is in sight, the **necromancers**: a hooded figure with a green staff and their count
 in red (since 2026-11-25, the owner's: "some icon to indicate a summoner exists, and the
 amount"); pointing at it says how near the nearest is to the town hall, and a click takes the
 view to each in turn. **Every figure is green if it rose yesterday and red if it fell**
