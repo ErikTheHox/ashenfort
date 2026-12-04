@@ -4214,17 +4214,20 @@ impl Game {
         let Some((x, y)) = tree else {
             // Then the loose stones lying there - left by its builders, or
             // from before sites were cleared of them (2026-11-29): each one
-            // mined and carried to a store. One that cannot be got to stays.
+            // mined and carried to a store. (With no straight way to it - the
+            // mine's own hut between - from where they stand, since 2026-12-04:
+            // they set out for it for ever till then, and nothing was dug.)
             if let Some(cell) = pose.stone_in_gin(&self.world) {
                 if n.carry > 0 {
                     return false;
                 }
                 let Some(stone) = self.world.stone(cell) else { return false };
-                if self.world.stone_at(n.tx as i32, n.ty as i32) != Some(cell) {
+                let way = self.clear_walk((n.x, n.y), (stone.cx(), stone.cy()));
+                if way && self.world.stone_at(n.tx as i32, n.ty as i32) != Some(cell) {
                     (n.tx, n.ty, n.timer) = (stone.cx(), stone.cy(), stone.size as u32 * STONE_UNIT_TICKS);
                     return true;
                 }
-                if (n.tx - n.x).hypot(n.ty - n.y) <= CLEAR_REACH {
+                if !way || (n.tx - n.x).hypot(n.ty - n.y) <= CLEAR_REACH {
                     let got = self.world.mine_stone(cell, false);
                     n.take_up(Cargo::Stone, got);
                     (n.state, n.timer, n.at) = (State::Wait, 0, NONE);
