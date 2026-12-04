@@ -3326,8 +3326,9 @@ piece of a line starts - the war panel's clickable words are drawn and hit-teste
 `CHAR_H` 5 for capitals, `LINE` 8 per line with room for descenders, `CHAR_W` 4 an average
 letter, kept as a unit for gaps and columns. The UI's strings are written in capitals and shown
 in sentence case (`font::shown`): a capital to begin and after `. ! ? :`; words with a digit and
-single letters (keys) as written, "a" excepted. `text_as_is` draws part of a line already
-shown.
+single letters (keys) as written, "a" excepted. A string whose first word is in lower case starts
+with no capital: `ui::wrap` gives the rest of a sentence broken between words so. `text_as_is`
+draws part of a line already shown.
 Building cards (`ui/card.rs`): `Session::card(i, pinned)` builds a `Card` for any building but the
 laid ones and bridges - a store, a house, a site (`site_card`) or any other (`work_card`, from
 `Game::recipe_of`, `Game::held`, `haul::supplies`, `Game::has_work`, `describe` and `details`)
@@ -3365,8 +3366,8 @@ builders), `Row::Built` (a hammer and a bar), `Mark::Roof(tier)` and
 `Mark::Rank`; the glance keeps the first `Pair` or `Pips` row, `Built` and the troubles.
 The town screen (phase 3) is a `Card` too (`Session::town_card`, drawn by `draw_card`, tips by
 `card_tip`): `Mark::Pic` (a top bar picture), `Mark::Good` (a small goods icon), `Mark::Child`,
-and `Row::Stack` (a bar in parts); its war and work order lines are found by `Card::row_at`
-(`WAR_LINE`, `ORDER_LINE`). The war panel (phase 4) keeps its lines of words with clickable
+and `Row::Stack` (a bar in parts); its WAR and WORK ORDER buttons are a `Row::Choice`, found by
+`Card::choice_at` (lines of words till 2026-12-04). The war panel (phase 4) keeps its lines of words with clickable
 parts (`WarLine`); its figures are lines of `card::MarkItem`s (`card::draw_marks`,
 `marks_tip`, `Session::war_tip`), `Mark::Glyph` for its own pictures (`WAR_HORN`, `WAR_FLAME`, the
 war map's alert signs). Phase 5: the statistics are a `Card` (`Session::stats_card`), a
@@ -3413,7 +3414,7 @@ each other: each command clears the other.
 `draw_orders`). `OrdersBox` lays the trades of `Game::order` out in as many columns as it takes
 to stay above the build menu's tabs; each line ends in two `ARROW_B` buttons, `OrderAct::Up` and
 `Down`, which apply `Command::Promote` and `Command::Demote`. It opens from the town screen's
-`ORDER_LINE` or the available workers on the top bar, beside the town screen where both fit
+WORK ORDER button or the available workers on the top bar, beside the town screen where both fit
 and else over it - the town screen under it takes no click (`on_people` is false under the
 panel). `Session::work_order_arrows` gives the arrows' places to the tests.
 
@@ -3621,6 +3622,10 @@ and a bowman's `ARROWS_CARRIED` > the troop (the owner, 2026-12-01). A band's ic
 `tools/troop_icons.txt`, the command at its top). The stone quarry's, coal mine's and iron
 mine's tips are their costs and band alone, no words, and no tip says "USES TOOLS" (the owner,
 2026-11-29: the building's card tells of its tools).
+
+The words are one short line a building, `kind_makes`, none where the pictures say it all (the
+owner, 2026-12-04; up to 378 letters before, and tips as wide as the screen over the list). A
+tip is no wider than the room beside the list. What a tower does in full is in `military.md`.
 
 ### Site felling and the slower game (2026-11-26)
 
