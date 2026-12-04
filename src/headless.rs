@@ -4612,12 +4612,15 @@ fn tools_shots(args: &Args) {
 /// with `AF_ARM=militia` (of a militia hall till 2026-11-30), formed up in the open 160 px east of
 /// a town hall, and a wave of `AF_DEAD` skeletons (200), `AF_GIANTS` giants
 /// (4) and `AF_CROWS` crows (0) risen at the east edge coming on them.
+/// `AF_ORDER=hold` or `attack` (guard), `AF_RANK` how many across (10),
+/// `AF_LATE` the order to attack given with the dead that many px off.
+/// `AF_SHOTS=1`: pictures of the fight, 2 and 6 s into it.
 /// Every 200 ticks a line; at the end who is left and how long it took.
 fn swords(args: &Args) {
     use crate::sim::Command;
     use crate::sim::dead::{DeadKind, RaidMix};
     use crate::sim::debug::Side;
-    use crate::sim::war::Arm;
+    use crate::sim::war::{Arm, Order};
     let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
     let (men, dead, giants, crows, raw) = (env("AF_MEN", 60), env("AF_DEAD", 200), env("AF_GIANTS", 4), env("AF_CROWS", 0), env("AF_RAW", 0) != 0);
     let militia = std::env::var("AF_ARM").is_ok_and(|a| a == "militia");
@@ -4632,7 +4635,7 @@ fn swords(args: &Args) {
     match g.and_then(|g| game.apply(Command::Hire(g, men.min(GARRISON_SIZE) as u8, arm))) {
         Ok(()) => {
             let company = game.companies.last().map_or(0, |co| co.id);
-            let _ = game.apply(Command::Move(company, (c + 160.0, c)));
+            let _ = game.apply(Command::Form(company, (c + 160.0, c), (1.0, 0.0), env("AF_RANK", COMPANY_RANK as u32) as u8));
         }
         Err(why) => return println!("no {name}: {why}"),
     }
@@ -4641,12 +4644,26 @@ fn swords(args: &Args) {
             (s.armour, s.shield, s.trained) = (0, false, 0.0);
         }
     }
+    // (Under its order once it stands there; AF_LATE: attacking only with
+    // the dead that near it.)
+    let order = match std::env::var("AF_ORDER").as_deref() {
+        Ok("hold") => Order::Hold,
+        Ok("attack") => Order::Attack,
+        _ => Order::Guard,
+    };
+    let (company, mut late) = (game.companies.last().map_or(0, |co| co.id), env("AF_LATE", 0) as f32);
     let raised = game.soldiers.len();
     let toughness = game.soldiers.first().map_or(0, |s| s.toughness());
     for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
         game.tick();
     }
     game.clock.tick = (game.clock.day() as u64 + 1) * DAY_TICKS as u64 + DAY_TICKS as u64 / 4;
+    if order != Order::Guard {
+        for _ in 0..600 {
+            game.tick();
+        }
+        let _ = game.apply(Command::Order(company, order));
+    }
     let mut mix = [0u32; 7];
     (mix[0], mix[2], mix[4]) = (dead, giants, crows);
     if let Err(why) = game.spawn_wave(RaidMix::of(mix), Side::East) {
@@ -4661,8 +4678,16 @@ fn swords(args: &Args) {
     while game.clock.tick - start < most {
         game.tick();
         let tick = game.clock.tick - start;
+        if late > 0.0 && game.company(company).is_some_and(|co| game.skeletons.iter().any(|d| (d.x - co.anchor.0).hypot(d.y - co.anchor.1) < late)) {
+            let _ = game.apply(Command::Order(company, Order::Attack));
+            late = 0.0;
+        }
         if first.is_none() && game.soldiers.iter().any(|s| game.skeletons.iter().any(|d| !d.kind.flies() && (d.x - s.x).hypot(d.y - s.y) < 8.0)) {
             first = Some(tick);
+        }
+        if env("AF_SHOTS", 0) > 0 && first.is_some_and(|f| [40, 120].contains(&(tick - f))) {
+            let at = game.company(company).map_or((c, c), |co| co.anchor);
+            shot(&game, &mut Renderer::new(), at.0, at.1, 1, &format!("swords_{}", tick - first.unwrap_or(tick)), &args.out);
         }
         let ground = game.skeletons.iter().filter(|s| !s.kind.flies()).count();
         if tick.is_multiple_of(200) || ground == 0 || game.soldiers.is_empty() {

@@ -165,9 +165,19 @@ other castle-building games; the rules are our own.
 - **Orders** (click the company's soldiers, or its flag, for a small menu at the right, left of any card open there;
   the war panel lists every company. Not on a tower or ballista: a click there is the building's, its crew's and
   posted bowmen's too - since 2026-11-30, the owner's):
-  - `HOLD` - stay where it stands, whatever comes; fight what comes into reach.
+  - `HOLD` - stay where it stands, whatever comes; fight what comes into reach. Since 2026-12-04
+    (the owner) its blades **keep the line**: each strikes only at the dead within 12 px of his
+    place (`HOLD_REACH`), the ranks behind standing ready, and shield to shield they turn aside
+    half the blows on them, but not a giant's club (`HOLD_GUARD`). It loses the fewest soldiers of
+    the three orders, but goes after none of the dead that pass it by. (Till then HOLD was the worst
+    of the three: 60 undrilled swordsmen lost to 90 skeletons that they beat on `ATTACK`.)
+  - **Blades keep apart** (2026-12-04): those after the dead stand 4 px from one another
+    (`BLADE_ROOM`, `Game::part_blades`) - they stood inside each other till then, the fight one
+    heap - and none strikes at one of the dead already down. The man behind steps up into the place
+    of one who falls (`close_up`); the whole line moved along one place till then. Swords swing
+    every 31 ticks for it, the militia every 48 (36 and 54 till then): as strong in all as before.
   - **Blades fight loose** (since 2026-11-24, the owner's: the line kept its shape and wheeled
-    about, striking): under any order a swordsman or one of the militia breaks from his place for the
+    about, striking): under any order but `HOLD` a swordsman or one of the militia breaks from his place for the
     nearest of the dead within 40 px of him (`ENGAGE_RANGE`) that he can walk straight to - not one in
     a river or over it (since 2026-11-29: he went round by the bridge after it) - fights it on his
     own, and walks back to his place once none is that near. A company with blades halts when the dead
@@ -1076,7 +1086,7 @@ other castle-building games; the rules are our own.
    - *Swords done:*
      - The weaponsmith makes swords from 2 iron and 1 coal.
      - Swordsmen stand in the front line with the spearmen.
-     - They strike within 5 px for a blow every 1.8 seconds.
+     - They strike within 5 px for a blow every 1.55 seconds (1.8 till 2026-12-04).
 7. Companies (2026-11-18): the levies and the garrison-wide modes gave way to companies hired
    in the garrison's own panel, called out to a post, ordered (hold, guard, attack, move, join), and
    listed on the war panel with disband (see Soldiers above). Soldiers no longer get stuck on houses:

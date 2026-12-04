@@ -5099,6 +5099,16 @@ Answered:
   Fixed keys: Greyed-out rows (Recommended)
   Side buttons: Skip side buttons (Recommended)
 
+== Session 26336154 (2026-12-04) ==
+lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games
+do 1-4
+(of the list given: 1 keep soldiers apart; 2 make HOLD a real shield wall; 3 start moving at once on ATTACK, company hotkeys and attack-move; 4 hit flashes, a company health bar and an order sound)
+Answered:
+  Group keys: 5-9 (Recommended)
+  Attack-move: Ctrl + right-click (Recommended)
+  Order sound: Reuse existing takes (Recommended)
+  Balance: Keep today's strength (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -5862,4 +5872,5 @@ Answered:
 2026-12-04 11:49 UTC  PR #280: The sheep farm's food a worker corrected in the documentation - its 202 a year is wool
 2026-12-04 12:05 UTC  PR #281: Trees and stones at a building are cleared by hand before it goes up, and a strip of 6 px round it; no tree is only rubbed out
 2026-12-04 12:15 UTC  PR #282: A sheep gives half the wool - 1 a shearing, 2 before
+2026-12-04 12:21 UTC  PR #283: Soldiers keep apart in a fight; HOLD is a shield wall - the line kept, half the blows turned aside; the man behind steps up for one who falls; as strong in all as before
 2026-12-04 12:26 UTC  PR #285: Key bindings - Home, End, Insert, Backspace, brackets, backslash, the key left of 1 and the numpad's digits; any key with Shift or Alt held; the keys that cannot be changed listed dim
