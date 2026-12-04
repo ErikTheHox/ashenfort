@@ -339,6 +339,7 @@ impl Renderer {
         play_pass(game, cam, self.time, frame);
         soldiers_pass(game, cam, self.time, frame);
         dead_pass(game, cam, self.time, frame);
+        hurt_pass(game, cam, frame);
         arrows_pass(game, cam, frame);
         blasts_pass(game, cam, frame);
         zaps_pass(game, cam, frame);
@@ -1497,6 +1498,27 @@ pub fn war_alerts(game: &Game) -> Vec<(f32, f32, WarAlert)> {
     alerts
 }
 
+/// Those just struck (HURT_TICKS): a spark on them, red on a soldier, pale
+/// gold on one of the dead.
+fn hurt_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+    let w = &game.world;
+    let soldiers = game.soldiers.iter().filter(|s| s.visible() && w.inside(s.x as i32, s.y as i32) && w.canopy[w.idx(s.x as usize, s.y as usize)] == 0);
+    let struck = soldiers.map(|s| (s.hurt, s.x, s.y, [226, 40, 30])).chain(game.skeletons.iter().map(|s| (s.hurt, s.x, s.y, [255, 190, 70])));
+    for (_, x, y, colour) in struck.filter(|s| game.clock.tick < s.0) {
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+            if cam.zoom == 1 || (dx, dy) == (0, 0) {
+                frame.blend(fx + dx, fy - 1 + dy, colour, 220);
+            }
+        }
+    }
+}
+
+/// How far one just struck is knocked back, by the way it faces.
+fn recoil(game: &Game, hurt: u64, face: u8) -> (i32, i32) {
+    if game.clock.tick < hurt { [(0, -1), (-1, 0), (0, 1), (1, 0)][face as usize] } else { (0, 0) }
+}
+
 /// Villagers: a figure with hands and tools at full zoom (`figure`), a head
 /// and a body further out, a single pixel from afar. Anyone under the trees
 /// is hidden by the canopy.
@@ -1514,6 +1536,8 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         }
         let (dx, dy) = (s.look.0 - s.x, s.look.1 - s.y);
         let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
+        let back = recoil(game, s.hurt, face);
+        let (fx, fy) = (fx + back.0, fy + back.1);
         if s.kind == crate::sim::dead::DeadKind::Crow {
             let beat = ((time + (hash2(s.id, 0, 31) & 255) as f32 / 64.0) * 7.0) as u32;
             draw_carrion_crow(frame, fx, fy, face, beat % 2 == 0, s.striking || s.low > 0, z);
@@ -2102,6 +2126,8 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let toward = walking.copied().unwrap_or(s.look);
             let (dx, dy) = (toward.0 - s.x, toward.1 - s.y);
             let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
+            let back = recoil(game, s.hurt, face);
+            let (fx, fy) = (fx + back.0, fy + back.1);
             let fighting = s.fought < 16;
             // At a ballista: winding its windlass while it has an aim, no bow.
             let ballista = game.ballista_at(s.x, s.y);

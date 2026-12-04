@@ -1140,6 +1140,8 @@ pub const HOLD_GUARD: f32 = 1.0;
 /// one heap). Under the 5 px between the places in a line.
 pub const BLADE_ROOM: f32 = 4.0;
 pub const SWORD_HIT: u8 = 1;
+/// A soldier or one of the dead just struck shows it this many ticks.
+pub const HURT_TICKS: u64 = 5;
 /// The militia (`war::Arm::Militia`, hired at the garrison since 2026-11-30
 /// - at the militia hall till then; the owner, 2026-11-26): a weaker front
 /// line - MILITIA_HIT blow every MILITIA_SWING, its spear reaching
