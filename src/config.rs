@@ -799,8 +799,9 @@ pub const SOLDIER_MUG: u16 = 600;
 /// stone for shingles, ROOF_TILES bricks for tiles, twice as much at a town
 /// house, carried to it, and ROOF_WORK ticks of a roofer's work. The
 /// villagers see to it while the stores hold ROOF_STONE_KEPT stone and
-/// TILES_KEEP bricks over what the sites want.
-pub const ROOF_STONE: u32 = 10;
+/// TILES_KEEP bricks over what the sites want. (15 of each since 2026-12-04,
+/// the owner's; 10 before.)
+pub const ROOF_STONE: u32 = 15;
 pub const ROOF_STONE_KEPT: u32 = 100;
 pub const ROOF_WORK: u32 = 1200;
 
@@ -869,7 +870,7 @@ pub const CHARCOAL_DAY: u32 = SEASON_DAYS + 2;
 pub const TILE_TICKS: u32 = 720;
 pub const TILES_KEEP: u32 = 30;
 pub const BRICKS_LEAST: u32 = 80;
-pub const ROOF_TILES: u32 = 10;
+pub const ROOF_TILES: u32 = 15;
 pub const SMITH_BRICKS: u32 = 10;
 /// The smelter's and the weaponsmith's bricks (the owner, 2026-11-26:
 /// "increase the brick usage of the weaponsmith and smelter"), before
