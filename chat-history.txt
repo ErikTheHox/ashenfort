@@ -5923,3 +5923,5 @@ Make power mine not have an "entrence" i mean the marker/line. add a circkle ind
 2026-12-04 13:37 UTC  PR #293: The fog of war - the dead seen only near the town's own, a skull on the main army, lairs hidden till found, a switch in the debug tools
 2026-12-04 17:46 UTC  PR #294: Powder mines have no door and show their blast as a ring; one going off sets off those within it
 2026-12-04 17:56 UTC  PR #295: The town hall stands from the start with four militia, hired there from now on; the land is black till explored, and nothing is built there
+2026-12-04 18:10 UTC  PR #296: Shift + right click adds stops to a company's way, drawn dotted with a flag on each
+2026-12-04 18:21 UTC  PR #297: Small groups of the dead asleep all over a new map - 5 to 15 skeletons each, in the woods too, none within 800 px of the start or near any ore

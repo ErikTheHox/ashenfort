@@ -4611,6 +4611,12 @@ fn explore(args: &Args) {
     (s.pinned, s.store_tab) = (None, Vec::new());
     let company = s.game.companies[0].id;
     println!("sent west: {:?}", s.game.apply(Command::Move(company, (home.0 - 640.0, home.1))));
+    for at in [(home.0 - 200.0, home.1 + 60.0), (home.0 - 60.0, home.1 + 60.0)] {
+        let _ = s.game.apply(Command::Then(company, at));
+    }
+    s.picked = vec![company];
+    shot(&mut s, "way", 1);
+    s.picked.clear();
     (0..3000).for_each(|_| s.game.tick());
     shot(&mut s, "explored", 4);
 }

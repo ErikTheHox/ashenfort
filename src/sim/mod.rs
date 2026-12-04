@@ -162,6 +162,9 @@ pub enum Command {
     /// A company against the enemy army a dead one stands in (by its id):
     /// a right click on it (`Game::target_company`).
     Target(u32, u32),
+    /// On from where a company is being sent, to this point too (the owner,
+    /// 2026-12-04: "multiple check points"); one not on its way, there.
+    Then(u32, (f32, f32)),
     /// A company just sent somewhere (`Move`, `Form`) fights what of the
     /// dead it meets on the way.
     Sweep(u32),
@@ -2678,6 +2681,7 @@ impl Game {
             Command::Move(company, at) => self.move_company(company, at),
             Command::Form(company, at, facing, rank) => self.form_company(company, at, facing, rank),
             Command::Target(company, dead) => self.target_company(company, dead),
+            Command::Then(company, at) => self.then_company(company, at),
             Command::Sweep(company) => self.sweep_company(company),
             Command::Group(company, group) => {
                 let c = self.companies.iter_mut().find(|c| c.id == company).ok_or("NO SUCH COMPANY")?;

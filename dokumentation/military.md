@@ -243,6 +243,10 @@ other castle-building games; the rules are our own.
     **With Ctrl held** (click or line; since 2026-12-04, the owner's) it fights what it meets on
     the way - the dead within a bow's reach (90 px) that it can walk straight to - and then goes on
     (`Company::sweeping`, `Command::Sweep`); onto a wall it only marches.
+    **With Shift held** (a click; since 2026-12-04, the owner's) the point is added after where it is
+    already sent: it passes each stop in turn (`Company::stops`, `Command::Then`). The way is drawn
+    dotted, a flag on each stop, while it is picked. With Ctrl too it fights on the way; any other
+    order drops the stops.
     Or hold the right button and drag, Total War style: the line drawn is its new front. It
     marches to the line's middle and stands there as many across as the line is long (one
     every 5 px; bowmen rows a quarter wider), facing to the line's left - drawn left to right
