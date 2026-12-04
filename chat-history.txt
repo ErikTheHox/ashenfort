@@ -5838,3 +5838,4 @@ Answered:
 2026-12-04 10:13 UTC  PR #275: The minimap is up from the start of a game; the top bar's counters and the left-hand buttons come once the town hall stands
 2026-12-04 11:12 UTC  PR #276: Loose stones at a building are cut at once as it is placed - under it, in its yard and before its door
 2026-12-04 11:18 UTC  PR #277: Research: what the game lacks beside They Are Billions and games like it (dokumentation/genre-comparison.md)
+2026-12-04 11:32 UTC  PR #278: Research: traps before the walls, the options (dokumentation/traps-plan.md)
