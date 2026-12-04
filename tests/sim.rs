@@ -4748,7 +4748,7 @@ fn a_sulphur_quarry_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
     let far = pose(Kind::SulphurMine, 380.0 + PIT_SNAP + 2.0, 380.0, 0.0, -1.0);
     assert_eq!((game.fit_pit(far).x, game.fit_pit(far).y), (far.x, far.y), "too far off: no pit");
     game.place(fitted).unwrap();
-    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 20, 0, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
+    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 40, 0, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
 }
 
 /// The owner's figures (2026-12-01, as they are, not raised): a tower takes
@@ -4903,7 +4903,7 @@ fn a_crystal_mine_blasts_crystals_out_with_black_powder() {
     assert_eq!(game.place(near).err(), Some("A CRYSTAL MINE MUST STAND ON A CRYSTAL VEIN"), "off the vein's middle");
     let fitted = game.fit_pit(near);
     assert_eq!((fitted.x, fitted.y), (380.0, 380.0), "onto the vein");
-    assert_eq!(Kind::CrystalMine.build_costs().map(|(_, n)| n), [60, 80, 80, 30, 0, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
+    assert_eq!(Kind::CrystalMine.build_costs().map(|(_, n)| n), [60, 80, 80, 60, 0, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
     let mine = game.place_built(fitted).unwrap();
     game.buildings[mine as usize].as_mut().unwrap().yard_clear = true;
     for x in [120.0, 150.0, 180.0, 330.0] {
@@ -5236,7 +5236,7 @@ fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
     game.place_built(pose(Kind::BombForge, 260.0, 300.0, 0.0, -1.0)).unwrap();
     let store = game.place_built(pose(Kind::ExplosiveStorage, 350.0, 300.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::StorageYard, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 0, 0, 0, 0], "the owner's figures, as they are");
+    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 20, 0, 0, 0], "the owner's figures, as they are");
     game.add_settlers(24);
     game.set_stock(Cargo::Food, 1_000);
     for (c, n) in [(Cargo::Sulphur, 60), (Cargo::Coal, 120), (Cargo::Barrels, 30), (Cargo::Iron, 120)] {
@@ -6735,6 +6735,35 @@ fn farms_sow_at_once() {
     let b = game.buildings[farm as usize].as_ref().unwrap();
     let logged = (b.cleared_days.iter().sum::<u32>(), b.cleared_today);
     assert!(logged.0 + logged.1 > 100, "the farm's wood logged: {logged:?}");
+}
+
+/// A mine with a loose stone left in its horse gin's yard, its own hut between
+/// it and the miners (2026-12-04: seven mines on five of eight maps stood so,
+/// AT WORK and digging nothing for good): the stone is mined, and they dig.
+#[test]
+fn a_stone_behind_the_hut_does_not_stop_a_mine() {
+    let mut game = bare_game(32);
+    game.world.nodes = vec![(390.5, 260.5, G_ROCK)];
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    assert!(game.world.lay_stone(424.5, 255.5, 2));
+    let mine = game.place_built(pose(Kind::Mine, 390.5, 260.5, 0.0, 1.0)).unwrap();
+    assert!(game.buildings[mine as usize].as_ref().unwrap().pose.stone_in_gin(&game.world).is_some(), "a stone lies in the yard");
+    game.npcs.clear();
+    game.add_settlers(4);
+    game.set_stock(Cargo::Food, 1000);
+    // (Stone enough that nobody is sent out to gather it, and a mine still wanted.)
+    game.set_stock(Cargo::Stone, 100);
+    game.min_target[Cargo::Stone as usize] = 500;
+    // (One day: on the second free hands may gather the stone.)
+    for _ in 0..DAY_TICKS {
+        game.tick();
+    }
+    let b = game.buildings[mine as usize].as_ref().unwrap();
+    assert!(b.pose.stone_in_gin(&game.world).is_none(), "the stone is mined");
+    assert!(b.made[0] > 0, "and the mine digs");
 }
 
 /// A new mine in the forest: its miners first fell the trees where the horse

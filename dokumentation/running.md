@@ -500,7 +500,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (407)
+### `tests/sim.rs` (408)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -675,6 +675,7 @@ Run by hand:
 - `houses_burn_a_quarter_more_in_winter`: In winter a lived-in house - a cottage or a town house alike - burns two and a half logs' worth a day from its own fuel (a quarter more since 2026-11-25): ten in four days, where it burnt eight.
 - `households_keep_a_pantry`: Households carry food home to a pantry of a couple of days, and eat supper from it - while the stores have food to spare.
 - `farms_sow_at_once`: A farm founded in the middle of spring sows at once - before its pen is fenced, and even with no wood in store for the posts - and harvests on time; and a farm in the forest sows its first spring, felling as it goes - the wood logged as the farm's, for its card.
+- `a_stone_behind_the_hut_does_not_stop_a_mine`: A mine with a loose stone left in its horse gin's yard, its own hut between it and the miners (2026-12-04: seven mines on five of eight maps stood so, AT WORK and digging nothing for good): the stone is mined, and they dig.
 - `miners_clear_the_horse_gin_first`: A new mine in the forest: its miners first fell the trees where the horse gin and its pen are to stand - wood for the village - and then dig.
 - `horse_farms_deliver_horses_to_mines`: A horse farm clears its pen first, then breeds; each horse it can spare goes to a mine short of its pair and stays there.
 - `a_neighbourhood_of_six_houses_without_a_market_gets_one`: Six houses or more out of every market's reach get a market of their own, however few people the town has; five do not (the owner, 2026-11-26: "an autobuild if market is not covering a house area").
