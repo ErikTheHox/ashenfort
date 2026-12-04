@@ -1,6 +1,6 @@
 # What the game lacks beside its genre
 
-Research (2026-12-04, the owner: "reserch game features that this game is missing in comparison to
+Research (2026-12-04, the owner: "reserch game features that this game is missing in comparrison to
 games like they are billions and similar games"). Nothing here is built. Compared with They Are
 Billions, Age of Darkness: Final Stand, Diplomacy is Not an Option, Cataclismo, Stronghold and
 Frostpunk. What Ashenfort has was checked in the code, not only in these documents.

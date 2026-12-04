@@ -849,6 +849,17 @@ fn draw_line(frame: &mut Frame, cell: &Cell, kept: &Kept, x: i32, y: i32, over: 
     draw_target(frame, x + list_w(), ty, c.shown(cell.have), c.shown(kept.target), kept.typing.as_ref());
 }
 
+/// What a store holds, of what it has room for.
+pub(super) fn capacity(b: &Building) -> (u32, u32) {
+    match b.kind().holds() {
+        // (A yard or a barn: what it holds in all, every good sharing it.)
+        Some(all) => (b.held(), all),
+        // (An arrow supply: its one box, the arrows of both kinds in it.)
+        None if b.kind() == Kind::ArrowSupply => (Cargo::QUIVER.iter().map(|&c| c.shown(b.goods[c as usize])).sum(), Cargo::Arrows.shown(crate::config::ARROW_SUPPLY_STORE)),
+        None => Cargo::ALL.iter().fold((0, 0), |(h, r), &c| if b.room(c as usize) > 0 { (h + c.shown(b.goods[c as usize]), r + c.shown(b.room(c as usize))) } else { (h, r) }),
+    }
+}
+
 impl Session {
     /// The card of building `i`, if it has one: every building but a
     /// finished bridge - a wall's, a gatehouse's or a moat's piece the card
@@ -955,14 +966,7 @@ impl Session {
         if pinned {
             rows.push(Row::Heading("STORAGE".to_string()));
             // The whole store's room, as Whisker Wood's warehouse shows it.
-            // (A yard or a barn: what it holds in all, every good sharing it.)
-            // (An arrow supply: its one box, the arrows of both kinds in it.)
-            let quiver = || Cargo::QUIVER.iter().map(|&c| c.shown(b.goods[c as usize])).sum::<u32>();
-            let (have, room) = match b.kind().holds() {
-                Some(all) => (b.held(), all),
-                None if b.kind() == Kind::ArrowSupply => (quiver(), Cargo::Arrows.shown(crate::config::ARROW_SUPPLY_STORE)),
-                None => Cargo::ALL.iter().fold((0, 0), |(h, r), &c| if b.room(c as usize) > 0 { (h + c.shown(b.goods[c as usize]), r + c.shown(b.room(c as usize))) } else { (h, r) }),
-            };
+            let (have, room) = capacity(b);
             rows.push(Row::Bar("CAPACITY".to_string(), have, room));
         }
         if b.burning > 0 {
@@ -1235,6 +1239,12 @@ impl Session {
         if let Some((name, have, most)) = pen {
             rows.push(Row::Pair(name.to_string(), format!("{have}/{most}"), INK));
         }
+        // Who drills at a training ground, as its line says.
+        if kind == Kind::TrainingGround
+            && let Some((_, drill)) = self.describe(b, Some(i)).split_once(" - ")
+        {
+            rows.push(Row::Line(drill.to_string(), INK));
+        }
         // (One that makes to order charts its first good till it has made
         // something: the chart is there before the first order, as the band is.)
         let output = charted(b).or(crate::sim::order_goods(kind).first().copied());
@@ -1359,7 +1369,7 @@ impl Session {
         // Its own output and its yard, waiting to be carried off.
         for (c, n) in g.held(b) {
             if !cells.iter().any(|cell: &Cell| cell.cargo == c) {
-                cells.push(cell(c, n as u32, made_room));
+                cells.push(cell(c, n as u32, b.waits_most(c)));
             }
         }
         // A farm's felled trees, lying at the barn to be fetched.
@@ -1370,11 +1380,9 @@ impl Session {
             problems.push((Some(Trouble::Sign(art::Sign::Full)), "FULL - WAITING FOR CARRIERS".to_string()));
         }
         // The supply it keeps on hand, carried to it.
+        problems.extend(g.out_of(i, b).into_iter().map(|c| (Some(Trouble::Short(c)), format!("OUT OF {}", c.name()))));
         for (c, keep) in crate::sim::haul::supplies(b) {
             let have = b.goods[c as usize];
-            if have == 0 && self.game.warns_out_of(c) {
-                problems.push((Some(Trouble::Short(c)), format!("OUT OF {}", c.name())));
-            }
             match cells.iter_mut().find(|cell| cell.cargo == c) {
                 Some(cell) => cell.have += have,
                 None => cells.push(cell(c, have, keep)),
@@ -1391,7 +1399,7 @@ impl Session {
         if b.disabled {
             // (Switched off by the player: its sign, as the overlay's.)
             problems.push((Some(Trouble::Sign(art::Sign::Disabled)), "DISABLED - SWITCHED ON AGAIN BY ITS SWITCH".to_string()));
-        } else if places > 0 && b.workers == 0 && b.wanted == 0 {
+        } else if places > 0 && b.workers == 0 && crate::sim::places(b) == 0 {
             rows.push(Row::Line("NOT NEEDED NOW".to_string(), DIM));
         } else if places > 0 && b.workers == 0 {
             problems.push((Some(Trouble::Sign(art::Sign::NoWorkers)), "NOBODY WORKS HERE".to_string()));

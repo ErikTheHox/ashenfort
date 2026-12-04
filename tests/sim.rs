@@ -2792,8 +2792,14 @@ fn no_building_waits_for_a_day() {
     game.apply(Command::MakeOrder(smith, Cargo::Mail, 3)).unwrap();
     game.set_stock(Cargo::Iron, 20);
     game.set_stock(Cargo::Coal, 20);
-    let b = game.buildings[smith as usize].as_ref().unwrap();
-    assert_eq!(game.smithing_at(b), Some(Cargo::Mail), "and made to order");
+    game.apply(Command::MakeOrder(smith, Cargo::Swords, 3)).unwrap();
+    let next = |game: &Game| game.smithing_at(game.buildings[smith as usize].as_ref().unwrap());
+    // (An order it has no leather for holds up no other: the mail ordered
+    // stopped the swords till 2026-12-04.)
+    assert_eq!(next(&game), Some(Cargo::Swords), "no leather for the mail: the swords");
+    game.set_stock(Cargo::Leather, 10);
+    game.apply(Command::MakeOrder(smith, Cargo::Swords, 0)).unwrap();
+    assert_eq!(next(&game), Some(Cargo::Mail), "and made to order");
 }
 
 /// The new game page's FIRST WAVE (the owner, 2026-11-28: "+6days and last
@@ -5757,8 +5763,9 @@ fn haulers_stock_a_minded_market() {
     };
     let (hauled, stocked, minders) = village(true);
     assert!(minders > 0 && hauled && stocked > 0, "a minded market is stocked ({minders} minding, hauls {hauled}, {stocked} food)");
+    // (With no farm, someone without work minds it: shut for good till 2026-12-04.)
     let (hauled, stocked, minders) = village(false);
-    assert!(minders == 0 && !hauled && stocked == 0, "nobody minds it, nothing is brought ({minders} minding, hauls {hauled}, {stocked} food)");
+    assert!(minders > 0 && hauled && stocked > 0, "minded with no farm too ({minders} minding, hauls {hauled}, {stocked} food)");
 }
 
 /// A hauler fetching from a store that holds a cart takes it, and carries
@@ -6265,7 +6272,7 @@ fn every_building_says_why_it_is_not_working() {
 #[test]
 fn workers_help_build_when_hands_are_short() {
     assert!(workmates_build(Kind::Woodcutter), "a forester beyond the first helped build");
-    assert!(!workmates_build(Kind::PigFarm), "a pig farm's keepers stay with the pigs");
+    assert!(!workmates_build(Kind::MushroomFarm), "a mushroom farm's growers stay with the mushrooms");
 }
 
 /// Four house sites with their wood, and hands only for the places of one
@@ -6286,6 +6293,11 @@ fn workmates_build(kind: Kind) -> bool {
     game.add_settlers(kind.jobs() as u32);
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 0);
+    // (A mushroom farm grows while food is short, on the wood it has.)
+    if kind == Kind::MushroomFarm {
+        game.apply(Command::MinTarget(Cargo::Food, 50_000)).unwrap();
+        game.buildings[hut as usize].as_mut().unwrap().input = 40;
+    }
     let mut helped = false;
     for _ in 0..DAY_TICKS {
         game.tick();
@@ -12283,6 +12295,58 @@ fn a_company_posted_by_a_mage_tower_casts_nothing() {
         game.tick();
     }
     assert!(game.zaps.is_empty(), "no mage, no lightning");
+}
+
+/// A mage tower holds fewer rune stones than a hauler's load, a thunder
+/// mortar fewer shells: they are brought what they have room for all the
+/// same (never, till 2026-12-04).
+#[test]
+fn a_machine_holding_less_than_a_load_is_restocked() {
+    for (kind, c, room) in [(Kind::MageTower, Cargo::RuneStones, MAGE_STONES), (Kind::ThunderMortar, Cargo::ThunderShells, MORTAR_SHELLS)] {
+        let mut game = bare_game(64);
+        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+            game.place_built(pose(Kind::House, x, 120.0, 0.0, 1.0)).unwrap();
+        }
+        game.place_built(pose(Kind::ExplosiveStorage, 130.0, 420.0, 1.0, 0.0)).unwrap();
+        let t = game.place_built(pose(kind, 256.0, 400.0, 0.0, -1.0)).unwrap();
+        game.add_settlers(20);
+        game.set_stock(Cargo::Food, 1_000);
+        game.set_stock(c, 30);
+        game.buildings[t as usize].as_mut().unwrap().goods[c as usize] = 0;
+        run(&mut game, 2 * DAY_TICKS);
+        assert_eq!(game.buildings[t as usize].as_ref().unwrap().goods[c as usize], room, "{}: full", kind.name());
+    }
+}
+
+/// A garrison pulled down leaves its soldiers villagers, and a horse farm's
+/// horses are led off to where they are kept (gone with the building till
+/// 2026-12-04).
+#[test]
+fn soldiers_and_horses_outlive_their_building() {
+    let mut game = bare_game(65);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 120.0, 0.0, 1.0)).unwrap();
+    }
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    let garrison = game.place_built(pose(Kind::Garrison, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    for c in [Cargo::Swords, Cargo::Shields] {
+        game.put(garrison, c, 10);
+    }
+    game.apply(Command::Hire(garrison, 8, Arm::Sword)).unwrap();
+    let stable = game.place_built(pose(Kind::Stable, 120.0, 300.0, 1.0, 0.0)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    assert_eq!(game.soldiers.len(), 8, "raised");
+    let people = game.people();
+    game.salvage(garrison).unwrap();
+    assert_eq!((game.soldiers.len(), game.people()), (0, people), "soldiers, people");
+    let horses = |g: &Game| g.buildings.iter().flatten().map(|b| b.horses as usize).sum::<usize>() + g.led.len();
+    let herd = horses(&game);
+    assert!(herd >= 2, "the farm's pair");
+    game.salvage(stable).unwrap();
+    assert_eq!(horses(&game), herd, "none gone");
 }
 
 /// An arrowsmith with a ballista to keep makes bolts - wood carried to it,

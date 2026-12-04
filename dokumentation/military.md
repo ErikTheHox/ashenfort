@@ -446,7 +446,9 @@ other castle-building games; the rules are our own.
   if it is not visible") - and on the minimap. Pointed at, it tells the wave's day and side. One skull
   for each place the wave rises at (`Game::next_wave_spots`): one, or several from 200 strong, its
   crowd spread along the edge round each.
-- **Dismissal:** only the player dismisses soldiers, by disbanding a company (`DISBAND`). Its
+- **Dismissal:** only the player dismisses soldiers, by disbanding a company (`DISBAND`) - or with their
+  garrison or tower gone, pulled down or lost to the dead: they are villagers again where they stand, their
+  kit in the town's stores (since 2026-12-04; gone with the building before). A disbanded company's
   soldiers walk home and are let go there: villagers again, at the age they were, coming out of
   the door. From beyond the reach of their garrison's way-finding (some 576 px round it) they go
   by way of the town hall on its map-wide field, round mountains and water (since 2026-12-01, the
@@ -1055,7 +1057,7 @@ other castle-building games; the rules are our own.
        took refuge in the tower from the dead - they climb up to them and shoot with its bows and
        arrows while they hide there (since 2026-11-26, the owner's: "part of the staff while they
        are refuge"); children stay inside. Who flees where is unchanged: the nearest shelter.
-     - **Bowmen posted by it:** with no crew, the first 10 bowmen of a company standing at its
+     - **Bowmen posted by it:** (by the nearest, where two are in reach) with no crew, the first 10 bowmen of a company standing at its
        post within 60 px of the tower go in by its door and up to those places, shooting from
        there as far as a crew. They come down when the company moves on.
      - **The town guards** on duty take what places are still open - all of them, at any
