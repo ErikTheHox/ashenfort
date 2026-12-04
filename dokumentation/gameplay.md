@@ -365,9 +365,10 @@ they hold puddles. Ruts are only to look at: they change nobody's way or pace.
 Trees grow back on land that is left alone, and foresters plant the ground they felled on their
 planting days. A planting day ends when the last felled spot is planted: with wood still wanted
 they fell again for the rest of it (since 2026-11-28; before, they stood at the hut's door till
-the next morning). A sapling takes two years to become a full-grown tree; young trees are not cut. A
-sapling is set on ground walked over now and then, but not on a path, and dies only once a path
-is worn over it.
+the next morning). A sapling takes 40 days to become a full-grown tree (two years before
+2026-12-04), and nobody fells it for its wood till then - only to clear the ground for a building, a
+field or a camp. A sapling is set on ground walked over now and then, but not on a path, and dies
+only once a path is worn over it.
 Felling tidies the crowns round the hole: scraps of crown under 6 pixels left standing come down
 too (saplings stay), and the new edge is shaded as a crown's edge is.
 

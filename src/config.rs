@@ -2721,8 +2721,10 @@ pub const BARE_TICKS: u64 = DAY_TICKS as u64 / 12;
 /// Canopy pixels that make one unit of wood when land is cleared for a
 /// building site or a field.
 pub const CANOPY_PER_WOOD: u32 = 30;
-/// A sapling takes this long to become a full-grown tree: two years.
-pub const TREE_GROW_DAYS: i32 = 2 * YEAR_DAYS as i32;
+/// A sapling takes this long to become a full-grown tree (the owner,
+/// 2026-12-04; two years, 64 days, till then), and is felled for its wood
+/// only then.
+pub const TREE_GROW_DAYS: i32 = 40;
 /// Trees return to land left alone: saplings tried per day, per million pixels.
 pub const SAPLINGS_PER_MILLION: usize = 200;
 /// Game lives in the forest, counted per GAME_REGION-pixel square: at most

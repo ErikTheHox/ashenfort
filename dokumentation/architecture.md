@@ -613,7 +613,11 @@ trail spot nearest, and `chop` hands over to `plant`: after `PLANT_TICKS` it set
 `PLANT_CLUSTER` saplings within 7 px (`plant_sapling`: no canopy or cover, wear under
 `WEAR_TRAMPLED`), takes the spot off the trail, and walks on to the next within `PLANT_HOP`, or
 goes by the hut; with the trail empty `plant` clears `planting`, and the hut fells again (2026-11-28). `has_work` counts a planting day as work. `fell` sets no sapling; saplings die
-in `grow_saplings` once their pixel's wear passes `WEAR_DIRT`.
+in `grow_saplings` once their pixel's wear passes `WEAR_DIRT`, and one felled does not come up again.
+
+A sapling is marked as growing in the tree map (`Tree::growing`) till it is `TREE_GROW_DAYS` old, and
+`find_tree`, `tree_near` and `chop` pass it over (`World::growing_at`, 2026-12-04): it is felled only to
+clear ground - a site, a farm's land, a camp.
 
 A hut set to CLEAR CUT (`Building::clear_cut`, `Command::ClearCut`, the card's `Row::Choice`;
 2026-11-30) never gets `planting` from `plan_forestry`, and the command clears it at once; `chop`

@@ -304,7 +304,8 @@ impl Game {
     /// The nearest standing tree that can be reached from the hut. Looks along
     /// sixteen directions, turned a little each time, and takes the closest
     /// hit, so the cutting spreads evenly around the hut.
-    /// A forester (`any` false) spares young trees; anyone else fells whatever stands.
+    /// A forester (`any` false) spares thin crowns. Nobody fells a tree still
+    /// growing (the owner, 2026-12-04), but to clear ground for something.
     pub(super) fn find_tree(&self, from: (f32, f32), hut: u16, any: bool) -> Option<(f32, f32)> {
         let field = self.fields.get(hut as usize)?.as_ref()?;
         let reach = (LODGE_RADIUS * CELL) as f32 - 8.0;
@@ -320,8 +321,11 @@ impl Game {
                 if !self.world.inside(x as i32, y as i32) {
                     break;
                 }
-                if self.tree_at(x as i32, y as i32, any) && field.reaches(x, y) {
-                    best = Some((r, (x, y)));
+                // (The pixel's middle: where crowns meet, the axe is to land on
+                // the tree looked at.)
+                let spot = (x.floor() + 0.5, y.floor() + 0.5);
+                if self.tree_at(x as i32, y as i32, any) && !self.world.growing_at(spot.0, spot.1) && field.reaches(x, y) {
+                    best = Some((r, spot));
                     break;
                 }
                 r += 3.0;
@@ -551,9 +555,9 @@ impl Game {
             for dx in (-26i32..=26).step_by(2) {
                 let (px, py) = (x as i32 + dx, y as i32 + dy);
                 let d = dx * dx + dy * dy;
-                if self.tree_at(px, py, any) && best.is_none_or(|(best_d, _)| d < best_d)
-                {
-                    best = Some((d, (px as f32 + 0.5, py as f32 + 0.5)));
+                let spot = (px as f32 + 0.5, py as f32 + 0.5);
+                if self.tree_at(px, py, any) && best.is_none_or(|(best_d, _)| d < best_d) && !self.world.growing_at(spot.0, spot.1) {
+                    best = Some((d, spot));
                 }
             }
         }
@@ -801,7 +805,7 @@ impl Game {
         if w.canopy[i] != 0 || w.cover[i] != C_NONE || w.wear[i] >= WEAR_TRAMPLED || is_water(w.ground[i]) {
             return false;
         }
-        self.world.plant(x as f32 + 0.5, y as f32 + 0.5, 1.0);
+        self.world.plant_as(x as f32 + 0.5, y as f32 + 0.5, 1.0, true);
         self.saplings.push((x as u16, y as u16, self.clock.day() as i32));
         true
     }
@@ -814,15 +818,23 @@ impl Game {
         let mut saplings = std::mem::take(&mut self.saplings);
         saplings.retain(|&(x, y, planted)| {
             let age = day - planted;
+            // (Felled, or its crown's middle cleared some other way: it does
+            // not come up again.)
+            let Some((cell, t)) = self.world.rooted(x, y) else { return false };
             let i = self.world.idx(x as usize, y as usize);
-            if self.world.cover[i] != C_NONE || self.world.wear[i] > WEAR_DIRT {
-                self.world.canopy[i] = 0;
+            if self.world.wear[i] > WEAR_DIRT || self.world.canopy[i] == 0 {
+                self.world.fell_tree(cell, None);
+                return false;
+            }
+            // (On a site it stands as it is, for the builders to fell.)
+            if self.world.cover[i] != C_NONE {
+                self.world.set_tree(cell, Some(Tree { fall: 0, ..t }));
                 return false;
             }
             if age % 8 == 0 || age >= TREE_GROW_DAYS {
                 let full = 3.6 + (hash2(x as u32, y as u32, 91) & 255) as f32 / 255.0 * 2.2;
                 let r = 1.0 + (full - 1.0) * (age as f32 / TREE_GROW_DAYS as f32).min(1.0);
-                self.world.plant(x as f32 + 0.5, y as f32 + 0.5, r);
+                self.world.plant_as(x as f32 + 0.5, y as f32 + 0.5, r, age < TREE_GROW_DAYS);
                 self.world.touch(x as usize, y as usize);
             }
             age < TREE_GROW_DAYS
