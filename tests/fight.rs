@@ -111,3 +111,19 @@ fn a_company_out_attacks_at_once() {
     }
     assert!(game.company(c).unwrap().anchor.0 > 1220.0, "on its way after 2 s: {:?}", game.company(c).unwrap().anchor);
 }
+
+/// Those struck show it for a moment, and a company's strength, full before
+/// the fight, goes down with the blows and the fallen.
+#[test]
+fn a_fight_shows_on_those_struck_and_the_companys_strength() {
+    let (mut game, c) = battle(Order::Attack);
+    assert_eq!(game.company_strength(c), Some(1.0), "full before the fight");
+    let (mut dead, mut soldiers) = (0, 0);
+    for _ in 0..400 {
+        game.tick();
+        dead += game.skeletons.iter().filter(|d| d.hurt > game.clock.tick).count();
+        soldiers += game.soldiers.iter().filter(|s| s.hurt > game.clock.tick).count();
+    }
+    assert!(dead > 0 && soldiers > 0, "struck: {dead} of the dead, {soldiers} soldiers");
+    assert!(game.company_strength(c).unwrap() < 1.0, "weaker after it");
+}
