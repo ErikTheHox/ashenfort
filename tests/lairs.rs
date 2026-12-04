@@ -166,6 +166,11 @@ fn hunters_and_foragers_keep_off_a_lair() {
     }
     let at = (560.0, 512.0);
     let huts = [(Kind::Hunter, 350.0, 480.0), (Kind::Forager, 350.0, 544.0), (Kind::Forager, 470.0, 512.0)].map(|(kind, x, y)| game.place_built(pose(kind, x, y, -1.0, 0.0)).unwrap());
+    // (No wood of the trees felled for the huts: nobody fetches it from the
+    // one nearer the lair.)
+    for b in game.buildings.iter_mut().flatten() {
+        b.felled = 0;
+    }
     game.add_settlers(24);
     game.lay_lair(at, RaidMix { skeletons: 20, giants: 2, ..Default::default() });
     let mut nearest = [f32::MAX; 3];

@@ -388,10 +388,12 @@ pub const START_WOOD_EXTRA: u32 = 60;
 pub const SITE_TREES_CHECK: u64 = 40;
 /// Hay for the first horses, until there is a farm to mow.
 pub const START_HAY: u32 = 40;
-/// How far round a building's footprint its site's trees are felled first
-/// (clearance), so no crown hangs over it.
-pub const SITE_MARGIN: f32 = 2.0;
-/// How far round a building's door loose stones are cut (`Game::clear_stones`).
+/// How far round a building its trees are felled and its loose stones mined
+/// first (clearance): a strip of open ground about it (the owner,
+/// 2026-12-04: "we should also auto clear a small area around the building";
+/// 2 till then, so that no crown hung over it).
+pub const SITE_MARGIN: f32 = 6.0;
+/// And how far round its door (`Building::ground`).
 pub const DOORWAY: i32 = 5;
 /// A clearer fells a crown from within this of it.
 pub const CLEAR_REACH: f32 = 2.5;
@@ -2583,8 +2585,6 @@ pub const IMMIGRATION_BY_SEASON: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 // --- Farms -----------------------------------------------------------------
 /// Every chunk with crops gets a growth turn once per this many ticks.
 pub const GROW_TICKS: u32 = 600;
-/// Sowing a pixel under trees means clearing it first: this many times the work.
-pub const CLEARING_WORK: u32 = 5;
 /// Fields grow onto open grass before forest: a forested pixel counts as
 /// FIELD_FOREST_DETOUR pixels further from the farm - except within
 /// FIELD_CLEAR_NEAR of it, where the trees are cleared first so the farmers
