@@ -234,6 +234,7 @@ impl Settings {
             ("DROP A PICKED COMPANY", "CTRL+CLICK", ""),
             ("KEEP THE PICKED IN A GROUP", "CTRL+GROUP", "SHIFT+GROUP"),
             ("MOVE AND FIGHT", "CTRL+RIGHT-CLICK", ""),
+            ("ADD A STOP TO THE WAY", "SHIFT+RIGHT-CLICK", ""),
             ("STAR ALL SITES OF A KIND", "CTRL+CLICK", ""),
             ("BIGGER STEPS ON - AND +", "SHIFT+CLICK", "CTRL+CLICK"),
         ]

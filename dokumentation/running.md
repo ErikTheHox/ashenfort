@@ -273,6 +273,7 @@ target-dir = "/home/<you>/.cache/cargo-target/ashenfort"
 | Right click, `Esc` | Close one thing at a time: the tool, the help, a building's card and its marks together (one press since 2026-11-26), the panels, the build list. With nothing left, `Esc` asks for the game menu; a right click never does (with nothing in hand a right click closes as `Esc` since 2026-11-26, except where it sets a garrison's rally point or moves picked companies; with a building in hand it puts it away, a wall drawn out is kept) |
 | Right click or right drag, companies picked | Move them there, each kept where it was from the others; dragged, the line is their new front, shared out by their sizes, each soldier's spot shown as a dot while dragging, facing to the line's left. A right click on one of the dead sends them against its army (since 2026-12-02) |
 | Ctrl with the right click or drag, companies picked | The same, fighting what they meet on the way (since 2026-12-04) |
+| Shift with the right click, companies picked | One more stop on their way, after where they are sent (since 2026-12-04) |
 | `Esc` with nothing open | The game menu, the game paused behind it: `RESUME`, `SAVE`, `LOAD`, `SETTINGS`, `KEY BINDINGS`, `QUIT TO THE TITLE`, `QUIT` (both ask first: YES or NO, `Esc` is no). `Esc` closes it (or goes back from a page in it) |
 | `Space`, or the `II` button | Pause |
 | `1` `2` `3` `4`, or the buttons | The speed: ×1, ×2, ×4, ×8, while no build menu list is open - with one open a digit picks from it (since 2026-11-24; `F` the next speed from 2026-11-23, `1`-`4` before). GAME SPEED: NEXT is in the key list without a key, to bind |
@@ -333,7 +334,7 @@ speeds' digits and `F`. Click a key and press another - with `Ctrl`, `Shift` or 
 the middle mouse button (since 2026-12-03); whatever had that key - another
 action, or the same action's other slot - takes the old one (or none, for an empty slot), so no
 key does two things. A right click clears a key; an empty slot shows a dash. `RESET ALL` puts the
-game's own keys back. When not all the rows fit (in the window as it opens, 1280 x 720, 9 of 52
+game's own keys back. When not all the rows fit (in the window as it opens, 1280 x 720, 9 of 53
 show), a scrollbar stands at their right (since 2026-11-23): the wheel scrolls, the thumb is
 dragged, a click on the groove above or below it moves a page. The build menu
 shows the keys as bound; the help (`F1`) and the first hint still name the game's own.
@@ -396,7 +397,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `horde` | Thirty skeletons, a giant and three hounds (since 2026-12-01: hunting about the raid) coming in on a town through a band of forest (`--size 512`), arrayed as a raid comes (`dead::Muster`): spread out on the way (`horde_coming`), coming out of the wood in ranks and halting before the town (`horde_forest`), up against the town hall (`horde_through`), and the trodden way and the giant's cut left behind (`horde_trail`); prints how wide the crowd is and how far apart |
 | `giants` | A giant and four skeletons at a wall sealed against rock: on the way in, the club brought down on the wall, the gap with the giant through, and the builders raising it again; then a ballista behind the wall shooting a second giant down (see `dokumentation/giants/`; `--size 512`) |
 | `cannon` | Black powder: a cannon tower set onto a wall, its crew of four at the cannon (`cannon_tower`), and 64 skeletons (`AF_DEAD` for more) coming in close order - a shell on its way (`cannon_shot`), its burst (`cannon_burst`), its wave of fire (`cannon_fire`), the ground after (`cannon_after`); prints how many of the dead each shell felled (7, 8, 8, 6, 8, then fewer as they thin) |
-| `explore` | A new game as it starts (since 2026-12-04): the town hall and its four militia close up and from afar, the hall's PLAN and ARMY tabs, and the map after the militia's walk 640 px west |
+| `explore` | A new game as it starts (since 2026-12-04): the town hall and its four militia close up and from afar, the hall's PLAN and ARMY tabs, the militia's way with its stops, and the map after the militia's walk 640 px west |
 | `lairs` | The dead asleep on a new map (since 2026-12-03): each lair printed; the home iron's, one with giants and a camp close by, and the whole map |
 | `salvage` | Pulled down by the player (2026-12-01): a storage yard full of wood, stone, coal, iron ore and clay and a smithy pulled down, their stacks printed and shown (`salvage_stacks`), then a house marked over the smithy's stack (`salvage_site`) |
 | `mortar` | Magic, the top weapon (2026-12-01): a thunder mortar 60 px behind a wall, its crew of six (`thunder_mortar`), 96 skeletons and 2 giants (`AF_DEAD`, `AF_GIANTS`) coming in close order - a shell high on its arc (`thunder_shot`), its burst with the forks of lightning (`thunder_burst`), its fire (`thunder_fire`); prints what each shell felled |
@@ -970,8 +971,9 @@ Run by hand:
 
 - `the_fog_hides_the_dead_but_marks_the_main_army`: The dead are seen only near the town's own; the main army is marked, a raiding party is not; a lair once seen stays known; and the debug tools' switch shows it all
 
-### `tests/fight.rs` (7)
+### `tests/fight.rs` (8)
 
+- `shift_with_the_right_button_adds_stops_to_the_way`: Shift with the right click adds stops to the picked company's way: it passes each in turn, and any other order drops them.
 - `ctrl_with_the_right_button_sends_a_company_fighting`: Ctrl with the right click, or with the line drawn, sends the picked company on fighting; without it, on past the dead.
 - `a_company_still_gathering_forms_up_first`: Called out just now, its soldiers still far from their places, a company forms up before it attacks.
 - `a_fight_shows_on_those_struck_and_the_companys_strength`: Those struck show it for a moment, and a company's strength, full before the fight, goes down with the blows and the fallen.
