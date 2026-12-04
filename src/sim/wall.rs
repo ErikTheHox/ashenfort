@@ -412,6 +412,10 @@ impl Piece {
         let up = (progress * 256.0) as u32;
         for &(x, y, m, along) in &self.px {
             let i = world.idx(x as usize, y as usize);
+            // (Loose stones lie till they are mined, as on any site.)
+            if world.cover[i] == C_STONES && progress < 1.0 {
+                continue;
+            }
             // (Stakes not yet up: the earth they go in, walked over.)
             world.cover[i] = if (along as u32) < up { m } else if is_trap(m) { M_CHURNED } else { M_TRENCH };
             world.wear[i] = 0;
@@ -435,17 +439,6 @@ impl Piece {
         for &(x, y, ..) in self.px.iter().step_by(64) {
             world.touch(x as usize, y as usize);
         }
-    }
-
-    /// Fells the trees on its pixels; how many pixels of canopy came down.
-    pub fn clear(&self, world: &mut World) -> u32 {
-        let mut felled = 0;
-        for &(x, y, ..) in &self.px {
-            let i = world.idx(x as usize, y as usize);
-            felled += (world.canopy[i] != 0) as u32;
-            world.canopy[i] = 0;
-        }
-        felled
     }
 
     pub fn holds(&self, x: i32, y: i32) -> bool {

@@ -3526,13 +3526,9 @@ impl Pose {
         Ok(door)
     }
 
-    /// Prepares the ground for a new site: the trees around it are cleared,
-    /// and a patch of bare earth marks the door (a house starts on clean
-    /// ground). Returns how many pixels of canopy came down, which is wood for
-    /// the village.
     /// Wears the way in to a new site. (Its trees stand till they are
-    /// felled: `Game::site_tree`; any left when it is finished go then,
-    /// `clear_canopy`.)
+    /// felled: `Game::to_clear`; any left when it is finished are felled
+    /// then, `Game::clear_rest`.)
     pub fn clear_ground(&self, world: &mut World, door: (u16, u16)) {
         // (A stack lies on the ground, stamped on nothing: `Kind::Stack`.)
         if self.kind == Kind::Stack {
@@ -3544,7 +3540,7 @@ impl Pose {
                 for k in -3..=3 {
                     for d in 0..6 {
                         let (x, y) = self.world(k as f32, side * (WALL_WIDTH / 2.0 + 5.0 + d as f32));
-                        if world.inside(x as i32, y as i32) && world.cover[world.idx(x as usize, y as usize)] < C_BUILDING {
+                        if world.inside(x as i32, y as i32) && world.cover[world.idx(x as usize, y as usize)] < C_BUILDING && world.canopy[world.idx(x as usize, y as usize)] == 0 {
                             world.add_wear(x as usize, y as usize, 150);
                         }
                     }
@@ -3555,26 +3551,13 @@ impl Pose {
         for dy in -patch..=patch {
             for dx in -patch..=patch {
                 let (x, y) = (door.0 as i32 + dx, door.1 as i32 + dy);
-                if dx * dx + dy * dy <= 24 && world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] < C_BUILDING {
+                // (Not under a tree: worn, its crown would be gone with no axe
+                // to it.)
+                if dx * dx + dy * dy <= 24 && world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] < C_BUILDING && world.canopy[world.idx(x as usize, y as usize)] == 0 {
                     world.add_wear(x as usize, y as usize, 150);
                 }
             }
         }
-    }
-
-    /// The canopy over it and SITE_MARGIN round it, gone: for a building put
-    /// up whole, or finished with a crown still over it.
-    pub fn clear_canopy(&self, world: &mut World) {
-        // (A stack lies on the ground, stamped on nothing: `Kind::Stack`.)
-        if self.kind == Kind::Stack {
-            return;
-        }
-        self.pixels(SITE_MARGIN, |x, y, _, _| {
-            if world.inside(x, y) {
-                let i = world.idx(x as usize, y as usize);
-                world.canopy[i] = 0;
-            }
-        });
     }
 
     /// Writes the building into the world. `progress` (0..=1) is how much of it
@@ -3588,7 +3571,7 @@ impl Pose {
         let parts = self.parts();
         self.pixels(0.0, |x, y, u, v| {
             let i = world.idx(x as usize, y as usize);
-            // (Loose stones lie till they are cut, a moment later: `Game::clear_stones`.)
+            // (Loose stones on a site lie till they are mined: `Game::to_clear`.)
             if world.cover[i] == C_STONES && progress < 1.0 {
                 return;
             }
@@ -4139,8 +4122,8 @@ impl Pose {
     /// The ground of its yard beyond its own parts, as world pixels: a
     /// mine's horse gin and pen, an animal farm's pen.
     /// Nothing for a building without one. Cleared of trees and
-    /// loose stones with the rest of the site (`Game::site_tree`,
-    /// `Game::clear_stones`; the owner's, 2026-11-29).
+    /// loose stones with the rest of the site (`Game::to_clear`; the
+    /// owner's, 2026-11-29).
     pub fn yard_ground(&self, mut f: impl FnMut(i32, i32) -> bool) -> Option<(i32, i32)> {
         let pen = self.pen_box();
         let ((u0, u1), (v0, v1)) = match (pen, self.kind) {
@@ -4550,8 +4533,9 @@ pub struct Building {
     /// A wall's section or a gatehouse a giant knocked down: a site again,
     /// raised before any other (`Game::batter`).
     pub broken: bool,
-    /// A site with trees still standing on it: they are felled first -
-    /// clearance - and lie on it as its first timber (`Game::site_tree`).
+    /// A site with trees standing or loose stones lying on it: they are
+    /// felled and mined first - clearance - and are its first timber and
+    /// stone (`Game::to_clear`).
     pub trees: bool,
     /// A town hall's or a town planner's "auto build" box unticked: the
     /// villagers found nothing of their own in its build area (the owner,
@@ -4920,6 +4904,46 @@ impl Building {
     /// come on top (`Game::plan_logistics`).
     pub fn hauler_places(&self) -> u8 {
         (LOGISTICS_STAFF * if self.upgraded { 2 } else { 1 }).min(self.staff.unwrap_or(u8::MAX))
+    }
+
+    /// Calls `f` for the ground its trees and loose stones are cleared off
+    /// (`Game::to_clear`): under it and SITE_MARGIN round it, where its wood
+    /// box, garden, hives and the things of its yard are set out, an
+    /// alehouse's drinking yard, the lane to a pen's gate, the doorway - and
+    /// with `pens` a pen or a mine's horse gin. A wall's: its own pixels.
+    pub fn ground(&self, pens: bool, mut f: impl FnMut(i32, i32)) {
+        let p = &self.pose;
+        if let Some(line) = self.line.as_deref() {
+            return line.px.iter().for_each(|&(x, y, ..)| f(x as i32, y as i32));
+        }
+        // (A stack lies on the ground, whatever grows there.)
+        if p.kind == Kind::Stack {
+            return;
+        }
+        p.pixels(SITE_MARGIN, |x, y, _, _| f(x, y));
+        p.woodbox(&mut f);
+        p.garden(&mut f);
+        p.yard(|x, y, _| f(x, y));
+        if p.kind == Kind::Farm {
+            p.hives(|x, y, _| f(x, y));
+        }
+        if p.kind.keeps_ground() && (pens || p.kind == Kind::Alehouse) {
+            let r = p.reach_all() as i32 + 1;
+            for (x, y) in (-r..=r).flat_map(|dy| (-r..=r).map(move |dx| (p.x as i32 + dx, p.y as i32 + dy))) {
+                if p.owns(x as f32 + 0.5, y as f32 + 0.5) {
+                    f(x, y);
+                }
+            }
+        }
+        if pens {
+            p.yard_ground(|x, y| {
+                f(x, y);
+                false
+            });
+        }
+        for (dx, dy) in (-DOORWAY..=DOORWAY).flat_map(|dy| (-DOORWAY..=DOORWAY).map(move |dx| (dx, dy))) {
+            f(self.door.0 as i32 + dx, self.door.1 as i32 + dy);
+        }
     }
 
     /// Redraws the building as it stands (after its storage slots changed).
