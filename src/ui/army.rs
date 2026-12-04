@@ -970,6 +970,28 @@ impl Session {
         }
     }
 
+    /// A group's key (`Key::Group`): the companies picked kept in it, with
+    /// `keep`; else those in it picked - and picked already, the view to them.
+    pub(super) fn group_key(&mut self, group: u8, keep: bool) {
+        if keep {
+            for (c, was) in self.game.companies.iter().map(|c| (c.id, c.group)).collect::<Vec<_>>() {
+                let now = if self.picked.contains(&c) { group } else if was == group { 0 } else { was };
+                let _ = self.game.apply(Command::Group(c, now));
+            }
+            return self.say(if self.picked.is_empty() { "GROUP EMPTIED" } else { "GROUP KEPT" });
+        }
+        let of: Vec<u32> = self.game.companies.iter().filter(|c| c.group == group).map(|c| c.id).collect();
+        if of.is_empty() {
+            self.say("NO COMPANY IN THAT GROUP - CTRL AND ITS KEY KEEPS THOSE PICKED");
+        } else if self.picked == of {
+            if let Some(at) = self.company_now(of[0]) {
+                (self.cam.x, self.cam.y) = at;
+            }
+        } else {
+            (self.picked, self.menu) = (of, None);
+        }
+    }
+
     /// The view taken to company `c`, as close as it goes (the ladder's
     /// first step): over the middle of its front line when it is formed up
     /// out of doors (where it stands or marches - stragglers make for it),
@@ -1188,6 +1210,33 @@ mod tests {
         assert_eq!(eye(&mut s), (800.0, 512.0), "out: over its front line, at the rally point");
         s.game.companies[0].formed = false;
         assert_eq!(eye(&mut s), (600.0, 512.0), "at home: over its garrison");
+    }
+
+    /// Ctrl and a group's key keeps the companies picked in it (out of it
+    /// those no longer picked), the key alone picks them, and again takes
+    /// the view to them (the owner, 2026-12-04).
+    #[test]
+    fn a_groups_key_keeps_and_picks_companies() {
+        let mut game = Game::with_world(crate::world::World::blank(1024), 7);
+        (game.autonomy, game.camping) = (false, false);
+        let pose = |kind, x, y| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        game.place_built(pose(Kind::TownHall, 300.0, 512.0)).unwrap();
+        let g = game.place_built(pose(Kind::Garrison, 600.0, 512.0)).unwrap();
+        game.apply(Command::Rally(g, Some((800.0, 512.0)))).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 100.0, y: 100.0, zoom: 8 });
+        for _ in 0..3 {
+            s.army_act(ArmyAct::Hire(g, crate::sim::war::Arm::Bow));
+        }
+        let ids: Vec<u32> = s.game.companies.iter().map(|c| c.id).collect();
+        s.picked = ids[..2].to_vec();
+        s.group_key(1, true);
+        s.picked = vec![ids[0], ids[2]];
+        s.group_key(1, true);
+        s.picked.clear();
+        s.group_key(1, false);
+        assert_eq!((&s.picked, s.cam.x), (&vec![ids[0], ids[2]], 100.0), "picked, the view where it was");
+        s.group_key(1, false);
+        assert_eq!((s.cam.x, s.cam.y), (800.0, 512.0), "again: the view to them");
     }
 
     /// A tower's panel has a slider for its crew: pressed two fifths along,
