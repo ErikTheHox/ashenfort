@@ -1454,15 +1454,15 @@ its rail, eight to a center, noses in the hay. A logistics center gathers carts,
 the other stores.
 
 **A site is cleared whole before anything goes up** (the owner's, 2026-11-29): its builders fell
-every tree on all of its ground - its buildings and, beyond them, a
-mine's horse gin and pen, a sheep, pig or horse farm's pen. What they leave, and the trees of a
-building put up whole, are felled by its people first: a new mine's miners, a shepherd, a horse
-breeder, before their own work; the trees are wood for the village.
-
-**Loose stones at a building are cut at once as it is placed** (the owner's, 2026-12-04): under it,
-in its yard or pen and before its door. Their stone goes to the building as far as it needs it, the
-rest into the stores. (Its builders mined them one by one before: a house on stones took 22 hours
-to build, not 5.) The stones in a farm's field are still its farmers' to gather.
+every tree and then mine every loose stone on all of its ground - under it, a strip of 6 px round it
+(since 2026-12-04, the owner's; 2 before), at its door, in its garden and yard, and a mine's horse gin or
+an animal farm's pen. No tree or stone there is ever just gone (the
+owner, 2026-12-04: "we should always clear the stones like we clear trees"): the wood and the stone go
+to the building as far as it needs them, and the rest waits there for the haulers. A stone takes as
+long as a tree. Only the town hall and its stores, which stand at once at the start of a game, have
+theirs cleared at once, and the wood and stone are kept. What its builders leave of a pen's trees, its
+own people fell first: a new mine's miners, a shepherd, a horse breeder. The trees and stones in a
+farm's field are its farmers' to clear.
 
 Every horse belongs somewhere: to a mine, a fire brigade or a mason's, to a horse farm, or - one that came
 with settlers - to the nearest horse farm, else a logistics center (farms kept two in a pen by the barn

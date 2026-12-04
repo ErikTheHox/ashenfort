@@ -279,9 +279,11 @@ impl Game {
         // (Whole: a cottage's work is half a town house's, and it stood damaged.)
         h.progress = h.kind().build_work();
         pose.clear_ground(&mut self.world, door);
-        h.restamp(&mut self.world);
         self.buildings[a as usize] = Some(h);
-        self.clear_stones(a);
+        self.clear_rest(a);
+        if let Some(h) = self.buildings[a as usize].as_ref() {
+            h.restamp(&mut self.world);
+        }
         self.rebuild_nav_around(&pose);
         self.cheers.push(a);
     }
