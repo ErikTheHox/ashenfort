@@ -622,11 +622,10 @@ fn gathered(kind: Kind) -> Vec<Batch> {
 
 /// What a garrison hires, as a band: a villager and the kit each recruit
 /// takes from the stores > the troop (the owner, 2026-12-01: "like the
-/// producing buildings"). (The militia at the garrison since 2026-11-30;
-/// at the militia hall till then.)
+/// producing buildings"). (The militia at the town hall since 2026-12-04.)
 fn hired(kind: Kind) -> Vec<Batch> {
     let arms: &[Arm] = match kind {
-        Kind::Garrison => &[Arm::Sword, Arm::Bow, Arm::Militia],
+        Kind::Garrison => &[Arm::Sword, Arm::Bow],
         _ => &[],
     };
     arms.iter()
@@ -1488,12 +1487,22 @@ impl Session {
         Session::start(&Setup::plain(size, seed))
     }
 
-    /// A new game as set up.
+    /// A new game as set up, its hall still to be placed: the tests' and the
+    /// headless runs' (`new_game` is the player's).
     pub fn start(setup: &Setup) -> Session {
         let (x, y) = setup.layout.start(setup.size);
         // (The town hall in hand from the start: the owner, 2026-11-26. No
         // window over it since 2026-12-04, the owner's.)
         Session { tool: HALL_BUTTON, ..Session::with_game(Game::start(setup), Camera { x, y, zoom: 1 }) }
+    }
+
+    /// A new game as played: the town hall standing (`Game::found_town`).
+    pub fn new_game(setup: &Setup) -> Session {
+        let mut s = Session { tool: Tool::None, ..Session::start(setup) };
+        if let Some(at) = s.game.found_town() {
+            (s.cam.x, s.cam.y) = at;
+        }
+        s
     }
 
     /// A session on a game made or loaded, the camera where given.
@@ -2554,7 +2563,7 @@ impl Session {
         }
         // A right click on the map with nothing in hand and a garrison's
         // panel open: its rally point there (the owner, 2026-11-26).
-        let rally = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::is_garrison(b.kind()) && !matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar))).filter(|_| right_click && !in_hand && !over_ui && self.picked.is_empty());
+        let rally = [self.pinned, self.held].into_iter().flatten().find(|&i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && crate::sim::war::raises(b.kind()) && (self.game.hall != Some(i) || self.store_tab.contains(&i)) && !matches!(b.kind(), Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar))).filter(|_| right_click && !in_hand && !over_ui && self.picked.is_empty());
         // Any other right click (not a drag) with nothing in hand closes as
         // Esc does - but never asks for the game menu (the owner,
         // 2026-11-26). (With a building in hand it puts it away; a wall
@@ -4245,7 +4254,7 @@ impl Session {
         let z = self.cam.zoom as f32;
         let r = (NODE_REACH / z).max(3.0);
         for &(x, y, ore) in &self.game.world.nodes {
-            if Some(ore) != kind.vein() {
+            if Some(ore) != kind.vein() || !self.game.known(x, y) {
                 continue;
             }
             let (cx, cy) = self.cam.to_frame(fw, fh, x, y);
@@ -4581,9 +4590,12 @@ impl Session {
                     map[k] = crate::render::palette::mix(map[k], MINIMAP_ROOF, strength);
                 }
             }
-            // Out of sight, dim.
+            // Out of sight, dim; not explored, black.
             for (k, c) in map.iter_mut().enumerate() {
-                if !self.game.sees((k as i32 % fw) as f32 * cell, (k as i32 / fw) as f32 * cell) && self.game.hall.is_some() {
+                let (wx, wy) = ((k as i32 % fw) as f32 * cell, (k as i32 / fw) as f32 * cell);
+                if !self.game.known(wx, wy) {
+                    *c = [0; 3];
+                } else if !self.game.sees(wx, wy) && self.game.hall.is_some() {
                     *c = crate::render::fog::fogged(*c, 0);
                 }
             }
@@ -6991,8 +7003,8 @@ mod tests {
         assert_eq!(art::BUILDING_NAMES[menu_picture(Tool::Build(Kind::TownPlanner))], "town_planner");
     }
 
-    /// A new game starts with the town hall in hand (the owner, 2026-11-26)
-    /// and the minimap up, a click on it moving the view and placing nothing
+    /// A game whose hall is still to be placed starts with it in hand (the owner,
+    /// 2026-11-26) and the minimap up, a click on it moving the view and placing nothing
     /// (2026-12-04); a game loaded starts with nothing in hand.
     #[test]
     fn a_new_game_starts_with_the_town_hall_in_hand() {

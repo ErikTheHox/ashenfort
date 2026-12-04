@@ -853,6 +853,9 @@ impl Game {
         if self.hall.is_none() {
             return Err("BUILD A TOWN HALL FIRST");
         }
+        if plan.sections.iter().any(|s| !self.known(s.0.x, s.0.y)) {
+            return Err("NOT EXPLORED YET");
+        }
         if plan.sections.iter().any(|s| self.held_by_lair(s.0.x, s.0.y)) {
             return Err("THE DEAD HOLD THIS GROUND");
         }

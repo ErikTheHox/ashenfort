@@ -623,21 +623,24 @@ fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
     takes
 }
 
-/// What a garrison's soldiers fight with, by its kind: a tower's and a
-/// ballista's crew bowmen. A garrison raises swordsmen, bowmen and militia
-/// (one for all three, the owner's: since 2026-11-26 and 2026-11-30), each
-/// company of the arm it is hired as (`Company::arm`); for it this is the
-/// first, swordsmen.
-pub fn arm_of(b: &Building) -> Arm {
-    match b.kind() {
-        Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar => Arm::Bow,
-        _ => Arm::Sword,
-    }
-}
-
 /// Garrisons, of every kind.
 pub fn is_garrison(kind: Kind) -> bool {
     matches!(kind, Kind::Garrison | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar)
+}
+
+/// Where companies and crews are raised: the garrisons, and the town hall
+/// (the militia: the owner, 2026-12-04).
+pub fn raises(kind: Kind) -> bool {
+    is_garrison(kind) || kind == Kind::TownHall
+}
+
+/// What a building raises, each company of the arm it is hired as.
+pub fn arms_of(b: &Building) -> &'static [Arm] {
+    match b.kind() {
+        Kind::Garrison => &[Arm::Sword, Arm::Bow],
+        Kind::TownHall => &[Arm::Militia],
+        _ => &[Arm::Bow],
+    }
 }
 
 /// How many soldiers a garrison holds: a tower its own crew of TOWER_ARCHERS
@@ -736,7 +739,7 @@ impl Game {
     /// How many more a garrison has room to raise: as many as it houses,
     /// less its soldiers and the recruits its companies still wait for.
     pub fn room_in(&self, g: u16) -> u32 {
-        let Some(b) = self.buildings.get(g as usize).and_then(|b| b.as_ref()).filter(|b| is_garrison(b.kind())) else { return 0 };
+        let Some(b) = self.buildings.get(g as usize).and_then(|b| b.as_ref()).filter(|b| raises(b.kind())) else { return 0 };
         holds(b).saturating_sub(b.residents as u32 + self.to_raise(g))
     }
 
@@ -744,15 +747,14 @@ impl Game {
     /// villagers can be spared (`recruit`) and meet at the garrison's rally
     /// point, to stand there on guard.
     pub(super) fn hire(&mut self, g: u16, size: u8, arm: Arm) -> Result<u32, &'static str> {
-        let b = self.buildings.get(g as usize).and_then(|b| b.as_ref()).filter(|b| is_garrison(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
+        let b = self.buildings.get(g as usize).and_then(|b| b.as_ref()).filter(|b| raises(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
         if !b.built {
             return Err("THE GARRISON IS NOT BUILT YET");
         }
-        // (A garrison's company is of the arm it is hired as - one garrison
-        // for both since 2026-11-26, the owner's; any other's of its own,
-        // whatever is asked.)
+        // (Of an arm raised there, whatever is asked.)
         let tower = crew_post(b.kind());
-        let arm = if b.kind() == Kind::Garrison { arm } else { arm_of(b) };
+        let arms = arms_of(b);
+        let arm = if arms.contains(&arm) { arm } else { arms[0] };
         // (A company up to GARRISON_SIZE, however many the garrison has out
         // already - the owner, 2026-11-24; a tower's or a ballista's crew
         // no more than it holds.)
@@ -834,7 +836,7 @@ impl Game {
     fn enlist(&mut self, g: usize) -> bool {
         let day = self.clock.day();
         {
-            let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && is_garrison(b.kind())) else { return false };
+            let Some(b) = self.buildings[g].as_ref().filter(|b| b.built && raises(b.kind())) else { return false };
             if crew_post(b.kind()) && b.residents as u32 >= holds(b) {
                 return false;
             }
@@ -1235,6 +1237,8 @@ impl Game {
     /// those up on a wall stay there.)
     fn better_kits(&mut self) {
         let depots: Vec<u16> = (0..self.buildings.len() as u16).filter(|&i| matches!(self.kind_of(i), Some(Kind::Armory | Kind::ArrowSupply))).collect();
+        // (The hall keeps nothing: its militia's leather is in the yards.)
+        let yards: Vec<u16> = (0..self.buildings.len() as u16).filter(|&i| matches!(self.kind_of(i), Some(Kind::StorageYard | Kind::Yard))).collect();
         let mut claimed: Vec<(u16, Cargo, u32)> = Vec::new();
         let mut soldiers = std::mem::take(&mut self.soldiers);
         for s in soldiers.iter_mut().filter(|s| s.work.is_none() && s.up.is_none() && matches!(s.duty, Duty::Garrison | Duty::Line)) {
@@ -1251,7 +1255,8 @@ impl Game {
                 let held = self.buildings.get(i as usize).and_then(|b| b.as_ref()).filter(|b| b.built).map_or(0, |b| b.goods[c as usize]);
                 held.saturating_sub(claimed.iter().filter(|&&(j, d, _)| (j, d) == (i, c)).map(|&(.., n)| n).sum())
             };
-            let near = depots.iter().copied().chain([s.garrison]).chain(self.kitchen_of(s.company)).filter_map(|i| {
+            let hall = self.hall == Some(s.garrison);
+            let near = depots.iter().chain(yards.iter().filter(|_| hall)).copied().chain([s.garrison]).chain(self.kitchen_of(s.company)).filter_map(|i| {
                 let door = self.buildings.get(i as usize)?.as_ref()?.door_px();
                 let takes = kit_from(s, |c| left(i, c));
                 let d = (door.0 - s.x).hypot(door.1 - s.y);
@@ -1461,7 +1466,7 @@ impl Game {
                         s.timer = 0;
                         continue;
                     }
-                    if daytime && k < DRILL_PLACES && !called {
+                    if daytime && k < DRILL_PLACES && !called && kind == Kind::Garrison {
                         if !s.drilling {
                             (s.x, s.y, s.drilling) = (back.0, back.1, true);
                         }
@@ -2332,7 +2337,7 @@ impl Game {
         if let Some(p) = at {
             self.standable(p)?;
         }
-        let b = self.buildings.get_mut(g as usize).and_then(|b| b.as_mut()).filter(|b| is_garrison(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
+        let b = self.buildings.get_mut(g as usize).and_then(|b| b.as_mut()).filter(|b| raises(b.kind())).ok_or("THAT IS NOT A GARRISON")?;
         b.rally = at;
         Ok(())
     }

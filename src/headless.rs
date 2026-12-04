@@ -99,6 +99,7 @@ pub fn run(args: &Args) {
         "title" => return title_scene(args),
         "tools" => return tools_shots(args),
         "assault" => return assault(args),
+        "explore" => return explore(args),
         "swords" => return swords(args),
         "wave" => return wave(args),
         "promo" => return crate::promo::run(args),
@@ -4580,6 +4581,35 @@ fn tools_shots(args: &Args) {
     go(&mut session, &mut tools, input, Some("tools_enemies_page"));
 }
 
+/// A new game as it starts, and explored (the owner, 2026-12-04): the town
+/// hall with its four militia, close up and from afar; the hall's window, on
+/// its plan and on its army; and after the militia's walk out west.
+fn explore(args: &Args) {
+    use crate::sim::{Command, Setup};
+    let mut s = crate::ui::Session::new_game(&Setup::plain(args.size, args.seed));
+    let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
+    let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+    let mut shot = |s: &mut crate::ui::Session, name: &str, zoom: i32| {
+        s.cam.zoom = zoom;
+        s.frame(&still, 0.0, &mut world, &mut ui);
+        save_png(&under(&world, &ui), &Path::new(&args.out).join(format!("{name}.png")), 1);
+    };
+    let home = (s.cam.x, s.cam.y);
+    (0..300).for_each(|_| s.game.tick());
+    shot(&mut s, "start", 1);
+    shot(&mut s, "start_far", 4);
+    let hall = s.game.hall.unwrap_or_default();
+    s.pinned = Some(hall);
+    shot(&mut s, "hall_plan", 1);
+    s.store_tab = vec![hall];
+    shot(&mut s, "hall_army", 1);
+    (s.pinned, s.store_tab) = (None, Vec::new());
+    let company = s.game.companies[0].id;
+    println!("sent west: {:?}", s.game.apply(Command::Move(company, (home.0 - 640.0, home.1))));
+    (0..3000).for_each(|_| s.game.tick());
+    shot(&mut s, "explored", 4);
+}
+
 /// How a wave meets a wall, measured (`dokumentation/horde-plan.md`): on
 /// flat open ground a town hall inside a closed square of stone wall 640 px
 /// a side - a gatehouse in the middle of its east side unless `AF_GATE=0`,
@@ -4609,8 +4639,8 @@ fn tools_shots(args: &Args) {
 /// A field battle (the owner, 2026-12-01: "swordsmen tear thru the enemy
 /// like paper"): `AF_MEN` soldiers (60) of an instant company - armed,
 /// armoured and drilled, as the debug tools raise them; `AF_RAW=1` without
-/// the armour and the drill - swordsmen of a garrison, or militia of one
-/// with `AF_ARM=militia` (of a militia hall till 2026-11-30), formed up in the open 160 px east of
+/// the armour and the drill - swordsmen of a garrison, or the town
+/// hall's militia with `AF_ARM=militia`, formed up in the open 160 px east of
 /// a town hall, and a wave of `AF_DEAD` skeletons (200), `AF_GIANTS` giants
 /// (4) and `AF_CROWS` crows (0) risen at the east edge coming on them.
 /// `AF_ORDER=hold` or `attack` (guard), `AF_RANK` how many across (10),
@@ -4625,14 +4655,14 @@ fn swords(args: &Args) {
     let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
     let (men, dead, giants, crows, raw) = (env("AF_MEN", 60), env("AF_DEAD", 200), env("AF_GIANTS", 4), env("AF_CROWS", 0), env("AF_RAW", 0) != 0);
     let militia = std::env::var("AF_ARM").is_ok_and(|a| a == "militia");
-    let (arm, hall, name) = if militia { (Arm::Militia, Kind::Garrison, "militia") } else { (Arm::Sword, Kind::Garrison, "swordsmen") };
+    let (arm, name) = if militia { (Arm::Militia, "militia") } else { (Arm::Sword, "swordsmen") };
     let size = 2048;
     let mut game = Game::with_world(World::blank(size), args.seed);
     (game.autonomy, game.locks_off) = (false, true);
     let c = size as f32 / 2.0;
-    let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c + 0.5, y: c + 0.5, dx: 0.0, dy: 1.0 });
+    let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c + 0.5, y: c + 0.5, dx: 0.0, dy: 1.0 });
     game.debug.instant_garrison = true;
-    let g = game.place_built(Pose { mirror: false, span: 0, kind: hall, x: c - 80.5, y: c + 100.5, dx: 0.0, dy: -1.0 });
+    let g = if militia { hall } else { game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: c - 80.5, y: c + 100.5, dx: 0.0, dy: -1.0 }) };
     match g.and_then(|g| game.apply(Command::Hire(g, men.min(GARRISON_SIZE) as u8, arm))) {
         Ok(()) => {
             let company = game.companies.last().map_or(0, |co| co.id);

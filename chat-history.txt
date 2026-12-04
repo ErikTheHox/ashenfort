@@ -5118,6 +5118,14 @@ start with 2 and 3
 Answered:
   Fixed keys: Greyed-out rows (Recommended)
   Side buttons: Skip side buttons (Recommended)
+all merged
+Lets rework the darkness map, town hall shall instantly be placed once starting the game. it shall just be placed. and exploration will be needed, town hall should now be wher eyou can hire the "milita" remove the other old building. game starts with a militia of 4 alwas, this is so they can explore theworld
+Answered:
+  Old building: Only move the militia (Recommended)
+  Darkness: Black until explored (Recommended)
+  Exploring: Yes, for you and villagers (Recommended)
+  Town hall: Finished at once (Recommended)
+I want to be able to place "walk" lines for a troop i wnat to be able to place path lines like multple check points they need to pass
 
 == Session 26336154 (2026-12-04) ==
 lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games
@@ -5909,3 +5917,4 @@ Make power mine not have an "entrence" i mean the marker/line. add a circkle ind
 2026-12-04 13:31 UTC  PR #292: A house's next roof costs 15 stone or 15 bricks, 10 before
 2026-12-04 13:37 UTC  PR #293: The fog of war - the dead seen only near the town's own, a skull on the main army, lairs hidden till found, a switch in the debug tools
 2026-12-04 17:46 UTC  PR #294: Powder mines have no door and show their blast as a ring; one going off sets off those within it
+2026-12-04 17:56 UTC  PR #295: The town hall stands from the start with four militia, hired there from now on; the land is black till explored, and nothing is built there

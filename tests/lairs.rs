@@ -60,15 +60,14 @@ fn town(militia: u8, mix: RaidMix) -> (Game, u32) {
     game.autonomy = false;
     game.camping = false;
     game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
-    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    let g = game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
     for y in [930.0, 960.0, 990.0, 1060.0, 1090.0] {
         game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
     }
-    let g = game.place_built(pose(Kind::Garrison, 680.0, 1024.0, -1.0, 0.0)).unwrap();
     game.add_settlers(30);
     game.set_stock(Cargo::Food, 4_000);
     for c in [Cargo::WoodSpears, Cargo::WoodShields] {
-        game.put(g, c, 40);
+        game.set_stock(c, 40);
     }
     game.lay_lair((1200.0, 1024.0), mix);
     game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();

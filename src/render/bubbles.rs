@@ -120,7 +120,7 @@ pub fn bubbles_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let mut shown = 0;
     // Those talking first - each pair by turns - and then the lone thoughts.
     for talking in [true, false] {
-        for n in &game.npcs {
+        for n in game.npcs.iter().filter(|n| game.known(n.x, n.y)) {
             if shown >= MAX_BUBBLES {
                 return;
             }
