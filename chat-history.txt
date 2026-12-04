@@ -5908,3 +5908,4 @@ Make power mine not have an "entrence" i mean the marker/line. add a circkle ind
 2026-12-04 13:20 UTC  PR #291: A shell's ring of fire grows in 0.4 seconds, not 0.6
 2026-12-04 13:31 UTC  PR #292: A house's next roof costs 15 stone or 15 bricks, 10 before
 2026-12-04 13:37 UTC  PR #293: The fog of war - the dead seen only near the town's own, a skull on the main army, lairs hidden till found, a switch in the debug tools
+2026-12-04 17:46 UTC  PR #294: Powder mines have no door and show their blast as a ring; one going off sets off those within it
