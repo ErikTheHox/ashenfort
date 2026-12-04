@@ -398,7 +398,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `giants` | A giant and four skeletons at a wall sealed against rock: on the way in, the club brought down on the wall, the gap with the giant through, and the builders raising it again; then a ballista behind the wall shooting a second giant down (see `dokumentation/giants/`; `--size 512`) |
 | `cannon` | Black powder: a cannon tower set onto a wall, its crew of four at the cannon (`cannon_tower`), and 64 skeletons (`AF_DEAD` for more) coming in close order - a shell on its way (`cannon_shot`), its burst (`cannon_burst`), its wave of fire (`cannon_fire`), the ground after (`cannon_after`); prints how many of the dead each shell felled (7, 8, 8, 6, 8, then fewer as they thin) |
 | `explore` | A new game as it starts (since 2026-12-04): the town hall and its four militia close up and from afar, the hall's PLAN and ARMY tabs, the militia's way with its stops, and the map after the militia's walk 640 px west |
-| `lairs` | The dead asleep on a new map (since 2026-12-03): each lair printed; the home iron's, one with giants and a camp close by, and the whole map |
+| `lairs` | The dead asleep on a new map (since 2026-12-03): each lair printed; the home iron's, one with giants, a camp and a small group in the woods close by, and the whole map |
 | `salvage` | Pulled down by the player (2026-12-01): a storage yard full of wood, stone, coal, iron ore and clay and a smithy pulled down, their stacks printed and shown (`salvage_stacks`), then a house marked over the smithy's stack (`salvage_site`) |
 | `mortar` | Magic, the top weapon (2026-12-01): a thunder mortar 60 px behind a wall, its crew of six (`thunder_mortar`), 96 skeletons and 2 giants (`AF_DEAD`, `AF_GIANTS`) coming in close order - a shell high on its arc (`thunder_shot`), its burst with the forks of lightning (`thunder_burst`), its fire (`thunder_fire`); prints what each shell felled |
 | `mage` | Magic (2026-12-01): a mage tower set onto a wall, its mage at the crystal (`mage_tower`), 48 skeletons (`AF_DEAD` for more) coming in close order, a necromancer behind them and 6 crows over them - a bolt jumping through them by day and by night (`mage_bolt`, `mage_bolt_night`); prints what each bolt felled, the bolt that felled the necromancer, and the rune stones left |
@@ -994,7 +994,7 @@ Run by hand:
 
 ### `tests/lairs.rs` (5)
 
-- `lairs_lie_out_by_the_edge_and_off_the_roads`: On every layout and the two smaller sizes: the home hills' iron, sulphur and crystal guarded, their stone and coal free; the rest in the band along the edge, off the roads and away from the start; camps among them; and no war for any of them.
+- `lairs_lie_out_by_the_edge_and_off_the_roads`: On every layout and the two smaller sizes: the home hills' iron, sulphur and crystal guarded, their stone and coal free; the rest off the roads and away from the start, the ore's guards and the camps in the band along the edge, small groups of skeletons anywhere; and no war for any of them
 - `ten_militia_clear_the_home_lair`: Asleep, a lair neither moves nor counts as war, and holds its ground; ten militia sent to it clear one of eight, and it leaves a stack and lets the ground go.
 - `a_woken_lair_goes_home_and_sleeps`: Woken and the soldiers gone off again, the lair goes home and sleeps: none of it comes on to the town.
 - `a_lair_drawn_off_fights_on`: Fighting soldiers off from its ground, none of a lair drops asleep beside them.
