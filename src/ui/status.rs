@@ -65,7 +65,7 @@ impl Session {
         if b.disabled {
             return sign(Sign::Disabled, "DISABLED - SWITCHED OFF ON ITS CARD");
         }
-        if places > 0 && b.workers == 0 && b.wanted > 0 {
+        if places > 0 && b.workers == 0 && crate::sim::places(b) > 0 {
             return sign(Sign::NoWorkers, "NOBODY WORKS HERE");
         }
         if let Some((from, _, need, _, _)) = g.recipe_of(i)
@@ -78,14 +78,13 @@ impl Session {
         if crate::sim::haul::pig_feed(b) > 0 && crate::sim::npc::PIG_FEED.iter().all(|&c| b.goods[c as usize] == 0) {
             return short(Cargo::Grain, "OUT OF PIG FEED".to_string());
         }
-        if let Some((c, _)) = crate::sim::haul::supplies(b).into_iter().find(|&(c, _)| b.goods[c as usize] == 0 && g.warns_out_of(c)) {
+        if let Some(&c) = g.out_of(i, b).first() {
             return short(c, format!("OUT OF {}", c.name()));
         }
         if b.horses > 0 && !b.horsed {
             return short(Cargo::Hay, "HORSES NOT FED".to_string());
         }
-        let full = b.yard_room() as u32;
-        if !kind.is_store() && (b.made() as u32 >= full || g.held(b).iter().any(|&(_, n)| n as u32 >= full)) {
+        if !kind.is_store() && (b.made() >= b.yard_room() || g.held(b).iter().any(|&(c, n)| n as u32 >= b.waits_most(c))) {
             return sign(Sign::Full, "FULL - WAITING FOR CARRIERS");
         }
         None
@@ -215,14 +214,14 @@ impl Session {
                 // A fill bar over every store.
                 for (i, b) in g.buildings.iter().enumerate() {
                     let Some(b) = b.as_ref().filter(|b| b.built && b.kind().is_store()) else { continue };
-                    let (room, held): (u32, u32) = (0..crate::config::GOODS).map(|c| (b.room(c), b.goods[c].min(b.room(c)))).fold((0, 0), |a, x| (a.0 + x.0, a.1 + x.1));
+                    let (held, room) = super::card::capacity(b);
                     if room == 0 {
                         continue;
                     }
                     let (x, y) = to_ui(b.pose.x, b.pose.y);
                     let (bx, by) = (x - 8, y - 10);
                     ui.rect(bx - 1, by - 1, 18, 4, art::pal::EDGE);
-                    ui.rect(bx, by, (16 * held / room) as i32, 2, art::pal::SUCCESS);
+                    ui.rect(bx, by, (16 * held / room).min(16) as i32, 2, art::pal::SUCCESS);
                     if near((x, by), 8) && pointed.is_none() {
                         pointed = Some(format!("{} - {} OF {} ROOM USED", g.buildings[i].as_ref().map_or("", |b| b.kind().name()), held, room));
                     }
