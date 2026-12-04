@@ -82,7 +82,7 @@ landed on the window, and without the keys while a figure is typed. What the too
 game's: `Game::debug` (`Debug`: `instant_build`, `instant_garrison`, `used`; kept in the save)
 and, for the dead on their own, `Game::raids`.
 - *Instant build* is in `Game::apply`, the one door every player command comes through: for
-  `Place`, `PlaceLine`, `MoatAlong`, `CutGate`, `Rampart` and `Upgrade` it notes the sites before, runs
+  `Place`, `PlaceLine`, `Along`, `CutGate`, `Rampart` and `Upgrade` it notes the sites before, runs
   the command as ever (`Game::act`), and `finish`es every site that is new (`build_at_once`) -
   so what the villagers found, which never comes through `apply`, is untouched. An arrow
   supply so finished is stocked (`stock_supply`: `put` to its room, the bolts `put_over`, both
@@ -274,7 +274,9 @@ music), the minimap's side, and every rebindable action (`Action`: a game `Key`,
 reads - pixel size, fullscreen, the debug tools, the status signs, moving the view, the zoom, turning) with the
 names of its two keys, main and second (`SLOTS`; "" for none; "H", "F4", "SPACE", "PERIOD",
 "DELETE", "UP"). The window turns names into key codes (`app.rs` `KEY_NAMES`) and reads the
-input by them - either key of an action (`keys_of`); only `Esc` is fixed. `rebind(row, slot,
+input by them - either key of an action (`keys_of`); a name may begin with a key held (`HELD`:
+"CTRL+C", "SHIFT+HOME", "ALT+K"). Keys that cannot be bound are listed dim under the others
+(`fixed_keys`; `KeyList::fixed` is their first row). `rebind(row, slot,
 name)` swaps keys so none does two things; `clear` empties a slot (a right click in the key
 list, `menu::KeyList`, `KeyHit::Slot`). The key list shows as many rows as the screen has room
 for; when not all fit, `ui/scroll.rs` (`Bar`) draws a scrollbar at their right, its thumb as long
@@ -706,6 +708,11 @@ moves `wall_nodes`; `snap_end` and `ui::draw_wall_sides` (a 2 x 2 dot before eac
 toward the dead, every `wall::BATTLEMENT` px past `MERLON`; a bar at each way in) go by
 `standing`.
 
+(The traps, `src/sim/trap.rs`, since 2026-12-04: stakes are a line too, with the moat's
+width. Their ground - `world::is_trap` - is a floor to the living and plain ground to the dead,
+`nav::COST_TRAP`; a section's `progress` is what is left of it, and `breach` makes it a site again. A
+powder mine is a building whose one good is a barrel of powder: gone off, it joins `Game::rebuilds`.)
+
 `src/sim/wall.rs`. A wall or a moat is a line: a quadratic curve through its two ends and the
 point it was bent by (`Curve::through`), sampled every half pixel by length (`samples`). Along
 it a band `WALL_WIDTH` (16) or `MOAT_DEPTH` (15; 10 until 2026-11-30) across is laid pixel by pixel (`raster`), each
@@ -720,7 +727,7 @@ pixels and `place_line` builds exactly them, all or nothing. Each section is a b
 own (`Kind::StoneWall` or `Kind::Moat`) whose `Building::line` (`Piece`) holds its own pixels, sorted:
 stamping, building up along s, unstamping, burning and `building_at` go by that list instead of
 the pose's rectangle, which stays only for coarse things. `Game::lines` keeps each line (its
-samples, ends, gatehouses and sections) for joins, a moat dug along it (`plan_moat_along`, the
+samples, ends, gatehouses and sections) for joins, a moat dug along it (`plan_along`, the
 centre line offset outward, gaps before its gatehouses) and gatehouses cut in by hand
 (`cut_gate`). In the cost grid a cell with any wall pixel is shut once wall and rock or water
 together fill it (`nav::scan_cell`), so an end against a mountain leaves no gap; soldiers no

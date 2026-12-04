@@ -202,6 +202,9 @@ pub const MOAT_WADE_PACE: f32 = 0.3;
 /// only where the way round is some three times as long. To the dead it
 /// stays COST_CLIMB.
 pub const COST_MOAT: u32 = 66;
+/// A cell of a trap's ground (`sim::trap`) costs the living this; the dead
+/// see no trap.
+pub const COST_TRAP: u32 = 64;
 pub const COST_GRASS: u32 = 20;
 pub const COST_ROUGH: u32 = 26;
 pub const COST_WADE: u32 = 56;
@@ -322,7 +325,7 @@ pub const NOTES_MOST: usize = 4;
 /// MINIMAP_MIN to MINIMAP_MAX and no more than a third of the screen's
 /// height (room for the cards at the right above it), kept in
 /// `settings.txt` (the owner, 2026-12-02). (94 till then: 90 leaves the
-/// nine tabs room beside it on a 1920 x 1080 screen.)
+/// tabs room beside it on a 1920 x 1080 screen.)
 pub const MINIMAP: i32 = 90;
 pub const MINIMAP_MIN: i32 = 48;
 pub const MINIMAP_MAX: i32 = 160;
@@ -2111,6 +2114,18 @@ pub const MOAT_GAP: f32 = 2.0;
 /// have gaps at the bend. Where a road crosses it a gatehouse is set in,
 /// GATEHOUSE_LEN along it; crossings within GATEHOUSE_MERGE are one.
 pub const WALL_WIDTH: f32 = 16.0;
+/// Traps (the owner, 2026-12-04; `sim::trap`, traps-plan.md). Stakes: a band
+/// as deep as a moat, STAKES_GAP out from a wall's face when laid along it -
+/// outside a moat, and beyond a bloated one's burst (BLOAT_REACH). Each
+/// section (WALL_SECTION long) takes STAKES_WOOD and lasts STAKES_WOUNDS
+/// wounds given; a giant tramples STAKES_TRAMPLE wounds' worth.
+pub const STAKES_GAP: f32 = 24.0;
+pub const STAKES_WOOD: u32 = 5;
+pub const STAKES_WOUNDS: u32 = 20;
+pub const STAKES_TRAMPLE: u32 = 5;
+/// A powder mine is looked at every MINE_LOOK ticks, and goes off with
+/// CANNON_WORTH of the dead within CANNON_BLAST, as a fire shell does there.
+pub const MINE_LOOK: u64 = 5;
 pub const WALL_FACE: f32 = 2.0;
 pub const WALL_SECTION: f32 = 32.0;
 pub const WALL_GROUND_SNAP: i32 = 24;

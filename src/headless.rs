@@ -568,12 +568,13 @@ pub fn run(args: &Args) {
             }
             // The key list in the window as it opens (1280 x 720, 320 x 180
             // UI pixels): not all its rows fit, so a scrollbar at their
-            // right, a page down and its thumb pointed at.
+            // right, scrolled to the keys that cannot be changed and its
+            // thumb pointed at.
             let (mut small, mut small_ui) = (Frame::new(320, 180), Frame::layer(320, 180, UI_DETAIL));
             session.frame(&still, 0.0, &mut small, &mut small_ui);
             crate::ui::menu::dim(&mut small_ui);
-            let page = KeyList::new(&settings, 0, None).shown(180);
-            KeyList::new(&settings, page, None).draw(&mut small_ui, Some(KeyHit::Bar(crate::ui::scroll::Hit::Thumb(0))));
+            let list = KeyList::new(&settings, 0, None);
+            KeyList::new(&settings, list.rows.len() - list.shown(180), None).draw(&mut small_ui, Some(KeyHit::Bar(crate::ui::scroll::Hit::Thumb(0))));
             save_png(&under(&small, &small_ui), &Path::new(&args.out).join("keys_window.png"), 1);
             return;
         }
@@ -1828,7 +1829,7 @@ pub fn run(args: &Args) {
             }
             // A moat dug along the first wall, a gap left at its gatehouse.
             if let Some(l) = game.building_at(70.0, 200.0).and_then(|i| game.line_of(i)) {
-                if let Some(plan) = game.plan_moat_along(l) {
+                if let Some(plan) = game.plan_along(Kind::Moat, l) {
                     let _ = game.place_line(plan, true);
                 }
             }
@@ -3446,8 +3447,8 @@ fn ui_shots(game: Game, args: &Args) {
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "help");
     session.help = false;
     // The build menu's tabs, each open: homes, harvest, kitchens, resources, industry, storage, town, arms
-    // and military.
-    for (tab, name) in ["homes", "harvest", "kitchens", "resources", "industry", "storage", "town", "arms", "military"].into_iter().enumerate() {
+    // military and walls.
+    for (tab, name) in ["homes", "harvest", "kitchens", "resources", "industry", "storage", "town", "arms", "military", "walls"].into_iter().enumerate() {
         session.menu = Some(tab);
         snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, &format!("menu_{name}"));
     }
@@ -4743,6 +4744,18 @@ fn assault(args: &Args) {
     }
     if gate && !side && let Err(why) = game.apply(Command::CutGate(c + r, c)) {
         return println!("no gatehouse could be cut: {why}");
+    }
+    // The traps: `AF_STAKES=1` stakes along every wall, `AF_MINES` powder
+    // mines in a row 100 px out from the east side.
+    if env("AF_STAKES", 0) != 0 {
+        for wall in 0..game.lines.len() as u16 {
+            let _ = game.apply(Command::Along(Kind::Stakes, wall));
+        }
+    }
+    let mines = env("AF_MINES", 0);
+    for k in 0..mines {
+        let y = c - half + (k as f32 + 0.5) * 2.0 * half / mines as f32;
+        let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::PowderMine, x: c + r + 100.5, y, dx: 1.0, dy: 0.0 });
     }
     if bows + swords > 0 {
         let arm = if bows > 0 { crate::sim::war::Arm::Bow } else { crate::sim::war::Arm::Sword };

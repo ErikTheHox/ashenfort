@@ -588,9 +588,11 @@ pub enum KeyHit {
 
 /// The key list: every action and its two keys, as many rows as the screen
 /// has room for from `scroll` on, a scrollbar at their right when not all
-/// fit; the row and slot `picking` waits for a key.
+/// fit; the row and slot `picking` waits for a key. The rows from `fixed` on
+/// are dim: keys that cannot be changed.
 pub struct KeyList {
     pub rows: Vec<(String, [String; SLOTS])>,
+    fixed: usize,
     pub scroll: usize,
     pub picking: Option<(usize, usize)>,
 }
@@ -611,7 +613,8 @@ struct KeyLayout {
 
 impl KeyList {
     pub fn new(s: &Settings, scroll: usize, picking: Option<(usize, usize)>) -> KeyList {
-        KeyList { rows: s.keys.iter().map(|(a, k)| (a.label(), k.clone().map(|k| shown(&k).to_string()))).collect(), scroll, picking }
+        let rows = s.keys.iter().map(|(a, k)| (a.label(), k.clone().map(|k| shown(&k)))).chain(s.fixed_keys()).collect();
+        KeyList { rows, fixed: s.keys.len(), scroll, picking }
     }
 
     /// A key column's width.
@@ -661,7 +664,7 @@ impl KeyList {
         let k = (my - top).div_euclid(ROW);
         // Which key column: the second at the right, the main before it.
         let slot = (0..SLOTS).find(|&j| mx >= right - (SLOTS - j) as i32 * KeyList::column() && mx < right - (SLOTS - 1 - j) as i32 * KeyList::column())?;
-        (my >= top && (k as usize) < shown).then(|| KeyHit::Slot(self.scroll + k as usize, slot)).filter(|h| matches!(h, KeyHit::Slot(r, _) if *r < self.rows.len()))
+        (my >= top && (k as usize) < shown).then(|| KeyHit::Slot(self.scroll + k as usize, slot)).filter(|h| matches!(h, KeyHit::Slot(r, _) if *r < self.fixed))
     }
 
     pub fn draw(&self, frame: &mut Frame, over: Option<KeyHit>) {
@@ -680,9 +683,10 @@ impl KeyList {
         }
         for (k, (label, keys)) in self.rows.iter().enumerate().skip(self.scroll).take(shown) {
             let y = top + (k - self.scroll) as i32 * ROW;
-            text(frame, px + PAD, y, label, WRITING);
+            let fixed = k >= self.fixed;
+            text(frame, px + PAD, y, label, if fixed { WRITING_DIM } else { WRITING });
             // Each key in its column, the one pointed at or waiting lit; an
-            // empty slot a dash.
+            // empty slot a dash (none on a fixed row: nothing goes there).
             for (j, key) in keys.iter().enumerate() {
                 let x = right - (SLOTS - j) as i32 * KeyList::column();
                 if over == Some(KeyHit::Slot(k, j)) || self.picking == Some((k, j)) {
@@ -690,10 +694,10 @@ impl KeyList {
                 }
                 let (key, colour) = if self.picking == Some((k, j)) {
                     ("PRESS A KEY", art::pal::WARNING)
-                } else if key.is_empty() {
+                } else if key.is_empty() && !fixed {
                     ("-", WRITING_DIM)
                 } else {
-                    (key.as_str(), WRITING)
+                    (key.as_str(), if fixed { WRITING_DIM } else { WRITING })
                 };
                 text(frame, x + KeyList::column() - 6 - text_width(key), y, key, colour);
             }

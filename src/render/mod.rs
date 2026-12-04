@@ -396,7 +396,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     } else {
         let cov = w.cover[i];
         // (A work floor is trodden ground, drawn below as the paths are.)
-        if stands_up(cov) && cov != M_YARD {
+        if (stands_up(cov) && cov != M_YARD) || is_trap(cov) {
             if cov == M_EMBER {
                 // A fire with no wood smoulders: dull red embers, never
                 // grey (grey ash read as water at night, like a well's).

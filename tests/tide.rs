@@ -10,7 +10,7 @@
 use ashenfort::config::*;
 use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::sim::dead::{DeadKind, Prey, RaidMix, Skeleton};
-use ashenfort::sim::npc::State;
+use ashenfort::sim::npc::{Cargo, State};
 use ashenfort::sim::war::Arm;
 use ashenfort::sim::debug::Side;
 use ashenfort::sim::{Command, Game};
@@ -315,7 +315,7 @@ fn a_moat_is_waded_and_the_wall_beyond_it_stormed() {
     let walls: Vec<u16> = game.lines.iter().enumerate().filter(|(_, l)| l.as_ref().is_some_and(|l| l.kind == Kind::StoneWall)).map(|(i, _)| i as u16).collect();
     assert_eq!(walls.len(), 4, "the ring's four walls");
     for wall in walls {
-        game.apply(Command::MoatAlong(wall)).unwrap();
+        game.apply(Command::Along(Kind::Moat, wall)).unwrap();
     }
     for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
         game.tick();
@@ -522,4 +522,106 @@ fn bowmen_behind_the_wall_stand_and_shoot() {
         assert!(apart > 100.0 && nearest >= COMPANY_ROOM - 1.0, "{order:?}: not drawn together: {apart:.0} px apart, {nearest:.0} at the nearest");
         assert!(spent.iter().all(|&n| n > 0), "{order:?}: every company shoots: {spent:?}");
     }
+}
+
+/// Stakes before a wall (the owner, 2026-12-04): the dead see none of them
+/// and come on as without, and each that goes through takes a
+/// wound and wears them; none stands at them, tearing.
+#[test]
+fn the_dead_walk_into_stakes_and_are_wounded() {
+    let mut game = town(Works::Ring);
+    let walls: Vec<u16> = (0..game.lines.len() as u16).collect();
+    for wall in walls {
+        game.apply(Command::Along(Kind::Stakes, wall)).unwrap();
+    }
+    for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
+        game.tick();
+    }
+    let whole = Kind::Stakes.build_work();
+    let mut mix = [0u32; 7];
+    mix[0] = 100;
+    game.spawn_wave(RaidMix::of(mix), Side::East).unwrap();
+    let mut over: HashSet<u32> = HashSet::new();
+    let mut hurt: HashMap<u32, u8> = HashMap::new();
+    for _ in 0..9_000 {
+        game.tick();
+        for d in &game.skeletons {
+            hurt.insert(d.id, SKELETON_HP - d.hp);
+            if (d.x - C).abs() < R - 10.0 && (d.y - C).abs() < R - 10.0 {
+                over.insert(d.id);
+            }
+        }
+        if over.len() >= 95 {
+            break;
+        }
+    }
+    let wounds: u32 = hurt.values().map(|&h| h as u32).sum();
+    assert!(over.len() >= 95, "through the stakes and over the wall: {} of 100", over.len());
+    assert!((90..=115).contains(&wounds), "a wound each: {wounds}");
+    let worn = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Stakes && b.progress < whole).count();
+    assert!(worn >= 5, "worn where they came (7 stretches of the wall, as without stakes): {worn}");
+}
+
+/// A powder mine (the owner, 2026-12-04) goes off under three of the dead,
+/// not under two; it fells them, harms nothing of the town's, and is marked
+/// to be dug in anew.
+#[test]
+fn a_powder_mine_goes_off_under_three_of_the_dead() {
+    let mut game = town(Works::Ring);
+    let (x, y) = (C + R + 100.5, C + 0.5);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::PowderMine, x, y, dx: 0.0, dy: 1.0 }).unwrap();
+    let stands = |game: &Game| game.buildings.iter().flatten().any(|b| b.kind() == Kind::PowderMine);
+    let dead = |id: u32| Skeleton { id, x: x + id as f32, y, hp: SKELETON_HP, wait: 9_999, prey: Prey::None, reached: false, aim: u16::MAX, lured: None, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, low: 0 };
+    game.skeletons.extend([dead(1), dead(2)]);
+    game.tick();
+    game.tick();
+    assert!(stands(&game), "two do not set it off");
+    game.skeletons.push(dead(3));
+    for _ in 0..=MINE_LOOK {
+        game.tick();
+    }
+    assert!(!stands(&game), "three do");
+    assert!(game.skeletons.iter().all(|d| d.hp == 0), "and are felled: {:?}", game.skeletons.iter().map(|d| d.hp).collect::<Vec<_>>());
+    // Marked out anew once the dead have gone, the town its own again.
+    game.skeletons.clear();
+    game.autonomy = true;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        game.skeletons.clear();
+        if stands(&game) {
+            break;
+        }
+    }
+    assert!(stands(&game), "marked out anew once they have gone");
+}
+
+/// Stakes worn through are raised again by the town's people, who come to
+/// them through the gatehouse; the stakes left standing let them by.
+#[test]
+fn worn_stakes_are_raised_again() {
+    let mut game = town(Works::Gated);
+    for wall in 0..game.lines.len() as u16 {
+        let _ = game.apply(Command::Along(Kind::Stakes, wall));
+    }
+    let hall = game.hall.unwrap();
+    game.put(hall, Cargo::Wood, 200);
+    game.spawn_group(C, C + 60.0, 12);
+    for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20 {
+        game.tick();
+    }
+    // Forty of the dead, one after another, step onto one spot of the stakes.
+    let (x, y) = (C + R + 8.0 + STAKES_GAP + MOAT_DEPTH / 2.0, C + 100.0);
+    let worn = |game: &Game| game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Stakes && b.broken && !b.built).count();
+    for k in 0..40 {
+        game.skeletons.clear();
+        game.skeletons.push(Skeleton { id: 900 + k, x, y, hp: SKELETON_HP, wait: 9_999, prey: Prey::None, reached: false, aim: u16::MAX, lured: None, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (MOAT_DEPTH, 0.0), climb: 0, low: 0 });
+        game.tick();
+    }
+    game.skeletons.clear();
+    assert_eq!(worn(&game), 1, "the section they went through, and no other");
+    let raised = (0..DAY_TICKS).any(|_| {
+        game.tick();
+        worn(&game) == 0
+    });
+    assert!(raised, "raised again within the day");
 }
