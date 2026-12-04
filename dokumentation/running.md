@@ -500,7 +500,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (406)
+### `tests/sim.rs` (409)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -544,8 +544,9 @@ Run by hand:
 - `loose_stones_are_gathered_once`: Loose stones lying about are mined by villagers with nothing better to do, each whole in one trip, carried to the stores, and do not come back.
 - `twenty_stone_are_kept_before_anything_else`: Under STONE_KEEP in store, idle hands mine stone before they fell trees for wood, however short of wood - STONE_HANDS of them, the rest felling (the owner, 2026-11-27: not everyone); over it, the trees come first (the owner, 2026-11-26: "always try to keep 20").
 - `one_is_always_sent_for_stone_under_twenty`: With every hand at work and under STONE_KEEP in store, one villager is still sent to mine loose stone, leaving their work (the owner, 2026-11-26: "someone should always cut stone until the 20 mark, at least 1") - and kept at it till the stores hold twenty; then nobody is sent.
-- `stones_at_a_building_are_cut_at_once`: Loose stones at a building are cut at once as it is placed (the owner's, 2026-12-04: "we should probably just have that stone cut instantly"): under it, in its yard and before its door, whatever the building. The stone goes to the building as far as it wants it - a town house's twenty - and the rest into the stores. In an older save, on loading.
-- `a_sheep_farms_pen_is_cleared_before_it_is_built`: A sheep farm marked over a tree in its pen (the owner's, 2026-11-29): the whole of its ground - the pen too, not only the shed and fold - is cleared before anything goes up.
+- `trees_and_stones_are_cleared_by_the_builders`: Every tree and loose stone at a building is cleared by hand, never only gone (the owner, 2026-12-04: "we should always clear the stones like we clear trees"): placing it takes none of them - not at its door either - its builders clear them all, its garden and yard too, before it goes up, and none is left when it stands.
+- `a_site_on_stones_is_cleared_of_them_first`: A site marked over loose stones (since 2026-11-26): they lie on it till its builders mine them, and nothing goes up before; their stone goes to the building as far as it wants it - a town house's twenty, three stones of five toward it - and the rest is piled there for the haulers (a house wants none: both its stones).
+- `a_sheep_farms_pen_is_cleared_before_it_is_built`: A sheep farm marked over a stone and a tree in its pen (the owner's, 2026-11-29): the whole of its ground - the pen too, not only the shed and fold - is cleared before anything goes up.
 - `remote_woodcutter_gets_a_storage_yard`: A woodcutter far from any store gets a (small) storage yard beside it, not a warehouse.
 - `stores_keep_their_own_goods`: Every store keeps its own goods, which add up to the village's.
 - `a_yard_barred_from_a_good_sends_it_away`: A yard barred from a good takes none of it in and sends away what it holds (the owner, 2026-12-02: "disable/allow all, then ability to disable individual input"): the hall's yard among the houses, barred from wood, has no room for it, and its wood goes to the other yard; let again, it pulls wood back.
@@ -648,7 +649,7 @@ Run by hand:
 - `villagers_keep_their_own_hours_and_stop_to_talk`: The village does not move as one: some are up before the common hour, others still abed after it.
 - `villagers_sit_by_the_fire_and_take_breaks`: Places to be: of an evening people sit on the benches round the fire, and bakers and millers take a break on the bench outside - but not while the village is short of food.
 - `a_finished_building_draws_a_crowd`: People standing about go and watch others build; when the building is finished those near by stop to look, and a flag goes up; and after dark children at play keep to their own porch.
-- `haulers_stock_a_minded_market`: Haulers stock a market while someone minds a stall there; one with nobody to mind it is brought nothing.
+- `haulers_stock_a_minded_market`: Haulers stock a market while someone minds its stall - a farm's people, or with no farm someone without work.
 - `a_cart_triples_a_load`: A hauler fetching from a store that holds a cart takes it, and carries three loads at once; at the far end the cart goes back into store.
 - `kites_go_up_over_a_meadow_and_only_a_few`: On a windy autumn day kites go up only over a meadow - open ground with no tree, building or fence near, none in the streets - and only a few children hold one: on average under one in ten.
 - `children_play_games`: Children at play take up several games, not one.
@@ -808,6 +809,8 @@ Run by hand:
 - `workers_living_by_each_others_work_swap`: The nearer worker takes over: woodcutters living by each other's hut, across the village, swap huts at midnight - each walk shorter, and the whole walked less.
 - `a_staffed_ballista_brings_down_a_giant_from_afar`: A ballista staffed with its own crew of two, bolts in its store: the first harm to a giant walking in is a bolt's, struck beyond a tower bow's reach, and the giant is brought down.
 - `a_company_posted_by_a_ballista_works_it`: A company posted by a ballista with no crew of its own works it - two of its men, swordsmen when it has no bowmen - and looses its bolts at a giant coming in.
+- `a_machine_holding_less_than_a_load_is_restocked`: A mage tower holds fewer rune stones than a hauler's load, a thunder mortar fewer shells: they are brought what they have room for all the same.
+- `soldiers_and_horses_outlive_their_building`: A garrison pulled down leaves its soldiers villagers, and a horse farm's horses are led off to where they are kept.
 - `a_company_posted_by_a_mage_tower_casts_nothing`: A mage tower is its own mage's alone: a company posted by one without works nothing there, up on it or beside it, and it casts at none of the dead in reach (magic-plan.md).
 - `an_arrowsmith_makes_bolts_for_a_ballista`: An arrowsmith with a ballista to keep makes bolts - wood carried to it, iron from the stores - and the haulers carry them to the ballista.
 - `woodcutters_drive_their_logs_in_a_timber_wagon`: A woodcutter's hut with a horse keeps a timber wagon: its woodcutters stack the logs at the hut, and once a wagon load is there one of them drives it to a store and back.

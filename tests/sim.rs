@@ -1662,61 +1662,104 @@ fn run_and_clear(game: &mut Game) -> bool {
     game.stone_cutter.is_none()
 }
 
-/// Loose stones at a building are cut at once as it is placed (the owner's,
-/// 2026-12-04: "we should probably just have that stone cut instantly"):
-/// under it, in its yard and before its door, whatever the building. The
-/// stone goes to the building as far as it wants it - a town house's twenty
-/// - and the rest into the stores. In an older save, on loading.
+/// Every tree and loose stone at a building is cleared by hand, never only
+/// gone (the owner, 2026-12-04: "we should always clear the stones like we
+/// clear trees"): placing it takes none of them - not at its door either -
+/// its builders clear them all, its garden and yard too, before it goes up,
+/// and none is left when it stands.
 #[test]
-fn stones_at_a_building_are_cut_at_once() {
-    let left = |game: &Game, i: u16| {
-        let b = game.buildings[i as usize].as_ref().unwrap();
-        let (mut n, p, d) = (0, b.pose, b.door_px());
-        for (y, x) in (0..512).flat_map(|y| (0..512).map(move |x| (y, x))) {
-            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-            let at_door = (px - d.0).abs() < 5.0 && (py - d.1).abs() < 5.0;
-            n += (game.world.cover[y * 512 + x] == C_STONES && (p.contains(px, py, 1.0) || p.owns(px, py) || at_door)) as u32;
-        }
-        p.yard_ground(|x, y| {
-            n += (game.world.cover[game.world.idx(x as usize, y as usize)] == C_STONES) as u32;
-            false
-        });
-        n
-    };
-    let strew = |game: &mut Game| {
+fn trees_and_stones_are_cleared_by_the_builders() {
+    for kind in [Kind::House, Kind::Alehouse, Kind::Smithy, Kind::SheepFarm, Kind::Forager] {
+        let mut world = World::blank(512);
         for k in 0..196 {
-            game.world.lay_stone(228.5 + 14.0 * (k % 14) as f32, 158.5 + 14.0 * (k / 14) as f32, 5);
+            let (x, y) = (228.5 + 14.0 * (k % 14) as f32, 158.5 + 14.0 * (k / 14) as f32);
+            world.lay_stone(x, y, 3);
+            if k % 3 == 0 {
+                world.plant(x + 6.0, y + 6.0, 3.0);
+            }
         }
-    };
-    let mut again = 0;
-    for kind in [Kind::House, Kind::TownHouse, Kind::Alehouse, Kind::Smithy, Kind::SheepFarm, Kind::Stable, Kind::Mine, Kind::StorageYard, Kind::TrainingGround] {
-        let mut game = bare_game(15);
-        game.locks_off = true;
-        game.world.nodes = vec![(320.5, 256.5, G_ROCK)];
+        let mut game = Game::with_world(world, 15);
+        (game.autonomy, game.locks_off) = (false, true);
         game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
-        game.set_stock(Cargo::Stone, 0);
-        strew(&mut game);
-        let before: u32 = (0..game.world.stones.len()).filter_map(|c| game.world.stone(c)).map(|s| s.size as u32).sum();
-        let i = game.place(pose(kind, 320.5, 256.5, 0.0, 1.0)).unwrap();
-        let after: u32 = (0..game.world.stones.len()).filter_map(|c| game.world.stone(c)).map(|s| s.size as u32).sum();
-        assert_eq!(left(&game, i), 0, "no stone left at a {}", kind.name());
-        let on_site = game.buildings[i as usize].as_ref().unwrap().goods[Cargo::Stone as usize];
-        assert!(before > after, "stones were cut for a {}", kind.name());
-        assert_eq!(game.stone + on_site, before - after, "every stone of a {} kept", kind.name());
-        let cost = kind.build_costs().iter().find(|c| c.0 == Cargo::Stone).map_or(0, |c| c.1);
-        assert_eq!(on_site, cost.min(before - after), "a {}'s own first", kind.name());
-        // An older save's: they lie there till it is loaded.
-        strew(&mut game);
-        again += left(&game, i);
-        game.after_load(&[], false);
-        assert_eq!(left(&game, i), 0, "cut as a {} is loaded", kind.name());
+        game.add_settlers(12);
+        for c in Cargo::ALL {
+            game.set_stock(c, 300);
+        }
+        let lying = |game: &Game| (game.world.canopy.iter().filter(|&&c| c != 0).count(), game.world.cover.iter().filter(|&&c| c == C_STONES).count());
+        let before = lying(&game);
+        let i = game.place(pose(kind, 320.5, 256.5, 0.0, 1.0)).unwrap() as usize;
+        assert_eq!(lying(&game), before, "placing a {} clears nothing", kind.name());
+        let left = |game: &Game| {
+            let (mut n, w) = (0, &game.world);
+            game.buildings[i].as_ref().unwrap().ground(true, |x, y| {
+                let j = w.idx(x as usize, y as usize);
+                n += (w.canopy[j] != 0 || w.cover[j] == C_STONES) as u32;
+            });
+            n
+        };
+        assert!(left(&game) > 0, "trees and stones at a {}", kind.name());
+        for _ in 0..12 * DAY_TICKS {
+            game.tick();
+            let b = game.buildings[i].as_ref().unwrap();
+            if b.progress == 1 {
+                assert_eq!(left(&game), 0, "a {} goes up on clear ground", kind.name());
+            }
+            if b.built {
+                break;
+            }
+        }
+        assert!(game.buildings[i].as_ref().unwrap().built, "a {} is built", kind.name());
+        assert_eq!(left(&game), 0, "nothing left at a {}", kind.name());
     }
-    assert!(again > 0, "stones lay there before loading");
 }
 
-/// A sheep farm marked over a tree in its pen (the owner's, 2026-11-29): the
-/// whole of its ground - the pen too, not only the shed and fold - is
-/// cleared before anything goes up.
+/// A site marked over loose stones (since 2026-11-26): they lie on it till
+/// its builders mine them, and nothing goes up before; their stone goes to
+/// the building as far as it wants it - a town house's twenty, three stones
+/// of five toward it - and the rest is piled there for the haulers (a house
+/// wants none: both its stones).
+#[test]
+fn a_site_on_stones_is_cleared_of_them_first() {
+    let mut game = bare_game(15);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [150.0, 180.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, 140.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 100_000);
+    game.set_stock(Cargo::Wood, 300);
+    game.set_stock(Cargo::Stone, 100);
+    let stones = [(290.5, 256.5), (300.5, 256.5), (312.5, 256.5), (300.5, 330.5), (314.5, 330.5)];
+    for &(x, y) in &stones {
+        assert!(game.world.lay_stone(x, y, 5));
+    }
+    let cells: Vec<usize> = stones.iter().map(|&(x, y)| game.world.stone_at(x as i32, y as i32).unwrap()).collect();
+    let town = game.place(pose(Kind::TownHouse, 300.5, 256.5, 0.0, 1.0)).unwrap();
+    let house = game.place(pose(Kind::House, 306.5, 330.5, 0.0, 1.0)).unwrap();
+    assert!(game.buildings[town as usize].as_ref().unwrap().trees && game.buildings[house as usize].as_ref().unwrap().trees, "both marked as to be cleared");
+    assert!(game.world.cover[game.world.idx(300, 256)] == C_STONES, "the stones lie on the site");
+    let b = |game: &Game, i: u16| game.buildings[i as usize].as_ref().map(|b| (b.built, b.progress)).unwrap();
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        for (i, these) in [(town, &cells[..3]), (house, &cells[3..])] {
+            if b(&game, i).1 > 0 {
+                assert!(these.iter().all(|&c| game.world.stone(c).is_none()), "nothing goes up on {i} before its stones are mined");
+            }
+        }
+        if b(&game, town).0 && b(&game, house).0 && game.npcs.iter().all(|n| n.carry == 0) {
+            break;
+        }
+    }
+    assert!(b(&game, town).0 && b(&game, house).0, "both built");
+    // (Twenty went into the town house of the twenty-five there were; the
+    // rest is in the stores, or piled at the two for the haulers.)
+    let piled: u32 = game.buildings.iter().flatten().map(|b| b.stone_pile as u32).sum();
+    assert_eq!(game.stone + piled, 100 + 25 - 20, "all the rest kept ({piled} piled)");
+}
+
+/// A sheep farm marked over a stone and a tree in its pen (the owner's,
+/// 2026-11-29): the whole of its ground - the pen too, not only the shed
+/// and fold - is cleared before anything goes up.
 #[test]
 fn a_sheep_farms_pen_is_cleared_before_it_is_built() {
     let mut game = bare_game(16);
@@ -1729,15 +1772,19 @@ fn a_sheep_farms_pen_is_cleared_before_it_is_built() {
     game.set_stock(Cargo::Wood, 300);
     game.set_stock(Cargo::Stone, 100);
     let farm = pose(Kind::SheepFarm, 320.5, 256.5, 1.0, 0.0);
+    let (sx, sy) = farm.world(6.0, -30.0);
+    assert!(game.world.lay_stone(sx, sy, 4));
+    let cell = game.world.stone_at(sx as i32, sy as i32).unwrap();
     let (tx, ty) = farm.world(-4.0, -40.0);
     game.world.plant(tx, ty, 3.0);
     let i = game.place(farm).unwrap();
     let b = |game: &Game| game.buildings[i as usize].as_ref().map(|b| (b.built, b.progress, b.trees)).unwrap();
-    assert!(b(&game).2, "marked as under a tree");
+    assert!(b(&game).2, "marked as to be cleared");
     for _ in 0..4 * DAY_TICKS {
         game.tick();
         if b(&game).1 > 0 {
-            assert!(farm.tree_in_gin(&game.world).is_none(), "nothing goes up before the pen's tree is down");
+            assert!(game.world.stone(cell).is_none(), "nothing goes up before the pen's stone is mined");
+            assert!(farm.tree_in_gin(&game.world).is_none(), "nor before the pen's tree is down");
         }
         if b(&game).0 {
             break;
@@ -2745,8 +2792,14 @@ fn no_building_waits_for_a_day() {
     game.apply(Command::MakeOrder(smith, Cargo::Mail, 3)).unwrap();
     game.set_stock(Cargo::Iron, 20);
     game.set_stock(Cargo::Coal, 20);
-    let b = game.buildings[smith as usize].as_ref().unwrap();
-    assert_eq!(game.smithing_at(b), Some(Cargo::Mail), "and made to order");
+    game.apply(Command::MakeOrder(smith, Cargo::Swords, 3)).unwrap();
+    let next = |game: &Game| game.smithing_at(game.buildings[smith as usize].as_ref().unwrap());
+    // (An order it has no leather for holds up no other: the mail ordered
+    // stopped the swords till 2026-12-04.)
+    assert_eq!(next(&game), Some(Cargo::Swords), "no leather for the mail: the swords");
+    game.set_stock(Cargo::Leather, 10);
+    game.apply(Command::MakeOrder(smith, Cargo::Swords, 0)).unwrap();
+    assert_eq!(next(&game), Some(Cargo::Mail), "and made to order");
 }
 
 /// The new game page's FIRST WAVE (the owner, 2026-11-28: "+6days and last
@@ -5710,8 +5763,9 @@ fn haulers_stock_a_minded_market() {
     };
     let (hauled, stocked, minders) = village(true);
     assert!(minders > 0 && hauled && stocked > 0, "a minded market is stocked ({minders} minding, hauls {hauled}, {stocked} food)");
+    // (With no farm, someone without work minds it: shut for good till 2026-12-04.)
     let (hauled, stocked, minders) = village(false);
-    assert!(minders == 0 && !hauled && stocked == 0, "nobody minds it, nothing is brought ({minders} minding, hauls {hauled}, {stocked} food)");
+    assert!(minders > 0 && hauled && stocked > 0, "minded with no farm too ({minders} minding, hauls {hauled}, {stocked} food)");
 }
 
 /// A hauler fetching from a store that holds a cart takes it, and carries
@@ -6218,7 +6272,7 @@ fn every_building_says_why_it_is_not_working() {
 #[test]
 fn workers_help_build_when_hands_are_short() {
     assert!(workmates_build(Kind::Woodcutter), "a forester beyond the first helped build");
-    assert!(!workmates_build(Kind::PigFarm), "a pig farm's keepers stay with the pigs");
+    assert!(!workmates_build(Kind::MushroomFarm), "a mushroom farm's growers stay with the mushrooms");
 }
 
 /// Four house sites with their wood, and hands only for the places of one
@@ -6239,6 +6293,11 @@ fn workmates_build(kind: Kind) -> bool {
     game.add_settlers(kind.jobs() as u32);
     game.set_stock(Cargo::Food, 1_000);
     game.set_stock(Cargo::Wood, 0);
+    // (A mushroom farm grows while food is short, on the wood it has.)
+    if kind == Kind::MushroomFarm {
+        game.apply(Command::MinTarget(Cargo::Food, 50_000)).unwrap();
+        game.buildings[hut as usize].as_mut().unwrap().input = 40;
+    }
     let mut helped = false;
     for _ in 0..DAY_TICKS {
         game.tick();
@@ -12238,6 +12297,58 @@ fn a_company_posted_by_a_mage_tower_casts_nothing() {
     assert!(game.zaps.is_empty(), "no mage, no lightning");
 }
 
+/// A mage tower holds fewer rune stones than a hauler's load, a thunder
+/// mortar fewer shells: they are brought what they have room for all the
+/// same (never, till 2026-12-04).
+#[test]
+fn a_machine_holding_less_than_a_load_is_restocked() {
+    for (kind, c, room) in [(Kind::MageTower, Cargo::RuneStones, MAGE_STONES), (Kind::ThunderMortar, Cargo::ThunderShells, MORTAR_SHELLS)] {
+        let mut game = bare_game(64);
+        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+            game.place_built(pose(Kind::House, x, 120.0, 0.0, 1.0)).unwrap();
+        }
+        game.place_built(pose(Kind::ExplosiveStorage, 130.0, 420.0, 1.0, 0.0)).unwrap();
+        let t = game.place_built(pose(kind, 256.0, 400.0, 0.0, -1.0)).unwrap();
+        game.add_settlers(20);
+        game.set_stock(Cargo::Food, 1_000);
+        game.set_stock(c, 30);
+        game.buildings[t as usize].as_mut().unwrap().goods[c as usize] = 0;
+        run(&mut game, 2 * DAY_TICKS);
+        assert_eq!(game.buildings[t as usize].as_ref().unwrap().goods[c as usize], room, "{}: full", kind.name());
+    }
+}
+
+/// A garrison pulled down leaves its soldiers villagers, and a horse farm's
+/// horses are led off to where they are kept (gone with the building till
+/// 2026-12-04).
+#[test]
+fn soldiers_and_horses_outlive_their_building() {
+    let mut game = bare_game(65);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
+        game.place_built(pose(Kind::House, x, 120.0, 0.0, 1.0)).unwrap();
+    }
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 1_000);
+    let garrison = game.place_built(pose(Kind::Garrison, 256.0, 400.0, 0.0, -1.0)).unwrap();
+    for c in [Cargo::Swords, Cargo::Shields] {
+        game.put(garrison, c, 10);
+    }
+    game.apply(Command::Hire(garrison, 8, Arm::Sword)).unwrap();
+    let stable = game.place_built(pose(Kind::Stable, 120.0, 300.0, 1.0, 0.0)).unwrap();
+    run(&mut game, 2 * DAY_TICKS);
+    assert_eq!(game.soldiers.len(), 8, "raised");
+    let people = game.people();
+    game.salvage(garrison).unwrap();
+    assert_eq!((game.soldiers.len(), game.people()), (0, people), "soldiers, people");
+    let horses = |g: &Game| g.buildings.iter().flatten().map(|b| b.horses as usize).sum::<usize>() + g.led.len();
+    let herd = horses(&game);
+    assert!(herd >= 2, "the farm's pair");
+    game.salvage(stable).unwrap();
+    assert_eq!(horses(&game), herd, "none gone");
+}
+
 /// An arrowsmith with a ballista to keep makes bolts - wood carried to it,
 /// iron from the stores - and the haulers carry them to the ballista.
 #[test]
@@ -14390,8 +14501,6 @@ fn a_site_whose_tree_cannot_be_walked_to_is_built() {
             world.ground[y * 512 + x] = G_WATER;
         }
     }
-    // A tree at the far end of where the second bridge will lie.
-    world.plant(276.0, 311.0, 3.0);
     let mut game = Game::with_world(world, 2);
     game.autonomy = false;
     game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
@@ -14403,6 +14512,8 @@ fn a_site_whose_tree_cannot_be_walked_to_is_built() {
     game.set_stock(Cargo::Wood, 300);
     // A bridge, and a second marked out half over it, its door on the hall's bank.
     game.place_built(pose(Kind::Bridge, 249.0, 300.5, -1.0, 0.0)).unwrap();
+    // A tree at the far end of where the second one will lie.
+    game.world.plant(276.0, 311.0, 3.0);
     let second = game.place(pose(Kind::Bridge, 249.0, 302.5, -1.0, 0.0)).unwrap();
     let site = game.buildings[second as usize].as_ref().unwrap();
     assert!(site.trees && site.door.0 < 240, "a tree on the site, the door on the near bank: {:?}", site.door);

@@ -1152,7 +1152,6 @@ impl Game {
         if farmer && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
             b.cleared_today += wood as u32;
             b.note_made(Cargo::Wood, wood as u32);
-            self.tally(Cargo::Wood, wood as u32, 0);
         }
         self.note_cleared(t.cx(), t.cy(), t.r());
         // A farmer carries it to the barn, and on to the next.
@@ -2261,7 +2260,7 @@ impl Game {
             && phase == Phase::Day
             && n.rank >= 1
             && !keeper
-            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::MushroomFarm | Kind::PigFarm | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::HayCutter | Kind::Market | Kind::TownHall));
+            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::MushroomFarm | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::HayCutter | Kind::Market | Kind::TownHall));
         let working = (adult || keeper) && !guard && !helping && self.has_work(n.job) && self.farm_hand(n);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.
@@ -4194,10 +4193,10 @@ impl Game {
     }
 
     /// Until the ground for a mine's horse gin and pen, or a horse farm's
-    /// pen, is clear: a tick of felling the trees there, a patch at a time,
+    /// pen, is clear: a tick of felling the trees there, one at a time,
     /// standing at the tree. The trees are wood for the village. False once
     /// it is clear. (Its builders clear it before the building goes up,
-    /// `Game::site_tree`; this is for what they left, a building put up
+    /// `Game::to_clear`; this is for what they left, a building put up
     /// whole, and old saves.)
     fn clearing_yard(&mut self, n: &mut Npc) -> bool {
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return false };
@@ -4217,23 +4216,22 @@ impl Game {
             }
             return false;
         };
-        for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)] {
-            if self.world.inside(x + dx, y + dy) {
-                let j = self.world.idx((x + dx) as usize, (y + dy) as usize);
-                n.reaped += (self.world.canopy[j] != 0) as u32;
-                self.world.canopy[j] = 0;
-            }
+        // Over to it and a felling long at it; then down whole, its wood
+        // lying there to be fetched.
+        let at = (x as f32 + 0.5, y as f32 + 0.5);
+        if n.reaped == 0 {
+            (n.tx, n.ty, n.timer, n.reaped) = (at.0, at.1, self.fell_ticks(n), 1);
+            return true;
         }
-        self.world.touch(x as usize, y as usize);
-        // The wood lies at the workplace, to be fetched.
-        if n.reaped >= CANOPY_PER_WOOD {
-            n.reaped -= CANOPY_PER_WOOD;
-            if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
-                b.felled = b.felled.saturating_add(1);
-                self.tally(Cargo::Wood, 1, 0);
-            }
+        n.reaped = 0;
+        let wood = self.fell(at.0, at.1);
+        // (A wisp of canopy no crown was found for goes all the same.)
+        let i = self.world.idx(x as usize, y as usize);
+        self.world.canopy[i] = 0;
+        if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+            b.felled = b.felled.saturating_add(wood);
         }
-        (n.tx, n.ty, n.timer) = (x as f32 + 1.5, y as f32 + 0.5, CLEARING_WORK * SOW_TICKS);
+        self.tally(Cargo::Wood, wood as u32, 0);
         true
     }
 
@@ -4561,11 +4559,13 @@ impl Game {
                     b.count_made(crop_cargo(crop), 1);
                     // Every second unit of wheat leaves a unit of straw for the horses.
                     if crop == WHEAT && b.made[0].is_multiple_of(2) {
-                        b.yard[4] = (b.yard[4] + 1).min(SLOTS_FULL);
+                        b.yard[4] = b.yard[4].saturating_add(1);
                         b.note_made(Cargo::Hay, 1);
                     }
-                    if Some(crop) == second && crop != main {
-                        b.stored = (b.stored + 1).min(SLOTS_FULL);
+                    // (However much lies there: three quarters of it was lost
+                    // till 2026-12-04, the pile full at 15.)
+                    if Some(crop) == second && crop != main && b.stored < u8::MAX {
+                        b.stored += 1;
                     } else {
                         // (With something else in hand too: that is set
                         // aside, the crop not left lying.)
@@ -4586,7 +4586,7 @@ impl Game {
             }
             Step::Mown(hay) => {
                 if hay {
-                    b.yard[4] = (b.yard[4] + 1).min(SLOTS_FULL);
+                    b.yard[4] = b.yard[4].saturating_add(1);
                 }
             }
             Step::Sown | Step::Done => {}
@@ -4601,7 +4601,9 @@ impl Game {
         let from_pile = wood_out.min(b.felled as u32);
         b.felled -= from_pile as u8;
         let wood_out = from_pile + self.take_here(n.job, Cargo::Wood, wood_out - from_pile);
-        self.tally(Cargo::Wood, wood_in, wood_out);
+        // (Counted as come in once it is in a store: here only what went
+        // straight from the pile into a fence.)
+        self.tally(Cargo::Wood, from_pile, wood_out);
     }
 
     /// One tick of a woodcutter at a tree: walk up to it, chop, and when it
@@ -4936,11 +4938,11 @@ impl Game {
         if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.hurt()) {
             return self.mend_work(n, phase, day, my_turn);
         }
-        // Clearance first: a tree still standing on the site is felled
-        // before anything goes up (`clear_site`, the logs left on the site);
-        // of an evening the site waits.
+        // Clearance first: a tree still standing on the site is felled, and
+        // a loose stone mined, before anything goes up (`clear_site`, the
+        // logs and stone left on the site); of an evening the site waits.
         if self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.trees) {
-            match self.site_tree(n.site, (n.x, n.y)) {
+            match self.to_clear(n.site, (n.x, n.y)) {
                 Some(_) if phase != Phase::Day => return self.decide(n, phase, day),
                 Some(spot) => {
                     (n.tx, n.ty, n.state, n.timer) = (spot.0, spot.1, State::Chop, self.fell_ticks(n));
@@ -5071,7 +5073,13 @@ impl Game {
             n.timer = self.fell_ticks(n);
             return;
         }
-        let Some(tree) = self.site_tree(site, (n.x, n.y)) else {
+        // (At one already: the ground is looked over again once it is down.)
+        let i = self.world.idx(n.tx as usize, n.ty as usize);
+        if n.timer > 0 && (n.tx - n.x).hypot(n.ty - n.y) <= CLEAR_REACH && (self.world.canopy[i] != 0 || self.world.cover[i] == C_STONES) {
+            n.timer -= 1;
+            return;
+        }
+        let Some(tree) = self.to_clear(site, (n.x, n.y)) else {
             if let Some(Some(b)) = self.buildings.get_mut(site as usize) {
                 b.trees = false;
             }
@@ -5089,7 +5097,7 @@ impl Game {
             } else {
                 // Something else in the way - water, another building's
                 // ground: the tree is left (it goes when the building is
-                // finished, `clear_canopy`) and the building is got on
+                // finished, `clear_rest`) and the building is got on
                 // with. (Till 2026-11-24 the site "waited for another
                 // day": what is in the way today is in the way tomorrow,
                 // and a bridge's four builders walked to it and back to
@@ -5104,6 +5112,12 @@ impl Game {
         }
         if n.timer > 0 {
             n.timer -= 1;
+            return;
+        }
+        // A loose stone, once no tree stands: mined, as long as a tree.
+        if self.world.canopy[self.world.idx(tree.0 as usize, tree.1 as usize)] == 0 {
+            self.mine_at(site, tree);
+            n.timer = self.fell_ticks(n);
             return;
         }
         // A tree of the tree map falls to the ground, away from the
@@ -5123,7 +5137,7 @@ impl Game {
 
     /// Wood from a site's trees: into it if it keeps stock, else counted
     /// toward its own building (`Building::felled`).
-    fn site_wood(&mut self, site: u16, wood: u32) {
+    pub(super) fn site_wood(&mut self, site: u16, wood: u32) {
         if wood == 0 {
             return;
         }

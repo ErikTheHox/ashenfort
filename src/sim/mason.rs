@@ -116,10 +116,12 @@ impl Game {
         Some(to)
     }
 
-    /// The horse carts out, less the masons': those have horses of their own,
-    /// which are not the spare ones the rest are drawn by.
+    /// The horse carts out, less the workplaces' own (`Kind::own_cart`): those
+    /// have horses of their own, which are not the spare ones the rest are
+    /// drawn by.
     pub(super) fn horse_carts_out(&self) -> u32 {
-        self.carts_out[1].saturating_sub(self.built_of(Kind::Mason).map(|(_, b)| b.carts_out as u32).sum())
+        let own = [Kind::Mason, Kind::FireBrigade, Kind::Mine, Kind::CoalMine, Kind::IronMine, Kind::SulphurMine];
+        self.carts_out[1].saturating_sub(own.into_iter().flat_map(|k| self.built_of(k)).map(|(_, b)| b.carts_out as u32 + b.cart_away as u32).sum())
     }
 
     /// A mason setting out from the yard with a load takes one of its horse

@@ -458,7 +458,11 @@ impl Game {
                 // Soldiers live on their store alone: theirs is filled from
                 // any store with plenty, not only once it is empty.
                 let military = matches!(tb.kind(), Kind::Garrison | Kind::FieldCamp | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar | Kind::WoodPile);
-                if tb.flow[g] != Flow::Pull || due[t] + load > if empty { room } else { room / 2 } {
+                // (A machine's shots, of which it holds about a load or less:
+                // from half down, from any store with some.)
+                let shots = tb.kind().gun() && matches!(c, Cargo::Bolts | Cargo::FireShells | Cargo::RuneStones | Cargo::ThunderShells);
+                let low = if shots { room > 0 && due[t] * 2 <= room } else { due[t] + load <= if empty { room } else { room / 2 } };
+                if tb.flow[g] != Flow::Pull || !low {
                     continue;
                 }
                 // (A garrison's, a tower's or a camp's kit is its own
@@ -474,6 +478,7 @@ impl Game {
                         && !(military && own_kit(stores[s].1.kind()) && tb.kind() != Kind::FieldCamp)
                         && match stores[s].1.flow[g] {
                             Flow::Empty => n > 0,
+                            _ if shots => n > 0,
                             Flow::Keep => n >= load,
                             // (A garrison's kit is drawn from a store holding a load.)
                             _ => (empty || military) && n >= if military && Cargo::ARMS.contains(&c) { load } else { 3 * load },
@@ -548,7 +553,7 @@ impl Game {
                 .iter()
                 .filter(|&&(s, _)| s != t)
                 .flat_map(|&(s, b)| Cargo::EDIBLE.iter().map(move |&c| (b.gives(tb.kind(), c as usize), s, c)))
-                .filter(|&(_, _, c)| tb.flow[c as usize] != Flow::Empty)
+                .filter(|&(_, _, c)| tb.flow[c as usize] != Flow::Empty && tb.room(c as usize) > 0)
                 .max_by_key(|&(amount, ..)| amount);
             if let Some((_, s, c)) = most.filter(|&(amount, ..)| amount >= 3 * load) {
                 hauls.push(Haul { from: s, to: t, cargo: c, loads: 1, urgent: true, amount: load, asked: false });
@@ -646,7 +651,8 @@ impl Game {
                 // (Nor their wooden arrows, for iron heads, while they hold
                 // fewer iron-headed ones - but the armory's.)
                 let quivers = |sb: &Building| c == Cargo::WoodArrows && sb.kind().is_military() && sb.kind() != Kind::Armory && sb.goods[Cargo::Arrows as usize] < sb.goods[c as usize];
-                let holds = |&&(s, sb): &&(u16, &Building)| free(s, sb, c) > 0 && !(c == Cargo::Ale && sb.kind().is_military()) && !quivers(sb);
+                // (Nor a mage tower's rune stones.)
+                let holds = |&&(s, sb): &&(u16, &Building)| free(s, sb, c) > 0 && !(matches!(c, Cargo::Ale | Cargo::RuneStones) && sb.kind().is_military()) && !quivers(sb);
                 if let Some(&(s, sb)) = stores.iter().chain(yards.iter().filter(|_| !b.built)).filter(holds).min_by(|x, y| apart(x.1, b).total_cmp(&apart(y.1, b))) {
                     let loads = (keep - have).div_ceil(load).clamp(1, 3);
                     // (Tools while it has fewer than one a place.)

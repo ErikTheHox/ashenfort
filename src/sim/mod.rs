@@ -608,8 +608,6 @@ pub struct Game {
     /// How many tools the farms, foresters and mines are short of what they
     /// keep (TOOLS_PER_JOB a place): what the smithies make for.
     pub(crate) tool_demand: u32,
-    /// Heat left over from a lump of coal that warmed more than one house needed.
-    embers: u32,
     /// Animals, and things to gather, in each GAME_REGION square of the map.
     pub game: Vec<f32>,
     pub forage: Vec<f32>,
@@ -1049,7 +1047,6 @@ impl Game {
             pave_miss: 0,
             plan_extra: [0; plan::AIMS.len()],
             tool_demand: 0,
-            embers: 0,
             game: Vec::new(),
             forage: Vec::new(),
             shoals: Vec::new(),
@@ -1166,7 +1163,7 @@ impl Game {
         // forester, or the builders already at work) is marked no longer.
         if tick.is_multiple_of(SITE_TREES_CHECK) {
             for i in 0..self.buildings.len() {
-                if self.buildings[i].as_ref().is_some_and(|b| !b.built && b.trees) && self.site_tree(i as u16, (0.0, 0.0)).is_none() {
+                if self.buildings[i].as_ref().is_some_and(|b| !b.built && b.trees) && self.to_clear(i as u16, (0.0, 0.0)).is_none() {
                     self.buildings[i].as_mut().unwrap().trees = false;
                 }
             }
@@ -1519,14 +1516,6 @@ impl Game {
         list
     }
 
-    /// The stores, nearest (x, y) first.
-    fn stores_near(&self, (x, y): (f32, f32)) -> Vec<u16> {
-        let mut list = self.store_list();
-        let d = |s: &u16| self.buildings[*s as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2));
-        list.sort_by(|a, b| d(a).total_cmp(&d(b)));
-        list
-    }
-
     /// Puts up to `n` of a good into a store, as much as it has room for, and
     /// says how much went in. The village's total follows.
     pub fn put(&mut self, store: u16, cargo: Cargo, n: u32) -> u32 {
@@ -1565,23 +1554,6 @@ impl Game {
         let n = n.min(b.goods[cargo as usize]);
         b.goods[cargo as usize] -= n;
         n
-    }
-
-    /// Takes up to `n` of a good from the stores nearest `at` first. Only for
-    /// what wears out where it is kept - the village's tools - never for a
-    /// good used somewhere else: that is carried (`haul::supplies`).
-    pub(crate) fn take_near(&mut self, cargo: Cargo, n: u32, at: (f32, f32)) -> u32 {
-        if n == 0 || self.stock(cargo) == 0 {
-            return 0;
-        }
-        let mut got = 0;
-        for s in self.stores_near(at) {
-            if got >= n {
-                break;
-            }
-            got += self.take(s, cargo, n - got);
-        }
-        got
     }
 
     /// Sets the village's stock of a good, all of it in the town hall if it
@@ -1961,13 +1933,21 @@ impl Game {
             .map(|k| goods[k])
     }
 
-    /// Whether the iron (and coal) for one of `c` can be had at smith's `b`:
-    /// carried there, or in the stores.
+    /// Whether the metal - and mail's leather, a thunder shell's rune stone -
+    /// for one of `c` can be had at workshop `b`: carried there, or in the stores.
     fn metal_for(&self, b: &building::Building, c: Cargo) -> bool {
-        let has = |m: Cargo, k: u32| b.goods[m as usize] + self.stock(m) >= k;
+        // (Not the iron kept for tools, nor a mage tower's own rune stones.)
+        let in_stores = |m: Cargo| match m {
+            Cargo::Iron => self.iron_spare(),
+            Cargo::RuneStones => self.stock(m).saturating_sub(self.built_of(Kind::MageTower).map(|(_, t)| t.goods[m as usize]).sum()),
+            _ => self.stock(m),
+        };
+        let has = |m: Cargo, k: u32| b.goods[m as usize] + in_stores(m) >= k;
         match c {
-            Cargo::Arrows | Cargo::Bolts => has(Cargo::Iron, 1),
-            Cargo::Mail | Cargo::Swords => has(Cargo::Iron, 2) && has(Cargo::Coal, 1),
+            Cargo::Arrows | Cargo::Bolts | Cargo::Shields => has(Cargo::Iron, 1),
+            Cargo::Swords => has(Cargo::Iron, 2) && has(Cargo::Coal, 1),
+            Cargo::Mail => has(Cargo::Iron, 2) && has(Cargo::Coal, 1) && has(Cargo::Leather, MAIL_LEATHER),
+            Cargo::ThunderShells => has(Cargo::RuneStones, 1),
             _ => true,
         }
     }
@@ -1984,6 +1964,14 @@ impl Game {
             Cargo::WoodArrows => false,
             c => npc::BREWS.iter().all(|b| b.0 != c),
         }
+    }
+
+    /// The supplies workplace `i` has none of, for its sign and its card: only
+    /// what it uses now (`supplies_at`) - no hay where no horse stands, nor
+    /// a mason's materials, which its yard is brought only of plenty.
+    pub fn out_of(&self, i: u16, b: &building::Building) -> Vec<Cargo> {
+        let spared = |c: Cargo| (c == Cargo::Hay && b.horses == 0) || (b.kind() == Kind::Mason && MASON_STORE.iter().any(|&(k, _)| k == c));
+        self.supplies_at(i, b).into_iter().filter(|&(c, keep)| keep > 0 && b.goods[c as usize] == 0 && !spared(c) && self.warns_out_of(c)).map(|(c, _)| c).collect()
     }
 
     /// The built buildings of a kind, each with its index: from the kind's
@@ -2217,7 +2205,7 @@ impl Game {
         let mut made = 0;
         for b in self.buildings.iter().flatten().filter(|b| b.built) {
             let share = match b.kind() {
-                Kind::Hunter | Kind::Dock | Kind::Forager => (1, 1),
+                Kind::Hunter | Kind::Dock | Kind::Forager | Kind::MushroomFarm => (1, 1),
                 // (A slaughtered pig gives MEAT_PER_PIG meat and a hide.)
                 Kind::PigFarm => (MEAT_PER_PIG as u32, MEAT_PER_PIG as u32 + 1),
                 _ => continue,
@@ -2763,9 +2751,11 @@ impl Game {
             sheds.clear_ground(&mut self.world, b.door);
             b.pose = sheds;
         }
-        b.restamp(&mut self.world);
         self.buildings[i as usize] = Some(b);
-        self.clear_stones(i);
+        self.clear_rest(i);
+        if let Some(b) = self.buildings[i as usize].as_ref() {
+            b.restamp(&mut self.world);
+        }
         self.rebuild_nav_around(&sheds);
         Ok(())
     }
@@ -2885,7 +2875,7 @@ impl Game {
         }
         // (A house's roof is its tier's: thatch to begin with.)
         let style = if pose.kind.is_home() { 0 } else { (hash2(pose.x as u32, pose.y as u32, 5) % 2) as u8 };
-        // Its trees stand: felled first, by its builders (`site_tree`).
+        // Its trees stand: felled first, by its builders (`to_clear`).
         if piece.is_none() {
             pose.clear_ground(&mut self.world, door);
         }
@@ -3102,95 +3092,103 @@ impl Game {
                 self.npcs[k].dies = self.npcs[k].born + LIFE_DAYS.1 as i32;
             }
         }
-        let trees = self.site_tree(idx as u16, (pose.x, pose.y)).is_some();
+        let trees = self.to_clear(idx as u16, (pose.x, pose.y)).is_some();
         if let Some(b) = self.buildings[idx].as_mut() {
             b.trees = trees;
         }
-        self.clear_stones(idx as u16);
         Ok(idx as u16)
     }
 
-    /// Cuts every loose stone on building `i`'s ground at once (the owner's,
-    /// 2026-12-04; its builders mined them one by one till then): under it
-    /// and SITE_MARGIN round it, on its yard's ground (`Pose::yard_ground`,
-    /// `Pose::owns`) and before its door. The stone goes toward the building
-    /// as far as it wants it, the rest into the stores. (A wall or a moat is
-    /// laid over the stones in its way.)
-    pub(crate) fn clear_stones(&mut self, i: u16) {
-        let Some(b) = self.buildings.get(i as usize).and_then(|b| b.as_ref()).filter(|b| b.line.is_none()) else { return };
+    /// The nearest point to `from` on building `i`'s ground
+    /// (`Building::ground`) of a tree still standing there - or, with none,
+    /// of a loose stone lying there: the stones are cleared as the trees are
+    /// (the owner, 2026-12-04).
+    pub(crate) fn to_clear(&self, i: u16, from: (f32, f32)) -> Option<(f32, f32)> {
         let w = &self.world;
-        let mut cells: Vec<usize> = Vec::new();
-        let mut look = |x: i32, y: i32| {
-            if w.inside(x, y) && w.cover[w.idx(x as usize, y as usize)] == C_STONES && let Some(c) = w.stone_at(x, y) && !cells.contains(&c) {
-                cells.push(c);
+        let mut best: Option<((bool, f32), (f32, f32))> = None;
+        self.buildings.get(i as usize)?.as_ref()?.ground(true, |x, y| {
+            if !w.inside(x, y) {
+                return;
             }
-        };
-        b.pose.pixels(SITE_MARGIN, |x, y, _, _| look(x, y));
-        b.pose.yard_ground(|x, y| {
-            look(x, y);
-            false
+            let j = w.idx(x as usize, y as usize);
+            let stone = w.canopy[j] == 0;
+            if stone && (w.cover[j] != C_STONES || w.stone_at(x, y).is_none()) {
+                return;
+            }
+            let p = (x as f32 + 0.5, y as f32 + 0.5);
+            let far = (stone, (p.0 - from.0).powi(2) + (p.1 - from.1).powi(2));
+            if best.is_none_or(|(b, _)| far < b) {
+                best = Some((far, p));
+            }
         });
-        // (An alehouse's drinking yard, the lane to a pen's gate.)
-        if b.kind().keeps_ground() {
-            let r = b.pose.reach_all() as i32 + 1;
-            for (x, y) in (-r..=r).flat_map(|dy| (-r..=r).map(move |dx| (b.pose.x as i32 + dx, b.pose.y as i32 + dy))) {
-                if b.pose.owns(x as f32 + 0.5, y as f32 + 0.5) {
-                    look(x, y);
-                }
-            }
+        best.map(|(_, p)| p)
+    }
+
+    /// Mines the loose stone at a point of building `i`'s ground: toward the
+    /// building as far as it wants it, the rest piled there for the haulers
+    /// (a store's, into the stores).
+    pub(crate) fn mine_at(&mut self, i: u16, (x, y): (f32, f32)) {
+        let Some(cell) = self.world.stone_at(x as i32, y as i32) else { return };
+        let got = self.world.mine_stone(cell) as u32;
+        if self.keeps_stock(i) {
+            let put = self.put_whole(i, Cargo::Stone, got);
+            return self.tally(Cargo::Stone, put, 0);
         }
-        for (dx, dy) in (-DOORWAY..=DOORWAY).flat_map(|dy| (-DOORWAY..=DOORWAY).map(move |dx| (dx, dy))) {
-            look(b.door.0 as i32 + dx, b.door.1 as i32 + dy);
-        }
-        if cells.is_empty() {
-            return;
-        }
-        let got: u32 = cells.into_iter().map(|c| self.world.mine_stone(c) as u32).sum();
+        let Some(Some(b)) = self.buildings.get_mut(i as usize) else { return };
         let work = b.kind().build_work().max(1);
         let done = b.progress.min(work);
-        // (A site's own ground where they lay.)
+        // (The site's own ground again where it lay.)
         if !b.built {
-            b.pose.stamp(&mut self.world, b.style, done as f32 / work as f32, 0);
+            match b.line.as_deref() {
+                Some(p) => p.stamp(&mut self.world, done as f32 / work as f32),
+                None => b.pose.stamp(&mut self.world, b.style, done as f32 / work as f32, 0),
+            }
         }
         let cost = b.kind().build_costs().iter().find(|(c, _)| *c == Cargo::Stone).map_or(0, |&(_, c)| c);
-        let wanted = if self.keeps_stock(i) { 0 } else { (cost - done * cost / work).saturating_sub(b.goods[Cargo::Stone as usize]) };
-        let mut put = got.min(wanted);
-        if let Some(Some(b)) = self.buildings.get_mut(i as usize) {
-            b.goods[Cargo::Stone as usize] += put;
-        }
-        if let Some(hall) = self.hall {
-            put += self.put_whole(hall, Cargo::Stone, got - put);
-        }
+        let put = got.min((cost - done * cost / work).saturating_sub(b.goods[Cargo::Stone as usize]));
+        b.goods[Cargo::Stone as usize] += put;
+        b.stone_pile = b.stone_pile.saturating_add((got - put) as u8);
         self.tally(Cargo::Stone, put, 0);
     }
 
-    /// The nearest point to `from` of a tree still standing on site `i` (its
-    /// footprint and SITE_MARGIN round it, and its yard's ground:
-    /// `Pose::yard_ground`; a wall's own pixels), if any.
-    pub(crate) fn site_tree(&self, i: u16, from: (f32, f32)) -> Option<(f32, f32)> {
-        let b = self.buildings.get(i as usize)?.as_ref()?;
-        let w = &self.world;
-        let mut best: Option<(f32, (f32, f32))> = None;
-        let mut look = |x: i32, y: i32| {
-            if w.inside(x, y) && w.canopy[w.idx(x as usize, y as usize)] != 0 {
-                let p = (x as f32 + 0.5, y as f32 + 0.5);
-                let d = (p.0 - from.0).powi(2) + (p.1 - from.1).powi(2);
-                if best.is_none_or(|(bd, _)| d < bd) {
-                    best = Some((d, p));
-                }
-            }
-        };
-        match b.line.as_deref() {
-            Some(p) => p.px.iter().for_each(|&(x, y, ..)| look(x as i32, y as i32)),
-            None => {
-                b.pose.pixels(SITE_MARGIN, |x, y, _, _| look(x, y));
-                b.pose.yard_ground(|x, y| {
-                    look(x, y);
-                    false
-                });
+    /// Fells the trees and mines the stones still at building `i` as it is
+    /// finished, upgraded or joined to another: those its builders could not
+    /// get to, or of one put up whole - each whole, its wood and stone kept.
+    /// (The trees of a pen or a mine's horse gin are left to its own people:
+    /// `clearing_yard`.)
+    pub(crate) fn clear_rest(&mut self, i: u16) {
+        let Some(b) = self.buildings.get(i as usize).and_then(|b| b.as_ref()) else { return };
+        let mut ground = Vec::new();
+        b.ground(false, |x, y| ground.push((x, y)));
+        let mut wood = 0;
+        for (x, y) in ground {
+            if self.world.inside(x, y) && self.world.canopy[self.world.idx(x as usize, y as usize)] != 0 {
+                wood += self.fell(x as f32 + 0.5, y as f32 + 0.5) as u32;
+                // (A wisp of canopy no crown was found for goes all the same.)
+                let j = self.world.idx(x as usize, y as usize);
+                self.world.canopy[j] = 0;
             }
         }
-        best.map(|(_, p)| p)
+        // (Nothing is left at a tent: no hauler goes out to a camp for it.)
+        if !self.buildings[i as usize].as_ref().is_some_and(|b| matches!(b.kind(), Kind::Tent | Kind::CampFire)) {
+            self.site_wood(i, wood);
+            self.clear_stones(i);
+        }
+    }
+
+    /// Mines every loose stone on building `i`'s ground.
+    fn clear_stones(&mut self, i: u16) {
+        let Some(b) = self.buildings.get(i as usize).and_then(|b| b.as_ref()) else { return };
+        let w = &self.world;
+        let mut stones = Vec::new();
+        b.ground(true, |x, y| {
+            if w.inside(x, y) && w.cover[w.idx(x as usize, y as usize)] == C_STONES {
+                stones.push((x as f32 + 0.5, y as f32 + 0.5));
+            }
+        });
+        for at in stones {
+            self.mine_at(i, at);
+        }
     }
 
     /// A cottage with its garden on whichever side - behind it, or to its
@@ -3341,14 +3339,8 @@ impl Game {
         if b.kind().is_store() && !self.roomy.contains(&idx) {
             self.roomy.push(idx);
         }
-        // (Whatever canopy is left over it goes: one put up whole was never cleared.)
         b.trees = false;
-        match b.line.as_deref() {
-            Some(p) => {
-                p.clear(&mut self.world);
-            }
-            None => b.pose.clear_canopy(&mut self.world),
-        }
+        self.clear_rest(idx);
         let Some(b) = self.buildings[idx as usize].as_mut() else { return };
         b.progress = b.kind().build_work();
         b.builders = 0;
@@ -3582,7 +3574,14 @@ impl Game {
         self.fields[idx as usize] = None;
         self.sites.retain(|&s| s != idx);
         self.starred.retain(|&s| s != idx);
-        self.garrison_gone(idx);
+        self.garrison_gone(idx, b.kind().gun());
+        // Its horses are led off to wherever else they are kept.
+        if whole && b.built {
+            self.horses = self.horses.saturating_sub(b.horses as u32);
+            for _ in 0..b.horses {
+                self.stable_horse(b.door_px());
+            }
+        }
         // (A site nobody has worked on leaves the ground as it was.)
         let untouched = !b.built && b.progress == 0 && b.felled == 0;
         if whole {
@@ -3654,12 +3653,17 @@ impl Game {
                 let finished = if built { 1.0 } else { 0.0 };
                 match b.line.as_deref() {
                     Some(p) => p.stamp(&mut self.world, finished),
-                    None => {
-                        if built {
-                            pose.clear_canopy(&mut self.world);
+                    None => pose.stamp(&mut self.world, style, finished, 0),
+                }
+                // (The map's trees are back where they were felled.)
+                if built {
+                    let w = &mut self.world;
+                    b.ground(false, |x, y| {
+                        if w.inside(x, y) {
+                            let j = w.idx(x as usize, y as usize);
+                            w.canopy[j] = 0;
                         }
-                        pose.stamp(&mut self.world, style, finished, 0);
-                    }
+                    });
                 }
                 let deck = b.deck.clone();
                 self.stamp_deck(&deck, true);
@@ -3698,9 +3702,14 @@ impl Game {
             b.restamp(&mut self.world);
             self.rebuild_nav_around(&pose);
         }
-        // Loose stones at a building, before 2026-12-04.
+        // Loose stones at a building, or on a site not marked as having any
+        // (before 2026-12-04).
         for &i in &present {
-            self.clear_stones(i);
+            if self.buildings[i as usize].as_ref().is_some_and(|b| b.built && !matches!(b.kind(), Kind::Tent | Kind::CampFire)) {
+                self.clear_stones(i);
+            } else if self.to_clear(i, (0.0, 0.0)).is_some() && let Some(b) = self.buildings[i as usize].as_mut().filter(|b| !b.built && b.progress == 0) {
+                b.trees = true;
+            }
         }
         let mut seen = [false; building::KINDS];
         self.order.retain(|&k| TRADES.contains(&k) && !std::mem::replace(&mut seen[k as usize], true));
@@ -4193,14 +4202,12 @@ impl Game {
     fn tend_flocks(&mut self, day: u32) {
         const FULL: u8 = MINE_SLOTS * SLOT_UNITS;
         let (season, first) = (self.clock.season(), day % SEASON_DAYS == 0);
-        let (mut wool, mut meat, mut hides) = (0, 0, 0);
         for (i, b) in self.buildings.iter_mut().enumerate() {
             let Some(b) = b.as_mut().filter(|b| b.built && b.kind() == Kind::SheepFarm && b.yard_clear && b.workers > 0) else { continue };
             let due = Self::wool_due(i, b.flock, day);
             let shorn = (due * WOOL_PER_HEAD as u32).min((FULL - b.stored) as u32) as u8;
             b.stored += shorn;
             b.count_made(Cargo::Wool, shorn as u32);
-            wool += shorn as u32;
             match season {
                 crate::time::SPRING if b.flock >= 2 => b.flock = (b.flock + (b.flock / 3).max(1)).min(FLOCK_SIZE),
                 crate::time::AUTUMN if first && b.flock > FLOCK_KEEP => {
@@ -4211,14 +4218,10 @@ impl Game {
                     b.yard[1] += h;
                     b.note_made(Cargo::Meat, m as u32);
                     b.note_made(Cargo::Hides, h as u32);
-                    (meat, hides) = (meat + m as u32, hides + h as u32);
                 }
                 _ => {}
             }
         }
-        self.tally(Cargo::Wool, wool, 0);
-        self.tally(Cargo::Meat, meat, 0);
-        self.tally(Cargo::Hides, hides, 0);
         self.tend_pigs();
     }
 
@@ -4244,7 +4247,6 @@ impl Game {
     /// left in its yard for the haulers. Unfed, the herd does not grow.
     fn tend_pigs(&mut self) {
         const FULL: u8 = MINE_SLOTS * SLOT_UNITS;
-        let (mut meat, mut hides) = (0, 0);
         for i in 0..self.buildings.len() {
             let Some(herd) = self.buildings[i].as_ref().filter(|b| b.built && b.kind() == Kind::PigFarm && b.yard_clear && b.workers > 0).map(|b| b.flock as u32) else { continue };
             let feed = herd.div_ceil(2);
@@ -4264,12 +4266,9 @@ impl Game {
                     b.yard[1] += h;
                     b.count_made(Cargo::Meat, m as u32);
                     b.note_made(Cargo::Hides, h as u32);
-                    (meat, hides) = (meat + m as u32, hides + h as u32);
                 }
             }
         }
-        self.tally(Cargo::Meat, meat, 0);
-        self.tally(Cargo::Hides, hides, 0);
     }
 
     fn tend_herds(&mut self, day: u32) {
@@ -4483,15 +4482,11 @@ impl Game {
         self.born += 1;
     }
 
-    /// From autumn on every lived-in house, and the town hall, must be heated:
-    /// the hall a log a day in autumn, two in winter, a house a quarter more
-    /// (`house_heat`). Coal is burnt first if there is
-    /// any, and a lump of it gives twice the heat of a log; what one house does
-    /// not need of it warms the next. A house with a fire is warm; without
+    /// From autumn on every lived-in house must be heated (`house_heat`), with
+    /// what its people have carried home. A house with a fire is warm; without
     /// one it cools, and so does a house nobody lives in.
     fn fuel_houses(&mut self, season: usize) {
         let day = self.clock.day();
-        let mut hall = None;
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && (b.kind().is_home() || b.kind() == Kind::TownHall)) {
             let before = b.heat;
             // (A load for the pantry that never came home is forgotten by morning.)
@@ -4503,43 +4498,19 @@ impl Game {
                 (true, false) => HEAT_BY_SEASON[season],
             };
             let mut need = wanted;
-            // A house burns what its people have carried home (kept in `input`).
+            // A house burns what its people have carried home (kept in
+            // `input`); the hall is warm and lit of itself (the owner,
+            // 2026-12-04: it burned the stores' fuel, nobody carrying it).
             if b.kind().is_home() {
                 let burnt = (need as u8).min(b.input);
                 b.input -= burnt;
                 need -= burnt as u32;
-                b.heat = if wanted > 0 && need == 0 { 230 } else { b.heat.saturating_sub(120) };
-                if b.heat != before {
-                    b.pose.set_heat(&mut self.world, b.heat);
-                }
-                continue;
+            } else {
+                need = 0;
             }
-            // The town hall burns coal, or wood, from its own store.
-            hall = Some((need, wanted, before));
-        }
-        if let Some((mut need, wanted, before)) = hall
-            && let Some(h) = self.hall
-        {
-            // (From the yards beside it: the hall keeps no fuel of its own.)
-            let at = self.buildings[h as usize].as_ref().map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
-            while need > 0 {
-                if self.embers > 0 {
-                    self.embers -= 1;
-                } else if self.take_near(Cargo::Coal, 1, at) == 1 {
-                    self.embers += COAL_HEAT - 1;
-                    self.flow[Cargo::Coal as usize][1] += 1;
-                } else if self.take_near(Cargo::Wood, 1, at) == 1 {
-                    self.flow[Cargo::Wood as usize][1] += 1;
-                } else {
-                    break;
-                }
-                need -= 1;
-            }
-            if let Some(b) = self.hall.and_then(|h| self.buildings[h as usize].as_mut()) {
-                b.heat = if wanted > 0 && need == 0 { 230 } else { b.heat.saturating_sub(120) };
-                if b.heat != before {
-                    b.pose.set_heat(&mut self.world, b.heat);
-                }
+            b.heat = if wanted > 0 && need == 0 { 230 } else { b.heat.saturating_sub(120) };
+            if b.heat != before {
+                b.pose.set_heat(&mut self.world, b.heat);
             }
         }
     }
@@ -4694,7 +4665,8 @@ impl Game {
         let pass = self.clock.tick / 40;
         let day = self.clock.day();
         // A market's stalls are minded by the children of farming families.
-        // If no farm has a child, a farmer must leave the field to sell.
+        // If no farm has a child, a farmer must leave the field to sell - and
+        // with no farm at all, someone without work.
         let mut farm_home = vec![false; self.buildings.len()];
         let mut farm_children = 0;
         if markets > 0 {
@@ -4703,6 +4675,7 @@ impl Game {
             }
             farm_children = self.npcs.iter().filter(|n| n.home != NONE && farm_home[n.home as usize] && !n.adult(day)).count();
         }
+        let no_farm = !farm_home.contains(&true);
         // A workplace whose own field does not reach a home is still within
         // reach by way of the hall.
         let hall_door = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map(|b| b.door_px());
@@ -4755,7 +4728,7 @@ impl Game {
                 stall = n.job;
                 n.job = NONE;
             } else if stall != NONE
-                && (if grown { trade == Some(Kind::Farm) && farm_children == 0 && self.market.is_none() } else { n.job == NONE && farm_home.get(n.home as usize) == Some(&true) })
+                && (if grown { (trade == Some(Kind::Farm) || (n.job == NONE && no_farm)) && farm_children == 0 && self.market.is_none() } else { n.job == NONE && farm_home.get(n.home as usize) == Some(&true) })
             {
                 if let Some(Some(farm)) = self.buildings.get_mut(n.job as usize) {
                     farm.workers = farm.workers.saturating_sub(1);
@@ -5116,7 +5089,7 @@ pub(crate) const YARD_GOODS: [Cargo; 5] = [Cargo::Meat, Cargo::Hides, Cargo::Hon
 /// How many can work at a building just now: its jobs, and on a farm that is
 /// sowing or reaping, FARM_HELPERS more besides - no more than the town plan
 /// wants filled, nor than the player allows (`Building::staff`).
-pub(super) fn places(b: &Building) -> u8 {
+pub(crate) fn places(b: &Building) -> u8 {
     // (Switched off: nobody - `Building::disabled`.)
     if b.disabled {
         return 0;
