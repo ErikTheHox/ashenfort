@@ -2289,13 +2289,14 @@ impl Session {
                 (self.cam.x, self.cam.y) = (x, y);
             }
         }
-        // The left-hand buttons, the minimap and the settings' gear.
+        // The left-hand buttons (none till the town hall stands), the minimap
+        // and the settings' gear.
         let side = side_buttons(fh as i32);
-        let on_side = side.iter().position(|&r| inside(r));
+        let on_side = side.iter().position(|&r| inside(r)).filter(|_| self.game.hall.is_some());
         let mini = self.minimap_rect(fw as i32, fh as i32);
         // (Its top left corner taken and dragged: the minimap smaller or
         // larger, its bottom right kept.)
-        let on_grip = inside(self.map_grip(fw as i32, fh as i32)) && self.game.hall.is_some();
+        let on_grip = inside(self.map_grip(fw as i32, fh as i32));
         if !input.left_down {
             self.map_drag = None;
         }
@@ -2303,7 +2304,7 @@ impl Session {
             self.map_side = side + (sx - input.mx).max(sy - input.my);
             self.map_side = self.map_side(fh as i32);
         }
-        let on_mini = (inside(mini) || on_grip || self.map_drag.is_some()) && self.game.hall.is_some();
+        let on_mini = inside(mini) || on_grip || self.map_drag.is_some();
         if input.left_pressed {
             match on_side {
                 // The house: the town screen opened or closed (the owner,
@@ -5556,7 +5557,8 @@ impl Session {
         let mut necro_hover = false;
         let mut card_hover = None;
         let mut x = 2;
-        for (plaque, items) in [&people, &goods].into_iter().enumerate() {
+        // (None till the town hall stands, all zeros then: the owner, 2026-12-04.)
+        for (plaque, items) in [&people, &goods].into_iter().enumerate().filter(|_| g.hall.is_some()) {
             let item_w = |label: &str| art::TOP_ICON + 2 + text_width(label) + 4;
             // (Clear of the plank's iron bands at each end.)
             let mut w = 2 * 8;
@@ -5766,17 +5768,19 @@ impl Session {
                     art::count_badge(frame, x + w + 2, y + 2, dead);
                 }
             }
-            self.draw_minimap(frame, self.minimap_rect(fw, fh));
-            self.draw_stats(frame);
-            // A tab drawn without its name: the name in a tip. The
-            // minimap's corner pointed at: what it does.
-            let (gx, gy, gw, gh) = self.map_grip(fw, fh);
-            let on_grip = (gx..gx + gw).contains(&self.mouse.0) && (gy..gy + gh).contains(&self.mouse.1);
-            match hover {
-                Some((1, i)) if layouts[1].h != TAB_H => draw_tip(frame, self.mouse.0, self.mouse.1, &[rows[1][i].0.to_string()]),
-                _ if on_grip && self.map_drag.is_none() => draw_tip(frame, self.mouse.0, self.mouse.1, &["DRAG TO MAKE THE MAP SMALLER OR LARGER".to_string()]),
-                _ => {}
-            }
+        }
+        // (The minimap from the start, to find a place for the town hall: the
+        // owner, 2026-12-04.)
+        self.draw_minimap(frame, self.minimap_rect(fw, fh));
+        self.draw_stats(frame);
+        // A tab drawn without its name: the name in a tip. The
+        // minimap's corner pointed at: what it does.
+        let (gx, gy, gw, gh) = self.map_grip(fw, fh);
+        let on_grip = (gx..gx + gw).contains(&self.mouse.0) && (gy..gy + gh).contains(&self.mouse.1);
+        match hover {
+            Some((1, i)) if layouts[1].h != TAB_H => draw_tip(frame, self.mouse.0, self.mouse.1, &[rows[1][i].0.to_string()]),
+            _ if on_grip && self.map_drag.is_none() => draw_tip(frame, self.mouse.0, self.mouse.1, &["DRAG TO MAKE THE MAP SMALLER OR LARGER".to_string()]),
+            _ => {}
         }
         let layout = if rows[0].is_empty() { layouts[1] } else { layouts[0] };
 
@@ -6930,11 +6934,19 @@ mod tests {
         assert_eq!(art::BUILDING_NAMES[menu_picture(Tool::Build(Kind::TownPlanner))], "town_planner");
     }
 
-    /// A new game starts with the town hall in hand (the owner, 2026-11-26);
-    /// a game loaded starts with nothing in hand.
+    /// A new game starts with the town hall in hand (the owner, 2026-11-26)
+    /// and the minimap up, a click on it moving the view and placing nothing
+    /// (2026-12-04); a game loaded starts with nothing in hand.
     #[test]
     fn a_new_game_starts_with_the_town_hall_in_hand() {
-        assert!(Session::start(&Setup::plain(1024, 3)).tool == HALL_BUTTON, "the town hall in hand");
+        let mut s = Session::start(&Setup::plain(1024, 3));
+        assert!(s.tool == HALL_BUTTON, "the town hall in hand");
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let (x, y, side, _) = s.minimap_rect(w as i32, h as i32);
+        let was = (s.cam.x, s.cam.y);
+        s.frame(&Input { mx: x + side / 4, my: y + side / 4, left_pressed: true, left_down: true, ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert!((s.cam.x, s.cam.y) != was && s.game.hall.is_none(), "the minimap moves the view, and places no hall");
         let game = Game::with_world(crate::world::World::blank(512), 3);
         assert!(Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 }).tool == Tool::None, "nothing in hand otherwise");
     }

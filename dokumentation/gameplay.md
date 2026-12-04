@@ -2462,7 +2462,8 @@ screen, statistics, help, the list of where a good is made and a watched village
 town plan's X lets the hall go too, so a click on the hall opens it again (the hall's card closed
 it with it till 2026-11-29). A new game opens with the town hall in hand and
 no window (the owner, 2026-12-04; a start message with the story, the map and the first wave
-till then).
+till then). The minimap is up from the start, to find a place for the hall; the people and the
+goods in the top bar and the left-hand buttons come once it stands (the owner, 2026-12-04).
 
 **Where windows open** (the owner, 2026-11-28: "what is logical"). Two places, by what opened
 the window:
