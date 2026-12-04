@@ -897,8 +897,9 @@ pub const COAT_WARMTH: u8 = 1;
 /// and a hide.
 pub const FLOCK_START: u8 = 4;
 pub const FLOCK_SIZE: u8 = 16;
-/// (Wool and meat twice since 2026-11-27, the owner: "2x the sheep farm".)
-pub const WOOL_PER_HEAD: u8 = 2;
+/// (Wool and meat twice since 2026-11-27, the owner: "2x the sheep farm"; the
+/// wool half of that again since 2026-12-04.)
+pub const WOOL_PER_HEAD: u8 = 1;
 /// Twice in 9 days - every 4.5 days, 4 and 5 apart in turn (since 2026-12-02,
 /// the owner: "2 wool every 4.5 days"; every 6 days till then, 7 before
 /// 2026-11-27).

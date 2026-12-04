@@ -5058,6 +5058,10 @@ Go threw each building seperatly and try to find bugs or inconsistencys and list
   (17 found, the largest proven by running them: potatoes and straw lost at the farm, mage towers and thunder mortars never resupplied, soldiers and horses gone with their building.)
 yes do all 17. yes cut those workers, recalculate the output per worker againg for the pig farmms and other farmsa again. yes remove that towan hall thing
 how many full pig/sheep farms is needed to cloth 100 vilagers
+how much woold does a full sheep farm produce per day
+lets half the wool production
+how much woold can a spnner handle a day
+  (About 34, measured with both its places filled.)
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
@@ -5850,3 +5854,4 @@ Answered:
 2026-12-04 11:38 UTC  PR #279: Seventeen faults in the buildings - a farm's potatoes and straw no longer lost, mage towers and thunder mortars resupplied, soldiers and horses outlive their building, and the rest of the audit; one keeper for pig and sheep farms, a pig 16 meat; the town hall burns no fuel
 2026-12-04 11:49 UTC  PR #280: The sheep farm's food a worker corrected in the documentation - its 202 a year is wool
 2026-12-04 12:05 UTC  PR #281: Trees and stones at a building are cleared by hand before it goes up, and a strip of 6 px round it; no tree is only rubbed out
+2026-12-04 12:15 UTC  PR #282: A sheep gives half the wool - 1 a shearing, 2 before
