@@ -958,7 +958,7 @@ impl Session {
                 Ok(())
             }
             ArmyAct::RallyClear(g) => self.game.apply(Command::Rally(g, None)),
-            ArmyAct::Order(c, order) => self.ordered(c).into_iter().map(|c| self.game.apply(Command::Order(c, order))).fold(Ok(()), Result::and),
+            ArmyAct::Order(c, order) => self.ordered(c).into_iter().map(|c| self.game.apply(Command::Order(c, order))).fold(Ok(()), Result::and).map(|()| self.game.hear_all(crate::sim::noise::Noise::Order)),
             ArmyAct::Join(c) => {
                 self.tool = if self.tool == Tool::Join(c) { Tool::None } else { Tool::Join(c) };
                 self.say(if self.picked.len() > 1 { "CLICK A COMPANY: THESE ALL JOIN IT" } else { "CLICK ANOTHER COMPANY: ITS SOLDIERS JOIN THESE" });
@@ -1050,6 +1050,28 @@ impl Session {
             (sum, n) = ((sum.0 + s.x, sum.1 + s.y), n + 1.0);
         }
         Some(if n > 0.0 { (sum.0 / n, sum.1 / n) } else if c.formed { c.anchor } else { c.post })
+    }
+
+    /// A bar over each company picked or in a fight (no tower's crew): how much of its full
+    /// strength it has (`Game::company_strength`), green, gold, then red.
+    pub(super) fn draw_strength(&self, frame: &mut Frame) {
+        const WIDE: i32 = 16;
+        for c in self.game.companies.iter().filter(|c| c.formed && !self.game.is_crew(c.id)) {
+            let fights = || self.game.soldiers.iter().any(|s| s.company == c.id && s.fought < 100);
+            if !self.picked.contains(&c.id) && !fights() {
+                continue;
+            }
+            let (Some(part), Some((x, y))) = (self.game.company_strength(c.id), self.company_now(c.id)) else { continue };
+            let at = self.cam.to_frame(frame.w, frame.h, x, y);
+            let colour = if part > 0.66 { [96, 200, 80] } else if part > 0.33 { [240, 196, 70] } else { [214, 52, 40] };
+            for dx in -1..=WIDE {
+                for dy in -1..=2 {
+                    let edge = dx < 0 || dx == WIDE || dy < 0 || dy == 2;
+                    let full = !edge && (dx as f32) < part * WIDE as f32;
+                    self.mark(frame, at, (dx - WIDE / 2, dy - 20), if full { colour } else { [30, 22, 18] }, 230);
+                }
+            }
+        }
     }
 
     /// The picked companies to `at`, as they stand (the owner, 2026-11-26):

@@ -1040,7 +1040,7 @@ pub fn run(args: &Args) {
             // The war map, zoomed out: a raid party coming in from the east.
             for k in 0..14 {
                 let a = k as f32 * 2.4;
-                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, kind: crate::sim::dead::DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None, low: 0 });
+                game.skeletons.push(crate::sim::dead::Skeleton { id: 900 + k, x: 860.0 + a.cos() * 12.0, y: 500.0 + a.sin() * 12.0, hp: 3, wait: 0, prey: crate::sim::dead::Prey::None, reached: false, aim: u16::MAX, look: (400.0, 512.0), striking: false, kind: crate::sim::dead::DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None, low: 0, hurt: 0 });
             }
             // What the war map flags: a wall east of the town with a section
             // knocked down, a tower with no arrows, a garrison out of food.
@@ -1689,7 +1689,7 @@ pub fn run(args: &Args) {
             for _ in 0..(FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 20) {
                 game.tick();
             }
-            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: if giant { DeadKind::Giant } else { DeadKind::Skeleton }, step: (0.0, 0.0), climb: 0, lured: None, low: 0 };
+            let dead = |id: u32, x: f32, y: f32, giant: bool| Skeleton { id, x, y, hp: if giant { GIANT_HP } else { SKELETON_HP }, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (256.0, 250.0), striking: false, kind: if giant { DeadKind::Giant } else { DeadKind::Skeleton }, step: (0.0, 0.0), climb: 0, lured: None, low: 0, hurt: 0 };
             game.skeletons.push(dead(0, 256.0, 170.0, true));
             for k in 0..4 {
                 game.skeletons.push(dead(1 + k, 240.0 + k as f32 * 9.0, 158.0, false));
@@ -4687,7 +4687,11 @@ fn swords(args: &Args) {
         }
         if env("AF_SHOTS", 0) > 0 && first.is_some_and(|f| [40, 120].contains(&(tick - f))) {
             let at = game.company(company).map_or((c, c), |co| co.anchor);
-            shot(&game, &mut Renderer::new(), at.0, at.1, 1, &format!("swords_{}", tick - first.unwrap_or(tick)), &args.out);
+            let mut session = Session::with_game(game, Camera { x: at.0, y: at.1, zoom: 1 });
+            let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+            session.frame(&Input { mx: 400, my: 250, ..Default::default() }, 0.0, &mut world, &mut ui);
+            save_png(&under(&world, &ui), &Path::new(&args.out).join(format!("swords_{}.png", tick - first.unwrap_or(tick))), 1);
+            game = session.game;
         }
         let ground = game.skeletons.iter().filter(|s| !s.kind.flies()).count();
         if tick.is_multiple_of(200) || ground == 0 || game.soldiers.is_empty() {

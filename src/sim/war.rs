@@ -476,6 +476,9 @@ pub struct Soldier {
     pub loose: bool,
     #[serde(skip)]
     pub braced: bool,
+    /// Struck: shown till this tick (HURT_TICKS).
+    #[serde(skip)]
+    pub hurt: u64,
     /// What they are doing for their company's camp (`sim::camp`), ticks
     /// left at it, and the firewood they carry.
     pub work: Option<Work>,
@@ -528,6 +531,7 @@ impl Soldier {
             hurry: false,
             loose: false,
             braced: false,
+            hurt: 0,
             work: None,
             timer: 0,
             wood: 0,
@@ -1983,6 +1987,7 @@ impl Game {
         let d = &mut self.skeletons[k];
         let felled = d.hp > 0 && d.hp <= hit;
         d.hp = d.hp.saturating_sub(hit);
+        d.hurt = self.clock.tick + HURT_TICKS;
         if felled && let Some(Some(b)) = self.buildings.get_mut(from as usize) {
             b.kills_today += 1;
         }
@@ -3636,22 +3641,19 @@ impl Game {
         match s.arm {
             Arm::Sword => {
                 let hit = self.hit(SWORD_HIT, more);
-                let d = &mut self.skeletons[k];
-                d.hp = d.hp.saturating_sub(hit);
+                self.strike_dead(k, hit, NONE);
                 self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
             }
             Arm::Bow if sword => {
                 let hit = self.hit(SWORD_HIT, more);
-                let d = &mut self.skeletons[k];
-                d.hp = d.hp.saturating_sub(hit);
+                self.strike_dead(k, hit, NONE);
                 self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
             }
             Arm::Militia => {
                 let hit = self.hit(MILITIA_HIT, more);
-                let d = &mut self.skeletons[k];
-                d.hp = d.hp.saturating_sub(hit);
+                self.strike_dead(k, hit, NONE);
                 self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (MILITIA_SWING, 0);
             }
@@ -4006,6 +4008,19 @@ impl Game {
         (self.soldiers.len(), self.soldiers.iter().filter(|s| s.arm.bow()).count())
     }
 
+    /// How much of its full strength company `id` has, 0 to 1: the blows its
+    /// soldiers can still take, those fallen and not replaced counted in.
+    pub fn company_strength(&self, id: u32) -> Option<f32> {
+        let c = self.company(id)?;
+        let (mut left, mut full, mut n) = (0.0, 0.0, 0.0);
+        for s in self.soldiers.iter().filter(|s| s.company == id) {
+            left += s.toughness().saturating_sub(s.wounds) as f32;
+            full += s.toughness() as f32;
+            n += 1.0;
+        }
+        (n > 0.0).then(|| left / (full / n * n.max(c.size as f32)))
+    }
+
     /// How far a company reaches, for the player's eye (the owner,
     /// 2026-11-24: "I want to see the attack range and engage range of
     /// bowmen, just to have all the information"). `shoots`: where its
@@ -4280,7 +4295,7 @@ mod tests {
             game.tick();
         }
         assert!(game.wade_far.as_ref().unwrap().reaches(400.0, 400.0), "not shut out");
-        let dead = |id: u32, x: f32, kind: DeadKind| Skeleton { id, x, y: 400.0, hp: 99, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 400.0), striking: false, kind, step: (0.0, 0.0), climb: 0, lured: None, low: 0 };
+        let dead = |id: u32, x: f32, kind: DeadKind| Skeleton { id, x, y: 400.0, hp: 99, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, 400.0), striking: false, kind, step: (0.0, 0.0), climb: 0, lured: None, low: 0, hurt: 0 };
         game.skeletons = vec![dead(1, 380.0, DeadKind::Giant), dead(2, 400.0, DeadKind::Skeleton)];
         let mut highest = 400.0f32;
         for _ in 0..2_000 {

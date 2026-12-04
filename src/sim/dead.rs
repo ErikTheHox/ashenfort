@@ -144,6 +144,9 @@ pub struct Skeleton {
     /// reach of blades (CROW_LOW).
     #[serde(default)]
     pub low: u16,
+    /// Struck: shown till this tick (HURT_TICKS).
+    #[serde(skip)]
+    pub hurt: u64,
 }
 
 /// A raid come arrayed (the owner, 2026-11-25: "spread out, hold together,
@@ -496,7 +499,7 @@ impl Skeleton {
             DeadKind::Armoured => ARMOURED_HP,
             DeadKind::Bloated => BLOATED_HP,
         };
-        Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0), climb: 0, lured: None, low: 0 }
+        Skeleton { id, x, y, hp, wait: 0, prey: Prey::None, reached: false, aim: NONE, look: (x, y), striking: false, kind, step: (0.0, 0.0), climb: 0, lured: None, low: 0, hurt: 0 }
     }
 
     pub fn giant(&self) -> bool {
@@ -3688,6 +3691,7 @@ impl Game {
                     return;
                 }
                 self.soldiers[k].wounds = self.soldiers[k].wounds.saturating_add(if giant { GIANT_WOUNDS } else { 1 });
+                self.soldiers[k].hurt = self.clock.tick + HURT_TICKS;
                 if self.soldiers[k].wounds >= self.soldiers[k].toughness() {
                     let m = self.soldiers.swap_remove(k);
                     self.hear(Noise::Falls, m.x, m.y);
