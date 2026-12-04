@@ -3826,10 +3826,10 @@ fn stout(kind: Kind) -> bool {
 }
 
 /// What the dead come to the town for (`tide`): a building that burns, the
-/// town hall, the armory - not the works against them, which stand in
-/// their way.
+/// town hall - not the works against them, which stand in their way, nor
+/// the armory, which they cannot harm.
 pub(super) fn prize(kind: Kind) -> bool {
-    !kind.work() && (burns(kind) || matches!(kind, Kind::TownHall | Kind::Armory))
+    !kind.work() && (burns(kind) || kind == Kind::TownHall)
 }
 
 fn burns(kind: Kind) -> bool {

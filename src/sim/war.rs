@@ -969,10 +969,17 @@ impl Game {
     /// store - but a bowman keeps the bow and a villager's few arrows, the
     /// iron-headed first (the owner, 2026-12-03).
     fn dismiss(&mut self, i: usize) {
+        let gun = self.kind_of(self.soldiers[i].garrison).is_some_and(|k| k.gun());
+        self.let_go(i, gun);
+    }
+
+    /// `dismiss`, `gun` for a machine's crew. With their garrison gone: where
+    /// they stand, their kit into the town's stores.
+    fn let_go(&mut self, i: usize, gun: bool) {
         let s = self.soldiers.swap_remove(i);
         self.discharge(&s);
         let g = s.garrison;
-        let Some(door) = self.buildings.get(g as usize).and_then(|b| b.as_ref()).map(|b| b.door_px()) else { return };
+        let door = self.buildings.get(g as usize).and_then(|b| b.as_ref()).map(|b| b.door_px());
         // All their gear is handed in (owner, 2026-11-21): the kit, a
         // bowman's sword if issued one, the armour worn, and the arrows left
         // in the quiver, by the sheaf.
@@ -992,7 +999,7 @@ impl Game {
             _ => {}
         }
         // (A gun's crew has no bow.)
-        let bow = s.arm.bow() && !s.kit_due.contains(&Cargo::Bows) && !self.kind_of(g).is_some_and(|k| k.gun());
+        let bow = s.arm.bow() && !s.kit_due.contains(&Cargo::Bows) && !gun;
         let wooden = s.arrows.saturating_sub(s.iron_arrows);
         let iron_kept = if bow { s.iron_arrows.min(VILLAGER_ARROWS) } else { 0 };
         let wood_kept = if bow { wooden.min(VILLAGER_ARROWS - iron_kept) } else { 0 };
@@ -1001,11 +1008,18 @@ impl Game {
         gear.push((Cargo::Arrows, (iron / sheaf) as u32));
         gear.push((Cargo::WoodArrows, (wood / sheaf) as u32));
         for (c, n) in gear.into_iter().filter(|&(_, n)| n > 0) {
-            self.hand_in(g, c, n);
+            if door.is_some() {
+                self.hand_in(g, c, n);
+            } else {
+                self.put_whole(self.hall.unwrap_or(NONE), c, n);
+            }
         }
-        self.put_arrows(g, iron % sheaf, wood % sheaf);
-        let mut n = npc::Npc::new(s.id, door.0, door.1, s.born, s.dies);
-        (n.at, n.bow, n.arrows, n.iron_arrows) = (g, bow, iron_kept + wood_kept, iron_kept);
+        if door.is_some() {
+            self.put_arrows(g, iron % sheaf, wood % sheaf);
+        }
+        let (x, y) = door.unwrap_or((s.x, s.y));
+        let mut n = npc::Npc::new(s.id, x, y, s.born, s.dies);
+        (n.at, n.bow, n.arrows, n.iron_arrows) = (if door.is_some() { g } else { NONE }, bow, iron_kept + wood_kept, iron_kept);
         self.npcs.push(n);
     }
 
@@ -1263,11 +1277,14 @@ impl Game {
         self.discharge(s);
     }
 
-    /// Soldiers whose garrison has been pulled down go home: they leave. A
+    /// Soldiers whose garrison (or tower, `gun` if a machine) has been pulled
+    /// down are villagers again (the owner, 2026-12-04; gone with it before). A
     /// company raised there that still has soldiers from other garrisons
     /// keeps going, from the first one's garrison; else it is gone.
-    pub(super) fn garrison_gone(&mut self, garrison: u16) {
-        self.soldiers.retain(|s| s.garrison != garrison);
+    pub(super) fn garrison_gone(&mut self, garrison: u16, gun: bool) {
+        while let Some(i) = self.soldiers.iter().position(|s| s.garrison == garrison) {
+            self.let_go(i, gun);
+        }
         let mut k = 0;
         while k < self.companies.len() {
             if self.companies[k].home != garrison {
@@ -2069,6 +2086,20 @@ impl Game {
         self.buildings.get(t as usize).and_then(|b| b.as_ref()).map_or(0.0, |b| TRAIN_MOST * b.drilled.min(TOWER_TRAIN_TICKS) as f32 / TOWER_TRAIN_TICKS as f32)
     }
 
+    /// The tower or machine a company standing at its post mans: the nearest
+    /// within TOWER_NEAR with no crew of its own (the first in the list till
+    /// 2026-12-04, and the guards left the other to it too) - a tower only
+    /// with bowmen; never a mage tower.
+    fn posted_at(&self, c: &Company) -> Option<u16> {
+        let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
+        if !c.out || !at_post || c.wall.is_some() {
+            return None;
+        }
+        let away = |t: u16| self.buildings[t as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1));
+        let mans = |b: &Building| b.built && b.kind() != Kind::MageTower && (b.kind().gun() || c.front < c.members.len());
+        self.towers.iter().copied().filter(|&t| away(t) < TOWER_NEAR && self.buildings[t as usize].as_ref().is_some_and(mans) && !self.crewed(t)).min_by(|&a, &b| away(a).total_cmp(&away(b)))
+    }
+
     /// The tower or ballista a soldier of company `k`, in `place`, mans -
     /// its door and their place on it - when the company stands at its post
     /// within TOWER_NEAR of one with no crew of its own: on a tower its first
@@ -2076,13 +2107,7 @@ impl Game {
     /// front-line men, with no bowmen). Never a mage tower.
     fn tower_post(&self, s: &Soldier, k: usize, place: usize) -> Option<(u16, (f32, f32), (f32, f32))> {
         let c = &self.companies[k];
-        let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
-        if !c.out || !at_post || c.wall.is_some() {
-            return None;
-        }
-        let t = self.towers.iter().copied().find(|&t| {
-            !self.crewed(t) && self.buildings[t as usize].as_ref().is_some_and(|b| b.built && b.kind() != Kind::MageTower && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
-        })?;
+        let t = self.posted_at(c)?;
         let b = self.buildings[t as usize].as_ref()?;
         let spot = if b.kind().gun() {
             let j = if c.front < c.members.len() { place.checked_sub(c.front)? } else { place };
@@ -2119,11 +2144,7 @@ impl Game {
     /// Is tower `t` manned by soldiers - its own crew, or the bowmen of a
     /// company posted by it? (Then the town guards leave it to them.)
     pub fn manned_by_soldiers(&self, t: u16) -> bool {
-        let Some(b) = self.buildings.get(t as usize).and_then(|b| b.as_ref()) else { return false };
-        let at_post = |c: &Company| (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
-        // (Any company works a ballista; only one with bowmen mans a tower.)
-        let manning = |c: &Company| b.kind().gun() || c.front < c.members.len();
-        self.crewed(t) || self.companies.iter().any(|c| c.formed && c.out && at_post(c) && c.wall.is_none() && manning(c) && (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1) < TOWER_NEAR)
+        self.crewed(t) || self.companies.iter().any(|c| c.formed && self.posted_at(c) == Some(t))
     }
 
     /// Is this point up on a tower?

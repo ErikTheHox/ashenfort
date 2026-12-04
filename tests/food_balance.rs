@@ -16,6 +16,7 @@
 //!
 //! Not part of the suite (it measures):
 //! `SEEDS=3 cargo test --release --test food_balance -- --ignored --nocapture`
+//! (`KIND="PIG FARM"` for one building alone.)
 use ashenfort::config::*;
 use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::sim::npc::{Cargo, PIG_FEED};
@@ -61,6 +62,10 @@ fn year_of(kind: Kind, seed: u64, layout: Layout) -> Option<(u32, u8, f32, u32, 
             homes += 1;
         }
     }
+    // (A town planner by it: the villagers mark out only in its build area.)
+    [(90.0, 150.0), (-100.0, 150.0), (120.0, -150.0), (-120.0, -140.0), (0.0, 190.0), (190.0, 0.0), (-190.0, 0.0)].iter().find_map(|&(dx, dy)| {
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownPlanner, x: (centre.0 + dx).floor() + 0.5, y: (centre.1 + dy).floor() + 0.5, dx: 0.0, dy: 1.0 }).ok()
+    })?;
     // (Each alone: a pig farm's lock, a farm, left out.)
     game.locks_off = true;
     // The town's plan all on food, so its producers always have work.
@@ -68,7 +73,7 @@ fn year_of(kind: Kind, seed: u64, layout: Layout) -> Option<(u32, u8, f32, u32, 
     let before = game.buildings.len();
     let found = match kind {
         Kind::Forager | Kind::Hunter | Kind::SheepFarm | Kind::PigFarm => game.found_lodge(kind, centre, 200.0),
-        Kind::Dock => game.found_dock(centre),
+        Kind::Dock => (0..50).any(|_| game.found_dock(centre)),
         Kind::Farm => game.found_farm(centre, 200.0, 0.0, 0.0),
         _ => false,
     };
@@ -131,6 +136,9 @@ fn food_balance() {
     let samples: u32 = env("SAMPLES", 3);
     eprintln!("{:<15} {:>5} {:>7} {:>6} {:>8} {:>10} {:>6} {:>6}", "BUILDING", "SEED", "LAYOUT", "PLACES", "MADE/YR", "PER W-DAY", "FEED", "FAR PX");
     for kind in [Kind::Farm, Kind::Forager, Kind::Hunter, Kind::Dock, Kind::PigFarm, Kind::SheepFarm] {
+        if std::env::var("KIND").is_ok_and(|k| k != kind.name()) {
+            continue;
+        }
         let (mut made, mut wd, mut feed, mut n) = (0u32, 0f32, 0u32, 0u32);
         for k in 0..16u64 {
             if n >= samples {

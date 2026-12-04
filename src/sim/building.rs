@@ -1573,9 +1573,10 @@ impl Kind {
             Kind::CrystalMine => CRYSTAL_MINERS as u8,
             Kind::MushroomFarm => MUSHROOM_GROWERS,
             Kind::StoneCircle => CIRCLE_KEEPERS,
-            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::ClayPit | Kind::TileKiln | Kind::PowderMaker | Kind::BombForge => 2,
+            Kind::Forager | Kind::Hunter | Kind::HayCutter | Kind::Mill | Kind::Bakery | Kind::Dock | Kind::Smithy | Kind::Smelter | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::ClayPit | Kind::TileKiln | Kind::PowderMaker | Kind::BombForge => 2,
             Kind::CannonMaker => 3,
-            Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner => 1,
+            // (A herd's keeper: two till 2026-12-04.)
+            Kind::CharcoalBurner | Kind::Market | Kind::TownPlanner | Kind::SheepFarm | Kind::PigFarm => 1,
             _ => 0,
         }
     }
@@ -4864,6 +4865,19 @@ impl Building {
     /// carriers: a mine's MINE_YARD_SLOTS slots, anything else's MINE_SLOTS.
     pub fn yard_room(&self) -> u8 {
         SLOT_UNITS * if self.kind().quarries().is_some() { MINE_YARD_SLOTS } else { MINE_SLOTS }
+    }
+
+    /// How much of a good waits here at most (`Game::held`): `yard_room`, but
+    /// more of a lodge's and an animal farm's meat, and of a farm's crop and
+    /// straw whatever is reaped.
+    pub fn waits_most(&self, c: super::npc::Cargo) -> u32 {
+        use super::npc::Cargo;
+        match (self.kind(), c) {
+            (Kind::Hunter, Cargo::Meat) => LODGE_YARD as u32,
+            (Kind::PigFarm | Kind::SheepFarm, Cargo::Meat) => HERD_YARD as u32,
+            (Kind::Farm, Cargo::Grain | Cargo::Potatoes | Cargo::Hemp | Cargo::Hay) => u8::MAX as u32,
+            _ => self.yard_room() as u32,
+        }
     }
 
     /// How many work here at most: its kind's places, twice as many once

@@ -923,8 +923,9 @@ pub const PIG_HERD: u8 = 12;
 pub const PIGS_CULLED: u8 = 2;
 /// (Five times since 2026-11-27, the owner: "5x the pig farm" - a full pen
 /// ate more than it gave, 4 a pig.) A pig or sheep farm's yard holds
-/// HERD_YARD meat (the mines' 15 before: a cull's meat would not fit).
-pub const MEAT_PER_PIG: u8 = 20;
+/// HERD_YARD meat (the mines' 15 before: a cull's meat would not fit). (16 a
+/// pig since 2026-12-04, 20 before: one keeper does the work of two.)
+pub const MEAT_PER_PIG: u8 = 16;
 pub const HERD_YARD: u8 = 60;
 pub const PIG_PEOPLE: usize = 80;
 pub const BAKE_TICKS: u32 = 336;

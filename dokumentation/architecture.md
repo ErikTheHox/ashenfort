@@ -826,7 +826,8 @@ again when they are fewer than the bowmen. Before, a crew loosed all ten at once
 company posted by a tower with no crew, once up on it, shoot the same way (`fight`:
 `tower_under` finds the tower they stand on, their place among the company's bowmen is their
 place on it). With no crew
-(`crewed`), `tower_post` sends the first bowmen of a company posted within `TOWER_NEAR` in by
+(`crewed`), `tower_post` sends the first bowmen of a company posted within `TOWER_NEAR` - of the nearest
+such tower or machine, `posted_at` - in by
 the door and up to those places. `manned_by_soldiers` keeps the town guards' rounds (`npc.rs`
 `rounds`) off a tower soldiers man; `man_towers` gives the places a crew of its own leaves open to the
 villagers hiding in it, then to guards.
@@ -2236,9 +2237,8 @@ full load lying (output, yard, felled logs) that a store has room for (at an arm
 output, and any of a stack on the ground: `npc::fetch_least`). A load with nowhere to go stays off the
 list - a full town's every house with logs from its clearing, on the list, made each errand look at
 thousands of them (2026-11-18: a 10,000-villager bench went from 2 ms a tick to 250 ms and back). Every
-change to a store goes through `put` and `take` at that store. Taken from a store at a distance are the
-town hall's fuel, from the stores nearest it (`take_near`, in `fuel_houses`), and a soldier's meal where
-their own store has none (`war::from_town`). Tools wear where they are used
+change to a store goes through `put` and `take` at that store. Taken from a store at a distance is a soldier's meal where their own store has none
+(`war::from_town`). Tools wear where they are used
 (`npc::wear_tools`, counted in `Building::tool_wear` per worker-tick at work, one gone per TOOL_LIFE
 work-days a tool in use). A building that uses goods keeps a supply in its own `Building::goods`
 (`haul::supplies`: fire pits, alehouses, workshops, masons, farms, mines, horse farms and fire brigades,
@@ -2506,7 +2506,7 @@ carries that off first, so goods come one of each in turn and none beyond the or
 Since 2026-11-21 the weaponsmith's and fletcher's take orders too, and the woodwright's:
 `sim::order_goods(kind)` lists what can be ordered at each kind (`CARPENTRY`, `WEAPONRY`, `FLETCHING`,
 `WOODWORK`; `Building::orders` by the same places, four long), `Game::ordered_next` picks the next
-ordered good (skipping one without its metal, `metal_for`), and `Game::smithing_at` is the smiths'
+ordered good (skipping one without its metal, leather or rune stone, `metal_for`), and `Game::smithing_at` is the smiths'
 `carpentry_at` (else `armament_of`). `Game::plan_places` gives a workshop with an order it can make all
 its places.
 

@@ -276,6 +276,8 @@ impl Game {
             h.goods[c] += goods[c];
         }
         (h.pose, h.door, h.residents) = (pose, door, h.residents + residents);
+        // (Whole: a cottage's work is half a town house's, and it stood damaged.)
+        h.progress = h.kind().build_work();
         pose.clear_ground(&mut self.world, door);
         h.restamp(&mut self.world);
         self.buildings[a as usize] = Some(h);
