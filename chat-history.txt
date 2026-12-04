@@ -5895,3 +5895,4 @@ change the houyse upgrade to cost 15 stone and 15 bricks instead of the 10
 2026-12-04 13:08 UTC  PR #289: A planted tree takes 40 days to grow up and is left till then, felled early only to clear ground
 2026-12-04 13:11 UTC  PR #290: A company just called out gathers before it attacks
 2026-12-04 13:20 UTC  PR #291: A shell's ring of fire grows in 0.4 seconds, not 0.6
+2026-12-04 13:31 UTC  PR #292: A house's next roof costs 15 stone or 15 bricks, 10 before
