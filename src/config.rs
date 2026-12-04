@@ -2144,7 +2144,8 @@ pub const STAKES_WOOD: u32 = 5;
 pub const STAKES_WOUNDS: u32 = 20;
 pub const STAKES_TRAMPLE: u32 = 5;
 /// A powder mine is looked at every MINE_LOOK ticks, and goes off with
-/// CANNON_WORTH of the dead within CANNON_BLAST, as a fire shell does there.
+/// CANNON_WORTH of the dead within CANNON_BLAST, as a fire shell does there -
+/// or with another mine gone off within CANNON_BLAST, a look later.
 pub const MINE_LOOK: u64 = 5;
 pub const WALL_FACE: f32 = 2.0;
 pub const WALL_SECTION: f32 = 32.0;

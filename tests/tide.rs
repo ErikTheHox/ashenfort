@@ -595,6 +595,26 @@ fn a_powder_mine_goes_off_under_three_of_the_dead() {
     assert!(stands(&game), "marked out anew once they have gone");
 }
 
+/// A powder mine going off sets off those within its blast, one after
+/// another, with none of the dead by them; not one further off.
+#[test]
+fn a_powder_mine_sets_off_those_within_its_blast() {
+    let mut game = town(Works::Ring);
+    let (x, y) = (C + R + 100.5, C + 0.5);
+    // (Two in a line each way: no mine has a door another could block.)
+    for (dx, dy) in [(0.0, 0.0), (8.0, 0.0), (16.0, 0.0), (0.0, 8.0), (0.0, 16.0), (16.0, 16.0)] {
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::PowderMine, x: x + dx, y: y + dy, dx: 0.0, dy: 1.0 }).unwrap();
+    }
+    for id in 1..=3 {
+        game.skeletons.push(Skeleton { id, x: x - 6.0, y: y - id as f32, hp: SKELETON_HP, wait: 9_999, prey: Prey::None, reached: false, aim: u16::MAX, lured: None, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, low: 0, hurt: 0 });
+    }
+    for _ in 0..4 * MINE_LOOK {
+        game.tick();
+    }
+    let left: Vec<_> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::PowderMine).map(|b| (b.pose.x - x, b.pose.y - y)).collect();
+    assert_eq!(left, [(16.0, 16.0)], "only the one out of reach is left");
+}
+
 /// Stakes worn through are raised again by the town's people, who come to
 /// them through the gatehouse; the stakes left standing let them by.
 #[test]

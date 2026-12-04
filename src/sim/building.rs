@@ -3487,10 +3487,11 @@ impl Pose {
         }
         // A wall has no front: its builders may come from either side.
         let flipped = Pose { dx: -self.dx, dy: -self.dy, ..*self };
-        // A yard is open all round: its people go to the middle of it. A
-        // logistics center's door is in its cart yard, where the horse carts
-        // stand: its haulers take one up and set it down there.
-        let door = if self.kind.is_yard() {
+        // A yard is open all round, and so is a powder mine: its people go to
+        // the middle of it. A logistics center's door is in its cart yard,
+        // where the horse carts stand: its haulers take one up and set it
+        // down there.
+        let door = if self.kind.is_yard() || self.kind == Kind::PowderMine {
             Some((self.x as u16, self.y as u16))
         } else if self.kind == Kind::Logistics {
             let (x, y) = self.world(CART_YARD_U, 0.0);
@@ -3511,7 +3512,7 @@ impl Pose {
         for b in buildings.iter().flatten() {
             // (A wall's "door" is only where its builders stand; a stack's
             // is where it lies, and may be built over: `Kind::Stack`.)
-            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && b.kind().laid()) || (self.kind.sits_on_wall() && b.kind().wall_line()) || b.kind() == Kind::Stack {
+            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && b.kind().laid()) || (self.kind.sits_on_wall() && b.kind().wall_line()) || b.kind() == Kind::Stack || (self.kind == Kind::PowderMine && b.kind() == Kind::PowderMine) {
                 continue;
             }
             let (cx, cy) = (b.door.0 as i32 / c * c, b.door.1 as i32 / c * c);
@@ -3587,6 +3588,9 @@ impl Pose {
                 // through (the owner, 2026-11-23); what of it is raised
                 // stops the dead.
                 if self.kind == Kind::Gate && self.material(style, slots, u, v) == M_GATE { C_PORCH } else { M_TRENCH }
+            } else if self.kind == Kind::PowderMine {
+                // (Dug earth from the first, walked over as when it is done.)
+                M_CHURNED
             } else if rim {
                 M_FRAME
             } else {
