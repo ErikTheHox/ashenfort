@@ -5130,6 +5130,10 @@ Answered:
   Balance: Keep today's strength (Recommended)
 change the houyse upgrade to cost 15 stone and 15 bricks instead of the 10
 
+== Session 57aa458b (2026-12-04) ==
+pull latest and build
+Make power mine not have an "entrence" i mean the marker/line. add a circkle indicatin its efficient range, one barrel detontation will detonate other barrels in range
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
