@@ -5120,6 +5120,7 @@ Answered:
   Attack-move: Ctrl + right-click (Recommended)
   Order sound: Reuse existing takes (Recommended)
   Balance: Keep today's strength (Recommended)
+change the houyse upgrade to cost 15 stone and 15 bricks instead of the 10
 
 == What came of it: pull requests merged into main ==
 

@@ -2187,9 +2187,9 @@ barn beside the hall.
   supper too till 2026-12-03). Households take home the kind of food their pantry holds least of,
   and eat what it holds most of, so the kinds last.
 - **House tiers** (since 2026-11-19): every house - cottage or town house - starts at tier 1, under
-  thatch. Its next roof has a flat price (since 2026-12-03, the owner's): 10 stone for shingles,
-  then 10 bricks for tiles, twice that at a town house. The villagers see to it on their own,
-  once a day, for as many lived-in houses as the stores have for it over what the sites want: with
+  thatch. Its next roof has a flat price (since 2026-12-03, the owner's): 15 stone for shingles,
+  then 15 bricks for tiles (10 of each until 2026-12-04), twice that at a town house. The
+  villagers see to it on their own, once a day, for as many lived-in houses as the stores have for it over what the sites want: with
   100 stone and 30 bricks kept for the town (the player's minimum targets, if more). The haulers carry it
   there - all of it - and a free
   villager comes as roofer - one to a house, by day - and works on it a while (1,200 ticks). Then
