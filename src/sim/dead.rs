@@ -3681,7 +3681,8 @@ impl Game {
                 // A trained soldier turns a blow aside one time in
                 // 1 + 1 / drill: it takes 1 + drill as many to fell them
                 // (the owner, 2026-11-27: up to 50% more defence).
-                let drill = self.soldiers[k].drill();
+                // (Shield to shield on HOLD, HOLD_GUARD more - not of a club.)
+                let drill = self.soldiers[k].drill() + if self.soldiers[k].braced && !giant { HOLD_GUARD } else { 0.0 };
                 if drill > 0.0 && self.rng.f32() < drill / (1.0 + drill) {
                     return;
                 }

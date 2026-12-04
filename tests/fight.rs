@@ -1,0 +1,66 @@
+//! How companies fight: blades keep apart, and on HOLD they keep their line
+//! (the owner, 2026-12-04; measured with the `swords` scenario).
+
+use ashenfort::config::*;
+use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::dead::{DeadKind, Skeleton};
+use ashenfort::sim::war::{Arm, Order};
+use ashenfort::sim::{Command, Game};
+use ashenfort::world::World;
+
+/// 40 swordsmen out under `order`, formed up ten across at (1200, 1024) and
+/// facing east, and 40 skeletons coming on them from 60 px off.
+fn battle(order: Order) -> (Game, u32) {
+    let mut game = Game::with_world(World::blank(2048), 5);
+    (game.autonomy, game.locks_off, game.camping) = (false, true, false);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 1000.5, y: 1024.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.debug.instant_garrison = true;
+    let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 920.5, y: 1124.5, dx: 0.0, dy: -1.0 }).unwrap();
+    game.apply(Command::Hire(g, 40, Arm::Sword)).unwrap();
+    let c = game.companies[0].id;
+    game.apply(Command::Form(c, (1200.0, 1024.0), (1.0, 0.0), 10)).unwrap();
+    for _ in 0..1_500 {
+        game.tick();
+    }
+    game.apply(Command::Order(c, order)).unwrap();
+    for k in 0..40 {
+        let (x, y) = (1260.0 + (k / 10) as f32 * 8.0, 988.0 + (k % 10) as f32 * 8.0);
+        game.skeletons.push(Skeleton::new(10_000 + k, x, y, DeadKind::Skeleton));
+    }
+    (game, c)
+}
+
+/// Soldiers in a fight do not stand inside one another: half of them at
+/// least 2 px from the nearest (0.2 px before 2026-12-04, all in a heap).
+#[test]
+fn blades_keep_apart_in_a_fight() {
+    let (mut game, _) = battle(Order::Attack);
+    let mut looked = 0;
+    for _ in 0..400 {
+        game.tick();
+        if game.soldiers.iter().filter(|s| s.loose).count() < 20 || game.skeletons.len() > 30 {
+            continue;
+        }
+        looked += 1;
+        let mut gaps: Vec<f32> = game.soldiers.iter().map(|s| game.soldiers.iter().filter(|o| o.id != s.id).map(|o| (o.x - s.x).hypot(o.y - s.y)).fold(f32::MAX, f32::min)).collect();
+        gaps.sort_by(f32::total_cmp);
+        assert!(gaps[gaps.len() / 2] > 2.0, "half the soldiers within {} px of another", gaps[gaps.len() / 2]);
+    }
+    assert!(looked > 10, "they fought: {looked} ticks");
+}
+
+/// On HOLD a company keeps its line: none of its blades goes after the dead
+/// (by HOLD_REACH at the most from his place), who are beaten before it.
+#[test]
+fn a_company_on_hold_keeps_its_line() {
+    let (mut game, c) = battle(Order::Hold);
+    for _ in 0..600 {
+        game.tick();
+        let at = game.company(c).unwrap().anchor;
+        assert_eq!(at, (1200.0, 1024.0), "the company stays where it stood");
+        // (Ten across and four deep: the furthest place is 27 px from its middle.)
+        let off = game.soldiers.iter().map(|s| (s.x - at.0).hypot(s.y - at.1)).fold(0.0, f32::max);
+        assert!(off < 27.0 + HOLD_REACH, "a soldier {off:.0} px from the middle of the line");
+    }
+    assert!(game.skeletons.len() < 5 && game.soldiers.len() > 20, "{} of the dead and {} soldiers left", game.skeletons.len(), game.soldiers.len());
+}
