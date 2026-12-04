@@ -501,9 +501,10 @@ other castle-building games; the rules are our own.
 - **In formation:** a company's front line - swordsmen, militia - stands in ranks of
   10, 5 px apart; the bowmen in rows of 12 behind it.
   - Called out of its garrison, it musters before it sets out after the dead: till all are in their
-    places, or 30 seconds - not waiting for those away for arrows or their kit. Out already, it does
-    as it is told at once (both since 2026-12-04, the owner's; it mustered at every order, and one
-    bowman off for arrows held it up for the 30 seconds).
+    places, or 30 seconds - not waiting for those away for arrows or their kit. Out already, half of
+    it at least within 40 px of their places, it does as it is told at once (both since 2026-12-04,
+    the owner's; it mustered at every order, and one bowman off for arrows held it up for the 30
+    seconds).
   - **Groups** (since 2026-12-04, the owner's): `5` to `9` pick the companies kept in a group, and
     pressed again take the view to them; with Ctrl (or Shift: a browser keeps Ctrl and a digit for
     its tabs) they keep those picked in it. A company is in one group at most (`Company::group`,
