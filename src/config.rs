@@ -1523,6 +1523,10 @@ pub const LAIR_START: f32 = 800.0;
 pub const LAIR_ROAD: f32 = 200.0;
 pub const LAIR_APART: f32 = 250.0;
 pub const LAIR_HOME: u32 = 8;
+/// Small groups besides, 5 to 15 skeletons, so many to 1024 x 1024 px: as far
+/// from the start, the roads and each other, LAIR_APART from any ore, but
+/// anywhere on the map (the owner, 2026-12-04).
+pub const LAIR_SCATTER: f32 = 1.5;
 /// A soldier within LAIR_WAKE of any of it wakes a lair. Awake, they see
 /// LAIR_SIGHT far and go for those within LAIR_LEASH of it, then home: within
 /// LAIR_REST they sleep. Nothing is built within LAIR_HOLDS (the home hills'

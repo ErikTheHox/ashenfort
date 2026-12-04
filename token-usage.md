@@ -1,8 +1,8 @@
 # Token usage
 
-Counted 2026-12-04 13:37 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
+Counted 2026-12-04 17:57 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
 sessions that worked in a `ashenfort` folder, on every machine that has run the script,
-covering 2026-11-15T11:26:35.790Z to 2026-12-04T13:37:46.842Z (UTC).
+covering 2026-11-15T11:26:35.790Z to 2026-12-04T17:57:19.966Z (UTC).
 Each model request is counted once (by message id). The request still in progress when this
 was counted, and context-compaction summaries, are not in the transcripts and so not included.
 
@@ -10,14 +10,14 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 
 | | Tokens |
 |---|---:|
-| Model requests | 40,553 |
-| Input, uncached | 85,225 |
-| Input, written to cache | 146,687,392 |
-| Input, read from cache | 14,420,937,964 |
-| **Input, all** | **14,567,710,581** |
-| **Output** (including thinking) | **33,911,909** |
-| of which thinking | 13,004,538 |
-| **Input + output** | **14,601,622,490** |
+| Model requests | 40,579 |
+| Input, uncached | 85,246 |
+| Input, written to cache | 146,983,915 |
+| Input, read from cache | 14,418,755,591 |
+| **Input, all** | **14,565,824,752** |
+| **Output** (including thinking) | **33,912,065** |
+| of which thinking | 13,008,758 |
+| **Input + output** | **14,599,736,817** |
 
 ## By day
 
@@ -42,13 +42,13 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | 2026-12-01 | 2,019 | 510,232,779 | 1,476,620 |
 | 2026-12-02 | 2,121 | 474,414,649 | 1,500,238 |
 | 2026-12-03 | 1,347 | 296,613,511 | 1,584,804 |
-| 2026-12-04 | 750 | 161,475,753 | 879,132 |
+| 2026-12-04 | 776 | 159,589,924 | 879,288 |
 
 ## By agent
 
 | Agent | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| main | 40,553 | 14,567,710,581 | 33,911,909 |
+| main | 40,579 | 14,565,824,752 | 33,912,065 |
 
 ## By model
 
@@ -56,7 +56,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 |---|---:|---:|---:|
 | claude-fable-5-2 | 6,458 | 2,376,842,027 | 7,593,993 |
 | claude-haiku-5-5 | 42 | 1,123,513 | 69,563 |
-| claude-opus-5-5 | 34,053 | 12,189,745,041 | 26,248,353 |
+| claude-opus-5-5 | 34,079 | 12,187,859,212 | 26,248,509 |
 
 ## By transcript
 
@@ -83,6 +83,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | `-home-claude-dev/5641f795-e7c3-4a90-9dfc-6c62c823a57c.jsonl` | 277 | 54,929,872 | 209,769 |
 | `-home-claude-dev/5665db82-3125-4b9d-989c-0a187339aedb.jsonl` | 38 | 3,064,725 | 22,467 |
 | `-home-claude-dev/595179bf-25b9-4cec-984b-ce53c46c2c93.jsonl` | 138 | 16,637,237 | 71,801 |
+| `-home-claude-dev/59dc2c22-2033-43e2-9dfd-983967624bbd.jsonl` | 44 | 4,355,823 | 22,677 |
 | `-home-claude-dev/59f8aa7e-5d00-4676-86b3-c37aa7d1b21e.jsonl` | 293 | 62,280,333 | 257,739 |
 | `-home-claude-dev/59f8aa7e-5d00-4676-86b3-c37aa7d1b21e/subagents/agent-a1b15e8f5042ee14c.jsonl` | 39 | 4,799,543 | 21,041 |
 | `-home-claude-dev/59f8aa7e-5d00-4676-86b3-c37aa7d1b21e/subagents/agent-a382c0ea6562af17f.jsonl` | 52 | 6,174,569 | 28,020 |
@@ -107,7 +108,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | `-home-claude-dev/8e61f820-fd11-4377-9b89-b00113405544.jsonl` | 390 | 92,953,456 | 236,601 |
 | `-home-claude-dev/8e61f820-fd11-4377-9b89-b00113405544/subagents/agent-ad7047dba6e5b72bb.jsonl` | 2 | 10,785 | 2,870 |
 | `-home-claude-dev/9065508d-ffbb-41fa-92b5-31a2a73dde9a.jsonl` | 488 | 115,171,556 | 314,139 |
-| `-home-claude-dev/9308d898-3a94-4673-9ec2-c4534d441334.jsonl` | 408 | 95,158,512 | 529,938 |
+| `-home-claude-dev/9308d898-3a94-4673-9ec2-c4534d441334.jsonl` | 390 | 88,916,860 | 507,417 |
 | `-home-claude-dev/9308d898-3a94-4673-9ec2-c4534d441334/subagents/agent-a16a20a8d9e57e634.jsonl` | 3 | 45,223 | 1,866 |
 | `-home-claude-dev/96847a2d-f40c-4e8d-9790-291a9a80cfcc.jsonl` | 360 | 116,144,265 | 242,262 |
 | `-home-claude-dev/9d1afe05-4f23-4bbb-975a-c64a1f35e596.jsonl` | 63 | 6,244,151 | 41,292 |

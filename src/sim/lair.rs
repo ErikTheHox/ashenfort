@@ -37,7 +37,8 @@ fn from_line(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
 
 impl Game {
     /// Lays a new map's lairs: the home hills' iron, sulphur and crystal, then
-    /// the ore farther out (the dearest first), then the camps.
+    /// the ore farther out (the dearest first), the camps, and small groups
+    /// all over.
     pub(super) fn place_lairs(&mut self) {
         let (seed, n, start) = (self.world.seed, self.world.size as f32, self.world.start());
         let (small, large) = (MAP_SIZES[0] as f32, MAP_SIZES[2] as f32);
@@ -64,7 +65,8 @@ impl Game {
         };
         let valley = self.world.layout == Layout::Valley;
         let edge = |x: f32, y: f32| x.min(y).min(n - x).min(n - y);
-        let may = |x: f32, y: f32| edge(x, y) <= band && apart((x, y), start) >= LAIR_START && !(valley && x < start.0) && !by_road(x, y);
+        let far = |x: f32, y: f32| apart((x, y), start) >= LAIR_START && !(valley && x < start.0) && !by_road(x, y);
+        let may = |x: f32, y: f32| edge(x, y) <= band && far(x, y);
         let mut spots: Vec<((f32, f32), RaidMix)> = Vec::new();
         let home = self.world.home.clone();
         for (ore, skeletons, giants) in [(G_IRON, LAIR_HOME, 0), (ORE_SULPHUR, 20, 2), (ORE_CRYSTAL, 20, 3)] {
@@ -99,6 +101,21 @@ impl Game {
             let out = 1.0 - edge(x, y) / band;
             spots.push(((x, y), RaidMix { skeletons: 20 + (20.0 * out) as u32, hounds: 2 + (4.0 * out) as u32, necros: 1, ..Default::default() }));
             camps += 1;
+        }
+        // Small groups all over the map, in the woods too, off the ore left
+        // free: the farther from the start, the larger.
+        let want = spots.len() + ((n / 1024.0) * (n / 1024.0) * LAIR_SCATTER) as usize;
+        for k in 0..20_000 {
+            if spots.len() >= want {
+                break;
+            }
+            let (x, y) = (hash01(seed, k, 0x5CA7) * n, hash01(seed, k, 0x5CA8) * n);
+            let open = || (-2i32..=2).all(|j| (-2i32..=2).all(|i| self.dead_may_stand(x + i as f32 * 10.0, y + j as f32 * 10.0)));
+            let clear = |p: (f32, f32)| apart(p, (x, y)) >= LAIR_APART;
+            if edge(x, y) >= NODE_EDGE && far(x, y) && spots.iter().all(|s| clear(s.0)) && self.world.nodes.iter().all(|k| clear((k.0, k.1))) && open() {
+                let out = ((apart((x, y), start) - LAIR_START) / LAIR_START).min(1.0);
+                spots.push(((x, y), RaidMix { skeletons: 5 + (10.0 * out) as u32, ..Default::default() }));
+            }
         }
         for (at, mix) in spots {
             self.lay_lair(at, mix);

@@ -1299,6 +1299,11 @@ pub fn run(args: &Args) {
                     snap(name, l.at, 1, (180, 120), 5);
                 }
             }
+            // (A small group in the woods, `LAIR_SCATTER`.)
+            let woods = |l: &&crate::sim::lair::Lair| l.asleep.len() <= 15 && l.asleep.iter().all(|s| game.world.canopy[game.world.idx(s.x as usize, s.y as usize)] != 0);
+            if let Some(l) = game.lairs.iter().find(woods) {
+                snap("lair_woods", l.at, 1, (180, 120), 5);
+            }
             let mid = game.world.size as f32 / 2.0;
             snap("lairs_map", (mid, mid), 4, (game.world.size / 4, game.world.size / 4), 1);
         }

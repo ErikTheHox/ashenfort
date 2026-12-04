@@ -642,6 +642,11 @@ other castle-building games; the rules are our own.
     crystal (the owner, the same day). The stone and coal are free.
   - **Camps** in clearings: a necromancer, 20 to 40 skeletons and 2 to 6 hounds, the more the
     nearer the edge; 3 on the smallest map, 5 on the normal, 21 on the largest.
+  - **Small groups all over the map** (`LAIR_SCATTER`, since 2026-12-04, the owner: "enemies
+    scattered across the map in clusters, avoid around the player"): 5 to 15 skeletons, the more the
+    farther from the start, in the woods too; 13 on the smallest map, 24 on the normal, 96 on the
+    largest. As the others: none within 800 px of the start, by an old road or west of a valley's
+    start; and none within 250 px of any ore.
   - **Asleep** they stand still, are no war, and let villagers by. Towers and bows do not shoot at
     them. A soldier within 100 px of any of them wakes the whole lair. It goes for anyone within 300
     px of it, then home to sleep; it never comes on to the town. Its necromancer raises the fallen

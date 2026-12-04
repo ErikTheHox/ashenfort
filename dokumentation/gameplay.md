@@ -127,7 +127,8 @@ ground behaves differently.
 | Sea | - | Impassable | Along the south or west edge and up its fjords; never freezes |
 
 **Lairs** (since 2026-12-03): the dead lie asleep on much of the ore out by the map's edge, on the
-home hills' iron, sulphur and crystal, and in camps of their own; nothing is built by them till
+home hills' iron, sulphur and crystal, in camps of their own and, since 2026-12-04, in small groups
+all over the map, none near the start; nothing is built by them till
 soldiers clear them, and hunters and foragers keep away from them ([military.md](military.md),
 *Lairs*).
 

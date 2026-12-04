@@ -73,6 +73,11 @@ clearings away from the nodes: 3 on the small map, 5 on the normal, 21 on the la
 counted on two seeds of each layout, the guards come to some 300-500 dead on a normal map and
 1,300-2,200 on the largest. (As built, camps and all: 320-600 and 1,440-2,530.)
 
+**Small groups besides** (2026-12-04, the owner: "scattered across the map in clusters"): 13, 24 and
+96 on the three sizes, 5 to 15 skeletons each; some 120-170, 260-330 and 1,290-1,400 dead more. A town
+of the villagers' own grows as before (`audit`, 33 days, four maps: 251, 242, 222 and 260 people;
+251, 242, 229 and 260 without).
+
 ## 5. How they behave
 
 - **Asleep** they stand still and harm nobody; a villager may walk past.

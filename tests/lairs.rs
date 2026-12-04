@@ -4,6 +4,7 @@
 use ashenfort::config::*;
 use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::sim::dead::{DeadKind, RaidMix};
+use ashenfort::sim::lair::Lair;
 use ashenfort::sim::npc::Cargo;
 use ashenfort::sim::war::Arm;
 use ashenfort::sim::{Command, Game, Setup};
@@ -14,9 +15,9 @@ fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
 }
 
 /// On every layout and the two smaller sizes: the home hills' iron, sulphur
-/// and crystal guarded, their stone and coal free; the rest in the band along
-/// the edge, off the roads and away from the start; camps among them; and no
-/// war for any of them.
+/// and crystal guarded, their stone and coal free; the rest off the roads and
+/// away from the start, the ore's guards and the camps in the band along the
+/// edge, small groups of skeletons anywhere; and no war for any of them.
 #[test]
 fn lairs_lie_out_by_the_edge_and_off_the_roads() {
     for (size, share) in [(MAP_SIZES[0], 0.25), (MAP_SIZES[1], 0.28)] {
@@ -34,9 +35,13 @@ fn lairs_lie_out_by_the_edge_and_off_the_roads() {
                 };
                 assert_eq!((guard, game.held_by_lair(x, y)), (want, want.is_some()), "{} {size}: the guard of home ore {ore}", layout.name());
             }
+            let small = |l: &&Lair| l.asleep.len() <= 15 && l.asleep.iter().all(|s| s.kind == DeadKind::Skeleton) && !w.nodes.iter().any(|k| (k.0, k.1) == l.at);
+            let scattered = out.iter().filter(|l| small(l)).count();
+            assert!(scattered >= 12, "{} {size}: {scattered} small groups", layout.name());
+            assert!(out.iter().filter(|l| small(l)).all(|l| w.nodes.iter().all(|k| (k.0 - l.at.0).hypot(k.1 - l.at.1) >= LAIR_APART)), "{} {size}: no ore held by one", layout.name());
             for l in &out {
                 let (x, y) = l.at;
-                assert!(x.min(y).min(n - x).min(n - y) <= share * n + 1.0, "{} {size}: in the band: {:?}", layout.name(), l.at);
+                assert!(small(l) || x.min(y).min(n - x).min(n - y) <= share * n + 1.0, "{} {size}: in the band: {:?}", layout.name(), l.at);
                 assert!((x - start.0).hypot(y - start.1) >= LAIR_START, "{} {size}: away from the start: {:?}", layout.name(), l.at);
                 let r = LAIR_ROAD as i32 - 8;
                 let road = (-r..=r).step_by(4).flat_map(|j| (-r..=r).step_by(4).map(move |i| (i, j))).filter(|(i, j)| i * i + j * j <= r * r).any(|(i, j)| {
