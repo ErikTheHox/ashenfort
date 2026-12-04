@@ -325,7 +325,7 @@ pub const NOTES_MOST: usize = 4;
 /// MINIMAP_MIN to MINIMAP_MAX and no more than a third of the screen's
 /// height (room for the cards at the right above it), kept in
 /// `settings.txt` (the owner, 2026-12-02). (94 till then: 90 leaves the
-/// nine tabs room beside it on a 1920 x 1080 screen.)
+/// tabs room beside it on a 1920 x 1080 screen.)
 pub const MINIMAP: i32 = 90;
 pub const MINIMAP_MIN: i32 = 48;
 pub const MINIMAP_MAX: i32 = 160;

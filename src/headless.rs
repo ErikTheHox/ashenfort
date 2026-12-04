@@ -3446,8 +3446,8 @@ fn ui_shots(game: Game, args: &Args) {
     snap(&mut session, Input { mx: 400, my: 250, ..Default::default() }, "help");
     session.help = false;
     // The build menu's tabs, each open: homes, harvest, kitchens, resources, industry, storage, town, arms
-    // and military.
-    for (tab, name) in ["homes", "harvest", "kitchens", "resources", "industry", "storage", "town", "arms", "military"].into_iter().enumerate() {
+    // military and walls.
+    for (tab, name) in ["homes", "harvest", "kitchens", "resources", "industry", "storage", "town", "arms", "military", "walls"].into_iter().enumerate() {
         session.menu = Some(tab);
         snap(&mut session, Input { mx: 200, my: 100, ..Default::default() }, &format!("menu_{name}"));
     }
