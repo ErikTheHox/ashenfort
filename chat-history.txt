@@ -5005,6 +5005,7 @@ For npc i want the count in the top left menu just to count "adults" children ca
 1: yes. 2:yes this is fine.
 How fast can someone speed run the tech tree, can we slow it down a little without sacrifice the gameplay. do simulltions report back to me what you thinks
 do the increase in iron cost for buildings. and lookinto the mine
+now reserch game features that this game is missing in comparison to games like they are billions and similar games
 
 == Session a28aca86 (2026-12-03) ==
 Lets make the world spawn with groups of enemies already on it, they will not move or attack unprovoked. only spawn like 25% from the world edge on the smallest map, and 40% from the edge on the largest map size. think how to make it  that tehy protect things, like they protect the mines/quarrys. they dont appear near the roads (we want the imigrants to be able to run of and set up camp in some clearing nearby without getting slaughtered). maybe some camp sites, a single necron as a leader, with 20-40 skeletons living there some hounds. around the mine sight 1-3 giants can stay depending on the value of the resource, stone/coal just base units. iron 1 giant. crystals / sulphur, yes here 2+ giants. look how other games does it like they are billions and similar games reserch, and plan how to solve this to make the game more interesting, force the player to create a small group of militia early to clear out camps of enemies.
