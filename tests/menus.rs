@@ -61,6 +61,8 @@ fn a_rebound_key_is_swapped_and_kept() {
     assert_eq!((keys(&s, homes), keys(&s, war)), (vec!["T".to_string(), "LESS".to_string()], vec![]));
     s.clear(row(&s, Action::Pan(0)), 0);
     assert_eq!(keys(&s, Action::Pan(0)), ["UP"], "W taken away, the arrow kept");
+    s.rebind(row(&s, homes), 0, "SHIFT+KP1");
+    assert!(s.game_keys().contains(&(Key::Category(0), "SHIFT+NUM 1".to_string())), "with Shift held, as the menus show it");
     s.autosave = false;
     s.pixel = 2;
     s.master = 4;
@@ -486,6 +488,10 @@ fn the_key_list_scrolls_by_its_bar() {
     let end = KeyList::new(&settings, rows - shown, None).bar(&ui).unwrap().thumb();
     assert_eq!(end.1 + end.3, bar.y + bar.h - 1, "at the end the thumb at the bottom");
     assert_eq!(KeyList::new(&settings, 0, None).bar(&Frame::layer(480, 600, UI_DETAIL)), None, "no bar when every row fits");
+    // The last rows, the keys that cannot be changed, take no click.
+    let list = KeyList::new(&settings, rows - shown, None);
+    let slots: Vec<usize> = (0..180).flat_map(|y| (0..320).map(move |x| (x, y))).filter_map(|(x, y)| if let Some(KeyHit::Slot(r, _)) = list.hit(&ui, x, y) { Some(r) } else { None }).collect();
+    assert_eq!(slots.iter().max(), Some(&(settings.keys.len() - 1)), "only the keys that can be bound");
 }
 
 /// The sound list (the owner, 2026-11-23): the sounds heard in the order

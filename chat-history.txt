@@ -5086,6 +5086,13 @@ lets look into icons and numbers on the, left side screen cards, the town/house 
 Answered:
   Layout: 3 fixed columns (Recommended)
 
+== Session 8422c049 (2026-12-04) ==
+what are the things we miss in the keybinding menu of ashenfort
+start with 2 and 3
+Answered:
+  Fixed keys: Greyed-out rows (Recommended)
+  Side buttons: Skip side buttons (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
