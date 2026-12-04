@@ -5882,3 +5882,4 @@ Answered:
 2026-12-04 12:31 UTC  PR #284: Stakes and powder mines before the walls, on a WALLS build tab of their own
 2026-12-04 12:39 UTC  PR #286: A company out obeys at once; Ctrl + right click fights on the way; 5 to 9 pick groups of companies, Ctrl or Shift keeps them
 2026-12-04 12:54 UTC  PR #288: Blows show on those struck; a strength bar over companies picked or fighting; an order given is heard
+2026-12-04 13:08 UTC  PR #289: A planted tree takes 40 days to grow up and is left till then, felled early only to clear ground
