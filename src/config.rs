@@ -1499,6 +1499,19 @@ pub const PARTY_CHANCE: f32 = 0.5;
 pub const PARTY_SHARE: f32 = 0.15;
 pub const PARTY_DRIFT: f32 = 0.5;
 pub const PARTY_NEAR: f32 = 300.0;
+/// The fog of war (`sim/sight.rs`; the owner, 2026-12-04): how far villagers
+/// and buildings, soldiers, and towers and the town hall see. A tower sees
+/// farther than anything shoots, and a main army where it gathers
+/// (RAID_MUSTER). The edge of sight is SIGHT_EDGE broad. Kept by squares of
+/// SIGHT_CELL, worked out every SIGHT_TICKS, a square coming or going by
+/// SIGHT_FADE of 255 a tick. Land out of sight keeps FOG_LIGHT of 256 of its
+/// light.
+pub const SIGHT: [f32; 3] = [160.0, 240.0, 450.0];
+pub const SIGHT_EDGE: f32 = 48.0;
+pub const SIGHT_CELL: usize = 16;
+pub const SIGHT_TICKS: u64 = 10;
+pub const SIGHT_FADE: u64 = 12;
+pub const FOG_LIGHT: u32 = 165;
 /// Lairs (`sim/lair.rs`; the owner, 2026-12-03): the dead asleep on the map
 /// from the start, within LAIR_BAND of the side from its edge (the smallest
 /// map's share, the largest's), LAIR_START and more from the start and

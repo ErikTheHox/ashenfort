@@ -11,6 +11,7 @@ pub mod land;
 pub mod nav;
 pub mod npc;
 mod settle;
+pub mod sight;
 pub mod sweep;
 pub mod dead;
 pub mod debug;
@@ -378,6 +379,9 @@ pub struct Game {
     /// The dead asleep on the map (`lair`); those awake are in `skeletons`.
     #[serde(default)]
     pub lairs: Vec<lair::Lair>,
+    /// What the player sees.
+    #[serde(skip)]
+    pub sight: sight::Sight,
     pub raid_from: Option<(f32, f32)>,
     /// How many of the dead are on each building, tearing at it or turned
     /// to it (`dead::Skeleton::lured`): counted as each tick begins.
@@ -949,6 +953,7 @@ impl Game {
             slain: 0,
             skeletons: Vec::new(),
             lairs: Vec::new(),
+            sight: Default::default(),
             raid_from: None,
             swarm: Vec::new(),
             hall_siege: None,

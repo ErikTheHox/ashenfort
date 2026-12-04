@@ -119,7 +119,7 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   (farm fields), `haul.rs` (what is carried where), `settle.rs` (what villagers found on their
   own), `war.rs`, `dead.rs` (the dead: raids, their fronts, each one's step), `tide.rs` (the
   land's height to the dead round the town: `horde-plan.md`), `lair.rs` (the dead asleep on the
-  map), `trap.rs` (stakes and powder mines), `squares.rs` (points by square: who is near a place without a look over everyone),
+  map), `trap.rs` (stakes and powder mines), `sight.rs` (the fog of war), `squares.rs` (points by square: who is near a place without a look over everyone),
   `nav.rs` (4 px cost grid and flow fields).
 - `src/render/` compositor and passes; `src/ui.rs` and `src/ui/card.rs` the interface;
   `src/ui/menu.rs` the title, game, settings and key menus; `src/scene.rs` the title's scene; `src/ui/scroll.rs` the scrollbar; `src/ui/tools.rs` the debug tools (F8: the sound list `src/ui/sounds.rs`, COMMANDS, ENEMIES; the game's side `src/sim/debug.rs`, the peaceful town `running.md`); `src/save.rs` saves; `src/clock.rs` the time (a browser's too); `src/audio.rs` what is heard, played by a device - `src/audio_kira.rs` (Windows, Linux) or `src/audio_web.rs` (a browser: the page's Web Audio, `web/ashenfort.js`); `src/browser.rs` and `web/` the browser build;

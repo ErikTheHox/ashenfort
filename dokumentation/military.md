@@ -626,6 +626,9 @@ other castle-building games; the rules are our own.
   comes in with no muster or halt, on the dead's way, then straight for it from 300 px
   (`PARTY_NEAR`). Once that is alight it goes for the next least defended from where it stands,
   the nearer the better (`PARTY_DRIFT`). It fights soldiers that come at it, as all the dead do.
+- **The fog of war** (since 2026-12-04, the owner's; [fog-plan.md](fog-plan.md)): the dead are seen only
+  near the town's own. A red-plated skull marks the main army in it, nothing a raiding party, and a lair
+  is known once seen.
 - **Lairs** (since 2026-12-03, the owner: "make the world spawn with groups of enemies already on
   it, they will not move or attack unprovoked"; [lairs-plan.md](lairs-plan.md), pictures in
   [lairs/](lairs/README.md)): a new map has groups of the dead asleep on it. They lie within 25% of

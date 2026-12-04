@@ -19,6 +19,9 @@ pub struct Lair {
     pub awake: Vec<u32>,
     /// What it leaves when the last of it falls: food, wood, iron.
     pub loot: [u32; 3],
+    /// Has the player seen it (`sight`)?
+    #[serde(default)]
+    pub found: bool,
 }
 
 fn apart(a: (f32, f32), b: (f32, f32)) -> f32 {
@@ -118,7 +121,7 @@ impl Game {
         }
         let camp = if mix.necros > 0 { 2 } else { 1 };
         let n = mix.total() * camp;
-        self.lairs.push(Lair { at, asleep, awake: Vec::new(), loot: [2 * n, 2 * n, n / 4 + 5 * mix.giants] });
+        self.lairs.push(Lair { at, asleep, awake: Vec::new(), loot: [2 * n, 2 * n, n / 4 + 5 * mix.giants], found: false });
     }
 
     /// Does a lair hold the ground at (x, y): nothing is built there, and no

@@ -618,6 +618,8 @@ fn the_debug_tools_switch_and_spawn() {
     let raids = game.raids;
     press(&mut tools, &mut game, ToolHit::Switch(2));
     assert_eq!(game.raids, !raids, "the dead come on their own, or not");
+    press(&mut tools, &mut game, ToolHit::Switch(3));
+    assert!(game.debug.no_fog, "the fog of war off");
     // ENEMIES: the player's own wave, typed.
     press(&mut tools, &mut game, ToolHit::Tab(Tab::Enemies));
     press(&mut tools, &mut game, ToolHit::Figure(0));

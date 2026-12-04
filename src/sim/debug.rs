@@ -23,6 +23,9 @@ pub struct Debug {
     /// drilled, out of the garrison's door. Those it loses later are
     /// replaced the usual way.
     pub instant_garrison: bool,
+    /// No fog of war: the whole map seen (`sight`).
+    #[serde(default)]
+    pub no_fog: bool,
     /// One of the tools has been used in this game.
     pub used: bool,
 }

@@ -6,6 +6,7 @@ pub mod font;
 mod font_atlas;
 mod font_glyphs;
 mod bubbles;
+pub mod fog;
 mod life;
 mod light;
 pub mod palette;
@@ -348,6 +349,7 @@ impl Renderer {
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, &self.noise, gust, self.fine.max(1), frame);
         light::light_pass(game, cam, &pal, flicker, frame);
+        fog::fog_pass(game, cam, frame);
         if self.war_map {
             war_map_pass(game, cam, frame);
             return;
@@ -1378,8 +1380,8 @@ fn war_map_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         marks.push((b.pose.x, b.pose.y, big + 1, [40, 90, 190]));
     }
     marks.extend(game.soldiers.iter().filter(|s| s.visible()).map(|s| (s.x, s.y, big - 1, OURS)));
-    marks.extend(game.skeletons.iter().map(|d| (d.x, d.y, if d.giant() { big + 1 } else { big - 1 }, THEIRS)));
-    marks.extend(game.lairs.iter().flat_map(|l| &l.asleep).map(|d| (d.x, d.y, if d.giant() { big + 1 } else { big - 1 }, [150, 70, 62])));
+    marks.extend(game.dead_seen().map(|d| (d.x, d.y, if d.giant() { big + 1 } else { big - 1 }, THEIRS)));
+    marks.extend(game.lairs_known().flat_map(|l| &l.asleep).map(|d| (d.x, d.y, if d.giant() { big + 1 } else { big - 1 }, [150, 70, 62])));
     // Every ring first, then every middle: a crowd reads as one patch of
     // colour with a dark edge, not as a dark blot.
     for ring in [true, false] {
@@ -1503,7 +1505,7 @@ pub fn war_alerts(game: &Game) -> Vec<(f32, f32, WarAlert)> {
 fn hurt_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     let w = &game.world;
     let soldiers = game.soldiers.iter().filter(|s| s.visible() && w.inside(s.x as i32, s.y as i32) && w.canopy[w.idx(s.x as usize, s.y as usize)] == 0);
-    let struck = soldiers.map(|s| (s.hurt, s.x, s.y, [226, 40, 30])).chain(game.skeletons.iter().map(|s| (s.hurt, s.x, s.y, [255, 190, 70])));
+    let struck = soldiers.map(|s| (s.hurt, s.x, s.y, [226, 40, 30])).chain(game.dead_seen().map(|s| (s.hurt, s.x, s.y, [255, 190, 70])));
     for (_, x, y, colour) in struck.filter(|s| game.clock.tick < s.0) {
         let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
         for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
@@ -1527,8 +1529,8 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
     // (Those asleep in their lairs stand still.)
-    let asleep = game.lairs.iter().flat_map(|l| l.asleep.iter().map(|s| (s, true)));
-    for (s, asleep) in game.skeletons.iter().map(|s| (s, false)).chain(asleep).filter(|(s, _)| w.inside(s.x as i32, s.y as i32)) {
+    let asleep = game.lairs_known().flat_map(|l| l.asleep.iter().map(|s| (s, true)));
+    for (s, asleep) in game.dead_seen().map(|s| (s, false)).chain(asleep).filter(|(s, _)| w.inside(s.x as i32, s.y as i32)) {
         let time = if asleep { 0.0 } else { time };
         let (fx, fy) = cam.to_frame(frame.w, frame.h, s.x, s.y);
         if fx < -14 || fy < -14 || fx > frame.w as i32 + 13 || fy > frame.h as i32 + 13 {

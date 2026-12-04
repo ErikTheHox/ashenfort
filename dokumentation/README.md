@@ -33,6 +33,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [black-powder-plan.md](black-powder-plan.md) | Black powder (2026-11-30, `config::BLACK_POWDER`): sulphur pits and mines, black powder, cannons, fire shells, the cannon tower - the chain, the balance and the phases; screenshots in [black-powder/](black-powder/README.md) |
 | [magic-plan.md](magic-plan.md) | Magic (2026-12-01, `config::MAGIC`; built): crystal veins blasted with black powder, a stone circle making red rune stones of them and stone, the mage tower's lightning (necromancers and crows first), and the thunder mortar, the top weapon, behind the wall - the owner's answers, the chain, the balance and the phases; pictures in [magic/](magic/README.md) |
 | [genre-comparison.md](genre-comparison.md) | Research (2026-12-04): what They Are Billions and games like it have that this one lacks, ranked; what is already here, and what the owner has ruled out |
+| [fog-plan.md](fog-plan.md) | The fog of war (2026-12-04): who sees how far, how the main army is marked, what it costs |
 | [traps-plan.md](traps-plan.md) | Traps before the walls (2026-12-04): stakes and powder mines, built and measured; pitch, not built |
 | [lairs-plan.md](lairs-plan.md) | Plan (2026-12-03, built): groups of the dead asleep on the map from the start, guarding mines and quarries or camped on their own; fights measured |
 | [lairs/](lairs/README.md) | Screenshots of lairs: the home iron's guard, a sulphur pit's with giants, a camp |

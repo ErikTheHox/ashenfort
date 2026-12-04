@@ -1759,10 +1759,15 @@ impl Session {
         if !self.renderer.war_map {
             return Vec::new();
         }
+        self.signs_at(self.game.next_wave_spots(), (uw, uh), fw, fh)
+    }
+
+    /// Where on the screen a sign's plate stands over each of these spots in
+    /// view (`wave_skulls`).
+    fn signs_at(&self, spots: Vec<(f32, f32)>, (uw, uh): (i32, i32), fw: usize, fh: usize) -> Vec<(i32, i32)> {
         let size = art::TOP_ICON + 4;
         let bottom = self.bar(uw, uh).0.y - 4;
-        self.game
-            .next_wave_spots()
+        spots
             .into_iter()
             .map(|(wx, wy)| {
                 let (fx, fy) = self.cam.to_frame(fw, fh, wx, wy);
@@ -1777,6 +1782,15 @@ impl Session {
     fn draw_wave_skulls(&self, ui: &mut Frame, fw: usize, fh: usize, mouse: (i32, i32)) -> Option<String> {
         let size = art::TOP_ICON + 4;
         let mut pointed = None;
+        // (The main army in the fog, each body of it: a red plate; the owner, 2026-12-04.)
+        let hidden = self.game.sight.army.iter().copied().filter(|p| !self.game.sees(p.0, p.1)).collect();
+        for (x, y) in self.signs_at(hidden, (ui.w as i32, ui.h as i32), fw, fh) {
+            art::sign_plate(ui, x, y, size, LOSS);
+            art::pic(ui, art::Pic::Skull, x + 2, y + 2);
+            if (x..x + size).contains(&mouse.0) && (y..y + size).contains(&mouse.1) {
+                pointed = Some("THE MAIN ARMY IS HERE".to_string());
+            }
+        }
         for (x, y) in self.wave_skulls((ui.w as i32, ui.h as i32), fw, fh) {
             art::sign_plate(ui, x, y, size, art::pal::WARNING);
             art::pic(ui, art::Pic::Skull, x + 2, y + 2);
@@ -1915,6 +1929,7 @@ impl Session {
 
     pub fn frame(&mut self, input: &Input, dt: f32, world: &mut Frame, ui: &mut Frame) {
         ui.clear();
+        self.game.look_out();
         let (fw, fh) = (ui.w, ui.h);
         let (vw, vh) = (world.w, world.h);
         let (wmx, wmy) = input.world_mouse.unwrap_or((input.mx * vw as i32 / fw.max(1) as i32, input.my * vh as i32 / fh.max(1) as i32));
@@ -2396,7 +2411,7 @@ impl Session {
                 self.orders = !self.orders;
             } else if self.top_necro.get() {
                 // A necromancer: the next, by turns.
-                let necros: Vec<(f32, f32)> = self.game.skeletons.iter().filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer).map(|s| (s.x, s.y)).collect();
+                let necros: Vec<(f32, f32)> = self.game.dead_seen().filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer).map(|s| (s.x, s.y)).collect();
                 if !necros.is_empty() {
                     (self.cam.x, self.cam.y) = necros[self.dead_turn % necros.len()];
                     self.dead_turn += 1;
@@ -4564,6 +4579,12 @@ impl Session {
                     map[k] = crate::render::palette::mix(map[k], MINIMAP_ROOF, strength);
                 }
             }
+            // Out of sight, dim.
+            for (k, c) in map.iter_mut().enumerate() {
+                if !self.game.sees((k as i32 % fw) as f32 * cell, (k as i32 / fw) as f32 * cell) && self.game.hall.is_some() {
+                    *c = crate::render::fog::fogged(*c, 0);
+                }
+            }
             *cache = (tick, map.into_iter().map(|c| [c[0], c[1], c[2], 255]).collect());
         }
         frame.blit_fine(x * d, y * d, fw as usize, &cache.1);
@@ -4588,6 +4609,13 @@ impl Session {
                     frame.paint_fine(cx as i32 + u, cy as i32 + v, [colour[0], colour[1], colour[2], 255]);
                 }
             }
+        }
+        // The main army, each body of it, on a red plate.
+        for &(sx, sy) in &self.game.sight.army {
+            let ((px, py), size) = (to(sx, sy), art::TOP_ICON + 4);
+            let (px, py) = ((px - size / 2).clamp(x, x + w - size), (py - size / 2).clamp(y, y + h - size));
+            art::sign_plate(frame, px, py, size, LOSS);
+            art::pic(frame, art::Pic::Skull, px + 2, py + 2);
         }
         // On the war map, a skull where the next wave rises, kept inside it.
         if self.renderer.war_map {
@@ -4818,7 +4846,7 @@ impl Session {
             (Mark::Good(Cargo::Swords), g.soldiers.len().to_string(), INK, format!("SOLDIERS {}", g.soldiers.len())),
             (Mark::Pic(art::Pic::People), g.reserves().to_string(), INK, format!("WHO CAN BE SPARED {}", g.reserves())),
             (Mark::Glyph(&WAR_OUT), format!("{out}/{companies_out}"), DIM, format!("OURS OUT {out} - COMPANIES OUT {companies_out}")),
-            (Mark::Pic(art::Pic::Skull), g.skeletons.len().to_string(), warn_if(g.skeletons.len()), format!("THE DEAD ON THE MAP {}", g.skeletons.len())),
+            (Mark::Pic(art::Pic::Skull), g.the_dead().to_string(), warn_if(g.the_dead()), format!("THE DEAD IN SIGHT {}", g.the_dead())),
         ]));
         // What is coming: the days to the next raid and the side it comes from.
         // (To its rising at dawn, as the wave timer: `raid_left`.)
@@ -4830,7 +4858,7 @@ impl Session {
             }
             None => ("-".to_string(), "NO RAID TO COME".to_string()),
         };
-        let raid = (Mark::Glyph(&WAR_HORN), figure, if g.skeletons.is_empty() { DIM } else { WARN }, tip);
+        let raid = (Mark::Glyph(&WAR_HORN), figure, if g.the_dead() == 0 { DIM } else { WARN }, tip);
         lines.push(marks(vec![raid, (Mark::Pic(art::Pic::Skull), g.raids_sent.to_string(), DIM, format!("RAIDS SO FAR {}", g.raids_sent)), (Mark::Glyph(&art::CROSS), g.slain.to_string(), GOOD, format!("THE DEAD SLAIN {}", g.slain))]));
         // Under arms, each arm by its weapon.
         use crate::sim::war::Arm;
@@ -5473,16 +5501,16 @@ impl Session {
         if g.the_dead() > 0 {
             let groups = g.dead_groups().len();
             let line = if groups == 1 { "CLICK TO GO TO THEM".to_string() } else { format!("IN {groups} GROUPS - CLICK TO GO TO EACH IN TURN, THE BIGGEST FIRST") };
-            people.push((TopPic::Pic(art::Pic::Skull), g.the_dead().to_string(), WARN, Tip::Lines(vec![format!("THE DEAD ON THE MAP {}", g.the_dead()), line])));
+            people.push((TopPic::Pic(art::Pic::Skull), g.the_dead().to_string(), WARN, Tip::Lines(vec![format!("THE DEAD IN SIGHT {}", g.the_dead()), line])));
         }
         // The necromancers, while one is on the map (the owner, 2026-11-25:
         // "some icon to indicate a summoner exists, and the amount").
-        let necros: Vec<(f32, f32)> = g.skeletons.iter().filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer).map(|s| (s.x, s.y)).collect();
+        let necros: Vec<(f32, f32)> = g.dead_seen().filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer).map(|s| (s.x, s.y)).collect();
         if !necros.is_empty() {
             let hall = g.hall.and_then(|h| g.buildings[h as usize].as_ref()).map_or((0.0, 0.0), |b| (b.pose.x, b.pose.y));
             let nearest = necros.iter().map(|p| (p.0 - hall.0).hypot(p.1 - hall.1)).fold(f32::MAX, f32::min);
             let lines = vec![
-                format!("NECROMANCERS ON THE MAP {}", necros.len()),
+                format!("NECROMANCERS IN SIGHT {}", necros.len()),
                 "EACH RAISES THE FALLEN AS SKELETONS, AT THE MAP'S EDGE".to_string(),
                 format!("THE NEAREST {nearest:.0} PX FROM THE TOWN HALL - CLICK TO GO TO EACH IN TURN"),
             ];
@@ -5788,8 +5816,8 @@ impl Session {
                     art::button_box(frame, x, y, w, h, if lit { art::Tone::Lit } else { art::Tone::Plain });
                 }
                 art::side_icon(frame, k, x + 3, y + 3, art::SIDE_ICON);
-                // The war button: how many of the dead are on the map.
-                let dead = g.skeletons.len() as u32;
+                // The war button: how many of the dead are in sight.
+                let dead = g.the_dead() as u32;
                 if k == 2 && dead > 0 {
                     art::count_badge(frame, x + w + 2, y + 2, dead);
                 }
@@ -6922,6 +6950,7 @@ mod tests {
         game.autonomy = false;
         game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 512.0, y: 512.0, dx: 0.0, dy: 1.0 }).unwrap();
         // Three groups: five in the north-east, three in the south-west, one alone in the south-east.
+        game.debug.no_fog = true;
         for (k, (x, y)) in [(800.0, 200.0), (810.0, 205.0), (820.0, 195.0), (805.0, 215.0), (790.0, 190.0), (200.0, 800.0), (210.0, 810.0), (190.0, 805.0), (850.0, 850.0)].into_iter().enumerate() {
             game.skeletons.push(Skeleton::new(k as u32, x, y, DeadKind::Skeleton));
         }

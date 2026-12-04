@@ -3765,17 +3765,18 @@ impl Game {
         }
     }
 
-    /// The dead within the village's reach, for the top bar.
+    /// The dead in sight, for the top bar.
     pub fn the_dead(&self) -> usize {
-        self.skeletons.len()
+        self.dead_seen().count()
     }
 
-    /// The dead in groups: those within DEAD_GROUP_REACH of one another,
+    /// The dead in sight in groups: those within DEAD_GROUP_REACH of one another,
     /// chained, are one - each group's middle and how many are in it, the
     /// biggest first (the top bar's skull clicked goes to each in turn,
     /// the owner, 2026-11-25).
     pub fn dead_groups(&self) -> Vec<((f32, f32), usize)> {
-        let n = self.skeletons.len();
+        let dead: Vec<&Skeleton> = self.dead_seen().collect();
+        let n = dead.len();
         let mut group = vec![usize::MAX; n];
         let mut groups = Vec::new();
         for start in 0..n {
@@ -3786,10 +3787,10 @@ impl Game {
             group[start] = g;
             let (mut stack, mut sum, mut count) = (vec![start], (0.0, 0.0), 0);
             while let Some(k) = stack.pop() {
-                let s = &self.skeletons[k];
+                let s = dead[k];
                 (sum.0, sum.1, count) = (sum.0 + s.x, sum.1 + s.y, count + 1);
                 for j in 0..n {
-                    let o = &self.skeletons[j];
+                    let o = dead[j];
                     if group[j] == usize::MAX && (o.x - s.x).hypot(o.y - s.y) < DEAD_GROUP_REACH {
                         group[j] = g;
                         stack.push(j);
