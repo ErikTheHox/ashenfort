@@ -5846,3 +5846,4 @@ Answered:
 2026-12-04 11:18 UTC  PR #277: Research: what the game lacks beside They Are Billions and games like it (dokumentation/genre-comparison.md)
 2026-12-04 11:32 UTC  PR #278: Research: traps before the walls, the options (dokumentation/traps-plan.md)
 2026-12-04 11:38 UTC  PR #279: Seventeen faults in the buildings - a farm's potatoes and straw no longer lost, mage towers and thunder mortars resupplied, soldiers and horses outlive their building, and the rest of the audit; one keeper for pig and sheep farms, a pig 16 meat; the town hall burns no fuel
+2026-12-04 11:49 UTC  PR #280: The sheep farm's food a worker corrected in the documentation - its 202 a year is wool
