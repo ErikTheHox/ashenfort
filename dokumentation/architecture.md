@@ -2869,9 +2869,9 @@ The player's commands are `Hire`, `Order`, `Move`, `Form`, `Target`, `Home`, `Jo
 `Kind::Garrison` raises both swordsmen and bowmen since 2026-11-26 (the owner's; a bowmen's and a
 swordsmen's garrison before), each company of the arm it was hired as (`Company::arm`), and `enlist`
 recruits for the first company short of soldiers whose kit is there, by that company's arm; any other's
-company is of its own arm, whatever is asked (`war::arm_of`: a tower's and a ballista's crew bowmen). A
-garrison raises swordsmen, bowmen and, since 2026-11-30, the militia (a militia hall's till then:
-`Kind::MilitiaHall`, gone). The militia's kit (`war::kit`) is a wooden spear and a wooden shield; the
+company is of its own arm, whatever is asked (`war::arms_of`: a tower's and a ballista's crew bowmen). A
+garrison raises swordsmen and bowmen, the town hall the militia since 2026-12-04 (a garrison's from
+2026-11-30): `war::raises` is wherever soldiers are raised, `war::is_garrison` the same without the hall. The militia's kit (`war::kit`) is a wooden spear and a wooden shield; the
 shield is kept as `Soldier::shield`, set as the recruit takes it, so a militiaman of an older save with
 none is counted and handed in without one. `Rally` is a garrison's rally point (`Building::rally`;
 `Game::rally_of` falls back to the spawn point and then to a point out before the door). An order to a
@@ -3630,8 +3630,7 @@ A building that brings goods in rather than making them (forager, hunter's lodge
 cutter, sheep and pig farms, farm) has no recipe: `ui::gathered` gives its band instead - each
 good and how much a trip or a head, a farm's crops by icon alone (figure 0 is drawn without a
 number) - so the harvest tab's tips read as the resources tab's (the owner, 2026-11-26). A
-garrison's band is `ui::hired`: for each arm it raises - swordsmen, bowmen and militia (the
-militia hall's till 2026-11-30) - the people picture (the villager a recruit is), `war::kit`
+garrison's band is `ui::hired`: for each arm it raises - swordsmen and bowmen - the people picture (the villager a recruit is), `war::kit`
 and a bowman's `ARROWS_CARRIED` > the troop (the owner, 2026-12-01). A band's icon is a
 `BandIcon`: a good, one of the top bar's pictures (`art::pic_large`) or a troop
 (`art::troop_icon`: `assets/ui/troops/`, in `Arm` order, made 64x64 from

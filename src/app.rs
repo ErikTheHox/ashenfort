@@ -461,7 +461,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     }
     let new_game = |setup: Setup| {
         println!("map: {}, {} px (seed {})", setup.layout.name(), setup.size, setup.seed);
-        loading(move || Ok(Session::start(&setup)))
+        loading(move || Ok(Session::new_game(&setup)))
     };
     // The new game page's picks, kept from game to game while the window is open.
     let mut picks = SETUP_FIRST;

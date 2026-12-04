@@ -75,7 +75,7 @@ impl Game {
         let furthest = TAVERN_WALK_SECS * TICKS_PER_SEC as f32 * NPC_SPEED * ROAD_PACE;
         for i in 0..self.buildings.len() {
             let Some(b) = self.buildings[i].as_ref() else { continue };
-            let (home, garrison) = (b.kind().is_home() && b.residents > 0, super::war::is_garrison(b.kind()));
+            let (home, garrison) = (b.kind().is_home() && b.residents > 0, super::war::raises(b.kind()));
             if !b.built || !(home || garrison) {
                 continue;
             }

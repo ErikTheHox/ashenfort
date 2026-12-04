@@ -7,8 +7,12 @@ the debug menu".
 
 ## The rules
 
-- **Land:** all of it is seen from the start. Where none of the town's own are near it is grey and dim.
-  Till the town hall is marked out it is clear, to find it a place.
+- **Land:** black till one of the town's own has seen it (the owner, 2026-12-04: "exploration will be
+  needed"; all of it seen from the start till then), on the map and the minimap. Once seen it stays known:
+  grey and dim where none of them are near. Newcomers and guests on the roads explore nothing.
+- **Building:** only on explored land, for you and the villagers (NOT EXPLORED YET); the villagers open
+  mines only on ore that has been found.
+- **Saves from before** know the whole map.
 - **The dead** are seen only where somebody sees them, and only those are counted (the top bar, the war
   panel and its button, the necromancers), marked on the war map, or clicked to attack.
 - **How far:** villagers and buildings 160 px, soldiers 240, towers and the town hall 450 (`SIGHT`).
@@ -42,6 +46,10 @@ things see in They Are Billions was not found.
 
 `src/sim/sight.rs` keeps it, `src/render/fog.rs` dims the land. Nothing in the game goes by it, so it is
 kept by whoever draws the game (`Game::look_out`, from `Session::frame`): a game nobody draws, as most
-tests and headless runs are, has no fog. Only a lair's being known is saved.
+tests and headless runs are, has no fog. A lair's being known is saved.
+
+What has been explored the game does go by, so it is worked out in the tick (`Game::explore`, every
+EXPLORE_TICKS) and saved (`Game::explored`; `Game::known` asks it). `Game::found_town`, a new game's start,
+begins it; empty, all is known: older saves, most tests and headless runs.
 
 Cost: 0.7 ms to work out with 10,400 villagers on the largest map (the `bench` town), every 10 ticks; drawing it about half a millisecond a frame at 1920 x 1080 on four cores.
