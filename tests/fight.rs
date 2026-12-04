@@ -159,3 +159,40 @@ fn ctrl_with_the_right_button_sends_a_company_fighting() {
         assert_eq!((co.sweeping, co.marching), (ctrl, !ctrl), "with ctrl: {ctrl}, let go at {to:?}");
     }
 }
+
+/// Shift with the right click adds stops to the picked company's way: it
+/// passes each in turn, and any other order drops them.
+#[test]
+fn shift_with_the_right_button_adds_stops_to_the_way() {
+    use ashenfort::render::{Camera, Frame};
+    use ashenfort::ui::{Input, Session};
+    let (mut game, c) = battle(Order::Guard);
+    game.skeletons.clear();
+    let mut s = Session::with_game(game, Camera { x: 1200.0, y: 1024.0, zoom: 1 });
+    let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+    s.picked = vec![c];
+    let mut send = |s: &mut Session, mx: i32, my: i32, shift: bool| {
+        s.frame(&Input { mx, my, right_down: true, shift, ..Default::default() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { mx, my, shift, ..Default::default() }, 0.0, &mut world, &mut ui);
+    };
+    for (mx, my) in [(300, 60), (300, 200), (180, 200)] {
+        send(&mut s, mx, my, true);
+    }
+    let co = s.game.company(c).unwrap();
+    let way: Vec<_> = std::iter::once(co.post).chain(co.stops.iter().copied()).collect();
+    assert_eq!(way.len(), 3);
+    let mut passed = 0;
+    for _ in 0..4_000 {
+        s.game.tick();
+        let at = s.game.company(c).unwrap().anchor;
+        if passed < 3 && (at.0 - way[passed].0).hypot(at.1 - way[passed].1) <= 2.0 {
+            passed += 1;
+        }
+    }
+    let co = s.game.company(c).unwrap();
+    assert_eq!((passed, co.anchor, co.marching), (3, way[2], false), "each in turn, and there at the last");
+    send(&mut s, 300, 60, true);
+    send(&mut s, 300, 200, true);
+    send(&mut s, 180, 60, false);
+    assert!(s.game.company(c).unwrap().stops.is_empty(), "a plain order drops them");
+}

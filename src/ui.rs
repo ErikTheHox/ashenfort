@@ -2591,7 +2591,8 @@ impl Session {
             let done = if (wx - from.0).hypot(wy - from.1) < 6.0 {
                 match self.dead_at(from.0, from.1) {
                     Some(dead) => self.target_picked(dead),
-                    None => self.move_picked(from),
+                    // (With Shift, on there after where they are sent.)
+                    None => self.move_picked(from, input.shift),
                 }
             } else {
                 self.line_out(from, (wx, wy)).into_iter().map(|(c, at, facing, rank, _)| self.game.apply(Command::Form(c, at, facing, rank))).fold(Ok(()), Result::and)
@@ -5125,6 +5126,21 @@ impl Session {
         };
         for c in self.game.companies.iter().filter(|c| c.formed && c.out) {
             flag(frame, c.post, false, if self.picked.contains(&c.id) { [240, 196, 70] } else { [196, 48, 40] });
+        }
+        // The way the picked companies are sent, stop by stop.
+        let gap = 4.0 * self.view().max(1.0);
+        for c in self.game.companies.iter().filter(|c| c.formed && (c.marching || c.sweeping) && self.picked.contains(&c.id)) {
+            let mut from = c.anchor;
+            for &to in std::iter::once(&c.post).chain(&c.stops) {
+                let len = (to.0 - from.0).hypot(to.1 - from.1);
+                for k in 0..(len / gap) as i32 {
+                    let t = k as f32 * gap / len;
+                    let at = self.cam.to_frame(frame.w, frame.h, from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+                    self.mark(frame, at, (0, 0), [250, 226, 120], 200);
+                }
+                from = to;
+            }
+            c.stops.iter().for_each(|&at| flag(frame, at, false, [240, 196, 70]));
         }
         // The picked company's reach (the owner, 2026-11-24: its engage
         // range on guard; then "the attack range and engage range of

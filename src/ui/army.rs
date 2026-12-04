@@ -1088,15 +1088,16 @@ impl Session {
     /// The picked companies to `at`, as they stand (the owner, 2026-11-26):
     /// each kept where it is from the middle of them all - one alone, to
     /// `at` itself; one whose own spot will not do (water, a wall's face),
-    /// to `at`.
-    pub(super) fn move_picked(&mut self, at: (f32, f32)) -> Result<(), &'static str> {
+    /// to `at`. Or, `then`, on there after where they are sent already.
+    pub(super) fn move_picked(&mut self, at: (f32, f32), then: bool) -> Result<(), &'static str> {
+        let to = if then { Command::Then } else { Command::Move };
         let now: Vec<(u32, (f32, f32))> = self.picked.iter().filter_map(|&c| Some((c, self.company_now(c)?))).collect();
         let n = now.len().max(1) as f32;
         let mid = (now.iter().map(|p| p.1 .0).sum::<f32>() / n, now.iter().map(|p| p.1 .1).sum::<f32>() / n);
         let mut done = Ok(());
         for (c, (x, y)) in now {
             let own = (at.0 + x - mid.0, at.1 + y - mid.1);
-            done = done.and(self.game.apply(Command::Move(c, own)).or_else(|_| self.game.apply(Command::Move(c, at))));
+            done = done.and(self.game.apply(to(c, own)).or_else(|_| self.game.apply(to(c, at))));
         }
         done
     }
