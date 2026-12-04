@@ -9,15 +9,16 @@ Frostpunk. What Ashenfort has was checked in the code, not only in these documen
 
 | # | Feature | Who has it | Ashenfort today | How it could be here | Size |
 |---|---|---|---|---|---|
-| 1 | **A monument** | They Are Billions' six wonders: very dear, one of each, a special power and more score | Nothing to build for once the tree is done: a bot rushing it, raids off, finished about day 25, and the waves go on growing through year 3 | The owner asked for monuments and a solstice gathering early on; the roadmap has the festival as not built. A great stone ring, built over weeks of stone, bricks and rune stones; those who gather there get a bonus for 8 days (the villagers' bonuses exist) | Medium |
+| 1 | **A monument** | They Are Billions' six wonders: very dear, one of each, a special power and more score | Nothing to build for once the tree is done: a bot rushing it, raids off, finished about day 25, and the waves go on growing through year 3 | The owner asked for monuments and a solstice gathering early on; the roadmap has the festival as not built. The stone circle raised, over weeks of stone, bricks and rune stones, into a great ring; those who gather there at a solstice get a bonus for 8 days (the villagers' bonuses exist) | Medium |
 | 2 | **Traps** | Stronghold: pitch ditches lit by archers, hidden pits with stakes | Moats, walls and towers; nothing that hurts the dead by lying there | A ditch of stakes and a ditch of pitch, drawn as a moat is; bowmen light the pitch. Fire shells and burning buildings exist to build on | Medium |
 | 3 | **A choice after each big wave** | Age of Darkness: one of three random blessings after a Death Night, and they add up | Every game unlocks the same things in the same order | After the main army is beaten, one of three: "towers shoot 10% farther", "walls mend faster", "20 newcomers". Makes each game its own | Small to medium |
-| 4 | **Wounds that heal** | Common in strategy games | A soldier's wounds only add up (`Soldier::wounds` is never lowered): one hit twice in spring falls to the next blow in autumn | A soldier fed and resting at the garrison or in camp loses a wound a day | Small |
+| 4 | **Wounds that heal** | Common in strategy games | A soldier's wounds only add up (`Soldier::wounds` is never lowered): without armour, one hit twice in spring falls to the next blow in autumn | A soldier fed and resting at the garrison or in camp loses a wound a day | Small |
 | 5 | **Scouting** | They Are Billions has fog of war, and a wonder that lifts it | The whole map is seen from the start, every lair with it | The land stays visible (the town is planned by it), but a lair shows only once someone has been near. Companies get a reason to go out | Medium |
 | 6 | **Numbered groups and a patrol order** | Common in strategy games | Companies are picked by click, box or the war panel; orders are hold, guard and attack | Ctrl and a digit keeps a group, the digit picks it. The digits are the speeds and the build lists' keys today, so the keys need a decision. Patrol suits raiding parties | Small |
-| 7 | **The same map again, or a friend's** | Diplomacy is Not an Option has a challenge mode and a map editor | The score table shows the map's number, but a new game cannot be given one | A field for the number on the new game page. The game is the same from the same number, so scores can be compared | Small |
-| 8 | **A guided first game** | The campaigns of They Are Billions, Diplomacy is Not an Option and Cataclismo | A help page of 20 lines (`F1`) | Five or six goals in a corner ("build a forester", "hire a company before day 20"), each gone when done | Medium |
+| 7 | **The same map again, or a friend's** | Diplomacy is Not an Option has a challenge mode and a map editor | The score table shows the map's number, but only the command line (`--seed`) takes one | A field for the number on the new game page. The game is the same from the same number, so scores can be compared | Small |
+| 8 | **A guided first game** | The campaigns of They Are Billions, Diplomacy is Not an Option and Cataclismo | A help page of 20 lines (`F1`) | Five or six goals in a corner ("build a forester", "hire a company before day 20"), each gone when done. Against the way things go now: the hint lines and the start window were just taken out (#272, #274) | Medium |
 | 9 | **The bitten turn** | They Are Billions: a building overrun gives more infected, and a colony can fall in a chain | Only a necromancer raises the fallen | A villager cut down inside the walls rises within the hour unless a soldier is near. Makes a breach frightening, and the game harder | Small |
+| 10 | **Noise** | They Are Billions: fighting and broken buildings draw the infected in | A lair wakes only with a soldier within 100 px | Cannon fire or blasting near a lair wakes it. An open question: the owner's lairs "will not move or attack unprovoked" - is noise provocation? | Small |
 
 ## 2. Already here
 
@@ -38,7 +39,6 @@ Frostpunk. What Ashenfort has was checked in the code, not only in these documen
 | Gold, taxes, traders | Dropped 2026-11-26 |
 | Laws and unrest, as Frostpunk's | Happiness dropped 2026-12-03 for bonuses |
 | Heroes | The army is by company; no soldier is picked alone |
-| Noise that wakes the dead, as They Are Billions' | Lairs "will not move or attack unprovoked" (2026-12-03) |
 | Corpses that spread disease, as Diplomacy is Not an Option's | Graveyards and the mass grave were taken out |
 | Buildings opened by the date | "i dont like artificial locks" |
 
