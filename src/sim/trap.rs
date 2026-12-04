@@ -17,7 +17,8 @@ impl Game {
 
     /// The dead on the traps. One stepping onto stakes takes a wound, and
     /// wears the section down; worn through, builders raise it again as a
-    /// wall's (`breach`). Enough of them by a powder mine set it off.
+    /// wall's (`breach`). Enough of them by a powder mine set it off, and its
+    /// blast those within it, one after another (the owner, 2026-12-04).
     pub(super) fn spring_traps(&mut self) {
         for k in 0..self.skeletons.len() {
             let s = &self.skeletons[k];
@@ -38,13 +39,20 @@ impl Game {
                 self.breach(b);
             }
         }
-        if !self.clock.tick.is_multiple_of(MINE_LOOK) || self.skeletons.is_empty() {
+        let tick = self.clock.tick;
+        if !tick.is_multiple_of(MINE_LOOK) {
+            return;
+        }
+        // (The mines gone off at the last look: a blast of no tower's.)
+        let lit: Vec<_> = self.blasts.iter().filter(|b| b.from == NONE && b.tick + MINE_LOOK >= tick).map(|b| (b.x, b.y)).collect();
+        if self.skeletons.is_empty() && lit.is_empty() {
             return;
         }
         let mines: Vec<_> = self.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::PowderMine).map(|b| b.pose).collect();
         for mine in mines {
             let on = self.skeletons.iter().filter(|s| s.hp > 0 && !s.kind.flies() && (s.x - mine.x).hypot(s.y - mine.y) < CANNON_BLAST).count();
-            if on as u32 >= CANNON_WORTH && self.bulldoze(mine.x, mine.y).is_ok() {
+            let caught = lit.iter().any(|&(x, y)| (x - mine.x).hypot(y - mine.y) < CANNON_BLAST);
+            if (caught || on as u32 >= CANNON_WORTH) && self.bulldoze(mine.x, mine.y).is_ok() {
                 self.blast(mine.x, mine.y, 0.0, NONE);
                 // (Dug in anew once the dead have gone: `settle`.)
                 self.rebuilds.push(mine);

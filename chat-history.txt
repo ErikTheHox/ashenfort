@@ -5138,6 +5138,10 @@ Answered:
   Balance: Keep today's strength (Recommended)
 change the houyse upgrade to cost 15 stone and 15 bricks instead of the 10
 
+== Session 57aa458b (2026-12-04) ==
+pull latest and build
+Make power mine not have an "entrence" i mean the marker/line. add a circkle indicatin its efficient range, one barrel detontation will detonate other barrels in range
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -5912,3 +5916,5 @@ change the houyse upgrade to cost 15 stone and 15 bricks instead of the 10
 2026-12-04 13:20 UTC  PR #291: A shell's ring of fire grows in 0.4 seconds, not 0.6
 2026-12-04 13:31 UTC  PR #292: A house's next roof costs 15 stone or 15 bricks, 10 before
 2026-12-04 13:37 UTC  PR #293: The fog of war - the dead seen only near the town's own, a skull on the main army, lairs hidden till found, a switch in the debug tools
+2026-12-04 17:46 UTC  PR #294: Powder mines have no door and show their blast as a ring; one going off sets off those within it
+2026-12-04 17:56 UTC  PR #295: The town hall stands from the start with four militia, hired there from now on; the land is black till explored, and nothing is built there

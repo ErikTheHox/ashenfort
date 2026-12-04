@@ -3143,7 +3143,7 @@ impl Session {
                 pulling_down = !hall;
                 note = Some((if hall { "THE TOWN HALL STAYS".to_string() } else { format!("CLICK TO PULL DOWN {}", b.kind().name()) }, WARN));
             } else if let Some(b) = hovered_building {
-                if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar) {
+                if matches!(b.kind(), Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar | Kind::PowderMine) {
                     self.draw_reaches(b.kind(), (b.pose.x, b.pose.y), target);
                     // Where its people have worked lately: a mark at each place.
                     for &(x, y) in &b.trail {
@@ -4034,7 +4034,7 @@ impl Session {
 
     /// How far a building of `kind` at `at` reaches - the woods a lodge
     /// works, a dock's water, a market's or store's round, a
-    /// tower's bows, a ballista's bolts, a garrison's guard, a farm's land
+    /// tower's bows, a ballista's bolts, a powder mine's blast, a garrison's guard, a farm's land
     /// (`i`: the farm itself, if it stands) - or None for a kind with no
     /// ring (a planner's is its build area: `draw_zones`).
     fn reach(&self, kind: Kind, at: (f32, f32), i: Option<u16>) -> Option<f32> {
@@ -4047,6 +4047,8 @@ impl Session {
             Kind::CannonTower => CANNON_RANGE,
             Kind::MageTower => MAGE_RANGE,
             Kind::ThunderMortar => MORTAR_RANGE,
+            // (Its blast, which sets off the mines within it too.)
+            Kind::PowderMine => CANNON_BLAST,
             Kind::Market => MARKET_REACH,
             Kind::Farm => self.game.farm_land(at.0, at.1, i).1 as f32,
             // (A hauler's none: the owner, 2026-11-26.)
@@ -5240,8 +5242,8 @@ impl Session {
                 } else {
                     // A short stub out of the front shows where the door will be.
                     let (u, v) = pose.local(wx, wy);
-                    // (A fire pit is round: it has no front.)
-                    if !matches!(pose.kind, Kind::FirePit | Kind::Bridge) && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
+                    // (A fire pit and a powder mine are round: they have no front.)
+                    if !matches!(pose.kind, Kind::FirePit | Kind::Bridge | Kind::PowderMine) && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
                         frame.blend(fx, fy, [255, 240, 200], 170);
                     }
                 }
