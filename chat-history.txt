@@ -5062,6 +5062,13 @@ how much woold does a full sheep farm produce per day
 lets half the wool production
 how much woold can a spnner handle a day
   (About 34, measured with both its places filled.)
+we want to slow down the pssed of making yarn. we want it so it can only handle like 15 wool a day
+Make the explostion faster, specially the fire ring
+how many seconds between fireing of the cannon
+  (16, with its full crew of four.)
+change it to 12 seconds at nodrmal speed
+give me an artifact of the explosion and the advanced shell
+  (A page that plays the fire shell's and the thunder shell's explosions.)
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.

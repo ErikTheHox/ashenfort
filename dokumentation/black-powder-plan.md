@@ -43,8 +43,8 @@ shells as an arrow supply gathers arrows.
 | | Ballista | Cannon tower |
 |---|---|---|
 | Range | 270 px | 324 px (a fifth more) |
-| Fires every | 160 ticks (8 s) | 320 ticks (16 s) with all 4 of its crew; slower in proportion with fewer |
-| Damage | 10 to one | 6 to the ten nearest of the dead within 10 px of where it lands, then a fire wave growing from 10 to 18 px over 40 ticks that does 2 to the first ten it reaches (16 and 28 px till the owner's change, 2026-11-30; 12 and 20 px later that day) |
+| Fires every | 160 ticks (8 s) | 240 ticks (12 s; 16 s till 2026-12-04) with all 4 of its crew; slower in proportion with fewer |
+| Damage | 10 to one | 6 to the ten nearest of the dead within 10 px of where it lands, then a fire wave growing from 10 to 18 px over 40 ticks (12 since 2026-12-04) that does 2 to the first ten it reaches (16 and 28 px till the owner's change, 2026-11-30; 12 and 20 px later that day) |
 | Ammunition | 12 bolts | 12 fire shells, 8 meals |
 | Aim | the nearest giant, else the nearest | the middle of the densest group in reach, led by how the group moves |
 

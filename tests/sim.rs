@@ -924,10 +924,10 @@ fn a_spinner_spins_wool_then_hemp_and_the_farmers_no_more() {
     let spun = |game: &Game, at: Option<u16>| game.yarn + at.map_or(0, |i| game.buildings[i as usize].as_ref().unwrap().stored as u32);
     // Summer: wool spun first.
     let (mut game, at) = town(1, true);
-    game.set_stock(Cargo::Wool, 16);
+    game.set_stock(Cargo::Wool, 8);
     game.set_stock(Cargo::Hemp, 40);
     run(&mut game, DAY_TICKS);
-    assert!(spun(&game, at) > 0 && game.wool < 16, "wool spun in summer: {} yarn, {} wool left", spun(&game, at), game.wool);
+    assert!(spun(&game, at) > 0 && game.wool < 8, "wool spun in summer: {} yarn, {} wool left", spun(&game, at), game.wool);
     // Then hemp.
     run(&mut game, DAY_TICKS);
     assert!(game.hemp < 40, "then hemp: {} left", game.hemp);

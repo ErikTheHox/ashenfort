@@ -1152,7 +1152,7 @@ pub fn run(args: &Args) {
                 }
                 if let Some(b) = game.blasts.first().filter(|_| shells == 1) {
                     let age = game.clock.tick - b.tick;
-                    for (when, name) in [(2, "cannon_burst"), (CANNON_FIRE_TICKS / 2, "cannon_fire"), (CANNON_FIRE_TICKS + 30, "cannon_after")] {
+                    for (when, name) in [(2, "cannon_burst"), (CANNON_FIRE_TICKS / 2, "cannon_fire"), (CANNON_FIRE_TICKS + BLAST_SMOKE_TICKS / 2, "cannon_after")] {
                         if age == when {
                             snap(&game, &mut renderer, (b.x, b.y), (150, 100), 6, name);
                         }

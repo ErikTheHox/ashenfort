@@ -2026,7 +2026,7 @@ fn blasts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
                 let (x, y) = (b.x as i32 + dx, b.y as i32 + dy);
                 let (fx, fy) = cam.to_frame(frame.w, frame.h, x as f32 + 0.5, y as f32 + 0.5);
                 let h = hash2(x as u32, y as u32, 0xB1A5 + k as u32);
-                if age < 5 && d < blast_r * (0.5 + age as f32 * 0.125) {
+                if age < 3 && d < blast_r * (0.5 + age as f32 * 0.25) {
                     frame.glow(fx, fy, if d < blast_r * 0.5 { [255, 250, 226] } else { FLAME[0] });
                 } else if ring.is_some_and(|r| d > r - 3.0) && hash2(x as u32, y as u32, beat) % 4 != 0 {
                     frame.glow(fx, fy, FLAME[(h % 3) as usize]);
