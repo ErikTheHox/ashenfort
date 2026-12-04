@@ -148,7 +148,7 @@ where the old roads and the dead come in (`--layout valley|passes|open`; the new
 
 | Layout | Mountains | Old roads | The dead |
 |---|---|---|---|
-| Valley (the easiest) | Mountains fill 50-57% of the map (55-60% before 2026-11-25) (since 2026-11-23, after the owner's picture): the valley is a floor winding between them. From the start westward it is broad, half the map's side across; eastward it wanders, 36-60% of the side across, and at one place closes to a neck 33% across (since 2026-11-25, the owner: the pass twice as wide; before 16-48% and 14%; the north and south rims leave no room to double the widest) - a place to wall. Its sides are ragged with spurs and bays, some bays shut in on every side, lakes in them. A range along the east side leaves a gap of at most 35% of the side, and beside it one or two side gorges (since 2026-11-30, [valley-ways-plan.md](valley-ways-plan.md)): narrow cuts of their own through the east range, 7% of the side across, that run behind the valley's north or south range and come down into the floor 6 to 16% of the side east of the start, often with a stream down them. One more (since 2026-12-03) winds in through the north or the south edge, the seed's pick, at the map's east end, as narrow, down to the floor or into the side gorge it meets. Mountains fill about 36-50% of a valley with them. The start lies 35% of the side in from the west, not in the middle, so the dead have further to come | One, from the west. It runs on east down the middle of the floor to the gap, its old bridges standing over the rivers: nobody comes by it but the dead | From the east, every raid: by the gap the first two times, by a side gorge the next two, then by any of them, each as likely (since 2026-12-01, the owner: "mouth and gorges equal"; a gorge took a fifth of a wave at the most till then), and from 200 strong by several at once; a gorge used rests 2 to 4 waves, as a small pass does. Never from the west: the land behind the town is safe, and the town is what keeps it so (the owner, 2026-11-23; the start message says it) |
+| Valley (the easiest) | Mountains fill 50-57% of the map (55-60% before 2026-11-25) (since 2026-11-23, after the owner's picture): the valley is a floor winding between them. From the start westward it is broad, half the map's side across; eastward it wanders, 36-60% of the side across, and at one place closes to a neck 33% across (since 2026-11-25, the owner: the pass twice as wide; before 16-48% and 14%; the north and south rims leave no room to double the widest) - a place to wall. Its sides are ragged with spurs and bays, some bays shut in on every side, lakes in them. A range along the east side leaves a gap of at most 35% of the side, and beside it one or two side gorges (since 2026-11-30, [valley-ways-plan.md](valley-ways-plan.md)): narrow cuts of their own through the east range, 7% of the side across, that run behind the valley's north or south range and come down into the floor 6 to 16% of the side east of the start, often with a stream down them. One more (since 2026-12-03) winds in through the north or the south edge, the seed's pick, at the map's east end, as narrow, down to the floor or into the side gorge it meets. Mountains fill about 36-50% of a valley with them. The start lies 35% of the side in from the west, not in the middle, so the dead have further to come | One, from the west. It runs on east down the middle of the floor to the gap, its old bridges standing over the rivers: nobody comes by it but the dead | From the east, every raid: by the gap the first two times, by a side gorge the next two, then by any of them, each as likely (since 2026-12-01, the owner: "mouth and gorges equal"; a gorge took a fifth of a wave at the most till then), and from 200 strong by several at once; a gorge used rests 2 to 4 waves, as a small pass does. Never from the west: the land behind the town is safe, and the town is what keeps it so (the owner, 2026-11-23) |
 | Passes | Ranges along all four sides with three or four ways in: one side open for most of its length, and two or three passes through the others, each 16-26% of the side wide (half again as broad where there are only two). The ranges close 50-70% of the map's edge. Inside them ranges stand far thicker than on any other map (since 2026-11-23, the owner: twice the mountains): 29-50% of the map is mountain, about 43% on a normal map, against 22-27% from the ranges along the sides alone | One by every way in | By the ways in: the eastmost for the first two raids, the next one for two more, then any of them - a pass a raid came by resting the next two to four raids; from 200 strong by several of them at once (since 2026-11-29, [military.md](military.md), *The dead*) |
 | Open land (the hardest) | Ranges anywhere (*Mountains* below): the map as it was before | One from every side (three by the sea) | From the east, then the south or the north, then any side; from 200 strong from several sides at once (since 2026-11-29) |
 
@@ -693,7 +693,7 @@ Since 2026-11-23 they build only inside a build area (*The build area and its zo
 since 2026-11-26 (the owner) only in one whose **AUTO BUILD** box is ticked, and since
 2026-11-27 (the owner: "town hall does not support auto build, only the town planner building
 allows automatic building") only in a **town planner's**: the hall has no build area. Until you
-build a town planner the villagers build only what you mark (the start message says so). The box
+build a town planner the villagers build only what you mark. The box
 tops each town planner's panel, ticked to begin with. A planner whose area holds the hall plans
 the town as the hall did - its houses, workshops and farms about the hall; one out on its own
 draws building to itself. The tests and the headless scenarios set a planner beside the hall
@@ -2460,14 +2460,9 @@ Every panel has an X at its top right that closes it (the owner, 2026-11-22): bu
 town plan, a garrison's panel, a company's order menu, the war panel, the town
 screen, statistics, help, the list of where a good is made and a watched villager's note. The
 town plan's X lets the hall go too, so a click on the hall opens it again (the hall's card closed
-it with it till 2026-11-29). A new game opens on the start message as a window - where to put
-the town hall, F1 for help, the map (its number, layout and kind) and the first wave (DEFAULT, +6
-or +12 DAYS) -
-with an X and a green OK. In a valley it opens with what the town is for (2026-11-23): "This
-town is the last defense of the safe land to the west. The dead come only from the east, to
-attack the nation. Hold at any cost." Elsewhere its first line is "The last people need a home".
-The X and the OK: either closes it for good, and it
-also goes once the town hall stands. It hides while a building is in hand or help is open.
+it with it till 2026-11-29). A new game opens with the town hall in hand and
+no window (the owner, 2026-12-04; a start message with the story, the map and the first wave
+till then).
 
 **Where windows open** (the owner, 2026-11-28: "what is logical"). Two places, by what opened
 the window:

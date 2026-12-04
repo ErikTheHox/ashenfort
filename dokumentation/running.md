@@ -161,7 +161,7 @@ till 2026-11-25, the first wave's day since 2026-11-28) of three, the one picked
 - and START and BACK (`Esc` is BACK). START makes the world behind a loading screen (under 1 s
 for the small and normal maps, about 4 s for the large; the bar moves with the work and names the stage in hand), on
 a new map every time, the town hall in hand to mark out (since 2026-11-26, the owner's: before,
-`1` took it up), the start message over it until it stands or OK is clicked. The page keeps its picks while the window is open; the game over page's
+`1` took it up) and no window over it (the owner, 2026-12-04; a start message till then). The page keeps its picks while the window is open; the game over page's
 NEW GAME opens it too. CONTINUE loads the
 newer of the save and the autosave - its day and people under the button (since 2026-11-27) -
 LOAD lists both with their day and people - and under them the **peaceful town**, while its file lies in the save folder (below) - QUIT closes it. Under QUIT the title menu shows the
@@ -200,8 +200,8 @@ carried.
 WSL on the development machine has only a software GPU. The game still runs there at 60 fps
 because the picture is drawn on the CPU, but Windows is where it should be played.
 
-Options: `--seed N` picks the map (without it, a new map every game; its number, layout and kind
-show on the start message; the headless scenarios use map 1), `--size PIXELS` the map edge (default 16384;
+Options: `--seed N` picks the map (without it, a new map every game; its number
+shows in the list of longest-held towns; the headless scenarios use map 1), `--size PIXELS` the map edge (default 16384;
 the map takes several seconds to generate and up to about 1.1 GB of memory at that size),
 `--map fjord|highlands|lakes|plains` a kind of map: the first seed from `--seed` (or the new
 one) that makes that kind (with either, every new game in the window is on that seed), `--layout valley|passes|open` how its mountains stand (open land
@@ -1232,7 +1232,7 @@ Run by hand:
 - `a_hauler_has_no_ring`: A hauler has no ring; a store and a garrison still do (the owner, 2026-11-26).
 - `the_skull_goes_to_each_group_of_the_dead`: The top bar's skull clicked goes to each group of the dead in turn, the biggest first, and round again (the owner, 2026-11-25).
 - `every_menu_entry_has_its_own_picture`: Every build menu entry and the town hall's button has its own picture, found by its name (the owner, 2026-11-26: by place, the bridge showed a graveyard and the town planner a fire brigade).
-- `a_new_game_starts_with_the_town_hall_in_hand`: A new game starts with the town hall in hand (the owner, 2026-11-26), the start message still up, saying to mark where it shall stand; a game loaded starts with nothing in hand.
+- `a_new_game_starts_with_the_town_hall_in_hand`: A new game starts with the town hall in hand (the owner, 2026-11-26); a game loaded starts with nothing in hand.
 - `the_top_bars_tips_lie_over_a_pinned_card`: The top bar's tips lie over a pinned card (the owner, 2026-11-26): a good pointed at in the top bar shows its table the same with the barn's card pinned beneath it as with none.
 - `a_skull_floats_up_and_fades_where_someone_died`: Where someone dies a small skull floats up and fades out (the owner, 2026-11-29; a skull on a plate for a day till then): there at once, higher and fainter LOSS_MARK_TICKS / 4 * 3 on, gone after LOSS_MARK_TICKS; none for old age, nor for one who moved away.
 - `a_skull_marks_where_the_next_wave_rises`: On the war map a skull marks where the next wave rises (the owner, 2026-11-27): the first raids come from the east, so with the view on the town it is not shown (pinned to the view's edge till 2026-11-27); with the view on the spot, it stands on it, and pointed at tells the day and the side; with the war map off, none.

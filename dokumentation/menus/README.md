@@ -10,7 +10,6 @@ Shots from the `menus` headless scenario (`--scenario menus`).
 | `load.png` | The list LOAD opens: the save, with its day and people; the autosave, from before saves carried over (2026-11-24), greyed: TOO OLD TO LOAD; and, its file in the save folder, the peaceful town (2026-11-29). |
 | `new_game.png` | The new game page as it opens (2026-11-23; the dead's difficulty the third row till 2026-11-25, the first wave's day since 2026-11-28): the map, its size and the first wave, each a row of three with the one picked rimmed in gold - a valley, normal, DEFAULT - what is picked in four lines, and START (the mouse on it) and BACK. |
 | `new_game_later.png` | The same with +12 DAYS picked, the mouse on +6 DAYS (2026-11-28). |
-| `start_message.png` | The start message of a valley game, in the window at 1280 x 720 (2026-11-23; not from the scenario): what the town is for - the last defense of the safe land to the west, the dead only from the east - then where to put the town hall, the map and the dead, and OK. |
 | `sound_list.png` | The sound list (F8, 2026-11-23; since 2026-11-29 the AUDIO tab of the debug tools, their three tabs over its own): HEARD, with two sounds locked at the top, a bed and the tune going on, and the sounds started below, the newest still sounding. |
 | `loading.png` | The loading screen while a world is made: the stage in hand and a bar as full as the work done. |
 | `game_menu.png` | The game menu Esc opens, just after SAVE, the game dimmed and paused behind it. |

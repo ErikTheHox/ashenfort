@@ -475,21 +475,13 @@ enum Close {
     Help,
     Watched,
     Detail,
-    Welcome,
     /// The wall window's BUILD and DROP.
     WallBuild,
     WallDrop,
 }
 
-/// What the start message tells of a valley's town (the owner, 2026-11-23).
-const VALLEY_STORY: [&str; 4] = ["THIS TOWN IS THE LAST DEFENSE OF THE SAFE LAND TO THE WEST", "THE DEAD COME ONLY FROM THE EAST, TO ATTACK THE NATION", "HOLD AT ANY COST", ""];
-
-/// The start message's OK button: its size, and where it stands - centred
-/// at the foot of the message (x, y, w, h).
-const WELCOME_OK: (i32, i32) = (44, 15);
-fn welcome_ok((x, y, w, h): (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
-    (x + (w - WELCOME_OK.0) / 2, y + h - PANEL_PAD - WELCOME_OK.1, WELCOME_OK.0, WELCOME_OK.1)
-}
+/// The size of the wall window's BUILD and DROP.
+const WALL_BUTTON: (i32, i32) = (44, 15);
 
 /// A panel's X: a small plank button in its top right corner, inside the
 /// frame's brass corner (the owner, 2026-11-22).
@@ -1378,8 +1370,6 @@ pub struct Session {
     /// owner, 2026-11-24), never on Esc or a click elsewhere. Not saved.
     pins: std::cell::RefCell<Vec<((i32, i32, i32, i32), Close)>>,
     kept: u32,
-    /// The start message, until OK (or its X) or the town hall stands.
-    pub welcome: bool,
     /// Deaths already reported: starved, frozen.
     /// The tick of the latest loss told of (none yet: what a loaded game
     /// had lost is not told again).
@@ -1484,9 +1474,9 @@ impl Session {
     /// A new game as set up.
     pub fn start(setup: &Setup) -> Session {
         let (x, y) = setup.layout.start(setup.size);
-        // (The start message on a new game only, not on a loaded one; and
-        // the town hall in hand from the start - the owner, 2026-11-26.)
-        Session { welcome: true, tool: HALL_BUTTON, ..Session::with_game(Game::start(setup), Camera { x, y, zoom: 1 }) }
+        // (The town hall in hand from the start: the owner, 2026-11-26. No
+        // window over it since 2026-12-04, the owner's.)
+        Session { tool: HALL_BUTTON, ..Session::with_game(Game::start(setup), Camera { x, y, zoom: 1 }) }
     }
 
     /// A session on a game made or loaded, the camera where given.
@@ -1583,48 +1573,13 @@ impl Session {
             closers: Default::default(),
             pins: Default::default(),
             kept: 0,
-            welcome: false,
             moving: None,
             seen_loss: None,
         }
     }
 
-    /// A new notice, the oldest let go past NOTES_MOST.
-    /// The start message's lines (and whether each is dim).
-    fn welcome_lines(&self) -> Vec<(String, bool)> {
-        let g = &self.game;
-        // In the valley, what the town is for (the owner, 2026-11-23): the
-        // dead never come from the west there (`Layout::ways`).
-        let story: &[&str] = if g.world.layout == crate::world::Layout::Valley { &VALLEY_STORY } else { &["THE LAST PEOPLE NEED A HOME"] };
-        let mut lines: Vec<(String, bool)> = story.iter().map(|l| (l.to_string(), false)).collect();
-        lines.extend([
-            ("MARK WHERE THE TOWN HALL SHALL STAND".to_string(), false),
-            // (Only a town planner's ring is built in by the villagers of
-            // their own accord: the owner, 2026-11-27.)
-            ("THEN A TOWN PLANNER: THE VILLAGERS BUILD IN ITS RING".to_string(), false),
-            (String::new(), true),
-            ("F1 FOR HELP".to_string(), true),
-            (format!("MAP {}: {}, {}", g.world.seed, g.world.layout.name().to_uppercase(), g.world.kind.to_uppercase()), true),
-            (if g.wave_later == 0 { "FIRST WAVE: DEFAULT".to_string() } else { format!("FIRST WAVE: +{} DAYS", g.wave_later) }, true),
-        ]);
-        lines
-    }
-
-    /// Where the start message stands, in the middle, while it is showing:
-    /// a new game with no town hall yet, nothing in hand but the hall, help
-    /// shut.
-    fn welcome_rect(&self, fw: i32, fh: i32) -> Option<(i32, i32, i32, i32)> {
-        if !self.welcome || self.game.hall.is_some() || !matches!(self.tool, Tool::None | HALL_BUTTON) || self.help {
-            return None;
-        }
-        let lines = self.welcome_lines();
-        let w = lines.iter().map(|(l, _)| text_width(l)).max().unwrap_or(0) + 2 * PANEL_PAD + 40;
-        let h = lines.len() as i32 * LINE + 2 * PANEL_PAD + WELCOME_OK.1 + 8;
-        Some(((fw - w) / 2, (fh - h) / 2 - 2 * LINE, w, h))
-    }
-
-    /// Where the panels' Xs (and the start message's OK) were drawn last
-    /// frame (x, y, w, h), in the order drawn (for tests).
+    /// Where the panels' Xs were drawn last frame (x, y, w, h), in the order
+    /// drawn (for tests).
     pub fn close_spots(&self) -> Vec<(i32, i32, i32, i32)> {
         self.closers.borrow().iter().map(|r| r.0).collect()
     }
@@ -1692,7 +1647,6 @@ impl Session {
             Close::Help => self.help = false,
             Close::Watched => (self.watched, self.linked) = (None, None),
             Close::Detail => self.detail = None,
-            Close::Welcome => self.welcome = false,
             Close::WallBuild => {
                 if let (Some(d), Tool::Build(kind)) = (self.draft.take(), self.tool) {
                     self.draft = self.lay(kind, d);
@@ -1704,26 +1658,24 @@ impl Session {
 
     /// Draws a panel's X in the top right corner of the panel at (x, y), `w`
     /// wide, lit under the mouse, and keeps it for next frame's press; and
-    /// beside it the panel's pin, gold while pinned (not on the start
-    /// message; on the town plan since 2026-11-24, the owner's).
+    /// beside it the panel's pin, gold while pinned (on the town plan since
+    /// 2026-11-24, the owner's).
     fn close_x(&self, frame: &mut Frame, x: i32, y: i32, w: i32, c: Close) {
         let under = |(bx, by, bw, bh): (i32, i32, i32, i32)| (bx..bx + bw).contains(&self.mouse.0) && (by..by + bh).contains(&self.mouse.1);
         let r @ (cx, cy, cw, ch) = close_spot(x, y, w);
         art::button_box(frame, cx, cy, cw, ch, if under(r) { art::Tone::Lit } else { art::Tone::Plain });
         art::glyph(frame, &art::CROSS, cx + (cw - 5) / 2, cy + (ch - 5) / 2, art::pal::TEXT);
         self.closers.borrow_mut().push((r, c));
-        if c != Close::Welcome {
-            let p @ (px, py, pw, ph) = (cx - cw - 2, cy, cw, ch);
-            // (Pinned: pressed in, a gold pin in a gold-rimmed recess.)
-            if self.kept(c) {
-                art::slot_box(frame, px, py, pw, ph, art::Tone::Lit);
-                art::glyph(frame, &art::PIN, px + (pw - 5) / 2, py + (ph - 6) / 2, art::pal::TRIM_LIGHT);
-            } else {
-                art::button_box(frame, px, py, pw, ph, if under(p) { art::Tone::Lit } else { art::Tone::Plain });
-                art::glyph(frame, &art::PIN, px + (pw - 5) / 2, py + (ph - 6) / 2, art::pal::TEXT_DIM);
-            }
-            self.pins.borrow_mut().push((p, c));
+        let p @ (px, py, pw, ph) = (cx - cw - 2, cy, cw, ch);
+        // (Pinned: pressed in, a gold pin in a gold-rimmed recess.)
+        if self.kept(c) {
+            art::slot_box(frame, px, py, pw, ph, art::Tone::Lit);
+            art::glyph(frame, &art::PIN, px + (pw - 5) / 2, py + (ph - 6) / 2, art::pal::TRIM_LIGHT);
+        } else {
+            art::button_box(frame, px, py, pw, ph, if under(p) { art::Tone::Lit } else { art::Tone::Plain });
+            art::glyph(frame, &art::PIN, px + (pw - 5) / 2, py + (ph - 6) / 2, art::pal::TEXT_DIM);
         }
+        self.pins.borrow_mut().push((p, c));
     }
 
     /// Whether a panel is pinned (the held card always is).
@@ -1979,7 +1931,6 @@ impl Session {
         };
         let open = self.open_panels();
         if self.game.hall.is_some() {
-            self.welcome = false;
             // (The town hall in hand from the start is put down once one stands.)
             if self.tool == HALL_BUTTON {
                 self.tool = Tool::None;
@@ -2378,12 +2329,11 @@ impl Session {
         }
         // (The status overlay's strip of counts, under the top bar.)
         let on_counts = input.status && input.my < TOP_BAR + 4 + art::SIGN_ICON + 6;
-        let on_welcome = self.welcome_rect(fw as i32, fh as i32).is_some_and(inside);
         let on_wave = (self.game.next_raid().is_some() && inside(wave_plaque(fw as i32))) || inside(war_map_button(fw as i32));
         let on_wall_box = self.wall_box.get().is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
         let top_card_box = self.top_card_box.get().filter(|_| self.top_card.is_some());
         let on_top_card = top_card_box.is_some_and(|r| inside(r));
-        let over_ui = on_welcome || on_wall_box || on_top_card || on_stats || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
+        let over_ui = on_wall_box || on_top_card || on_stats || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(..) | army::ArmyAct::Zone(..) | army::ArmyAct::Crew(..)))) = (input.left_down, input.left_pressed, army_hit) {
             self.army_act(act);
@@ -5935,7 +5885,7 @@ impl Session {
         self.wall_box.set(None);
         if let Some((len, stone, wood, why)) = self.wall_sum {
             let sum = if wood > 0 { format!("{} PX - {stone} STONE, {wood} WOOD", len.round() as u32) } else { format!("{} PX - {stone} STONE", len.round() as u32) };
-            let (bw, bh) = WELCOME_OK;
+            let (bw, bh) = WALL_BUTTON;
             // (What the markers are for: the owner, 2026-11-26.)
             let drag = "DRAG A SQUARE TO MOVE A POINT, A DIAMOND TO BEND";
             let w = text_width(&sum).max(why.map_or(0, text_width)).max(text_width(drag)).max(2 * bw + 8) + 2 * NOTE_PAD + 4;
@@ -5965,21 +5915,6 @@ impl Session {
         }
         // (No countdown to the town building on its own: the owner found it
         // strange, 2026-11-20.)
-        // The start message: a window with an X and a green OK.
-        if let Some((x, y, w, h)) = self.welcome_rect(fw, fh) {
-            art::panel_box(frame, x, y, w, h);
-            for (k, (line, dim)) in self.welcome_lines().iter().enumerate() {
-                let c = if *dim { DIM } else { INK };
-                text(frame, x + (w - text_width(line)) / 2, y + PANEL_PAD + 2 + k as i32 * LINE, line, c);
-            }
-            self.close_x(frame, x, y, w, Close::Welcome);
-            let ok @ (bx, by, bw, bh) = welcome_ok((x, y, w, h));
-            let lit = (bx..bx + bw).contains(&self.mouse.0) && (by..by + bh).contains(&self.mouse.1);
-            art::green_button(frame, bx, by, bw, bh, lit);
-            text(frame, bx + (bw - text_width("OK")) / 2, by + (bh - CHAR_H) / 2, "OK", art::pal::TEXT);
-            self.closers.borrow_mut().push((ok, Close::Welcome));
-        }
-
         if self.help {
             let w = HELP.iter().map(|l| text_width(l)).max().unwrap_or(0) + 2 * PANEL_PAD + 4;
             let h = HELP.len() as i32 * LINE + 2 * PANEL_PAD + 1;
@@ -6995,18 +6930,11 @@ mod tests {
         assert_eq!(art::BUILDING_NAMES[menu_picture(Tool::Build(Kind::TownPlanner))], "town_planner");
     }
 
-    /// A new game starts with the town hall in hand (the owner, 2026-11-26),
-    /// the start message still up, saying to mark where it shall stand; a
-    /// game loaded starts with nothing in hand.
+    /// A new game starts with the town hall in hand (the owner, 2026-11-26);
+    /// a game loaded starts with nothing in hand.
     #[test]
     fn a_new_game_starts_with_the_town_hall_in_hand() {
-        let mut s = Session::start(&Setup::plain(1024, 3));
-        assert!(s.tool == HALL_BUTTON, "the town hall in hand");
-        let (w, h) = (480, 270);
-        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
-        s.frame(&Input { mx: 0, my: 100, ..Default::default() }, 0.0, &mut world, &mut ui);
-        assert!(s.welcome_rect(w as i32, h as i32).is_some(), "the start message up");
-        assert!(s.welcome_lines().iter().any(|(l, _)| l == "MARK WHERE THE TOWN HALL SHALL STAND"));
+        assert!(Session::start(&Setup::plain(1024, 3)).tool == HALL_BUTTON, "the town hall in hand");
         let game = Game::with_world(crate::world::World::blank(512), 3);
         assert!(Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 }).tool == Tool::None, "nothing in hand otherwise");
     }

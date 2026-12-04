@@ -6,7 +6,7 @@ use ashenfort::config::UI_DETAIL;
 use ashenfort::render::{Camera, Frame};
 use ashenfort::settings::{Action, Settings};
 use ashenfort::sim::building::Kind;
-use ashenfort::sim::{Game, Setup};
+use ashenfort::sim::Game;
 use ashenfort::ui::menu::{KeyHit, KeyList, SetHit, SettingsPage, SetupHit, SetupPage, SETUP_FIRST};
 use ashenfort::ui::scroll::Hit;
 use ashenfort::ui::{raid_left, wave_in, Input, Key, Session, Tool};
@@ -363,7 +363,7 @@ fn a_pinned_panel_closes_only_by_its_x() {
 
 /// Every panel has an X at its top right (the owner, 2026-11-22): the town
 /// plan's closes it and lets the hall go; the press goes no further. The
-/// plan is dragged by its frame. The start message closes on its green OK.
+/// plan is dragged by its frame.
 #[test]
 fn panels_close_on_their_x_and_the_plan_drags() {
     let mut game = Game::with_world(World::blank(512), 3);
@@ -373,24 +373,6 @@ fn panels_close_on_their_x_and_the_plan_drags() {
     let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
     let at = |mx, my, pressed, down| Input { mx, my, left_pressed: pressed, left_down: down, ..Default::default() };
     let mid = |(x, y, w, h): (i32, i32, i32, i32)| (x + w / 2, y + h / 2);
-    // The start message: an X and the OK below it.
-    s.welcome = true;
-    s.frame(&at(0, 100, false, false), 0.0, &mut world, &mut ui);
-    let spots = s.close_spots();
-    assert_eq!(spots.len(), 2, "the start message's X and OK: {spots:?}");
-    let (ox, oy) = mid(spots[1]);
-    s.frame(&at(ox, oy, true, true), 0.0, &mut world, &mut ui);
-    assert!(!s.welcome, "OK closes the start message");
-    // A valley's start message, with what the town is for, fits the
-    // smallest window.
-    let mut valley = Session::start(&Setup { layout: Layout::Valley, ..Setup::plain(1024, 3) });
-    let (mut small, mut small_ui) = (Frame::new(320, 180), Frame::layer(320, 180, UI_DETAIL));
-    valley.frame(&at(0, 100, false, false), 0.0, &mut small, &mut small_ui);
-    let (x, y, w, h) = valley.close_spots()[0];
-    assert!(x > 160 && x + w <= 320 && y >= 0 && y + h <= 180, "the valley's start message is on the screen: {:?}", (x, y, w, h));
-    let (_, y, _, h) = valley.close_spots()[1];
-    assert!(y + h <= 180, "and its OK");
-
     s.game.place_built(ashenfort::sim::building::Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
     let open_hall = |s: &mut Session, world: &mut Frame, ui: &mut Frame| {
         s.pinned = s.game.hall;

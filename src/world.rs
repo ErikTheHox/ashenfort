@@ -722,7 +722,7 @@ impl Layout {
             Layout::Open => Vec::new(),
             // (The whole of the west side: no range stands there.)
             // (The dead by the east only, for good: the west is the safe land
-            // the town defends - the owner, 2026-11-23; the start message says so.)
+            // the town defends - the owner, 2026-11-23.)
             Layout::Valley => vec![Way { side: 3, along: n * between((0.38, 0.62), 65), half: n * WAY_VALLEY, road: false, raid: true }, Way { side: 2, along: n * between((0.4, 0.6), 60), half: n, road: true, raid: false }],
             Layout::Passes => {
                 let open = hash2(s, 61, 0xA1) % 4;
