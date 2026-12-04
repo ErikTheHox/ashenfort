@@ -3007,7 +3007,7 @@ pub const SHELL_SPREAD: f32 = 3.0;
 pub const CANNON_BLAST: f32 = 10.0;
 pub const CANNON_HIT: u8 = 6;
 pub const CANNON_FIRE: f32 = 14.0;
-pub const CANNON_FIRE_TICKS: u64 = 12;
+pub const CANNON_FIRE_TICKS: u64 = 8;
 pub const CANNON_BURN: u8 = 2;
 /// A blast spends itself on the CANNON_MOST of the dead nearest where the
 /// shell lands, and its fire on the first CANNON_BURN_MOST it reaches:
