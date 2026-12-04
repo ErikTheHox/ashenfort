@@ -1510,7 +1510,7 @@ pub const SIGHT_EDGE: f32 = 48.0;
 pub const SIGHT_CELL: usize = 16;
 pub const SIGHT_TICKS: u64 = 10;
 pub const SIGHT_FADE: u64 = 12;
-pub const FOG_LIGHT: u32 = 140;
+pub const FOG_LIGHT: u32 = 165;
 /// Lairs (`sim/lair.rs`; the owner, 2026-12-03): the dead asleep on the map
 /// from the start, within LAIR_BAND of the side from its edge (the smallest
 /// map's share, the largest's), LAIR_START and more from the start and

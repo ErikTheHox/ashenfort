@@ -3032,6 +3032,7 @@ fn ui_shots(game: Game, args: &Args) {
     let c = game.world.size as f32 / 2.0;
     let mut session = Session::new(64, args.seed);
     session.game = game;
+    session.game.debug.no_fog = true;
     session.cam.x = c;
     session.cam.y = c;
     let mut frame = Frame::new(480, 270);

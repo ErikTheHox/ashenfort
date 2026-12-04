@@ -33,12 +33,10 @@ The dead walk 10 px a second at speed 1. So a house has 16 seconds' warning, and
 
 ## Other games
 
-Most real-time strategy games have three states: never seen, seen before, in sight now. Enemies show
-only in the last ([StarCraft II](https://liquipedia.net/starcraft2/Fog_of_war)). Age of Darkness marks
-its Death Night wave with a red skull on the minimap
-([patch notes](https://steamdb.info/patchnotes/11962268)), and has a watchtower that tells which side it
-comes from ([patch notes](https://steamdb.info/patchnotes/8857379)). How far things see in They Are
-Billions was not found.
+From search results, the pages themselves not read: most real-time strategy games have three states -
+never seen, seen before, in sight now - and show enemies only in the last. Age of Darkness marks its big
+wave with a red skull on the minimap, and has a watchtower that tells which side it comes from. How far
+things see in They Are Billions was not found.
 
 ## How it works
 
@@ -46,5 +44,4 @@ Billions was not found.
 kept by whoever draws the game (`Game::look_out`, from `Session::frame`): a game nobody draws, as most
 tests and headless runs are, has no fog. Only a lair's being known is saved.
 
-Cost: 0.8 ms to work out with 10,400 villagers on the largest map (a trial of the same method), every 10
-ticks; drawing it about half a millisecond a frame at 1920 x 1080 on four cores.
+Cost: 0.7 ms to work out with 10,400 villagers on the largest map (the `bench` town), every 10 ticks; drawing it about half a millisecond a frame at 1920 x 1080 on four cores.

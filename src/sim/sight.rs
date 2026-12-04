@@ -19,6 +19,8 @@ pub struct Sight {
     /// When it was last worked out, and last drawn.
     made: u64,
     drawn: u64,
+    /// The town hall then: marked out, it sees at once.
+    hall: Option<u16>,
     /// The middle of each body of the main army.
     pub army: Vec<(f32, f32)>,
 }
@@ -27,10 +29,10 @@ impl Game {
     /// Keeps what the player sees up to date: to be called before drawing.
     pub fn look_out(&mut self) {
         let tick = self.clock.tick;
-        if self.debug.no_fog != self.sight.seen.is_empty() || self.sight.n == 0 || tick.abs_diff(self.sight.made) >= SIGHT_TICKS {
+        if self.debug.no_fog != self.sight.seen.is_empty() || self.sight.n == 0 || self.sight.hall != self.hall || tick.abs_diff(self.sight.made) >= SIGHT_TICKS {
             self.sight.army = self.army_bodies();
             self.sight.n = self.world.size.div_ceil(SIGHT_CELL);
-            self.sight.made = tick;
+            (self.sight.made, self.sight.hall) = (tick, self.hall);
             self.sight.seen = if self.debug.no_fog { Vec::new() } else { self.seen_now() };
             for k in 0..self.lairs.len() {
                 self.lairs[k].found |= !self.debug.no_fog && self.lairs[k].asleep.iter().any(|s| self.sees(s.x, s.y));
