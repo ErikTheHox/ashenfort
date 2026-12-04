@@ -1,7 +1,7 @@
 # What the game lacks beside its genre
 
 Research (2026-12-04, the owner: "reserch game features that this game is missing in comparrison to
-games like they are billions and similar games"). Nothing here is built. Compared with They Are
+games like they are billions and similar games"). Nothing here was built then. Compared with They Are
 Billions, Age of Darkness: Final Stand, Diplomacy is Not an Option, Cataclismo, Stronghold and
 Frostpunk. What Ashenfort has was checked in the code, not only in these documents.
 
@@ -10,7 +10,7 @@ Frostpunk. What Ashenfort has was checked in the code, not only in these documen
 | # | Feature | Who has it | Ashenfort today | How it could be here | Size |
 |---|---|---|---|---|---|
 | 1 | **A monument** | They Are Billions' six wonders: very dear, one of each, a special power and more score | Nothing to build for once the tree is done: a bot rushing it, raids off, finished about day 25, and the waves go on growing through year 3 | The owner asked for monuments and a solstice gathering early on; the roadmap has the festival as not built. The stone circle raised, over weeks of stone, bricks and rune stones, into a great ring; those who gather there at a solstice get a bonus for 8 days (the villagers' bonuses exist) | Medium |
-| 2 | **Traps** | Stronghold: pitch ditches lit by archers, hidden pits with stakes | Moats, walls and towers; nothing that hurts the dead by lying there | A ditch of stakes and a ditch of pitch, drawn as a moat is; bowmen light the pitch. Fire shells and burning buildings exist to build on | Medium |
+| 2 | **Traps** | Stronghold: pitch ditches lit by archers, hidden pits with stakes | Stakes and powder mines since 2026-12-04 ([traps-plan.md](traps-plan.md)); till then nothing that hurt the dead by lying there | A ditch of stakes and a ditch of pitch, drawn as a moat is; bowmen light the pitch. Fire shells and burning buildings exist to build on | Medium |
 | 3 | **A choice after each big wave** | Age of Darkness: one of three random blessings after a Death Night, and they add up | Every game unlocks the same things in the same order | After the main army is beaten, one of three: "towers shoot 10% farther", "walls mend faster", "20 newcomers". Makes each game its own | Small to medium |
 | 4 | **Wounds that heal** | Common in strategy games | A soldier's wounds only add up (`Soldier::wounds` is never lowered): without armour, one hit twice in spring falls to the next blow in autumn | A soldier fed and resting at the garrison or in camp loses a wound a day | Small |
 | 5 | **Scouting** | They Are Billions has fog of war, and a wonder that lifts it | The whole map is seen from the start, every lair with it | The land stays visible (the town is planned by it), but a lair shows only once someone has been near. Companies get a reason to go out | Medium |

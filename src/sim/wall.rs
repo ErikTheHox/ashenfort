@@ -416,7 +416,8 @@ impl Piece {
             if world.cover[i] == C_STONES && progress < 1.0 {
                 continue;
             }
-            world.cover[i] = if (along as u32) < up { m } else { M_TRENCH };
+            // (Stakes not yet up: the earth they go in, walked over.)
+            world.cover[i] = if (along as u32) < up { m } else if is_trap(m) { M_CHURNED } else { M_TRENCH };
             world.wear[i] = 0;
         }
         if let Some(&(x, y, ..)) = self.px.first() {
@@ -507,12 +508,12 @@ impl Plan {
 
 /// How wide a line of this kind is.
 pub fn width(kind: Kind) -> f32 {
-    if kind == Kind::Moat { MOAT_DEPTH } else { WALL_WIDTH }
+    if kind.wall_line() { WALL_WIDTH } else { MOAT_DEPTH }
 }
 
 /// A wall's or a moat's own pixel (so a new line may run into it at a join).
 fn laid(c: u8) -> bool {
-    is_wall(c) || c == M_MOAT
+    is_wall(c) || c == M_MOAT || is_trap(c)
 }
 
 impl Game {
@@ -599,11 +600,12 @@ impl Game {
         plan
     }
 
-    /// A moat dug along the whole of a wall, on its outside, with a gap
-    /// before each of its gatehouses.
-    pub fn plan_moat_along(&self, line: u16) -> Option<Plan> {
+    /// A moat or stakes along the whole of a wall, on its outside, with a
+    /// gap before each of its gatehouses.
+    pub fn plan_along(&self, kind: Kind, line: u16) -> Option<Plan> {
         let l = self.lines.get(line as usize)?.as_ref().filter(|l| l.kind.wall_line())?;
-        let off = WALL_WIDTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0;
+        let gap = if kind == Kind::Stakes { STAKES_GAP } else { MOAT_GAP };
+        let off = WALL_WIDTH / 2.0 + gap + MOAT_DEPTH / 2.0;
         let samples: Vec<Sample> = l
             .samples
             .iter()
@@ -614,7 +616,7 @@ impl Game {
             })
             .collect();
         let gaps: Vec<f32> = l.gate_s.clone();
-        Some(self.plan_samples(Kind::Moat, samples, l.len, l.outside, [End::Free, End::Free], &gaps))
+        Some(self.plan_samples(kind, samples, l.len, l.outside, [End::Free, End::Free], &gaps))
     }
 
     /// Moves a line's end onto the end - or the middle - of a line of its kind
@@ -756,7 +758,7 @@ impl Game {
             if (!passable(g) && !ford) || laid(c) || c == M_GATE || c == M_TRENCH {
                 return;
             }
-            if gaps.iter().any(|&g| (s - g).abs() < GATEHOUSE_LEN / 2.0 + 4.0) && kind == Kind::Moat {
+            if gaps.iter().any(|&g| (s - g).abs() < GATEHOUSE_LEN / 2.0 + 4.0) && !kind.wall_line() {
                 return;
             }
             if plan.gates.iter().any(|(gp, _)| gp.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0)) {
@@ -772,6 +774,10 @@ impl Game {
             let along = (((s - s0) / (s1 - s0).max(1.0)).clamp(0.0, 1.0) * 255.0) as u8;
             let m = if kind == Kind::Moat {
                 if d.abs() < half - 1.5 { M_MOAT } else { M_SITE }
+            } else if kind == Kind::Stakes {
+                // Rows of points, every other row set half a step along.
+                let (across, along) = ((d + half) as i32, s.max(0.0) as i32);
+                if across % 4 < 2 && (along + across / 4 % 2 * 3) % 6 < 2 { M_SPIKE } else { M_CHURNED }
             } else {
                 stone_material(s, d * outside, half)
             };

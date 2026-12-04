@@ -128,6 +128,8 @@ pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
         (Action::Game(Key::Category(7)), "M"),
         // (A ninth since 2026-12-02, the food in two: the next key along.)
         (Action::Game(Key::Category(8)), "COMMA"),
+        // (A tenth since 2026-12-04, the walls.)
+        (Action::Game(Key::Category(9)), "PERIOD"),
     ];
     list.iter()
         .map(|&(a, k)| {

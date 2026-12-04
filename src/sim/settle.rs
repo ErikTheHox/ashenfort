@@ -2107,7 +2107,7 @@ fn half_width(kind: Kind) -> f32 {
 /// What has no door to keep clear (`Game::blocks_a_door`): walls, bridges,
 /// fires and tents - and a storage yard, walked into from any side.
 fn doorless(kind: Kind) -> bool {
-    matches!(kind, Kind::Bridge | Kind::StoneWall | Kind::Moat | Kind::FirePit | Kind::CampFire | Kind::Tent | Kind::StorageYard | Kind::Yard)
+    matches!(kind, Kind::Bridge | Kind::StoneWall | Kind::Moat | Kind::Stakes | Kind::PowderMine | Kind::FirePit | Kind::CampFire | Kind::Tent | Kind::StorageYard | Kind::Yard)
 }
 
 /// Where in the town villagers put a building (`Game::found_in_town`).
