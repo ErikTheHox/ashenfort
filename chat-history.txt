@@ -5825,3 +5825,4 @@ Answered:
 2026-12-03 14:32 UTC  PR #269: The top bar counts adults (soldiers among them, no children) and free hands; the people's card shows who works, who is employed with no work, and what the free hands do
 2026-12-03 14:41 UTC  PR #270: The town screen's icons and figures stand in three columns, in line from section to section whatever the figures
 2026-12-03 15:04 UTC  PR #271: Seven bugs found while the documentation was checked: a replaced site's materials kept, the no-food warning, a shield's iron in the plan, food makers left at work, the mage tower its mage's alone, F8 fills every tower, the star said on a card pointed at
+2026-12-04 09:34 UTC  PR #272: Shorter texts - one line a building in the build menu, its tip beside the list and not over it; hint lines gone from the windows; War and Work order are buttons on the town screen; the Homes list clear of the side buttons
