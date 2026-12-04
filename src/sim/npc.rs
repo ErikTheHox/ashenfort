@@ -4661,6 +4661,11 @@ impl Game {
             n.timer -= 1;
             return;
         }
+        // (Another's axe was quicker, and a tree still growing is all that is
+        // left: that is felled only to clear a farm's land.)
+        if self.world.growing_at(n.tx, n.ty) && !farmer && self.farm_wanting_room(n.tx, n.ty).is_none() {
+            return self.rethink(n, phase, day);
+        }
         // A tree of the tree map falls to the ground, away from the feller,
         // and is chopped up where it lies before there is any wood.
         if let Some(stump) = self.fell_to_ground(n.tx, n.ty, (n.x, n.y)) {
