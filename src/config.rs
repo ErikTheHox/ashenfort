@@ -2805,9 +2805,11 @@ pub const SULPHUR_CLEAR: f32 = 96.0;
 /// A pit quarry's footprint reaches 31.2 px from its middle.
 pub const PIT_FIT: f32 = 32.0;
 /// A sulphur mine's cost (the owner, 2026-11-30, as they are): wood, stone,
-/// bricks, iron ingots. Its miners dig while the town holds fewer than
+/// bricks, iron ingots (twice the iron since 2026-12-04, as a crystal mine's,
+/// and the powder and cannon makers' iron new: the owner's, to slow a rush
+/// through the tech tree). Its miners dig while the town holds fewer than
 /// SULPHUR_KEEP of sulphur.
-pub const SULPHUR_MINE_COST: [u32; 4] = [60, 60, 80, 20];
+pub const SULPHUR_MINE_COST: [u32; 4] = [60, 60, 80, 40];
 pub const SULPHUR_KEEP: u32 = 60;
 /// Crystal veins (`config::MAGIC`, `World::find_nodes`): this share of the
 /// iron nodes' number, rounded, and at least one; placed as the sulphur pits
@@ -2822,7 +2824,7 @@ pub const CRYSTAL_SHARE: f32 = 0.25;
 /// CRYSTAL_KEEP (and a stone circle's crystals for every one still to be
 /// built); its miners fetch the powder and keep CRYSTAL_POWDER barrels (the
 /// owner's, 2026-12-02: 2 haulers' barrels before).
-pub const CRYSTAL_MINE_COST: [u32; 4] = [60, 80, 80, 30];
+pub const CRYSTAL_MINE_COST: [u32; 4] = [60, 80, 80, 60];
 pub const CRYSTAL_MINERS: u32 = 2;
 pub const CRYSTAL_KEEP: u32 = 40;
 pub const CRYSTAL_POWDER: u32 = 4;
@@ -2906,8 +2908,8 @@ pub const EXPLOSIVE_THUNDER: u32 = 40;
 /// `dokumentation/black-powder-plan.md`). Each one's cost as wood, stone,
 /// bricks, iron ingots - the powder maker's the owner's, the others' the
 /// builder's.
-pub const POWDER_MAKER_COST: [u32; 4] = [50, 40, 60, 0];
-pub const CANNON_MAKER_COST: [u32; 4] = [60, 40, 40, 0];
+pub const POWDER_MAKER_COST: [u32; 4] = [50, 40, 60, 20];
+pub const CANNON_MAKER_COST: [u32; 4] = [60, 40, 40, 30];
 pub const BOMB_FORGE_COST: [u32; 4] = [40, 40, 40, 0];
 pub const EXPLOSIVE_STORAGE_COST: [u32; 4] = [20, 20, 0, 0];
 /// A barrel of black powder: POWDER_SULPHUR sulphur brought, POWDER_COAL

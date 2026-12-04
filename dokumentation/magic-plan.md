@@ -84,7 +84,7 @@ All figures are first guesses, to be measured as black powder's were (*Balance*,
 
 | Building | Cost | Needs first | Jobs | Does |
 |---|---|---|---|---|
-| Crystal mine | 60 wood, 80 stone, 80 bricks, 30 iron ingots | a built powder maker | 2 | On a crystal vein. A workshop since 2026-12-02 (the owner's): 1 barrel of black powder → 5 crystals, the blast, about 11 a day; its miners fetch the powder and keep 4 barrels. Tools as any mine, no horses (till 2026-12-02 a mine: tools and hay, the barrel spent on each batch it brought up). *Built: 50 crystals in 3 days with its horses fed, 10 barrels* |
+| Crystal mine | 60 wood, 80 stone, 80 bricks, 60 iron ingots (30 till 2026-12-04) | a built powder maker | 2 | On a crystal vein. A workshop since 2026-12-02 (the owner's): 1 barrel of black powder → 5 crystals, the blast, about 11 a day; its miners fetch the powder and keep 4 barrels. Tools as any mine, no horses (till 2026-12-02 a mine: tools and hay, the barrel spent on each batch it brought up). *Built: 50 crystals in 3 days with its horses fed, 10 barrels* |
 | Stone circle | 20 wood, 120 stone, 10 crystals (since 2026-12-02, the owner's) | a built crystal mine | 4 keepers | 1 crystal + 1 stone → 1 rune stone (since 2026-12-03, the owner's; 1 ale, not stone, before), about 6 a day. Its stones' runes are painted red and glow by night. *Built: 20 in 3 days on its own (19 at 30 px); by day, not by night (below)* |
 | Mage tower | 30 wood, 50 stone, 30 bricks, 10 iron ingots, 5 rune stones | a stone circle | crew 1, the mage | Lightning: below |
 | Bomb forge (a second recipe) | - | a mage tower | - | 4 iron ingots + 1 barrel of powder + 1 rune stone → 2 thunder shells |
