@@ -5834,3 +5834,4 @@ Answered:
 2026-12-04 09:51 UTC  PR #273: A mine no longer stops for good for a loose stone behind its own hut; the sulphur quarry, crystal mine, black powder maker and cannon maker cost more iron
 2026-12-04 09:59 UTC  PR #274: No window over the start of a new game - the town hall is in hand at once
 2026-12-04 10:13 UTC  PR #275: The minimap is up from the start of a game; the top bar's counters and the left-hand buttons come once the town hall stands
+2026-12-04 11:12 UTC  PR #276: Loose stones at a building are cut at once as it is placed - under it, in its yard and before its door
