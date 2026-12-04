@@ -56,7 +56,6 @@ Answers given:
 ### 4. Building sites (`npc.rs` `clear_site`, `mod.rs`)
 
 - **A site on stones is cleared of them.** Placing a building over stones no longer paints them over. The site notes that it has stones to clear (as `Building::trees`; a new `stones` flag, missing in old saves and so false).
-- **(Since 2026-12-04 the stones are cut at once as the building is placed, `Game::clear_stones`; the rest of this section is as it was planned.)**
 - **After the trees.** Once the trees are down, the builders mine the site's stones one by one (`site_stone`, beside `site_tree`).
 - **Where the stone goes.** First toward the building's own stone cost:
   - into its store, for a building that keeps stock;

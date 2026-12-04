@@ -624,17 +624,24 @@ The flag is saved; an older save reads it as false, CUT & PLANT.
 
 ## Clearance
 
-A site keeps its trees when it is marked (`Pose::clear_ground` only wears the way in; a wall's
-`Piece::stamp` leaves the canopy). `Building::trees` says some still stand on it, worked out at
-placement by `Game::site_tree` (the canopy on the footprint, SITE_MARGIN round it and its yard's ground; a
-wall's own
+A site keeps its trees and loose stones when it is marked (`Pose::clear_ground` only wears the way in,
+and not under a tree: the wear would take its crown; a wall's `Piece::stamp` and `Pose::stamp` leave the
+canopy and `C_STONES`). `Building::trees` says some are still there, worked out at placement by
+`Game::to_clear`: the nearest tree on its ground, or with none, the nearest stone. Its ground is
+`Building::ground`, one place for both since 2026-12-04: the footprint and SITE_MARGIN round it, a home's
+wood box and garden, the things of its yard, a farm's hives, an alehouse's drinking yard, a pen with the
+lane to its gate, a mine's horse gin, and `DOORWAY` px round its door (a wall's own
 pixels). Builders choose such a site as any other (`b.trees || can_build`); `build` sends them to
-`clear_site` (state `Chop`) while a tree stands: each walks to the nearest crown - across its own
+`clear_site` (state `Chop`) while a tree or stone is there: each walks to the nearest crown - across its own
 site's ground, which `building_at` lets it on - and after `fell_ticks` brings it down (`fell_to_ground`), then
 cuts it up where it lies, as long again, the wood going to `Building::felled` (or into a site that
 keeps stock: `site_wood`). With no tree left, `trees` goes false and
-they build; so too when the straight way to the nearest crown is shut (not `open_px`, nor their own site by `building_at` - which gives the first building whose box holds the pixel, so ground an older building's box also covers is not theirs): the tree is given up (2026-11-24; till then `rethink`, and they came back for it every day). `settle::found_bridge` wants its far end on a cell with a walking cost, not only out of `far`'s reach. Of an evening the site waits. `finish` clears whatever canopy is left over a building
-(one put up whole was never cleared). Builders clearing are not counted among `fellers`.
+they build; so too when the straight way to the nearest crown is shut (not `open_px`, nor their own site by `building_at` - which gives the first building whose box holds the pixel, so ground an older building's box also covers is not theirs): the tree is given up (2026-11-24; till then `rethink`, and they came back for it every day). `settle::found_bridge` wants its far end on a cell with a walking cost, not only out of `far`'s reach. Of an evening the site waits. A stone takes as long as a tree (`fell_ticks`) and is mined by `mine_at`: into the
+site's goods as far as the building wants it, the rest into `Building::stone_pile`, for the haulers. What is
+left as a building is finished (it could not be got to, or the building was put up whole), upgraded or
+joined to another is felled and mined then, its wood and stone kept (`clear_rest`; till 2026-12-04 the
+crowns were only rubbed out). `after_load` marks an older save's sites and mines the stones at its
+buildings. Builders clearing are not counted among `fellers`.
 
 ## Giants
 
@@ -2087,14 +2094,9 @@ save's changed cover chunks are laid back on the map made anew and `recount_ston
 the stones some of whose pixels are still `C_STONES` - so an old save's picked-over stones stay
 gone. Each 64-pixel chunk counts its stones (`stone_count`, by their middles), so a villager's
 search (`Game::find_stones`) looks chunk by chunk outward only into chunks that have some; a
-stone built over is found out (`stone_lies`) and taken off the map. The stones at
-a building are cut as it is placed (`Game::clear_stones`, since 2026-12-04; its builders mined them
-one by one before, and a house on stones took four times as long): all that lie under it, within
-SITE_MARGIN of it, on its yard's ground (`Pose::yard_ground`, `Pose::owns`) or within `DOORWAY` px
-of its door. Their stone goes into the site's goods as far as it wants it, the rest into the stores. The same
-on an upgrade, on two houses made one, and for every building in `after_load` (older saves).
-`site_tree` looks over the yard's ground too, and the workers' `clearing_yard` (`tree_in_gin`) is
-the fallback for the trees left. A loose stone stops nobody: `C_STONES` is under `C_BUILDING`.
+stone built over is found out (`stone_lies`) and taken off the map. A site's
+stones are cleared as its trees are ("Clearance", above). A loose stone stops nobody: `C_STONES` is
+under `C_BUILDING`.
 
 ## Stone roads
 
@@ -3141,7 +3143,7 @@ Per frame:
    taken out of the stock), `input`, `stored`, `yard`, `felled`, `stone_pile`, `up_goods` - empties
    them so `pull_down` moves nothing, pulls it down, and `stack_at` sets the goods down: into a
    `Kind::Stack` within `STACK_MERGE`, else a new one placed by `place_with` with its door given
-   (no `check_place`). A stack's `Pose::stamp`, `unstamp_as`, `clear_ground` and `clear_canopy` do
+   (no `check_place`). A stack's `Pose::stamp`, `unstamp_as`, `clear_ground` and `Building::ground` do
    nothing, so it is walked and built over; `can_place_by` leaves its door out of BLOCKS A DOOR.
    `take_stock` lists stacks with goods in `Game::stacks` (not saved) and those a store has room
    for in `pickups`; `waiting` and `count_the_rest` see their `goods`; `fetch_least` is 1 for

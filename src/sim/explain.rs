@@ -261,9 +261,9 @@ impl Game {
                 return (doing, vec![format!("THEIR TRADE, IN WORKING HOURS - {} HAS WORK FOR THEM", place(n.job))]);
             }
         }
-        // Clearing a site's trees, as one of its builders.
+        // Clearing a site of its trees and stones, as one of its builders.
         if matches!(n.state, State::Chop | State::ToSpot | State::Buck) && n.site != NONE && self.buildings.get(n.site as usize).and_then(|b| b.as_ref()).is_some_and(|b| !b.built) {
-            return (format!("CLEARING TREES FROM THE SITE OF {}", place(n.site)), v("IT CANNOT BE BUILT TILL THE TREES ON IT ARE DOWN - THEIR WOOD GOES TO IT"));
+            return (format!("CLEARING THE SITE OF {}", place(n.site)), v("ITS TREES AND STONES GO BEFORE IT IS BUILT - THEIR WOOD AND STONE GO TO IT"));
         }
         let cargo = n.cargo.name();
         let (target, wood) = (self.odd_job_aim(super::npc::Cargo::Wood), self.wood);
