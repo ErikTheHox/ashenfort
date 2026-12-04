@@ -567,6 +567,8 @@ building_pictures!(
     "garrison",
     "stone_wall",
     "moat",
+    "stakes",
+    "powder_mine",
     "gatehouse",
     "tower",
     "ballista",
@@ -580,7 +582,7 @@ building_pictures!(
 pub const BUILDING_ICON: i32 = 14;
 
 /// The build menu's tab pictures (`assets/ui/tabs/`, `tools/tab_icons.txt`), in its order.
-const TABS: [&[u8]; 9] = [
+const TABS: [&[u8]; 10] = [
     include_bytes!("../../assets/ui/tabs/homes.png"),
     include_bytes!("../../assets/ui/tabs/harvest.png"),
     include_bytes!("../../assets/ui/tabs/kitchens.png"),
@@ -590,6 +592,7 @@ const TABS: [&[u8]; 9] = [
     include_bytes!("../../assets/ui/tabs/town.png"),
     include_bytes!("../../assets/ui/tabs/arms.png"),
     include_bytes!("../../assets/ui/tabs/military.png"),
+    include_bytes!("../../assets/ui/tabs/walls.png"),
 ];
 /// The left-hand buttons' pictures (`assets/ui/side/`, `tools/side_icons.txt`):
 /// the town hall (the town screen), statistics, the war panel, help; and the

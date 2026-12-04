@@ -1,7 +1,7 @@
-# The bottom bar (2026-12-02)
+# The bottom bar (2026-12-02, drawn again 2026-12-04)
 
-The build menu's nine tabs - the food in two since 2026-12-02, HARVEST and KITCHENS - and the
-minimap, as they stand on three screens, the KITCHENS tab open (UI layer, half size). How they
+The build menu's ten tabs (the walls the tenth, 2026-12-04) - the food in two since 2026-12-02, HARVEST and KITCHENS - and the
+minimap, as they stand on three screens, the WALLS tab open (UI layer, half size). How they
 are laid out: `gameplay.md` (the build menu) and `architecture.md`, *The bottom bar*.
 
 - `bar_1920.png` - 1920 x 1080: the tabs with their names, left of the minimap in its corner.

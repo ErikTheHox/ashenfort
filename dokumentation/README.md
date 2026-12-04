@@ -26,14 +26,14 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [npc-bonuses-plan.md](npc-bonuses-plan.md) | Happiness out, bonuses for each villager and soldier instead (coats, ale), flat prices for house tiers: what was measured, the owner's answers, and what is built |
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [mushroom-farm/](mushroom-farm/README.md) | Screenshots of the mushroom farm (2026-12-02): its shed, the racks of mushroom logs, the log stack and the baskets of forage |
-| [bottom-bar/](bottom-bar/README.md) | Screenshots of the bottom bar (2026-12-02): the build menu's nine tabs, the food in two, and the minimap at 1920, 1600 and 1366 wide |
+| [bottom-bar/](bottom-bar/README.md) | Screenshots of the bottom bar (2026-12-04): the build menu's ten tabs, the food in two, and the minimap at 1920, 1600 and 1366 wide |
 | [salvage/](salvage/README.md) | Screenshots of buildings pulled down (2026-12-01): the stacks they leave at their middles, and a site marked over one |
 | [disable-building/](disable-building/README.md) | Screenshots of a workplace disabled (2026-11-30): its switch beside the star, and its sign on the status overlay |
 | [stone-towers/](stone-towers/README.md) | The towers of stone (2026-11-30), and a fire shell's blast ringed on the dead coming on, at the wall, and at the burst |
 | [black-powder-plan.md](black-powder-plan.md) | Black powder (2026-11-30, `config::BLACK_POWDER`): sulphur pits and mines, black powder, cannons, fire shells, the cannon tower - the chain, the balance and the phases; screenshots in [black-powder/](black-powder/README.md) |
 | [magic-plan.md](magic-plan.md) | Magic (2026-12-01, `config::MAGIC`; built): crystal veins blasted with black powder, a stone circle making red rune stones of them and stone, the mage tower's lightning (necromancers and crows first), and the thunder mortar, the top weapon, behind the wall - the owner's answers, the chain, the balance and the phases; pictures in [magic/](magic/README.md) |
 | [genre-comparison.md](genre-comparison.md) | Research (2026-12-04): what They Are Billions and games like it have that this one lacks, ranked; what is already here, and what the owner has ruled out |
-| [traps-plan.md](traps-plan.md) | Research (2026-12-04, not built): stakes, powder mines and pitch before the walls, what each does to each kind of dead |
+| [traps-plan.md](traps-plan.md) | Traps before the walls (2026-12-04): stakes and powder mines, built and measured; pitch, not built |
 | [lairs-plan.md](lairs-plan.md) | Plan (2026-12-03, built): groups of the dead asleep on the map from the start, guarding mines and quarries or camped on their own; fights measured |
 | [lairs/](lairs/README.md) | Screenshots of lairs: the home iron's guard, a sulphur pit's with giants, a camp |
 | [main-army-and-raids-plan.md](main-army-and-raids-plan.md) | Plan (2026-12-02; built: the main army's table and raiding parties): the waves as the main army by a fixed table (20 at the first, 150 at the last of Y2, not by the people), and raiding parties between and during its attacks, after They Are Billions; decisions left to the owner |

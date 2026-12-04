@@ -278,7 +278,18 @@ pub const M_CRYSTAL_PIT: u8 = 127;
 /// painted now (the owner, 2026-12-01): a stone circle's, a mage tower's.
 /// By night it glows.
 pub const M_RUNE: u8 = 132;
-pub const MATERIALS: usize = 133;
+/// A trap's ground (`sim::trap`): the point of a stake, the churned earth it
+/// stands in, and the lid of a powder mine. Low: everyone walks over them.
+pub const M_SPIKE: u8 = 133;
+pub const M_CHURNED: u8 = 134;
+pub const M_LID: u8 = 135;
+pub const MATERIALS: usize = 136;
+
+/// Part of a trap: stakes, or a powder mine?
+#[inline]
+pub fn is_trap(c: u8) -> bool {
+    (M_SPIKE..=M_LID).contains(&c)
+}
 
 /// Part of a quarry's pit, a sulphur quarry's or a crystal mine's?
 #[inline]
@@ -298,17 +309,18 @@ pub fn is_wall(c: u8) -> bool {
     matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE) || is_stone_wall(c)
 }
 
-/// A yard's or work floor's trodden ground, or a yard's low rail: stood on,
-/// but dear to walk across.
+/// A yard's or work floor's trodden ground, or a yard's low rail, or a trap:
+/// stood on, but dear to walk across.
 #[inline]
 pub fn floor(c: u8) -> bool {
-    c == M_YARD || c == M_RAIL
+    c == M_YARD || c == M_RAIL || is_trap(c)
 }
 
-/// Does this cover stand up from the ground - a building, not its garden?
+/// Does this cover stand up from the ground - a building, not its garden,
+/// nor a trap?
 #[inline]
 pub fn stands_up(c: u8) -> bool {
-    c >= C_BUILDING && c != M_GARDEN
+    c >= C_BUILDING && c != M_GARDEN && !is_trap(c)
 }
 
 /// Materials that lie open to the sky, so snow settles on them.
@@ -2637,8 +2649,9 @@ impl World {
     #[inline]
     pub fn pace_at(&self, i: usize) -> f32 {
         let wear = self.wear[i];
-        if self.cover[i] == M_MOAT {
-            // Wading a moat (since 2026-11-30, the owner's), a cart too.
+        if self.cover[i] == M_MOAT || is_trap(self.cover[i]) {
+            // Wading a moat (since 2026-11-30, the owner's), a cart too; and
+            // picking a way through stakes.
             MOAT_WADE_PACE
         } else if is_bridge(self.cover[i]) {
             ROAD_PACE

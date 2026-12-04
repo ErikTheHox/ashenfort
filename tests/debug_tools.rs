@@ -55,7 +55,7 @@ fn instant_build_stands_what_the_player_places_at_once() {
     game.apply(Command::CutGate(260.0, 420.0)).unwrap();
     assert_eq!(built(&game, Kind::Gate), (1, 0), "the gatehouse stands");
     let line = game.lines.iter().position(|l| l.is_some()).unwrap() as u16;
-    game.apply(Command::MoatAlong(line)).unwrap();
+    game.apply(Command::Along(Kind::Moat, line)).unwrap();
     let (dug, sites) = built(&game, Kind::Moat);
     assert!(dug > 0 && sites == 0, "the moat is dug: {dug} sections, {sites} sites");
     assert_eq!(game.sites.len(), 1, "nothing of it left a site");
