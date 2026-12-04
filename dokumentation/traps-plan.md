@@ -1,7 +1,20 @@
-# Traps: what could be built
+# Traps
 
-Research (2026-12-04, the owner: "lets look into traps, what can we potentialy do"). Nothing here is
-built. From the [genre comparison](genre-comparison.md): Stronghold has stake pits and pitch
+**Stakes and powder mines are built** (2026-12-04, the owner: "stakes and "power mine" sounds
+intresting so lets go ahead and implement these"), on a build tab of their own with the walls. How
+they work: the building table in [gameplay.md](gameplay.md). Pitch is not built.
+
+Measured (`assault`: 150 skeletons, a gatehouse, 60 bowmen on the wall, four maps; slain of the 150):
+
+| Bare wall | Stakes | Stakes and 12 mines |
+|---|---|---|
+| 61 to 63 | 69 to 73 | 84 to 90 |
+
+A wave comes to the same stretches of wall with stakes as without. Of 300 skeletons nearly all take
+one wound, and 9 sections are worn through.
+
+What follows is the research before it was built (the owner: "lets look into traps, what can we
+potentialy do"). From the [genre comparison](genre-comparison.md): Stronghold has stake pits and pitch
 ditches; here the only thing lying before a wall is a moat, and it hurts no one.
 
 ## How the dead come (from the code)
@@ -47,8 +60,3 @@ wall anywhere, so few come by the gate).
 Nothing of the town's is harmed by any of them, as with fire shells. Each is measured with the
 `assault` scenario before and after, as the cannons were, so a wall does not become safe on its own.
 
-## For the owner
-
-1. Which: stakes, powder mines, pitch?
-2. Are the town's own soldiers slowed by stakes, as by a moat? Proposed: yes, with a gap before each
-   gatehouse.

@@ -9,3 +9,4 @@ storage|wooden crate with metal corners
 town|steel shield with a dark rim
 arms|two crossed steel swords
 military|red banner with a gold star on a pole
+walls|short stretch of grey stone castle wall with battlements

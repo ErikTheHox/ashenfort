@@ -15,6 +15,7 @@ pub mod sweep;
 pub mod dead;
 pub mod debug;
 pub mod tide;
+pub mod trap;
 mod squares;
 pub mod fire;
 pub mod remember;
@@ -187,8 +188,8 @@ pub enum Command {
     /// (else straight), its outside flipped to face the middle of the
     /// village if asked (`wall.rs`).
     PlaceLine(Kind, (f32, f32), Option<(f32, f32)>, (f32, f32), bool),
-    /// A moat along the whole of a wall (a line's index), outside it.
-    MoatAlong(u16),
+    /// A moat or stakes along the whole of a wall (a line's index), outside it.
+    Along(Kind, u16),
     /// A gatehouse cut into a wall where the point is on it.
     CutGate(f32, f32),
     /// Ramparts - a stair up - set onto the wall at a point (`Game::add_rampart`).
@@ -2447,7 +2448,7 @@ impl Game {
     /// With instant build switched on (`debug.rs`), what it marks stands at
     /// once, and an upgrade it orders is done.
     pub fn apply(&mut self, cmd: Command) -> Result<(), &'static str> {
-        if !self.debug.instant_build || !matches!(cmd, Command::Place(_) | Command::PlaceLine(..) | Command::MoatAlong(_) | Command::CutGate(..) | Command::Rampart(..) | Command::Upgrade(_)) {
+        if !self.debug.instant_build || !matches!(cmd, Command::Place(_) | Command::PlaceLine(..) | Command::Along(..) | Command::CutGate(..) | Command::Rampart(..) | Command::Upgrade(_)) {
             return self.act(cmd);
         }
         let before = self.sites.clone();
@@ -2475,8 +2476,8 @@ impl Game {
                 }
                 Ok(())
             }
-            Command::MoatAlong(line) => {
-                let plan = self.plan_moat_along(line).ok_or("DIG A MOAT ALONG A WALL")?;
+            Command::Along(kind, line) => {
+                let plan = self.plan_along(kind, line).ok_or("CLICK A WALL")?;
                 self.place_line(plan, false).map(|_| ())
             }
             Command::CutGate(x, y) => self.cut_gate(x, y).map(|_| ()),

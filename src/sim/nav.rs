@@ -155,7 +155,7 @@ thread_local! {
 /// One cell's base cost (0 = blocked) and average wear.
 fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     let (mut building, mut water, mut canopy, mut field, mut rough, mut wade, mut wear, mut bridge, mut road, mut yard, mut wall, mut climb) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
-    let (mut stone, mut deep, mut hard, mut rock, mut moat, mut bank) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+    let (mut stone, mut deep, mut hard, mut rock, mut moat, mut bank, mut trap) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
     for y in cy * CELL..cy * CELL + CELL {
         let row = y * world.size + cx * CELL;
         for i in row..row + CELL {
@@ -163,6 +163,10 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
             // A gate is open to the living.
             if c == M_GATE {
                 road += 1;
+                continue;
+            }
+            if is_trap(c) {
+                trap += 1;
                 continue;
             }
             if floor(c) {
@@ -214,6 +218,9 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
         COST_BRIDGE
     } else if yard > 0 {
         COST_YARD
+    } else if trap > 0 {
+        // (The dead see plain ground there, `dead_cost`: they walk into it.)
+        COST_TRAP
     } else if road * 4 >= CELL as u32 * CELL as u32 {
         COST_ROAD
     } else if wade >= half {

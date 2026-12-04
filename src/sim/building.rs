@@ -195,6 +195,13 @@ pub enum Kind {
     /// A yard (the owner, 2026-12-03): a large yard (`StorageYard`), half
     /// the size and holding half as much.
     Yard,
+    /// The traps (the owner, 2026-12-04; `sim::trap`), which the dead do not
+    /// see. Stakes: a band of them laid as a moat is, that slows and wounds
+    /// whoever of the dead goes through.
+    Stakes,
+    /// A powder mine: a barrel of black powder in the ground, which goes off
+    /// under the dead and is dug in anew once they have gone.
+    PowderMine,
 }
 
 /// NONE, for a field saved before it was kept.
@@ -224,9 +231,9 @@ impl Flow {
 }
 
 /// How many kinds of building there are.
-pub const KINDS: usize = 73;
+pub const KINDS: usize = 75;
 /// The goods a building may be built of (`Kind::build_costs`).
-pub const BUILD_GOODS: usize = 7;
+pub const BUILD_GOODS: usize = 8;
 
 /// What a planner's build area is weighted by (`Building::zone`, after its
 /// size; `Kind::zone`): the homes and what serves them, the farmland and
@@ -978,6 +985,7 @@ const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0
 // this rectangle round it is only for coarse things: its reach, culling,
 // the ground rebuilt round it.
 const WALL: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, WALL_WIDTH / 2.0 + 6.0)];
+const POWDER_MINE: [Part; 1] = [disc(0.0, 0.0, 2.5)];
 const MOAT: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, MOAT_DEPTH / 2.0 + 6.0)];
 // Ramparts: one stair's ground, along the wall and out from its inner face
 // (its pixels are its own: `wall::Piece`).
@@ -1116,6 +1124,8 @@ impl Kind {
             Kind::Gate => "GATEHOUSE",
             Kind::Tower => "TOWER",
             Kind::Moat => "MOAT",
+            Kind::Stakes => "STAKES",
+            Kind::PowderMine => "POWDER MINE",
             Kind::FieldCamp => "KITCHEN TENT",
         }
     }
@@ -1188,7 +1198,8 @@ impl Kind {
             Kind::Gate => &GATEHOUSE,
             Kind::Tower => &TOWER,
             Kind::FieldCamp => &FIELD_CAMP,
-            Kind::Moat => &MOAT,
+            Kind::Moat | Kind::Stakes => &MOAT,
+            Kind::PowderMine => &POWDER_MINE,
             Kind::TrainingGround => &TRAINING_GROUND,
             Kind::PavingYard => &PAVING_YARD,
             Kind::Mason => &MASON,
@@ -1272,8 +1283,8 @@ impl Kind {
             // (A camp's pieces are pitched by the soldiers in moments: `sim::camp`.)
             Kind::StoneWall => 7680,
             Kind::FirePit | Kind::StorageYard | Kind::ArrowSupply | Kind::FieldCamp | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::Rampart | Kind::Stack => 1280,
-            Kind::Yard => 640,
-            Kind::Moat => 1600,
+            Kind::Yard | Kind::PowderMine => 640,
+            Kind::Moat | Kind::Stakes => 1600,
             Kind::Gate => 2400,
             Kind::Woodcutter | Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::HayCutter => 2880,
             Kind::Smelter => 9600,
@@ -1309,7 +1320,7 @@ impl Kind {
         // (Nor the magic buildings', as theirs: 2026-12-01.)
         // (Nor a forester's or a stone quarry's: the owner's own figures, 2026-11-30.)
         // (Nor a mason's, the same: 2026-12-03.)
-        if self.is_home() || self.black_powder() || self.magic() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::TrainingGround | Kind::Rampart | Kind::Woodcutter | Kind::Mine | Kind::Mason) { cost } else { ((cost as f32 * COST_RAISE / 5.0).ceil() as u32) * 5 }
+        if self.is_home() || self.black_powder() || self.magic() || matches!(self, Kind::StoneWall | Kind::Gate | Kind::Stakes | Kind::TrainingGround | Kind::Rampart | Kind::Woodcutter | Kind::Mine | Kind::Mason) { cost } else { ((cost as f32 * COST_RAISE / 5.0).ceil() as u32) * 5 }
     }
 
     fn base_wood(self) -> u32 {
@@ -1319,6 +1330,7 @@ impl Kind {
             Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::FirePit | Kind::Stack => 0,
             Kind::StorageYard | Kind::ArrowSupply => 8,
             Kind::Yard => 4,
+            Kind::Stakes => STAKES_WOOD,
             // (A gatehouse is of stone, as its wall: `stone_cost`.)
             Kind::Gate => 0,
             Kind::Forager | Kind::Hunter | Kind::CharcoalBurner | Kind::ClayPit | Kind::HayCutter => 10,
@@ -1335,7 +1347,7 @@ impl Kind {
             Kind::Ballista => 30,
             Kind::TrainingGround => TRAIN_WOOD,
             Kind::PavingYard | Kind::Mason => 20,
-            Kind::SulphurMine | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::ExplosiveStorage | Kind::CannonTower => self.powder_cost()[0],
+            Kind::SulphurMine | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::ExplosiveStorage | Kind::CannonTower | Kind::PowderMine => self.powder_cost()[0],
             Kind::CrystalMine | Kind::StoneCircle | Kind::MageTower | Kind::ThunderMortar => self.powder_cost()[0],
             // (Planks and stringers, as a wall's own stairs are.)
             Kind::Rampart => RAMPART_WOOD,
@@ -1448,7 +1460,7 @@ impl Kind {
     /// the owner, 2026-11-30): only the player places them, and only while
     /// it is on (`Game::locked`).
     pub fn black_powder(self) -> bool {
-        matches!(self, Kind::SulphurMine | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::ExplosiveStorage | Kind::CannonTower)
+        matches!(self, Kind::SulphurMine | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::ExplosiveStorage | Kind::CannonTower | Kind::PowderMine)
     }
 
     /// One of the magic buildings (`config::MAGIC`; the owner, 2026-12-01):
@@ -1470,9 +1482,9 @@ impl Kind {
     }
 
     /// What it takes to build one, good by good: wood, stone, bricks, iron
-    /// ingots, cannons, rune stones, crystals (BUILD_GOODS of them).
+    /// ingots, cannons, rune stones, crystals, black powder (BUILD_GOODS of them).
     pub fn build_costs(self) -> [(Cargo, u32); BUILD_GOODS] {
-        [(Cargo::Wood, self.wood_cost()), (Cargo::Stone, self.stone_cost()), (Cargo::RoofTiles, self.brick_cost()), (Cargo::Iron, self.iron_cost()), (Cargo::Cannons, self.cannon_cost()), (Cargo::RuneStones, self.rune_cost()), (Cargo::Crystals, self.crystal_cost())]
+        [(Cargo::Wood, self.wood_cost()), (Cargo::Stone, self.stone_cost()), (Cargo::RoofTiles, self.brick_cost()), (Cargo::Iron, self.iron_cost()), (Cargo::Cannons, self.cannon_cost()), (Cargo::RuneStones, self.rune_cost()), (Cargo::Crystals, self.crystal_cost()), (Cargo::Powder, (self == Kind::PowderMine) as u32)]
     }
 
     /// Crystals it takes to build one: a stone circle's STONE_CIRCLE_CRYSTALS
@@ -1753,7 +1765,7 @@ impl Kind {
 
     /// Laid in lengths, piece by piece, with no front to it: walls, gates, moats.
     pub fn laid(self) -> bool {
-        matches!(self, Kind::StoneWall | Kind::Gate | Kind::Moat)
+        matches!(self, Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Stakes)
     }
 
     /// Goods are kept in the town hall and in warehouses.
@@ -1859,7 +1871,7 @@ impl Kind {
     pub fn is_hub(self) -> bool {
         // (Nobody is routed to a tent or a camp fire by its field: soldiers
         // walk to theirs, the homeless from the hub they stand at.)
-        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Tent | Kind::CampFire | Kind::Rampart)
+        !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Stakes | Kind::PowderMine | Kind::Tent | Kind::CampFire | Kind::Rampart)
     }
 
     /// How far (in cells) a hub's flow field reaches.
@@ -2260,6 +2272,10 @@ impl Pose {
         // (A wall's and a moat's sections draw themselves from their lines.)
         if self.kind == Kind::Moat {
             return M_MOAT;
+        }
+        // A powder mine: its barrel's lid in the dug earth.
+        if self.kind == Kind::PowderMine {
+            return if u * u + v * v < 3.0 { M_LID } else { M_CHURNED };
         }
         if self.kind.wall_line() {
             return M_WALK;
@@ -2836,6 +2852,7 @@ impl Pose {
             // (Drawn above, before the outline.)
             (Kind::StoneWall | Kind::Gate | Kind::Rampart, _) => M_WALK,
             (Kind::Moat, _) => M_MOAT,
+            (Kind::Stakes | Kind::PowderMine, _) => M_CHURNED,
             // (Drawn above, before the outline: `circle`.)
             (Kind::StoneCircle, _) => self.circle(pu, pv),
             // (Never stamped: `Kind::Stack`.)
@@ -4961,7 +4978,7 @@ impl Kind {
             Kind::SulphurMine => &[Kind::TileKiln, Kind::Smelter],
             Kind::PowderMaker => &[Kind::SulphurMine],
             Kind::CannonMaker => &[Kind::Smelter, Kind::PowderMaker],
-            Kind::BombForge => &[Kind::PowderMaker],
+            Kind::BombForge | Kind::PowderMine => &[Kind::PowderMaker],
             // (Magic stands on black powder: magic-plan.md.)
             Kind::CrystalMine => &[Kind::PowderMaker],
             Kind::StoneCircle => &[Kind::CrystalMine],
@@ -5000,7 +5017,7 @@ impl Kind {
             SulphurMine => &[&[TileKiln], &[Smelter]],
             PowderMaker => &[&[SulphurMine]],
             CannonMaker => &[&[Smelter], &[PowderMaker]],
-            BombForge | ExplosiveStorage => &[&[PowderMaker]],
+            BombForge | ExplosiveStorage | PowderMine => &[&[PowderMaker]],
             CannonTower => &[&[CannonMaker]],
             CrystalMine => &[&[PowderMaker]],
             StoneCircle => &[&[CrystalMine]],

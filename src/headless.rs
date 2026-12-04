@@ -1828,7 +1828,7 @@ pub fn run(args: &Args) {
             }
             // A moat dug along the first wall, a gap left at its gatehouse.
             if let Some(l) = game.building_at(70.0, 200.0).and_then(|i| game.line_of(i)) {
-                if let Some(plan) = game.plan_moat_along(l) {
+                if let Some(plan) = game.plan_along(Kind::Moat, l) {
                     let _ = game.place_line(plan, true);
                 }
             }
@@ -4718,6 +4718,18 @@ fn assault(args: &Args) {
     }
     if gate && !side && let Err(why) = game.apply(Command::CutGate(c + r, c)) {
         return println!("no gatehouse could be cut: {why}");
+    }
+    // The traps: `AF_STAKES=1` stakes along every wall, `AF_MINES` powder
+    // mines in a row 100 px out from the east side.
+    if env("AF_STAKES", 0) != 0 {
+        for wall in 0..game.lines.len() as u16 {
+            let _ = game.apply(Command::Along(Kind::Stakes, wall));
+        }
+    }
+    let mines = env("AF_MINES", 0);
+    for k in 0..mines {
+        let y = c - half + (k as f32 + 0.5) * 2.0 * half / mines as f32;
+        let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::PowderMine, x: c + r + 100.5, y, dx: 1.0, dy: 0.0 });
     }
     if bows + swords > 0 {
         let arm = if bows > 0 { crate::sim::war::Arm::Bow } else { crate::sim::war::Arm::Sword };

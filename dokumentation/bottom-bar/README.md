@@ -1,6 +1,6 @@
 # The bottom bar (2026-12-02)
 
-The build menu's nine tabs - the food in two since 2026-12-02, HARVEST and KITCHENS - and the
+The build menu's nine tabs (ten since 2026-12-04, the walls) - the food in two since 2026-12-02, HARVEST and KITCHENS - and the
 minimap, as they stand on three screens, the KITCHENS tab open (UI layer, half size). How they
 are laid out: `gameplay.md` (the build menu) and `architecture.md`, *The bottom bar*.
 

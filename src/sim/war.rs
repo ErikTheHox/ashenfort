@@ -1926,7 +1926,7 @@ impl Game {
     /// ground within CANNON_BLAST takes CANNON_HIT (`more` harder), and a
     /// wave of fire sets out from there (`burn_blasts`). Nothing of the
     /// town's is harmed (the owner, 2026-11-30).
-    fn blast(&mut self, x: f32, y: f32, more: f32, from: u16) {
+    pub(super) fn blast(&mut self, x: f32, y: f32, more: f32, from: u16) {
         // (The CANNON_MOST nearest of them, no more.)
         let mut struck: Vec<(f32, usize)> = (0..self.skeletons.len())
             .filter(|&k| !self.skeletons[k].kind.flies() && self.skeletons[k].hp > 0)
@@ -1944,7 +1944,7 @@ impl Game {
 
     /// The dead `k` struck for `hit`: felled by it, a kill to the tower
     /// `from` it was shot from (NONE: none) - its card's chart.
-    fn strike_dead(&mut self, k: usize, hit: u8, from: u16) {
+    pub(super) fn strike_dead(&mut self, k: usize, hit: u8, from: u16) {
         let d = &mut self.skeletons[k];
         let felled = d.hp > 0 && d.hp <= hit;
         d.hp = d.hp.saturating_sub(hit);
@@ -3398,7 +3398,7 @@ impl Game {
 
     /// How far a soldier steps here: their pace, wading a stream slower.
     fn pace_here(&self, s: &Soldier) -> f32 {
-        s.pace() * if self.in_water(s.x, s.y) { MOAT_WADE_PACE } else { 1.0 }
+        s.pace() * if self.in_water(s.x, s.y) || self.trap_at(s.x, s.y) { MOAT_WADE_PACE } else { 1.0 }
     }
 
     /// `at` if a soldier can stand there, else the middle of the nearest open
@@ -3876,6 +3876,7 @@ impl Game {
             false
         });
         self.arrows_flying = arrows;
+        self.spring_traps();
         self.burn_blasts();
     }
 

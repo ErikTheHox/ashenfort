@@ -4725,7 +4725,7 @@ fn a_sulphur_quarry_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
     let far = pose(Kind::SulphurMine, 380.0 + PIT_SNAP + 2.0, 380.0, 0.0, -1.0);
     assert_eq!((game.fit_pit(far).x, game.fit_pit(far).y), (far.x, far.y), "too far off: no pit");
     game.place(fitted).unwrap();
-    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 40, 0, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
+    assert_eq!(Kind::SulphurMine.build_costs().map(|(_, n)| n), [60, 60, 80, 40, 0, 0, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
 }
 
 /// The owner's figures (2026-12-01, as they are, not raised): a tower takes
@@ -4734,10 +4734,10 @@ fn a_sulphur_quarry_waits_for_a_brick_kiln_and_a_smelter_and_stands_on_a_pit() {
 /// and bricks.
 #[test]
 fn a_tower_takes_iron_and_an_iron_mine_and_a_smithy_stone() {
-    assert_eq!(Kind::Tower.build_costs().map(|(_, n)| n), [80, 40, 0, 10, 0, 0, 0], "wood, stone, bricks, iron ingots");
-    assert_eq!(Kind::Ballista.build_costs().map(|(_, n)| n), [40, 40, 0, 0, 0, 0, 0], "a ballista as it was");
-    assert_eq!(Kind::IronMine.build_costs().map(|(_, n)| n), [30, 40, 10, 0, 0, 0, 0], "wood, stone, bricks");
-    assert_eq!(Kind::Smithy.build_costs().map(|(_, n)| n), [35, 20, 15, 0, 0, 0, 0], "wood, stone, bricks");
+    assert_eq!(Kind::Tower.build_costs().map(|(_, n)| n), [80, 40, 0, 10, 0, 0, 0, 0], "wood, stone, bricks, iron ingots");
+    assert_eq!(Kind::Ballista.build_costs().map(|(_, n)| n), [40, 40, 0, 0, 0, 0, 0, 0], "a ballista as it was");
+    assert_eq!(Kind::IronMine.build_costs().map(|(_, n)| n), [30, 40, 10, 0, 0, 0, 0, 0], "wood, stone, bricks");
+    assert_eq!(Kind::Smithy.build_costs().map(|(_, n)| n), [35, 20, 15, 0, 0, 0, 0, 0], "wood, stone, bricks");
 }
 
 /// The stacks on the ground (`Kind::Stack`), and what is in each.
@@ -4880,7 +4880,7 @@ fn a_crystal_mine_blasts_crystals_out_with_black_powder() {
     assert_eq!(game.place(near).err(), Some("A CRYSTAL MINE MUST STAND ON A CRYSTAL VEIN"), "off the vein's middle");
     let fitted = game.fit_pit(near);
     assert_eq!((fitted.x, fitted.y), (380.0, 380.0), "onto the vein");
-    assert_eq!(Kind::CrystalMine.build_costs().map(|(_, n)| n), [60, 80, 80, 60, 0, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
+    assert_eq!(Kind::CrystalMine.build_costs().map(|(_, n)| n), [60, 80, 80, 60, 0, 0, 0, 0], "wood, stone, bricks, iron ingots (and no cannon, no rune stones)");
     let mine = game.place_built(fitted).unwrap();
     game.buildings[mine as usize].as_mut().unwrap().yard_clear = true;
     for x in [120.0, 150.0, 180.0, 330.0] {
@@ -4962,7 +4962,7 @@ fn a_stone_circle_makes_rune_stones_of_crystals_and_stone() {
     assert_eq!(game.locked(Kind::StoneCircle), Some("FINISH THE CRYSTAL MINE BEFORE A STONE CIRCLE"), "its site is not enough");
     game.finish(mine);
     assert_eq!(game.locked(Kind::StoneCircle), None);
-    assert_eq!(Kind::StoneCircle.build_costs().map(|(_, n)| n), [20, 120, 0, 0, 0, 0, 10], "wood and stone, as they are, and 10 crystals");
+    assert_eq!(Kind::StoneCircle.build_costs().map(|(_, n)| n), [20, 120, 0, 0, 0, 0, 10, 0], "wood and stone, as they are, and 10 crystals");
     let circle = game.place_built(pose(Kind::StoneCircle, 260.0, 320.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::StorageYard, 380.0, 330.0, 0.0, -1.0)).unwrap();
     game.add_settlers(24);
@@ -4992,7 +4992,7 @@ fn a_mage_tower_strikes_the_necromancer_first_and_its_bolt_jumps() {
     if !MAGIC {
         return;
     }
-    assert_eq!(Kind::MageTower.build_costs().map(|(_, n)| n), [30, 50, 30, 10, 0, 5, 0], "wood, stone, bricks, iron ingots, no cannon, rune stones");
+    assert_eq!(Kind::MageTower.build_costs().map(|(_, n)| n), [30, 50, 30, 10, 0, 5, 0, 0], "wood, stone, bricks, iron ingots, no cannon, rune stones");
     let mut game = bare_game(63);
     game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
     assert_eq!(game.locked(Kind::MageTower), Some("BUILD A STONE CIRCLE BEFORE A MAGE TOWER"));
@@ -5057,7 +5057,7 @@ fn a_thunder_mortar_lobs_a_thunder_shell_into_the_mass() {
     if !MAGIC {
         return;
     }
-    assert_eq!(Kind::ThunderMortar.build_costs().map(|(_, n)| n), [40, 60, 80, 20, 2, 5, 0], "wood, stone, bricks, iron ingots, cannons, rune stones");
+    assert_eq!(Kind::ThunderMortar.build_costs().map(|(_, n)| n), [40, 60, 80, 20, 2, 5, 0, 0], "wood, stone, bricks, iron ingots, cannons, rune stones");
     assert!(!Kind::ThunderMortar.sits_on_wall(), "never on a wall");
     let mut game = bare_game(64);
     game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
@@ -5213,7 +5213,7 @@ fn black_powder_becomes_fire_shells_in_the_explosive_storage() {
     game.place_built(pose(Kind::BombForge, 260.0, 300.0, 0.0, -1.0)).unwrap();
     let store = game.place_built(pose(Kind::ExplosiveStorage, 350.0, 300.0, 0.0, -1.0)).unwrap();
     game.place_built(pose(Kind::StorageYard, 256.0, 400.0, 0.0, -1.0)).unwrap();
-    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 20, 0, 0, 0], "the owner's figures, as they are");
+    assert_eq!(Kind::PowderMaker.build_costs().map(|(_, n)| n), [50, 40, 60, 20, 0, 0, 0, 0], "the owner's figures, as they are");
     game.add_settlers(24);
     game.set_stock(Cargo::Food, 1_000);
     for (c, n) in [(Cargo::Sulphur, 60), (Cargo::Coal, 120), (Cargo::Barrels, 30), (Cargo::Iron, 120)] {
@@ -5238,7 +5238,7 @@ fn a_cannon_tower_shells_the_densest_of_the_dead() {
     if !BLACK_POWDER {
         return;
     }
-    assert_eq!(Kind::CannonTower.build_costs().map(|(_, n)| n), [40, 40, 0, 10, 1, 0, 0], "wood, stone, bricks, iron ingots, cannons");
+    assert_eq!(Kind::CannonTower.build_costs().map(|(_, n)| n), [40, 40, 0, 10, 1, 0, 0, 0], "wood, stone, bricks, iron ingots, cannons");
     for mass in [true, false] {
         let mut game = bare_game(61);
         game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
@@ -9399,7 +9399,7 @@ fn a_moat_follows_its_wall_with_a_gap_at_the_gatehouse() {
     let mid = { let l = game.lines[wall as usize].as_ref().unwrap(); l.samples[l.samples.len() / 2] };
     let gate = game.cut_gate(mid.x, mid.y).unwrap();
     game.finish(gate);
-    let plan = game.plan_moat_along(wall).unwrap();
+    let plan = game.plan_along(Kind::Moat, wall).unwrap();
     assert!(plan.error.is_none(), "the moat may be dug: {:?}", plan.error);
     let moat: Vec<(u16, u16)> = plan.pixels().collect();
     game.place_line(plan, true).unwrap();

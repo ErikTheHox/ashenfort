@@ -263,7 +263,7 @@ impl Draft {
 
 /// The build menu: a row of categories, and above it the buildings of the
 /// one that is open. Before there is a town hall only that is offered.
-const MENU: [(&str, &[Tool]); 9] = [
+const MENU: [(&str, &[Tool]); 10] = [
     (
         "HOMES",
         &[
@@ -378,13 +378,6 @@ const MENU: [(&str, &[Tool]); 9] = [
         "MILITARY",
         &[
             Tool::Build(Kind::Garrison),
-            // (In the militia hall's place, gone 2026-11-30: the keys of
-            // the rest as they were. Last, after the training ground, from
-            // 2026-11-29 till then.)
-            Tool::Build(Kind::Rampart),
-            Tool::Build(Kind::StoneWall),
-            Tool::Build(Kind::Moat),
-            Tool::Build(Kind::Gate),
             Tool::Build(Kind::Tower),
             Tool::Build(Kind::Ballista),
             // (The training ground in ARMS since 2026-12-01: ten to a tab.)
@@ -393,6 +386,18 @@ const MENU: [(&str, &[Tool]); 9] = [
             // (Magic: `config::MAGIC`.)
             Tool::Build(Kind::MageTower),
             Tool::Build(Kind::ThunderMortar),
+        ],
+    ),
+    // (From MILITARY, with the traps: the owner, 2026-12-04.)
+    (
+        "WALLS",
+        &[
+            Tool::Build(Kind::Rampart),
+            Tool::Build(Kind::StoneWall),
+            Tool::Build(Kind::Moat),
+            Tool::Build(Kind::Gate),
+            Tool::Build(Kind::Stakes),
+            Tool::Build(Kind::PowderMine),
         ],
     ),
 ];
@@ -535,8 +540,9 @@ const BUTTON_W: i32 = 74;
 /// A build menu tab: its picture above its name (the owner's mock-up, 2026-11-20).
 const TAB_H: i32 = art::TAB_ICON + CHAR_H + 8;
 /// A build menu tab with no room for its name: its picture and key only,
-/// the name in a tip (2026-12-02).
-const TAB_BARE: (i32, i32) = (art::TAB_ICON + 16, art::TAB_ICON + 8);
+/// the name in a tip (2026-12-02). (Ten of them on one row in a 1280-wide
+/// window: 3 px narrower since 2026-12-04.)
+const TAB_BARE: (i32, i32) = (art::TAB_ICON + 13, art::TAB_ICON + 8);
 /// A building's row in the build menu's list.
 const LIST_H: i32 = 16;
 /// The top bar's plaques: their height, the room above them, and how far
@@ -767,6 +773,8 @@ fn kind_makes(kind: Kind) -> &'static str {
         Kind::Rampart => "STAIRS UP A WALL: CLICK THE WALL",
         Kind::StoneWall => "20 STONE A SECTION",
         Kind::Moat => "CLICK A WALL TO DIG ALONG IT",
+        Kind::Stakes => "SLOW AND WOUND THE DEAD: CLICK A WALL",
+        Kind::PowderMine => "GOES OFF UNDER 3 OR MORE OF THE DEAD",
         Kind::Gate => "CLICK A WALL: ONLY THE LIVING PASS",
         Kind::Tower => "10 BOWS, REACHING NEARLY TWICE AS FAR",
         Kind::Ballista => "CREW OF 2 - BEST AGAINST GIANTS",
@@ -895,6 +903,8 @@ fn picture_name(tool: Tool) -> &'static str {
         Kind::Mason => "mason",
         Kind::StoneWall => "stone_wall",
         Kind::Moat => "moat",
+        Kind::Stakes => "stakes",
+        Kind::PowderMine => "powder_mine",
         Kind::Gate => "gatehouse",
         Kind::Rampart => "ramparts",
         Kind::Tower => "tower",
@@ -1060,7 +1070,7 @@ const HELP: [&str; 20] = [
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
     "WHEEL / NUM + - / PGUP PGDN  ZOOM",
     "TAB                          WHO DOES WHAT - AND THE WORK ORDER, ARROWS TO MOVE A TRADE",
-    "< Z X C V B N M , THEN 1-9 0  A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
+    "< Z X C V B N M , . THEN 1-9 0  A TAB OF THE BUILD MENU, THEN A BUILDING FROM ITS LIST",
     "DEL / G                      REMOVE A BUILDING OR SITE",
     "MIDDLE CLICK / CTRL+C        COPY THE BUILDING POINTED AT, WITH ITS SETTINGS",
     "CLICK, OR PRESS AND DRAG     MARK THE SITE - A DRAG AIMS THE DOOR",
@@ -1407,9 +1417,10 @@ impl Layout {
     /// rows across the whole width only as a last resort.
     fn tabs(tabs: &[(&str, Button)], fw: i32, bottom: i32, side: i32) -> (Layout, bool) {
         let n = tabs.len().max(1) as i32;
-        // (6 pixels each side of a name: 8 till 2026-12-02, when nine
-        // tabs so did not fit beside the minimap on a 1920 x 1080 screen.)
-        let named: Vec<i32> = tabs.iter().map(|(label, _)| (text_width(label) + 12).max(art::TAB_ICON + 14)).collect();
+        // (4 pixels each side of a name: 6 till 2026-12-04, 8 till
+        // 2026-12-02, when ten and nine tabs so did not fit beside the
+        // minimap on a 1920 x 1080 screen.)
+        let named: Vec<i32> = tabs.iter().map(|(label, _)| (text_width(label) + 8).max(art::TAB_ICON + 14)).collect();
         let bare = vec![TAB_BARE.0; tabs.len()];
         // (One row of them `h` high, centred in `room` from `left`.)
         let row = |need: &[i32], h: i32, left: i32, room: i32| {
@@ -2608,8 +2619,8 @@ impl Session {
             // Enter or a right click builds all of it; Esc drops it.
             // Started on a wall, a moat is dug along the whole of that wall
             // at one click.
-            Tool::Build(kind @ (Kind::StoneWall | Kind::Moat)) => {
-                let on_wall = (kind == Kind::Moat && self.draft.is_none())
+            Tool::Build(kind @ (Kind::StoneWall | Kind::Moat | Kind::Stakes)) => {
+                let on_wall = (kind != Kind::StoneWall && self.draft.is_none())
                     .then(|| self.game.building_at(wx, wy))
                     .flatten()
                     .and_then(|i| self.game.line_of(i))
@@ -2621,9 +2632,9 @@ impl Session {
                 let (px, py) = node.unwrap_or((wx, wy));
                 cursor_red = node.is_none() && !self.wall_start_ok((px, py));
                 if let Some(l) = on_wall {
-                    line_plans.extend(self.game.plan_moat_along(l));
+                    line_plans.extend(self.game.plan_along(kind, l));
                     if input.left_pressed && !over_ui {
-                        if let Err(why) = self.game.apply(Command::MoatAlong(l)) {
+                        if let Err(why) = self.game.apply(Command::Along(kind, l)) {
                             self.say(why);
                         }
                     }
@@ -2893,7 +2904,7 @@ impl Session {
         if !matches!(self.tool, Tool::Build(_)) {
             self.anchor = None;
         }
-        if !matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat)) {
+        if !matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat | Kind::Stakes)) {
             self.draft = None;
         }
 
@@ -3019,7 +3030,7 @@ impl Session {
             }
             // In wall mode, the remembered ends of walls, to snap to: a small
             // square on each, the one the cursor snaps to filled.
-            if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat)) {
+            if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat | Kind::Stakes)) {
                 let grab = 4.0 * self.view().max(1.0);
                 let snapped = self.game.wall_node_near((wx, wy), WALL_NODE_SNAP.max(grab));
                 for &p in &self.game.wall_nodes {
@@ -3732,7 +3743,7 @@ impl Session {
             Kind::StoneCircle => format!("{workers} - {} CRYSTALS TO INFUSE{held}", b.input),
             Kind::CrystalMine => format!("{workers} - {} BARRELS OF BLACK POWDER TO BLAST WITH{held}", b.input),
             Kind::CannonMaker => format!("{workers} - {} OF {} IRON INGOTS FOR A CANNON{held}", b.input, CANNON_IRON),
-            Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat => kind.name().to_string(),
+            Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Stakes | Kind::PowderMine => kind.name().to_string(),
             Kind::Rampart => "RAMPARTS - STAIRS UP ONTO THE WALL".to_string(),
             Kind::Tower if index.is_some_and(|i| g.crewed(i)) => format!("TOWER - ITS OWN CREW, {} OF {TOWER_ARCHERS}{held}", b.residents),
             Kind::Tower if index.is_some_and(|i| g.manned_by_soldiers(i)) => format!("TOWER - MANNED BY THE BOWMEN POSTED BY IT{held}"),
@@ -5870,9 +5881,9 @@ impl Session {
                 ty += line.height();
             }
         } else if matches!(self.tool, Tool::Build(_)) {
-            let hint = if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat)) {
+            let hint = if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat | Kind::Stakes)) {
                 match &self.draft {
-                    None => "PRESS WHERE IT STARTS - A MOAT: OR CLICK A WALL",
+                    None => "PRESS WHERE IT STARTS - A MOAT, STAKES: OR CLICK A WALL",
                     Some(d) if d.bends.is_empty() => "DRAG, OR CLICK, WHERE IT ENDS",
                     Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - F: OUTSIDE",
                 }
