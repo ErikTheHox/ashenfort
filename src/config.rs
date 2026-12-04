@@ -735,9 +735,10 @@ pub const LOGISTICS_ROADSIDE: f32 = 10.0;
 pub const LOGISTICS_UPGRADE: [(crate::sim::npc::Cargo, u32); 3] = [(crate::sim::npc::Cargo::Wood, 80), (crate::sim::npc::Cargo::Stone, 40), (crate::sim::npc::Cargo::RoofTiles, UPGRADE_BRICKS)];
 pub const HORSE_PEOPLE: usize = 70;
 pub const BREWERY_PEOPLE: usize = 60;
-/// In winter, when the fields lie under snow, farmers spin yarn in the barn:
-/// a unit of hemp into a unit of yarn every SPIN_TICKS.
-pub const SPIN_TICKS: u32 = 240;
+/// A spinner spins a unit of wool or hemp into a unit of yarn in SPIN_TICKS:
+/// about 15 a day with both its places filled (since 2026-12-04, the owner's;
+/// 240 ticks and 34 a day before).
+pub const SPIN_TICKS: u32 = 540;
 
 // --- Clothing (`dokumentation/clothing-plan.md`) ------------------------------
 /// A weaver weaves 2 yarn into a set of clothes in WEAVE_TICKS.
@@ -2980,19 +2981,21 @@ pub const CANNON_KEEP: u32 = 2;
 /// ballista's wood as it is, the stone the builder's, the ingots his - and a
 /// cannon besides. A crew of CANNON_CREW; it reaches CANNON_RANGE, a fifth
 /// beyond a ballista, and is loaded again in CANNON_RELOAD ticks with all
-/// its crew at it (twice a ballista's time; longer with fewer, in
-/// proportion). It keeps CANNON_SHELLS fire shells.
+/// its crew at it (12 s since 2026-12-04, the owner's, 16 before; longer with
+/// fewer, in proportion). It keeps CANNON_SHELLS fire shells.
 pub const CANNON_TOWER_COST: [u32; 4] = [40, 40, 0, 10];
 pub const CANNON_CREW: usize = 4;
 pub const CANNON_RANGE: f32 = 1.2 * BALLISTA_RANGE;
-pub const CANNON_RELOAD: u16 = 2 * BOLT_RELOAD;
+pub const CANNON_RELOAD: u16 = 12 * TICKS_PER_SEC as u16;
 pub const CANNON_SHELLS: u32 = 12;
 /// A fire shell flies SHELL_SPEED px a tick and lands within SHELL_SPREAD of
 /// its aim. Where it lands every one of the dead within CANNON_BLAST takes
 /// CANNON_HIT; then a wave of fire grows from there to CANNON_FIRE px in
 /// CANNON_FIRE_TICKS, and each of the dead it passes takes CANNON_BURN.
 /// (16 and 28 px till 2026-11-30, the owner: 12 and 20; later that day 10
-/// and 18, then the fire 14: "make the fire ring 4px smaller".)
+/// and 18, then the fire 14: "make the fire ring 4px smaller". The fire in 40
+/// ticks and the smoke 60 till 2026-12-04, the owner: "faster, specially the
+/// fire ring".)
 /// Nothing of the town's is harmed (the owner). The cannon is aimed at the
 /// middle of the fullest blast in its reach, and shoots only at one holding
 /// CANNON_WORTH of the dead (a giant alone is the ballistas'), looked for
@@ -3002,7 +3005,7 @@ pub const SHELL_SPREAD: f32 = 3.0;
 pub const CANNON_BLAST: f32 = 10.0;
 pub const CANNON_HIT: u8 = 6;
 pub const CANNON_FIRE: f32 = 14.0;
-pub const CANNON_FIRE_TICKS: u64 = 40;
+pub const CANNON_FIRE_TICKS: u64 = 12;
 pub const CANNON_BURN: u8 = 2;
 /// A blast spends itself on the CANNON_MOST of the dead nearest where the
 /// shell lands, and its fire on the first CANNON_BURN_MOST it reaches:
@@ -3015,7 +3018,7 @@ pub const CANNON_BURN_MOST: u8 = 10;
 pub const CANNON_WORTH: u32 = 3;
 pub const CANNON_LOOK: u64 = 10;
 /// A blast is kept this long after its fire is out, for its smoke.
-pub const BLAST_SMOKE_TICKS: u64 = 60;
+pub const BLAST_SMOKE_TICKS: u64 = 30;
 /// An explosive storage keeps this many fire shells and barrels of powder.
 pub const EXPLOSIVE_SHELLS: u32 = 100;
 pub const EXPLOSIVE_POWDER: u32 = 20;
