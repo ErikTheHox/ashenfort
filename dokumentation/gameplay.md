@@ -1037,7 +1037,7 @@ fall off in later years.
 
 **Per worker, measured alone** (2026-12-04, `tests/food_balance.rs`, the second year, the workers
 housed round the hall): pig farm 16 meat a worker-day, 10.5 after its feed (20 and 14.5 at 20 meat a
-pig), sheep farm 6.3 and its wool, farm 13.0, hunter's lodge 10.6, forager 9.8, fishery 5.8 (some
+pig), sheep farm 0.8 (24 meat a year; its 202 a year in the test's table is wool), farm 13.0, hunter's lodge 10.6, forager 9.8, fishery 5.8 (some
 680 px from the houses). The pig and sheep farms keep one worker since that day, the owner's, and a
 pig gives 16 meat, so none stands above the farm. The table above is older, with two workers there.
 
