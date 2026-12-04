@@ -277,9 +277,11 @@ impl Game {
         }
         (h.pose, h.door, h.residents) = (pose, door, h.residents + residents);
         pose.clear_ground(&mut self.world, door);
-        h.restamp(&mut self.world);
         self.buildings[a as usize] = Some(h);
-        self.clear_stones(a);
+        self.clear_rest(a);
+        if let Some(h) = self.buildings[a as usize].as_ref() {
+            h.restamp(&mut self.world);
+        }
         self.rebuild_nav_around(&pose);
         self.cheers.push(a);
     }
