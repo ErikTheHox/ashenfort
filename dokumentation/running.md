@@ -963,8 +963,10 @@ Run by hand:
 - `a_field_is_the_same_as_the_plain_build`: A field is the same, direction for direction, as the plain build: map-wide, and in windows at the edge and in the middle.
 - `map_wide_field_speed` (run by hand): How long a map-wide flow field takes on a 4,096-cell grid (the 16,384 px map's) - run by hand: `cargo test --release --test field_speed -- --ignored --nocapture`.
 
-### `tests/fight.rs` (5)
+### `tests/fight.rs` (7)
 
+- `ctrl_with_the_right_button_sends_a_company_fighting`: Ctrl with the right click, or with the line drawn, sends the picked company on fighting; without it, on past the dead.
+- `a_company_still_gathering_forms_up_first`: Called out just now, its soldiers still far from their places, a company forms up before it attacks.
 - `a_fight_shows_on_those_struck_and_the_companys_strength`: Those struck show it for a moment, and a company's strength, full before the fight, goes down with the blows and the fallen.
 - `a_company_out_attacks_at_once`: Ordered to attack, a company out of doors goes at once, though one of it is away from his place (it formed up first, up to 30 s, till 2026-12-04).
 - `a_company_sweeping_fights_on_its_way`: Sent on with Ctrl held a company fights what it meets, then goes on where it was sent; sent plainly it marches past the dead.

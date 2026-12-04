@@ -779,6 +779,17 @@ impl Game {
         Ok(id)
     }
 
+    /// Is company `k` out, half of it at least within a fight's reach of their
+    /// places (not still on their way from the garrison)?
+    fn gathered(&self, k: usize) -> bool {
+        let c = &self.companies[k];
+        let near = c.members.iter().enumerate().filter(|&(place, id)| {
+            let at = self.place_in(k, place);
+            self.soldiers.iter().any(|s| s.id == *id && (s.x - at.0).hypot(s.y - at.1) < ENGAGE_RANGE)
+        });
+        c.formed && near.count() * 2 >= c.members.len()
+    }
+
     /// Company `k`, at home, is called out to meet at `at`, facing away from
     /// its garrison.
     fn call_out_to(&mut self, k: usize, at: (f32, f32)) {
@@ -2335,9 +2346,9 @@ impl Game {
         }
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         let rally = self.rally_of(self.companies[k].home);
-        // (Out already, it does as it is told at once: since 2026-12-04, the
-        // owner's; it formed up first, up to MUSTER_TICKS.)
-        let mustering = (!self.companies[k].formed).then_some(self.clock.tick);
+        // (Out and gathered, it does as it is told at once: since 2026-12-04,
+        // the owner's; it formed up first, up to MUSTER_TICKS.)
+        let mustering = (!self.gathered(k)).then_some(self.clock.tick);
         if self.companies[k].formed {
             self.companies[k].post = self.companies[k].anchor;
         } else {
@@ -2446,7 +2457,7 @@ impl Game {
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         let army = self.army_of(dead);
         let at = self.skeletons.iter().find(|d| d.id == dead).map(|d| (d.x, d.y)).ok_or("NO ENEMY THERE")?;
-        let mustering = (!self.companies[k].formed).then_some(self.clock.tick);
+        let mustering = (!self.gathered(k)).then_some(self.clock.tick);
         if !self.companies[k].formed {
             let rally = self.rally_of(self.companies[k].home).ok_or("ITS GARRISON IS GONE")?;
             self.call_out_to(k, rally);
