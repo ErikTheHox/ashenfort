@@ -144,7 +144,6 @@ PixelLab, 32 px, in the style of `assets/ui/top`. About 2-3 generations each, so
 - **Panels over the side buttons:**
   - the company, garrison and build-tip panels cover the left side buttons;
   - the build list's row icons are drawn under them.
-- **Windows behind windows:** behind the game menu, confirm and saved boxes, the start window's frame shows through.
 
 ## Phases (proposed)
 

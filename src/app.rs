@@ -460,7 +460,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         Some(houses) => loading(move || {
             let mut session = Session::start(&setup);
             let (x, y) = ready_town(&mut session.game, houses, true).ok_or("NO GROUND FOR A TOWN")?.0;
-            (session.cam.x, session.cam.y, session.welcome, session.debug) = (x, y, false, true);
+            (session.cam.x, session.cam.y, session.debug) = (x, y, true);
             Ok(session)
         }),
         None => title(""),

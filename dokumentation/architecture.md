@@ -3260,10 +3260,10 @@ emptied at 1; since 2026-11-25, each worker's own `work` counter before), a mine
 the units dug toward it (`Building::dug`) and the work into the next (`dig`), MINE_BATCH a ring),
 and the widgets: `slider`, `toggle`,
 `checkbox`, `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
-`warning` and `ok_sign` signs, and `green_button` (the start message's OK). A panel's X is
+`warning` and `ok_sign` signs, and `green_button` (the wall window's BUILD). A panel's X is
 `Session::close_x`: drawn at `close_spot` in the panel's top right corner, it keeps its box and
 what it closes (`Close`) in `Session::closers`; the next frame's press on one closes that panel and
-is taken out of the input, so nothing under it reacts. Beside it (not on the start message) `close_x`
+is taken out of the input, so nothing under it reacts. Beside it `close_x`
 draws the panel's pin (`art::PIN`, kept in `Session::pins`; 2026-11-24): pressed, a panel is pinned (a
 bit for its `Close` in `Session::kept`, not saved), and `keep_pinned` - run after the keys and again
 after the clicks, against `open_panels` taken at the start of the frame - opens again each pinned panel that
