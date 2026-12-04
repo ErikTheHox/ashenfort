@@ -5888,3 +5888,4 @@ Answered:
 2026-12-04 12:39 UTC  PR #286: A company out obeys at once; Ctrl + right click fights on the way; 5 to 9 pick groups of companies, Ctrl or Shift keeps them
 2026-12-04 12:54 UTC  PR #288: Blows show on those struck; a strength bar over companies picked or fighting; an order given is heard
 2026-12-04 13:02 UTC  PR #287: A spinner spins about 15 wool a day (34 before); explosions and their ring of fire faster; a cannon tower fires every 12 seconds, not 16
+2026-12-04 13:11 UTC  PR #290: A company just called out gathers before it attacks
