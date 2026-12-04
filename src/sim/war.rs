@@ -461,6 +461,12 @@ pub struct Soldier {
     /// off it: CATCH_UP faster (`Soldier::pace`; set by `to_place`).
     #[serde(skip)]
     pub hurry: bool,
+    /// This tick, a blade after one of the dead (`part_blades`); and in a
+    /// line on HOLD, shield to shield (HOLD_GUARD). Both set by `fight`.
+    #[serde(skip)]
+    pub loose: bool,
+    #[serde(skip)]
+    pub braced: bool,
     /// What they are doing for their company's camp (`sim::camp`), ticks
     /// left at it, and the firewood they carry.
     pub work: Option<Work>,
@@ -511,6 +517,8 @@ impl Soldier {
             shield: false,
             up: None,
             hurry: false,
+            loose: false,
+            braced: false,
             work: None,
             timer: 0,
             wood: 0,
@@ -1379,7 +1387,7 @@ impl Game {
                     }
                 }
             }
-            s.hurry = false;
+            (s.hurry, s.loose, s.braced) = (false, false, false);
             match s.duty {
                 Duty::ToGarrison => {
                     if walk(s, s.speed()) {
@@ -1572,6 +1580,7 @@ impl Game {
             }
         }
         self.soldiers = soldiers;
+        self.part_blades();
         // Those with no company, at their garrison, are let go.
         for id in leaving {
             if let Some(i) = self.soldiers.iter().position(|s| s.id == id) {
@@ -2918,7 +2927,20 @@ impl Game {
         let mut k = 0;
         while k < self.companies.len() {
             let c = &mut self.companies[k];
-            c.members.retain(|id| index.contains_key(id));
+            // (The man behind steps up into a place come free: everyone after
+            // it moved along one till 2026-12-04, whole ranks on the move at
+            // every one fallen. On a wall they move along it, as before.)
+            let strong = c.members.len();
+            if c.wall.is_some() {
+                c.members.retain(|id| index.contains_key(id));
+            }
+            while let Some(i) = c.members.iter().position(|id| !index.contains_key(id)) {
+                close_up(&mut c.members, c.front, c.rank as usize, i);
+                c.front -= (i < c.front) as usize;
+            }
+            if c.members.len() < strong {
+                c.members.sort_by_key(|id| !self.soldiers[index[id]].arm.front());
+            }
             c.front = c.members.iter().filter(|id| self.soldiers[index[id]].arm.front()).count();
             // (A tower's or a ballista's crew keeps to it: `step_soldiers`.)
             let home = c.home;
@@ -3514,7 +3536,19 @@ impl Game {
         // (Not on the march where the player sent them: they keep their places.)
         // (Only one he can walk straight to: not one in the water or over
         // it - round by a bridge he went, 2026-11-29.)
-        let chase = if watch.is_none() && blade && s.up.is_none() && !self.companies[k].marching { self.nearest_on_foot(s.x, s.y, ENGAGE_RANGE) } else { None };
+        // (On HOLD he keeps the line: only one that comes up to his place in it.)
+        let c = &self.companies[k];
+        let holds = c.out && c.order == Order::Hold && c.hunt.is_empty() && !c.marching;
+        let chase = if watch.is_some() || !blade || s.up.is_some() || c.marching {
+            None
+        } else if holds {
+            s.braced = s.arm == Arm::Sword || s.shield;
+            let at = self.place_in(k, place);
+            self.nearest_on_foot(at.0, at.1, HOLD_REACH)
+        } else {
+            self.nearest_on_foot(s.x, s.y, ENGAGE_RANGE)
+        };
+        s.loose = chase.is_some();
         if let Some(d) = chase {
             let at = (self.skeletons[d].x, self.skeletons[d].y);
             if (at.0 - s.x).hypot(at.1 - s.y) > SWORD_REACH * 0.8 {
@@ -3601,6 +3635,33 @@ impl Game {
             // (`quiver_store`): they hold their place.
             Arm::Bow => {}
         }
+    }
+
+    /// Blades after the dead pushed apart from the soldiers they stand too
+    /// near (BLADE_ROOM), each by where the others stood as it began, and
+    /// only onto ground they may step on. (Those in their places, on a wall
+    /// or at a door are left where they are.)
+    fn part_blades(&mut self) {
+        if !self.soldiers.iter().any(|s| s.loose) {
+            return;
+        }
+        let afoot: Vec<(u32, f32, f32)> = self.soldiers.iter().filter(|s| s.duty == Duty::Line && s.up.is_none()).map(|s| (s.id, s.x, s.y)).collect();
+        let by_square = super::squares::Squares::of(BLADE_ROOM, afoot.iter().map(|a| (a.1, a.2)));
+        let mut soldiers = std::mem::take(&mut self.soldiers);
+        for s in soldiers.iter_mut().filter(|s| s.loose) {
+            let (mut px, mut py) = (0.0, 0.0);
+            for (id, x, y) in by_square.round(s.x, s.y, 1).map(|i| afoot[i as usize]).filter(|a| a.0 != s.id) {
+                let (dx, dy) = (s.x - x, s.y - y);
+                let d = (dx * dx + dy * dy).sqrt();
+                if d < BLADE_ROOM {
+                    // (Two on the very same spot part by their ids.)
+                    let (ux, uy) = if d > 0.01 { (dx / d, dy / d) } else if s.id < id { (-0.6, 0.8) } else { (0.6, -0.8) };
+                    (px, py) = (px + ux * (BLADE_ROOM - d) / 2.0, py + uy * (BLADE_ROOM - d) / 2.0);
+                }
+            }
+            self.step_to(s, (s.x + px, s.y + py));
+        }
+        self.soldiers = soldiers;
     }
 
     /// Does a bowman fight with his sword: one is his, and one of the dead
@@ -3800,10 +3861,10 @@ impl Game {
 
     /// The nearest of the dead within `r` - those in the air only with
     /// `fliers` (for a shot; a crow down low on a soldier it pecked is
-    /// within a blade's reach too).
+    /// within a blade's reach too, and none already down this tick).
     pub(super) fn nearest_dead(&self, x: f32, y: f32, r: f32, fliers: bool) -> Option<usize> {
         (0..self.skeletons.len())
-            .filter(|&k| fliers || !self.skeletons[k].aloft())
+            .filter(|&k| fliers || self.skeletons[k].hp > 0 && !self.skeletons[k].aloft())
             .map(|k| ((self.skeletons[k].x - x).powi(2) + (self.skeletons[k].y - y).powi(2), k))
             .filter(|&(d, _)| d < r * r)
             .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -3814,7 +3875,7 @@ impl Game {
     /// walk straight to (`open_walk`).
     fn nearest_on_foot(&self, x: f32, y: f32, r: f32) -> Option<usize> {
         (0..self.skeletons.len())
-            .filter(|&k| !self.skeletons[k].kind.flies())
+            .filter(|&k| self.skeletons[k].hp > 0 && !self.skeletons[k].kind.flies())
             .map(|k| ((self.skeletons[k].x - x).powi(2) + (self.skeletons[k].y - y).powi(2), k))
             .filter(|&(d, _)| d < r * r)
             .filter(|&(_, k)| self.open_walk((x, y), (self.skeletons[k].x, self.skeletons[k].y)))
@@ -4090,9 +4151,32 @@ pub fn slot(front: usize, members: usize, rank: u8, place: usize) -> (f32, f32) 
     }
 }
 
+/// The place `i` of a company come free (its `front` in ranks of `rank`, the
+/// bowmen in rows a quarter wider: `slot`): filled by the one behind, and so
+/// on to the rear, the last man taking the place left open there.
+fn close_up(members: &mut Vec<u32>, front: usize, rank: usize, mut i: usize) {
+    let front = front.min(members.len());
+    let (end, behind) = if i < front { (front, rank.max(1)) } else { (members.len(), (rank * 5 / 4).max(1)) };
+    while i + behind < end {
+        members.swap(i, i + behind);
+        i += behind;
+    }
+    members.swap(i, end - 1);
+    members.remove(end - 1);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Ten in three ranks of four: the second of the front rank falls, the
+    /// man behind him steps up, and the one behind him; nobody else moves.
+    #[test]
+    fn the_man_behind_steps_up() {
+        let mut members: Vec<u32> = (0..10).collect();
+        close_up(&mut members, 10, 4, 1);
+        assert_eq!(members, [0, 5, 2, 3, 4, 9, 6, 7, 8]);
+    }
 
     /// A soldier before a spot they cannot step onto - an open pixel in a
     /// cell the walking grid has shut - slides up beside it and stands: no

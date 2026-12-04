@@ -1116,7 +1116,9 @@ pub const MAIL_TICKS: u32 = 1200;
 /// SWORD_HIT blows every SWORD_SWING ticks (1 every 36 since 2026-12-01,
 /// the owner: "Make swordsmen weaker right now they tear thru the enemy
 /// like paper" - 2 every 28 till then, and a drilled swordsman's 3 felled a
-/// skeleton at every swing; measured with the `swords` scenario).
+/// skeleton at every swing; measured with the `swords` scenario;
+/// 1 every 31 since 2026-12-04, as strong in all as before: standing apart,
+/// fewer of them reach the dead at once).
 pub const SWORD_TICKS: u32 = 1200;
 pub const SWORD_REACH: f32 = 5.0;
 /// A swordsman or a rider with a blade breaks from the line for the dead
@@ -1124,6 +1126,15 @@ pub const SWORD_REACH: f32 = 5.0;
 /// none is that near; his company halts with the dead half that from it and
 /// does not wheel about (the owner, 2026-11-24).
 pub const ENGAGE_RANGE: f32 = 40.0;
+/// On HOLD blades keep the line instead (the owner, 2026-12-04): each strikes
+/// only at the dead within HOLD_REACH of his place in it, and shield to
+/// shield they stand HOLD_GUARD more blows - of all but a giant's club.
+pub const HOLD_REACH: f32 = 12.0;
+pub const HOLD_GUARD: f32 = 1.0;
+/// Blades fighting loose keep BLADE_ROOM px from one another and from the
+/// rest of the soldiers (2026-12-04: they stood inside each other, a fight
+/// one heap). Under the 5 px between the places in a line.
+pub const BLADE_ROOM: f32 = 4.0;
 pub const SWORD_HIT: u8 = 1;
 /// The militia (`war::Arm::Militia`, hired at the garrison since 2026-11-30
 /// - at the militia hall till then; the owner, 2026-11-26): a weaker front
@@ -1135,8 +1146,8 @@ pub const SWORD_HIT: u8 = 1;
 pub const MILITIA_HIT: u8 = 1;
 pub const MILITIA_REACH: f32 = 6.5;
 pub const WOOD_SHIELD_WOUNDS: u8 = 1;
-pub const SWORD_SWING: u16 = 36;
-pub const MILITIA_SWING: u16 = 54;
+pub const SWORD_SWING: u16 = 31;
+pub const MILITIA_SWING: u16 = 48;
 pub const LEATHER_TICKS: u32 = 600;
 /// A tannery's batch: 3 hides and a unit of wood (the bark) make 3 leather,
 /// in TAN_TICKS; it tans every hide there is while there is room for the
