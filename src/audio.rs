@@ -55,6 +55,8 @@ fn file_of(noise: Noise) -> &'static str {
         Noise::MineBlast => "mine_blast",
         Noise::Zap => "zap",
         Noise::Mortar => "mortar",
+        // (A blade's, quietly: the owner, 2026-12-04.)
+        Noise::Order => "sword",
     }
 }
 
@@ -64,6 +66,8 @@ const SAME_AT_ONCE: usize = 3;
 const AT_ONCE: usize = 8;
 /// A storm's distant thunder under the other sounds; a strike near the village at full.
 const THUNDER_DB: f32 = -8.0;
+/// An order's blade well under a fight's.
+const ORDER_DB: f32 = -14.0;
 
 /// How a sound noted at (x, y) is heard with the camera where it is: its
 /// loudness in decibels and its panning (-1 left to 1 right), or None off
@@ -505,7 +509,12 @@ impl Audio {
                 continue;
             }
             let Some((db, pan)) = heard_as(&h, cam, fw, fh, view) else { continue };
-            let db = if h.noise == Noise::Thunder { db + THUNDER_DB } else { db };
+            let db = db
+                + match h.noise {
+                    Noise::Thunder => THUNDER_DB,
+                    Noise::Order => ORDER_DB,
+                    _ => 0.0,
+                };
             if self.play(file_of(h.noise), db, pan) {
                 started.push(h.noise);
             }

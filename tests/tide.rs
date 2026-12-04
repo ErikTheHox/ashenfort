@@ -571,7 +571,7 @@ fn a_powder_mine_goes_off_under_three_of_the_dead() {
     let (x, y) = (C + R + 100.5, C + 0.5);
     game.place_built(Pose { mirror: false, span: 0, kind: Kind::PowderMine, x, y, dx: 0.0, dy: 1.0 }).unwrap();
     let stands = |game: &Game| game.buildings.iter().flatten().any(|b| b.kind() == Kind::PowderMine);
-    let dead = |id: u32| Skeleton { id, x: x + id as f32, y, hp: SKELETON_HP, wait: 9_999, prey: Prey::None, reached: false, aim: u16::MAX, lured: None, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, low: 0 };
+    let dead = |id: u32| Skeleton { id, x: x + id as f32, y, hp: SKELETON_HP, wait: 9_999, prey: Prey::None, reached: false, aim: u16::MAX, lured: None, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, low: 0, hurt: 0 };
     game.skeletons.extend([dead(1), dead(2)]);
     game.tick();
     game.tick();
@@ -614,7 +614,7 @@ fn worn_stakes_are_raised_again() {
     let worn = |game: &Game| game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Stakes && b.broken && !b.built).count();
     for k in 0..40 {
         game.skeletons.clear();
-        game.skeletons.push(Skeleton { id: 900 + k, x, y, hp: SKELETON_HP, wait: 9_999, prey: Prey::None, reached: false, aim: u16::MAX, lured: None, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (MOAT_DEPTH, 0.0), climb: 0, low: 0 });
+        game.skeletons.push(Skeleton { id: 900 + k, x, y, hp: SKELETON_HP, wait: 9_999, prey: Prey::None, reached: false, aim: u16::MAX, lured: None, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (MOAT_DEPTH, 0.0), climb: 0, low: 0, hurt: 0 });
         game.tick();
     }
     game.skeletons.clear();

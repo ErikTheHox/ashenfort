@@ -508,6 +508,11 @@ other castle-building games; the rules are our own.
     pressed again take the view to them; with Ctrl (or Shift: a browser keeps Ctrl and a digit for
     its tabs) they keep those picked in it. A company is in one group at most (`Company::group`,
     saved).
+  - **What a fight shows** (since 2026-12-04, the owner's): whoever is struck is knocked back a pixel
+    with a spark on them for `HURT_TICKS` (5) - red on a soldier, gold on one of the dead. A bar over a
+    company picked or fighting (within the last 5 seconds) says how much of its full strength it has
+    (`Game::company_strength`): the blows its soldiers can still take, those fallen and not replaced
+    counted in. Wounds do not heal, so it stays down after a fight.
   - In the field the front line of swords and shields holds; the bowmen stand behind it and
     shoot over it. It halts with the dead 20 px from its middle, or, all militia, at 10 px, or, all
     bowmen, at 63 px (on guard these stand where the dead come into reach).

@@ -50,7 +50,8 @@ The sim notes what there is to hear as it happens: `Game::hear(noise, x, y)` or 
 bolt striking, a ballista, a cannon or a mortar loosed, a shell bursting, a mage tower's lightning, a
 crystal mine's blast, a sword on bone, the dead or a giant falling, a soldier
 or villager falling, a wall section clubbed down, a building smashed or catching fire, a building
-finished. Not saved; with no window to empty it only the latest 512 are kept. The window
+finished, an order given to companies (since 2026-12-04: a sword's take, `ORDER_DB` quieter, heard
+everywhere, once however many companies). Not saved; with no window to empty it only the latest 512 are kept. The window
 (`app.rs`) hands them to `Audio::hear` after each frame and clears them while a menu is open.
 
 **What is heard, and what plays it** (since 2026-11-29). `src/audio.rs` (the binary's, beside

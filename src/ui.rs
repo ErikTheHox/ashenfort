@@ -2578,8 +2578,9 @@ impl Session {
                     let _ = self.game.apply(Command::Sweep(c));
                 }
             }
-            if let Err(why) = done {
-                self.say(why);
+            match done {
+                Ok(()) => self.game.hear_all(crate::sim::noise::Noise::Order),
+                Err(why) => self.say(why),
             }
         } else if self.picked.is_empty() {
             self.form_from = None;
@@ -3202,6 +3203,7 @@ impl Session {
             // The rally flags and the spawn point; and a flag in hand.
             self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint | Tool::Move(_)).then_some((wx, wy)));
             self.draw_picked(target);
+            self.draw_strength(target);
             // The line being drawn out: the front, and a stub the way it will face.
             if let Some(from) = self.form_from {
                 let (dx, dy) = (wx - from.0, wy - from.1);
