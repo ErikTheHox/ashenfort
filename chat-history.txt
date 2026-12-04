@@ -5067,6 +5067,13 @@ how much woold does a full sheep farm produce per day
 lets half the wool production
 how much woold can a spnner handle a day
   (About 34, measured with both its places filled.)
+we want to slow down the pssed of making yarn. we want it so it can only handle like 15 wool a day
+Make the explostion faster, specially the fire ring
+how many seconds between fireing of the cannon
+  (16, with its full crew of four.)
+change it to 12 seconds at nodrmal speed
+give me an artifact of the explosion and the advanced shell
+  (A page that plays the fire shell's and the thunder shell's explosions.)
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
@@ -5882,4 +5889,5 @@ Answered:
 2026-12-04 12:31 UTC  PR #284: Stakes and powder mines before the walls, on a WALLS build tab of their own
 2026-12-04 12:39 UTC  PR #286: A company out obeys at once; Ctrl + right click fights on the way; 5 to 9 pick groups of companies, Ctrl or Shift keeps them
 2026-12-04 12:54 UTC  PR #288: Blows show on those struck; a strength bar over companies picked or fighting; an order given is heard
+2026-12-04 13:02 UTC  PR #287: A spinner spins about 15 wool a day (34 before); explosions and their ring of fire faster; a cannon tower fires every 12 seconds, not 16
 2026-12-04 13:08 UTC  PR #289: A planted tree takes 40 days to grow up and is left till then, felled early only to clear ground
