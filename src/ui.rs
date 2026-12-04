@@ -26,12 +26,10 @@ use crate::render::font::{pen_as_is, shown, text, text_as_is, text_shadow, text_
 use crate::render::{art, view_ladder, Camera, Frame, Renderer};
 use crate::sim::building::{Building, Flow, Kind, Pose};
 use crate::sim::land::{owns, Soil};
-use crate::sim::npc::{extras, recipe, recipes, Cargo};
+use crate::sim::npc::{extras, recipes, Cargo};
 use crate::sim::war::{kit, Arm, Order};
 use crate::sim::{Command, Game, Setup};
 
-/// The town screen's row that opens the work order's panel.
-const ORDER_LINE: i32 = 3;
 /// The work order's panel (the owner, 2026-11-21: a panel of its own, up
 /// and down arrows): the lines above the trades, the side of an arrow
 /// button, the space between its columns, and its heading.
@@ -93,8 +91,6 @@ fn side_short(side: &str) -> String {
     side.trim_start_matches("THE ").split('-').map(|w| &w[..1]).collect()
 }
 
-/// The town screen's line that opens the war panel.
-const WAR_LINE: i32 = 2;
 /// A store's panel: how many goods to a column, a column's width, and the
 /// lines above the goods.
 use crate::time::SEASON_NAMES;
@@ -728,81 +724,65 @@ impl MenuTip {
     }
 }
 
-fn kind_makes(kind: Kind) -> Vec<String> {
-    // Workshops: straight from their recipes, so the card cannot go stale.
-    if let Some((from, to, need, gives, _)) = recipe(kind) {
-        let made = if need == 0 { format!("MAKES {}", to.name()) } else { format!("MAKES {} {} FROM {need} {}", to.shown(gives as u32), to.name(), from.name()) };
-        let extra = match kind {
-            Kind::Mill => "AS FAST AS THE WIND".to_string(),
-            Kind::Bakery => format!("AND {BAKE_COAL} COAL A BATCH FOR THE OVEN - NO BREAD WITHOUT IT"),
-            Kind::Smithy => "TOOLS MAKE FARMERS, WOODCUTTERS AND MINERS FASTER".to_string(),
-            Kind::Smelter => "AND A UNIT OF COAL FOR EACH INGOT - INGOTS ARE WHAT THE SMITHS WORK".to_string(),
-            Kind::Tannery => "AND A UNIT OF WOOD A BATCH, ITS BARK FOR THE VATS - EVERY HIDE THERE IS, WHILE THERE IS ROOM FOR THE LEATHER".to_string(),
-            Kind::Leatherworker => "FOR THE SOLDIERS WITHOUT ARMOUR AND THE FREE PLACES IN THE GARRISONS".to_string(),
-            Kind::Spinner => "WOOL FIRST, THEN HEMP - WHILE THE WEAVER WILL WANT THE YARN".to_string(),
-            Kind::Weaver => "OR A WARM COAT FROM 2 YARN AND 1 LEATHER, THOSE FIRST - IN WINTER PEOPLE WALK 20% SLOWER WITH NO COAT, 10% IN A PLAIN ONE, AND FREEZE SOONER WITHOUT".to_string(),
-            Kind::ClayPit => format!("STANDS BY WATER, WITHIN {CLAY_WATER:.0} PX - DIGS WHILE THE STORES HOLD UNDER {CLAY_KEEP} CLAY"),
-            Kind::TileKiln => format!("AND A UNIT OF COAL A BATCH - BRICKS ROOF TIER 3 HOUSES, {ROOF_TILES} TO A ROOF, AND BUILD THE SMITHY ({}), SMELTER AND WEAPONSMITH ({} EACH)", Kind::Smithy.brick_cost(), Kind::Smelter.brick_cost()),
-            Kind::MushroomFarm => format!("MUSHROOMS GROWN ON WOOD, ALL YEAR, WINTER TOO - {MUSHROOM_BATCHES} BATCHES A DAY - WHILE THE TOWN IS SHORT OF FOOD"),
-            Kind::CrystalMine => "BLASTED OUT OF THE ROCK, FOR THE STONE CIRCLE - GOES ONTO A CRYSTAL VEIN, OF WHICH THERE ARE FEW, AND TURNS ROUND IT".to_string(),
-            _ => String::new(),
-        };
-        return [made, extra].into_iter().filter(|l| !l.is_empty()).collect();
+/// What the build menu says of a building below its costs and its band: one
+/// short line, none where the pictures say it all (the owner, 2026-12-04).
+fn kind_makes(kind: Kind) -> &'static str {
+    match kind {
+        Kind::TownHall => "COMES WITH A BARN AND A LARGE YARD",
+        Kind::House => "GARDEN FOOD IN SUMMER AND AUTUMN",
+        Kind::TownHouse => "TWO HOUSEHOLDS, NO GARDEN",
+        Kind::FirePit => "A MEETING PLACE FOR THE HOUSES AROUND IT",
+        Kind::Alehouse => "EVENINGS OUT FOR THE HOUSES AROUND IT",
+        Kind::Market => "FOOD FOR THE HOUSES AROUND IT",
+        Kind::Farm => "WANTS MORE HANDS AT SOWING AND HARVEST",
+        Kind::Forager => "NOT IN WINTER",
+        Kind::HayCutter => "FEEDS THE HORSES - NOT IN WINTER",
+        Kind::Hunter => "NEEDS FOREST AROUND IT",
+        Kind::Dock => "LITTLE IN WINTER, PLENTY IN THE SALMON RUN",
+        Kind::SheepFarm => "WOOL ALL YEAR, MEAT AND HIDES IN AUTUMN",
+        Kind::PigFarm => "THE PIGS EAT ANY FOOD BUT MEAT",
+        Kind::MushroomFarm => "GROWS IN WINTER TOO",
+        Kind::Mill => "AS FAST AS THE WIND",
+        Kind::Brewery => "FOR THE ALEHOUSE AND THE SOLDIERS",
+        Kind::Woodcutter => "FELLS GROWN TREES AND PLANTS NEW ONES",
+        Kind::ClayPit => "STANDS BY WATER",
+        Kind::SulphurMine => "GOES ONTO A SULPHUR PIT",
+        Kind::CrystalMine => "GOES ONTO A CRYSTAL VEIN",
+        Kind::CharcoalBurner => "BURNS 50 WOOD INTO 50 COAL IN 2 DAYS",
+        Kind::TileKiln => "FOR THE BEST ROOFS AND THE SMITHIES",
+        Kind::Smithy => "TOOLS MAKE WORKERS FASTER",
+        Kind::Carpenter => "BARRELS FOR ALE AND FOOD, CARTS TO HAUL WITH",
+        Kind::Weaver => "COATS FOR THE WINTER",
+        Kind::Stable => "A PAIR MAKES A MINE DIG 30% FASTER",
+        Kind::Warehouse => "STORES FOOD, HAY AND BARRELS",
+        Kind::StorageYard => "STORES ANYTHING BUT FOOD",
+        Kind::Yard => "HALF A LARGE YARD, HOLDING HALF AS MUCH",
+        Kind::Logistics => "6 HAULERS WHO DO NOTHING BUT CARRY",
+        Kind::Armory => "STORES ARMS AND ARMOUR",
+        Kind::ArrowSupply => "600 ARROWS WHERE THE BOWMEN WANT THEM",
+        Kind::ExplosiveStorage => "STORES SHELLS AND BLACK POWDER",
+        Kind::Bridge => "THE ONLY WAY ACROSS WATER",
+        Kind::TownPlanner => "VILLAGERS BUILD ON THEIR OWN IN ITS RING",
+        Kind::FireBrigade => "ITS WATER CART PUTS OUT FIRES",
+        Kind::PavingYard => "PAVES BUSY PATHS: WALKED TWICE AS FAST",
+        Kind::Mason => "4 MASONS WHO MEND AND BUILD",
+        Kind::Woodwright => "ARMS FOR THE MILITIA",
+        Kind::Weaponsmith => "ARMS FOR THE SWORDSMEN",
+        Kind::Leatherworker => "ARMOUR FOR THE SOLDIERS",
+        Kind::Arrowsmith => "ARMS FOR THE BOWMEN",
+        Kind::TrainingGround => "DRILLED SOLDIERS FIGHT UP TO 50% BETTER",
+        Kind::Garrison => "CLICK IT TO HIRE, UP TO 60 A COMPANY",
+        Kind::Rampart => "STAIRS UP A WALL: CLICK THE WALL",
+        Kind::StoneWall => "20 STONE A SECTION",
+        Kind::Moat => "CLICK A WALL TO DIG ALONG IT",
+        Kind::Gate => "CLICK A WALL: ONLY THE LIVING PASS",
+        Kind::Tower => "10 BOWS, REACHING NEARLY TWICE AS FAR",
+        Kind::Ballista => "CREW OF 2 - BEST AGAINST GIANTS",
+        Kind::CannonTower => "CREW OF 4 - FIRES AT GROUPS OF 3 OR MORE",
+        Kind::MageTower => "1 MAGE - LIGHTNING THAT STRIKES UP TO 6",
+        Kind::ThunderMortar => "CREW OF 6 - FIRES AT CROWDS FROM BEHIND A WALL",
+        _ => "",
     }
-    let lines: &[&str] = match kind {
-        Kind::TownHall => &["A BARN AND A LARGE YARD COME WITH IT, FOR THE FIRST FOOD AND WOOD - IT STORES NOTHING ITSELF", "KEEPS THE GUARDS"],
-        Kind::House => &["KITCHEN GARDEN: FOOD IN SUMMER AND AUTUMN", "USES FUEL FROM AUTUMN"],
-        Kind::TownHouse => &["TWO HOUSEHOLDS UNDER ONE ROOF, ON THE PLOT OF TWO COTTAGES", "USES FUEL FROM AUTUMN - NO GARDEN"],
-        Kind::Farm => &["GRAIN, POTATOES OR HEMP - IT CHOOSES", "MEAT AND HIDES - HONEY"],
-        Kind::FirePit => &["A MEETING PLACE FOR THE HOUSES AROUND", "BURNS 1 WOOD A DAY, 2 IN AUTUMN AND WINTER"],
-        Kind::Woodcutter => &["MAKES WOOD - FELLS GROWN TREES", "PLANTS SAPLINGS WHERE IT FELLS"],
-        Kind::Forager => &["MAKES FOOD FROM MUSHROOMS, BERRIES AND ROOTS - NOT IN WINTER"],
-        Kind::HayCutter => &["MAKES HAY FROM THE OPEN GRASS AROUND IT - NOT IN WINTER", "MOWS WHILE THE HORSES WANT MORE HAY THAN THE STORES HOLD"],
-        Kind::Hunter => &["MAKES MEAT FROM SMALL GAME, ALL YEAR - A HIDE FROM EVERY OTHER KILL", "WORKS THE WOODS WITHIN 250 PX: NO GAME IS LEFT WHERE THE FOREST IS CUT"],
-        Kind::Dock => &["MAKES FISH - IN WINTER A QUARTER AS MUCH, THROUGH THE ICE", "FISHES THE WATER WITHIN 200 PX OF THE PIER, WHICH RUNS DOWN AND GROWS BACK - THE SALMON RUN BRINGS PLENTY"],
-        Kind::CannonTower => &["A CANNON WORKED BY ITS OWN CREW OF FOUR (STAFF CANNON TOWER), OR FOUR OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A FIRE SHELL AT THE MIDDLE OF THE DENSEST OF THE DEAD, A FIFTH BEYOND A BALLISTA'S REACH: 6 TO ALL WITHIN 10 PX, THEN A WAVE OF FIRE OUT TO 14 PX FOR 2, TEN OF THEM AT MOST EACH - NEVER AT FEWER THAN THREE", "OF STONE, IT DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
-        Kind::MageTower => &["ITS OWN MAGE (STAFF MAGE TOWER) CASTS LIGHTNING FROM ITS RUNE STONES, 300 PX: A NECROMANCER FIRST, THEN CROWS, THEN THE NEAREST - NEVER A GIANT ALONE", "THE BOLT JUMPS FROM ONE OF THE DEAD TO THE NEXT, SIX IN ALL; A RUNE STONE IS GOOD FOR FIVE BOLTS", "BUILT WITH FIVE RUNE STONES - OF STONE, IT DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
-        Kind::ThunderMortar => &["THE TOP WEAPON: A THUNDER SHELL OVER THE WALL AT THE DENSEST OF THE DEAD, 324 PX, EVERY 30 S WITH ITS CREW OF SIX (STAFF THUNDER MORTAR)", "8 TO THE 20 NEAREST WITHIN 16 PX, A GIANT TOO, A WAVE OF FIRE TO 26 PX, AND FOUR FORKS OF LIGHTNING OUT FROM THE BURST", "NEVER ON A WALL: SET IT BEHIND ONE - BUILT WITH TWO CANNONS AND FIVE RUNE STONES"],
-        Kind::PowderMaker => &["MAKES BLACK POWDER BY THE BARREL, OF SULPHUR, COAL AND A BARREL - FOR THE BOMB FORGE"],
-        Kind::CannonMaker => &["CASTS A CANNON IN TWO DAYS - ONE TO A CANNON TOWER", "KEEPS IRON, WOOD AND COAL FOR TWO; THE CANNONS CAST WAIT IN ITS YARD"],
-        Kind::BombForge => &["MAKES FIRE SHELLS OF IRON INGOTS AND BLACK POWDER - WHAT A CANNON TOWER SHOOTS"],
-        Kind::StoneCircle => &["INFUSES A STONE WITH A BLUE CRYSTAL INTO A RED RUNE STONE - FOR THE MAGE TOWER AND THE THUNDER MORTAR", "ITS RUNES ARE PAINTED RED, AND GLOW AT NIGHT"],
-        Kind::ExplosiveStorage => &["KEEPS 100 FIRE SHELLS, 40 THUNDER SHELLS AND 20 BARRELS OF BLACK POWDER", "GATHERS THEM FROM THE STORES"],
-        Kind::SulphurMine => &["MAKES SULPHUR - FOR THE BLACK POWDER MAKER", "GOES ONTO A SULPHUR PIT, OF WHICH THERE ARE FEW, AND TURNS ROUND IT"],
-        Kind::Warehouse => &["STORES FOOD AND WHAT IT IS MADE OF, HAY AND BARRELS - NOTHING ELSE"],
-        Kind::StorageYard => &["STORES ANYTHING BUT FOOD, IN SIX SQUARES OF CRATES - WOOD, STONE, COAL AND ORE EACH IN SQUARES OF THEIR OWN", "OPEN ALL ROUND - QUICK AND CHEAP: BUILT BESIDE FORESTERS, KILNS AND SMELTERS FAR FROM A STORE"],
-        Kind::Yard => &["HALF A LARGE YARD, HOLDING HALF AS MUCH"],
-        Kind::CharcoalBurner => &["ITS BURNER FELLS 50 WOOD AND STACKS IT IN THE KILN, WHICH BURNS 2 DAYS INTO 50 COAL", "THE COAL WAITS FOR CARTS - WHILE IT BURNS, THE BURNER DOES OTHER WORK"],
-        Kind::Alehouse => &["24 SEATS: A THIRD OF THE GROWN-UPS OF HOUSES WITHIN A 20 SECOND WALK SPEND THEIR EVENINGS HERE", "TABLES BEFORE IT AND DOWN ONE SIDE - IN ONE OF THREE SHAPES"],
-        Kind::Market => &["FOOD FOR THE HOUSES AROUND IT, BROUGHT BY THE HAULERS WHILE A STALL IS MINDED", "MINDED BY FARM CHILDREN"],
-        Kind::Bridge => &["THE ONLY WAY ACROSS WATER"],
-        Kind::TownPlanner => &["THE VILLAGERS BUILD OF THEIR OWN ONLY WITHIN ITS RING - SET HOW WIDE ON ITS PANEL", "AND HOW MUCH OF HOMES, FARMLAND, WORKSHOPS AND STORES GOES THERE - ONE CLERK"],
-        Kind::FireBrigade => &["ONE WATER CART: THE NEAREST BRIGADE WITH ITS CART HOME TAKES IT TO ANY FIRE AND PUTS IT OUT - NO BUCKET LINE, NO WATER NEAR NEEDED", "NOBODY WORKS HERE - THOSE NEAREST IT RUN TO IT - A SECOND FIRE WHILE THE CART IS OUT GETS ANOTHER BRIGADE OR A BUCKET LINE"],
-        Kind::SheepFarm => &["WOOL ALL YEAR, 2 A HEAD AT EACH SHEARING - TWICE IN 9 DAYS", "LAMBS IN SPRING, UP TO 16 - THINNED IN AUTUMN FOR MEAT AND HIDES"],
-        Kind::PigFarm => &["MEAT AND HIDES - TWO PIGS SLAUGHTERED WHENEVER THE PEN IS FULL (12)", "THE PIGS EAT A UNIT OF ANY FOOD BUT MEAT A DAY FOR EVERY TWO - UNFED, THEY DO NOT BREED"],
-        Kind::Stable => &["RAISES HORSES, TWO FOR EACH MINE - THEY EAT HAY", "A FED PAIR AT THE CAPSTAN MAKES A MINE DIG 30% FASTER"],
-        Kind::Brewery => &["MAKES 2 ALE FROM 2 WHEAT, POTATOES OR HONEY, FILLING A BARREL", "DRUNK AT THE ALEHOUSE, AND BY SOLDIERS - IT SPEEDS WORK AND HARDENS BLOWS"],
-        Kind::Carpenter => &["MAKES 2 BARRELS FROM 1 WOOD, A CART FROM 3, A HORSE CART FROM 5", "BARRELS: FOR THE BREWERY, MORE ROOM FOR FOOD AND ALE, FISH AND MEAT KEEP"],
-        Kind::Logistics => &["6 HAULERS WHO DO NOTHING BUT CARRY, WITH A CART OR A HORSE CART", "KEEPS CARTS, HORSE CARTS AND HAY - SPARE HORSES WAIT AT ITS RAIL"],
-        Kind::Weaponsmith => &["A SHIELD FROM 2 WOOD AND 1 IRON - A SWORD FROM 2 IRON AND 1 COAL, IRON ARMOUR FROM THE SAME AND 2 LEATHER", "WHATEVER THE GARRISONS' SWORDSMEN ARE SHORT OF - NEEDS A WOODWRIGHT AND A SMELTER FIRST"],
-        Kind::Woodwright => &["A WOODEN SPEAR FROM 1 WOOD, A WOODEN SHIELD FROM 2", "THE MILITIA'S ARMS - WANTS NO IRON"],
-        Kind::Arrowsmith => &["A BOW FROM 2 WOOD, 20 ARROWS FROM 1 WOOD AND 1 IRON - WITH NO IRON, 20 WOODEN ARROWS FROM 1 WOOD, GIVEN IRON HEADS LATER", "WOODEN ARROWS DO HARM HALF AS OFTEN - WHATEVER THE GARRISONS' BOWMEN ARE SHORT OF"],
-        Kind::Armory => &["STORES ARMS AND ARMOUR, PLENTY OF THEM", "GATHERS THEM FROM THE OTHER STORES"],
-        Kind::ArrowSupply => &["A BOX OF 600 ARROWS WHERE THE BOWMEN WANT THEM", "GATHERS ARROWS FROM THE STORES"],
-        // (What each recruit takes is their band: `hired`.)
-        Kind::Garrison => &["RAISES COMPANIES OF SWORDSMEN, BOWMEN AND MILITIA, UP TO 60 EACH - CLICK IT TO HIRE"],
-        Kind::TrainingGround => &["BY DAY THE SOLDIERS OF GARRISONS WITHIN A 20 SECOND WALK DRILL HERE, 64 AT ONCE", "16 DAYS OF DRILL: UP TO 50% MORE DAMAGE AND DEFENCE - 5% MORE FOR EACH TENTH OF IT"],
-        Kind::PavingYard => &["SETS STONE A DAY ASIDE FOR STONE ROADS - 10 TO BEGIN WITH, UP TO 100, ON ITS PANEL", "FREE HANDS PAVE THE BUSIEST WORN PATHS WITH IT, WALKED TWICE AS FAST - NO ROADS WITHOUT ONE"],
-        Kind::Mason => &["4 MASONS WHO MEND WHAT IS DAMAGED, THEN BUILD, AND ELSE HELP WHERE THEY CAN - 30% FASTER WITH TOOLS", "KEEPS WOOD, STONE, BRICKS AND IRON INGOTS FOR THE SITES, AND 2 HORSES WITH CARTS TO HAUL THEM"],
-        Kind::StoneWall => &["CLICK OR DRAG ITS FIRST LENGTH, CLICK ON FOR MORE, DRAG THE MARKERS TO MOVE AND BEND - BUILD IT IN ITS WINDOW", "SKELETONS CLIMB IT SLOWLY, GIANTS CLUB IT DOWN - ITS ENDS JOIN A WALL OR SEAL INTO ROCK AND WATER - 20 STONE A SECTION"],
-        Kind::Moat => &["A DITCH OF WATER: CLICK A WALL TO DIG ALONG THE WHOLE OF IT, OUTSIDE - OR DRAW IT AS A WALL", "A GAP IS LEFT BEFORE EACH GATEHOUSE - EVERYONE WADES IT, SLOWLY - NOTHING BURNS IT"],
-        Kind::Rampart => &["STAIRS UP ONTO A WALL WHERE IT HAS NONE: CLICK THE WALL, THEY GO ON ITS INSIDE", "A COMPANY POSTED ON THE WALL GOES UP BY THE NEAREST STAIRS - THE WHITE BARS ARE THE WAYS UP THERE ARE"],
-        Kind::Gate => &["CUT INTO A WALL WHERE IT IS CLICKED (ONE GOES IN BY ITSELF WHERE A ROAD CROSSES): THE LIVING PASS, THE DEAD MUST BATTER IT DOWN", "OF STONE, AS ITS WALL"],
-        Kind::Tower => &["ITS OWN CREW (A SLIDER ON ITS PANEL), THEN THOSE HIDING IN IT, THEN THE GUARDS", "10 BOWS ON TOP, NEARLY TWICE AS FAR - SET BY A WALL, IT GOES ONTO IT", "OF STONE, IT DOES NOT BURN"],
-        Kind::Ballista => &["WORKED BY ITS OWN CREW OF TWO (STAFF BALLISTA), OR TWO OF A COMPANY POSTED BY IT - NEVER THE GUARDS", "A BOLT AT THE NEAREST GIANT, ELSE THE NEAREST OF THE DEAD, THREE TIMES A BOW'S REACH: 10 (A GIANT TAKES 40)", "ON AN OCTAGONAL TOWER OF STONE, WHICH DOES NOT BURN - SET BY A WALL, IT GOES ONTO IT"],
-        _ => &[],
-    };
-    lines.iter().map(|l| l.to_string()).collect()
 }
 
 /// Breaks a line of text into lines no wider than `width`, at its " - "
@@ -815,7 +795,9 @@ fn wrap(line: &str, width: i32) -> Vec<String> {
         for word in p.split(' ') {
             let last = parts.last_mut().unwrap();
             if !last.is_empty() && text_width(&format!("{last} {word}")) > width {
-                parts.push(word.to_string());
+                // (Mid-sentence: in lower case, which `shown` keeps.)
+                let mid = !last.ends_with(['.', '!', '?', ':']);
+                parts.push(if mid { word.to_ascii_lowercase() } else { word.to_string() });
             } else if last.is_empty() {
                 last.push_str(word);
             } else {
@@ -1488,8 +1470,9 @@ fn list_layout(items: &[(&str, Button)], tabs: &Layout, open: Option<usize>, fw:
         Some(c) if tabs.y < fh => (tabs.button(c).0, tabs.y - 5),
         _ => ((fw - w) / 2, fh - 2),
     };
-    // (Clear of the minimap at the bottom right, its left edge at `map_x`.)
-    Layout { w, h: LIST_H, per_row: 1, x: x.clamp(0, (map_x - 2 - w).max(0)), y: bottom + 2 - items.len() as i32 * (LIST_H + 2), widths: Vec::new() }
+    // (Clear of the side buttons, drawn over it otherwise, and of the
+    // minimap at the bottom right, its left edge at `map_x`.)
+    Layout { w, h: LIST_H, per_row: 1, x: x.clamp(beside_side_buttons(), (map_x - 2 - w).max(beside_side_buttons())), y: bottom + 2 - items.len() as i32 * (LIST_H + 2), widths: Vec::new() }
 }
 
 impl Session {
@@ -2156,7 +2139,7 @@ impl Session {
         // (The town screen under it is not clicked through it.)
         let town = self.town_panel(fw as i32, fh as i32);
         let on_people = !on_orders && town.as_ref().is_some_and(|&(x, y, w, h, _)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
-        let town_row = town.as_ref().and_then(|(_, y, _, _, card)| card.row_at(*y, input.my)).map_or(-1, |k| k as i32);
+        let town_pick = town.as_ref().and_then(|(x, y, _, _, card)| card.choice_at(*x, *y, input.mx, input.my));
         let cap_hit = town.as_ref().filter(|_| on_people).and_then(|(x, y, _, _, card)| card.cap_at(*x, *y, input.mx, input.my));
         // A store's panel: a click on a good's line moves it on to the next setting.
         // A card whose building is gone closes.
@@ -2468,10 +2451,10 @@ impl Session {
             if let Some(act) = army_hit {
                 self.army_act(act);
             }
-            if on_people && town_row == WAR_LINE {
+            if on_people && town_pick == Some(0) {
                 (self.war, self.pinned) = (!self.war, None);
             }
-            if on_people && town_row == ORDER_LINE {
+            if on_people && town_pick == Some(1) {
                 self.orders = !self.orders;
             }
             // The population lock: the padlock locks or opens it, - and +
@@ -2499,7 +2482,7 @@ impl Session {
                 self.moving = Some((Panel::War, input.mx - x, input.my - y));
             } else if let (true, None, Some(b)) = (on_orders, order_hit, orders.as_ref()) {
                 self.moving = Some((Panel::Orders, input.mx - b.x, input.my - b.y));
-            } else if let (true, Some((x, y, ..))) = (on_people && town_row != WAR_LINE && town_row != ORDER_LINE && cap_hit.is_none(), town.as_ref()) {
+            } else if let (true, Some((x, y, ..))) = (on_people && town_pick.is_none() && cap_hit.is_none(), town.as_ref()) {
                 self.moving = Some((Panel::Town, input.mx - x, input.my - y));
             } else if let Some(p) = army_panels.iter().find(|p| p.close == Some(Close::Plan) && p.contains(input.mx, input.my)).filter(|_| army_hit.is_none()) {
                 self.moving = Some((Panel::Plan, input.mx - p.x, input.my - p.y));
@@ -3370,18 +3353,17 @@ impl Session {
         // out like a building's card (the owner, 2026-11-22): their title,
         // a rule; what they do and why (`Game::explain`); what they have with
         // them as a store's goods are listed, icon, name and figure
-        // (`Game::carried_by`); a rule, and how to let them go.
+        // (`Game::carried_by`).
         if let Some(n) = self.watched.and_then(|id| self.game.npcs.iter().find(|n| n.id == id)) {
             let title = self.game.who(n);
             let lines: Vec<String> = self.game.explain(n).iter().flat_map(|l| wrap(l, (fw as i32 / 2).max(160))).collect();
             let carried = self.game.carried_by(n);
-            let close = "ESC OR A CLICK ELSEWHERE LETS THEM GO";
             const RULE_H: i32 = 5;
             const ROW_H: i32 = LINE + 2;
             let figure_w = carried.iter().map(|(.., k)| text_width(&k.to_string())).max().unwrap_or(0) + CHAR_W;
             let carry_h = LINE + RULE_H + carried.len().max(1) as i32 * ROW_H;
-            let w = lines.iter().map(|l| text_width(l)).chain([text_width(&title), text_width(close)]).chain(carried.iter().map(|(_, name, _)| art::TOP_ICON + 3 + figure_w + text_width(name))).chain([text_width(&title) + 40]).max().unwrap_or(0) + 2 * NOTE_PAD;
-            let h = (lines.len() as i32 + 2) * LINE + 2 * RULE_H + carry_h + 2 * NOTE_PAD - 3;
+            let w = lines.iter().map(|l| text_width(l)).chain(carried.iter().map(|(_, name, _)| art::TOP_ICON + 3 + figure_w + text_width(name))).chain([text_width(&title) + 40]).max().unwrap_or(0) + 2 * NOTE_PAD;
+            let h = (lines.len() as i32 + 1) * LINE + RULE_H + carry_h + 2 * NOTE_PAD;
             // (Right of the left-hand buttons, so as not to cover them.)
             let (x, y) = (beside_side_buttons(), TOP_BAR + 4);
             art::note_box(ui, x, y, w, h);
@@ -3412,9 +3394,6 @@ impl Session {
                 text(ui, px + art::TOP_ICON + 3 + figure_w, ty, name, INK);
                 py += ROW_H;
             }
-            ui.rect(px, py + 1, inner, 1, art::pal::WOOD_LIGHT);
-            py += RULE_H;
-            text(ui, px, py, close, DIM);
             self.close_x(ui, x, y, w, Close::Watched);
         }
         if let Some(card) = hover_card {
@@ -4408,9 +4387,9 @@ impl Session {
     }
 
     /// The town screen, as a card (in pictures since 2026-11-23, each with
-    /// its words in a tip): the people, the lines that open the war panel and
-    /// the work order (rows WAR_LINE and ORDER_LINE), who does what, the
-    /// houses, yesterday, and how the year looks.
+    /// its words in a tip): the people, the buttons that open the war panel and
+    /// the work order, who does what, the houses, yesterday, and how the year
+    /// looks.
     fn town_card(&self) -> card::Card {
         use card::{Mark, Row};
         let g = &self.game;
@@ -4441,8 +4420,8 @@ impl Session {
                 mark(Mark::Child, c.children.to_string(), INK, format!("CHILDREN {}", c.children)),
             ]),
             Row::Cap { locked: g.pop_locked, people: g.villagers() as u32, cap: g.pop_cap, typing: self.typing.as_ref().filter(|t| t.0 == CAP_TYPING).map(|t| t.2.clone()) },
-            Row::Line("WAR - CLICK FOR THE WAR PANEL".to_string(), WARN),
-            Row::Line(if self.orders { "WORK ORDER - CLICK TO HIDE" } else { "WORK ORDER - CLICK TO OPEN" }.to_string(), DIM),
+            // (Neither pressed in: both panels can be open at once.)
+            Row::Choice(["WAR", "WORK ORDER"], 2),
             Row::Rule,
             Row::Heading("WORK".to_string()),
             Row::Table(vec![
@@ -4489,7 +4468,6 @@ impl Session {
                 ),
             ]),
             Row::Table(vec![mark(Mark::Good(Cargo::Wood), format!("{fuel}/{winter_fuel}"), if fuel < winter_fuel { WARN } else { GOOD }, format!("FUEL {fuel} - WINTER NEEDS {winter_fuel}"))]),
-            Row::Line("TAB OR THE HOUSE AT THE LEFT: HIDE - DRAG TO MOVE".to_string(), DIM),
         ];
         card::Card { title: "THE TOWN".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
     }
@@ -4854,7 +4832,7 @@ impl Session {
         // (since 2026-11-23, `icon-cards-plan.md`; a line of words each before).
         let marks = |m: Vec<card::MarkItem>| (String::new(), String::new(), INK, Vec::new(), m);
         let warn_if = |n: usize| if n > 0 { WARN } else { DIM };
-        let mut lines = vec![row("WAR - DRAG TO MOVE", String::new(), DIM)];
+        let mut lines = vec![row("WAR", String::new(), DIM)];
         // Ours and theirs: soldiers, who can be spared, the dead on the map,
         // ours out and the companies out.
         let out = g.soldiers.iter().filter(|s| s.visible()).count();
@@ -4928,7 +4906,7 @@ impl Session {
         // disband lets its soldiers go.
         let pages = g.companies.len().div_ceil(COMPANY_PAGE).max(1);
         let page = self.war_page % pages;
-        let mut line = if g.companies.is_empty() { "NO COMPANY YET - HIRE ONE IN A GARRISON".to_string() } else { "COMPANIES - CLICK ONE TO FIND IT  ".to_string() };
+        let mut line = if g.companies.is_empty() { "NO COMPANY YET - HIRE ONE IN A GARRISON".to_string() } else { "COMPANIES  ".to_string() };
         let mut acts = Vec::new();
         if pages > 1 {
             let more = format!("MORE {}/{pages}", page + 1);
@@ -5463,12 +5441,12 @@ impl Session {
         // (A row as high as a build menu button's picture, the name where the build menu has it.)
         let (row_h, name_x) = (art::BUILDING_ICON + 2, 17);
         let row_w = |(_, name, rest): &(usize, &str, String)| name_x + text_width(name) + 2 * CHAR_W + text_width(rest);
-        let foot = if rows.is_empty() { "NOTHING MAKES IT YET - ESC CLOSES" } else { "ESC CLOSES - CLICK A ROW TO SEE IT" };
+        let foot = if rows.is_empty() { "NOTHING MAKES IT YET" } else { "" };
         // (Under the heading, the store its goods are kept in and how full.)
         let fill = store_fill(g, goods);
         let fill_h = if fill.is_some() { row_h } else { 0 };
         let w = lines.iter().map(row_w).chain([text_width(foot), text_width(&head) + 24, store_fill_w(fill)]).max().unwrap_or(0) + 2 * NOTE_PAD + 3;
-        let h = 2 * LINE + fill_h + lines.len() as i32 * row_h + 2 * NOTE_PAD;
+        let h = if foot.is_empty() { LINE } else { 2 * LINE } + fill_h + lines.len() as i32 * row_h + 2 * NOTE_PAD;
         let (fw, fh) = (frame.w as i32, frame.h as i32);
         let x = (self.detail_x.get() - 4).clamp(beside_side_buttons(), (fw - w - 1).max(beside_side_buttons()));
         let (x, y) = on_screen((x, TOP_BAR + 1), w, h, fw, fh);
@@ -5906,24 +5884,21 @@ impl Session {
                 if !people.is_empty() {
                     lines.push(MenuTip::Text(people, INK));
                 }
-                // (A workshop's "makes so much from so much" is its band.)
-                let described = kind_makes(kind).into_iter().skip(usize::from(recipe(kind).is_some()));
-                lines.extend(described.map(|l| MenuTip::Text(l, DIM)));
-                if kind == Kind::Smithy {
-                    lines.push(MenuTip::Text("FORGES ONLY AS MANY TOOLS AS THERE ARE HANDS TO USE THEM".to_string(), DIM));
-                }
-                if kind == Kind::Farm {
-                    lines.push(MenuTip::Text(format!("TAKES {FARM_HELPERS} MORE HANDS WHILE SOWING OR REAPING"), DIM));
+                let says = kind_makes(kind);
+                if !says.is_empty() {
+                    lines.push(MenuTip::Text(says.to_string(), DIM));
                 }
                 // (No "USES TOOLS" line since 2026-11-29, the owner's: the
                 // building's card tells of its tools.)
             } else {
                 lines.push(MenuTip::Text("REMOVES A BUILDING OR SITE".to_string(), DIM));
             }
+            // (No wider than the room beside the list, not to cover it.)
+            let room = (layout.x - 4).max(fw - layout.x - layout.w - 4) - 2 * NOTE_PAD;
             let lines: Vec<MenuTip> = lines
                 .into_iter()
                 .flat_map(|t| match t {
-                    MenuTip::Text(l, c) => wrap(&l, fw - 16).into_iter().map(|part| MenuTip::Text(part, c)).collect(),
+                    MenuTip::Text(l, c) => wrap(&l, room).into_iter().map(|part| MenuTip::Text(part, c)).collect(),
                     t => vec![t],
                 })
                 .collect();
@@ -7319,11 +7294,22 @@ mod tests {
         assert!(s.war_tip(480, 270, x + w + 5, y + 3).is_none(), "none off the panel");
     }
 
-    /// The town screen is a card: its war line opens the war panel, its
-    /// work order line the work order, wherever the rows fall; its figures
-    /// have tips.
+    /// What the build menu says of a building is one short line (the owner,
+    /// 2026-12-04), so its tip keeps beside the list.
     #[test]
-    fn the_town_screen_lines_open_their_panels() {
+    fn the_build_menu_says_one_short_line() {
+        for tool in MENU.iter().flat_map(|(_, tools)| tools.iter()) {
+            if let Tool::Build(kind) = tool {
+                let says = kind_makes(*kind);
+                assert!(text_width(says) <= 200, "{}: {says}", kind.name());
+            }
+        }
+    }
+
+    /// The town screen is a card: its WAR button opens the war panel, its
+    /// WORK ORDER button the work order; its figures have tips.
+    #[test]
+    fn the_town_screen_buttons_open_their_panels() {
         use crate::sim::building::Pose;
         let mut game = Game::with_world(crate::world::World::blank(512), 3);
         game.autonomy = false;
@@ -7334,11 +7320,11 @@ mod tests {
         let (w, h) = (480, 270);
         let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
         let (x, y, tw, th, card) = s.town_panel(w as i32, h as i32).expect("the town screen");
-        let row_y = |k: usize| (y..y + th).find(|&my| card.row_at(y, my) == Some(k)).expect("the row");
-        let (wy, oy) = (row_y(WAR_LINE as usize), row_y(ORDER_LINE as usize));
-        let click = |s: &mut Session, my: i32, world: &mut Frame, ui: &mut Frame| {
-            s.frame(&Input { mx: x + 30, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
-            s.frame(&Input { mx: x + 30, my, ..Default::default() }, 0.0, world, ui);
+        let spot = |k: usize| (x..x + tw).flat_map(|mx| (y..y + th).map(move |my| (mx, my))).find(|&(mx, my)| card.choice_at(x, y, mx, my) == Some(k)).expect("the button");
+        let (wy, oy) = (spot(0), spot(1));
+        let click = |s: &mut Session, (mx, my): (i32, i32), world: &mut Frame, ui: &mut Frame| {
+            s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx, my, ..Default::default() }, 0.0, world, ui);
         };
         click(&mut s, oy, &mut world, &mut ui);
         assert!(s.orders, "the work order opened");

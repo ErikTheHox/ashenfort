@@ -2352,7 +2352,7 @@ when a fed horse is there; anyone fetching from a store takes one there and take
 the load is in; a mine's or forester's own cart); a line for each thing that makes them faster (green) or slower (red), with
 how much (since 2026-12-03, see *Bonuses*); and under CARRIES all they have with them, listed as a
 store's goods are - icon, how many, name: the hand cart or horse cart, the load, a bow and its
-iron and wooden arrows, the coat (since 2026-12-03, the owner's; a line of words before). A rule sets off the line on how to let them go. (Their home and work, and the
+iron and wooden arrows, the coat (since 2026-12-03, the owner's; a line of words before). (Their home and work, and the
 next stop on their way, were taken off on 2026-11-22, the owner's.) A free hand standing about says why there is
 nothing to do: no site, no load, every site manned, haulers waiting for loads, and the wood,
 food and stone the town wants already in store.

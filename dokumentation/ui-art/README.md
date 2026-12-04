@@ -62,7 +62,7 @@ its atlas (`assets/ui/font/a_bold12.png`) into the game's glyph table; the
 marks it lacks keep the old hand-drawn 5x7 (`tools/font5x7.py`). Å Ä Ö å ä ö are made by
 `tools/font_atlas.py` from its own A, O, a, o and the i's dot (`EXTRA`, 2026-12-01), for the
 website's Swedish headings; the game's text is ASCII and does not draw them. Shown in
-sentence case: "People 41", "War - click for the war panel"; keys and figures
+sentence case: "People 41", "Where the food is made"; keys and figures
 (F8, X2, Y1, 606/1100, M) as written.
 
 Pictures (480x270 UI, the default on a 1080p screen):

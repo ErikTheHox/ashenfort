@@ -61,17 +61,18 @@ pub fn width_as_is(s: &str) -> i32 {
 }
 
 /// How a UI string is shown: in sentence case. The same length as `s`, so
-/// positions counted in letters still hold.
+/// positions counted in letters still hold. One whose first word is in lower
+/// case goes on from a line above (`ui::wrap`), and starts with no capital.
 pub fn shown(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     // A capital is due: at the start, and after the end of a sentence.
-    let mut capital = true;
+    let mut capital = !s.chars().find(char::is_ascii_alphabetic).is_some_and(|c| c.is_ascii_lowercase());
     for word in s.split_inclusive(' ') {
         let bare = word.trim_matches(|c: char| !c.is_ascii_alphanumeric());
         let letters = bare.chars().filter(|c| c.is_ascii_alphabetic()).count();
         // Keys and figures as written: F8, X2, Y1, 606/1100, M, (M), II.
         // (But "a" is a word.)
-        let keep = bare.chars().any(|c| c.is_ascii_digit()) || (letters == 1 && bare != "A") || bare == "II";
+        let keep = bare.chars().any(|c| c.is_ascii_digit()) || (letters == 1 && !bare.eq_ignore_ascii_case("A")) || bare.eq_ignore_ascii_case("II");
         let mut first = true;
         for c in word.chars() {
             if c.is_ascii_alphabetic() {
@@ -165,5 +166,6 @@ mod tests {
         assert_eq!(shown("HOLDS 606/1100 FORAGE. THE VILLAGE"), "Holds 606/1100 forage. The village");
         assert_eq!(shown("ON THE MAP: 0 OF THE DEAD"), "On the map: 0 of the dead");
         assert_eq!(shown("CLICK A LINE - PRESS T"), "Click a line - press T");
+        assert_eq!(shown("civil ONE: THE VILLAGE"), "civil one: The village", "a line gone on from the one above");
     }
 }
