@@ -631,10 +631,10 @@ other castle-building games; the rules are our own.
   is known once seen.
 - **Lairs** (since 2026-12-03, the owner: "make the world spawn with groups of enemies already on
   it, they will not move or attack unprovoked"; [lairs-plan.md](lairs-plan.md), pictures in
-  [lairs/](lairs/README.md)): a new map has groups of the dead asleep on it. They lie within 25% of
-  the side from the edge on the smallest map, 28% on the normal and 40% on the largest
-  (`LAIR_BAND`), 800 px and more from the start, 200 px and more from an old road, none west of a
-  valley's start.
+  [lairs/](lairs/README.md)): a new map has groups of the dead asleep on it, 800 px and more
+  from the start, 200 px and more from an old road, none west of a valley's start. The ore's guards
+  and the camps lie within 25% of the side from the edge on the smallest map, 28% on the normal and
+  40% on the largest (`LAIR_BAND`).
   - **On ore:** 10 skeletons on stone and 15 on coal (every other node of each is free), 15 and a
     giant on iron, 20 and two giants on sulphur, 20 and three on crystal. One lair to 250 px.
   - **The home hills** (wherever they lie, near a road or west of a valley's start too): 8 skeletons
