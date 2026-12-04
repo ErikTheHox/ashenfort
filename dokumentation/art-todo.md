@@ -22,7 +22,12 @@ down the list. When an image is done, take its entry off this list in the same c
 
 ## Waiting
 
-Nothing (2026-11-30). The last seven - the eggs, food's mushroom, the henhouse, the woodwright,
+Three, drawn by a script on 2026-12-04 for want of the key; each made by the command its list gives:
+
+- `assets/ui/buildings/stakes.png` and `assets/ui/buildings/powder_mine.png` (`tools/building_icons.txt`)
+- `assets/ui/tabs/walls.png` (`tools/tab_icons.txt`): the stone wall's picture made smaller
+
+Before them (2026-11-30): the last seven - the eggs, food's mushroom, the henhouse, the woodwright,
 the stone gatehouse, the top bar's necromancer and the Resources tab - were generated with
 PixelLab that day, from their lines in `tools/*_icons.txt` with the commands those files give,
 seeds 3, 7, 11, 5, 11, 7 and 3 (the mushroom, woodwright and tab on a second seed: the first had

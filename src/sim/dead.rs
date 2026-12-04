@@ -3194,7 +3194,7 @@ impl Game {
     /// a site again, `broken`, which the builders raise before any other.
     /// (Each soldier up on a section as it falls comes down with it.) Did it
     /// stand built till now?
-    fn breach(&mut self, b: u16) -> bool {
+    pub(super) fn breach(&mut self, b: u16) -> bool {
         let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return false };
         let work = bd.kind().build_work();
         let fell = bd.built;
@@ -3227,6 +3227,7 @@ impl Game {
         }
         match self.world.cover[self.world.idx(x as usize, y as usize)] {
             M_MOAT => MOAT_WADE_PACE,
+            c if is_trap(c) => MOAT_WADE_PACE,
             c if is_stone_wall(c) => 1.0,
             c if is_wall(c) && c != M_GATE => WALL_CLIMB_PACE,
             _ if self.in_water(x, y) => MOAT_WADE_PACE,
@@ -3551,11 +3552,11 @@ impl Game {
         const WAYS: [(f32, f32); 8] = [(1.0, 0.0), (0.7, 0.7), (0.0, 1.0), (-0.7, 0.7), (-1.0, 0.0), (-0.7, -0.7), (0.0, -1.0), (0.7, -0.7)];
         let (reaches, ways): (&[f32], &[(f32, f32)]) = if giant { (&[3.0, GIANT_REACH], &WAYS) } else { (&[STRIKE_REACH + 1.0], &[WAYS[0], WAYS[2], WAYS[4], WAYS[6]]) };
         let breaks = |b: &Building| match (giant, b.kind().laid() && !b.built) {
-            (true, _) => b.kind() != Kind::Moat && b.progress > 0 && (b.kind().laid() || tears(b)),
+            (true, _) => !matches!(b.kind(), Kind::Moat | Kind::Stakes) && b.progress > 0 && (b.kind().laid() || tears(b)),
             // (A skeleton tears down a wall going up, and a gatehouse
             // standing; and tears at what stands finished - what will
             // burn, and the town hall - alight or not.)
-            (false, true) => b.kind() != Kind::Moat && b.progress > 0,
+            (false, true) => !matches!(b.kind(), Kind::Moat | Kind::Stakes) && b.progress > 0,
             (false, false) => b.kind() == Kind::Gate || tears(b),
         };
         // (A skeleton never gets at a tower: `skeleton_proof`.)
@@ -3842,7 +3843,7 @@ fn burns(kind: Kind) -> bool {
     // (Nor ramparts, which are of their wall as its own stairs are.)
     // (Nor the towers, of stone: `stone_tower`.)
     // (Nor a stack of goods on the ground, nothing standing: `Kind::Stack`.)
-    !stone_tower(kind) && !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Moat | Kind::Rampart | Kind::Stack)
+    !stone_tower(kind) && !matches!(kind, Kind::TownHall | Kind::Armory | Kind::StoneWall | Kind::Gate | Kind::Bridge | Kind::FirePit | Kind::Moat | Kind::Stakes | Kind::PowderMine | Kind::Rampart | Kind::Stack)
 }
 
 /// A place to hide from the dead in: a hub. (Not among the graves till the
