@@ -3707,7 +3707,7 @@ impl Game {
         for &i in &present {
             if self.buildings[i as usize].as_ref().is_some_and(|b| b.built && !matches!(b.kind(), Kind::Tent | Kind::CampFire)) {
                 self.clear_stones(i);
-            } else if self.to_clear(i, (0.0, 0.0)).is_some() && let Some(b) = self.buildings[i as usize].as_mut().filter(|b| b.progress == 0) {
+            } else if self.to_clear(i, (0.0, 0.0)).is_some() && let Some(b) = self.buildings[i as usize].as_mut().filter(|b| !b.built && b.progress == 0) {
                 b.trees = true;
             }
         }
