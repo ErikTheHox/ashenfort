@@ -5005,6 +5005,8 @@ For npc i want the count in the top left menu just to count "adults" children ca
 1: yes. 2:yes this is fine.
 How fast can someone speed run the tech tree, can we slow it down a little without sacrifice the gameplay. do simulltions report back to me what you thinks
 do the increase in iron cost for buildings. and lookinto the mine
+now reserch game features that this game is missing in comparrison to games like they are billions and similar games
+lets look into traps, what can we potentialy do
 
 == Session a28aca86 (2026-12-03) ==
 Lets make the world spawn with groups of enemies already on it, they will not move or attack unprovoked. only spawn like 25% from the world edge on the smallest map, and 40% from the edge on the largest map size. think how to make it  that tehy protect things, like they protect the mines/quarrys. they dont appear near the roads (we want the imigrants to be able to run of and set up camp in some clearing nearby without getting slaughtered). maybe some camp sites, a single necron as a leader, with 20-40 skeletons living there some hounds. around the mine sight 1-3 giants can stay depending on the value of the resource, stone/coal just base units. iron 1 giant. crystals / sulphur, yes here 2+ giants. look how other games does it like they are billions and similar games reserch, and plan how to solve this to make the game more interesting, force the player to create a small group of militia early to clear out camps of enemies.
@@ -5026,6 +5028,7 @@ look over windows/modal, check what has to much text what can be improved
 yes, shorten the description for all towers
 LEts go over the start of the game, the first building of the town hall, this model at the start of the game is not needed
 yes do both
+check what happens to all buildings if there is stone at the entrence or in it workara. we should probably just have that stone cut instantly
 
 == Session dbbd04f4 (2026-12-03) ==
 Lets rework the storage yard and barn. i want the inventory menu to be like the "statistics", but we can have 2 columns instead of one. I think a cechkbox  left of the icon (this is if the building recives the resource). in the top we want a button "check all" and "clear". like statistics we have a number field with +- on the side. 0 is no target. but if you set 100, haulers will want to fill up to that number of that resource. if a building does not accept a resource and there is it haulers will remove it, if there is space. We are gonna remove the flag we hade before if the building is taking or sending out. everything above target is free to move to any other building for any reason. if a hauler can pick resources to that exist above limit in one storage it shold prefer it, but it is still gonna be a weighted decision so he does not travvel across the world just to pick 5 leather. If material is targeting a producing building, then there is no restiction on where to pick the resource(target value is ignored). so workers/haulers can pick resources from closes storage to fill a building to produce new items. Haulers if they dont have "priority" work or any other real work (we still want a minimum of like 10% of all work trip to be moving goods to fill yards with targets if there is posibility to move from one storage that has more resources than they have targeted.
@@ -5838,3 +5841,6 @@ Answered:
 2026-12-04 09:51 UTC  PR #273: A mine no longer stops for good for a loose stone behind its own hut; the sulphur quarry, crystal mine, black powder maker and cannon maker cost more iron
 2026-12-04 09:59 UTC  PR #274: No window over the start of a new game - the town hall is in hand at once
 2026-12-04 10:13 UTC  PR #275: The minimap is up from the start of a game; the top bar's counters and the left-hand buttons come once the town hall stands
+2026-12-04 11:12 UTC  PR #276: Loose stones at a building are cut at once as it is placed - under it, in its yard and before its door
+2026-12-04 11:18 UTC  PR #277: Research: what the game lacks beside They Are Billions and games like it (dokumentation/genre-comparison.md)
+2026-12-04 11:32 UTC  PR #278: Research: traps before the walls, the options (dokumentation/traps-plan.md)

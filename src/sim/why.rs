@@ -75,7 +75,7 @@ impl Game {
                     return Some(Why::NoMaterial(c));
                 }
             }
-            let building = self.npcs.iter().any(|n| n.site == i && matches!(n.state, State::Build | State::ToBuild | State::Chop | State::Stones));
+            let building = self.npcs.iter().any(|n| n.site == i && matches!(n.state, State::Build | State::ToBuild | State::Chop));
             return Some(if building { Why::Working } else if self.at_rest() { Why::Evening } else { Why::NoBuilder });
         }
         if kind.jobs() == 0 || kind == Kind::TownHall {

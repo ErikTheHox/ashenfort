@@ -391,6 +391,8 @@ pub const START_HAY: u32 = 40;
 /// How far round a building's footprint its site's trees are felled first
 /// (clearance), so no crown hangs over it.
 pub const SITE_MARGIN: f32 = 2.0;
+/// How far round a building's door loose stones are cut (`Game::clear_stones`).
+pub const DOORWAY: i32 = 5;
 /// A clearer fells a crown from within this of it.
 pub const CLEAR_REACH: f32 = 2.5;
 /// A feller stopped short of a tree's middle - a wall, water in the way -

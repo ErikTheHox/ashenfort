@@ -3571,7 +3571,7 @@ impl Pose {
         let parts = self.parts();
         self.pixels(0.0, |x, y, u, v| {
             let i = world.idx(x as usize, y as usize);
-            // (Loose stones on a site lie till they are mined: `site_stone`.)
+            // (Loose stones lie till they are cut, a moment later: `Game::clear_stones`.)
             if world.cover[i] == C_STONES && progress < 1.0 {
                 return;
             }
@@ -4123,7 +4123,7 @@ impl Pose {
     /// mine's horse gin and pen, an animal farm's pen.
     /// Nothing for a building without one. Cleared of trees and
     /// loose stones with the rest of the site (`Game::site_tree`,
-    /// `Game::site_stone`; the owner's, 2026-11-29).
+    /// `Game::clear_stones`; the owner's, 2026-11-29).
     pub fn yard_ground(&self, mut f: impl FnMut(i32, i32) -> bool) -> Option<(i32, i32)> {
         let pen = self.pen_box();
         let ((u0, u1), (v0, v1)) = match (pen, self.kind) {
@@ -4154,17 +4154,6 @@ impl Pose {
     /// pen, are to be: the ground its people clear before anything else.
     pub fn tree_in_gin(&self, world: &World) -> Option<(i32, i32)> {
         self.yard_ground(|x, y| world.inside(x, y) && world.canopy[world.idx(x as usize, y as usize)] != 0)
-    }
-
-    /// A loose stone lying on its yard's ground: the square of the stone map
-    /// it is in.
-    pub fn stone_in_gin(&self, world: &World) -> Option<usize> {
-        let mut cell = None;
-        self.yard_ground(|x, y| {
-            cell = (world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] == C_STONES).then(|| world.stone_at(x, y)).flatten();
-            cell.is_some()
-        });
-        cell
     }
 
     /// Where a dock's fisher stands on the pier, by their boat (`k`: which of
@@ -4547,11 +4536,6 @@ pub struct Building {
     /// A site with trees still standing on it: they are felled first -
     /// clearance - and lie on it as its first timber (`Game::site_tree`).
     pub trees: bool,
-    /// A site with loose stones on its ground: once its trees are down they
-    /// are mined - clearance too - toward its stone (`Game::site_stone`;
-    /// the owner, 2026-11-26).
-    #[serde(default)]
-    pub stones: bool,
     /// A town hall's or a town planner's "auto build" box unticked: the
     /// villagers found nothing of their own in its build area (the owner,
     /// 2026-11-26: a new game's town hall starts with it unticked, a town

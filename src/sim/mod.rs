@@ -1166,9 +1166,6 @@ impl Game {
                 if self.buildings[i].as_ref().is_some_and(|b| !b.built && b.trees) && self.site_tree(i as u16, (0.0, 0.0)).is_none() {
                     self.buildings[i].as_mut().unwrap().trees = false;
                 }
-                if self.buildings[i].as_ref().is_some_and(|b| !b.built && b.stones) && self.site_stone(i as u16, (0.0, 0.0)).is_none() {
-                    self.buildings[i].as_mut().unwrap().stones = false;
-                }
             }
         }
 
@@ -2756,6 +2753,7 @@ impl Game {
         }
         b.restamp(&mut self.world);
         self.buildings[i as usize] = Some(b);
+        self.clear_stones(i);
         self.rebuild_nav_around(&sheds);
         Ok(())
     }
@@ -2903,7 +2901,6 @@ impl Game {
             mend: 0,
             carts_out: 0,
             trees: false,
-            stones: false,
             auto_off: false,
             winding: 0,
             aim: (0.0, 0.0),
@@ -3094,40 +3091,65 @@ impl Game {
             }
         }
         let trees = self.site_tree(idx as u16, (pose.x, pose.y)).is_some();
-        let stones = self.site_stone(idx as u16, (pose.x, pose.y)).is_some();
         if let Some(b) = self.buildings[idx].as_mut() {
-            (b.trees, b.stones) = (trees, stones);
+            b.trees = trees;
         }
+        self.clear_stones(idx as u16);
         Ok(idx as u16)
     }
 
-    /// The middle of the loose stone on site `i`'s ground (its yard's too:
-    /// `Pose::yard_ground`) nearest `from`, and
-    /// the stone it gives, if any (since 2026-11-26). A wall's or a moat's
-    /// takes its stones as it is laid: none.
-    pub(crate) fn site_stone(&self, i: u16, from: (f32, f32)) -> Option<((f32, f32), u8)> {
-        let b = self.buildings.get(i as usize)?.as_ref()?;
-        if b.line.is_some() {
-            return None;
-        }
+    /// Cuts every loose stone on building `i`'s ground at once (the owner's,
+    /// 2026-12-04; its builders mined them one by one till then): under it
+    /// and SITE_MARGIN round it, on its yard's ground (`Pose::yard_ground`,
+    /// `Pose::owns`) and before its door. The stone goes toward the building
+    /// as far as it wants it, the rest into the stores. (A wall or a moat is
+    /// laid over the stones in its way.)
+    pub(crate) fn clear_stones(&mut self, i: u16) {
+        let Some(b) = self.buildings.get(i as usize).and_then(|b| b.as_ref()).filter(|b| b.line.is_none()) else { return };
         let w = &self.world;
         let mut cells: Vec<usize> = Vec::new();
-        b.pose.pixels(0.0, |x, y, _, _| {
+        let mut look = |x: i32, y: i32| {
             if w.inside(x, y) && w.cover[w.idx(x as usize, y as usize)] == C_STONES && let Some(c) = w.stone_at(x, y) && !cells.contains(&c) {
                 cells.push(c);
             }
-        });
-        // (And on its yard's ground: a pen, a horse gin.)
+        };
+        b.pose.pixels(SITE_MARGIN, |x, y, _, _| look(x, y));
         b.pose.yard_ground(|x, y| {
-            if w.inside(x, y) && w.cover[w.idx(x as usize, y as usize)] == C_STONES && let Some(c) = w.stone_at(x, y) && !cells.contains(&c) {
-                cells.push(c);
-            }
+            look(x, y);
             false
         });
-        cells.into_iter().filter_map(|c| w.stone(c)).map(|s| ((s.cx(), s.cy()), s.size)).min_by(|a, b| {
-            let d = |p: (f32, f32)| (p.0 - from.0).powi(2) + (p.1 - from.1).powi(2);
-            d(a.0).total_cmp(&d(b.0))
-        })
+        // (An alehouse's drinking yard, the lane to a pen's gate.)
+        if b.kind().keeps_ground() {
+            let r = b.pose.reach_all() as i32 + 1;
+            for (x, y) in (-r..=r).flat_map(|dy| (-r..=r).map(move |dx| (b.pose.x as i32 + dx, b.pose.y as i32 + dy))) {
+                if b.pose.owns(x as f32 + 0.5, y as f32 + 0.5) {
+                    look(x, y);
+                }
+            }
+        }
+        for (dx, dy) in (-DOORWAY..=DOORWAY).flat_map(|dy| (-DOORWAY..=DOORWAY).map(move |dx| (dx, dy))) {
+            look(b.door.0 as i32 + dx, b.door.1 as i32 + dy);
+        }
+        if cells.is_empty() {
+            return;
+        }
+        let got: u32 = cells.into_iter().map(|c| self.world.mine_stone(c) as u32).sum();
+        let work = b.kind().build_work().max(1);
+        let done = b.progress.min(work);
+        // (A site's own ground where they lay.)
+        if !b.built {
+            b.pose.stamp(&mut self.world, b.style, done as f32 / work as f32, 0);
+        }
+        let cost = b.kind().build_costs().iter().find(|(c, _)| *c == Cargo::Stone).map_or(0, |&(_, c)| c);
+        let wanted = if self.keeps_stock(i) { 0 } else { (cost - done * cost / work).saturating_sub(b.goods[Cargo::Stone as usize]) };
+        let mut put = got.min(wanted);
+        if let Some(Some(b)) = self.buildings.get_mut(i as usize) {
+            b.goods[Cargo::Stone as usize] += put;
+        }
+        if let Some(hall) = self.hall {
+            put += self.put_whole(hall, Cargo::Stone, got - put);
+        }
+        self.tally(Cargo::Stone, put, 0);
     }
 
     /// The nearest point to `from` of a tree still standing on site `i` (its
@@ -3308,7 +3330,7 @@ impl Game {
             self.roomy.push(idx);
         }
         // (Whatever canopy is left over it goes: one put up whole was never cleared.)
-        (b.trees, b.stones) = (false, false);
+        b.trees = false;
         match b.line.as_deref() {
             Some(p) => {
                 p.clear(&mut self.world);
@@ -3670,6 +3692,10 @@ impl Game {
             let pose = b.pose;
             b.restamp(&mut self.world);
             self.rebuild_nav_around(&pose);
+        }
+        // Loose stones at a building, before 2026-12-04.
+        for &i in &present {
+            self.clear_stones(i);
         }
         let mut seen = [false; building::KINDS];
         self.order.retain(|&k| TRADES.contains(&k) && !std::mem::replace(&mut seen[k as usize], true));

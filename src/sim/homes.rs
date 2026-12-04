@@ -281,6 +281,7 @@ impl Game {
         pose.clear_ground(&mut self.world, door);
         h.restamp(&mut self.world);
         self.buildings[a as usize] = Some(h);
+        self.clear_stones(a);
         self.rebuild_nav_around(&pose);
         self.cheers.push(a);
     }

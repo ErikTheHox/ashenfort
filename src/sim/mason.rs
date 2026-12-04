@@ -81,7 +81,7 @@ impl Game {
             let open = list.iter().filter_map(|&i| self.buildings[i as usize].as_ref().filter(|b| ok(i, b)).map(|b| (i, far(i, b))));
             open.min_by(|a, b| a.1.total_cmp(&b.1)).map(|(i, _)| i)
         };
-        let site = |i: u16, b: &Building| !b.built && b.builders < b.kind().max_builders() && (b.trees || b.stones || self.can_build(i)) && self.safe_to_build(i);
+        let site = |i: u16, b: &Building| !b.built && b.builders < b.kind().max_builders() && (b.trees || self.can_build(i)) && self.safe_to_build(i);
         // (What the yard holds is fetched from there, with one of its carts.)
         let yard = self.buildings.get(n.job as usize).and_then(|b| b.as_ref());
         let holds = |c: Cargo| yard.is_some_and(|b| b.goods[c as usize] > 0);
