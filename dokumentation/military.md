@@ -240,6 +240,9 @@ other castle-building games; the rules are our own.
     guard rode on after flyers over a lake): its blades keep their places, striking only what
     comes within reach, its bows shoot in passing; once there, its order again
     (`Company::marching`).
+    **With Ctrl held** (click or line; since 2026-12-04, the owner's) it fights what it meets on
+    the way - the dead within a bow's reach (90 px) that it can walk straight to - and then goes on
+    (`Company::sweeping`, `Command::Sweep`); onto a wall it only marches.
     Or hold the right button and drag, Total War style: the line drawn is its new front. It
     marches to the line's middle and stands there as many across as the line is long (one
     every 5 px; bowmen rows a quarter wider), facing to the line's left - drawn left to right
@@ -497,8 +500,14 @@ other castle-building games; the rules are our own.
     (till it is over) wait.
 - **In formation:** a company's front line - swordsmen, militia - stands in ranks of
   10, 5 px apart; the bowmen in rows of 12 behind it.
-  - Called out, it musters before it sets out after the dead: till all are in their places, or
-    30 seconds.
+  - Called out of its garrison, it musters before it sets out after the dead: till all are in their
+    places, or 30 seconds - not waiting for those away for arrows or their kit. Out already, it does
+    as it is told at once (both since 2026-12-04, the owner's; it mustered at every order, and one
+    bowman off for arrows held it up for the 30 seconds).
+  - **Groups** (since 2026-12-04, the owner's): `5` to `9` pick the companies kept in a group, and
+    pressed again take the view to them; with Ctrl (or Shift: a browser keeps Ctrl and a digit for
+    its tabs) they keep those picked in it. A company is in one group at most (`Company::group`,
+    saved).
   - In the field the front line of swords and shields holds; the bowmen stand behind it and
     shoot over it. It halts with the dead 20 px from its middle, or, all militia, at 10 px, or, all
     bowmen, at 63 px (on guard these stand where the dead come into reach).

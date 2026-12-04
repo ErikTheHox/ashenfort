@@ -5097,6 +5097,13 @@ lets look into icons and numbers on the, left side screen cards, the town/house 
 Answered:
   Layout: 3 fixed columns (Recommended)
 
+== Session 8422c049 (2026-12-04) ==
+what are the things we miss in the keybinding menu of ashenfort
+start with 2 and 3
+Answered:
+  Fixed keys: Greyed-out rows (Recommended)
+  Side buttons: Skip side buttons (Recommended)
+
 == Session 26336154 (2026-12-04) ==
 lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games
 do 1-4
@@ -5871,4 +5878,6 @@ Answered:
 2026-12-04 12:05 UTC  PR #281: Trees and stones at a building are cleared by hand before it goes up, and a strip of 6 px round it; no tree is only rubbed out
 2026-12-04 12:15 UTC  PR #282: A sheep gives half the wool - 1 a shearing, 2 before
 2026-12-04 12:21 UTC  PR #283: Soldiers keep apart in a fight; HOLD is a shield wall - the line kept, half the blows turned aside; the man behind steps up for one who falls; as strong in all as before
+2026-12-04 12:26 UTC  PR #285: Key bindings - Home, End, Insert, Backspace, brackets, backslash, the key left of 1 and the numpad's digits; any key with Shift or Alt held; the keys that cannot be changed listed dim
 2026-12-04 12:31 UTC  PR #284: Stakes and powder mines before the walls, on a WALLS build tab of their own
+2026-12-04 12:39 UTC  PR #286: A company out obeys at once; Ctrl + right click fights on the way; 5 to 9 pick groups of companies, Ctrl or Shift keeps them
