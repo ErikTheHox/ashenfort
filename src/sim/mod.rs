@@ -3723,6 +3723,12 @@ impl Game {
                 b.trees = true;
             }
         }
+        // Saplings not marked as growing (before 2026-12-04).
+        for &(x, y, _) in &self.saplings {
+            if let Some((cell, t)) = self.world.rooted(x, y) {
+                self.world.set_tree(cell, Some(Tree { fall: 1, ..t }));
+            }
+        }
         let mut seen = [false; building::KINDS];
         self.order.retain(|&k| TRADES.contains(&k) && !std::mem::replace(&mut seen[k as usize], true));
         for (k, &trade) in TRADES.iter().enumerate() {
