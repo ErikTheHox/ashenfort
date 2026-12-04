@@ -58,9 +58,9 @@ pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32
     macroquad::Window::from_config(conf, main_loop(setup, fixed, selftest, town));
 }
 
-/// The keys that can be bound, by the names `settings.txt` uses. (Esc and
-/// the arrow keys are not: Esc opens the menus, the arrows always move the view.)
-const KEY_NAMES: [(KeyCode, &str); 68] = [
+/// The keys that can be bound, by the names `settings.txt` uses. (Esc is
+/// not: it opens the menus.)
+const KEY_NAMES: [(KeyCode, &str); 86] = [
     (KeyCode::A, "A"), (KeyCode::B, "B"), (KeyCode::C, "C"), (KeyCode::D, "D"), (KeyCode::E, "E"), (KeyCode::F, "F"),
     (KeyCode::G, "G"), (KeyCode::H, "H"), (KeyCode::I, "I"), (KeyCode::J, "J"), (KeyCode::K, "K"), (KeyCode::L, "L"),
     (KeyCode::M, "M"), (KeyCode::N, "N"), (KeyCode::O, "O"), (KeyCode::P, "P"), (KeyCode::Q, "Q"), (KeyCode::R, "R"),
@@ -76,6 +76,18 @@ const KEY_NAMES: [(KeyCode, &str); 68] = [
     // (The key left of Z on a European keyboard, < and >.)
     (KeyCode::World2, "LESS"), (KeyCode::Delete, "DELETE"), (KeyCode::Up, "UP"), (KeyCode::Down, "DOWN"), (KeyCode::Left, "LEFT"), (KeyCode::Right, "RIGHT"),
     (KeyCode::KpAdd, "KPADD"), (KeyCode::KpSubtract, "KPSUBTRACT"), (KeyCode::PageUp, "PAGEUP"), (KeyCode::PageDown, "PAGEDOWN"),
+    (KeyCode::Home, "HOME"), (KeyCode::End, "END"), (KeyCode::Insert, "INSERT"), (KeyCode::Backspace, "BACKSPACE"),
+    // (GRAVE: the key left of 1.)
+    (KeyCode::LeftBracket, "LBRACKET"), (KeyCode::RightBracket, "RBRACKET"), (KeyCode::Backslash, "BACKSLASH"), (KeyCode::GraveAccent, "GRAVE"),
+    (KeyCode::Kp0, "KP0"), (KeyCode::Kp1, "KP1"), (KeyCode::Kp2, "KP2"), (KeyCode::Kp3, "KP3"), (KeyCode::Kp4, "KP4"),
+    (KeyCode::Kp5, "KP5"), (KeyCode::Kp6, "KP6"), (KeyCode::Kp7, "KP7"), (KeyCode::Kp8, "KP8"), (KeyCode::Kp9, "KP9"),
+];
+
+/// The keys another can be bound with, held, as its name begins.
+const HELD: [(&str, KeyCode, KeyCode); 3] = [
+    ("CTRL+", KeyCode::LeftControl, KeyCode::RightControl),
+    ("SHIFT+", KeyCode::LeftShift, KeyCode::RightShift),
+    ("ALT+", KeyCode::LeftAlt, KeyCode::RightAlt),
 ];
 
 fn code(name: &str) -> Option<KeyCode> {
@@ -87,12 +99,12 @@ fn held(a: KeyCode, b: KeyCode) -> bool {
 }
 
 /// Whether the key `name` is pressed or held down (`test`). "CTRL+C" is C
-/// with Ctrl held - and then C alone is not, if anything is bound to the two.
+/// with Ctrl held - and then C alone is not, if anything is bound to the two
+/// (Shift and Alt the same: `HELD`).
 fn on(s: &Settings, name: &str, test: fn(KeyCode) -> bool) -> bool {
-    let ctrl = || held(KeyCode::LeftControl, KeyCode::RightControl);
-    match name.strip_prefix("CTRL+") {
-        Some(key) => code(key).is_some_and(test) && ctrl(),
-        None => code(name).is_some_and(test) && !(ctrl() && s.bound(&format!("CTRL+{name}"))),
+    match HELD.iter().find_map(|&(with, a, b)| Some((name.strip_prefix(with)?, a, b))) {
+        Some((key, a, b)) => code(key).is_some_and(test) && held(a, b),
+        None => code(name).is_some_and(test) && !HELD.iter().any(|&(with, a, b)| held(a, b) && s.bound(&format!("{with}{name}"))),
     }
 }
 
@@ -361,7 +373,8 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                     Some(KeyCode::Escape) => *picking = None,
                     Some(c) => {
                         if let Some(&(_, name)) = KEY_NAMES.iter().find(|(k, _)| *k == c) {
-                            settings.rebind(row, slot, &if input.ctrl { format!("CTRL+{name}") } else { name.to_string() });
+                            let with = HELD.iter().find(|&&(_, a, b)| held(a, b)).map_or("", |h| h.0);
+                            settings.rebind(row, slot, &format!("{with}{name}"));
                             *picking = None;
                             changed(settings);
                         }

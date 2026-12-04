@@ -1,9 +1,9 @@
 //! The player's settings and key bindings, kept in `settings.txt` beside the
 //! saves (`save::folder`). Keys go by name ("H", "F4", "SPACE", "PERIOD"):
 //! the window turns names into its own key codes (`app.rs`); "CTRL+C" is a
-//! key with Ctrl held, "MIDDLE" a click of the middle mouse button. Esc is not
-//! listed: it puts the tool away, closes what is open, and then opens the
-//! game menu.
+//! key with Ctrl held (SHIFT+ and ALT+ too), "MIDDLE" a click of the middle
+//! mouse button. Esc cannot be bound: it puts the tool away, closes what is
+//! open, and then opens the game menu (`Settings::fixed_keys`).
 
 use crate::config::{MINIMAP, MINIMAP_MAX, MINIMAP_MIN, PIXEL_SCALES, SPEEDS};
 use crate::ui::{Key, Tool};
@@ -140,7 +140,14 @@ pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
 }
 
 /// A key's name as the menus show it: one character where it has one.
-pub fn shown(name: &str) -> &str {
+pub fn shown(name: &str) -> String {
+    // (With a key held: "CTRL+" and the other's.)
+    if let Some((with, key)) = name.split_once('+') {
+        return format!("{with}+{}", shown(key));
+    }
+    if let Some(digit) = name.strip_prefix("KP").filter(|d| d.len() == 1) {
+        return format!("NUM {digit}");
+    }
     match name {
         "PERIOD" => ".",
         "COMMA" => ",",
@@ -156,8 +163,15 @@ pub fn shown(name: &str) -> &str {
         "PAGEUP" => "PG UP",
         "PAGEDOWN" => "PG DN",
         "MIDDLE" => "MID MOUSE",
+        "INSERT" => "INS",
+        "BACKSPACE" => "BKSP",
+        "LBRACKET" => "[",
+        "RBRACKET" => "]",
+        "BACKSLASH" => "\\",
+        "GRAVE" => "`",
         _ => name,
     }
+    .to_string()
 }
 
 #[derive(Clone, PartialEq)]
@@ -192,7 +206,7 @@ impl Settings {
     /// The game's own keys and the name each is shown by (the first bound):
     /// what the build menu shows beside each building.
     pub fn game_keys(&self) -> Vec<(Key, String)> {
-        self.keys.iter().filter_map(|(a, names)| if let Action::Game(k) = a { Some((*k, shown(names.iter().find(|n| !n.is_empty()).map_or("", |n| n.as_str())).to_string())) } else { None }).collect()
+        self.keys.iter().filter_map(|(a, names)| if let Action::Game(k) = a { Some((*k, shown(names.iter().find(|n| !n.is_empty()).map_or("", |n| n.as_str())))) } else { None }).collect()
     }
 
     /// The first key `action` is bound to, if any.
@@ -203,6 +217,28 @@ impl Settings {
     /// Every key `action` is bound to.
     pub fn keys_of(&self, action: Action) -> impl Iterator<Item = &str> {
         self.keys.iter().filter(move |(a, _)| *a == action).flat_map(|(_, k)| k.iter()).filter(|k| !k.is_empty()).map(|k| k.as_str())
+    }
+
+    /// The keys that cannot be changed, as the key list shows them under the
+    /// others: what they do, and the keys.
+    pub fn fixed_keys(&self) -> Vec<(String, [String; SLOTS])> {
+        let key = |action| self.key(action).map_or("-".to_string(), shown);
+        // (The status signs' key held and the town screen's: both can be bound.)
+        let layer = format!("{}+{}", key(Action::Status), key(Action::Game(Key::People)));
+        [
+            ("CLOSE, OR THE GAME MENU", "ESC", ""),
+            ("PICK FROM THE BUILD LIST", "1 - 9", "0"),
+            ("NEXT STATUS SIGNS", &layer, ""),
+            ("PLACE A HOUSE FREELY (HOLD)", "SHIFT", ""),
+            ("PICK ONE MORE COMPANY", "SHIFT+CLICK", ""),
+            ("DROP A PICKED COMPANY", "CTRL+CLICK", ""),
+            ("KEEP THE PICKED IN A GROUP", "CTRL+GROUP", "SHIFT+GROUP"),
+            ("MOVE AND FIGHT", "CTRL+RIGHT-CLICK", ""),
+            ("STAR ALL SITES OF A KIND", "CTRL+CLICK", ""),
+            ("BIGGER STEPS ON - AND +", "SHIFT+CLICK", "CTRL+CLICK"),
+        ]
+        .map(|(what, main, second)| (what.to_string(), [main.to_string(), second.to_string()]))
+        .to_vec()
     }
 
     /// Whether anything is bound to the key `name`.

@@ -274,7 +274,9 @@ music), the minimap's side, and every rebindable action (`Action`: a game `Key`,
 reads - pixel size, fullscreen, the debug tools, the status signs, moving the view, the zoom, turning) with the
 names of its two keys, main and second (`SLOTS`; "" for none; "H", "F4", "SPACE", "PERIOD",
 "DELETE", "UP"). The window turns names into key codes (`app.rs` `KEY_NAMES`) and reads the
-input by them - either key of an action (`keys_of`); only `Esc` is fixed. `rebind(row, slot,
+input by them - either key of an action (`keys_of`); a name may begin with a key held (`HELD`:
+"CTRL+C", "SHIFT+HOME", "ALT+K"). Keys that cannot be bound are listed dim under the others
+(`fixed_keys`; `KeyList::fixed` is their first row). `rebind(row, slot,
 name)` swaps keys so none does two things; `clear` empties a slot (a right click in the key
 list, `menu::KeyList`, `KeyHit::Slot`). The key list shows as many rows as the screen has room
 for; when not all fit, `ui/scroll.rs` (`Bar`) draws a scrollbar at their right, its thumb as long
