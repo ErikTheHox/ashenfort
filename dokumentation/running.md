@@ -649,7 +649,7 @@ Run by hand:
 - `villagers_keep_their_own_hours_and_stop_to_talk`: The village does not move as one: some are up before the common hour, others still abed after it.
 - `villagers_sit_by_the_fire_and_take_breaks`: Places to be: of an evening people sit on the benches round the fire, and bakers and millers take a break on the bench outside - but not while the village is short of food.
 - `a_finished_building_draws_a_crowd`: People standing about go and watch others build; when the building is finished those near by stop to look, and a flag goes up; and after dark children at play keep to their own porch.
-- `haulers_stock_a_minded_market`: Haulers stock a market while someone minds a stall there; one with nobody to mind it is brought nothing.
+- `haulers_stock_a_minded_market`: Haulers stock a market while someone minds its stall - a farm's people, or with no farm someone without work.
 - `a_cart_triples_a_load`: A hauler fetching from a store that holds a cart takes it, and carries three loads at once; at the far end the cart goes back into store.
 - `kites_go_up_over_a_meadow_and_only_a_few`: On a windy autumn day kites go up only over a meadow - open ground with no tree, building or fence near, none in the streets - and only a few children hold one: on average under one in ten.
 - `children_play_games`: Children at play take up several games, not one.
@@ -810,6 +810,8 @@ Run by hand:
 - `workers_living_by_each_others_work_swap`: The nearer worker takes over: woodcutters living by each other's hut, across the village, swap huts at midnight - each walk shorter, and the whole walked less.
 - `a_staffed_ballista_brings_down_a_giant_from_afar`: A ballista staffed with its own crew of two, bolts in its store: the first harm to a giant walking in is a bolt's, struck beyond a tower bow's reach, and the giant is brought down.
 - `a_company_posted_by_a_ballista_works_it`: A company posted by a ballista with no crew of its own works it - two of its men, swordsmen when it has no bowmen - and looses its bolts at a giant coming in.
+- `a_machine_holding_less_than_a_load_is_restocked`: A mage tower holds fewer rune stones than a hauler's load, a thunder mortar fewer shells: they are brought what they have room for all the same.
+- `soldiers_and_horses_outlive_their_building`: A garrison pulled down leaves its soldiers villagers, and a horse farm's horses are led off to where they are kept.
 - `a_company_posted_by_a_mage_tower_casts_nothing`: A mage tower is its own mage's alone: a company posted by one without works nothing there, up on it or beside it, and it casts at none of the dead in reach (magic-plan.md).
 - `an_arrowsmith_makes_bolts_for_a_ballista`: An arrowsmith with a ballista to keep makes bolts - wood carried to it, iron from the stores - and the haulers carry them to the ballista.
 - `woodcutters_drive_their_logs_in_a_timber_wagon`: A woodcutter's hut with a horse keeps a timber wagon: its woodcutters stack the logs at the hut, and once a wagon load is there one of them drives it to a store and back.

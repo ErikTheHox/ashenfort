@@ -1152,7 +1152,6 @@ impl Game {
         if farmer && let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
             b.cleared_today += wood as u32;
             b.note_made(Cargo::Wood, wood as u32);
-            self.tally(Cargo::Wood, wood as u32, 0);
         }
         self.note_cleared(t.cx(), t.cy(), t.r());
         // A farmer carries it to the barn, and on to the next.
@@ -2261,7 +2260,7 @@ impl Game {
             && phase == Phase::Day
             && n.rank >= 1
             && !keeper
-            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::MushroomFarm | Kind::PigFarm | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::HayCutter | Kind::Market | Kind::TownHall));
+            && !matches!(trade, Some(Kind::Farm | Kind::Forager | Kind::Hunter | Kind::Dock | Kind::MushroomFarm | Kind::Mill | Kind::Bakery | Kind::Logistics | Kind::HayCutter | Kind::Market | Kind::TownHall));
         let working = (adult || keeper) && !guard && !helping && self.has_work(n.job) && self.farm_hand(n);
         // A miller or baker at a store takes a sack of what the workshop
         // needs, and goes for one whenever the workshop has run out.
@@ -4586,11 +4585,13 @@ impl Game {
                     b.count_made(crop_cargo(crop), 1);
                     // Every second unit of wheat leaves a unit of straw for the horses.
                     if crop == WHEAT && b.made[0].is_multiple_of(2) {
-                        b.yard[4] = (b.yard[4] + 1).min(SLOTS_FULL);
+                        b.yard[4] = b.yard[4].saturating_add(1);
                         b.note_made(Cargo::Hay, 1);
                     }
-                    if Some(crop) == second && crop != main {
-                        b.stored = (b.stored + 1).min(SLOTS_FULL);
+                    // (However much lies there: three quarters of it was lost
+                    // till 2026-12-04, the pile full at 15.)
+                    if Some(crop) == second && crop != main && b.stored < u8::MAX {
+                        b.stored += 1;
                     } else {
                         // (With something else in hand too: that is set
                         // aside, the crop not left lying.)
@@ -4611,7 +4612,7 @@ impl Game {
             }
             Step::Mown(hay) => {
                 if hay {
-                    b.yard[4] = (b.yard[4] + 1).min(SLOTS_FULL);
+                    b.yard[4] = b.yard[4].saturating_add(1);
                 }
             }
             Step::Sown | Step::Done => {}
@@ -4626,7 +4627,9 @@ impl Game {
         let from_pile = wood_out.min(b.felled as u32);
         b.felled -= from_pile as u8;
         let wood_out = from_pile + self.take_here(n.job, Cargo::Wood, wood_out - from_pile);
-        self.tally(Cargo::Wood, wood_in, wood_out);
+        // (Counted as come in once it is in a store: here only what went
+        // straight from the pile into a fence.)
+        self.tally(Cargo::Wood, from_pile, wood_out);
     }
 
     /// One tick of a woodcutter at a tree: walk up to it, chop, and when it
