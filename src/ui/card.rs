@@ -1531,6 +1531,8 @@ impl Session {
         let card = if !b.built { "SITE" } else if b.kind().is_store() { "STORE" } else { "WORK" };
         let panel = match b.kind() {
             Kind::Garrison if b.built => "ARMY",
+            // (Its two panels, the town plan first: it has no card.)
+            Kind::TownHall if b.built => return Some(["PLAN", "ARMY"]),
             Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar if b.built => "CREW",
             Kind::TownPlanner => "PLAN",
             Kind::PavingYard => "ROADS",

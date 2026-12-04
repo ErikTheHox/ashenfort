@@ -5,7 +5,7 @@
 use super::*;
 use crate::sim::building::ZONE_NAMES;
 use crate::sim::plan::{reshare, GROUP_LIST, GROUP_NAMES, PRESETS};
-use crate::sim::war::{arm_of, is_garrison, kit, Arm, Company};
+use crate::sim::war::{arms_of, is_garrison, kit, raises, Arm, Company};
 
 /// What a click on a garrison's panel or a company's order menu does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -332,20 +332,23 @@ impl Session {
     /// one out); its rally point; a war stable's troop.
 
     /// A building's tabs under its name on its own panel, the panel's
-    /// pressed in (as on its card: `Row::Tabs`).
+    /// pressed in (as on its card: `Row::Tabs`) - the hall's second, its
+    /// ARMY, a panel too.
     fn tab_planks(&self, p: &mut ArmyPanel, y: &mut i32, i: u16) {
         if let Some([panel, card]) = self.tabs(i) {
             let (w0, w1) = (super::card::tab_w(panel), super::card::tab_w(card));
-            p.put(PANEL_PAD, *y, w0, PLANK_H, panel.to_string(), INK, None, Look::Plank { chosen: true });
-            p.put(PANEL_PAD + w0 + 2, *y, w1, PLANK_H, card.to_string(), INK, Some(ArmyAct::Tab(i)), Look::Plank { chosen: false });
+            let second = self.store_tab.contains(&i);
+            let turn = |chosen: bool| (!chosen).then_some(ArmyAct::Tab(i));
+            p.put(PANEL_PAD, *y, w0, PLANK_H, panel.to_string(), INK, turn(!second), Look::Plank { chosen: !second });
+            p.put(PANEL_PAD + w0 + 2, *y, w1, PLANK_H, card.to_string(), INK, turn(second), Look::Plank { chosen: second });
             *y += PLANK_H + GAP;
         }
     }
 
     pub(super) fn garrison_panel(&self) -> Option<ArmyPanel> {
         let game = &self.game;
-        let g = [self.pinned, self.held].into_iter().flatten().filter(|i| !self.store_tab.contains(i)).find(|&i| game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && is_garrison(b.kind())))?;
-        let b = game.buildings.get(g as usize)?.as_ref().filter(|b| b.built && is_garrison(b.kind()))?;
+        let g = [self.pinned, self.held].into_iter().flatten().filter(|i| self.store_tab.contains(i) == (game.hall == Some(*i))).find(|&i| game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && raises(b.kind())))?;
+        let b = game.buildings.get(g as usize)?.as_ref()?;
         let mut p = ArmyPanel::new(GARRISON_W);
         let inner = p.inner();
         let mut y = PANEL_PAD;
@@ -449,7 +452,8 @@ impl Session {
         // Hire: - [10] +, then a row for each arm it raises, as a smith's
         // recipe with its HIRE - swordsmen, bowmen and militia at a garrison
         // (one for all three, the owner's: since 2026-11-26 and 2026-11-30).
-        let arms = if b.kind() == Kind::Garrison { vec![Arm::Sword, Arm::Bow, Arm::Militia] } else { vec![arm_of(b)] };
+        // (The militia at the town hall since 2026-12-04, from the town's stores.)
+        let has = |c: Cargo| if b.kind() == Kind::TownHall { game.count(c) } else { b.goods[c as usize] };
         p.line(&mut y, "HIRE A COMPANY".to_string(), INK);
         y += 2;
         let size = self.hire_size;
@@ -465,9 +469,9 @@ impl Session {
         p.line(&mut y, "EACH RECRUIT TAKES, IN STORE:".to_string(), DIM);
         let hire = plank_w("HIRE") + 16;
         let row_h = art::ICON.max(PLANK_H);
-        for &arm in &arms {
+        for &arm in arms_of(b) {
             let mut x = PANEL_PAD;
-            let mut takes: Vec<(Cargo, u32)> = kit(arm).iter().map(|&(c, _)| (c, b.goods[c as usize])).collect();
+            let mut takes: Vec<(Cargo, u32)> = kit(arm).iter().map(|&(c, _)| (c, has(c))).collect();
             if arm.bow() {
                 takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF));
             }
@@ -727,13 +731,17 @@ impl Session {
         // stays open whatever else is opened or closed, the hall's card too,
         // till its X - the owner, 2026-11-24.)
         let unpinned_shut = (self.pinned != game.hall && self.held != game.hall) || self.plan_shut || (self.pinned.is_some() && self.held.is_some());
-        if game.hall.is_none() || (unpinned_shut && !self.kept(Close::Plan)) {
+        let army = game.hall.is_some_and(|h| self.store_tab.contains(&h));
+        if game.hall.is_none() || ((unpinned_shut || army) && !self.kept(Close::Plan)) {
             return None;
         }
         let mut p = ArmyPanel::new(PLAN_W);
         let inner = p.inner();
         let mut y = PANEL_PAD;
         p.line(&mut y, "TOWN PLAN".to_string(), INK);
+        if let Some(h) = game.hall.filter(|&h| [self.pinned, self.held].contains(&Some(h))) {
+            self.tab_planks(&mut p, &mut y, h);
+        }
         // The work, then the hall's build area, in one (the owner,
         // 2026-11-24: a key card - two sides to switch between before; the
         // hall plans its area as a town planner does).
@@ -938,8 +946,11 @@ impl Session {
             ArmyAct::AutoBuild(planner, on) => self.game.apply(Command::AutoBuild(planner, on)),
             ArmyAct::Crew(tower, size) => self.game.apply(Command::Crew(tower, size)),
             ArmyAct::Tab(i) => {
-                if !self.store_tab.contains(&i) {
-                    self.store_tab.push(i);
+                match self.store_tab.iter().position(|&s| s == i) {
+                    Some(k) => {
+                        self.store_tab.remove(k);
+                    }
+                    None => self.store_tab.push(i),
                 }
                 Ok(())
             }

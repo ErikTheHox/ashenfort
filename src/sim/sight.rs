@@ -1,7 +1,8 @@
 //! The fog of war (the owner, 2026-12-04; fog-plan.md): what the player sees.
 //! Nothing in the game goes by it - the soldiers and the dead see as they
 //! did - so it is kept outside the tick, by whoever draws the game
-//! (`look_out`): with nobody looking there is no fog.
+//! (`look_out`): with nobody looking there is no fog. What has been explored
+//! is the game's own (`explore`): only there is anything built.
 
 use super::building::Kind;
 use super::dead::Skeleton;
@@ -16,6 +17,8 @@ pub struct Sight {
     pub n: usize,
     seen: Vec<u8>,
     pub shown: Vec<u8>,
+    /// The land explored, as it is drawn: what is not is black.
+    pub lit: Vec<u8>,
     /// When it was last worked out, and last drawn.
     made: u64,
     drawn: u64,
@@ -33,7 +36,7 @@ impl Game {
             self.sight.army = self.army_bodies();
             self.sight.n = self.world.size.div_ceil(SIGHT_CELL);
             (self.sight.made, self.sight.hall) = (tick, self.hall);
-            self.sight.seen = if self.debug.no_fog { Vec::new() } else { self.seen_now() };
+            self.sight.seen = if self.debug.no_fog { Vec::new() } else { self.seen_now(false) };
             for k in 0..self.lairs.len() {
                 self.lairs[k].found |= !self.debug.no_fog && self.lairs[k].asleep.iter().any(|s| self.sees(s.x, s.y));
             }
@@ -50,6 +53,25 @@ impl Game {
             let to = if clear { 255 } else { seen };
             *shown = to.clamp(shown.saturating_sub(step), shown.saturating_add(step));
         }
+        if s.lit.len() != self.explored.len() {
+            s.lit = self.explored.clone();
+        }
+        for (lit, &to) in s.lit.iter_mut().zip(&self.explored) {
+            *lit = to.min(lit.saturating_add(step));
+        }
+    }
+
+    /// Adds what the town's own see to the land explored.
+    pub(super) fn explore(&mut self) {
+        let seen = self.seen_now(true);
+        self.explored.iter_mut().zip(seen).for_each(|(e, v)| *e = (*e).max(v));
+    }
+
+    /// Has (x, y) been explored?
+    pub fn known(&self, x: f32, y: f32) -> bool {
+        let n = self.world.size.div_ceil(SIGHT_CELL);
+        let cell = |v: f32| (v.max(0.0) as usize / SIGHT_CELL).min(n - 1);
+        self.debug.no_fog || self.explored.get(cell(y) * n + cell(x)).is_none_or(|&v| v >= 128)
     }
 
     /// Does the player see (x, y)?
@@ -82,8 +104,10 @@ impl Game {
         self.musters.iter().filter_map(middle).collect()
     }
 
-    fn seen_now(&self) -> Vec<u8> {
-        let n = self.sight.n;
+    /// How well each square is seen - `exploring`, not by newcomers and guests
+    /// on the roads (they would open the map by themselves).
+    fn seen_now(&self, exploring: bool) -> Vec<u8> {
+        let n = self.world.size.div_ceil(SIGHT_CELL);
         // Who looks out from each square, by how far they see.
         let mut from = [vec![false; n * n], vec![false; n * n], vec![false; n * n]];
         let mut look = |far: usize, x: f32, y: f32| {
@@ -99,7 +123,7 @@ impl Game {
                 _ => look(0, b.pose.x, b.pose.y),
             }
         }
-        self.npcs.iter().filter(|p| p.visible()).for_each(|p| look(0, p.x, p.y));
+        self.npcs.iter().filter(|p| p.visible() && !(exploring && (p.guest || p.on_the_way()))).for_each(|p| look(0, p.x, p.y));
         self.soldiers.iter().filter(|p| p.visible()).for_each(|p| look(1, p.x, p.y));
         let mut seen = vec![0u8; n * n];
         for (from, far) in from.iter().zip(SIGHT) {

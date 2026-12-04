@@ -49,12 +49,11 @@ impl Game {
         // half the town were soldiers and its farms went untended - in a
         // long game 60 soldiers to 66 grown-ups starved together;
         // 2026-11-21.)
-        use super::war::Arm;
         let garrisons = self.buildings.iter().flatten().filter(|b| b.built && super::war::is_garrison(b.kind())).count().max(1);
         let size = ((pop / 3 / garrisons).min(GARRISON_SIZE as usize) / HIRE_STEP as usize * HIRE_STEP as usize) as u8;
         for g in 0..self.buildings.len() as u16 {
-            let Some((kind, own)) = self.buildings[g as usize].as_ref().filter(|b| b.built && super::war::is_garrison(b.kind())).map(|b| (b.kind(), super::war::arm_of(b))) else { continue };
-            let (arms, each) = if kind == Kind::Garrison { (vec![Arm::Sword, Arm::Bow], size / 2 / HIRE_STEP * HIRE_STEP) } else { (vec![own], size) };
+            let Some((kind, arms)) = self.buildings[g as usize].as_ref().filter(|b| b.built && super::war::is_garrison(b.kind())).map(|b| (b.kind(), super::war::arms_of(b))) else { continue };
+            let each = if kind == Kind::Garrison { size / 2 / HIRE_STEP * HIRE_STEP } else { size };
             for &arm in arms.iter().filter(|_| each > 0) {
                 match self.companies.iter_mut().find(|c| c.home == g && c.arm == arm) {
                     None => {
@@ -493,8 +492,10 @@ impl Game {
         // leatherworker's to arm it, and in time an armory to keep the arms in.
         let have_stone = self.stone;
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
-        for (kind, garrisons) in [(Kind::Woodwright, &[Kind::Garrison][..]), (Kind::Weaponsmith, &[Kind::Garrison][..]), (Kind::Arrowsmith, &[Kind::Garrison][..]), (Kind::Leatherworker, &[Kind::Garrison][..])] {
-            let wanted = garrisons.iter().any(|&g| of(g) > 0) && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
+        // (The woodwright's once militia are called for, at the hall.)
+        let militia = self.companies.iter().any(|c| c.arm == super::war::Arm::Militia && c.short());
+        for kind in [Kind::Woodwright, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker] {
+            let wanted = (if kind == Kind::Woodwright { militia } else { of(Kind::Garrison) > 0 }) && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.seek(kind, |g| g.found_smith(kind, centre)) {
                 return;
             }
@@ -880,7 +881,7 @@ impl Game {
     /// and with none standing, with the industry (`found_in_town`).
     pub fn found_smith(&mut self, kind: Kind, centre: (f32, f32)) -> bool {
         let (users, more): (&[Kind], &[Kind]) = match kind {
-            Kind::Woodwright => (&[Kind::Garrison], &[]),
+            Kind::Woodwright => (&[Kind::TownHall], &[]),
             Kind::Weaponsmith => (&[Kind::Garrison], &[]),
             Kind::Arrowsmith => (&[Kind::Garrison], &[Kind::Tower, Kind::Ballista, Kind::ArrowSupply]),
             _ => return self.found_in_town(kind, centre, (48.0, 120.0)),
@@ -1040,7 +1041,7 @@ impl Game {
         // The free nodes of that ore within a walk, nearest first.
         let far = |&&(x, y, _): &&(f32, f32, u8)| (x - centre.0).powi(2) + (y - centre.1).powi(2);
         let reach = if kind == Kind::IronMine { IRON_SEARCH } else { MINE_SEARCH };
-        let mut nodes: Vec<(f32, f32, u8)> = self.world.nodes.iter().filter(|n| n.2 == ore && far(n) < reach * reach).copied().collect();
+        let mut nodes: Vec<(f32, f32, u8)> = self.world.nodes.iter().filter(|n| n.2 == ore && far(n) < reach * reach && self.known(n.0, n.1)).copied().collect();
         nodes.sort_by(|a, b| far(&a).total_cmp(&far(&b)));
         for (x, y, _) in nodes {
             if self.node_at(kind, x, y).is_none_or(|(_, taken)| taken) {

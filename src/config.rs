@@ -364,6 +364,8 @@ pub const ROAD_PACE: f32 = 1.7;
 /// (30 since 2026-12-01, the owner's; 35 from 2026-11-26, 30% fewer, the
 /// owner: "the game needs to slow down"; 50 and 8 till then.)
 pub const START_SETTLERS: u32 = 30;
+/// And the militia there from the start, to explore with (the owner, 2026-12-04).
+pub const START_MILITIA: u8 = 4;
 /// Every building but a house and a wall section costs this much more wood,
 /// stone and bricks than its table says (the owner, 2026-11-26: "20-40%").
 pub const COST_RAISE: f32 = 1.3;
@@ -1510,6 +1512,8 @@ pub const SIGHT: [f32; 3] = [160.0, 240.0, 450.0];
 pub const SIGHT_EDGE: f32 = 48.0;
 pub const SIGHT_CELL: usize = 16;
 pub const SIGHT_TICKS: u64 = 10;
+/// What has been explored is added to every EXPLORE_TICKS.
+pub const EXPLORE_TICKS: u64 = 30;
 pub const SIGHT_FADE: u64 = 12;
 pub const FOG_LIGHT: u32 = 165;
 /// Lairs (`sim/lair.rs`; the owner, 2026-12-03): the dead asleep on the map

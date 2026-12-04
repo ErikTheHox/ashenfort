@@ -382,6 +382,10 @@ pub struct Game {
     /// What the player sees.
     #[serde(skip)]
     pub sight: sight::Sight,
+    /// The land explored, by the same squares, 0 to 255 (`Game::known`);
+    /// empty: all of it.
+    #[serde(default)]
+    pub explored: Vec<u8>,
     pub raid_from: Option<(f32, f32)>,
     /// How many of the dead are on each building, tearing at it or turned
     /// to it (`dead::Skeleton::lured`): counted as each tick begins.
@@ -954,6 +958,7 @@ impl Game {
             skeletons: Vec::new(),
             lairs: Vec::new(),
             sight: Default::default(),
+            explored: Vec::new(),
             raid_from: None,
             swarm: Vec::new(),
             hall_siege: None,
@@ -1167,6 +1172,9 @@ impl Game {
         self.nav.plain = self.plain & PLAIN_ROUTE != 0;
         self.keep_dead_by();
         self.take_stock();
+        if tick.is_multiple_of(EXPLORE_TICKS) && !self.explored.is_empty() {
+            self.explore();
+        }
         if tick.is_multiple_of(LATE_FEED_TICKS) {
             self.feed_late();
         }
@@ -2142,12 +2150,11 @@ impl Game {
             // The militia's wooden arms, the woodwright's since 2026-11-26:
             // a wooden spear and a wooden shield for each of the militia
             // hired and waiting for them, and kept over for one company
-            // more (HIRE_SIZE) while a garrison has places free (the owner,
+            // more (HIRE_SIZE) while the town hall has places free (the owner,
             // 2026-11-30: a smaller reserve - kept for every free place,
-            // every garrison drained a young town's wood; the militia's own
-            // hall's places till that day).
+            // every garrison drained a young town's wood).
             Kind::Woodwright => {
-                let spare = kit(room(Kind::Garrison)).min(HIRE_SIZE as u32);
+                let spare = kit(room(Kind::TownHall)).min(HIRE_SIZE as u32);
                 let due = |c: Cargo| self.soldiers.iter().filter(|s| s.kit_due.contains(&c)).count() as u32;
                 vec![(Cargo::WoodSpears, spare + due(Cargo::WoodSpears)), (Cargo::WoodShields, spare + due(Cargo::WoodShields))]
             }
@@ -2822,6 +2829,9 @@ impl Game {
             (_, None) => return Err("BUILD A TOWN HALL FIRST"),
             _ => {}
         }
+        if !self.known(pose.x, pose.y) {
+            return Err("NOT EXPLORED YET");
+        }
         if self.held_by_lair(pose.x, pose.y) {
             return Err("THE DEAD HOLD THIS GROUND");
         }
@@ -3332,6 +3342,25 @@ impl Game {
             self.start = false;
         }
         Ok(idx)
+    }
+
+    /// A new game's town (the owner, 2026-12-04): the hall stands from the
+    /// start, as near the map's start as there is room, with the first
+    /// settlers and START_MILITIA of militia; the rest is to be explored.
+    pub fn found_town(&mut self) -> Option<(f32, f32)> {
+        let (sx, sy) = self.world.start();
+        let ring = |r: i32| (-r..=r).flat_map(move |j| (-r..=r).map(move |i| (i, j))).filter(move |(i, j)| i.abs().max(j.abs()) == r);
+        let hall = (0..40).flat_map(ring).find_map(|(i, j)| {
+            let (x, y) = ((sx + i as f32 * 16.0).floor() + 0.5, (sy + j as f32 * 16.0).floor() + 0.5);
+            self.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x, y, dx: 0.0, dy: 1.0 }).ok()
+        })?;
+        self.finish(hall);
+        if self.hire(hall, START_MILITIA, war::Arm::Militia).is_ok() {
+            self.raise_now(self.companies.len() - 1, false);
+        }
+        self.explored = vec![0; self.world.size.div_ceil(SIGHT_CELL).pow(2)];
+        self.explore();
+        self.buildings[hall as usize].as_ref().map(|b| (b.pose.x, b.pose.y))
     }
 
     /// Turns a site into a working building and sends its builders on their way.
