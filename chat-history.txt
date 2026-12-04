@@ -5832,3 +5832,4 @@ Answered:
 2026-12-04 09:34 UTC  PR #272: Shorter texts - one line a building in the build menu, its tip beside the list and not over it; hint lines gone from the windows; War and Work order are buttons on the town screen; the Homes list clear of the side buttons
 2026-12-04 09:51 UTC  PR #273: A mine no longer stops for good for a loose stone behind its own hut; the sulphur quarry, crystal mine, black powder maker and cannon maker cost more iron
 2026-12-04 09:59 UTC  PR #274: No window over the start of a new game - the town hall is in hand at once
+2026-12-04 10:13 UTC  PR #275: The minimap is up from the start of a game; the top bar's counters and the left-hand buttons come once the town hall stands
