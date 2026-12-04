@@ -272,9 +272,11 @@ target-dir = "/home/<you>/.cache/cargo-target/ashenfort"
 | `'` | The debug view on or off: a blue ring for the reach of the building pointed at or pinned (a farm's land, a dock's fishing water, a market's, a store's, a tower's or ballista's shot, a garrison's turn-out), and a red ring of guard reach round every company on guard - its post when out, its garrison at home; and under the top bar how long the world took to draw (last frame, and on average), the world frame's size, screen pixels to a frame pixel, the zoom, and the fewest screen pixels a world pixel may be (`FINEST`: 1, or 2 when the screen is very wide or the machine too slow, `DRAW_SLOW_MS`) |
 | Right click, `Esc` | Close one thing at a time: the tool, the help, a building's card and its marks together (one press since 2026-11-26), the panels, the build list. With nothing left, `Esc` asks for the game menu; a right click never does (with nothing in hand a right click closes as `Esc` since 2026-11-26, except where it sets a garrison's rally point or moves picked companies; with a building in hand it puts it away, a wall drawn out is kept) |
 | Right click or right drag, companies picked | Move them there, each kept where it was from the others; dragged, the line is their new front, shared out by their sizes, each soldier's spot shown as a dot while dragging, facing to the line's left. A right click on one of the dead sends them against its army (since 2026-12-02) |
+| Ctrl with the right click or drag, companies picked | The same, fighting what they meet on the way (since 2026-12-04) |
 | `Esc` with nothing open | The game menu, the game paused behind it: `RESUME`, `SAVE`, `LOAD`, `SETTINGS`, `KEY BINDINGS`, `QUIT TO THE TITLE`, `QUIT` (both ask first: YES or NO, `Esc` is no). `Esc` closes it (or goes back from a page in it) |
 | `Space`, or the `II` button | Pause |
 | `1` `2` `3` `4`, or the buttons | The speed: ×1, ×2, ×4, ×8, while no build menu list is open - with one open a digit picks from it (since 2026-11-24; `F` the next speed from 2026-11-23, `1`-`4` before). GAME SPEED: NEXT is in the key list without a key, to bind |
+| `5` to `9` | The companies kept in a group picked - picked already, the view to them; with Ctrl or Shift, those picked kept in it (since 2026-12-04; with a build list open a digit picks from it) |
 | `F1` | Help |
 | `F2` | Pixel size of the world zoomed all the way in (the menus keep theirs); zoomed out it is drawn finer |
 | `F11` | Fullscreen |
@@ -959,8 +961,10 @@ Run by hand:
 - `a_field_is_the_same_as_the_plain_build`: A field is the same, direction for direction, as the plain build: map-wide, and in windows at the edge and in the middle.
 - `map_wide_field_speed` (run by hand): How long a map-wide flow field takes on a 4,096-cell grid (the 16,384 px map's) - run by hand: `cargo test --release --test field_speed -- --ignored --nocapture`.
 
-### `tests/fight.rs` (2)
+### `tests/fight.rs` (4)
 
+- `a_company_out_attacks_at_once`: Ordered to attack, a company out of doors goes at once, though one of it is away from his place (it formed up first, up to 30 s, till 2026-12-04).
+- `a_company_sweeping_fights_on_its_way`: Sent on with Ctrl held a company fights what it meets, then goes on where it was sent; sent plainly it marches past the dead.
 - `blades_keep_apart_in_a_fight`: Soldiers in a fight do not stand inside one another: half of them at least 2 px from the nearest (0.2 px before 2026-12-04, all in a heap).
 - `a_company_on_hold_keeps_its_line`: On HOLD a company keeps its line: none of its blades goes after the dead (by HOLD_REACH at the most from his place), who are beaten before it.
 
@@ -1266,8 +1270,9 @@ Run by hand:
 - `a_burst_of_wheel_events_is_a_step`: The wheel in a browser comes as a burst of events, and a burst is a step (the owner, 2026-11-30: "The scroll in the web version of the game is to sensetive ... cant zoom one step"): one event, one step; a second of events a frame - a trackpad flicked, momentum and all - a step and one each WHEEL_REPEAT after, not sixty; after a pause, or turned the other way, a step at once.
 - `a_zoom_key_steps_about_the_middle`: A zoom key (numpad + and -, Page Up and Down: the owner, 2026-11-30) steps the view one step out or in about its middle, wherever the mouse is.
 
-### `src/ui/army.rs` (5)
+### `src/ui/army.rs` (6)
 
+- `a_groups_key_keeps_and_picks_companies`: Ctrl and a group's key keeps the companies picked in it (out of it those no longer picked), the key alone picks them, and again takes the view to them.
 - `the_hire_figure_is_what_is_set`: The garrison's panel shows the company's size as set, up to sixty, whatever the garrison has out already (the owner, 2026-11-24: it showed the room left, 49, while + raised a figure behind it to 60, so - took steps to show); + at sixty stays at sixty, and the first - is seen at once.
 - `shift_and_ctrl_step_further`: - and + step one, Shift ten, Ctrl a hundred, both all the way - no further than there is; a company's size five, ten, twenty-five, all.
 - `a_companys_eye_shows_it`: The eye at the end of a company's row in its garrison's panel picks it out and takes the view to it, as close as it goes: over its front line out of doors (just hired, where it meets), over its garrison when it is at home.

@@ -64,3 +64,50 @@ fn a_company_on_hold_keeps_its_line() {
     }
     assert!(game.skeletons.len() < 5 && game.soldiers.len() > 20, "{} of the dead and {} soldiers left", game.skeletons.len(), game.soldiers.len());
 }
+
+/// Sent on with Ctrl held a company fights what it meets, then goes on where
+/// it was sent; sent plainly it marches past the dead (the owner, 2026-11-26
+/// and 2026-12-04).
+#[test]
+fn a_company_sweeping_fights_on_its_way() {
+    for sweep in [true, false] {
+        let (mut game, c) = battle(Order::Guard);
+        // (Three that stand where they are, 30 px off the way; no other.)
+        game.skeletons.truncate(3);
+        game.apply(Command::Move(c, (1500.0, 1024.0))).unwrap();
+        if sweep {
+            game.apply(Command::Sweep(c)).unwrap();
+        }
+        let mut left = 3;
+        for _ in 0..1_500 {
+            for (k, d) in game.skeletons.iter_mut().enumerate() {
+                (d.x, d.y, d.wait) = (1340.0 + k as f32 * 8.0, 1080.0, u16::MAX);
+            }
+            game.tick();
+            left = left.min(game.skeletons.len());
+            if game.company(c).unwrap().anchor == (1500.0, 1024.0) {
+                break;
+            }
+        }
+        assert_eq!(game.company(c).unwrap().anchor, (1500.0, 1024.0), "there in the end (sweeping: {sweep})");
+        assert_eq!(left == 0, sweep, "{left} of the dead left (sweeping: {sweep})");
+    }
+}
+
+/// Ordered to attack, a company out of doors goes at once, though one of it
+/// is away from his place (it formed up first, up to 30 s, till 2026-12-04).
+#[test]
+fn a_company_out_attacks_at_once() {
+    let (mut game, c) = battle(Order::Hold);
+    let id = game.company(c).unwrap().members[0];
+    let s = game.soldiers.iter_mut().find(|s| s.id == id).unwrap();
+    (s.x, s.y) = (1100.0, 900.0);
+    for d in game.skeletons.iter_mut() {
+        d.x += 300.0;
+    }
+    game.apply(Command::Order(c, Order::Attack)).unwrap();
+    for _ in 0..40 {
+        game.tick();
+    }
+    assert!(game.company(c).unwrap().anchor.0 > 1220.0, "on its way after 2 s: {:?}", game.company(c).unwrap().anchor);
+}

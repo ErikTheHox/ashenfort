@@ -149,6 +149,10 @@ pub enum Key {
     Flip,
     /// The war map on or off.
     WarMap,
+    /// Picks the companies kept in a group - picked already, the view to
+    /// them - or, with Ctrl (Shift too: a browser keeps Ctrl and a digit for
+    /// its tabs), keeps those picked in it.
+    Group(usize),
     /// Takes a building like the one under the mouse in hand, set as it is
     /// (`Session::copy_at`).
     Copy,
@@ -1054,7 +1058,7 @@ struct TopTips {
     wave: Option<Vec<String>>,
 }
 
-const HELP: [&str; 20] = [
+const HELP: [&str; 22] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WITHIN A TOWN PLANNER'S RING.",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
@@ -1070,6 +1074,8 @@ const HELP: [&str; 20] = [
     "CLICK A GARRISON             HIRE A COMPANY: - + FIVE AT A TIME, HIRE",
     "CLICK OR BOX SOLDIERS        PICK COMPANIES (SHIFT ADDS, CTRL DROPS): HOLD GUARD ATTACK JOIN",
     "RIGHT CLICK / RIGHT DRAG     MOVE THE PICKED COMPANIES / DRAW OUT THEIR BATTLE LINE",
+    "CTRL + RIGHT CLICK / DRAG    THE SAME, FIGHTING WHAT THEY MEET ON THE WAY",
+    "5-9                          PICK A GROUP OF COMPANIES - CTRL OR SHIFT KEEPS THOSE PICKED IN IT",
     "T                            THE WAR MAP: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
     "SPACE  PAUSE                 1-4  SPEED X1 X2 X4 X8 (NO BUILD LIST OPEN)",
@@ -1989,7 +1995,7 @@ impl Session {
         // (Not the digits of a figure being typed.)
         if let (false, Some(list), Some(&d)) = (typed_figure, list, input.typed.iter().find(|ch| ch.is_ascii_digit())) {
             // (A digit picks from the list, not a speed.)
-            keys.retain(|k| !matches!(k, Key::Speed(_)));
+            keys.retain(|k| !matches!(k, Key::Speed(_) | Key::Group(_)));
             if let Some(&tool) = list.get((d as usize - '0' as usize + 9) % 10) {
                 let refused = matches!(tool, Tool::Build(k) if self.tool != tool && self.game.locked(k).is_some());
                 self.pick(tool);
@@ -2031,6 +2037,7 @@ impl Session {
                     self.say(if self.snap { "HOUSES SNAP INTO ROWS" } else { "HOUSES GO WHERE YOU PUT THEM" });
                 }
                 Key::WarMap => self.renderer.war_map = !self.renderer.war_map,
+                Key::Group(g) => self.group_key(g as u8 + 1, input.ctrl || input.shift),
                 Key::Debug => self.debug = !self.debug,
                 // As a click on the tab.
                 Key::Category(c) if self.game.hall.is_some() && c < MENU.len() => {
@@ -2554,6 +2561,12 @@ impl Session {
             } else {
                 self.line_out(from, (wx, wy)).into_iter().map(|(c, at, facing, rank, _)| self.game.apply(Command::Form(c, at, facing, rank))).fold(Ok(()), Result::and)
             };
+            // (With Ctrl they fight what they meet on the way.)
+            if input.ctrl && done.is_ok() {
+                for &c in &self.picked {
+                    let _ = self.game.apply(Command::Sweep(c));
+                }
+            }
             if let Err(why) = done {
                 self.say(why);
             }

@@ -160,6 +160,11 @@ pub enum Command {
     /// A company against the enemy army a dead one stands in (by its id):
     /// a right click on it (`Game::target_company`).
     Target(u32, u32),
+    /// A company just sent somewhere (`Move`, `Form`) fights what of the
+    /// dead it meets on the way.
+    Sweep(u32),
+    /// A company kept in one of the player's groups (1 to 5), or none (0).
+    Group(u32, u8),
     /// A company back into its garrisons.
     Home(u32),
     /// The second company's soldiers join the first.
@@ -2660,6 +2665,12 @@ impl Game {
             Command::Move(company, at) => self.move_company(company, at),
             Command::Form(company, at, facing, rank) => self.form_company(company, at, facing, rank),
             Command::Target(company, dead) => self.target_company(company, dead),
+            Command::Sweep(company) => self.sweep_company(company),
+            Command::Group(company, group) => {
+                let c = self.companies.iter_mut().find(|c| c.id == company).ok_or("NO SUCH COMPANY")?;
+                c.group = group;
+                Ok(())
+            }
             Command::Home(company) => self.call_home(company),
             Command::Join(into, from) => self.join_companies(into, from),
             Command::Rehire(company) => self.rehire(company),
