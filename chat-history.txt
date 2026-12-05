@@ -5175,6 +5175,13 @@ change the houyse upgrade to cost 15 stone and 15 bricks instead of the 10
 == Session 57aa458b (2026-12-04) ==
 pull latest and build
 Make power mine not have an "entrence" i mean the marker/line. add a circkle indicatin its efficient range, one barrel detontation will detonate other barrels in range
+pull and build it
+is the PR #298 included?
+pull and build latest version
+yes fix the statusline
+what is next
+i meant in the texture rework. what have the other agent worked on, they are told to update git before starting woring
+lets look into the color match, remember to tell on git before starting
 
 == Session f81eeb53 (2026-12-05) ==
 pull latest, what is the other agaent workign on now, something you can start with?
