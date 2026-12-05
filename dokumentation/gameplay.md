@@ -1627,7 +1627,8 @@ spinning was "not logical for a player"). The weaver weaves the yarn into clothe
 A wheat farm grows potatoes too, on the side behind its barn, so its fields show two patterns.
 The farmers carry the wheat in themselves; the potatoes, and the straw, are set down at the barn -
 however much there is (15 at most till 2026-12-04, the rest lost) - and fetched by whoever has free
-hands, like a mine's blocks.
+hands, like a mine's blocks. Up to 255 of each: past that the reaper carries the potatoes in, and the
+straw is left on the field, not counted (since 2026-12-05; counted as made and lost before).
 
 | Crop | Looks like | Gives |
 |---|---|---|

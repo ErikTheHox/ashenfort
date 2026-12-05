@@ -26,7 +26,11 @@ shown by running it - only then fixed, with a test where it is worth one.
 
 ## Fixed, but not run again against what showed them
 
-10. A farm's potatoes and straw past 15 lost.
+10. A farm's potatoes and straw past 15 lost. **Holds for the potatoes** (run again, a wheat
+    farm two years on four maps: every potato made counted in or still at the barn). **Straw
+    fixed again**: its pile, full at 255 - the stores without room - counted 57 more as made on
+    one map and dropped them; now straw past a full pile is left on the field, not counted. (No
+    test: a farm's crop takes two years' run, 50 s.)
 11. A joined town house at half health. **Holds** (run again: two cottages joined stand at
     8000 of 8000, health 100%, nothing to mend).
 12. Goods counted twice (200 meat counted as 365). **Holds** (run again: a pig farm made 128

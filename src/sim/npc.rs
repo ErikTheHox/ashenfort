@@ -4558,9 +4558,11 @@ impl Game {
                     // The farm's own crop is carried in; its second crop is
                     // set down in the barn for others to fetch.
                     b.count_made(crop_cargo(crop), 1);
-                    // Every second unit of wheat leaves a unit of straw for the horses.
-                    if crop == WHEAT && b.made[0].is_multiple_of(2) {
-                        b.yard[4] = b.yard[4].saturating_add(1);
+                    // Every second unit of wheat leaves a unit of straw for the
+                    // horses - none past a full pile, 255 (counted as made and
+                    // lost there till 2026-12-05).
+                    if crop == WHEAT && b.made[0].is_multiple_of(2) && b.yard[4] < u8::MAX {
+                        b.yard[4] += 1;
                         b.note_made(Cargo::Hay, 1);
                     }
                     // (However much lies there: three quarters of it was lost
