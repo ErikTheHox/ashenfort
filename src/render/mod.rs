@@ -478,20 +478,25 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
                 && (!matches!(w.ground[i], G_WATER | G_DEEP | G_SEA) || glint(scene, x, y, w.ground[i], 0).is_none())));
     // Where the frame would show snow on a hole, the window lays its
     // painted snow (`world_pass`): on open ground as `snow_lies` (a stream's
-    // thin top too: no lake), stubble and a garden as the frame's, on a cold
-    // roof here and there (the frame's dusting), and under a crown where the
-    // frame whitens the crown.
+    // thin top too: no lake; a stone road in its joints), stubble and a
+    // garden as the frame's, on a cold roof here and there (the frame's
+    // dusting), and under a crown where the frame whitens the crown.
     let snowed = hollow
         && match cov {
             _ if can != 0 => roll < pal.snow_canopy[can as usize],
             C_STUBBLE => field_roll < pal.stubble_thr && pal.stubble[1] == pal.snow[0],
             C_GARDEN | M_GARDEN => snow_roll < pal.snow_wall,
-            C_NONE => !matches!(w.ground[i], G_WATER | G_DEEP | G_SEA) && wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll),
+            C_NONE => match w.ground[i] {
+                G_WATER | G_DEEP | G_SEA => false,
+                // (On a stone road only in its joints, as the frame's.)
+                G_PAVED => snow_roll < pal.snow_road && cobble(x, y).is_none(),
+                _ => wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll),
+            },
             _ => cut == 1 && takes_snow(cov) && (h >> 16) & 255 < 100 && snow_roll < pal.snow_roof * (255 - w.wear[i] as u32) / 255,
         };
     let c: Rgb = if hollow {
-        // (Trodden snow greyer.)
-        (f, alpha) = (if snowed && cov == C_NONE && wear >= WEAR_TRAMPLED { 210 } else { 256 }, 0);
+        // (Trodden snow greyer, as on a stone road.)
+        (f, alpha) = (if snowed && cov == C_NONE && (wear >= WEAR_TRAMPLED || w.ground[i] == G_PAVED) { 210 } else { 256 }, 0);
         [255; 3]
     } else if can != 0 {
         if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }

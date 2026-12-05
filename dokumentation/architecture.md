@@ -3275,12 +3275,13 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   ripe - wheat 9 to 11, potatoes 13 to 15, hemp 17 to 19 - stubble 12, a kitchen garden 16;
   snow 20). A crop, stubble, a garden and a work floor (`M_YARD`) are open too; a work floor
   is bare earth there (`dirt` 255). **Snow** (part 6): `world_pixel` also says whether the
-  frame would have drawn snow on an open pixel - open ground where `snow_lies` unworn, stubble
+  frame would have drawn snow on an open pixel - open ground where `snow_lies` unworn (a
+  stone road in its joints only, `cobble`, from `Pal::snow_road`, as the frame's), stubble
   and a garden as the frame whitens them, a cold roof (`takes_snow`, its warmth in the wear
   layer as the frame's) on two pixels in five where the frame dusts it, and the ground under
   a crown where the frame whitens the crown (`Pal::snow_canopy`) - and `world_pass` gives
-  such a pixel code 20, whatever its ground. Trodden snow (from `WEAR_TRAMPLED`) is open with
-  less light (210 of 256), so the painted snow is greyer there.
+  such a pixel code 20, whatever its ground. Trodden snow (from `WEAR_TRAMPLED`, and a stone
+  road's) is open with less light (210 of 256), so the painted snow is greyer there.
 - **Walls, stakes and bridges** (painted, since 2026-12-05): `painted_strips` lists in
   `Renderer::strips` each line (`Game::lines`: a wall's, stakes') with a sample in view, and
   each finished bridge (`Strip::Line`, `Strip::Bridge`), and marks the pixels of their
@@ -3309,7 +3310,7 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      mixed by the light texture's alpha and a 64 px noise (`tone`) that also brightens and
      darkens the grass in broad patches; each scaled by `grass_season` and `earth_season`
      (`palette::turned`: the frame's `GRASS` and `DIRT` keys now over summer's, the pictures
-     being summer's). The view's corner goes to the shader less whole lots of
+     being summer's) and by `palette::soak` (the frame's wet ground, `Weather::wet`). The view's corner goes to the shader less whole lots of
      5 tiles, to keep its numbers small.
   2. The land (`LAND`) and the water (`WATER`), each a quad over the frame where any is in
      view: `shares` softens `Renderer::land` as `dirt` is into two textures, each code's
@@ -3324,7 +3325,10 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      `hemp_*`), repeating every `FIELD_TILE`; each pass its own material, as macroquad keeps a
      material's textures with it, not with each draw (one material drawn twice draws both
      with the last textures given it). `LAND`'s `keep` picks which of a texture's four
-     codes a pass lays: hemp's pass leaves the snow (20, in the same texture). `WATER` lays
+     codes a pass lays: hemp's pass leaves the snow (20, in the same texture). `tint_a` to
+     `tint_d` scale its four textures: the land's rock, sand and gravel by
+     `palette::turned` over spring's (`ROCK`, `SAND`, `GRAVEL`: they were graded to spring's
+     colours) and all four by `soak`; the crops' and the snow's by 1. `WATER` lays
      the sea's and a moat's water (8) as the deep, and turns the shallow and the deep to
      `assets/painted/ice.png` by `palette::ice` (`Pal::ice`: the frame's ice coming and
      going with the season's changes).
@@ -3346,7 +3350,8 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      one by one (7 and 8) are not drawn there.
   5. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
      first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
-     behind it, and is the frame's to draw wherever it is), turned and mirrored.
+     behind it, and is the frame's to draw wherever it is), turned and mirrored; wet, darker
+     by as much as the frame's roofs (`0.3 + 0.7 * soak`).
   6. The snow (code 20, `LAND` with `assets/painted/snow.png` at `PAINTED_TILE`, `keep` its
      channel only), after the buildings - so it lies on their roofs - and before the trees'
      shadows, which fall on it.
