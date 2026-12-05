@@ -428,15 +428,16 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     let can = w.canopy[i];
     // (A mountain's faces are lit by its own height map, not the land's.)
     let mut peak = false;
-    // Painted, a tree's crown, open ground with no snow on it and a painted
-    // building (`cut`; but a door, a window or a rune lit at night, and
-    // embers) are holes in the frame, white but for the shading of the
+    // Painted, a tree's crown, open ground with no snow on it and what
+    // stands up of a painted building (`cut`: its roof and walls, not its
+    // beds; but a door, a window or a rune lit at night, and embers) are
+    // holes in the frame, white but for the shading of the
     // slopes and the shadows on them: the light that falls on the painting
     // there.
     let cov = w.cover[i];
     let hollow = scene.painted
         && (can != 0
-            || (cut && cov >= C_BUILDING && cov != M_EMBER && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
+            || (cut && stands_up(cov) && cov != M_EMBER && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
             || (cov == C_NONE && painted_ground(w.ground[i]) && !(wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll))));
     let c: Rgb = if hollow {
         (f, alpha) = (256, 0);

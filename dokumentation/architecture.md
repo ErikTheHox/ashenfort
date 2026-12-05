@@ -3253,10 +3253,10 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
 magnified and `cam.zoom <= PAINTED_ZOOM`.
 - **Holes in the frame:** with `Renderer::painted` the frame is `hollow`. `world_pixel` leaves a
   pixel open (alpha 0) where the painting shows: canopy; grass, dry grass, dirt and road with no
-  cover, unless snow lies there unworn; and a painted building's own pixels (below), but embers
-  and, at night, a lit door, window or rune. An open pixel's colour is not a colour but the light
-  on it: white, shaded by the slope and the frame's shadows; the light pass multiplies it by the
-  ambient and the glow, smoothly (no bands, no dither) and with the vignette; clouds and fog
+  cover, unless snow lies there unworn; and what stands up of a painted building (below), but
+  embers and, at night, a lit door, window or rune. An open pixel's colour is not a colour but
+  the light on it: white, shaded by the slope and the frame's shadows; the light pass multiplies
+  it by the ambient and the glow, smoothly (no bands, no dither) and with the vignette; clouds and fog
   multiply it as they do any pixel. `Frame::blend` onto an open pixel of a hollow frame sets the
   colour and the alpha it is blended at, so tufts, flowers and smoke stay as they were drawn.
   `world_pass` also fills `Renderer::dirt`, a byte a frame pixel: how bare the ground there is
@@ -3270,8 +3270,8 @@ magnified and `cam.zoom <= PAINTED_ZOOM`.
   with it), its turn `atan2(-dx, dy)`, mirrored when `Pose::mirror` and a cottage's own flip
   differ. Before `world_pass`, `Renderer::render` lists those in view (`Renderer::placed`) and
   marks their footprints' pixels (`Pose::pixels`) in a frame-sized mask that `world_pixel`
-  leaves open where the building stands (`cover >= C_BUILDING`); what is round the footprint
-  (a kitchen garden, a woodbox, a porch, things by a door) stays the frame's.
+  leaves open where the building stands up (`stands_up`: roof, walls, chimney); its beds and
+  what is round it (a kitchen garden, a woodbox, a porch, things by a door) stay the frame's.
 - **The window** (`app.rs`): after the clear, `Painted::draw`, then the frame over it through
   `Painted::over` (below). `draw` makes the light texture first: each open pixel's colour, each
   solid one given that of the nearest open pixel to its left in its row (so the light runs on

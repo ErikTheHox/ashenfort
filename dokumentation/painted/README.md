@@ -13,3 +13,5 @@ everything else pixel art as before. A two-house town on map seed 5 at 3,072 px,
 | `town_old.png` | Part 2: a 40-house town on map seed 3, every cottage raised to tiles for the picture, as the game has always drawn it |
 | `town_painted.png` | The same view painted: the town hall and the L cottages are pictures; the T and narrow cottages, the barn and the rest stay pixel art until their pictures come |
 | `turns.png` | L cottages under tiles placed by hand at eight turns, the second row mirrored, and three towers turned: each picture lies on its footprint as the building stands |
+| `cottages_old.png` | Part 3: the same town, its cottages given thatch, shingles and tiles in turn, as the game has always drawn it |
+| `cottages_painted.png` | The same view painted: every cottage a picture of its shape under its roof; its beds, garden, woodbox and porch still pixel art |
