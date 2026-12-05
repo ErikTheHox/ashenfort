@@ -5,7 +5,7 @@ best option to handle these we ofcourse what better fidality". Till now (painted
 owner's answer of the same day) villagers, soldiers, animals, the dead and carts stay pixel art
 drawn over the painted world.
 
-**Status: the owner chose painted parts seen from straight above; a prototype is being built.**
+**Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`) and waits on the owner's judgement of the look.**
 
 Recommended: **painted cut-out figures seen from straight above** (way A below).
 
@@ -111,7 +111,7 @@ pixels across; the parts of A, turned on the card, need neither.
 3. **The prototype first** (as recommended): one woodcutter and one skeleton, then the owner
    judges the look.
 
-## The prototype (being built)
+## The prototype (built 2026-12-05)
 
 **The parts.** Nine, each 128 pixels, seen from straight above with the front up the picture:
 a villager's body (shoulders and back in undyed linen), head (the crown of the hair), hand,
@@ -119,7 +119,7 @@ axe and log bundle; a skeleton's shoulders, skull, hand and rusted blade. Each d
 plan of flat shapes on white (`tools/people_plans.py`) and repainted by PixelLab's edit by
 text (`tools/paint_parts.py`: `edit-images-v2`, `edit_with_text`, its background taken away;
 the picture comes back cropped to its top-left and is laid back on the plan's box). 10
-generations a part. The building pictures' own scripts are not in the repository (kept with
+generations a part, 90 for the nine. The building pictures' own scripts are not in the repository (kept with
 the textures on another machine), so these are new, after `painted-plan.md`, *Making a
 picture*. `tools/people_atlas.py` lays them into `assets/painted/people.png` (512 pixels,
 four cells to a row) and prints the body's, head's and hand's own colours for
@@ -150,12 +150,26 @@ crows and animals stay pixel art; the watch's lamp is not drawn; helmets, hoods 
 the hair tinted; the other tools and loads have no pictures of their own. Over the frame, a
 figure is over the frame's rain, smoke, fog and speech bubbles too.
 
-To do:
+**How it looks**: screenshots beside the pixel figures in [painted-people/](painted-people/README.md).
 
-1. ~~The parts, made the buildings' way.~~
-2. ~~The figure pass: the parts put together by `figure.rs`'s tables, turned to the heading,
-   lit by the painting's light; the frame leaves the people out.~~
-3. Screenshots beside the pixel figures, and the frame time with 500 of each on screen.
+**Speed** (the VM, no graphics card: the window drawn in software under Xvfb; the test town of
+40 houses, the nearest view, 500 figures added in view - half walking, half chopping, a third
+skeletons; frames a second, and a frame's work on the processor):
+
+| Added | Frames a second | A frame's work |
+|---|---|---|
+| none | 33 | 3.5 ms |
+| 500 pixel figures | 29 to 32 | 3.6 to 3.8 ms |
+| 500 painted figures | 26 | 3.8 to 4.1 ms |
+
+On the processor the painted figures cost about what the pixel ones do (each a few numbers
+pushed, not pixels drawn); the frames lost are the drawing of some 3,500 small pictures, done
+here in software. On a graphics card that is little: they are one picture's pieces, drawn in
+one batch.
+
+Next, when the owner has judged the look: the soldiers (bodies by arm and armour, a helm, the
+sword, shield, bow and spear), the other trades' tools and the loads, the armoured dead and the
+necromancer, then the giant, the hound, the beasts.
 
 ## Sources (looked up 2026-12-05)
 
