@@ -10,3 +10,6 @@ everything else pixel art as before. A two-house town on map seed 5 at 3,072 px,
 | `edge_painted.png` | The same view painted: grass, the worn ground and the roads as earth, the wood's edge at the left |
 | `forest.png` | A wood west of the town at noon: spruces, oaks, birches and maples, each with its shadow; the rock at the left stays pixel art |
 | `night.png` | The town just past midnight: the painting dark under the night, warm round the town hall's fire |
+| `town_old.png` | Part 2: a 40-house town on map seed 3, every cottage raised to tiles for the picture, as the game has always drawn it |
+| `town_painted.png` | The same view painted: the town hall and the L cottages are pictures; the T and narrow cottages, the barn and the rest stay pixel art until their pictures come |
+| `turns.png` | L cottages under tiles placed by hand at eight turns, the second row mirrored, and three towers turned: each picture lies on its footprint as the building stands |
