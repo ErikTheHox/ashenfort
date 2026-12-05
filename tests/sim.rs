@@ -16176,3 +16176,32 @@ fn the_head_count_tells_free_hands_from_idle_workers() {
     game.buildings[mill as usize].as_mut().unwrap().input = 40;
     assert_eq!((game.workless(), game.census().free), (0, 3));
 }
+
+/// With the painting on (F3), a villager and a plain skeleton at the nearest
+/// view are left for the window to paint (`Renderer::figures`,
+/// `Painted::people`): the frame is as it is without them. With it off, the
+/// frame draws them.
+#[test]
+fn painted_people_are_left_to_the_window() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::npc::Npc;
+    let empty = Game::with_world(World::blank(256), 1);
+    let mut game = Game::with_world(World::blank(256), 1);
+    game.npcs.push(Npc::new(1, 120.0, 128.0, -(CHILD_DAYS as i32) - 1, 1_000_000));
+    game.skeletons.push(Skeleton::new(2, 136.0, 128.0, DeadKind::Skeleton));
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        (frame.px, r.figures.len())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&game, false));
+    assert!(differ(&bare, &drawn) >= 16 && none == 0, "unpainted, the frame drew {} pixels of them and left {none} to the window", differ(&bare, &drawn));
+    let ((bare, _), (left, figures)) = (draw(&empty, true), draw(&game, true));
+    assert_eq!(figures, 2, "painted, the window was given {figures} figures");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
+}

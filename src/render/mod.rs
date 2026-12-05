@@ -329,6 +329,10 @@ pub struct Renderer {
     /// Painted, the walls, stakes and bridges in view, for the window to
     /// lay its strips along; their pixels in the frame are 2 in `cut`.
     pub strips: Vec<Strip>,
+    /// Painted, the villagers and the plain skeletons at the nearest view,
+    /// for the window to draw over the frame as painted parts
+    /// (`Painted::people`); the frame leaves them out.
+    pub figures: Vec<figure::Painted>,
     cut: Vec<u8>,
 }
 
@@ -342,7 +346,7 @@ pub enum Strip {
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), cut: Vec::new() }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), cut: Vec::new() }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -362,6 +366,7 @@ impl Renderer {
         self.cut.resize(frame.w * frame.h, 0);
         self.placed.clear();
         self.strips.clear();
+        self.figures.clear();
         if self.painted {
             painted_buildings(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.placed);
             painted_strips(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.strips);
@@ -392,11 +397,11 @@ impl Renderer {
         flags_pass(game, cam, self.time, frame);
         snowmen_pass(game, cam, frame);
         self.beats.clear();
-        people_pass(game, cam, self.time, dt, &mut self.beats, frame);
+        people_pass(game, cam, self.time, dt, &mut self.beats, self.painted.then_some(&mut self.figures), frame);
         life::critters_pass(game, cam, &pal, self.time, frame);
         play_pass(game, cam, self.time, frame);
         soldiers_pass(game, cam, self.time, frame);
-        dead_pass(game, cam, self.time, frame);
+        dead_pass(game, cam, self.time, self.painted.then_some(&mut self.figures), frame);
         hurt_pass(game, cam, frame);
         arrows_pass(game, cam, frame);
         blasts_pass(game, cam, frame);
@@ -1784,7 +1789,7 @@ fn recoil(game: &Game, hurt: u64, face: u8) -> (i32, i32) {
 /// and a body further out, a single pixel from afar. Anyone under the trees
 /// is hidden by the canopy.
 /// The dead: bare bone, a rusted blade swung at whatever they strike.
-fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<figure::Painted>>, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
     // (Those asleep in their lairs stand still.)
@@ -1851,8 +1856,14 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         if 4 / z >= 4 {
             let act = if s.striking && !necro { Act::Slash } else if asleep || necro && s.step == (0.0, 0.0) { Act::Stand } else { Act::Walk };
             let (frames, fps) = act.frames();
-            let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps * 0.6) as u32 % frames;
-            figure::draw(frame, fx, fy, &Figure { face, act, step, head, body, load: None, lamp: false, kit: Kit::None });
+            let at = (time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps * 0.6;
+            let step = at as u32 % frames;
+            let fig = Figure { face, act, step, head, body, load: None, lamp: false, kit: Kit::None };
+            // (Painted, a plain skeleton's own parts, turned to where it looks.)
+            match painted.as_deref_mut().filter(|_| s.kind == crate::sim::dead::DeadKind::Skeleton) {
+                Some(out) => out.push(figure::Painted { x: s.x + back.0 as f32, y: s.y + back.1 as f32, heading: if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) }, t: at.fract(), bones: true, fig }),
+                None => figure::draw(frame, fx, fy, &fig),
+            }
         } else {
             // Pale against the forest even far off.
             frame.put(fx, fy - 1, head);
@@ -2428,7 +2439,7 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
 }
 
-fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(Act, Option<Kind>, f32, f32)>, frame: &mut Frame) {
+fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(Act, Option<Kind>, f32, f32)>, mut painted: Option<&mut Vec<figure::Painted>>, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
     let day = game.clock.day();
@@ -2544,8 +2555,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             } else {
                 (Act::Stand, Some((n.tx, n.ty)))
             };
-            let face = match toward.map(|(x, y)| (x - n.x, y - n.y)) {
-                Some((dx, dy)) if dx.abs().max(dy.abs()) > 0.3 => {
+            let aim = toward.map(|(x, y)| (x - n.x, y - n.y)).filter(|(dx, dy)| dx.abs().max(dy.abs()) > 0.3);
+            let face = match aim {
+                Some((dx, dy)) => {
                     if dx.abs() > dy.abs() {
                         if dx > 0.0 { 1 } else { 3 }
                     } else if dy > 0.0 {
@@ -2558,7 +2570,8 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             };
             let (frames, fps) = act.frames();
             let offset = (hash2(n.id, 0, 29) & 255) as f32 / 64.0;
-            let step = ((time + offset) * fps) as u32 % frames;
+            let at = (time + offset) * fps;
+            let step = at as u32 % frames;
             // A stroke of work: once a round of its frames, as it comes down.
             // (Not a builder's on a site: the sites are heard as a bed.)
             let round = |t: f32| ((t + offset) * fps / frames as f32).floor();
@@ -2581,7 +2594,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                 None
             };
             let load = load.or((n.carry > 0).then_some(match n.cargo {
-                Cargo::Wood => [126, 92, 58],
+                Cargo::Wood => figure::WOOD_LOAD,
                 Cargo::Food => [176, 128, 74],
                 Cargo::Meat => [150, 62, 52],
                 Cargo::Fish => [170, 184, 192],
@@ -2599,7 +2612,16 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             let act = if shooting || (up && game.skeletons.iter().any(|d| (d.x - n.x).hypot(d.y - n.y) < crate::config::BOW_RANGE * crate::config::TOWER_REACH)) { Act::Shoot } else { act };
             let face = if up || shooting { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
             let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
-            figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig);
+            match painted.as_deref_mut() {
+                Some(out) => {
+                    // (Turned to the very heading: to where they shoot, or
+                    // walk and work.)
+                    let (dx, dy) = if up || shooting { (n.look.0 - n.x, n.look.1 - n.y) } else { aim.unwrap_or((0.0, 0.0)) };
+                    let heading = if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) };
+                    out.push(figure::Painted { x: n.x + sway - (ox * 4) as f32, y: n.y - sway * 0.5 - (oy * 4) as f32, heading, t: at.fract(), bones: false, fig });
+                }
+                None => figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig),
+            }
             // A miner on the way to tip the ore cart pushes it ahead along the track.
             if yard_work.is_some_and(|(l, at)| l == Labour::Tip && !at) {
                 let (dx, dy) = (n.tx - n.x, n.ty - n.y);
