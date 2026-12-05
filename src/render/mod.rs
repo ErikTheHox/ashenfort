@@ -1726,7 +1726,7 @@ pub fn war_alerts(game: &Game) -> Vec<(f32, f32, WarAlert)> {
             Kind::Garrison => {
                 // (Each company still raising by its own arm's kit: one
                 // garrison raises both since 2026-11-26.)
-                if game.companies.iter().filter(|c| c.home == i as u16 && c.short()).any(|c| war::kit(c.arm).iter().any(|&(k, n)| b.goods[k as usize] < n)) {
+                if game.companies.iter().filter(|c| c.home == i as u16 && c.short()).any(|c| war::kit(c.arm).iter().any(|&(k, n)| game.kit_to_hand(k, i as u16) < n)) {
                     alerts.push((at.0, at.1, WarAlert::NoKit));
                 }
                 if b.residents > 0 && food(b) == 0 {
