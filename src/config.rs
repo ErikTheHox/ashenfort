@@ -151,6 +151,10 @@ pub const WEAR_FAST_DECAY: u8 = 192;
 /// Wear levels at which the ground changes look.
 pub const WEAR_TRAMPLED: u8 = 24;
 pub const WEAR_DIRT: u8 = 80;
+/// How much darker a way worn over bare rock is drawn at its most trodden
+/// (WEAR_PACKED), from nothing at WEAR_TRAMPLED (the owner, 2026-12-05:
+/// roads on stone shown by making them darker).
+pub const ROCK_WORN_DARK: f32 = 0.35;
 pub const WEAR_PACKED: u8 = 160;
 /// Wheat dies above this wear; fields do not spread onto ground above WEAR_NO_SOW.
 pub const WEAR_KILLS_CROP: u8 = 56;
@@ -161,6 +165,14 @@ pub const WEAR_KILLS_CANOPY: u8 = 120;
 /// at most, as the forests are grown; its crown 1.0 to 7.0 px across in
 /// steps of TREE_R_STEP.
 pub const TREE_CELL: usize = 5;
+/// How thick the forests grow, as a share of what the land would bear
+/// (`World::forest_chance`: the trees grown on a map, and the seedlings that
+/// take root): a fifth thinner since 2026-12-05, the owner: "lets make the
+/// future generated forestes alot let dens like 20% less dens, now there is
+/// to many trees" - a tree gives the logs it did ("no change to the logs cut
+/// down needed"). Saved games too: their forests are grown anew on loading
+/// (`save::MAP_TURN` not raised), what was felled, planted or built kept.
+pub const FOREST_SHARE: f32 = 0.8;
 pub const TREE_R_STEP: f32 = 0.4;
 
 // --- Navigation costs (per cell; 0 = blocked) ------------------------------
