@@ -318,7 +318,9 @@ pub struct Renderer {
     /// pixel is open for a tree: where the window, from afar, paints a wood.
     pub woods: Vec<u8>,
     /// Painted, which texture besides the grass and the earth lies where a
-    /// frame pixel is open (`land_of`: rock, sand, gravel, paving, water).
+    /// frame pixel is open (`land_of`: rock, sand, gravel, paving, water;
+    /// `field_of`: a crop as it grows, stubble, a kitchen garden; a moat's
+    /// water and the strips' mask: `world_pass`).
     pub land: Vec<u8>,
     /// Painted, the buildings drawn as pictures (`pictures`) in view, for
     /// the window to draw; and their footprints' pixels in the frame (1),
@@ -460,13 +462,18 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     // beds or yards; but a door, a window or a rune lit at night, embers
     // and where a fire has burnt it to ash), what stands finished of a
     // wall, stakes, a moat's water or a bridge in view (`cut` 2,
-    // `strip_cover`) are holes in the frame, white but for the shading of
-    // the slopes and the shadows on them: the light that falls on the
-    // painting there.
+    // `strip_cover`), a field's crop or stubble, a kitchen garden and a
+    // work floor - but where snow shows on them - are holes in the frame,
+    // white but for the shading of the slopes and the shadows on them: the
+    // light that falls on the painting there.
     let cov = w.cover[i];
     let hollow = scene.painted
         && (can != 0
             || (cut == 2 && strip_cover(cov))
+            || is_crop(cov)
+            || cov == M_YARD
+            || (cov == C_STUBBLE && !(field_roll < pal.stubble_thr && pal.stubble[1] == pal.snow[0]))
+            || ((cov == C_GARDEN || cov == M_GARDEN) && snow_roll >= pal.snow_wall)
             || (cut == 1 && stands_up(cov) && !floor(cov) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
             || (cov == C_NONE
                 && painted_ground(w.ground[i])
@@ -982,13 +989,13 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
             if painted {
                 let i = sy as usize * w.size + sx as usize;
                 // (A moat's water is the window's deep water; a wall, stakes
-                // and a bridge are its strips, 7.)
-                let lay = match w.cover[i] {
-                    c if cut[fx] != 2 || !strip_cover(c) => land_of(w.ground[i]),
-                    M_MOAT => 6,
-                    _ => 7,
+                // and a bridge are its strips, 7; a work floor is bare earth.)
+                let (bare, lay) = match w.cover[i] {
+                    M_YARD => (255, 0),
+                    c if cut[fx] == 2 && strip_cover(c) => (0, if c == M_MOAT { 6 } else { 7 }),
+                    c => (dirt_of(w.ground[i], wear), field_of(c).unwrap_or_else(|| land_of(w.ground[i]))),
                 };
-                (dirt[fx], woods[fx], land[fx]) = if px[3] == 0 { (dirt_of(w.ground[i], wear), w.canopy[i], lay) } else { (0, 0, 0) };
+                (dirt[fx], woods[fx], land[fx]) = if px[3] == 0 { (bare, w.canopy[i], lay) } else { (0, 0, 0) };
             }
         }
     });
@@ -1093,6 +1100,22 @@ fn land_of(g: u8) -> u8 {
         G_WATER | G_DITCH => 5,
         G_DEEP | G_SEA => 6,
         _ => 0,
+    }
+}
+
+/// Painted, which of the window's field textures lies on a field's, a
+/// garden's cover (`Renderer::land`): each crop young (sown, its shoots:
+/// stages 1 and 2), growing (3 to 5) and ripe (6 and 7) - wheat 9 to 11,
+/// potatoes 13 to 15, hemp 17 to 19 - stubble 12 and a kitchen garden 16.
+fn field_of(c: u8) -> Option<u8> {
+    if is_crop(c) {
+        Some(9 + crop_of(c) * 4 + match c & 7 { 1 | 2 => 0, 3..=5 => 1, _ => 2 })
+    } else {
+        match c {
+            C_STUBBLE => Some(12),
+            C_GARDEN | M_GARDEN => Some(16),
+            _ => None,
+        }
     }
 }
 

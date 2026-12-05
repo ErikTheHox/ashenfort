@@ -3128,6 +3128,9 @@ pub const FOREST_TILE: f32 = 256.0;
 /// grass and the earth are each 512 painted pixels across, four to a world
 /// pixel.
 pub const PAINTED_TILE: f32 = 128.0;
+/// The painted fields' and gardens' textures repeat every this many world
+/// pixels: a row every 8 or so (the pixel art's every 2 or 3).
+pub const FIELD_TILE: f32 = 64.0;
 /// A painted tree's picture is this many times its crown's radius across:
 /// a little over the crown in the tree map, as leaves stray past it.
 pub const PAINTED_CROWN: f32 = 2.35;
