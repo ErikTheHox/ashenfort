@@ -16,6 +16,7 @@ use ashenfort::render::pictures::PICTURES;
 use ashenfort::render::{Camera, Frame, Renderer, Strip};
 use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::sim::wall;
+use ashenfort::time::season_pos;
 use ashenfort::rng::hash2;
 use ashenfort::sim::Game;
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapFilterMode, TextureWrap};
@@ -85,15 +86,21 @@ uniform sampler2D Texture;
 uniform sampler2D oak;
 uniform sampler2D birch;
 uniform sampler2D spruce;
+uniform sampler2D oak_next;
+uniform sampler2D birch_next;
 uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform float turn;
 void main() {
     vec2 w = origin + uv * span;
     vec4 k = texture2D(Texture, uv);
     float cover = k.r + k.g + k.b;
-    vec3 f = texture2D(oak, w / tile).rgb * k.r + texture2D(birch, (w + vec2(91.0, 13.0)) / tile).rgb * k.g + texture2D(spruce, (w + vec2(17.0, 53.0)) / tile).rgb * k.b;
+    vec2 wo = w / tile;
+    vec2 wb = (w + vec2(91.0, 13.0)) / tile;
+    vec3 f = mix(texture2D(oak, wo).rgb, texture2D(oak_next, wo).rgb, turn) * k.r + mix(texture2D(birch, wb).rgb, texture2D(birch_next, wb).rgb, turn) * k.g
+        + texture2D(spruce, (w + vec2(17.0, 53.0)) / tile).rgb * k.b;
     float broad = texture2D(tone, w / (tile * 2.5)).r;
     gl_FragColor = vec4(f / max(cover, 0.004) * (0.6 + 0.35 * k.a) * (0.9 + 0.2 * broad), min(cover, 1.0));
 }";
@@ -223,7 +230,8 @@ void main() {
 }";
 
 /// The trees' pictures (PixelLab, 2026-12-04): by kind - oak, birch, maple,
-/// spruce - each a few of its own.
+/// spruce - each a few of its own; as in summer (and spring). Autumn's and
+/// winter's of the broadleaves are `TURNED`; a spruce is the same all year.
 const TREES: [&[&[u8]]; 4] = [
     &[include_bytes!("../assets/painted/oak_0.png"), include_bytes!("../assets/painted/oak_1.png")],
     &[include_bytes!("../assets/painted/birch_0.png"), include_bytes!("../assets/painted/birch_1.png"), include_bytes!("../assets/painted/birch_2.png")],
@@ -235,11 +243,38 @@ const TREES: [&[&[u8]]; 4] = [
         include_bytes!("../assets/painted/spruce_3.png"),
     ],
 ];
-/// A cell of the trees' atlas: a kind to a row, a picture to a column, each
-/// picture `CELL - 2 * MARGIN` across in the middle of its cell, so that the
-/// smaller copies (the mipmaps) of one do not take in the next.
+/// The broadleaves' pictures in autumn, turning, and in winter, bare
+/// (PixelLab, 2026-12-05: each summer picture repainted): oak, birch, maple.
+const TURNED: [[&[&[u8]]; 3]; 2] = [
+    [
+        &[include_bytes!("../assets/painted/oak_0_autumn.png"), include_bytes!("../assets/painted/oak_1_autumn.png")],
+        &[include_bytes!("../assets/painted/birch_0_autumn.png"), include_bytes!("../assets/painted/birch_1_autumn.png"), include_bytes!("../assets/painted/birch_2_autumn.png")],
+        &[include_bytes!("../assets/painted/maple_0_autumn.png"), include_bytes!("../assets/painted/maple_1_autumn.png")],
+    ],
+    [
+        &[include_bytes!("../assets/painted/oak_0_winter.png"), include_bytes!("../assets/painted/oak_1_winter.png")],
+        &[include_bytes!("../assets/painted/birch_0_winter.png"), include_bytes!("../assets/painted/birch_1_winter.png"), include_bytes!("../assets/painted/birch_2_winter.png")],
+        &[include_bytes!("../assets/painted/maple_0_winter.png"), include_bytes!("../assets/painted/maple_1_winter.png")],
+    ],
+];
+/// Which look the trees have in each season (`time::season_pos`): spring's
+/// and summer's 0, autumn's 1, winter's 2 - as the frame's crowns are keyed,
+/// a season's look at its middle, changing to the next's between them.
+const LOOK: [usize; 4] = [0, 0, 1, 2];
+/// A cell of the trees' atlas, each picture `CELL - 2 * MARGIN` across in
+/// the middle of its cell, so that the smaller copies (the mipmaps) of one do
+/// not take in the next: `cell_of`.
 const CELL: usize = 128;
 const MARGIN: usize = 8;
+
+/// Where a tree's picture lies in the atlas, 8 cells each way: a kind to a
+/// row, a picture to a column; summer's at the left of the top four rows,
+/// autumn's at their right, winter's below summer's. (A spruce's is
+/// summer's all year.)
+fn cell_of(kind: usize, look: usize, pick: usize) -> (usize, usize) {
+    let look = if kind == 3 { 0 } else { look };
+    ((look % 2) * 4 + pick, kind + 4 * (look / 2))
+}
 /// The grass and the earth set off one from the other, and the tone's two
 /// scales, all repeat over this many tiles: the view's corner is taken less
 /// whole lots of them, to keep the numbers the shader works with small.
@@ -268,7 +303,7 @@ pub struct Painted {
     /// A stone wall's, stakes' and a bridge's strip (`STRIP_REPEAT`).
     strips: [Texture2D; 3],
     /// Each kind of wood from afar: oak (with its maples), birch, spruce.
-    woods: [Texture2D; 3],
+    woods: [[Texture2D; 3]; 3],
     /// The buildings' pictures, by `PICTURES`, each trimmed to its footprint.
     buildings: Vec<Texture2D>,
     /// The light on the painting: the frame's holes' colours, each solid
@@ -420,7 +455,7 @@ impl Painted {
         let land = [(); 4].map(|_| material(VERTEX, LAND, &["a", "b", "c", "d", "tone"], tiled(), laid(), kept()));
         let water = material(VERTEX, WATER, &["water", "deep", "tone"], [tiled(), vec![UniformDesc::new("drift", UniformType::Float2)]].concat(), laid(), kept());
         let strip = material(STRIP_VERTEX, STRIP, &["mask"], vec![UniformDesc::new("screen", UniformType::Float2)], laid(), kept());
-        let forest = material(VERTEX, FOREST, &["oak", "birch", "spruce", "tone"], tiled(), laid(), kept());
+        let forest = material(VERTEX, FOREST, &["oak", "birch", "spruce", "oak_next", "birch_next", "tone"], [tiled(), vec![UniformDesc::new("turn", UniformType::Float1)]].concat(), laid(), kept());
         let shade = material(VERTEX, SHADE, &[], vec![], BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::DestinationColor), BlendFactor::Zero), None);
         let over = material(
             VERTEX,
@@ -440,15 +475,17 @@ impl Painted {
             [v, v, v, 255]
         }).collect();
         // The trees' atlas.
-        let side = CELL * 4;
+        let side = CELL * 8;
         let mut atlas = image::RgbaImage::new(side as u32, side as u32);
         // (Its empty cells and margins dark green, for the same reason as `bled`.)
         atlas.pixels_mut().for_each(|p| *p = image::Rgba([40, 60, 30, 0]));
         let inner = (CELL - 2 * MARGIN) as u32;
-        for (kind, pictures) in TREES.iter().enumerate() {
+        let looks = TREES.iter().enumerate().map(|(kind, p)| (kind, 0, p)).chain(TURNED.iter().enumerate().flat_map(|(t, kinds)| kinds.iter().enumerate().map(move |(kind, p)| (kind, t + 1, p))));
+        for (kind, look, pictures) in looks {
             for (k, bytes) in pictures.iter().enumerate() {
                 let img = image::imageops::resize(&bled(png(bytes)), inner, inner, image::imageops::FilterType::Lanczos3);
-                image::imageops::replace(&mut atlas, &img, (k * CELL + MARGIN) as i64, (kind * CELL + MARGIN) as i64);
+                let (col, row) = cell_of(kind, look, k);
+                image::imageops::replace(&mut atlas, &img, (col * CELL + MARGIN) as i64, (row * CELL + MARGIN) as i64);
             }
         }
         Painted {
@@ -495,12 +532,23 @@ impl Painted {
                 include_bytes!("../assets/painted/bridge.png"),
             ]
             .map(|bytes| smooth(texture(bytes), true)),
-            woods: [
-                include_bytes!("../assets/painted/forest_oak.png").as_slice(),
-                include_bytes!("../assets/painted/forest_birch.png"),
-                include_bytes!("../assets/painted/forest_spruce.png"),
-            ]
-            .map(|bytes| smooth(texture(bytes), true)),
+            woods: {
+                let wood = |bytes: &[u8]| smooth(texture(bytes), true);
+                let spruce = wood(include_bytes!("../assets/painted/forest_spruce.png"));
+                [
+                    [
+                        wood(include_bytes!("../assets/painted/forest_oak.png")),
+                        wood(include_bytes!("../assets/painted/forest_oak_autumn.png")),
+                        wood(include_bytes!("../assets/painted/forest_oak_winter.png")),
+                    ],
+                    [
+                        wood(include_bytes!("../assets/painted/forest_birch.png")),
+                        wood(include_bytes!("../assets/painted/forest_birch_autumn.png")),
+                        wood(include_bytes!("../assets/painted/forest_birch_winter.png")),
+                    ],
+                    [spruce.clone(), spruce.clone(), spruce],
+                ]
+            },
             buildings: (0..PICTURES.len())
                 .map(|n| {
                     let img = trimmed(n);
@@ -667,11 +715,18 @@ impl Painted {
                 }
             }
         }
+        // The season: the trees' look, and the next one's, and how far
+        // between the two (`LOOK`).
+        let (now, next, change) = season_pos(game.clock.year_frac());
         if let Some(crowns) = self.crowns.as_ref().filter(|_| far) {
             tiled(&self.forest, FOREST_TILE);
             for (name, wood) in ["oak", "birch", "spruce"].into_iter().zip(&self.woods) {
-                self.forest.set_texture(name, wood.clone());
+                self.forest.set_texture(name, wood[LOOK[now]].clone());
             }
+            for (name, wood) in ["oak_next", "birch_next"].into_iter().zip(&self.woods) {
+                self.forest.set_texture(name, wood[LOOK[next]].clone());
+            }
+            self.forest.set_uniform("turn", change);
             draw_texture_ex(crowns, 0.0, 0.0, WHITE, whole.clone());
         }
 
@@ -701,7 +756,11 @@ impl Painted {
                 };
                 let pick = (h >> 8) as usize % TREES[kind].len();
                 let turn = ((h >> 16) & 1023) as f32 / 1024.0 * std::f32::consts::TAU;
-                trees.push((t.cx(), t.cy(), t.r(), kind, pick, turn));
+                // (Each tree turns to the next season's look at its own
+                // moment between the two, as the frame's snow comes.)
+                let roll = (hash2(t.x as u32, t.y as u32, 4712) & 255) as f32 / 256.0;
+                let (col, row) = cell_of(kind, LOOK[if roll < change { next } else { now }], pick);
+                trees.push((t.cx(), t.cy(), t.r(), col, row, turn));
             }
         }
         let to_screen = |x: f32, y: f32| ((x - ox as f32) / z * px, (y - oy as f32) / z * px);
@@ -714,11 +773,11 @@ impl Painted {
             draw_texture_ex(&self.buildings[p.picture], sx - d / 2.0, sy - d / 2.0, WHITE, params);
         }
         let cell_px = CELL as f32;
-        let sprite = |x: f32, y: f32, r: f32, kind: usize, pick: usize, turn: f32, colour: Color| {
+        let sprite = |x: f32, y: f32, r: f32, col: usize, row: usize, turn: f32, colour: Color| {
             // (The cell's margin drawn too: the picture is the crown's size.)
             let d = r * PAINTED_CROWN * CELL as f32 / (CELL - 2 * MARGIN) as f32 / z * px;
             let (sx, sy) = to_screen(x, y);
-            let source = Rect::new(pick as f32 * cell_px, kind as f32 * cell_px, cell_px, cell_px);
+            let source = Rect::new(col as f32 * cell_px, row as f32 * cell_px, cell_px, cell_px);
             draw_texture_ex(&self.trees, sx - d / 2.0, sy - d / 2.0, colour, DrawTextureParams { dest_size: Some(vec2(d, d)), source: Some(source), rotation: turn, ..Default::default() });
         };
         // Their shadows, by day, the way the hour hand points (as the frame's,
@@ -731,12 +790,12 @@ impl Painted {
             // (`reach` counts on 0.95 at the longest.)
             let long = 0.35 + 0.6 * (1.0 - height);
             let dark = Color::new(0.0, 0.0, 0.0, 0.38);
-            for &(x, y, r, kind, pick, turn) in &trees {
-                sprite(x + a.sin() * r * long, y - a.cos() * r * long, r, kind, pick, turn, dark);
+            for &(x, y, r, col, row, turn) in &trees {
+                sprite(x + a.sin() * r * long, y - a.cos() * r * long, r, col, row, turn, dark);
             }
         }
-        for &(x, y, r, kind, pick, turn) in &trees {
-            sprite(x, y, r, kind, pick, turn, WHITE);
+        for &(x, y, r, col, row, turn) in &trees {
+            sprite(x, y, r, col, row, turn, WHITE);
         }
 
         // The light over all of it.

@@ -4,7 +4,10 @@ a wood of each canopy kind - oak with a maple in four, birch, spruce - made
 of the game's own tree pictures (assets/painted/) the way the tree map
 grows them: a tree in nineteen cells of twenty, five world pixels apart,
 crowns 3.4 to 6.6 world pixels in radius, each turned its own way, their
-shadows under them. Seamless; 512 px for 256 world pixels.
+shadows under them. Seamless; 512 px for 256 world pixels. The oak and the
+birch woods in autumn and winter too (part 6), of those seasons' pictures
+(`NAME_autumn.png`, `NAME_winter.png`), each tree where it stands in summer,
+so the window can blend one season's wood into the next's.
 
     python3 tools/forest_tiles.py      (writes assets/painted/forest_*.png)
 """
@@ -16,11 +19,13 @@ SIDE, PX = 512, 2  # texture pixels across, and to a world pixel
 CELLS = 50  # across the tile: 5.12 world pixels a cell (config::TREE_CELL is 5)
 CROWN = 2.35  # config::PAINTED_CROWN: a picture's width over its crown's radius
 WOODS = {'oak': [('oak', 2, 3), ('maple', 2, 1)], 'birch': [('birch', 3, 1)], 'spruce': [('spruce', 4, 1)]}
+# (The spruce is the same all year.)
+SEASONS = {'oak': ['', '_autumn', '_winter'], 'birch': ['', '_autumn', '_winter'], 'spruce': ['']}
 
 
-def wood(name, kinds, ground):
+def wood(name, kinds, ground, season=''):
     rnd = random.Random(name)
-    pictures = [[Image.open(f'{ASSETS}{k}_{i}.png').convert('RGBA') for i in range(n)] for k, n, _ in kinds]
+    pictures = [[Image.open(f'{ASSETS}{k}_{i}{season}.png').convert('RGBA') for i in range(n)] for k, n, _ in kinds]
     weights = [w for _, _, w in kinds]
     cell = SIDE / CELLS
     trees = []
@@ -51,7 +56,7 @@ def wood(name, kinds, ground):
         lay(shadow, x, y - r * 0.5 * PX)
     for x, y, r, img in trees:
         lay(img, x, y)
-    tile.convert('RGB').save(f'{ASSETS}forest_{name}.png', optimize=True)
+    tile.convert('RGB').save(f'{ASSETS}forest_{name}{season}.png', optimize=True)
 
 
 def main():
@@ -59,7 +64,8 @@ def main():
     grass = Image.open(f'{ASSETS}grass.png').convert('RGB').resize((1, 1), Image.BOX).getpixel((0, 0))
     ground = tuple(round(c * 0.45) for c in grass)
     for name, kinds in WOODS.items():
-        wood(name, kinds, ground)
+        for season in SEASONS[name]:
+            wood(name, kinds, ground, season)
 
 
 if __name__ == '__main__':
