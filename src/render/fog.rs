@@ -30,7 +30,7 @@ pub fn fog_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     };
     // (The same squares across for every row: where each begins, and how far
     // on from its middle each of the frame's columns is.)
-    let w = frame.w;
+    let (w, hollow) = (frame.w, frame.hollow);
     let columns: Vec<(usize, usize, f32)> = (0..w).map(|fx| between(ox as f32 + (fx as f32 + 0.5) * z)).collect();
     let starts: Vec<usize> = (0..w).filter(|&fx| fx == 0 || columns[fx].0 != columns[fx - 1].0).chain([w]).collect();
     frame.px.par_chunks_mut(w).enumerate().for_each(|(fy, row)| {
@@ -42,7 +42,8 @@ pub fn fog_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             if a + b >= 509.0 && la + lb >= 509.0 {
                 continue;
             }
-            for (p, c) in row[span[0]..span[1]].iter_mut().zip(&columns[span[0]..span[1]]) {
+            // (A hole onto the painted world: that is fogged as it is painted.)
+            for (p, c) in row[span[0]..span[1]].iter_mut().zip(&columns[span[0]..span[1]]).filter(|(p, _)| !(hollow && p[3] == 0)) {
                 let [r, g, b] = fogged([p[0], p[1], p[2]], (a + (b - a) * c.2) as u8);
                 let l = (la + (lb - la) * c.2) as u32;
                 let [r, g, b] = [r, g, b].map(|v| (v as u32 * l / 255) as u8);

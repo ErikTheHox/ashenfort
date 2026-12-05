@@ -248,6 +248,9 @@ other castle-building games; the rules are our own.
     already sent: it passes each stop in turn (`Company::stops`, `Command::Then`). The way is drawn
     dotted, a flag on each stop, while it is picked. With Ctrl too it fights on the way; any other
     order drops the stops.
+    **PATROL** in its order menu (since 2026-12-05) makes that way a round, back by where it
+    stood when pressed, again and again, fighting what it meets (`Company::patrol`,
+    `Command::Patrol`); a company not on its way is told to send it first. Any other order ends it.
     Or hold the right button and drag, Total War style: the line drawn is its new front. It
     marches to the line's middle and stands there as many across as the line is long (one
     every 5 px; bowmen rows a quarter wider), facing to the line's left - drawn left to right

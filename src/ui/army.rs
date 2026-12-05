@@ -25,6 +25,8 @@ pub(super) enum ArmyAct {
     RallyClear(u16),
     Order(u32, Order),
     Join(u32),
+    /// The way a company is sent on made a round (`Command::Patrol`).
+    Patrol(u32),
     /// A tower's own crew let go.
     Disband(u32),
     /// The town plan: a group's share set (group, percent), or a ready-made plan.
@@ -620,6 +622,7 @@ impl Session {
         p.planks(&mut y, &orders);
         // (Moved with the right button: a click, or a line drawn out.)
         p.planks(&mut y, &[("JOIN".to_string(), 0, ArmyAct::Join(c.id), self.tool == Tool::Join(c.id)), ("DISBAND".to_string(), 0, ArmyAct::Disband(c.id), false)]);
+        p.planks(&mut y, &[("PATROL".to_string(), 0, ArmyAct::Patrol(c.id), c.patrol)]);
         Some(p.fitted(y))
     }
 
@@ -638,6 +641,7 @@ impl Session {
         let orders = ORDERS.map(|o| (o.name().to_string(), 0, ArmyAct::Order(lead, o), under(o)));
         p.planks(&mut y, &orders);
         p.planks(&mut y, &[("JOIN".to_string(), 0, ArmyAct::Join(lead), self.tool == Tool::Join(lead)), ("DISBAND".to_string(), 0, ArmyAct::Disband(lead), false)]);
+        p.planks(&mut y, &[("PATROL".to_string(), 0, ArmyAct::Patrol(lead), picked.iter().all(|c| c.patrol))]);
         Some(p.fitted(y))
     }
 
@@ -970,6 +974,7 @@ impl Session {
             }
             ArmyAct::RallyClear(g) => self.game.apply(Command::Rally(g, None)),
             ArmyAct::Order(c, order) => self.ordered(c).into_iter().map(|c| self.game.apply(Command::Order(c, order))).fold(Ok(()), Result::and).map(|()| self.game.hear_all(crate::sim::noise::Noise::Order)),
+            ArmyAct::Patrol(c) => self.ordered(c).into_iter().map(|c| self.game.apply(Command::Patrol(c))).fold(Ok(()), Result::and).map(|()| self.game.hear_all(crate::sim::noise::Noise::Order)),
             ArmyAct::Join(c) => {
                 self.tool = if self.tool == Tool::Join(c) { Tool::None } else { Tool::Join(c) };
                 self.say(if self.picked.len() > 1 { "CLICK A COMPANY: THESE ALL JOIN IT" } else { "CLICK ANOTHER COMPANY: ITS SOLDIERS JOIN THESE" });

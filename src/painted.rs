@@ -5,12 +5,13 @@
 //! In this order, before the frame: the ground - grass, and bare earth as
 //! worn as `Renderer::dirt` says; the trees' shadows and the trees (from
 //! `FOREST_ZOOM` out, the woods as a texture where `Renderer::woods` says);
-//! then all of it multiplied by the light the frame's holes carry (the
-//! shadows of what stands on the ground, the slopes, night and firelight,
-//! the clouds' shadows, the fog). The frame is drawn over it as it always
-//! is.
+//! then all of it - drawn to a texture of its own (`Painted::painting`) -
+//! multiplied by the light the frame's holes carry (the shadows of what
+//! stands on the ground, the slopes, night and firelight, the clouds'
+//! shadows) and fogged as the frame is (`render::fog`). The frame is drawn
+//! over it as it always is.
 
-use ashenfort::config::{FIELD_TILE, FOREST_TILE, FOREST_ZOOM, PAINTED_CROWN, PAINTED_TILE, TREE_CELL, TREE_R_STEP};
+use ashenfort::config::{FIELD_TILE, FOG_LIGHT, FOREST_TILE, FOREST_ZOOM, PAINTED_CROWN, PAINTED_TILE, SIGHT_CELL, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
 use ashenfort::render::{palette, Camera, Frame, Renderer, Strip};
@@ -44,7 +45,9 @@ void main() {
 /// the earth set off from the grass so their seams do not meet; `tone` is
 /// a soft noise that makes the grass come in lighter and darker patches and
 /// gives a road its ragged edge; `grass_season` and `earth_season` turn
-/// them as the frame's ground turns (`palette::turned`).
+/// them as the frame's ground turns (`palette::turned`), and `*_keep` keeps
+/// that much of each pixel's colour off the picture's own (`*_mean`, turned):
+/// the frame's grass is near grey in winter (`palette::keeps`).
 const GROUND: &str = "#version 100
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -61,10 +64,18 @@ uniform vec2 span;
 uniform float tile;
 uniform vec3 grass_season;
 uniform vec3 earth_season;
+uniform vec3 grass_mean;
+uniform vec3 earth_mean;
+uniform float grass_keep;
+uniform float earth_keep;
+vec3 calm(vec3 c, vec3 m, float keep) {
+    vec3 luma = vec3(0.3, 0.59, 0.11);
+    return c - (1.0 - keep) * ((c - dot(c, luma)) - (m - dot(m, luma)));
+}
 void main() {
     vec2 w = origin + uv * span;
-    vec3 g = min(texture2D(grass, w / tile).rgb * grass_season, 1.0);
-    vec3 d = min(texture2D(earth, (w + vec2(37.0, 71.0)) / tile).rgb * earth_season, 1.0);
+    vec3 g = calm(min(texture2D(grass, w / tile).rgb * grass_season, 1.0), grass_mean, grass_keep);
+    vec3 d = calm(min(texture2D(earth, (w + vec2(37.0, 71.0)) / tile).rgb * earth_season, 1.0), earth_mean, earth_keep);
     float broad = texture2D(tone, w / (tile * 5.0)).r;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
     float bare = texture2D(Texture, uv).a;
@@ -261,13 +272,28 @@ void main() {
     gl_FragColor = vec4(mix(t.rgb, vec3(0.86, 0.88, 0.91), s * 0.9) * color.rgb, t.a * color.a);
 }";
 
-/// The light laid over what is painted: multiplied in (`shade`'s blend).
+/// The painting (`painting`) onto the window: multiplied by the light
+/// (`Texture`, `Painted::light`) and fogged as `render::fog::fogged` fogs the
+/// frame, by `fog` - how well each sight square in view is seen (red) and
+/// whether it is explored (green), at `fog_at + uv * fog_span` on it.
 const SHADE: &str = "#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 varying vec2 uv;
 uniform sampler2D Texture;
+uniform sampler2D painting;
+uniform sampler2D fog;
+uniform vec2 fog_at;
+uniform vec2 fog_span;
+uniform float fog_light;
 void main() {
-    gl_FragColor = vec4(texture2D(Texture, uv).rgb, 1.0);
+    vec3 c = texture2D(painting, vec2(uv.x, 1.0 - uv.y)).rgb * texture2D(Texture, uv).rgb;
+    vec2 f = texture2D(fog, fog_at + uv * fog_span).rg;
+    vec3 dim = (c + dot(c, vec3(77.0, 150.0, 29.0) / 256.0)) * fog_light;
+    gl_FragColor = vec4(mix(dim, c, f.r) * f.g, 1.0);
 }";
 
 /// The people's parts (PixelLab, 2026-12-05; `tools/people_plans.py` and
@@ -361,6 +387,8 @@ pub struct Painted {
     tree: Material,
     grass: Texture2D,
     earth: Texture2D,
+    /// Their pictures' mean colours (`GROUND`'s `*_mean`).
+    means: [Vec3; 2],
     tone: Texture2D,
     trees: Texture2D,
     /// Rock, sand, gravel and paving; shallow and deep water.
@@ -392,6 +420,12 @@ pub struct Painted {
     /// (`LAND`'s, `WATER`'s and `STRIP`'s `mask`): `LANDS`.
     lands: [Option<Texture2D>; LANDS],
     land_bytes: [Vec<u8>; LANDS],
+    /// What is painted, before the light and the fog (`SHADE`), the
+    /// window's size.
+    painting: Option<RenderTarget>,
+    /// The sight squares in view (`SHADE`'s `fog`).
+    fog: Option<Texture2D>,
+    fog_bytes: Vec<u8>,
 }
 
 /// A texture of the frame's size, made anew when the frame's size changes,
@@ -416,13 +450,19 @@ const LANDS: usize = 5;
 /// Each frame pixel's share, 0 to 255, of the 3 x 3 round it (the middle
 /// 4, its sides 2, its corners 1, as the bare ground is softened) bearing
 /// each code of `codes` (`Renderer::land`, 1 to 20): code c in texture
-/// (c - 1) / 4's channel (c - 1) % 4. And which codes any pixel bears (bit
-/// c).
+/// (c - 1) / 4's channel (c - 1) % 4. Only the textures of the codes in the
+/// frame are written (bit 1 + t of the second answer) - most frames bear one
+/// or two of the five, and each is 4 bytes a pixel - and a pixel whose 3 x 3
+/// is all one code at once. And which codes the frame bears (bit c).
 fn shares(codes: &[u8], fw: usize, fh: usize, out: &mut [Vec<u8>; LANDS]) -> u32 {
+    let shown = codes.par_chunks(fw).map(|row| row.iter().fold(0u32, |a, &c| a | 1 << c)).reduce(|| 0, |p, q| p | q) & !1;
+    let used = (0..LANDS).filter(|t| (shown >> (1 + 4 * t)) & 15 != 0).fold(0u32, |a, t| a | 1 << t);
+    if used == 0 {
+        return 0;
+    }
     for t in out.iter_mut() {
         t.resize(fw * fh * 4, 0);
     }
-    let at = |x: usize, y: usize| codes[y.min(fh - 1) * fw + x.min(fw - 1)] as usize;
     let [a, b, c, d, e] = out;
     let row = fw * 4;
     a.par_chunks_mut(row)
@@ -431,28 +471,29 @@ fn shares(codes: &[u8], fw: usize, fh: usize, out: &mut [Vec<u8>; LANDS]) -> u32
         .zip(d.par_chunks_mut(row))
         .zip(e.par_chunks_mut(row))
         .enumerate()
-        .map(|(y, ((((ra, rb), rc), rd), re))| {
+        .for_each(|(y, ((((ra, rb), rc), rd), re))| {
             let mut rows = [ra, rb, rc, rd, re];
-            let (u, d) = (y.saturating_sub(1), y + 1);
-            let mut any = 0u32;
+            let line = |y: usize| &codes[y * fw..][..fw];
+            let (up, mid, down) = (line(y.saturating_sub(1)), line(y), line((y + 1).min(fh - 1)));
             for x in 0..fw {
-                let l = x.saturating_sub(1);
+                let (l, r) = (x.saturating_sub(1), (x + 1).min(fw - 1));
+                let round = [(mid[x], 4), (mid[l], 2), (mid[r], 2), (up[x], 2), (down[x], 2), (up[l], 1), (up[r], 1), (down[l], 1), (down[r], 1)];
                 let mut share = [0u32; LANDS * 4 + 1];
-                for (cx, cy, k) in [(x, y, 4), (l, y, 2), (x + 1, y, 2), (x, u, 2), (x, d, 2), (l, u, 1), (x + 1, u, 1), (l, d, 1), (x + 1, d, 1)] {
-                    share[at(cx, cy)] += k;
+                if round.iter().all(|&(c, _)| c == mid[x]) {
+                    share[mid[x] as usize] = 16;
+                } else {
+                    for (c, k) in round {
+                        share[c as usize] += k;
+                    }
                 }
-                for (t, out) in rows.iter_mut().enumerate() {
+                for (t, out) in rows.iter_mut().enumerate().filter(|(t, _)| used & 1 << t != 0) {
                     for c in 0..4 {
                         out[x * 4 + c] = (share[1 + t * 4 + c] * 255 / 16) as u8;
                     }
                 }
-                for (code, &n) in share.iter().enumerate().skip(1) {
-                    any |= ((n > 0) as u32) << code;
-                }
             }
-            any
-        })
-        .reduce(|| 0, |p, q| p | q)
+        });
+    shown
 }
 
 /// A texture smoothed when drawn smaller (its mipmaps), and repeating when asked.
@@ -469,6 +510,12 @@ fn smooth(t: Texture2D, repeat: bool) -> Texture2D {
 
 fn png(bytes: &[u8]) -> image::RgbaImage {
     image::load_from_memory_with_format(bytes, image::ImageFormat::Png).expect("a painted picture").to_rgba8()
+}
+
+/// A picture's mean colour, 0 to 1.
+fn mean(img: &image::RgbaImage) -> Vec3 {
+    let sum = img.pixels().fold(Vec3::ZERO, |s, p| s + vec3(p[0] as f32, p[1] as f32, p[2] as f32));
+    sum / (img.pixels().len().max(1) as f32 * 255.0)
 }
 
 /// A building's picture (`PICTURES`) trimmed to its footprint as the
@@ -524,6 +571,10 @@ impl Painted {
                 UniformDesc::new("tile", UniformType::Float1),
                 UniformDesc::new("grass_season", UniformType::Float3),
                 UniformDesc::new("earth_season", UniformType::Float3),
+                UniformDesc::new("grass_mean", UniformType::Float3),
+                UniformDesc::new("earth_mean", UniformType::Float3),
+                UniformDesc::new("grass_keep", UniformType::Float1),
+                UniformDesc::new("earth_keep", UniformType::Float1),
             ],
             BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
             None,
@@ -552,7 +603,14 @@ impl Painted {
             laid(),
             kept(),
         );
-        let shade = material(VERTEX, SHADE, &[], vec![], BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::DestinationColor), BlendFactor::Zero), None);
+        let shade = material(
+            VERTEX,
+            SHADE,
+            &["painting", "fog"],
+            vec![UniformDesc::new("fog_at", UniformType::Float2), UniformDesc::new("fog_span", UniformType::Float2), UniformDesc::new("fog_light", UniformType::Float1)],
+            BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
+            None,
+        );
         let over = material(
             VERTEX,
             OVER,
@@ -594,6 +652,7 @@ impl Painted {
             shade,
             over,
             tree,
+            means: [include_bytes!("../assets/painted/grass.png").as_slice(), include_bytes!("../assets/painted/dirt.png")].map(|b| mean(&png(b))),
             grass: smooth(texture(include_bytes!("../assets/painted/grass.png")), true),
             earth: smooth(texture(include_bytes!("../assets/painted/dirt.png")), true),
             tone: smooth(Texture2D::from_rgba8(64, 64, &tone), true),
@@ -665,6 +724,9 @@ impl Painted {
             crown_bytes: Vec::new(),
             lands: Default::default(),
             land_bytes: Default::default(),
+            painting: None,
+            fog: None,
+            fog_bytes: Vec::new(),
         }
     }
 
@@ -700,7 +762,7 @@ impl Painted {
         });
         upload(&mut self.light, fw, fh, &self.bytes);
         // The land and the water besides the grass and the earth.
-        let shown = if renderer.land.par_iter().any(|&c| c != 0) { shares(&renderer.land, fw, fh, &mut self.land_bytes) } else { 0 };
+        let shown = shares(&renderer.land, fw, fh, &mut self.land_bytes);
         let has = |t: usize| (shown >> (1 + 4 * t)) & 15 != 0;
         for t in (0..LANDS).filter(|&t| has(t)) {
             upload(&mut self.lands[t], fw, fh, &self.land_bytes[t]);
@@ -737,12 +799,25 @@ impl Painted {
             });
             upload(&mut self.crowns, fw, fh, &self.crown_bytes);
         }
-        let Some(light) = &self.light else { return };
-        let whole = DrawTextureParams { dest_size: Some(vec2(fw as f32 * px, fh as f32 * px)), ..Default::default() };
-
-        // The ground.
         let (ox, oy) = cam.origin(fw, fh);
         let z = cam.zoom as f32;
+        self.look_out(game, (ox, oy), (fw as f32 * z, fh as f32 * z));
+        let Some(light) = &self.light else { return };
+        let whole = DrawTextureParams { dest_size: Some(vec2(fw as f32 * px, fh as f32 * px)), ..Default::default() };
+        // All of it drawn to the painting, to be lit and fogged at the end.
+        let (sw, sh) = (fw as f32 * px, fh as f32 * px);
+        let dpi = miniquad::window::dpi_scale();
+        let size = ((sw * dpi).round() as u32, (sh * dpi).round() as u32);
+        if self.painting.as_ref().is_none_or(|p| (p.texture.width() as u32, p.texture.height() as u32) != size) {
+            let p = render_target(size.0, size.1);
+            p.texture.set_filter(FilterMode::Nearest);
+            self.painting = Some(p);
+        }
+        let painting = self.painting.clone();
+        set_camera(&Camera2D { render_target: painting.clone(), ..Camera2D::from_display_rect(Rect::new(0.0, 0.0, sw, sh)) });
+        clear_background(BLACK);
+
+        // The ground.
         let lot = PAINTED_TILE as i32 * REPEAT;
         gl_use_material(&self.ground);
         self.ground.set_uniform("origin", vec2(ox.rem_euclid(lot) as f32, oy.rem_euclid(lot) as f32));
@@ -751,8 +826,12 @@ impl Painted {
         // (The painted grass and earth are summer's; wet, darker.)
         let yf = game.clock.year_frac();
         let soak = palette::soak(game.clock.weather().wet);
-        self.ground.set_uniform("grass_season", Vec3::from(palette::turned(palette::GRASS, 1, yf)) * soak);
-        self.ground.set_uniform("earth_season", Vec3::from(palette::turned(palette::DIRT, 1, yf)) * soak);
+        for (k, (name, keys)) in [("grass", palette::GRASS), ("earth", palette::DIRT)].into_iter().enumerate() {
+            let season = Vec3::from(palette::turned(keys, 1, yf)) * soak;
+            self.ground.set_uniform(&format!("{name}_season"), season);
+            self.ground.set_uniform(&format!("{name}_mean"), (self.means[k] * season).min(Vec3::ONE));
+            self.ground.set_uniform(&format!("{name}_keep"), palette::keeps(keys, 1, yf));
+        }
         self.ground.set_texture("grass", self.grass.clone());
         self.ground.set_texture("earth", self.earth.clone());
         self.ground.set_texture("tone", self.tone.clone());
@@ -941,8 +1020,13 @@ impl Painted {
             sprite(x, y, r, col, row, turn, WHITE);
         }
 
-        // The light over all of it.
+        // Onto the window, lit and fogged.
+        set_default_camera();
+        let (Some(painting), Some(fog)) = (painting, &self.fog) else { return };
         gl_use_material(&self.shade);
+        self.shade.set_texture("painting", painting.texture);
+        self.shade.set_texture("fog", fog.clone());
+        self.shade.set_uniform("fog_light", FOG_LIGHT as f32 / 512.0);
         draw_texture_ex(light, 0.0, 0.0, WHITE, whole);
         gl_use_default_material();
     }
@@ -1061,6 +1145,31 @@ impl Painted {
             }
         }
         gl_use_default_material();
+    }
+
+    /// The sight squares over the view from `origin`, `span` world pixels
+    /// across, into `fog`: how well each is seen and whether it is
+    /// explored (`Sight::shown`, `Sight::lit`), and where on it the view
+    /// lies (`SHADE`). Their middles are its pixels', so it is smoothed
+    /// between them as `render::fog` smooths.
+    fn look_out(&mut self, game: &Game, origin: (i32, i32), span: (f32, f32)) {
+        let (n, shown, lit) = (game.sight.n.max(1), &game.sight.shown, &game.sight.lit);
+        let cell = SIGHT_CELL as f32;
+        let first = |o: i32| ((o as f32 / cell - 0.5).floor().max(0.0) as usize).min(n - 1);
+        let last = |o: i32, s: f32| ((((o as f32 + s) / cell) - 0.5).ceil().max(0.0) as usize).min(n - 1);
+        let (x0, y0) = (first(origin.0), first(origin.1));
+        let (w, h) = (last(origin.0, span.0) - x0 + 1, last(origin.1, span.1) - y0 + 1);
+        self.fog_bytes.clear();
+        for y in y0..y0 + h {
+            for x in x0..x0 + w {
+                let at = |v: &[u8]| v.get(y * n + x).copied().unwrap_or(255);
+                self.fog_bytes.extend([at(shown), at(lit), 0, 255]);
+            }
+        }
+        upload(&mut self.fog, w, h, &self.fog_bytes);
+        let (w, h) = (w as f32, h as f32);
+        self.shade.set_uniform("fog_at", vec2((origin.0 as f32 / cell - x0 as f32) / w, (origin.1 as f32 / cell - y0 as f32) / h));
+        self.shade.set_uniform("fog_span", vec2(span.0 / cell / w, span.1 / cell / h));
     }
 
     /// What is drawn next goes over the painting with its alpha left whole

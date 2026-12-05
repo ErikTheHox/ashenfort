@@ -5168,6 +5168,8 @@ Answered:
   Exploring: Yes, for you and villagers (Recommended)
   Town hall: Finished at once (Recommended)
 I want to be able to place "walk" lines for a troop i wnat to be able to place path lines like multple check points they need to pass
+pull the latest and tell me what you can work on for the texture rework, or if there is otehr wors
+yes do your recomandation, make sure you are alone on the task
 
 == Session 26336154 (2026-12-04) ==
 lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games
@@ -5179,6 +5181,11 @@ Answered:
   Order sound: Reuse existing takes (Recommended)
   Balance: Keep today's strength (Recommended)
 change the houyse upgrade to cost 15 stone and 15 bricks instead of the 10
+is it all merged?
+what is left on the texture rework?
+do the gaps you think is ther, then implement it, remeber to tell on git
+continue if you got interupoted
+  (Questions asked went unanswered; going ahead with the recommended picks: the code-only gaps, the painting toward the pixel art's colours, an in-progress pull request up front.)
 
 == Session 57aa458b (2026-12-04) ==
 pull latest and build
@@ -5991,3 +5998,7 @@ now what is next that no agent started on
 2026-12-05 16:44 UTC  PR #314: Leftovers of the building audit fixed, each shown by running first (bench goods kept when pulled down, a camp tent's number, a moat's gap at a later gatehouse, kit counted where recruits fetch it, the thunder mortar a work, a mine's pair fed late, a kiln's last coal, forage not the workplace's, straw past a full pile); the re-runs hold; wounds heal
 2026-12-05 16:56 UTC  PR #320: The people drawn finer: research - four ways weighed, painted parts seen from straight above recommended; nothing built
 2026-12-05 16:58 UTC  PR #321: Map number on the new game page (MAP NO.: the same number, map and size make the same map), and the game's map shown in the game menu
+2026-12-05 17:07 UTC  PR #318: The painted world greys in the fog as the pixel art does; its land textures cost less to work out
+2026-12-05 17:20 UTC  PR #323: PATROL - a company's way made a round, back by where it stood, fighting what it meets
+2026-12-05 17:38 UTC  PR #324: The painted world: ripe hemp blue-green as the pixel art's, growing hemp's shadows no longer navy, the winter grass and earth greyer; the plan's known limits brought up to date
+2026-12-05 17:52 UTC  PR #322: The painted people's prototype - villagers and plain skeletons of nine painted parts at the nearest view (F3), turned to their heading, tools swung by the frame figure's tables; screenshots in dokumentation/painted-people/

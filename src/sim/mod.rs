@@ -165,6 +165,8 @@ pub enum Command {
     /// On from where a company is being sent, to this point too (the owner,
     /// 2026-12-04: "multiple check points"); one not on its way, there.
     Then(u32, (f32, f32)),
+    /// A company on its way goes round it again and again (`Game::patrol_company`).
+    Patrol(u32),
     /// A company just sent somewhere (`Move`, `Form`) fights what of the
     /// dead it meets on the way.
     Sweep(u32),
@@ -2697,6 +2699,7 @@ impl Game {
             Command::Target(company, dead) => self.target_company(company, dead),
             Command::Then(company, at) => self.then_company(company, at),
             Command::Sweep(company) => self.sweep_company(company),
+            Command::Patrol(company) => self.patrol_company(company),
             Command::Group(company, group) => {
                 let c = self.companies.iter_mut().find(|c| c.id == company).ok_or("NO SUCH COMPANY")?;
                 c.group = group;
