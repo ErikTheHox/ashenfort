@@ -251,6 +251,27 @@ other castle-building games; the rules are our own.
     **PATROL** in its order menu (since 2026-12-05) makes that way a round, back by where it
     stood when pressed, again and again, fighting what it meets (`Company::patrol`,
     `Command::Patrol`); a company not on its way is told to send it first. Any other order ends it.
+    Shift held at the press or the let-go makes a stop, however the mouse moved (since 2026-12-05:
+    before, a click that slid 6 world px was a line drawn, a new order, the stops dropped).
+    **Into the dark** (since 2026-12-05, the owner's: "never ever fail in the dark"): a point not
+    yet explored is never refused, mountain or not (`Game::may_stand`). The company knows only the
+    land explored: its way is found over it with the land unseen taken as open grass
+    (`Game::wade_known`), and found anew as it sees more. A stop seen to be on ground no one stands
+    on moves to the nearest that will do, up to `SCOUT_SNAP` (400 px) off - its flag stays where it
+    was set till then (`keep_to_ground`). When no way is left that anyone knows of - a valley shut
+    in by mountains, a stop deep in a mountain with no ground near - it stops where its way failed,
+    its stops dropped, for the player to send it on (`halt_short`); while the land unseen may hold
+    a way, it goes looking. Beyond a field's reach (`COMPANY_FIELD_MAX`, 2,400 px) its way is still
+    found over the whole map, as before.
+    **On the march it fights back** (since 2026-12-05): it turns aside for none of the dead and its
+    blades keep their places, until one of its own is struck; then for `FIGHT_BACK_TICKS` (5 s)
+    after each blow it fights as one sent with Ctrl, and goes on after (`Company::struck`). Its
+    bows still shoot in passing.
+    **Notices** (since 2026-12-05): a company struck out of the view - "1ST MILITIA UNDER ATTACK",
+    again only after 30 s unstruck - and a lair found ("A LAIR FOUND"); a click on one takes the
+    view there, and while it is up a red ring marks the place on the minimap, as for the dead's
+    raid notice (`Session::war_notes`). As Age of Empires and StarCraft: told when attacked, not
+    for every one of the dead seen.
     Or hold the right button and drag, Total War style: the line drawn is its new front. It
     marches to the line's middle and stands there as many across as the line is long (one
     every 5 px; bowmen rows a quarter wider), facing to the line's left - drawn left to right

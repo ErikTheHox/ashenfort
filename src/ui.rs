@@ -1156,6 +1156,10 @@ pub struct Note {
 /// foot, 2 px high, runs down over it (the owner, 2026-11-26).
 pub const DEAD_NOTE_SECS: f32 = 10.0;
 
+/// A company struck out of the view is told of again only once it has gone
+/// ATTACK_NOTE_GAP ticks unstruck (`Session::war_notes`).
+pub const ATTACK_NOTE_GAP: u64 = 30 * TICKS_PER_SEC as u64;
+
 /// Where the notices stand: each as wide as a top-bar plaque and three
 /// times as tall, one under another (x, y, w, h).
 /// (Wider, if its lines need it: room at the left for its sign, at the
@@ -1326,6 +1330,10 @@ pub struct Session {
     /// The minimap as last drawn (fine pixels, a row at a time) and when.
     minimap: std::cell::RefCell<(u64, Vec<[u8; 4]>)>,
     raids_seen: u32,
+    /// The lairs told of, by where they are, and each company's last
+    /// strike told of or let pass (`war_notes`).
+    lairs_told: Vec<(f32, f32)>,
+    attacks_told: Vec<(u32, u64)>,
     detail_rows: std::cell::RefCell<Vec<(i32, i32, i32, i32, u16)>>,
     /// The left edge of the top bar figure whose "where it is made" panel
     /// is open: the panel opens under it, as a top bar card does.
@@ -1343,6 +1351,8 @@ pub struct Session {
     /// Where a right-button drag drawing out the picked companies' line
     /// began, in world pixels (Total War style: the line is its front).
     form_from: Option<(f32, f32)>,
+    /// Shift held as that press began.
+    form_shift: bool,
     /// A left-button drag boxing companies in (the owner, 2026-11-26):
     /// where it began in the world and on screen, whether it has moved far
     /// enough to be a box, and what the press itself opened or closed - put
@@ -1510,6 +1520,8 @@ impl Session {
     /// A session on a game made or loaded, the camera where given.
     pub fn with_game(game: Game, cam: Camera) -> Session {
         Session {
+            lairs_told: game.lairs.iter().filter(|l| l.found).map(|l| l.at).collect(),
+            attacks_told: Vec::new(),
             game,
             cam,
             renderer: Renderer::new(),
@@ -1583,6 +1595,7 @@ impl Session {
             right_was_down: false,
             copied: None,
             form_from: None,
+            form_shift: false,
             boxing: None,
             mouse: (0, 0),
             mods: (false, false),
@@ -1749,6 +1762,39 @@ impl Session {
         self.notes.push(note);
         if self.notes.len() > NOTES_MOST {
             self.notes.remove(0);
+        }
+    }
+
+    /// Notices of the war (the owner, 2026-12-05): a company struck out of
+    /// the view - told again only after ATTACK_NOTE_GAP unstruck - and a
+    /// lair found. A click on one takes the view there; the minimap marks
+    /// it while it is up. (`fw` x `fh`: the UI's frame.)
+    fn war_notes(&mut self, fw: usize, fh: usize) {
+        let now = self.game.clock.tick;
+        let (hw, hh) = (fw as f32 * self.view() / 2.0, fh as f32 * self.view() / 2.0);
+        let mut notes = Vec::new();
+        for c in self.game.companies.iter().filter(|c| c.formed && c.struck > 0 && c.struck + TICKS_PER_SEC as u64 >= now) {
+            let unseen = (c.anchor.0 - self.cam.x).abs() > hw || (c.anchor.1 - self.cam.y).abs() > hh;
+            let new = match self.attacks_told.iter_mut().find(|t| t.0 == c.id) {
+                Some(t) => std::mem::replace(&mut t.1, c.struck) + ATTACK_NOTE_GAP <= c.struck,
+                None => {
+                    self.attacks_told.push((c.id, c.struck));
+                    true
+                }
+            };
+            if new && unseen {
+                notes.push((format!("{} UNDER ATTACK", c.name()), c.anchor));
+            }
+        }
+        let told = &mut self.lairs_told;
+        for l in self.game.lairs.iter().filter(|l| l.found) {
+            if !told.contains(&l.at) {
+                told.push(l.at);
+                notes.push(("A LAIR FOUND".to_string(), l.at));
+            }
+        }
+        for (title, at) in notes {
+            self.note(Note { title, line: "CLICK TO SEE".to_string(), warn: true, at: Some(at), left: Some(DEAD_NOTE_SECS) });
         }
     }
 
@@ -2549,6 +2595,7 @@ impl Session {
         if pressed_right && self.tool == Tool::None && !over_ui && !self.picked.is_empty() {
             let m = if self.magnified { 2 } else { 1 };
             self.form_from = Some(self.cam.to_world(vw / m, vh / m, wmx / m as i32, wmy / m as i32));
+            self.form_shift = input.shift;
         }
         let wheel = if (on_card && card_bar.is_some()) || on_stats { 0 } else { input.wheel };
         let in_hand = self.tool != Tool::None || self.draft.is_some();
@@ -2591,11 +2638,14 @@ impl Session {
             && !self.picked.is_empty()
         {
             self.form_from = None;
-            let done = if (wx - from.0).hypot(wy - from.1) < 6.0 {
+            // (With Shift, held at the press or the let-go, a stop on there
+            // after where they are sent - never a line, however the mouse
+            // moved: the owner, 2026-12-05, "the shift does not feel 100%".)
+            let then = input.shift || self.form_shift;
+            let done = if then || (wx - from.0).hypot(wy - from.1) < 6.0 {
                 match self.dead_at(from.0, from.1) {
                     Some(dead) => self.target_picked(dead),
-                    // (With Shift, on there after where they are sent.)
-                    None => self.move_picked(from, input.shift),
+                    None => self.move_picked(from, then),
                 }
             } else {
                 self.line_out(from, (wx, wy)).into_iter().map(|(c, at, facing, rank, _)| self.game.apply(Command::Form(c, at, facing, rank))).fold(Ok(()), Result::and)
@@ -2997,6 +3047,7 @@ impl Session {
             }
             self.raids_seen = self.game.raids_sent;
         }
+        self.war_notes(fw, fh);
 
         // (The clicks taken: pinned panels closed by any of them open again.)
         self.keep_pinned(&open);
@@ -4635,6 +4686,13 @@ impl Session {
             let (px, py) = ((px - size / 2).clamp(x, x + w - size), (py - size / 2).clamp(y, y + h - size));
             art::sign_plate(frame, px, py, size, LOSS);
             art::pic(frame, art::Pic::Skull, px + 2, py + 2);
+        }
+        // Where a notice points while it is up: a ring closing on it.
+        for (at, left) in self.notes.iter().filter(|n| n.warn).filter_map(|n| Some((n.at?, n.left?))) {
+            let (px, py) = to(at.0, at.1);
+            let r = 6 - (left * 8.0) as i32 % 5;
+            let (px, py) = (px.clamp(x + r, x + w - 1 - r), py.clamp(y + r, y + h - 1 - r));
+            frame.outline(px - r, py - r, 2 * r + 1, 2 * r + 1, [240, 64, 40]);
         }
         // On the war map, a skull where the next wave rises, kept inside it.
         if self.renderer.war_map {
@@ -6947,6 +7005,40 @@ mod tests {
         assert!(s.army_button(1920, 1080, "AUTO BUILD").is_some(), "the box on the planner's panel");
         s.army_act(army::ArmyAct::AutoBuild(planner, false));
         assert_eq!(s.game.planner_at(1700.0, 1700.0), None, "unticked: its ring holds no more");
+    }
+
+    /// A company struck out of the view is told of, once while the fight
+    /// lasts; one struck in view is not; a lair found is told of once. A
+    /// notice's place is ringed on the minimap (the owner, 2026-12-05).
+    #[test]
+    fn a_company_struck_out_of_view_and_a_lair_found_are_told_of() {
+        use crate::sim::building::{Kind, Pose};
+        let mut game = Game::with_world(crate::world::World::blank(2048), 3);
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 300.5, y: 300.5, dx: 0.0, dy: 1.0 }).unwrap();
+        game.debug.instant_garrison = true;
+        let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 300.5, y: 400.5, dx: 0.0, dy: -1.0 }).unwrap();
+        for _ in 0..2 {
+            game.apply(Command::Hire(g, 10, crate::sim::war::Arm::Sword)).unwrap();
+        }
+        let (far, near) = (game.companies[0].id, game.companies[1].id);
+        game.apply(Command::Move(far, (1800.0, 1800.0))).unwrap();
+        game.apply(Command::Move(near, (320.0, 320.0))).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 300.0, y: 300.0, zoom: 1 });
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let titles = |s: &Session| s.notes.iter().map(|n| n.title.clone()).collect::<Vec<_>>();
+        for _ in 0..3 {
+            let now = s.game.clock.tick;
+            s.game.companies.iter_mut().for_each(|c| (c.formed, c.struck, c.anchor) = (true, now, c.post));
+            s.frame(&Input::default(), 0.1, &mut world, &mut ui);
+        }
+        assert_eq!(titles(&s), ["1ST SWORDSMEN UNDER ATTACK"], "the one out of view, told once");
+        assert_eq!(s.notes[0].at, Some(s.game.companies[0].anchor), "a click takes the view to it");
+        s.game.lairs.push(crate::sim::lair::Lair { at: (1500.0, 300.0), asleep: vec![crate::sim::dead::Skeleton::new(90_000, 1500.0, 300.0, crate::sim::dead::DeadKind::Skeleton)], awake: Vec::new(), loot: [0; 3], found: true });
+        for _ in 0..2 {
+            s.frame(&Input::default(), 0.1, &mut world, &mut ui);
+        }
+        assert_eq!(titles(&s), ["1ST SWORDSMEN UNDER ATTACK", "A LAIR FOUND"]);
     }
 
     /// The notice that the dead have come closes by itself after
