@@ -320,7 +320,7 @@ pub struct Renderer {
     /// Painted, which texture besides the grass and the earth lies where a
     /// frame pixel is open (`land_of`: rock, sand, gravel, paving, water;
     /// `field_of`: a crop as it grows, stubble, a kitchen garden; a moat's
-    /// water and the strips' mask: `world_pass`).
+    /// water, the strips' mask and snow: `world_pass`).
     pub land: Vec<u8>,
     /// Painted, the buildings drawn as pictures (`pictures`) in view, for
     /// the window to draw; and their footprints' pixels in the frame (1),
@@ -440,7 +440,7 @@ impl Default for Renderer {
 /// south-east (a face that rises so is turned to the light), worked out a
 /// row at a time (`world_pass`).
 #[inline]
-fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f32, cut: u8) -> [u8; 4] {
+fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f32, cut: u8) -> ([u8; 4], bool) {
     let Scene { w, pal, noise, flicker, shadow, .. } = *scene;
     let i = y * w.size + x;
     let h = hash2(x as u32, y as u32, 7);
@@ -457,36 +457,41 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     let can = w.canopy[i];
     // (A mountain's faces are lit by its own height map, not the land's.)
     let mut peak = false;
-    // Painted, a tree's crown, open ground with no snow on it and what
-    // stands up of a painted building (`cut`: its roofs and walls, not its
-    // beds or yards; but a door, a window or a rune lit at night, embers
-    // and where a fire has burnt it to ash), what stands finished of a
-    // wall, stakes, a moat's water or a bridge in view (`cut` 2,
-    // `strip_cover`), a field's crop or stubble, a kitchen garden and a
-    // work floor - but where snow shows on them - are holes in the frame,
+    // Painted, a tree's crown, open ground and what stands up of a painted
+    // building (`cut`: its roofs and walls, not its beds or yards; but a
+    // door, a window or a rune lit at night, embers and where a fire has
+    // burnt it to ash), what stands finished of a wall, stakes, a moat's
+    // water or a bridge in view (`cut` 2, `strip_cover`), a field's crop or
+    // stubble, a kitchen garden and a work floor are holes in the frame,
     // white but for the shading of the slopes and the shadows on them: the
-    // light that falls on the painting there.
+    // light that falls on the painting there. (Water drawn bright, `glint`,
+    // stays the frame's.)
     let cov = w.cover[i];
     let hollow = scene.painted
         && (can != 0
             || (cut == 2 && strip_cover(cov))
             || is_crop(cov)
-            || cov == M_YARD
-            || (cov == C_STUBBLE && !(field_roll < pal.stubble_thr && pal.stubble[1] == pal.snow[0]))
-            || ((cov == C_GARDEN || cov == M_GARDEN) && snow_roll >= pal.snow_wall)
+            || matches!(cov, M_YARD | C_STUBBLE | C_GARDEN | M_GARDEN)
             || (cut == 1 && stands_up(cov) && !floor(cov) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
             || (cov == C_NONE
                 && painted_ground(w.ground[i])
-                && match w.ground[i] {
-                    // (Water not turned to ice, and not drawn bright: `glint`.
-                    // A stream's thin top is no lake: snow lies on it.)
-                    G_WATER | G_DEEP => pal.ice < 0.5 && glint(scene, x, y, w.ground[i], 0).is_none(),
-                    G_SEA => glint(scene, x, y, G_SEA, 0).is_none(),
-                    G_DITCH => pal.ice < 0.5 && !(wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll)),
-                    _ => !(wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll)),
-                }));
+                && (!matches!(w.ground[i], G_WATER | G_DEEP | G_SEA) || glint(scene, x, y, w.ground[i], 0).is_none())));
+    // Where the frame would show snow on a hole, the window lays its
+    // painted snow (`world_pass`): on open ground as `snow_lies` (a stream's
+    // thin top too: no lake), stubble and a garden as the frame's, on a cold
+    // roof here and there (the frame's dusting), and under a crown where the
+    // frame whitens the crown.
+    let snowed = hollow
+        && match cov {
+            _ if can != 0 => roll < pal.snow_canopy[can as usize],
+            C_STUBBLE => field_roll < pal.stubble_thr && pal.stubble[1] == pal.snow[0],
+            C_GARDEN | M_GARDEN => snow_roll < pal.snow_wall,
+            C_NONE => !matches!(w.ground[i], G_WATER | G_DEEP | G_SEA) && wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll),
+            _ => cut == 1 && takes_snow(cov) && (h >> 16) & 255 < 100 && snow_roll < pal.snow_roof * (255 - w.wear[i] as u32) / 255,
+        };
     let c: Rgb = if hollow {
-        (f, alpha) = (256, 0);
+        // (Trodden snow greyer.)
+        (f, alpha) = (if snowed && cov == C_NONE && wear >= WEAR_TRAMPLED { 210 } else { 256 }, 0);
         [255; 3]
     } else if can != 0 {
         if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
@@ -681,12 +686,10 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
             f = (f * pal.shadow) >> 8;
         }
     }
-    [
-        ((c[0] as u32 * f) >> 8).min(255) as u8,
-        ((c[1] as u32 * f) >> 8).min(255) as u8,
-        ((c[2] as u32 * f) >> 8).min(255) as u8,
-        alpha,
-    ]
+    (
+        [((c[0] as u32 * f) >> 8).min(255) as u8, ((c[1] as u32 * f) >> 8).min(255) as u8, ((c[2] as u32 * f) >> 8).min(255) as u8, alpha],
+        snowed,
+    )
 }
 
 /// A cobble's width, in pixels (a pixel of it the joint); how far a stone
@@ -985,15 +988,17 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
                 }
                 if road { m.max(crate::config::WEAR_PACKED) } else { m }
             };
-            *px = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], south[fx] - north[fx], if painted { cut[fx] } else { 0 });
+            let snowed;
+            (*px, snowed) = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], south[fx] - north[fx], if painted { cut[fx] } else { 0 });
             if painted {
                 let i = sy as usize * w.size + sx as usize;
-                // (A moat's water is the window's deep water; a wall, stakes
-                // and a bridge are its strips, 7; a work floor is bare earth.)
+                // (A moat's water is the window's water that never freezes,
+                // as the sea's, 8; a wall, stakes and a bridge are its
+                // strips, 7; a work floor is bare earth; snow is 20.)
                 let (bare, lay) = match w.cover[i] {
                     M_YARD => (255, 0),
-                    c if cut[fx] == 2 && strip_cover(c) => (0, if c == M_MOAT { 6 } else { 7 }),
-                    c => (dirt_of(w.ground[i], wear), field_of(c).unwrap_or_else(|| land_of(w.ground[i]))),
+                    c if cut[fx] == 2 && strip_cover(c) => (0, if c == M_MOAT { 8 } else { 7 }),
+                    c => (dirt_of(w.ground[i], wear), if snowed { 20 } else { field_of(c).unwrap_or_else(|| land_of(w.ground[i])) }),
                 };
                 (dirt[fx], woods[fx], land[fx]) = if px[3] == 0 { (bare, w.canopy[i], lay) } else { (0, 0, 0) };
             }
@@ -1090,7 +1095,8 @@ fn painted_ground(g: u8) -> bool {
 
 /// Painted, which of the window's textures lies on open ground, besides
 /// the grass and the earth (0): rock 1, sand 2, gravel 3, paving 4,
-/// shallow water 5 (a stream's thin top too), deep water 6 (the sea too).
+/// shallow water 5 (a stream's thin top too), deep water 6, the sea 8 (deep
+/// water that never freezes, as a moat's).
 fn land_of(g: u8) -> u8 {
     match g {
         G_ROCK => 1,
@@ -1098,7 +1104,8 @@ fn land_of(g: u8) -> u8 {
         G_GRAVEL => 3,
         G_PAVED => 4,
         G_WATER | G_DITCH => 5,
-        G_DEEP | G_SEA => 6,
+        G_DEEP => 6,
+        G_SEA => 8,
         _ => 0,
     }
 }

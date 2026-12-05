@@ -13,7 +13,7 @@
 use ashenfort::config::{FIELD_TILE, FOREST_TILE, FOREST_ZOOM, PAINTED_CROWN, PAINTED_TILE, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
-use ashenfort::render::{Camera, Frame, Renderer, Strip};
+use ashenfort::render::{palette, Camera, Frame, Renderer, Strip};
 use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::sim::wall;
 use ashenfort::time::season_pos;
@@ -93,6 +93,7 @@ uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
 uniform float turn;
+uniform float snow;
 void main() {
     vec2 w = origin + uv * span;
     vec4 k = texture2D(Texture, uv);
@@ -102,13 +103,19 @@ void main() {
     vec3 f = mix(texture2D(oak, wo).rgb, texture2D(oak_next, wo).rgb, turn) * k.r + mix(texture2D(birch, wb).rgb, texture2D(birch_next, wb).rgb, turn) * k.g
         + texture2D(spruce, (w + vec2(17.0, 53.0)) / tile).rgb * k.b;
     float broad = texture2D(tone, w / (tile * 2.5)).r;
-    gl_FragColor = vec4(f / max(cover, 0.004) * (0.6 + 0.35 * k.a) * (0.9 + 0.2 * broad), min(cover, 1.0));
+    // (Snow on the crowns, the lit the most, as `TREE`.)
+    float fine = texture2D(tone, w / (tile * 0.06)).r;
+    vec3 c = f / max(cover, 0.004);
+    c = mix(c, vec3(0.86, 0.88, 0.91), snow * clamp(0.1 + 0.45 * k.a + (fine - 0.5) * 0.3, 0.0, 1.0));
+    gl_FragColor = vec4(c * (0.6 + 0.35 * k.a) * (0.9 + 0.2 * broad), min(cover, 1.0));
 }";
 
 /// The land besides the grass and the earth, laid over them: `Texture`
 /// holds how much of each frame pixel is each of four textures (`shares`:
 /// rock, sand, gravel and paving; or a crop young, growing and ripe and
-/// stubble or a garden), the edge made ragged as the earth's is.
+/// stubble or a garden), the edge made ragged as the earth's is. `keep`
+/// says which of the four this pass lays (hemp's pass leaves the snow,
+/// which shares its texture, to a pass of its own).
 const LAND: &str = "#version 100
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -125,9 +132,10 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform vec4 keep;
 void main() {
     vec2 w = origin + uv * span;
-    vec4 k = texture2D(Texture, uv);
+    vec4 k = texture2D(Texture, uv) * keep;
     float cover = k.r + k.g + k.b + k.a;
     vec3 f = texture2D(a, w / tile).rgb * k.r + texture2D(b, (w + vec2(53.0, 29.0)) / tile).rgb * k.g
         + texture2D(c, (w + vec2(19.0, 83.0)) / tile).rgb * k.b + texture2D(d, (w + vec2(71.0, 7.0)) / tile).rgb * k.a;
@@ -136,9 +144,11 @@ void main() {
 }";
 
 /// The water, laid over the ground: `Texture` holds how much of each frame
-/// pixel is shallow and deep water (`Renderer::land`, softened); each is
-/// its texture twice, at two scales, drifting apart (`drift`, by the
-/// world's own time), so the ripples move.
+/// pixel is shallow and deep water and the sea's (`Renderer::land`,
+/// softened); each is its texture twice, at two scales, drifting apart
+/// (`drift`, by the world's own time), so the ripples move. The shallow and
+/// the deep turn to `ice` as far as `frozen` (`palette::ice`); the sea, and
+/// a moat, never freeze.
 const WATER: &str = "#version 100
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -149,18 +159,23 @@ varying vec2 uv;
 uniform sampler2D Texture;
 uniform sampler2D water;
 uniform sampler2D deep;
+uniform sampler2D ice;
 uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
 uniform vec2 drift;
+uniform float frozen;
 void main() {
     vec2 w = origin + uv * span;
     vec4 k = texture2D(Texture, uv);
-    float cover = k.r + k.g;
+    float cover = k.r + k.g + k.a;
     vec2 a = (w + drift) / tile;
     vec2 b = (w - drift.yx + vec2(41.0, 17.0)) / (tile * 1.25);
-    vec3 f = (texture2D(water, a).rgb + texture2D(water, b).rgb) * 0.5 * k.r + (texture2D(deep, a).rgb + texture2D(deep, b).rgb) * 0.5 * k.g;
+    vec3 d = (texture2D(deep, a).rgb + texture2D(deep, b).rgb) * 0.5;
+    vec3 s = (texture2D(water, a).rgb + texture2D(water, b).rgb) * 0.5;
+    vec3 i = texture2D(ice, w / tile).rgb;
+    vec3 f = mix(s, i, frozen) * k.r + mix(d, i, frozen) * k.g + d * k.a;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
     gl_FragColor = vec4(f / max(cover, 0.004), clamp((cover - 0.5 + (fine - 0.5) * 0.3) * 4.0 + 0.5, 0.0, 1.0));
 }";
@@ -218,6 +233,24 @@ varying vec4 color;
 uniform sampler2D Texture;
 void main() {
     gl_FragColor = texture2D(Texture, uv) * color;
+}";
+
+/// A tree's picture as `OVER`, whitened where snow lies on it (`snow`,
+/// `Clock::snow`): its lit parts the most, as the frame's crowns
+/// (`Pal::snow_canopy`), broken by `tone`, a texel of it to a texel of the
+/// atlas. Its shadow (drawn black) stays black.
+const TREE: &str = "#version 100
+precision mediump float;
+varying vec2 uv;
+varying vec4 color;
+uniform sampler2D Texture;
+uniform sampler2D tone;
+uniform float snow;
+void main() {
+    vec4 t = texture2D(Texture, uv);
+    float lit = dot(t.rgb, vec3(0.3, 0.59, 0.11)) + (texture2D(tone, uv * 16.0).r - 0.5) * 0.4;
+    float s = snow * smoothstep(0.2, 0.42, lit);
+    gl_FragColor = vec4(mix(t.rgb, vec3(0.86, 0.88, 0.91), s * 0.9) * color.rgb, t.a * color.a);
 }";
 
 /// The light laid over what is painted: multiplied in (`shade`'s blend).
@@ -282,21 +315,24 @@ const REPEAT: i32 = 5;
 
 pub struct Painted {
     ground: Material,
-    /// `LAND` for the land and for each crop's fields: one each, as a
-    /// material's textures are its own, not each draw's.
-    land: [Material; 4],
+    /// `LAND` for the land, for each crop's fields and for the snow: one
+    /// each, as a material's textures are its own, not each draw's.
+    land: [Material; 5],
     water: Material,
     strip: Material,
     forest: Material,
     shade: Material,
     over: Material,
+    tree: Material,
     grass: Texture2D,
     earth: Texture2D,
     tone: Texture2D,
     trees: Texture2D,
     /// Rock, sand, gravel and paving; shallow and deep water.
     stone: [Texture2D; 4],
-    waters: [Texture2D; 2],
+    /// Shallow and deep water, ice.
+    waters: [Texture2D; 3],
+    snow: Texture2D,
     /// Each crop young, growing and ripe, with stubble (wheat's), a garden
     /// (potatoes') or nothing more (hemp's): `LANDS` 2 to 4.
     fields: [[Texture2D; 4]; 3],
@@ -452,10 +488,24 @@ impl Painted {
         let tiled = || vec![UniformDesc::new("origin", UniformType::Float2), UniformDesc::new("span", UniformType::Float2), UniformDesc::new("tile", UniformType::Float1)];
         let laid = || BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
         let kept = || Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One));
-        let land = [(); 4].map(|_| material(VERTEX, LAND, &["a", "b", "c", "d", "tone"], tiled(), laid(), kept()));
-        let water = material(VERTEX, WATER, &["water", "deep", "tone"], [tiled(), vec![UniformDesc::new("drift", UniformType::Float2)]].concat(), laid(), kept());
+        let land = [(); 5].map(|_| material(VERTEX, LAND, &["a", "b", "c", "d", "tone"], [tiled(), vec![UniformDesc::new("keep", UniformType::Float4)]].concat(), laid(), kept()));
+        let water = material(
+            VERTEX,
+            WATER,
+            &["water", "deep", "ice", "tone"],
+            [tiled(), vec![UniformDesc::new("drift", UniformType::Float2), UniformDesc::new("frozen", UniformType::Float1)]].concat(),
+            laid(),
+            kept(),
+        );
         let strip = material(STRIP_VERTEX, STRIP, &["mask"], vec![UniformDesc::new("screen", UniformType::Float2)], laid(), kept());
-        let forest = material(VERTEX, FOREST, &["oak", "birch", "spruce", "oak_next", "birch_next", "tone"], [tiled(), vec![UniformDesc::new("turn", UniformType::Float1)]].concat(), laid(), kept());
+        let forest = material(
+            VERTEX,
+            FOREST,
+            &["oak", "birch", "spruce", "oak_next", "birch_next", "tone"],
+            [tiled(), vec![UniformDesc::new("turn", UniformType::Float1), UniformDesc::new("snow", UniformType::Float1)]].concat(),
+            laid(),
+            kept(),
+        );
         let shade = material(VERTEX, SHADE, &[], vec![], BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::DestinationColor), BlendFactor::Zero), None);
         let over = material(
             VERTEX,
@@ -465,6 +515,7 @@ impl Painted {
             BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha)),
             Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
         );
+        let tree = material(VERTEX, TREE, &["tone"], vec![UniformDesc::new("snow", UniformType::Float1)], laid(), kept());
         let texture = |bytes: &[u8]| {
             let img = png(bytes);
             Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw())
@@ -496,6 +547,7 @@ impl Painted {
             forest,
             shade,
             over,
+            tree,
             grass: smooth(texture(include_bytes!("../assets/painted/grass.png")), true),
             earth: smooth(texture(include_bytes!("../assets/painted/dirt.png")), true),
             tone: smooth(Texture2D::from_rgba8(64, 64, &tone), true),
@@ -507,7 +559,9 @@ impl Painted {
                 include_bytes!("../assets/painted/paving.png"),
             ]
             .map(|bytes| smooth(texture(bytes), true)),
-            waters: [include_bytes!("../assets/painted/water.png").as_slice(), include_bytes!("../assets/painted/deep.png")].map(|bytes| smooth(texture(bytes), true)),
+            waters: [include_bytes!("../assets/painted/water.png").as_slice(), include_bytes!("../assets/painted/deep.png"), include_bytes!("../assets/painted/ice.png")]
+                .map(|bytes| smooth(texture(bytes), true)),
+            snow: smooth(texture(include_bytes!("../assets/painted/snow.png")), true),
             fields: {
                 let f = [
                     include_bytes!("../assets/painted/wheat_young.png").as_slice(),
@@ -601,7 +655,9 @@ impl Painted {
         for t in (0..LANDS).filter(|&t| has(t)) {
             upload(&mut self.lands[t], fw, fh, &self.land_bytes[t]);
         }
-        let (water, strips) = (shown & (3 << 5) != 0, shown & (1 << 7) != 0);
+        // (Water 5, 6 and 8, the strips 7; hemp 17 to 19, the snow 20.)
+        let (water, strips) = (shown & (0b1011 << 5) != 0, shown & (1 << 7) != 0);
+        let (hemp, snow) = (shown & (7 << 17) != 0, shown & (1 << 20) != 0);
         // From afar, the woods: each kind's share of the pixels round each,
         // softened as the bare ground is, and how lit their crowns are.
         let far = cam.zoom >= FOREST_ZOOM;
@@ -655,12 +711,13 @@ impl Painted {
             m.set_texture("tone", self.tone.clone());
         };
         for (m, (t, set, tile)) in [(0, &self.stone, PAINTED_TILE), (2, &self.fields[0], FIELD_TILE), (3, &self.fields[1], FIELD_TILE), (4, &self.fields[2], FIELD_TILE)].into_iter().enumerate() {
-            if let Some(shares) = self.lands[t].as_ref().filter(|_| has(t)) {
+            if let Some(shares) = self.lands[t].as_ref().filter(|_| if t == 4 { hemp } else { has(t) }) {
                 let land = &self.land[m];
                 tiled(land, tile);
                 for (name, texture) in ["a", "b", "c", "d"].into_iter().zip(set) {
                     land.set_texture(name, texture.clone());
                 }
+                land.set_uniform("keep", if t == 4 { vec4(1.0, 1.0, 1.0, 0.0) } else { Vec4::ONE });
                 draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
             }
         }
@@ -669,9 +726,10 @@ impl Painted {
             // (Drifting some 2 world pixels a second one way and 1.2 the other.)
             let (lot, t) = ((PAINTED_TILE as i32 * REPEAT) as f32, renderer.time());
             self.water.set_uniform("drift", vec2((t * 2.0) % lot, (t * 1.2) % lot));
-            for (name, t) in ["water", "deep"].into_iter().zip(&self.waters) {
+            for (name, t) in ["water", "deep", "ice"].into_iter().zip(&self.waters) {
                 self.water.set_texture(name, t.clone());
             }
+            self.water.set_uniform("frozen", palette::ice(game.clock.year_frac()));
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
         if let Some(mask) = self.lands[1].as_ref().filter(|_| strips) {
@@ -727,6 +785,7 @@ impl Painted {
                 self.forest.set_texture(name, wood[LOOK[next]].clone());
             }
             self.forest.set_uniform("turn", change);
+            self.forest.set_uniform("snow", game.clock.snow());
             draw_texture_ex(crowns, 0.0, 0.0, WHITE, whole.clone());
         }
 
@@ -772,6 +831,21 @@ impl Painted {
             let params = DrawTextureParams { dest_size: Some(vec2(d, d)), rotation: p.turn, flip_x: p.mirror, ..Default::default() };
             draw_texture_ex(&self.buildings[p.picture], sx - d / 2.0, sy - d / 2.0, WHITE, params);
         }
+        // The snow, where the frame would show it (`world_pixel`): on the
+        // ground, and on the buildings' cold roofs here and there - so
+        // after them, and under the trees' shadows.
+        if let Some(shares) = self.lands[4].as_ref().filter(|_| snow) {
+            let land = &self.land[4];
+            tiled(land, PAINTED_TILE);
+            for name in ["a", "b", "c", "d"] {
+                land.set_texture(name, self.snow.clone());
+            }
+            land.set_uniform("keep", vec4(0.0, 0.0, 0.0, 1.0));
+            draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
+        }
+        gl_use_material(&self.tree);
+        self.tree.set_texture("tone", self.tone.clone());
+        self.tree.set_uniform("snow", game.clock.snow());
         let cell_px = CELL as f32;
         let sprite = |x: f32, y: f32, r: f32, col: usize, row: usize, turn: f32, colour: Color| {
             // (The cell's margin drawn too: the picture is the crown's size.)

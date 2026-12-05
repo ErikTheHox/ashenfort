@@ -74,6 +74,14 @@ fn key(keys: [Rgb; 4], yf: f32) -> Rgb {
     mix(keys[a], keys[b], t)
 }
 
+/// How far the lakes and streams are turned to winter's ice, 0 to 1
+/// (`Pal::ice`): all of it in the middle of winter, coming and going over
+/// the changes to and from it (`season_pos`).
+pub fn ice(yf: f32) -> f32 {
+    let (a, b, t) = season_pos(yf);
+    (if a == 3 { 1.0 - t } else { 0.0 }) + if b == 3 { t } else { 0.0 }
+}
+
 /// 1 in full daylight, 0 at night.
 pub fn daylight(clock: &Clock) -> f32 {
     let (rise, set) = clock.sun();
@@ -290,10 +298,7 @@ impl Pal {
             snow: [[214, 220, 226], [194, 202, 214]],
             snow_trodden: mix([204, 210, 218], dirt, 0.4),
             snow_ground: lying(2.0, 0.0),
-            ice: {
-                let (a, b, t) = season_pos(yf);
-                (if a == 3 { 1.0 - t } else { 0.0 }) + if b == 3 { t } else { 0.0 }
-            },
+            ice: ice(yf),
             snow_road: lying(2.0, 1.0),
             snow_wall: if thaw { lying(4.0, 0.0) } else { lying(2.0, 1.0) },
             // A cold roof is all but buried; heat from within keeps it clear.
