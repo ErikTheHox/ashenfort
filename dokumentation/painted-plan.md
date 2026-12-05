@@ -1,4 +1,4 @@
-# The painted world (plan, 2026-12-05; parts 1 to 5 built, part 6 under way)
+# The painted world (plan, 2026-12-05; parts 1 to 6 built)
 
 The owner (2026-12-04): "lets remake the game in higher definition with real textures. like a
 million orcs". The textures were made with PixelLab and shown on a preview page; of five kinds
@@ -52,8 +52,7 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
    seasons (part 6).
 6. **The seasons:** the trees' and the ground's season pictures, snow on the roofs, and the
    change from one season to the next. In three steps (2026-12-05): the trees' seasons
-   (built), snow and ice (built), the grass's season tint (under way: session dev-1a, branch
-   `painted-grass-season`).
+   (built), snow and ice (built), the grass's season tint (built; the earth's too).
 
 ## How it looks (part 1)
 
@@ -63,7 +62,11 @@ Screenshots in [painted/](painted/README.md).
   trampled, a little, to packed, all earth). The edge between the two is softened over a few
   pixels and broken by a noise, so a road's edge wanders rather than steps. The grass is lighter
   and darker in broad patches. Both pictures repeat every 128 world pixels, set off one from the
-  other so their seams never meet.
+  other so their seams never meet. **The seasons** (part 6): both are painted as in summer and
+  turn as the frame's grass and earth turn, each colour scaled by the frame's colour now over
+  its summer's (`palette::turned`): darker and lusher in spring, olive in autumn, grey-green in
+  winter, the roads' earth greyer; between two seasons as the frame blends them
+  (`time::season_pos`).
 - **The land** (part 5): rock, sand, gravel and paving each its own painted texture, laid
   over the grass with the same ragged, softened edge; the water too, shallow (a lake, a river,
   a stream's thin top) and deep (the sea too), each its texture twice at two scales drifting
@@ -148,9 +151,9 @@ there.
 
 ## Known limits of the test
 
-- **Winter:** the painted grass stays green where the frame's turns winter grey (round the
-  town and by the roads, where snow comes late) until the grass's season tint (the third
-  step). A paved road shows bare cobbles when the frame has snow in their joints.
+- **Winter:** a paved road shows bare cobbles when the frame has snow in their joints. The
+  winter grass is a little greener than the frame's (the painting is more saturated: the tint
+  scales its colours, it does not grey them).
 - **Buildings:** every one with something standing. The training ground, the yard and the
   large yard have nothing standing on them to paint, nor a salvage stack or a powder mine:
   pixel art until the ground (part 5). The garrison's drill yard is painted as trodden earth,
@@ -158,8 +161,8 @@ there.
 - **Walls:** a wall's painted strip is its 16 world pixels across, straight-edged, where the
   frame's band steps; at a join of two lines each lays its own strip, the later over the
   earlier. The wall repeats every 35 world pixels, a merlon every 7 (the frame's every 6).
-- **Colour:** the painted grass is greener and brighter than the pixel ground, and has no
-  season tint yet; so are the painted crops, and ripe hemp is yellow-green where the frame's
+- **Colour:** the painted grass is greener and brighter than the pixel ground; so are the
+  painted crops, and ripe hemp is yellow-green where the frame's
   is blue-green.
 - **Fog:** dims the painting but does not grey it.
 - **Speed:** measured on the Linux VM (4 cores, no graphics card: the graphics are done on the
