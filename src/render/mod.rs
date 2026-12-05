@@ -324,12 +324,23 @@ pub struct Renderer {
     /// the window to draw; and their footprints' pixels in the frame (1),
     /// which the frame leaves open for them.
     pub placed: Vec<pictures::Placed>,
+    /// Painted, the walls, stakes and bridges in view, for the window to
+    /// lay its strips along; their pixels in the frame are 2 in `cut`.
+    pub strips: Vec<Strip>,
     cut: Vec<u8>,
+}
+
+/// A strip the painted window lays along a line (`Game::lines`: a wall's,
+/// stakes'), or a bridge's deck (`Game::buildings`).
+#[derive(Clone, Copy)]
+pub enum Strip {
+    Line(u16),
+    Bridge(u16),
 }
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), cut: Vec::new() }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), cut: Vec::new() }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -348,8 +359,10 @@ impl Renderer {
         self.land.resize(frame.w * frame.h, 0);
         self.cut.resize(frame.w * frame.h, 0);
         self.placed.clear();
+        self.strips.clear();
         if self.painted {
             painted_buildings(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.placed);
+            painted_strips(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.strips);
         }
         world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, [&mut self.dirt, &mut self.woods, &mut self.land], &self.cut), frame);
         cracks_pass(&game.world, cam, frame);
@@ -425,7 +438,7 @@ impl Default for Renderer {
 /// south-east (a face that rises so is turned to the light), worked out a
 /// row at a time (`world_pass`).
 #[inline]
-fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f32, cut: bool) -> [u8; 4] {
+fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f32, cut: u8) -> [u8; 4] {
     let Scene { w, pal, noise, flicker, shadow, .. } = *scene;
     let i = y * w.size + x;
     let h = hash2(x as u32, y as u32, 7);
@@ -445,13 +458,16 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     // Painted, a tree's crown, open ground with no snow on it and what
     // stands up of a painted building (`cut`: its roofs and walls, not its
     // beds or yards; but a door, a window or a rune lit at night, embers
-    // and where a fire has burnt it to ash) are holes in the frame, white
-    // but for the shading of the slopes and the shadows on them: the light
-    // that falls on the painting there.
+    // and where a fire has burnt it to ash), what stands finished of a
+    // wall, stakes, a moat's water or a bridge in view (`cut` 2,
+    // `strip_cover`) are holes in the frame, white but for the shading of
+    // the slopes and the shadows on them: the light that falls on the
+    // painting there.
     let cov = w.cover[i];
     let hollow = scene.painted
         && (can != 0
-            || (cut && stands_up(cov) && !floor(cov) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
+            || (cut == 2 && strip_cover(cov))
+            || (cut == 1 && stands_up(cov) && !floor(cov) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
             || (cov == C_NONE
                 && painted_ground(w.ground[i])
                 && match w.ground[i] {
@@ -962,10 +978,17 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
                 }
                 if road { m.max(crate::config::WEAR_PACKED) } else { m }
             };
-            *px = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], south[fx] - north[fx], painted && cut[fx] != 0);
+            *px = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], south[fx] - north[fx], if painted { cut[fx] } else { 0 });
             if painted {
                 let i = sy as usize * w.size + sx as usize;
-                (dirt[fx], woods[fx], land[fx]) = if px[3] == 0 { (dirt_of(w.ground[i], wear), w.canopy[i], land_of(w.ground[i])) } else { (0, 0, 0) };
+                // (A moat's water is the window's deep water; a wall, stakes
+                // and a bridge are its strips, 7.)
+                let lay = match w.cover[i] {
+                    c if cut[fx] != 2 || !strip_cover(c) => land_of(w.ground[i]),
+                    M_MOAT => 6,
+                    _ => 7,
+                };
+                (dirt[fx], woods[fx], land[fx]) = if px[3] == 0 { (dirt_of(w.ground[i], wear), w.canopy[i], lay) } else { (0, 0, 0) };
             }
         }
     });
@@ -998,6 +1021,56 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
             }
         });
     }
+}
+
+/// Painted, the walls, stakes and bridges in view (`Strip`), and the
+/// pixels of their finished sections and of the moats' in view in the frame
+/// (`cut`, 2, where no picture is), which it leaves open. (A section going
+/// up, or breached, is the frame's, as a building's site is: a row of
+/// stakes half raised is churned earth there, like the earth between them.)
+fn painted_strips(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut [u8], strips: &mut Vec<Strip>) {
+    let (ox, oy) = cam.origin(fw, fh);
+    let z = cam.zoom;
+    let (x0, y0, x1, y1) = (ox as f32 - 16.0, oy as f32 - 16.0, (ox + fw as i32 * z) as f32 + 16.0, (oy + fh as i32 * z) as f32 + 16.0);
+    let mut mark = |x: i32, y: i32| {
+        let (fx, fy) = ((x - ox).div_euclid(z), (y - oy).div_euclid(z));
+        if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh && cut[fy as usize * fw + fx as usize] == 0 {
+            cut[fy as usize * fw + fx as usize] = 2;
+        }
+    };
+    for (i, l) in game.lines.iter().enumerate() {
+        let Some(l) = l else { continue };
+        if !l.samples.iter().any(|p| p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) {
+            continue;
+        }
+        if l.kind != Kind::Moat {
+            strips.push(Strip::Line(i as u16));
+        }
+        for b in l.sections.iter().filter_map(|&b| game.buildings.get(b as usize)?.as_ref()).filter(|b| b.built) {
+            for &(x, y, ..) in b.line.as_deref().map_or(&[][..], |p| &p.px) {
+                mark(x as i32, y as i32);
+            }
+        }
+    }
+    for (i, b) in game.buildings.iter().enumerate() {
+        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Bridge) else { continue };
+        let reach = b.pose.span as f32 + 9.0;
+        if b.pose.x + reach < x0 || b.pose.x - reach > x1 || b.pose.y + reach < y0 || b.pose.y - reach > y1 {
+            continue;
+        }
+        strips.push(Strip::Bridge(i as u16));
+        b.pose.pixels(0.0, |x, y, _, _| mark(x, y));
+    }
+}
+
+/// What the painted window lays a strip over, or its water, in a line's or
+/// a bridge's pixels (`painted_strips`): a stone wall's masonry, its
+/// walkway's flags, stakes and the earth they stand in, a moat's water, a
+/// bridge's deck and rails. (A wall's stairs, a moat's banks and what is
+/// still a trench stay the frame's.)
+#[inline]
+fn strip_cover(c: u8) -> bool {
+    is_stone_wall(c) || matches!(c, M_MOAT | M_SPIKE | M_CHURNED) || is_bridge(c)
 }
 
 /// The ground the painted world paints (`Renderer::painted`): grass, poor

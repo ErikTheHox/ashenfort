@@ -47,8 +47,8 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
    the black powder workshops, the stone circle and a company's camp (built, 2026-12-05).
 4. **Every zoom** (built, 2026-12-05): painted at every zoom step and magnified; from
    `FOREST_ZOOM` out the woods are a texture (below).
-5. **The ground and the walls:** rock, sand, gravel, paving and water (built, 2026-12-05);
-   then walls, moats, stakes and bridges; then fields, kitchen gardens and yards. Snow goes
+5. **The ground and the walls:** rock, sand, gravel, paving and water; walls, moats, stakes
+   and bridges (both built, 2026-12-05); then fields, kitchen gardens and yards. Snow goes
    with the seasons (part 6).
 6. **The seasons:** the trees' and the ground's season pictures, snow on the roofs, and the
    change from one season to the next.
@@ -71,6 +71,14 @@ Screenshots in [painted/](painted/README.md).
   the frame's colours, the water is the frame's again (but the sea, which never freezes),
   until the seasons (part 6). Snow lying on rock, sand and gravel is the frame's, as on the
   grass.
+- **Walls, stakes, moats and bridges** (part 5, the owner's choice: strips along the line): a
+  stone wall, a row of stakes and a bridge's deck are each a painted strip laid along its
+  line - bending as the wall bends, its stones and merlons following it, the merlons on the
+  side toward the dead - shown over its finished sections: not over one still going up or
+  breached (pixel art until it stands, as a building's site), a gap, a gatehouse (its own
+  picture) or the tails carried into rock and water. A
+  moat's water is the painted deep water, drifting; its banks stay the frame's. A wall's
+  stairs stay pixel art.
 - **The trees:** every standing tree's crown is a painted tree: a conifer a spruce; of the
   map's two broadleaf kinds the rarer (two trees in five) a birch, the other an oak or, one in
   four, a maple. Which picture
@@ -98,8 +106,8 @@ Screenshots in [painted/](painted/README.md).
   turn on their painted platforms, drawn by the frame as before.
 - **The rest:** mountains (their relief, tarns and streams are the frame's own, lit by their
   height map, `mountain_pixel`), coal seams and iron veins (to be read as such), fields,
-  floors, yards, walls, people, clutter, snow where it lies: pixel art as before, drawn over
-  the painting.
+  floors, yards, a wall's stairs, a moat's banks, people, clutter, snow where it lies: pixel
+  art as before, drawn over the painting.
 
 ## Where it shows
 
@@ -117,13 +125,16 @@ there.
 
 ## Known limits of the test
 
-- **Winter:** the trees stay green and the painted roofs take no snow until the seasons; snow
-  on the ground shows as pixel art, and so does the ice. A paved road shows bare cobbles
+- **Winter:** the trees stay green and the painted roofs and walls take no snow until the
+  seasons; snow on the ground shows as pixel art, and so does the ice. A paved road shows bare cobbles
   when the frame has snow in their joints.
 - **Buildings:** every one with something standing. The training ground, the yard and the
   large yard have nothing standing on them to paint, nor a salvage stack or a powder mine:
-  pixel art until the ground (part 5), as the walls, gates in them, moats and bridges. The
-  garrison's drill yard is painted as trodden earth, darker than the frame's.
+  pixel art until the ground (part 5). The garrison's drill yard is painted as trodden earth,
+  darker than the frame's.
+- **Walls:** a wall's painted strip is its 16 world pixels across, straight-edged, where the
+  frame's band steps; at a join of two lines each lays its own strip, the later over the
+  earlier. The wall repeats every 35 world pixels, a merlon every 7 (the frame's every 6).
 - **Colour:** the painted grass is greener and brighter than the pixel ground, and has no
   season tint yet.
 - **Fog:** dims the painting but does not grey it.
@@ -137,10 +148,14 @@ there.
   whole map), 5.2 / 9.5. With every tree a picture the last two were 32 and 31 ms, and grow
   with the map: about 280,000 trees stand on a 3,072 map. The land and the water (part 5)
   add some 2.5 ms on the VM where they are in view (map seed 3 by its lake: 1 world pixel to
-  a frame pixel 6.5 / 13.1, 4 world pixels 8.0 / 15.2).
+  a frame pixel 6.5 / 13.1, 4 world pixels 8.0 / 15.2). A wall, stakes and a moat in view
+  (a 120-pixel arc of each, 1 world pixel to a frame pixel, pixel size 4) add 0.2 ms of the
+  processor's work; on the VM's software renderer the strips take the frame rate from 59 to
+  56, and the moat's water to 44, as any water in view does.
 - **Size:** the textures are in the game itself, whether the painted world is on or not, the
-  browser's too: 11.4 MB of pictures on 2026-12-05, every building's (a building's about 80
-  KB), the three woods (about 600 KB each) and the land's six (1 MB together).
+  browser's too: 11.7 MB of pictures on 2026-12-05, every building's (a building's about 80
+  KB), the three woods (about 600 KB each), the land's six (1 MB together) and the three
+  strips (0.4 MB).
 
 ## Making a picture (since 2026-12-05)
 
@@ -198,4 +213,12 @@ text-to-image (`ground/make.py` in `~/ashenfort-hd`, the grass as its style; the
 without it, as the grass put tufts in it), made seamless over a copy of themselves rolled
 half their size and joined along a wavy line (a wide cross-fade doubled the rock's cracks),
 graded to 1.15 times the pixel art's spring colours, the cobbles halved (`ground/prep.py`).
-The deep water is the lake's at half its ripples.
+The deep water is the lake's at half its ripples. The strips (part 5): `wall`, `stakes` and
+`bridge`, 512 px along by 128 across, each painted by PixelLab's edit by text over a guide
+of the game's own pattern drawn straight (`strips/guides.py`: the wall's merlons, walkway
+and parapet, the stakes' rows, the bridge's planks and rails; 72 world pixels along,
+repeating every 64), then cut out (`strips/paint.py`): the stakes and the bridge cut to the
+guide's band, their last 8 world pixels folded into their first, the white between the
+bridge's planks darkened; the wall (`strips/wall.py`) cut to all it painted (its merlons
+stood out of the band) between two merlon gaps five merlons apart, the white round the
+merlons the embrasures' dark, a joint drawn across the cut.
