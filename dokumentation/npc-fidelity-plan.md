@@ -113,13 +113,48 @@ pixels across; the parts of A, turned on the card, need neither.
 
 ## The prototype (being built)
 
-To do, each committed as it is done:
+**The parts.** Nine, each 128 pixels, seen from straight above with the front up the picture:
+a villager's body (shoulders and back in undyed linen), head (the crown of the hair), hand,
+axe and log bundle; a skeleton's shoulders, skull, hand and rusted blade. Each drawn as a
+plan of flat shapes on white (`tools/people_plans.py`) and repainted by PixelLab's edit by
+text (`tools/paint_parts.py`: `edit-images-v2`, `edit_with_text`, its background taken away;
+the picture comes back cropped to its top-left and is laid back on the plan's box). 10
+generations a part. The building pictures' own scripts are not in the repository (kept with
+the textures on another machine), so these are new, after `painted-plan.md`, *Making a
+picture*. `tools/people_atlas.py` lays them into `assets/painted/people.png` (512 pixels,
+four cells to a row) and prints the body's, head's and hand's own colours for
+`painted.rs`'s `LINEN`, `HAIR` and `SKIN`.
 
-1. Find how the buildings' pictures were made (the tool and its prompts) and make the parts
-   the same way: a woodcutter's body, head, hands, axe and log bundle, and a skeleton's.
-2. A figure pass on the graphics card in `painted.rs`, with the painting on, at the nearest
-   two views and magnified: the parts put together by `figure.rs`'s act tables, turned to
-   the heading, lit by the painting's light; the frame leaves the people out there.
+**Where they are drawn.** At the nearest view (zoom 1, and magnified), with the painting on,
+`people_pass` and `dead_pass` hand each villager and each plain skeleton to
+`Renderer::figures` (`figure::Painted`: where, the very heading, the frame figure, how far
+into its frame) instead of drawing it into the frame; the window draws them **over** the
+frame (`Painted::people`, after the frame in `app.rs`). Over, not under: under the frame a
+figure would be hidden wherever the frame draws a floor, a yard or a pile. Each is lit by
+the light where it stands (the light the painting is shaded by, `Painted::draw`) and drawn
+with the painting's `over` material, keeping the screen's alpha whole. Further out, and with
+the painting off, the frame draws them as before.
+
+**How they move.** Turned to the very heading (where they walk, work or shoot), not one of
+four. Walking, the hands swing in turn and the shoulders turn with them. A tool is swung by
+the frame figure's own tables (`figure::swing`, shared): its direction and length from the
+hand each frame, eased into the next frame's over the second half of each, so a stroke
+passes through the hand as it is raised (seen from above, shorter). The axe and the blade are
+their own pictures, stretched along their length; every other tool a wooden haft (the axe's).
+A load of wood is the log bundle across the arms; any other load a sack in its colour. A
+villager's body and hair are the parts tinted toward the frame figure's colours (a trade's,
+an arm's); the tint only darkens.
+
+**Not yet** (the prototype): soldiers, the armoured dead, the necromancer, the giant, hounds,
+crows and animals stay pixel art; the watch's lamp is not drawn; helmets, hoods and hats are
+the hair tinted; the other tools and loads have no pictures of their own. Over the frame, a
+figure is over the frame's rain, smoke, fog and speech bubbles too.
+
+To do:
+
+1. ~~The parts, made the buildings' way.~~
+2. ~~The figure pass: the parts put together by `figure.rs`'s tables, turned to the heading,
+   lit by the painting's light; the frame leaves the people out.~~
 3. Screenshots beside the pixel figures, and the frame time with 500 of each on screen.
 
 ## Sources (looked up 2026-12-05)

@@ -270,6 +270,33 @@ void main() {
     gl_FragColor = vec4(texture2D(Texture, uv).rgb, 1.0);
 }";
 
+/// The people's parts (PixelLab, 2026-12-05; `tools/people_plans.py` and
+/// `tools/paint_parts.py`): 128-pixel cells, four to a row, each part seen
+/// from straight above with its front up the picture. A villager's body,
+/// head, hand, axe and log bundle; a skeleton's shoulders, skull, hand and
+/// rusted blade.
+const PEOPLE: &[u8] = include_bytes!("../assets/painted/people.png");
+const PART: f32 = 128.0;
+const BODY: usize = 0;
+const HEAD: usize = 1;
+const HAND: usize = 2;
+const AXE: usize = 3;
+const LOGS: usize = 4;
+const BONES: usize = 5;
+const SKULL: usize = 6;
+const BONY_HAND: usize = 7;
+const BLADE: usize = 8;
+/// World pixels to a part's pixel: the body's shoulders, 96 across, are a
+/// little over the frame figure's 4.
+const PART_SCALE: f32 = 4.4 / 96.0;
+/// The parts' own colours, each its average (`tools/people_atlas.py`): a
+/// villager's trade, arm and hair are these tinted toward the frame figure's.
+const LINEN: [f32; 3] = [142.0, 124.0, 98.0];
+const HAIR: [f32; 3] = [62.0, 44.0, 30.0];
+const SKIN: [f32; 3] = [147.0, 113.0, 89.0];
+/// World pixels of a tool to a pixel of the frame figure's (`figure::swing`).
+const TOOL_PX: f32 = 1.5;
+
 /// The trees' pictures (PixelLab, 2026-12-04): by kind - oak, birch, maple,
 /// spruce - each a few of its own; as in summer (and spring). Autumn's and
 /// winter's of the broadleaves are `TURNED`; a spruce is the same all year.
@@ -350,6 +377,8 @@ pub struct Painted {
     woods: [[Texture2D; 3]; 3],
     /// The buildings' pictures, by `PICTURES`, each trimmed to its footprint.
     buildings: Vec<Texture2D>,
+    /// The people's parts (`PEOPLE`).
+    people: Texture2D,
     /// The light on the painting: the frame's holes' colours, each solid
     /// pixel of the frame given the colour of the nearest hole to its left
     /// (so the light shades smoothly up to it); its alpha how bare the
@@ -626,6 +655,10 @@ impl Painted {
                     smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
                 })
                 .collect(),
+            people: {
+                let img = png(PEOPLE);
+                smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
+            },
             light: None,
             bytes: Vec::new(),
             crowns: None,
@@ -911,6 +944,122 @@ impl Painted {
         // The light over all of it.
         gl_use_material(&self.shade);
         draw_texture_ex(light, 0.0, 0.0, WHITE, whole);
+        gl_use_default_material();
+    }
+
+    /// The villagers and plain skeletons at the nearest view
+    /// (`Renderer::figures`), over the frame: each put together of its
+    /// parts, turned to its heading, its arms swinging as it walks and its
+    /// tool swung by the frame figure's tables (`figure::swing`), eased from
+    /// one frame into the next; lit by the light where it stands, as the
+    /// painting under the frame is. After `draw` (its light).
+    pub fn people(&self, cam: &Camera, frame: &Frame, renderer: &Renderer, px: f32, m: usize) {
+        use ashenfort::render::figure::{self, Act, Kit};
+        use std::f32::consts::{FRAC_PI_2, PI};
+        let (fw, fh, px) = (frame.w / m, frame.h / m, px * m as f32);
+        if self.bytes.len() != fw * fh * 4 {
+            return;
+        }
+        let (ox, oy) = cam.origin(fw, fh);
+        let (ox, oy, z) = (ox as f32, oy as f32, cam.zoom as f32);
+        // Screen units to a world pixel.
+        let unit = px / z;
+        let cell = |k: usize| Rect::new((k % 4) as f32 * PART, (k / 4) as f32 * PART, PART, PART);
+        let whole = PART * PART_SCALE;
+        // A wooden haft: the axe's.
+        let haft = Rect::new(cell(AXE).x + 60.0, 40.0, 8.0, 76.0);
+        // (Their alpha left whole: a shadow would make the screen see-through.)
+        gl_use_material(&self.over);
+        let tint = |c: [u8; 3], own: [f32; 3]| [0, 1, 2].map(|k| (c[k] as f32 / own[k]).min(1.0));
+        // Draws `source` of the parts, `w` x `h` world pixels, its middle at
+        // world (x, y), the top of the picture turned to `toward`.
+        let part = |source: Rect, (x, y): (f32, f32), (w, h): (f32, f32), toward: f32, colour: Color| {
+            let (sx, sy, w, h) = ((x - ox) * unit, (y - oy) * unit, w * unit, h * unit);
+            let params = DrawTextureParams { dest_size: Some(vec2(w, h)), source: Some(source), rotation: toward + FRAC_PI_2, ..Default::default() };
+            draw_texture_ex(&self.people, sx - w / 2.0, sy - h / 2.0, colour, params);
+        };
+        for p in &renderer.figures {
+            let (lx, ly) = (((p.x - ox) / z) as i32, ((p.y - oy) / z) as i32);
+            if lx < -8 || ly < -8 || lx > fw as i32 + 8 || ly > fh as i32 + 8 {
+                continue;
+            }
+            let i = (ly.clamp(0, fh as i32 - 1) as usize * fw + lx.clamp(0, fw as i32 - 1) as usize) * 4;
+            let light = [0, 1, 2].map(|k| self.bytes[i + k] as f32 / 255.0);
+            let lit = |c: [f32; 3]| Color::new(c[0] * light[0], c[1] * light[1], c[2] * light[2], 1.0);
+            let f = &p.fig;
+            // In the figure's own terms: to its right, ahead.
+            let (ax, ay) = (p.heading.cos(), p.heading.sin());
+            let at = |r: f32, a: f32| (p.x - r * ay + a * ax, p.y + r * ax + a * ay);
+            let toward = |r: f32, a: f32| (r * ax + a * ay).atan2(a * ax - r * ay);
+            // Walking, a stride a frame: the arms swing in turn (the right
+            // forward first, as the frame figure's) and the shoulders with them.
+            let stride = if f.act == Act::Walk { ((f.step % 2) as f32 + p.t) * PI } else { 0.0 };
+            let arm = if f.act == Act::Walk && f.load.is_none() { 0.7 * stride.cos() } else { 0.0 };
+            let turn = if f.act == Act::Walk { 0.08 * stride.cos() } else { 0.0 };
+            let (body, head, hand) = if p.bones { (BONES, SKULL, BONY_HAND) } else { (BODY, HEAD, HAND) };
+            let (body_c, head_c) = if p.bones { ([1.0; 3], [1.0; 3]) } else { (tint(f.body, LINEN), tint(f.head, HAIR)) };
+            // The tool: this frame's swing, eased into the next's over the
+            // frame's second half.
+            let tool = figure::swing(f.act, f.step).zip(figure::swing(f.act, f.step + 1)).map(|((r0, a0, l0), (r1, a1, l1))| {
+                let e = ((p.t - 0.5) * 2.0).clamp(0.0, 1.0);
+                let e = e * e * (3.0 - 2.0 * e);
+                let v0 = ((r0 * l0) as f32, (a0 * l0) as f32);
+                let v1 = ((r1 * l1) as f32, (a1 * l1) as f32);
+                (v0.0 + (v1.0 - v0.0) * e, v0.1 + (v1.1 - v0.1) * e)
+            });
+            // The right hand holds it; a sword's follows the blade round.
+            let grip = match tool {
+                Some((r, a)) if f.act == Act::Slash => {
+                    let d = r.hypot(a).max(0.01);
+                    (1.4 * r / d, 0.4 + 0.8 * (a / d).max(0.0))
+                }
+                _ if f.load.is_some() => (1.1, 1.1),
+                _ => (1.6, 0.5 + arm),
+            };
+            let left = if f.load.is_some() { (-1.1, 1.1) } else { (-1.6, 0.5 - arm) };
+            // A shadow down and to the right, as the frame figure's.
+            let shade = Color::new(0.0, 0.0, 0.0, 0.3);
+            let (x, y) = (p.x, p.y);
+            part(cell(body), (x + 0.7, y + 0.7), (whole, whole), p.heading + turn, shade);
+            part(cell(hand), at(left.0, left.1), (whole, whole), p.heading, lit([1.0; 3]));
+            part(cell(hand), at(grip.0, grip.1), (whole, whole), p.heading, lit([1.0; 3]));
+            part(cell(body), (x, y), (whole, whole), p.heading + turn, lit(body_c));
+            if let Some(c) = f.load {
+                // Logs as a bundle across the arms; else a sack in the colour of what is in it.
+                if c == figure::WOOD_LOAD {
+                    part(cell(LOGS), at(0.0, 1.4), (whole * 0.45, whole * 0.45), p.heading + FRAC_PI_2, lit([1.0; 3]));
+                } else {
+                    part(cell(HAND), at(0.0, 1.3), (whole * 1.8, whole * 1.8), p.heading, lit(tint(c, SKIN)));
+                }
+            }
+            part(cell(head), (x, y), (whole, whole), p.heading + turn * 0.5, lit(head_c));
+            // A tool from the hand: the axe or the blade its own picture,
+            // the hilt at the hand (each 110 of its pixels long, the grip at
+            // 116); the rest a wooden haft. Seen end on, shorter.
+            let blade = if f.act == Act::Chop { Some(AXE) } else if f.act == Act::Slash || f.kit == Kit::Sword { Some(BLADE) } else { None };
+            let held = tool.or((f.kit == Kit::Sword).then_some((0.0, 3.0)));
+            if let Some((r, a)) = held.filter(|(r, a)| r.hypot(*a) > 0.05) {
+                let d = r.hypot(a);
+                let long = d * TOOL_PX;
+                let (gx, gy) = at(grip.0, grip.1);
+                let (ux, uy) = ((r * -ay + a * ax) / d, (r * ax + a * ay) / d);
+                let aim = toward(r, a);
+                match blade {
+                    Some(k) => {
+                        let sy = long / 110.0;
+                        let reach = (116.0 - 64.0) * sy;
+                        part(cell(k), (gx + ux * reach, gy + uy * reach), (whole, PART * sy), aim, lit([1.0; 3]));
+                    }
+                    None => {
+                        part(haft, (gx + ux * long / 2.0, gy + uy * long / 2.0), (8.0 * PART_SCALE, long), aim, lit([1.0; 3]));
+                    }
+                }
+            }
+            // A bow across the front, held in the left hand.
+            if f.kit == Kit::Bow {
+                part(haft, at(left.0 + 0.6, left.1 + 0.6), (8.0 * PART_SCALE, 3.4), toward(1.0, 0.0), lit([1.0; 3]));
+            }
+        }
         gl_use_default_material();
     }
 
