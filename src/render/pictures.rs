@@ -29,14 +29,16 @@ pub struct Picture {
     pub roof: Option<u8>,
     /// How many world pixels the picture spans, each way.
     pub side: f32,
-    pub png: &'static [u8],
+    /// Its picture's name in `assets/painted/` (`buildings/NAME`): built
+    /// into the game, or in a browser fetched (`painted.rs`, `file`).
+    pub file: &'static str,
 }
 
 /// A picture: of what kind, in what form, under what roof, how many world
 /// pixels across, from which file in `assets/painted/buildings/`.
 macro_rules! picture {
     ($kind:ident, $form:expr, $roof:expr, $side:expr, $file:literal) => {
-        Picture { kind: Kind::$kind, form: $form, roof: $roof, side: $side, png: include_bytes!(concat!("../../assets/painted/buildings/", $file, ".png")) }
+        Picture { kind: Kind::$kind, form: $form, roof: $roof, side: $side, file: concat!("buildings/", $file) }
     };
 }
 

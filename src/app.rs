@@ -448,6 +448,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     settings.painted |= painted;
     // The painted world's textures and shaders, made the first time it shows.
     let mut painter: Option<crate::painted::Painted> = None;
+    // In a browser its pictures are fetched first (`painted::fetch`), the
+    // first time it is switched on; till they have come the frame draws all.
+    let mut fetching = false;
     if IN_BROWSER {
         // The pixel size the window is small enough for (BROWSER_FRAME_PX).
         let px = screen_width() * screen_height() * screen_dpi_scale().powi(2);
@@ -527,6 +530,10 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             if store {
                 let _ = settings.store();
             }
+        }
+        if settings.painted && !fetching && !crate::painted::ready() {
+            fetching = true;
+            macroquad::experimental::coroutines::start_coroutine(crate::painted::fetch());
         }
         if !picking && pressed(&settings, Action::Sounds) {
             tools.open = !tools.open;
@@ -676,7 +683,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 // (A press on the debug tools is theirs, and the keys while a figure is typed there.)
                 let now = get_time();
                 let input = tools.take(&input, &mut session.game, ui.w as i32, ui.h as i32, now);
-                session.painted = settings.painted;
+                session.painted = settings.painted && crate::painted::ready();
                 session.frame(&input, get_frame_time().min(0.1), &mut frame, &mut ui);
                 // The minimap's corner let go at a new size: kept.
                 if session.map_drag.is_none() && session.map_side != settings.minimap {
@@ -745,7 +752,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 let input = menu_input;
                 // The game drawn, still, under the menu (no input reaches it).
                 let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
-                session.painted = settings.painted;
+                session.painted = settings.painted && crate::painted::ready();
                 session.frame(&still, 0.0, &mut frame, &mut ui);
                 session.game.sounds.clear();
                 dim(&mut ui);

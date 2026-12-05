@@ -10,7 +10,7 @@
 //! the clouds' shadows, the fog). The frame is drawn over it as it always
 //! is.
 
-use ashenfort::config::{FIELD_TILE, FOREST_TILE, FOREST_ZOOM, PAINTED_CROWN, PAINTED_TILE, TREE_CELL, TREE_R_STEP};
+use ashenfort::config::{FIELD_TILE, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, PAINTED_CROWN, PAINTED_TILE, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
 use ashenfort::render::{palette, Camera, Frame, Renderer, Strip};
@@ -273,29 +273,29 @@ void main() {
 /// The trees' pictures (PixelLab, 2026-12-04): by kind - oak, birch, maple,
 /// spruce - each a few of its own; as in summer (and spring). Autumn's and
 /// winter's of the broadleaves are `TURNED`; a spruce is the same all year.
-const TREES: [&[&[u8]]; 4] = [
-    &[include_bytes!("../assets/painted/oak_0.png"), include_bytes!("../assets/painted/oak_1.png")],
-    &[include_bytes!("../assets/painted/birch_0.png"), include_bytes!("../assets/painted/birch_1.png"), include_bytes!("../assets/painted/birch_2.png")],
-    &[include_bytes!("../assets/painted/maple_0.png"), include_bytes!("../assets/painted/maple_1.png")],
+const TREES: [&[&str]; 4] = [
+    &["oak_0", "oak_1"],
+    &["birch_0", "birch_1", "birch_2"],
+    &["maple_0", "maple_1"],
     &[
-        include_bytes!("../assets/painted/spruce_0.png"),
-        include_bytes!("../assets/painted/spruce_1.png"),
-        include_bytes!("../assets/painted/spruce_2.png"),
-        include_bytes!("../assets/painted/spruce_3.png"),
+        "spruce_0",
+        "spruce_1",
+        "spruce_2",
+        "spruce_3",
     ],
 ];
 /// The broadleaves' pictures in autumn, turning, and in winter, bare
 /// (PixelLab, 2026-12-05: each summer picture repainted): oak, birch, maple.
-const TURNED: [[&[&[u8]]; 3]; 2] = [
+const TURNED: [[&[&str]; 3]; 2] = [
     [
-        &[include_bytes!("../assets/painted/oak_0_autumn.png"), include_bytes!("../assets/painted/oak_1_autumn.png")],
-        &[include_bytes!("../assets/painted/birch_0_autumn.png"), include_bytes!("../assets/painted/birch_1_autumn.png"), include_bytes!("../assets/painted/birch_2_autumn.png")],
-        &[include_bytes!("../assets/painted/maple_0_autumn.png"), include_bytes!("../assets/painted/maple_1_autumn.png")],
+        &["oak_0_autumn", "oak_1_autumn"],
+        &["birch_0_autumn", "birch_1_autumn", "birch_2_autumn"],
+        &["maple_0_autumn", "maple_1_autumn"],
     ],
     [
-        &[include_bytes!("../assets/painted/oak_0_winter.png"), include_bytes!("../assets/painted/oak_1_winter.png")],
-        &[include_bytes!("../assets/painted/birch_0_winter.png"), include_bytes!("../assets/painted/birch_1_winter.png"), include_bytes!("../assets/painted/birch_2_winter.png")],
-        &[include_bytes!("../assets/painted/maple_0_winter.png"), include_bytes!("../assets/painted/maple_1_winter.png")],
+        &["oak_0_winter", "oak_1_winter"],
+        &["birch_0_winter", "birch_1_winter", "birch_2_winter"],
+        &["maple_0_winter", "maple_1_winter"],
     ],
 ];
 /// Which look the trees have in each season (`time::season_pos`): spring's
@@ -438,6 +438,44 @@ fn smooth(t: Texture2D, repeat: bool) -> Texture2D {
     t
 }
 
+// (`PAINTED_FILES`: every picture's name and, but in a browser, its bytes: `build.rs`.)
+include!(concat!(env!("OUT_DIR"), "/painted.rs"));
+
+/// The pictures a browser has fetched (`fetch`), by name; set once, when all
+/// have come.
+static FETCHED: std::sync::OnceLock<std::collections::HashMap<&'static str, Vec<u8>>> = std::sync::OnceLock::new();
+
+/// Whether the painted world can be drawn: its pictures are built in, or in
+/// a browser, fetched (`fetch`). Till then the frame draws it all.
+pub fn ready() -> bool {
+    !IN_BROWSER || FETCHED.get().is_some()
+}
+
+/// A browser's pictures (`painted/NAME.png` beside the page, as
+/// `tools/build.sh web` lays them), fetched one after another and kept
+/// (`FETCHED`), the build's version on each so a new build's are fetched
+/// anew. Started the first time the painted world is switched on, not
+/// before: 16 MB a page should not fetch for a look most never turn on.
+pub async fn fetch() {
+    let mut got = std::collections::HashMap::new();
+    for &(name, _) in PAINTED_FILES {
+        match load_file(&format!("painted/{name}.png?v={}", env!("CARGO_PKG_VERSION"))).await {
+            Ok(bytes) => {
+                got.insert(name, bytes);
+            }
+            // (One missing, and the painted world never shows: the frame draws it.)
+            Err(e) => return error!("the painted world's {name}.png: {e}"),
+        }
+    }
+    let _ = FETCHED.set(got);
+}
+
+/// A picture's PNG by its name (`PAINTED_FILES`): built in, or fetched.
+fn file(name: &str) -> &'static [u8] {
+    let fetched = FETCHED.get().and_then(|f| f.get(name)).map(Vec::as_slice);
+    fetched.or_else(|| PAINTED_FILES.iter().find(|(n, _)| *n == name).map(|(_, b)| *b).filter(|b| !b.is_empty())).unwrap_or_else(|| panic!("no painted picture {name}"))
+}
+
 fn png(bytes: &[u8]) -> image::RgbaImage {
     image::load_from_memory_with_format(bytes, image::ImageFormat::Png).expect("a painted picture").to_rgba8()
 }
@@ -449,7 +487,7 @@ fn png(bytes: &[u8]) -> image::RgbaImage {
 /// frame's to draw, wherever it is.)
 fn trimmed(n: usize) -> image::RgbaImage {
     let q = &PICTURES[n];
-    let mut img = png(q.png);
+    let mut img = png(file(q.file));
     // (In its layout; a cottage's `span` is its garden's side, not its shape.)
     let span = if q.kind == Kind::House { 0 } else { q.form };
     let first = Pose { kind: q.kind, span, x: 0.0, y: 0.0, dx: 0.0, dy: 1.0, mirror: false };
@@ -550,8 +588,8 @@ impl Painted {
         let inner = (CELL - 2 * MARGIN) as u32;
         let looks = TREES.iter().enumerate().map(|(kind, p)| (kind, 0, p)).chain(TURNED.iter().enumerate().flat_map(|(t, kinds)| kinds.iter().enumerate().map(move |(kind, p)| (kind, t + 1, p))));
         for (kind, look, pictures) in looks {
-            for (k, bytes) in pictures.iter().enumerate() {
-                let img = image::imageops::resize(&bled(png(bytes)), inner, inner, image::imageops::FilterType::Lanczos3);
+            for (k, name) in pictures.iter().enumerate() {
+                let img = image::imageops::resize(&bled(png(file(name))), inner, inner, image::imageops::FilterType::Lanczos3);
                 let (col, row) = cell_of(kind, look, k);
                 image::imageops::replace(&mut atlas, &img, (col * CELL + MARGIN) as i64, (row * CELL + MARGIN) as i64);
             }
@@ -565,57 +603,57 @@ impl Painted {
             shade,
             over,
             tree,
-            grass: smooth(texture(include_bytes!("../assets/painted/grass.png")), true),
-            earth: smooth(texture(include_bytes!("../assets/painted/dirt.png")), true),
+            grass: smooth(texture(file("grass")), true),
+            earth: smooth(texture(file("dirt")), true),
             tone: smooth(Texture2D::from_rgba8(64, 64, &tone), true),
             trees: smooth(Texture2D::from_rgba8(side as u16, side as u16, atlas.as_raw()), false),
             stone: [
-                include_bytes!("../assets/painted/rock.png").as_slice(),
-                include_bytes!("../assets/painted/sand.png"),
-                include_bytes!("../assets/painted/gravel.png"),
-                include_bytes!("../assets/painted/paving.png"),
+                file("rock"),
+                file("sand"),
+                file("gravel"),
+                file("paving"),
             ]
             .map(|bytes| smooth(texture(bytes), true)),
-            waters: [include_bytes!("../assets/painted/water.png").as_slice(), include_bytes!("../assets/painted/deep.png"), include_bytes!("../assets/painted/ice.png")]
+            waters: [file("water"), file("deep"), file("ice")]
                 .map(|bytes| smooth(texture(bytes), true)),
-            snow: smooth(texture(include_bytes!("../assets/painted/snow.png")), true),
+            snow: smooth(texture(file("snow")), true),
             fields: {
                 let f = [
-                    include_bytes!("../assets/painted/wheat_young.png").as_slice(),
-                    include_bytes!("../assets/painted/wheat_growing.png"),
-                    include_bytes!("../assets/painted/wheat_ripe.png"),
-                    include_bytes!("../assets/painted/potato_young.png"),
-                    include_bytes!("../assets/painted/potato_growing.png"),
-                    include_bytes!("../assets/painted/potato_ripe.png"),
-                    include_bytes!("../assets/painted/hemp_young.png"),
-                    include_bytes!("../assets/painted/hemp_growing.png"),
-                    include_bytes!("../assets/painted/hemp_ripe.png"),
-                    include_bytes!("../assets/painted/stubble.png"),
-                    include_bytes!("../assets/painted/garden.png"),
+                    file("wheat_young"),
+                    file("wheat_growing"),
+                    file("wheat_ripe"),
+                    file("potato_young"),
+                    file("potato_growing"),
+                    file("potato_ripe"),
+                    file("hemp_young"),
+                    file("hemp_growing"),
+                    file("hemp_ripe"),
+                    file("stubble"),
+                    file("garden"),
                 ]
                 .map(|bytes| smooth(texture(bytes), true));
                 let set = |a: usize, b: usize, c: usize, d: usize| [f[a].clone(), f[b].clone(), f[c].clone(), f[d].clone()];
                 [set(0, 1, 2, 9), set(3, 4, 5, 10), set(6, 7, 8, 8)]
             },
             strips: [
-                include_bytes!("../assets/painted/wall.png").as_slice(),
-                include_bytes!("../assets/painted/stakes.png"),
-                include_bytes!("../assets/painted/bridge.png"),
+                file("wall"),
+                file("stakes"),
+                file("bridge"),
             ]
             .map(|bytes| smooth(texture(bytes), true)),
             woods: {
                 let wood = |bytes: &[u8]| smooth(texture(bytes), true);
-                let spruce = wood(include_bytes!("../assets/painted/forest_spruce.png"));
+                let spruce = wood(file("forest_spruce"));
                 [
                     [
-                        wood(include_bytes!("../assets/painted/forest_oak.png")),
-                        wood(include_bytes!("../assets/painted/forest_oak_autumn.png")),
-                        wood(include_bytes!("../assets/painted/forest_oak_winter.png")),
+                        wood(file("forest_oak")),
+                        wood(file("forest_oak_autumn")),
+                        wood(file("forest_oak_winter")),
                     ],
                     [
-                        wood(include_bytes!("../assets/painted/forest_birch.png")),
-                        wood(include_bytes!("../assets/painted/forest_birch_autumn.png")),
-                        wood(include_bytes!("../assets/painted/forest_birch_winter.png")),
+                        wood(file("forest_birch")),
+                        wood(file("forest_birch_autumn")),
+                        wood(file("forest_birch_winter")),
                     ],
                     [spruce.clone(), spruce.clone(), spruce],
                 ]
