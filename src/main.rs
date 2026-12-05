@@ -6,6 +6,8 @@ mod app;
 mod audio;
 #[cfg(target_arch = "wasm32")]
 mod browser;
+// (The painted world, a test: F3.)
+mod painted;
 
 use ashenfort::config::{IN_BROWSER, MAP_SIZES, WORLD_SIZE};
 use ashenfort::sim::Setup;
@@ -22,6 +24,8 @@ struct Asked {
     out: String,
     selftest: Option<String>,
     town: Option<u32>,
+    /// The painted world on from the start (F3 in the game).
+    painted: bool,
 }
 
 /// The arguments read; what is wrong with them, if anything is.
@@ -64,6 +68,7 @@ fn asked(args: &[String]) -> Result<Asked, String> {
         out: value("--out").unwrap_or_else(|| "shots".into()),
         selftest: value("--selftest"),
         town,
+        painted: flag("--painted"),
     })
 }
 
@@ -81,6 +86,7 @@ fn main() {
     if args.iter().any(|a| a == "--help") {
         println!("ashenfort [--seed N] [--size PIXELS] [--map fjord|highlands|lakes|plains] [--layout valley|passes|open]   (no --seed: a new map every game)");
         println!("ashenfort --town HOUSES [--size PIXELS] [--seed N]   (the window on a town ready made, its frame times printed)");
+        println!("ashenfort --selftest FILE.png [--town HOUSES] [--painted]   (a picture of the window after 240 frames; --painted: the painted world, F3)");
         println!("ashenfort --headless --scenario map|village|settle|look|ui|gallery|pasture|bench [--ticks N] [--out DIR]");
         return;
     }
@@ -106,5 +112,5 @@ fn main() {
         ashenfort::headless::run(&ashenfort::headless::Args { scenario: asked.scenario, seed: asked.setup.seed, ticks: asked.ticks, out: asked.out, size: asked.setup.size, layout: asked.setup.layout });
         return;
     }
-    app::run(asked.setup, asked.fixed, asked.selftest, asked.town);
+    app::run(asked.setup, asked.fixed, asked.selftest, asked.town, asked.painted);
 }

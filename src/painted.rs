@@ -1,0 +1,331 @@
+//! The painted world (a test, F3; `dokumentation/painted-plan.md`): the
+//! ground and the trees as real textures, drawn by the graphics card under
+//! the world's frame, which leaves holes for them (`Frame::hollow`).
+//!
+//! In this order, before the frame: the ground - grass, and bare earth as
+//! worn as `Renderer::dirt` says; the trees' shadows and the trees; then all
+//! of it multiplied by the light the frame's holes carry (the shadows of
+//! what stands on the ground, the slopes, night and firelight, the clouds'
+//! shadows, the fog). The frame is drawn over it as it always is.
+
+use ashenfort::config::{PAINTED_CROWN, PAINTED_TILE, TREE_CELL, TREE_R_STEP};
+use ashenfort::render::palette::Pal;
+use ashenfort::render::{Camera, Frame};
+use ashenfort::rng::hash2;
+use ashenfort::sim::Game;
+use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapFilterMode, TextureWrap};
+use macroquad::prelude::*;
+use rayon::prelude::*;
+
+/// The engine's quads, as its own shader takes them: the place on the
+/// texture and the colour they are drawn in.
+const VERTEX: &str = "#version 100
+attribute vec3 position;
+attribute vec2 texcoord;
+attribute vec4 color0;
+varying vec2 uv;
+varying vec4 color;
+uniform mat4 Model;
+uniform mat4 Projection;
+void main() {
+    gl_Position = Projection * Model * vec4(position, 1);
+    color = color0 / 255.0;
+    uv = texcoord;
+}";
+
+/// The ground: `Texture` is the light (`Painted::light`), its alpha how bare
+/// the ground is; the grass and the earth repeat every `tile` world pixels,
+/// the earth set off from the grass so their seams do not meet; `tone` is
+/// a soft noise that makes the grass come in lighter and darker patches and
+/// gives a road its ragged edge.
+const GROUND: &str = "#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 uv;
+uniform sampler2D Texture;
+uniform sampler2D grass;
+uniform sampler2D earth;
+uniform sampler2D tone;
+uniform vec2 origin;
+uniform vec2 span;
+uniform float tile;
+void main() {
+    vec2 w = origin + uv * span;
+    vec3 g = texture2D(grass, w / tile).rgb;
+    vec3 d = texture2D(earth, (w + vec2(37.0, 71.0)) / tile).rgb;
+    float broad = texture2D(tone, w / (tile * 5.0)).r;
+    float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
+    float bare = texture2D(Texture, uv).a;
+    float t = clamp((bare - 0.5 + (fine - 0.5) * 0.5) * 3.0 + 0.5, 0.0, 1.0);
+    gl_FragColor = vec4(mix(g * (0.86 + 0.22 * broad + 0.08 * fine), d, t), 1.0);
+}";
+
+/// A picture drawn over the painting as usual, but leaving the window's
+/// alpha whole (`Painted::over`): where it is partly see-through it would
+/// else let through what lies behind the window - a browser page's
+/// background, the black of a picture of the window.
+const OVER: &str = "#version 100
+precision mediump float;
+varying vec2 uv;
+varying vec4 color;
+uniform sampler2D Texture;
+void main() {
+    gl_FragColor = texture2D(Texture, uv) * color;
+}";
+
+/// The light laid over what is painted: multiplied in (`shade`'s blend).
+const SHADE: &str = "#version 100
+precision mediump float;
+varying vec2 uv;
+uniform sampler2D Texture;
+void main() {
+    gl_FragColor = vec4(texture2D(Texture, uv).rgb, 1.0);
+}";
+
+/// The trees' pictures (PixelLab, 2026-12-04): by kind - oak, birch, maple,
+/// spruce - each a few of its own.
+const TREES: [&[&[u8]]; 4] = [
+    &[include_bytes!("../assets/painted/oak_0.png"), include_bytes!("../assets/painted/oak_1.png")],
+    &[include_bytes!("../assets/painted/birch_0.png"), include_bytes!("../assets/painted/birch_1.png"), include_bytes!("../assets/painted/birch_2.png")],
+    &[include_bytes!("../assets/painted/maple_0.png"), include_bytes!("../assets/painted/maple_1.png")],
+    &[
+        include_bytes!("../assets/painted/spruce_0.png"),
+        include_bytes!("../assets/painted/spruce_1.png"),
+        include_bytes!("../assets/painted/spruce_2.png"),
+        include_bytes!("../assets/painted/spruce_3.png"),
+    ],
+];
+/// A cell of the trees' atlas: a kind to a row, a picture to a column, each
+/// picture `CELL - 2 * MARGIN` across in the middle of its cell, so that the
+/// smaller copies (the mipmaps) of one do not take in the next.
+const CELL: usize = 128;
+const MARGIN: usize = 8;
+/// The grass and the earth set off one from the other, and the tone's two
+/// scales, all repeat over this many tiles: the view's corner is taken less
+/// whole lots of them, to keep the numbers the shader works with small.
+const REPEAT: i32 = 5;
+
+pub struct Painted {
+    ground: Material,
+    shade: Material,
+    over: Material,
+    grass: Texture2D,
+    earth: Texture2D,
+    tone: Texture2D,
+    trees: Texture2D,
+    /// The light on the painting: the frame's holes' colours, each solid
+    /// pixel of the frame given the colour of the nearest hole to its left
+    /// (so the light shades smoothly up to it); its alpha how bare the
+    /// ground is there.
+    light: Option<Texture2D>,
+    bytes: Vec<u8>,
+}
+
+/// A texture smoothed when drawn smaller (its mipmaps), and repeating when asked.
+fn smooth(t: Texture2D, repeat: bool) -> Texture2D {
+    let ctx = unsafe { get_internal_gl() }.quad_context;
+    let id = t.raw_miniquad_id();
+    ctx.texture_generate_mipmaps(id);
+    ctx.texture_set_filter(id, FilterMode::Linear, MipmapFilterMode::Linear);
+    if repeat {
+        ctx.texture_set_wrap(id, TextureWrap::Repeat, TextureWrap::Repeat);
+    }
+    t
+}
+
+fn png(bytes: &[u8]) -> image::RgbaImage {
+    image::load_from_memory_with_format(bytes, image::ImageFormat::Png).expect("a painted picture").to_rgba8()
+}
+
+/// A picture's see-through pixels given its own mean colour: smoothed, its
+/// edge takes in theirs, which would else ring it in whatever they hold.
+fn bled(mut img: image::RgbaImage) -> image::RgbaImage {
+    let (mut sum, mut n) = ([0u64; 3], 0u64);
+    for p in img.pixels().filter(|p| p[3] > 128) {
+        (0..3).for_each(|k| sum[k] += p[k] as u64);
+        n += 1;
+    }
+    let mean = sum.map(|v| (v / n.max(1)) as u8);
+    for p in img.pixels_mut().filter(|p| p[3] == 0) {
+        *p = image::Rgba([mean[0], mean[1], mean[2], 0]);
+    }
+    img
+}
+
+impl Painted {
+    pub fn new() -> Painted {
+        let material = |vertex: &str, fragment: &str, textures: &[&str], uniforms: Vec<UniformDesc>, color_blend: BlendState, alpha_blend: Option<BlendState>| {
+            let pipeline_params = PipelineParams { color_blend: Some(color_blend), alpha_blend, ..Default::default() };
+            let params = MaterialParams { pipeline_params, uniforms, textures: textures.iter().map(|t| t.to_string()).collect() };
+            load_material(ShaderSource::Glsl { vertex, fragment }, params).expect("a painted world's shader")
+        };
+        let ground = material(
+            VERTEX,
+            GROUND,
+            &["grass", "earth", "tone"],
+            vec![UniformDesc::new("origin", UniformType::Float2), UniformDesc::new("span", UniformType::Float2), UniformDesc::new("tile", UniformType::Float1)],
+            BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
+            None,
+        );
+        let shade = material(VERTEX, SHADE, &[], vec![], BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::DestinationColor), BlendFactor::Zero), None);
+        let over = material(
+            VERTEX,
+            OVER,
+            &[],
+            vec![],
+            BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha)),
+            Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
+        );
+        let texture = |bytes: &[u8]| {
+            let img = png(bytes);
+            Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw())
+        };
+        // A soft noise, 64 across, its values 0 to 255.
+        let tone: Vec<u8> = (0..64 * 64).flat_map(|i| {
+            let v = (hash2(i % 64, i / 64, 5150) & 255) as u8;
+            [v, v, v, 255]
+        }).collect();
+        // The trees' atlas.
+        let side = CELL * 4;
+        let mut atlas = image::RgbaImage::new(side as u32, side as u32);
+        // (Its empty cells and margins dark green, for the same reason as `bled`.)
+        atlas.pixels_mut().for_each(|p| *p = image::Rgba([40, 60, 30, 0]));
+        let inner = (CELL - 2 * MARGIN) as u32;
+        for (kind, pictures) in TREES.iter().enumerate() {
+            for (k, bytes) in pictures.iter().enumerate() {
+                let img = image::imageops::resize(&bled(png(bytes)), inner, inner, image::imageops::FilterType::Lanczos3);
+                image::imageops::replace(&mut atlas, &img, (k * CELL + MARGIN) as i64, (kind * CELL + MARGIN) as i64);
+            }
+        }
+        Painted {
+            ground,
+            shade,
+            over,
+            grass: smooth(texture(include_bytes!("../assets/painted/grass.png")), true),
+            earth: smooth(texture(include_bytes!("../assets/painted/dirt.png")), true),
+            tone: smooth(Texture2D::from_rgba8(64, 64, &tone), true),
+            trees: smooth(Texture2D::from_rgba8(side as u16, side as u16, atlas.as_raw()), false),
+            light: None,
+            bytes: Vec::new(),
+        }
+    }
+
+    /// Paints the world under `frame` (as the window lays it, `px` screen
+    /// units to a frame pixel): the frame is drawn over it after.
+    pub fn draw(&mut self, game: &Game, cam: &Camera, frame: &Frame, dirt: &[u8], px: f32) {
+        let (fw, fh) = (frame.w, frame.h);
+        if dirt.len() != fw * fh {
+            return;
+        }
+        // The light. (Where a row starts solid: the ambient light, no lamps.)
+        let pal = Pal::new(&game.clock);
+        let fill = pal.ambient.map(|a| (a * 255.0).min(255.0) as u8);
+        self.bytes.resize(fw * fh * 4, 0);
+        // (How bare the ground is, softened over the pixels round each, so
+        // a road's edge wanders smoothly rather than in the frame's steps.)
+        let at = |x: usize, y: usize| dirt[y.min(fh - 1) * fw + x.min(fw - 1)] as u32;
+        self.bytes.par_chunks_mut(fw * 4).zip(frame.px.par_chunks(fw)).enumerate().for_each(|(y, (out, row))| {
+            let mut last = fill;
+            for (x, p) in row.iter().enumerate() {
+                if p[3] == 0 {
+                    last = [p[0], p[1], p[2]];
+                }
+                out[x * 4..x * 4 + 3].copy_from_slice(&last);
+                let (l, u) = (x.saturating_sub(1), y.saturating_sub(1));
+                let soft = 4 * at(x, y) + 2 * (at(l, y) + at(x + 1, y) + at(x, u) + at(x, y + 1)) + at(l, u) + at(x + 1, u) + at(l, y + 1) + at(x + 1, y + 1);
+                out[x * 4 + 3] = (soft / 16) as u8;
+            }
+        });
+        if self.light.as_ref().is_none_or(|t| t.width() as usize != fw || t.height() as usize != fh) {
+            let t = Texture2D::from_rgba8(fw as u16, fh as u16, &self.bytes);
+            t.set_filter(FilterMode::Linear);
+            self.light = Some(t);
+        }
+        let Some(light) = &self.light else { return };
+        light.update_from_bytes(fw as u32, fh as u32, &self.bytes);
+        let whole = DrawTextureParams { dest_size: Some(vec2(fw as f32 * px, fh as f32 * px)), ..Default::default() };
+
+        // The ground.
+        let (ox, oy) = cam.origin(fw, fh);
+        let z = cam.zoom as f32;
+        let lot = PAINTED_TILE as i32 * REPEAT;
+        gl_use_material(&self.ground);
+        self.ground.set_uniform("origin", vec2(ox.rem_euclid(lot) as f32, oy.rem_euclid(lot) as f32));
+        self.ground.set_uniform("span", vec2(fw as f32 * z, fh as f32 * z));
+        self.ground.set_uniform("tile", PAINTED_TILE);
+        self.ground.set_texture("grass", self.grass.clone());
+        self.ground.set_texture("earth", self.earth.clone());
+        self.ground.set_texture("tone", self.tone.clone());
+        draw_texture_ex(light, 0.0, 0.0, WHITE, whole.clone());
+
+        gl_use_material(&self.over);
+        // The trees in view, and those whose picture or shadow reaches into
+        // it (the largest crown's picture, half of it, and its longest
+        // shadow), each its kind's picture - the same one, the same way
+        // round, every frame.
+        let w = &game.world;
+        let cols = w.size.div_ceil(TREE_CELL);
+        let reach = (1.0 + 15.0 * TREE_R_STEP) * (PAINTED_CROWN * CELL as f32 / (CELL - 2 * MARGIN) as f32 / 2.0 + 0.95) + 1.0;
+        let cell = |v: f32| ((v / TREE_CELL as f32).floor().max(0.0) as usize).min(cols - 1);
+        let (cx0, cx1) = (cell(ox as f32 - reach), cell(ox as f32 + fw as f32 * z + reach));
+        let (cy0, cy1) = (cell(oy as f32 - reach), cell(oy as f32 + fh as f32 * z + reach));
+        let mut trees = Vec::new();
+        for cy in cy0..=cy1 {
+            for cx in cx0..=cx1 {
+                let Some(t) = w.standing(cy * cols + cx) else { continue };
+                let h = hash2(t.x as u32, t.y as u32, 4711);
+                // Conifers are spruces; of the two broadleaves the rarer a
+                // birch, the other an oak or, one in four, a maple.
+                let kind = match t.species {
+                    2 => 3,
+                    1 => 1,
+                    _ if h % 4 == 0 => 2,
+                    _ => 0,
+                };
+                let pick = (h >> 8) as usize % TREES[kind].len();
+                let turn = ((h >> 16) & 1023) as f32 / 1024.0 * std::f32::consts::TAU;
+                trees.push((t.cx(), t.cy(), t.r(), kind, pick, turn));
+            }
+        }
+        let to_screen = |x: f32, y: f32| ((x - ox as f32) / z * px, (y - oy as f32) / z * px);
+        let cell_px = CELL as f32;
+        let sprite = |x: f32, y: f32, r: f32, kind: usize, pick: usize, turn: f32, colour: Color| {
+            // (The cell's margin drawn too: the picture is the crown's size.)
+            let d = r * PAINTED_CROWN * CELL as f32 / (CELL - 2 * MARGIN) as f32 / z * px;
+            let (sx, sy) = to_screen(x, y);
+            let source = Rect::new(pick as f32 * cell_px, kind as f32 * cell_px, cell_px, cell_px);
+            draw_texture_ex(&self.trees, sx - d / 2.0, sy - d / 2.0, colour, DrawTextureParams { dest_size: Some(vec2(d, d)), source: Some(source), rotation: turn, ..Default::default() });
+        };
+        // Their shadows, by day, the way the hour hand points (as the frame's,
+        // `render::shadow_steps`) - longer when the sun is low.
+        let (rise, set) = game.clock.sun();
+        let t = game.clock.day_frac();
+        if t > rise && t < set {
+            let a = (t * 24.0) % 12.0 / 12.0 * std::f32::consts::TAU;
+            let height = ((t - rise) / (set - rise) * std::f32::consts::PI).sin();
+            // (`reach` counts on 0.95 at the longest.)
+            let long = 0.35 + 0.6 * (1.0 - height);
+            let dark = Color::new(0.0, 0.0, 0.0, 0.38);
+            for &(x, y, r, kind, pick, turn) in &trees {
+                sprite(x + a.sin() * r * long, y - a.cos() * r * long, r, kind, pick, turn, dark);
+            }
+        }
+        for &(x, y, r, kind, pick, turn) in &trees {
+            sprite(x, y, r, kind, pick, turn, WHITE);
+        }
+
+        // The light over all of it.
+        gl_use_material(&self.shade);
+        draw_texture_ex(light, 0.0, 0.0, WHITE, whole);
+        gl_use_default_material();
+    }
+
+    /// What is drawn next goes over the painting with its alpha left whole
+    /// (`OVER`), until `gl_use_default_material`.
+    pub fn over(&self) {
+        gl_use_material(&self.over);
+    }
+}

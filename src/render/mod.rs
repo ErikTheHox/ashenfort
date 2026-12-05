@@ -40,21 +40,29 @@ pub struct Frame {
     /// What may be drawn on (x0, y0, x1, y1, in pixels): the whole frame
     /// but inside `clipped`.
     clip: (i32, i32, i32, i32),
+    /// The painted world is shown through it (`Renderer::painted`): a pixel
+    /// with no alpha is a hole onto the painting under the frame, its colour
+    /// the light falling there. What is blended onto a hole is drawn as
+    /// see-through as it was blended (smoke over the painted ground), not
+    /// mixed into that light.
+    pub hollow: bool,
 }
 
 impl Frame {
     pub fn new(w: usize, h: usize) -> Frame {
-        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32) }
+        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false }
     }
 
     /// A clear layer to draw over another frame, `detail` finer pixels to a pixel.
     pub fn layer(w: usize, h: usize, detail: usize) -> Frame {
-        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32) }
+        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false }
     }
 
     pub fn resize(&mut self, w: usize, h: usize) {
         if w != self.w || h != self.h {
+            let hollow = self.hollow;
             *self = if self.detail == 1 { Frame::new(w, h) } else { Frame::layer(w, h, self.detail) };
+            self.hollow = hollow;
         }
     }
 
@@ -118,7 +126,12 @@ impl Frame {
     /// Alpha blend, `a` in 0..=256.
     #[inline]
     pub fn blend(&mut self, x: i32, y: i32, c: Rgb, a: u32) {
+        let hollow = self.hollow;
         self.each(x, y, |p| {
+            if hollow && p[3] == 0 {
+                *p = [c[0], c[1], c[2], a.min(255) as u8];
+                return;
+            }
             for k in 0..3 {
                 p[k] = ((p[k] as u32 * (256 - a) + c[k] as u32 * a) >> 8) as u8;
             }
@@ -292,11 +305,19 @@ pub struct Renderer {
     /// Horse carts passing that are no one's: the title scene's on its road
     /// (`scene::Scene`) - each the horse's place, its heading and its load.
     pub passing: Vec<(f32, f32, f32, Option<Cargo>)>,
+    /// The painted world (a test, F3; `painted.rs` in the window): open
+    /// ground and the trees' crowns are left as holes in the frame
+    /// (`Frame::hollow`), for the window to paint under it.
+    pub painted: bool,
+    /// Painted, how worn each frame pixel's ground is, 0 grass to 255 bare
+    /// earth (`dirt_of`): where the window paints a road. A row of the frame
+    /// to a row.
+    pub dirt: Vec<u8>,
 }
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new() }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new() }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -309,7 +330,9 @@ impl Renderer {
         let (wx, wy) = particles::wind(game);
         self.gust = ((self.gust.0 + wx * dt * GUST_SPEED).rem_euclid(GUST_WRAP), (self.gust.1 + wy * dt * GUST_SPEED).rem_euclid(GUST_WRAP));
         let gust = self.gust;
-        world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), frame);
+        frame.hollow = self.painted;
+        self.dirt.resize(frame.w * frame.h, 0);
+        world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, &mut self.dirt), frame);
         cracks_pass(&game.world, cam, frame);
         life::clutter_pass(game, cam, &pal, frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
@@ -394,7 +417,15 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     let can = w.canopy[i];
     // (A mountain's faces are lit by its own height map, not the land's.)
     let mut peak = false;
-    let c: Rgb = if can != 0 {
+    // Painted, a tree's crown and open ground with no snow on it are holes
+    // in the frame, white but for the shading of the slopes and the shadows
+    // on them: the light that falls on the painting there.
+    let hollow = scene.painted
+        && (can != 0 || (w.cover[i] == C_NONE && painted_ground(w.ground[i]) && !(wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll))));
+    let c: Rgb = if hollow {
+        (f, alpha) = (256, 0);
+        [255; 3]
+    } else if can != 0 {
         if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
     } else {
         let cov = w.cover[i];
@@ -829,6 +860,8 @@ struct Scene<'a> {
     ruts: bool,
     /// World pixels to a pixel of the frame.
     zoom: i32,
+    /// The painted world is drawn under the frame (`Renderer::painted`).
+    painted: bool,
 }
 
 /// The shadow offsets for this moment. Shadows fall the way the hour hand
@@ -854,8 +887,8 @@ fn shadow_steps(clock: &crate::time::Clock, zoom: i32) -> [(i32, i32); 8] {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gust: (f32, f32), shadow: [(i32, i32); 8], frame: &mut Frame) {
-    let scene = Scene { w, pal, noise, flicker, gust, shadow, ruts: cam.zoom <= 2, zoom: cam.zoom };
+fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gust: (f32, f32), shadow: [(i32, i32); 8], (painted, dirt): (bool, &mut [u8]), frame: &mut Frame) {
+    let scene = Scene { w, pal, noise, flicker, gust, shadow, ruts: cam.zoom <= 2, zoom: cam.zoom, painted };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom;
     let size = w.size as i32;
@@ -868,7 +901,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
     };
     let (xs, ys) = (on_map(ox, fw), on_map(oy, frame.h));
     // (Each thread its own three rows of heights: here, and to either side for the slope.)
-    frame.px.par_chunks_mut(fw).enumerate().for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, row)| {
+    frame.px.par_chunks_mut(fw).zip(dirt.par_chunks_mut(fw)).enumerate().for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, (row, dirt))| {
         let wy = oy + fy as i32 * z;
         if ys.contains(&fy) {
             let (x, y) = (ox + xs.start as i32 * z + z / 2, wy + z / 2);
@@ -905,8 +938,29 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
                 if road { m.max(crate::config::WEAR_PACKED) } else { m }
             };
             *px = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], south[fx] - north[fx]);
+            if painted {
+                dirt[fx] = if px[3] == 0 { dirt_of(w.ground[sy as usize * w.size + sx as usize], wear) } else { 0 };
+            }
         }
     });
+}
+
+/// The ground the painted world paints (`Renderer::painted`): grass, poor
+/// soil, bare earth and the old roads. Water, sand, rock and the rest are
+/// drawn in the frame as they always were.
+#[inline]
+fn painted_ground(g: u8) -> bool {
+    matches!(g, G_GRASS | G_GRASS_DRY | G_DIRT | G_ROAD)
+}
+
+/// How bare painted ground is, 0 grass to 255 earth: by its wear, from
+/// trampled to packed; bare earth and the old roads all earth.
+#[inline]
+fn dirt_of(g: u8, wear: u8) -> u8 {
+    if g == G_DIRT || g == G_ROAD {
+        return 255;
+    }
+    (wear.saturating_sub(WEAR_TRAMPLED) as u32 * 255 / (WEAR_PACKED - WEAR_TRAMPLED) as u32).min(255) as u8
 }
 
 /// Cracks in the ground at every node a mine or a quarry can stand on (the

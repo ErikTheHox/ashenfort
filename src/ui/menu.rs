@@ -441,12 +441,13 @@ fn nth(n: usize) -> String {
 pub const PIXEL: usize = 0;
 pub const FULLSCREEN: usize = 1;
 pub const AUTOSAVE: usize = 2;
-pub const MASTER: usize = 3;
-pub const EFFECTS: usize = 4;
-pub const AMBIENCE: usize = 5;
-pub const MUSIC: usize = 6;
-const SETTING_ROWS: usize = 7;
-const SETTING_NAMES: [&str; SETTING_ROWS] = ["PIXEL SIZE", "FULLSCREEN", "AUTOSAVE EACH MIDNIGHT", "MASTER VOLUME", "SOUND EFFECTS", "AMBIENCE", "MUSIC"];
+pub const PAINTED: usize = 3;
+pub const MASTER: usize = 4;
+pub const EFFECTS: usize = 5;
+pub const AMBIENCE: usize = 6;
+pub const MUSIC: usize = 7;
+const SETTING_ROWS: usize = 8;
+const SETTING_NAMES: [&str; SETTING_ROWS] = ["PIXEL SIZE", "FULLSCREEN", "AUTOSAVE EACH MIDNIGHT", "PAINTED WORLD (TEST)", "MASTER VOLUME", "SOUND EFFECTS", "AMBIENCE", "MUSIC"];
 
 /// What is under the mouse on the settings page: a row's widget (and, on a
 /// slider, the level 0 to 10 at the mouse), one of the pixel sizes in the
@@ -471,7 +472,9 @@ pub struct SettingsPage<'a> {
 }
 
 /// A settings row's height, and where its widget starts and how wide it is.
-const SET_ROW: i32 = 16;
+/// (14 since the eighth row, 2026-12-05: the page is then 177 UI pixels
+/// high, inside a 1280 x 720 window's 180.)
+const SET_ROW: i32 = 14;
 const SET_WIDGET_W: i32 = 90;
 
 /// The pixel sizes as the dropdown lists them, smallest first: their places
@@ -499,7 +502,7 @@ impl SettingsPage<'_> {
                 match k as usize {
                     PIXEL => (wx, y + 1, 40, 13),
                     FULLSCREEN => (wx, y + 3, 10, 10),
-                    AUTOSAVE => (wx, y + 3, 18, 9),
+                    AUTOSAVE | PAINTED => (wx, y + 3, 18, 9),
                     _ => (wx + 3, y + 2, SET_WIDGET_W - 22, 11),
                 }
             })
@@ -539,8 +542,8 @@ impl SettingsPage<'_> {
         let s = self.s;
         for (k, &(x, y, w, h)) in widgets.iter().enumerate() {
             let lit = matches!(over, Some(SetHit::Row(r, _)) if r == k);
-            let row_y = y - (if k == PIXEL { 1 } else if k == FULLSCREEN || k == AUTOSAVE { 3 } else { 2 });
-            text(frame, px + PAD, row_y + (SET_ROW - CHAR_H) / 2 - 1, SETTING_NAMES[k], WRITING);
+            let row_y = y - (if k == PIXEL { 1 } else if k == FULLSCREEN || k == AUTOSAVE || k == PAINTED { 3 } else { 2 });
+            text(frame, px + PAD, row_y + (SET_ROW - CHAR_H) / 2, SETTING_NAMES[k], WRITING);
             match k {
                 PIXEL => {
                     art::dropdown(frame, x, y, w, h, lit || self.open);
@@ -548,6 +551,7 @@ impl SettingsPage<'_> {
                 }
                 FULLSCREEN => art::checkbox(frame, x, y, s.fullscreen, lit),
                 AUTOSAVE => art::toggle(frame, x, y, s.autosave, lit),
+                PAINTED => art::toggle(frame, x, y, s.painted, lit),
                 _ => {
                     let v = [s.master, s.effects, s.ambience, s.music][k - MASTER];
                     art::slider(frame, x, y, w, v as f32 / 10.0, lit);

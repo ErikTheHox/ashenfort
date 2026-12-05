@@ -21,6 +21,7 @@ use ashenfort::ui::tools::Tools;
 use ashenfort::ui::{Input, Key, Session};
 use macroquad::color::{BLACK, WHITE};
 use macroquad::input::{get_last_key_pressed, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, is_mouse_button_released, mouse_position, mouse_wheel, KeyCode, MouseButton};
+use macroquad::material::gl_use_default_material;
 use macroquad::math::vec2;
 use macroquad::shapes::draw_line;
 use macroquad::texture::{draw_texture_ex, get_screen_data, DrawTextureParams, FilterMode, Texture2D};
@@ -45,7 +46,7 @@ pub fn fresh_seed() -> u64 {
 /// the game is a town of so many houses ready made on `setup`'s map
 /// (`headless::ready_town`), and every few seconds how long its frames take
 /// is printed - in a browser, to the page's console.
-pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>) {
+pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, painted: bool) {
     let conf = Conf {
         window_title: "Ashenfort".to_string(),
         window_width: 1280,
@@ -55,7 +56,7 @@ pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32
         high_dpi: !IN_BROWSER,
         ..Default::default()
     };
-    macroquad::Window::from_config(conf, main_loop(setup, fixed, selftest, town));
+    macroquad::Window::from_config(conf, main_loop(setup, fixed, selftest, town, painted));
 }
 
 /// The keys that can be bound, by the names `settings.txt` uses. (Esc is
@@ -338,6 +339,7 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                     set_fullscreen(settings.fullscreen);
                 }
                 Some(SetHit::Row(AUTOSAVE, _)) if click => settings.autosave = !settings.autosave,
+                Some(SetHit::Row(PAINTED, _)) if click => settings.painted = !settings.painted,
                 // A volume: set where the slider is pressed, and follows the mouse while held.
                 Some(SetHit::Row(k, level)) if input.left_down && (MASTER..=MUSIC).contains(&k) => {
                     let v = match k {
@@ -438,11 +440,14 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
     }
 }
 
-async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>) {
+async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, painted: bool) {
     // A selftest leaves the player's settings and saves alone - and so does
     // a ready-made town; a page has nowhere to keep them.
     let store = selftest.is_none() && town.is_none() && !IN_BROWSER;
     let mut settings = if store { Settings::load() } else { Settings::default() };
+    settings.painted |= painted;
+    // The painted world's textures and shaders, made the first time it shows.
+    let mut painter: Option<crate::painted::Painted> = None;
     if IN_BROWSER {
         // The pixel size the window is small enough for (BROWSER_FRAME_PX).
         let px = screen_width() * screen_height() * screen_dpi_scale().powi(2);
@@ -468,14 +473,14 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     // The title's scene, while the title is up.
     let mut scene: Option<Scene> = None;
     let mut screen = match town {
-        _ if selftest.is_some() => new_game(setup),
-        // A town ready made, the view on its hall.
+        // A town ready made, the view on its hall (a selftest's too, when asked).
         Some(houses) => loading(move || {
             let mut session = Session::start(&setup);
             let (x, y) = ready_town(&mut session.game, houses, true).ok_or("NO GROUND FOR A TOWN")?.0;
             (session.cam.x, session.cam.y, session.debug) = (x, y, true);
             Ok(session)
         }),
+        None if selftest.is_some() => new_game(setup),
         None => title(""),
     };
     // (A ready-made town's frames: how many since the last line printed, and
@@ -511,6 +516,12 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         let picking = matches!(screen, Screen::Title { page: Page::Keys(_, Some(_), _), .. } | Screen::Playing { menu: Some(Page::Keys(_, Some(_), _)), .. });
         if !picking && pressed(&settings, Action::PixelSize) {
             settings.pixel = (settings.pixel + 1) % PIXEL_SCALES.len();
+            if store {
+                let _ = settings.store();
+            }
+        }
+        if !picking && pressed(&settings, Action::Painted) {
+            settings.painted = !settings.painted;
             if store {
                 let _ = settings.store();
             }
@@ -661,6 +672,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 // (A press on the debug tools is theirs, and the keys while a figure is typed there.)
                 let now = get_time();
                 let input = tools.take(&input, &mut session.game, ui.w as i32, ui.h as i32, now);
+                session.painted = settings.painted;
                 session.frame(&input, get_frame_time().min(0.1), &mut frame, &mut ui);
                 // The minimap's corner let go at a new size: kept.
                 if session.map_drag.is_none() && session.map_side != settings.minimap {
@@ -729,6 +741,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 let input = menu_input;
                 // The game drawn, still, under the menu (no input reaches it).
                 let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
+                session.painted = settings.painted;
                 session.frame(&still, 0.0, &mut frame, &mut ui);
                 session.game.sounds.clear();
                 dim(&mut ui);
@@ -837,8 +850,17 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         });
         tex.update_from_bytes(fw as u32, fh as u32, frame.bytes());
         clear_background(BLACK);
+        // The painted world under the frame, where it left holes for it.
+        if let Screen::Playing { session, .. } = &screen
+            && session.renderer.painted
+        {
+            let painter = painter.get_or_insert_with(crate::painted::Painted::new);
+            painter.draw(&session.game, &session.cam, &frame, &session.renderer.dirt, scale / dpi);
+            painter.over();
+        }
         let dest = vec2(fw as f32 * scale / dpi, fh as f32 * scale / dpi);
         draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() });
+        gl_use_default_material();
         // The lines from what was clicked on to its people (or a villager's
         // home and work): one screen pixel thin, under the interface.
         if let Screen::Playing { session, .. } = &screen {

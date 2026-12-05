@@ -1260,6 +1260,9 @@ pub struct Session {
     drawn_avg: f32,
     /// Where the world is drawn while magnified.
     zoomed: Frame,
+    /// The painted world asked for (the setting, F3): painted while the
+    /// view is close enough (`PAINTED_ZOOM`) and not magnified.
+    pub painted: bool,
     /// Whether a house in hand settles into the plot beside a house (J toggles).
     snap: bool,
     /// Facing of the building being placed, in radians. It is the player's to
@@ -1535,6 +1538,7 @@ impl Session {
             map_side: MINIMAP,
             map_drag: None,
             magnified: false,
+            painted: false,
             pixel: PIXEL_SCALES[0],
             scale: PIXEL_SCALES[0],
             finest: 1,
@@ -3017,6 +3021,7 @@ impl Session {
             };
             let drawing = crate::clock::seconds();
             self.renderer.fine = (self.fine() / m as i32).max(1);
+            self.renderer.painted = self.painted && m == 1 && self.cam.zoom <= PAINTED_ZOOM;
             self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
             self.drawn_ms = (crate::clock::seconds() - drawing) as f32 * 1000.0;
             self.drawn_avg = self.drawn_avg * 0.95 + self.drawn_ms * 0.05;

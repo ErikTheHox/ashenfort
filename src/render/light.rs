@@ -224,12 +224,22 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
                 p[3] = 255;
                 continue;
             }
-            let dither = BAYER[(y & 3) * 4 + (x & 3)] / 16.0;
-            // (Neither sum is below 0: cut short, they are rounded down.)
-            let glow = light.get(x).map_or(0, |l| (l.min(1.2) * BANDS + dither) as usize);
             // Vignette: the corners fall away into murk.
             let dx = (x as f32 - hx) / hx;
             let edge = ((dx * dx + dy * dy - 0.55) * 0.32).max(0.0);
+            if p[3] == 0 {
+                // A hole onto the painted world (`Frame::hollow`): the light
+                // falling there, smooth - it is the painting that is lit,
+                // not pixels to be cut into bands.
+                let glow = light.get(x).map_or(0.0, |l| l.min(1.2));
+                for k in 0..3 {
+                    p[k] = (p[k] as f32 * (pal.ambient[k] + WARM[k] * glow) * (1.0 - edge.min(0.5))).min(255.0) as u8;
+                }
+                continue;
+            }
+            let dither = BAYER[(y & 3) * 4 + (x & 3)] / 16.0;
+            // (Neither sum is below 0: cut short, they are rounded down.)
+            let glow = light.get(x).map_or(0, |l| (l.min(1.2) * BANDS + dither) as usize);
             let murk = ((edge * 12.0 + dither) as usize).min(MURKS - 1);
             let shade = &shades[glow * MURKS + murk];
             for k in 0..3 {

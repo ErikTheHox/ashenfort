@@ -19,6 +19,8 @@ pub enum Action {
     Sounds,
     /// Moves the view: up, down, left, right (the arrow keys always do too).
     Pan(u8),
+    /// The painted world on or off (a test: `Settings::painted`).
+    Painted,
     /// Turns the building in hand: anticlockwise (-1) or clockwise (1).
     Turn(i8),
     /// Held down: the status overlay, a sign over every building in trouble.
@@ -51,6 +53,7 @@ impl Action {
             Action::PixelSize => "PIXEL SIZE".into(),
             Action::Fullscreen => "FULLSCREEN".into(),
             Action::Sounds => "DEBUG TOOLS".into(),
+            Action::Painted => "PAINTED WORLD (TEST)".into(),
             Action::Pan(d) => format!("MOVE THE VIEW {}", ["UP", "DOWN", "LEFT", "RIGHT"][d as usize & 3]),
             Action::Turn(-1) => "TURN ANTICLOCKWISE".into(),
             Action::Turn(_) => "TURN CLOCKWISE".into(),
@@ -112,6 +115,7 @@ pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
         (Action::Game(Key::Group(4)), "9"),
         (Action::Game(Key::Debug), "APOSTROPHE"),
         (Action::PixelSize, "F2"),
+        (Action::Painted, "F3"),
         (Action::Fullscreen, "F11"),
         (Action::Sounds, "F8"),
         // The build menu's tabs by the keyboard's bottom row, as they stand
@@ -194,11 +198,14 @@ pub struct Settings {
     /// The minimap's side in UI pixels, as its corner was last dragged
     /// (`config::MINIMAP`, 2026-12-02).
     pub minimap: i32,
+    /// The world painted, with real textures, where it has them (a test of
+    /// the look the owner wants, 2026-12-05: `dokumentation/painted-plan.md`).
+    pub painted: bool,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { pixel: 0, fullscreen: false, autosave: true, master: 10, effects: 8, ambience: 8, music: 8, keys: default_keys(), minimap: MINIMAP }
+        Settings { pixel: 0, fullscreen: false, autosave: true, master: 10, effects: 8, ambience: 8, music: 8, keys: default_keys(), minimap: MINIMAP, painted: false }
     }
 }
 
@@ -269,7 +276,7 @@ impl Settings {
     /// As `settings.txt` keeps them: one `name = value` a line.
     pub fn to_text(&self) -> String {
         let on = |b: bool| if b { "on" } else { "off" };
-        let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\nmaster volume = {}\neffects volume = {}\nambience volume = {}\nmusic volume = {}\nminimap size = {}\nkey layout = {KEY_LAYOUT}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave), self.master, self.effects, self.ambience, self.music, self.minimap);
+        let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\nmaster volume = {}\neffects volume = {}\nambience volume = {}\nmusic volume = {}\nminimap size = {}\npainted world = {}\nkey layout = {KEY_LAYOUT}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave), self.master, self.effects, self.ambience, self.music, self.minimap, on(self.painted));
         // Each action's keys, main first; NONE for a slot left empty. (A
         // second left empty is written out where the game has one, which a
         // line with one key keeps.)
@@ -300,6 +307,7 @@ impl Settings {
                 "effects volume" => s.effects = value.parse::<u8>().map_or(s.effects, |v| v.min(10)),
                 "ambience volume" => s.ambience = value.parse::<u8>().map_or(s.ambience, |v| v.min(10)),
                 "music volume" => s.music = value.parse::<u8>().map_or(s.music, |v| v.min(10)),
+                "painted world" => s.painted = value == "on",
                 "minimap size" => s.minimap = value.parse::<i32>().map_or(s.minimap, |v| v.clamp(MINIMAP_MIN, MINIMAP_MAX)),
                 _ => {
                     // "X" (one key, as before 2026-11-20: the second stays the
