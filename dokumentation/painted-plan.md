@@ -161,9 +161,12 @@ there.
 - **Walls:** a wall's painted strip is its 16 world pixels across, straight-edged, where the
   frame's band steps; at a join of two lines each lays its own strip, the later over the
   earlier. The wall repeats every 35 world pixels, a merlon every 7 (the frame's every 6).
-- **Colour:** the painted grass is greener and brighter than the pixel ground; so are the
-  painted crops, and ripe hemp is yellow-green where the frame's
-  is blue-green.
+- **Colour:** the painted grass is greener and brighter than the pixel ground (being matched,
+  2026-12-05). The crops, stubble and gardens are matched (2026-12-05, the owner: "lets look
+  into the color match"): each field picture's mean is the frame's for what it shows, within
+  8% on screen (a kitchen garden measured 14% darker, on a plot smaller than its picture's
+  broad rows); the stubble is one picture for summer and autumn alike, so in autumn it is
+  some 17% darker than the frame's, which brightens then.
 - **Fog:** dims the painting but does not grey it.
 - **Speed:** measured on the Linux VM (4 cores, no graphics card: the graphics are done on the
   processor), a town's edge at 1280 x 720 in a dense wood: a frame's work on the processor 1.3
@@ -262,7 +265,13 @@ picture was made too and not used: the earth serves), made seamless by `fields/p
 cut at the height whose rows best match its first rows, so the wrap joins like rows, and
 joined across over a copy rolled half across along a wavy line down it, so the rows run on;
 graded to 1.15 times the pixel art's brightness, its hue followed a little; 256 px for 64
-world pixels. The trees' seasons (part 6): `oak_0_autumn` ... `maple_1_winter`, each summer
+world pixels. Since 2026-12-05 recoloured by `tools/field_colours.py` (in the repository): each
+picture's mean made the frame's mean colour for what it shows (`palette.rs` `crop`, `soil`,
+`stubble`, and `world_pixel`'s rows - wheat's every other row darker, a potato field's every
+third bare soil, hemp's every other line darker; stubble the mean of summer's and autumn's),
+its light and dark kept, the hue the frame's, its own colour play kept round it - ripe
+hemp blue-green, ripe potatoes green, ripe wheat a duller gold. Run it again after a field
+picture is made anew. The trees' seasons (part 6): `oak_0_autumn` ... `maple_1_winter`, each summer
 picture on white at 512 px repainted by PixelLab's edit by text ("the same oak tree in
 autumn: its leaves turned rust orange and brown" and in winter "bare: no leaves at all, only
 its dark grey-brown trunk, thick crooked branches and fine twigs"; 25 generations each), made

@@ -5182,6 +5182,9 @@ yes fix the statusline
 what is next
 i meant in the texture rework. what have the other agent worked on, they are told to update git before starting woring
 lets look into the color match, remember to tell on git before starting
+Answered:
+  Ground: Follow it locally (Recommended)
+  Crops: Recolour the pictures (Recommended)
 
 == Session f81eeb53 (2026-12-05) ==
 pull latest, what is the other agaent workign on now, something you can start with?
