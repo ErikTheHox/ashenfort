@@ -3049,6 +3049,11 @@ Per frame:
    a one-pixel shadow, as a tree does. Open water flecks with the rain as puddles do (up to 31 pixels
    in 256 by `Pal::rain` and the bands sweeping over, `rain_gust`).
    Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
+   A way worn over bare rock (`G_ROCK`, and coal and iron since 2026-12-05; open) is drawn darker as light, by `ROCK_WORN_DARK`
+   (0.35) at `WEAR_PACKED`, nothing at `WEAR_TRAMPLED` (`worn_share`): the rock's colour barely
+   turns with wear, and painted its texture lies over the earth whole, so before 2026-12-05 (the
+   owner: "MNake rods on stone visible by making it darker") a road over rock did not show. Being
+   light, it falls on the painting too.
    The shading of the slopes and the snow line go by the land's height: `world_pass` works
    it out for a whole row of the frame at once (`World::height_row`) and hands each pixel its
    own (`world_pixel`'s `hill` and `slope`).

@@ -5225,6 +5225,7 @@ now what is leftr to work on this texture refacoring
   Desktop: Keep them built in (Recommended)
 lets make rivers fordable for soldiers like the enmy can
 but lakes is not fordable, or passable
+MNake rods on stone visible by making it darker
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
@@ -6046,4 +6047,5 @@ but there is a bug [Image #2] se this shadoe at the center of the picture
 2026-12-05 18:37 UTC  PR #329: Soldiers ford rivers as the dead do, slowly; lakes and the sea stop everyone; a company on guard keeps its own bank; villagers keep to the bridges
 2026-12-05 18:49 UTC  PR #330: Into the dark - stops never refused, ways over the land known, fighting back on the march, war notices, a sure Shift
 2026-12-05 18:50 UTC  PR #327: The battle music is the fighting - it starts on the first blow between the dead and the town and fades out over 5 s, 5 s after the last (not on the dead's nearness)
-2026-12-05 19:25 UTC  PR #331: The painted coal and iron - a seam is the painted rock with veins through it: coal in near-black, roughly parallel bands (about half of it deep in a seam), iron in rust-red veins staining the rock; the veins thin out toward a seam's edge (the frame's flat black and rust before)
+2026-12-05 19:33 UTC  PR #333: Roads and paths over bare rock drawn darker, the more trodden the darker, in both looks
+2026-12-05 19:41 UTC  PR #331: The painted coal and iron - a seam is the painted rock with veins through it: coal in near-black, roughly parallel bands (about half of it deep in a seam), iron in rust-red veins staining the rock; the veins thin out toward a seam's edge (the frame's flat black and rust before)
