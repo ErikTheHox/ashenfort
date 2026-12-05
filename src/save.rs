@@ -37,7 +37,9 @@ use std::path::PathBuf;
 /// one node of each ore near the start, and none by the map's edge or in
 /// the opening (2026-12-02). 9: the home hills each their own way from the
 /// start (2026-12-03). 10: a valley's gorge through its north or south edge
-/// (2026-12-03).
+/// (2026-12-03). Not raised for the forests a fifth thinner (2026-12-05,
+/// `FOREST_SHARE`): the owner wanted saved games thinned too, and a save's
+/// felled, planted and built-over trees are laid back as they were.
 pub const MAP_TURN: u32 = 10;
 /// A save's first bytes: those since 2026-11-24, CBOR; and those from
 /// before, bincode, which cannot be read.

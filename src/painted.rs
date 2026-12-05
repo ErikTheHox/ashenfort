@@ -11,14 +11,13 @@
 //! shadows) and fogged as the frame is (`render::fog`). The frame is drawn
 //! over it as it always is.
 
-use ashenfort::config::{FIELD_TILE, FOG_LIGHT, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, PAINTED_CROWN, PAINTED_TILE, SIGHT_CELL, TREE_CELL, TREE_R_STEP};
+use ashenfort::config::{FIELD_TILE, FOG_LIGHT, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, PAINTED_CROWN, PAINTED_TILE, SEASON_DAYS, SIGHT_CELL, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
 use ashenfort::render::{palette, Camera, Frame, Renderer, Strip};
 use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::sim::wall;
-use ashenfort::time::season_pos;
-use ashenfort::rng::hash2;
+use ashenfort::rng::{hash2, smoothstep};
 use ashenfort::sim::Game;
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapFilterMode, TextureWrap};
 use macroquad::prelude::*;
@@ -351,10 +350,30 @@ const TURNED: [[&[&str]; 3]; 2] = [
         &["maple_0_winter", "maple_1_winter"],
     ],
 ];
-/// Which look the trees have in each season (`time::season_pos`): spring's
-/// and summer's 0, autumn's 1, winter's 2 - as the frame's crowns are keyed,
-/// a season's look at its middle, changing to the next's between them.
+/// Which look the trees have in each season: spring's and summer's 0,
+/// autumn's 1, winter's 2 (bare) - each the whole season, changing over the
+/// day round its first moment (`turning`).
 const LOOK: [usize; 4] = [0, 0, 1, 2];
+
+/// The trees turn to a season's look over a day round its first moment,
+/// half a day before and half after (the owner, 2026-12-05: "fading
+/// +-(1/2) days around fall"): the look before, the look after, and how
+/// many days from that moment it is now (-4 to 4). Each tree fades at its
+/// own moment within that day (`fade`); from afar the woods over the whole
+/// of it.
+fn turning(year_frac: f32) -> (usize, usize, f32) {
+    let s = year_frac * 4.0;
+    let k = s.round() as i32;
+    (LOOK[(k - 1).rem_euclid(4) as usize], LOOK[k.rem_euclid(4) as usize], (s - k as f32) * SEASON_DAYS as f32)
+}
+
+/// How far a tree has faded to the look after (`turning`), `days` from the
+/// season's first moment: over a quarter of a day, at its own moment (`roll`,
+/// 0 to 1) within the day round it.
+fn fade(days: f32, roll: f32) -> f32 {
+    let at = (roll - 0.5) * 0.75;
+    smoothstep(at - 0.125, at + 0.125, days)
+}
 /// A cell of the trees' atlas, each picture `CELL - 2 * MARGIN` across in
 /// the middle of its cell, so that the smaller copies (the mipmaps) of one do
 /// not take in the next: `cell_of`.
@@ -956,18 +975,18 @@ impl Painted {
                 }
             }
         }
-        // The season: the trees' look, and the next one's, and how far
-        // between the two (`LOOK`).
-        let (now, next, change) = season_pos(game.clock.year_frac());
+        // The season: the trees' look before and after the nearest
+        // season's first moment, and how many days from it (`turning`).
+        let (before, after, days) = turning(game.clock.year_frac());
         if let Some(crowns) = self.crowns.as_ref().filter(|_| far) {
             tiled(&self.forest, FOREST_TILE);
             for (name, wood) in ["oak", "birch", "spruce"].into_iter().zip(&self.woods) {
-                self.forest.set_texture(name, wood[LOOK[now]].clone());
+                self.forest.set_texture(name, wood[before].clone());
             }
             for (name, wood) in ["oak_next", "birch_next"].into_iter().zip(&self.woods) {
-                self.forest.set_texture(name, wood[LOOK[next]].clone());
+                self.forest.set_texture(name, wood[after].clone());
             }
-            self.forest.set_uniform("turn", change);
+            self.forest.set_uniform("turn", smoothstep(-0.5, 0.5, days));
             self.forest.set_uniform("snow", game.clock.snow());
             draw_texture_ex(crowns, 0.0, 0.0, WHITE, whole.clone());
         }
@@ -998,11 +1017,22 @@ impl Painted {
                 };
                 let pick = (h >> 8) as usize % TREES[kind].len();
                 let turn = ((h >> 16) & 1023) as f32 / 1024.0 * std::f32::consts::TAU;
-                // (Each tree turns to the next season's look at its own
-                // moment between the two, as the frame's snow comes.)
-                let roll = (hash2(t.x as u32, t.y as u32, 4712) & 255) as f32 / 256.0;
-                let (col, row) = cell_of(kind, LOOK[if roll < change { next } else { now }], pick);
-                trees.push((t.cx(), t.cy(), t.r(), col, row, turn));
+                // Its look, or two while it fades from one to the other
+                // (`fade`): the barer drawn whole, the leafier over it as
+                // much as it shows - so the leaves fall from the branches,
+                // and come back on them.
+                let w = fade(days, (hash2(t.x as u32, t.y as u32, 4712) & 255) as f32 / 256.0);
+                let (from, to) = (cell_of(kind, before, pick), cell_of(kind, after, pick));
+                let (base, top) = if from == to || w >= 1.0 {
+                    (to, None)
+                } else if w <= 0.0 {
+                    (from, None)
+                } else if after == 2 {
+                    (to, Some((from, 1.0 - w)))
+                } else {
+                    (from, Some((to, w)))
+                };
+                trees.push((t.cx(), t.cy(), t.r(), base, top, turn));
             }
         }
         let to_screen = |x: f32, y: f32| ((x - ox as f32) / z * px, (y - oy as f32) / z * px);
@@ -1033,7 +1063,7 @@ impl Painted {
         self.tree.set_texture("tone", self.tone.clone());
         self.tree.set_uniform("snow", game.clock.snow());
         let cell_px = CELL as f32;
-        let sprite = |x: f32, y: f32, r: f32, col: usize, row: usize, turn: f32, colour: Color| {
+        let sprite = |x: f32, y: f32, r: f32, (col, row): (usize, usize), turn: f32, colour: Color| {
             // (The cell's margin drawn too: the picture is the crown's size.)
             let d = r * PAINTED_CROWN * CELL as f32 / (CELL - 2 * MARGIN) as f32 / z * px;
             let (sx, sy) = to_screen(x, y);
@@ -1049,13 +1079,22 @@ impl Painted {
             let height = ((t - rise) / (set - rise) * std::f32::consts::PI).sin();
             // (`reach` counts on 0.95 at the longest.)
             let long = 0.35 + 0.6 * (1.0 - height);
-            let dark = Color::new(0.0, 0.0, 0.0, 0.38);
-            for &(x, y, r, col, row, turn) in &trees {
-                sprite(x + a.sin() * r * long, y - a.cos() * r * long, r, col, row, turn, dark);
+            // (While a tree fades, each look's shadow as much as it shows.)
+            let dark = |k: f32| Color::new(0.0, 0.0, 0.0, 0.38 * k);
+            for &(x, y, r, base, top, turn) in &trees {
+                let (sx, sy) = (x + a.sin() * r * long, y - a.cos() * r * long);
+                let k = top.map_or(0.0, |(_, k)| k);
+                sprite(sx, sy, r, base, turn, dark(1.0 - k));
+                if let Some((cell, k)) = top {
+                    sprite(sx, sy, r, cell, turn, dark(k));
+                }
             }
         }
-        for &(x, y, r, col, row, turn) in &trees {
-            sprite(x, y, r, col, row, turn, WHITE);
+        for &(x, y, r, base, top, turn) in &trees {
+            sprite(x, y, r, base, turn, WHITE);
+            if let Some((cell, k)) = top {
+                sprite(x, y, r, cell, turn, Color::new(1.0, 1.0, 1.0, k));
+            }
         }
 
         // Onto the window, lit and fogged.
