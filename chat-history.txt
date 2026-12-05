@@ -5997,3 +5997,4 @@ now what is leftr to work on this texture refacoring
 2026-12-05 16:56 UTC  PR #320: The people drawn finer: research - four ways weighed, painted parts seen from straight above recommended; nothing built
 2026-12-05 16:58 UTC  PR #321: Map number on the new game page (MAP NO.: the same number, map and size make the same map), and the game's map shown in the game menu
 2026-12-05 17:07 UTC  PR #318: The painted world greys in the fog as the pixel art does; its land textures cost less to work out
+2026-12-05 17:41 UTC  PR #325: The painted world's textures: the buildings' pictures built in once, not three times (a const copied at each use), and in a browser fetched only once the painted world is switched on - the browser's game 37.5 MB to 6.5 MB, the Linux build 79 to 64 MB
