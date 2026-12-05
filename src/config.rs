@@ -1147,6 +1147,10 @@ pub const BLADE_ROOM: f32 = 4.0;
 pub const SWORD_HIT: u8 = 1;
 /// A soldier or one of the dead just struck shows it this many ticks.
 pub const HURT_TICKS: u64 = 5;
+/// Ticks after the last blow between the dead and the town that the battle
+/// lasts, as the music has it (`Game::battle`; the owner, 2026-12-05: five
+/// seconds without a blow and its music fades out, over BATTLE_FADE).
+pub const BATTLE_LULL: u64 = 5 * TICKS_PER_SEC as u64;
 /// The militia (`war::Arm::Militia`, hired at the garrison since 2026-11-30
 /// - at the militia hall till then; the owner, 2026-11-26): a weaker front
 /// line - MILITIA_HIT blow every MILITIA_SWING, its spear reaching

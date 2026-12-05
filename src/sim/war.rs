@@ -2034,6 +2034,7 @@ impl Game {
         let felled = d.hp > 0 && d.hp <= hit;
         d.hp = d.hp.saturating_sub(hit);
         d.hurt = self.clock.tick + HURT_TICKS;
+        self.last_blow = self.clock.tick;
         if felled && let Some(Some(b)) = self.buildings.get_mut(from as usize) {
             b.kills_today += 1;
         }

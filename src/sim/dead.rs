@@ -694,6 +694,20 @@ impl Game {
 }
 
 impl Game {
+    /// The war as the music has it (the owner, 2026-12-05): the battle
+    /// while blows are struck between the dead and the town - BATTLE_LULL
+    /// after the last, the dead near or not; else the threat while the dead
+    /// walk; else calm.
+    pub fn battle(&self) -> War {
+        if self.skeletons.is_empty() {
+            War::Calm
+        } else if self.last_blow > 0 && self.clock.tick < self.last_blow + BATTLE_LULL {
+            War::Battle
+        } else {
+            War::Threat
+        }
+    }
+
     /// How the war stands: Battle while any of the dead is within about
     /// `reach` of a building or a soldier, Threat while there are dead on
     /// the map, else Calm. (On a grid of 64 px cells, each building's and
@@ -1555,7 +1569,13 @@ impl Game {
         // shared out - and the ground is trodden where they went.
         let was: Vec<(f32, f32)> = skeletons.iter().map(|s| (s.x, s.y)).collect();
         for (k, s) in skeletons.iter_mut().enumerate() {
+            let wait = s.wait;
             self.step_skeleton(s, k, &arrays);
+            // (A blow struck: its wait begun anew. Not a necromancer's
+            // raising of the fallen: it fights no one.)
+            if s.wait > wait && s.kind != DeadKind::Necromancer {
+                self.last_blow = self.clock.tick;
+            }
         }
         {
             let lay = self.lay();
