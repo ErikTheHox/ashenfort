@@ -5,14 +5,121 @@ best option to handle these we ofcourse what better fidality". Till now (painted
 owner's answer of the same day) villagers, soldiers, animals, the dead and carts stay pixel art
 drawn over the painted world.
 
-**Status: being researched.** To find out, before any choice:
+**Status: researched; nothing built.** The owner's choices are at the end.
 
-1. How the figures are drawn now (`src/render/figure.rs`): their size, frames, poses, and what
-   they show (jobs, loads, arms, armour, the dead's kinds, animals, carts).
-2. How the painted world is drawn - its resolution against the world's pixels at each zoom -
-   and what drawing many figures costs.
-3. The ways it could be done, weighed: painted sprite sheets (PixelLab, as the buildings),
-   figures rendered from 3D models, painted parts animated in code (cut-out), and the pixel
-   figures refined. What each costs in generations, work and frame time, and how it fits the
-   painting.
-4. A recommendation, with what the owner has to decide.
+Recommended: **painted cut-out figures seen from straight above** (way A below).
+
+## How they are drawn now (read in the code)
+
+- **A villager** (`render/figure.rs`) is 4 world pixels across the shoulders and 3 deep, seen
+  from straight above: two head pixels, two shoulder pixels, two hands. It faces one of four
+  ways (the other two are the first turned half round). 18 acts (`figure::Act`): stand, walk,
+  chop, hammer, slash, shoot, sow, mow, pump, crank, saw, stir, scrape, dig, whittle, peel,
+  knead, pitch - each 1 to 5 frames at 2 to 10 a second, the tool a line of 1 to 5 pixels from
+  the hand, in the figure's own terms (to its right, ahead, length). A load is one colour in
+  front of the chest; the watch's lamp a glow in the left hand.
+- **A soldier** is the same figure: head and body coloured by arm and armour (leather brown,
+  mail grey), with a sword and a red shield, a bow, or a spear (`figure::Kit`).
+- **The dead** (`render/mod.rs`, `dead_pass`): a skeleton, an armoured skeleton and the
+  necromancer are the villager figure in bone colours; the giant, the hound, the bloated dead
+  and the carrion crow are drawn pixel by pixel of their own (`draw_giant`, `draw_hound`, ...).
+- **Animals** in a pen are 1 to 3 pixels (`animals_pass`); horses, carts, boats, children at
+  play and the wild's critters have passes of their own.
+- **Further out** a villager is a head and a body pixel, then a single pixel.
+- **On screen**: at the default pixel size (4 screen pixels to a world pixel at the nearest
+  view) a villager is 16 x 12 screen pixels; magnified (the step in past it, since 2026-12-05)
+  32 x 24; one and two steps out 8 x 6 and 4 x 3. The painted buildings beside it are 512-pixel
+  pictures - some 8 to 10 picture pixels to a world pixel - so at the nearest views the people
+  are the one thing still in blocks.
+- **The painted world** is drawn by the graphics card under the frame, which leaves holes for it
+  (`painted.rs`, `Frame::hollow`); the light (night, lamps, fire, fog) reaches it through the
+  frame's holes. The people are drawn into the frame, on the processor, over it.
+
+## What decides it
+
+- **The view.** The world is seen from straight above: the painted buildings are their roofs in
+  plan (painted-plan.md). A figure seen from straight above is head, shoulders, arms and what
+  it holds - and it can be **turned to any heading** on the graphics card, one picture for all
+  directions. A figure seen at an angle (PixelLab's "high top-down", RimWorld's way) shows a
+  face and a body, but needs a picture for every direction (8 for smooth turning), and stands
+  on the roofs' plan view at another angle.
+- **The many acts and looks.** 18 acts, some 20 trades with their tools, 45 goods carried,
+  three arms with two armours, seven kinds of the dead, pigs, sheep, cattle and horses. A way
+  that needs a separate drawing per look x act x direction multiplies; one that puts parts
+  together does not.
+- **The numbers on screen.** Hundreds of villagers and soldiers and waves of hundreds of the
+  dead. On the graphics card a figure is a few textured quads from one atlas, drawn in one
+  batch: thousands are cheap. (On the VM, with no graphics card, the painting already halves
+  the frame rate: `painted-plan.md`, *Speed*.)
+- **The look.** The painted world is smooth paint, not pixel art: PixelLab pictures that came
+  back blocky were made again (painted-plan.md). PixelLab's characters are pixel art.
+
+## The ways it could be done
+
+**A. Painted parts, seen from straight above, put together and moved by the game
+(recommended).** A body (shoulders and clothes, painted pale and tinted per trade, arm and
+armour), heads and hats, hands, each tool, the kit (sword, shields, bow, spear), the loads (a
+log bundle, a sack, a basket, a crate, a barrel... tinted per good), the dead's bone, rusted
+iron and robe, the giant, the hound and the beasts in parts or a few frames. Each a small
+painting, made as the buildings were: the game draws the part's plan, PixelLab's
+`edit_with_text` repaints it keeping its outline (25 generations; painted-plan.md, *Making a
+picture*). Drawn by the graphics card at the nearest views as rotated quads from one
+atlas, lit by the same light as the painting.
+- *Animation*: the acts' tables already move the figure as parts - a tool's direction and
+  length from the hand each frame (`figure::CHOP` ...). The same tables move the painted
+  parts, with the frames eased into each other, the figure turned smoothly to where it walks,
+  the shoulders swaying and the arms swinging. A new act or tool is a table and a part.
+- *Cost*: some 80 to 120 parts, 2,000 to 3,000 generations (Tier 2 has 5,000 a month); the
+  code a new pass in `painted.rs` and the frame leaving holes for the figures.
+- *Limit*: from straight above a person is mostly head and shoulders: finer, not taller.
+
+**B. PixelLab characters with its animations, at an angle.** `create-character-with-8-directions`
+(16 to 128 px, 1 generation), `animate-character` (templates: walking, running, idle, attack -
+no chop, dig, carry or sow: those by text or skeleton, 1 to 4 generations a direction),
+equipment and outfits kept by its experimental endpoints. A face and a body, but: every look x
+act x 8 directions - about 25 looks x 17 acts x 8 = 3,400 clips, some 3,400 to 13,600
+generations, kept alike over months; pixel art in a painted world; and at an angle over roofs
+drawn flat.
+
+**C. Figures rendered from 3D models (Factorio's way).** Free CC0 models with their
+animations - KayKit's characters (walk, melee, bow, digging, hammering, pickaxe, "generic
+working"), KayKit's skeletons, Quaternius' farm animals - rendered in Blender to sprite sheets
+from straight above or at an angle, with armour and colour as separate layers (Factorio renders
+its player so: 8 directions, 22 to 26 frames an act, over 4,000 sprites). The most motion for
+the least drawing once it runs, but: their look is chunky low-poly, not this world's; the acts
+the packs lack (sowing, kneading, stirring, the peel) are animated in Blender by hand; and it is
+a Blender pipeline to build and keep.
+
+**D. The pixel figures made finer.** The same figures drawn with more pixels at the nearest
+views (the frame can draw finer than a world pixel: `Frame::detail`), more frames. The
+cheapest, and true to the pixel art - but still pixel art beside the paintings.
+
+A 2D rig (Spine and the like) is left out: a rig for each direction, for figures 16 to 32
+pixels across; the parts of A, turned on the card, need neither.
+
+## The first step, if A is chosen
+
+1. One woodcutter (body, head, hands, axe, a log bundle) and one skeleton, painted; drawn at
+   the nearest two views and magnified, with the painting on (`F3`), pixel art further out.
+2. Screenshots beside the pixel figures; the frame time measured with 500 of each on screen.
+3. Then the owner judges the look before the rest is made.
+
+## The owner's choices
+
+1. The view: straight above (recommended: it matches the roofs, and one picture serves every
+   heading) or at an angle (a face and a body; 8 pictures each).
+2. The way: A (recommended), B, C or D.
+3. The first step as above (recommended), or more at once.
+
+## Sources (looked up 2026-12-05)
+
+- PixelLab's API: https://api.pixellab.ai/v2/openapi.json and https://api.pixellab.ai/mcp/docs
+  (characters in 4 or 8 directions, views side / low top-down / high top-down, the animation
+  templates, the equipment and outfit endpoints, their costs in generations).
+- Factorio's rendered player: https://factorio.com/blog/post/fff-218 and its
+  `character-animations.lua` (github.com/wube/factorio-data).
+- CC0 models: https://kaylousberg.itch.io/kaykit-character-animations,
+  https://kaylousberg.itch.io/kaykit-skeletons,
+  https://opengameart.org/content/lowpoly-animated-farm-animal-pack.
+- Spine's advice on directions: https://esotericsoftware.com/forum/d/24092-best-practices-of-rigging-8-directional-character-in-spine-2d.
+- Not found: how They Are Billions makes its units, or their size on screen.
