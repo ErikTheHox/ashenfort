@@ -236,6 +236,8 @@ fn a_valley_wave_comes_by_any_way_and_rises_anywhere_across_it() {
 fn on_a_walled_map_each_raid_goes_for_a_stretch_of_its_own() {
     use ashenfort::sim::debug::Side;
     let mut game = Game::start(&Setup { layout: Layout::Valley, ..Setup::plain(4096, 5) });
+    // (The raids alone: none of the lairs' out wandering.)
+    game.debug.still_lairs = true;
     game.autonomy = false;
     let (sx, sy) = game.world.start();
     game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: sx.floor() + 0.5, y: sy.floor() + 0.5, dx: 0.0, dy: 1.0 }).unwrap();

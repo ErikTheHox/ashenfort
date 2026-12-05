@@ -14,8 +14,9 @@ fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
     Pose { mirror: false, span: 0, kind, x, y, dx, dy }
 }
 
-/// On every layout and the two smaller sizes: the home hills' iron, sulphur
-/// and crystal guarded, their stone and coal free; the rest off the roads and
+/// On every layout and the two smaller sizes: the home hills' sulphur and
+/// crystal guarded, their stone, coal and iron free (the iron since
+/// 2026-12-05: in the safe circle); the rest off the roads and
 /// away from the start, the ore's guards and the camps in the band along the
 /// edge, small groups of skeletons anywhere; and no war for any of them.
 #[test]
@@ -28,7 +29,6 @@ fn lairs_lie_out_by_the_edge_and_off_the_roads() {
             for &(x, y, ore) in &w.home {
                 let guard = home.iter().find(|l| l.at == (x, y)).map(|l| (l.asleep.len() as u32, l.asleep.iter().filter(|s| s.kind == DeadKind::Giant).count()));
                 let want = match ore {
-                    G_IRON => Some((LAIR_HOME, 0)),
                     ORE_SULPHUR => Some((22, 2)),
                     ORE_CRYSTAL => Some((23, 3)),
                     _ => None,
@@ -74,6 +74,8 @@ fn town(militia: u8, mix: RaidMix) -> (Game, u32) {
     for c in [Cargo::WoodSpears, Cargo::WoodShields] {
         game.set_stock(c, 40);
     }
+    // (None out wandering: these are of a lair's own ways.)
+    game.debug.still_lairs = true;
     game.lay_lair((1200.0, 1024.0), mix);
     game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
     game.apply(Command::Hire(g, militia, Arm::Militia)).unwrap();
@@ -89,7 +91,7 @@ fn town(militia: u8, mix: RaidMix) -> (Game, u32) {
 /// lets the ground go.
 #[test]
 fn ten_militia_clear_the_home_lair() {
-    let (mut game, id) = town(10, RaidMix { skeletons: LAIR_HOME, ..Default::default() });
+    let (mut game, id) = town(10, RaidMix { skeletons: 8, ..Default::default() });
     let lay: Vec<_> = game.lairs[0].asleep.iter().map(|s| (s.x, s.y)).collect();
     assert_eq!((lay.len(), game.skeletons.len()), (8, 0), "asleep with the soldiers 300 px off");
     let house = pose(Kind::House, 1200.0, 1060.0, 0.0, 1.0);
@@ -137,7 +139,7 @@ fn a_woken_lair_goes_home_and_sleeps() {
 #[test]
 fn a_lair_drawn_off_fights_on() {
     let (mut game, _) = town(10, RaidMix::default());
-    game.lay_lair((1150.0, 1024.0), RaidMix { skeletons: LAIR_HOME, ..Default::default() });
+    game.lay_lair((1150.0, 1024.0), RaidMix { skeletons: 8, ..Default::default() });
     let mut woken = std::mem::take(&mut game.lairs[0].asleep);
     for (k, s) in woken.iter_mut().enumerate() {
         (s.x, s.y, s.hp) = (920.0, 1000.0 + 6.0 * k as f32, 99);
@@ -176,6 +178,7 @@ fn hunters_and_foragers_keep_off_a_lair() {
         b.felled = 0;
     }
     game.add_settlers(24);
+    game.debug.still_lairs = true;
     game.lay_lair(at, RaidMix { skeletons: 20, giants: 2, ..Default::default() });
     let mut nearest = [f32::MAX; 3];
     for t in 0..5 * DAY_TICKS {

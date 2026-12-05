@@ -123,10 +123,15 @@ Screenshots in [painted/](painted/README.md).
   longer when the sun is low. A felled, burnt or cleared tree is gone at once, as in the frame.
   **The seasons** (part 6): the oak, the birch and the maple green in spring and summer,
   turned in autumn (an oak rust and brown, a maple red, a birch golden), bare in winter; the
-  spruce the same all year. Each tree's look follows the frame's crowns: a season's look at its
-  middle, changing to the next's between two middles - each tree at its own moment, so a wood
-  turns tree by tree (`time::season_pos`). From afar the woods blend from one season's into the
-  next's.
+  spruce the same all year. Since 2026-12-05 (the owner: "maybe even fading +-(1/2) days
+  around fall") each look holds its whole season and a tree changes over the day round the
+  season's first moment, half a day before and half after: each tree fades from one look to
+  the next over a quarter of a day at its own moment in that day, so a wood turns tree by tree
+  (the leaves fade off the bare branches, and back on them). From afar the woods blend over
+  the whole day. A new game starts green (no winter before it). Before, a tree's look
+  followed the frame's crowns, changing over the days between two seasons' middles. The
+  maples were autumn's colours all year until 2026-12-05; they are green in spring and summer
+  since.
 - **The light:** everything the frame does to the ground's light holds for the painting: the
   slopes' shading, the shadows of buildings and people, night, the lamps' and fires' glow, the
   clouds' shadows, the fog of war (greyed and dimmed as the frame is since 2026-12-05; dimmed
@@ -263,7 +268,7 @@ plan-and-mask tests `zz_guides2.rs.txt` to `zz_guides4.rs.txt`).
 `assets/painted/`, made with PixelLab (2026-12-04; `ASSETS.md`): `grass.png` and `dirt.png`,
 512 px and seamless (the earth's patches flattened, so it repeats without a pattern); the trees
 at 128 px, cropped to their crowns and graded to one light: `oak_0`-`1`, `birch_0`-`2`,
-`maple_0`-`1`, `spruce_0`-`3`. The buildings in `assets/painted/buildings/`, 512 px: the town
+`maple_0`-`1` (green since 2026-12-05, below), `spruce_0`-`3`. The buildings in `assets/painted/buildings/`, 512 px: the town
 hall (64 world pixels across) and the tower (48), each painted over its plan as the game draws
 it at its first pose (`render::pictures`), and the cottages (48),
 `house_{l,t,narrow}_{thatch,shingles,tiles}` and `town_house_{thatch,shingles,tiles}`, and
@@ -306,7 +311,12 @@ its dark grey-brown trunk, thick crooked branches and fine twigs"; 25 generation
 outline, near-white between the leaves see-through (one maple's pale specks too); winter's
 lifted off its white (each pixel as see-through as it is near white, the white taken back out
 of its colour) within the summer crown's reach. `forest_oak_autumn` to `forest_birch_winter`
-by `tools/forest_tiles.py`, each tree where it stands in summer's wood. Snow and ice
+by `tools/forest_tiles.py`, each tree where it stands in summer's wood. The maples' own
+pictures, orange and green-and-orange, were autumn's all year; on 2026-12-05 (the owner: "for
+the automn trees we need versions of it during the summer and spring") they were repainted
+green the same way ("the same maple tree in summer: all its leaves fresh deep green ...",
+outline kept, 50 generations) and graded to the oaks' mean green (`seasons/grade.py`); the
+old pictures had given the autumn and winter ones. Snow and ice
 (part 6): `snow` and `ice`, from PixelLab's text-to-image without the grass as its style
 (`ground/make.py`: fresh snow in shallow drifts with a few tufts; the frozen lake's ice,
 cracked every way - a first try came back as pixel art with one large star of cracks, made

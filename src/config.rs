@@ -151,6 +151,10 @@ pub const WEAR_FAST_DECAY: u8 = 192;
 /// Wear levels at which the ground changes look.
 pub const WEAR_TRAMPLED: u8 = 24;
 pub const WEAR_DIRT: u8 = 80;
+/// How much darker a way worn over bare rock is drawn at its most trodden
+/// (WEAR_PACKED), from nothing at WEAR_TRAMPLED (the owner, 2026-12-05:
+/// roads on stone shown by making them darker).
+pub const ROCK_WORN_DARK: f32 = 0.35;
 pub const WEAR_PACKED: u8 = 160;
 /// Wheat dies above this wear; fields do not spread onto ground above WEAR_NO_SOW.
 pub const WEAR_KILLS_CROP: u8 = 56;
@@ -161,6 +165,14 @@ pub const WEAR_KILLS_CANOPY: u8 = 120;
 /// at most, as the forests are grown; its crown 1.0 to 7.0 px across in
 /// steps of TREE_R_STEP.
 pub const TREE_CELL: usize = 5;
+/// How thick the forests grow, as a share of what the land would bear
+/// (`World::forest_chance`: the trees grown on a map, and the seedlings that
+/// take root): a fifth thinner since 2026-12-05, the owner: "lets make the
+/// future generated forestes alot let dens like 20% less dens, now there is
+/// to many trees" - a tree gives the logs it did ("no change to the logs cut
+/// down needed"). Saved games too: their forests are grown anew on loading
+/// (`save::MAP_TURN` not raised), what was felled, planted or built kept.
+pub const FOREST_SHARE: f32 = 0.8;
 pub const TREE_R_STEP: f32 = 0.4;
 
 // --- Navigation costs (per cell; 0 = blocked) ------------------------------
@@ -1533,16 +1545,35 @@ pub const FOG_LIGHT: u32 = 165;
 /// map's share, the largest's), LAIR_START and more from the start and
 /// LAIR_ROAD from an old road (newcomers camp CAMP_ASIDE off it, a hound sees
 /// HOUND_SIGHT), LAIR_APART from each other. The home hills' iron, sulphur and
-/// crystal are guarded wherever they lie, the iron by LAIR_HOME skeletons.
+/// crystal are guarded wherever they lie (the iron no more since 2026-12-05:
+/// it lies in the safe circle).
 pub const LAIR_BAND: (f32, f32) = (0.25, 0.4);
 pub const LAIR_START: f32 = 800.0;
 pub const LAIR_ROAD: f32 = 200.0;
 pub const LAIR_APART: f32 = 250.0;
-pub const LAIR_HOME: u32 = 8;
-/// Small groups besides, 5 to 15 skeletons, so many to 1024 x 1024 px: as far
-/// from the start, the roads and each other, LAIR_APART from any ore, but
-/// anywhere on the map (the owner, 2026-12-04).
-pub const LAIR_SCATTER: f32 = 1.5;
+/// Small groups besides, 2 to 15 skeletons (5 to 15 till 2026-12-05), so many
+/// to 1024 x 1024 px (1.5 till then): as far from the start, the roads and
+/// each other, LAIR_APART from any ore, but anywhere on the map (the owner,
+/// 2026-12-04).
+pub const LAIR_SCATTER: f32 = 2.5;
+/// The map more dangerous from the start (the owner, 2026-12-05): no enemy
+/// within SAFE_START of the start - the home hills' stone, coal and iron -
+/// ever. Of each lair ROAM_DAY by day and ROAM_NIGHT by night are out (the
+/// skeletons and hounds; rounded up), wandering within ROAM_RANGE of it, to a
+/// new spot every ROAM_TICKS, never nearer the start than SAFE_START +
+/// ROAM_MARGIN; they go for the living they see, all but newcomers on their
+/// way in, and never into the safe circle. Free bands besides, BANDS to
+/// 1024 x 1024 px of 1 to 3 skeletons, LAIR_APART from the lairs, always out,
+/// wandering within BAND_RANGE of where they began. A lair cleared, its
+/// wanderers are gone with it; none come anew.
+pub const SAFE_START: f32 = 700.0;
+pub const ROAM_DAY: f32 = 0.15;
+pub const ROAM_NIGHT: f32 = 0.4;
+pub const ROAM_RANGE: f32 = 400.0;
+pub const ROAM_TICKS: u64 = 1200;
+pub const ROAM_MARGIN: f32 = 150.0;
+pub const BANDS: f32 = 3.0;
+pub const BAND_RANGE: f32 = 300.0;
 /// A soldier within LAIR_WAKE of any of it wakes a lair. Awake, they see
 /// LAIR_SIGHT far and go for those within LAIR_LEASH of it, then home: within
 /// LAIR_REST they sleep. Nothing is built within LAIR_HOLDS (the home hills'
