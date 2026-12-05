@@ -1353,6 +1353,10 @@ pub struct Session {
     form_from: Option<(f32, f32)>,
     /// Shift held as that press began.
     form_shift: bool,
+    /// Where the mouse was in the world frame at that press: a line is drawn
+    /// out by the mouse moving on the screen, not by the view moving under
+    /// it (`draws_line`).
+    form_mouse: (i32, i32),
     /// A left-button drag boxing companies in (the owner, 2026-11-26):
     /// where it began in the world and on screen, whether it has moved far
     /// enough to be a box, and what the press itself opened or closed - put
@@ -1596,6 +1600,7 @@ impl Session {
             copied: None,
             form_from: None,
             form_shift: false,
+            form_mouse: (0, 0),
             boxing: None,
             mouse: (0, 0),
             mods: (false, false),
@@ -2596,6 +2601,7 @@ impl Session {
             let m = if self.magnified { 2 } else { 1 };
             self.form_from = Some(self.cam.to_world(vw / m, vh / m, wmx / m as i32, wmy / m as i32));
             self.form_shift = input.shift;
+            self.form_mouse = (wmx / m as i32, wmy / m as i32);
         }
         let wheel = if (on_card && card_bar.is_some()) || on_stats { 0 } else { input.wheel };
         let in_hand = self.tool != Tool::None || self.draft.is_some();
@@ -2642,7 +2648,7 @@ impl Session {
             // after where they are sent - never a line, however the mouse
             // moved: the owner, 2026-12-05, "the shift does not feel 100%".)
             let then = input.shift || self.form_shift;
-            let done = if then || (wx - from.0).hypot(wy - from.1) < 6.0 {
+            let done = if !self.draws_line(input.shift, (wx, wy), (wfw, wfh)) {
                 match self.dead_at(from.0, from.1) {
                     Some(dead) => self.target_picked(dead),
                     None => self.move_picked(from, then),
@@ -3285,7 +3291,7 @@ impl Session {
             self.draw_picked(target);
             self.draw_strength(target);
             // The line being drawn out: the front, and a stub the way it will face.
-            if let Some(from) = self.form_from {
+            if let Some(from) = self.form_from.filter(|_| self.draws_line(self.mods.1, (wx, wy), (target.w, target.h))) {
                 let (dx, dy) = (wx - from.0, wy - from.1);
                 let len = dx.hypot(dy);
                 let steps = (len / 2.0) as i32 + 1;
@@ -3294,7 +3300,7 @@ impl Session {
                     let (fx, fy) = self.cam.to_frame(target.w, target.h, from.0 + dx * t, from.1 + dy * t);
                     target.blend(fx, fy, [250, 226, 120], 110);
                 }
-                if len >= 6.0 {
+                {
                     let (mx, my) = ((from.0 + wx) / 2.0, (from.1 + wy) / 2.0);
                     for k in 1..=4 {
                         let (fx, fy) = self.cam.to_frame(target.w, target.h, mx + dy / len * k as f32 * 2.0, my - dx / len * k as f32 * 2.0);
@@ -3695,6 +3701,17 @@ impl Session {
 
     /// `(mx, my)`: the mouse on the world's frame, `fw` x `fh`.
     /// (True on a right click that did not drag.)
+    /// Whether the right button held since `form_from` draws out a line:
+    /// no Shift at its press or now, and the mouse moved 6 world px or more
+    /// across the screen - not the view under it, as WASD pans it while the
+    /// button is held (the owner, 2026-12-05: panning made a Shift + right
+    /// click a line, its way replaced, until #330; a click without Shift
+    /// a line still).
+    fn draws_line(&self, shift: bool, (wx, wy): (f32, f32), (fw, fh): (usize, usize)) -> bool {
+        let (px, py) = self.cam.to_world(fw, fh, self.form_mouse.0, self.form_mouse.1);
+        !(shift || self.form_shift) && (wx - px).hypot(wy - py) >= 6.0
+    }
+
     fn move_camera(&mut self, input: &Input, (mx, my): (i32, i32), (wheel, at): (i32, (i32, i32)), dt: f32, fw: usize, fh: usize) -> bool {
         // World pixels per frame pixel: half a pixel each when magnified.
         // (The keys pan as fast on screen however fine the frame.)
@@ -7820,5 +7837,44 @@ mod tests {
         assert!((s.cam.x - at.0).abs() < 2.0 && (s.cam.y - at.1).abs() < 2.0, "about the middle: {at:?} -> ({}, {})", s.cam.x, s.cam.y);
         s.frame(&Input { mx: 20, my: 20, zoom: 1, ..Default::default() }, 0.0, &mut world, &mut ui);
         assert_eq!(s.level(), level, "and a step back in");
+    }
+
+    /// While WASD pans the view, a right click on the map is still a click
+    /// - the company sent to that point, not drawn out in a line - and each
+    /// Shift + right click adds a stop to its way, never replacing it (the
+    /// owner, 2026-12-05: "under no circumstandes do we want to lose this").
+    #[test]
+    fn a_right_click_while_the_view_pans_sends_and_shift_adds_stops() {
+        use crate::sim::building::{Kind, Pose};
+        for pan in [(0.0, 0.0), (1.0, 0.0), (-1.0, 1.0)] {
+            let mut game = Game::with_world(crate::world::World::blank(2048), 3);
+            game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 300.5, y: 300.5, dx: 0.0, dy: 1.0 }).unwrap();
+            game.debug.instant_garrison = true;
+            let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 300.5, y: 400.5, dx: 0.0, dy: -1.0 }).unwrap();
+            game.apply(Command::Hire(g, 10, crate::sim::war::Arm::Sword)).unwrap();
+            let c = game.companies[0].id;
+            game.companies.iter_mut().for_each(|c| (c.formed, c.anchor) = (true, (400.0, 400.0)));
+            let mut s = Session::with_game(game, Camera { x: 400.0, y: 400.0, zoom: 1 });
+            s.picked = vec![c];
+            let (w, h) = (480, 270);
+            let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+            let mut clicked = Vec::new();
+            for k in 0..3 {
+                let at = (150 + 60 * k, 60);
+                let mut i = Input { mx: at.0, my: at.1, world_mouse: Some(at), shift: k > 0, pan, ..Default::default() };
+                s.frame(&i, 0.05, &mut world, &mut ui);
+                i.right_down = true;
+                for _ in 0..6 {
+                    s.frame(&i, 0.05, &mut world, &mut ui);
+                }
+                // (Pressed as the view stood a frame into the hold.)
+                clicked.push(s.form_from.unwrap());
+                i.right_down = false;
+                s.frame(&i, 0.05, &mut world, &mut ui);
+            }
+            let co = s.game.company(c).unwrap();
+            assert!((co.post.0 - clicked[0].0).hypot(co.post.1 - clicked[0].1) < 0.5, "panning {pan:?}: sent to the point clicked {:?}, not a line: {:?}", clicked[0], co.post);
+            assert_eq!(co.stops.len(), 2, "panning {pan:?}: both stops added, the way kept");
+        }
     }
 }

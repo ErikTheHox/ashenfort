@@ -252,7 +252,10 @@ other castle-building games; the rules are our own.
     stood when pressed, again and again, fighting what it meets (`Company::patrol`,
     `Command::Patrol`); a company not on its way is told to send it first. Any other order ends it.
     Shift held at the press or the let-go makes a stop, however the mouse moved (since 2026-12-05:
-    before, a click that slid 6 world px was a line drawn, a new order, the stops dropped).
+    before, a click that slid 6 world px was a line drawn, a new order, the stops dropped - as
+    every Shift + right click did while WASD moved the view, the owner's find). A line is drawn
+    out only by the mouse moving 6 world px across the screen, not by the view moving under it:
+    a right click while the view pans is a click (since 2026-12-05; until then a short line).
     **Into the dark** (since 2026-12-05, the owner's: "never ever fail in the dark"): a point not
     yet explored is never refused, mountain or not (`Game::may_stand`). The company knows only the
     land explored: its way is found over it with the land unseen taken as open grass
