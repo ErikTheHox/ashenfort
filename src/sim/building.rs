@@ -1875,14 +1875,15 @@ impl Kind {
         !matches!(self, Kind::House | Kind::TownHouse | Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Stakes | Kind::PowderMine | Kind::Tent | Kind::CampFire | Kind::Rampart)
     }
 
-    /// How far (in cells) a hub's flow field reaches.
     /// One of the town's works against the dead: a wall, a gatehouse, a
     /// tower or a ballista - what a raid gathers out of reach of before it
-    /// storms (`dead::Muster`).
+    /// storms (`dead::Muster`). (The thunder mortar since 2026-12-05: the
+    /// dead walked by it as if it were not there.)
     pub fn work(self) -> bool {
-        matches!(self, Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower)
+        matches!(self, Kind::StoneWall | Kind::Gate | Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar)
     }
 
+    /// How far (in cells) a hub's flow field reaches.
     pub fn field_radius(self) -> usize {
         match self {
             Kind::TownHall => HALL_RADIUS,

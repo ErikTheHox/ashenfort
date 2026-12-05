@@ -1641,15 +1641,29 @@ impl Game {
     /// carried in - their horse carts can go out the same day, and they count
     /// among the spare horses from then on (2026-11-24: before, only from the
     /// next morning, so a horse cart could be out with no spare horse counted).
+    /// So is a mine's pair, come after the morning's feeding or its hay
+    /// after it - or grazing its pen - and walks the capstan the same day
+    /// (since 2026-12-05: idle till the next morning, "HORSES NOT FED" on
+    /// the day it came).
     fn feed_late(&mut self) {
+        let grass = matches!(self.clock.season(), SPRING | SUMMER);
         for i in 0..self.buildings.len() {
-            let Some(horses) = self.buildings[i].as_ref().filter(|b| b.built && !b.horsed && b.horses > 0 && matches!(b.kind(), Kind::Logistics | Kind::TownHall) && b.goods[Cargo::Hay as usize] >= b.horses as u32).map(|b| b.horses as u32) else { continue };
-            let hay = self.take_here(i as u16, Cargo::Hay, horses);
+            let Some(b) = self.buildings[i].as_ref().filter(|b| b.built && !b.horsed && b.horses > 0) else { continue };
+            let (horses, mine) = (b.horses as u32, b.kind().quarries().is_some());
+            if !(matches!(b.kind(), Kind::Logistics | Kind::TownHall) || mine && horses >= HORSES_PER_MINE) {
+                continue;
+            }
+            let need = horses * if mine { MINE_HAY_PER_HORSE } else { 1 };
+            let grazing = mine && grass && self.grazes(b);
+            if !grazing && b.goods[Cargo::Hay as usize] < need {
+                continue;
+            }
+            let hay = if grazing { 0 } else { self.take_here(i as u16, Cargo::Hay, need) };
             self.tally(Cargo::Hay, 0, hay);
             if let Some(b) = self.buildings[i].as_mut() {
-                b.horsed = hay == horses;
+                b.horsed = grazing || hay == need;
             }
-            if hay == horses {
+            if !mine && hay == need {
                 self.spare_horses += horses;
             }
         }
@@ -3500,7 +3514,18 @@ impl Game {
         for c in Cargo::ALL {
             goods[c as usize] += b.goods[c as usize];
         }
-        if let Some((from, ..)) = self.recipe_of(idx).filter(|_| b.built) {
+        // What is on its bench: its batch's goods - or, with nothing to make
+        // just now, what is brought to it all the same (a house's firewood, a
+        // charcoal kiln's wood before it is lit, a workshop's between orders:
+        // lost till 2026-12-05).
+        let bench = match b.kind() {
+            _ if !b.built => None,
+            k if k.is_home() => Some(Cargo::Wood),
+            Kind::CharcoalBurner => (b.kiln == 0).then_some(Cargo::Wood),
+            Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => Some(Cargo::Wood),
+            k => self.recipe_of(idx).or(npc::recipe(k)).map(|r| r.0),
+        };
+        if let Some(from) = bench {
             goods[from as usize] += b.input as u32;
         }
         if let Some(c) = output_of(b).filter(|_| b.stored > 0) {
@@ -3625,6 +3650,13 @@ impl Game {
         self.sites.retain(|&s| s != idx);
         self.starred.retain(|&s| s != idx);
         self.garrison_gone(idx, b.kind().gun());
+        // A camp's tent, fire or kitchen gone - torn down by the dead - is its
+        // camp's no more, to be pitched again: its number goes to the next
+        // building put up (till 2026-12-05 a house so put up was taken for
+        // a company's kitchen tent).
+        for p in self.war_camps.iter_mut().flat_map(|k| k.pieces.iter_mut()).filter(|p| p.built == Some(idx)) {
+            p.built = None;
+        }
         // Its horses are led off to wherever else they are kept.
         if whole && b.built {
             self.horses = self.horses.saturating_sub(b.horses as u32);
