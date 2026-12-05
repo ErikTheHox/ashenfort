@@ -925,7 +925,8 @@ other castle-building games; the rules are our own.
      whose way leads elsewhere (since 2026-11-27: at a water's edge where the way turned, one was
      pushed into the cell below, whose way led it straight back, every tick, and its rank waited
      on it for good). It **halts
-     354 px short of the town** - of the nearest of its walls, gatehouses, towers and ballistas and
+     354 px short of the town** - of the nearest of its walls, gatehouses, towers (a thunder mortar too, since 2026-12-05:
+     till then the dead walked by one as if it were not there) and ballistas and
      its buildings' doors, to the pixel, so the halted line has the wall's own shape: 30 px beyond a
      cannon tower's or a thunder mortar's reach (`RAID_MUSTER`; a ballista's, 300 px, from 2026-11-29,
      the owner; till then 256 px, by squares of 64 px, of the works alone: out of a tower's bowshot,

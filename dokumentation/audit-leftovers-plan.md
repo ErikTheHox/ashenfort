@@ -15,7 +15,8 @@ shown by running it - only then fixed, with a test where it is worth one.
    pixels before a gatehouse cut in after its moat; stakes the same).
 5. The hire panel red beside a full armory. **Fixed** (shown: the war map's no-kit sign up
    while five recruits were kitted from the armory beside it).
-6. The thunder mortar missing from `Kind::work`.
+6. The thunder mortar missing from `Kind::work`. **Fixed** (shown: 100 px from a mortar the
+   dead's way put the town 428 px off - at the hall - against 88 px from a cannon tower).
 7. "HORSES NOT FED" on the day horses arrive.
 8. A kiln stopped with 1 to 4 coal left.
 9. Forage counted to the forager's own workplace, wherever it was brought.

@@ -7732,6 +7732,26 @@ fn a_raids_hounds_hunt_about_it() {
     assert!(now < 250.0 && now < from, "on to the town: {from:.0} px from the hall, then {now:.0}");
 }
 
+/// Every tower and engine is one of the works the dead's way leads to and a
+/// raid halts short of: 100 px from one, the town is under 100 px off by
+/// their measure, not as far as the hall (the thunder mortar was not, till
+/// 2026-12-05).
+#[test]
+fn the_dead_count_every_tower_among_the_works() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    for kind in [Kind::Tower, Kind::Ballista, Kind::CannonTower, Kind::MageTower, Kind::ThunderMortar] {
+        let mut game = Game::with_world(World::blank(2048), 61);
+        game.autonomy = false;
+        game.settlers_due = -1000.0;
+        game.place_built(pose(Kind::TownHall, 1024.5, 1600.5, 0.0, -1.0)).unwrap();
+        game.place_built(pose(kind, 1024.5, 1250.5, 0.0, -1.0)).unwrap();
+        game.skeletons.push(Skeleton::new(1, 1024.0, 400.0, DeadKind::Skeleton));
+        run(&mut game, 400);
+        let off = game.tide.as_ref().and_then(|t| t.near_at(1024.0, 1150.0)).expect("the dead's way");
+        assert!(off < 100.0, "{}: the town {off} px off", kind.name());
+    }
+}
+
 /// A raid comes on arrayed: spread across a broad front, halting short of
 /// the town - out of a tower's bowshot - till it is gathered, then storming
 /// together: the skeletons first, at their giant's pace, and the giant
