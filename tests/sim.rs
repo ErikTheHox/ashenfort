@@ -16268,3 +16268,32 @@ fn painted_coal_and_iron_are_left_to_the_window() {
     assert_eq!(draw(true), [(0, 21), (0, 1), (0, 22)], "painted");
     assert!(draw(false).iter().all(|&(alpha, _)| alpha != 0), "unpainted: {:?}", draw(false));
 }
+
+/// With the painting on (F3), a site going up is its building's picture as
+/// far as the work has come (`Placed::built`), over bare earth: the frame
+/// leaves the whole site open and marks it bare. Finished, it is the whole
+/// picture, its footprint open as before.
+#[test]
+fn a_painted_site_rises_with_its_work() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    let mut game = Game::with_world(World::blank(256), 1);
+    (game.autonomy, game.locks_off) = (false, true);
+    let pose = Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 128.5, y: 128.5, dx: 0.0, dy: 1.0 };
+    let id = game.place(pose).unwrap() as usize;
+    let work = Kind::TownHall.build_work();
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |game: &Game| {
+        let mut r = Renderer::new();
+        r.painted = true;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        let at = (48 * 96 + 48) as usize;
+        (r.placed.first().map(|p| p.built), frame.px[at][3], r.dirt[at])
+    };
+    let b = game.buildings[id].as_mut().unwrap();
+    b.progress = work / 4;
+    assert_eq!(draw(&game), (Some(0.25), 0, 255), "a quarter built: a quarter of its picture, over bare earth");
+    game.buildings[id].as_mut().unwrap().built = true;
+    game.buildings[id].as_mut().unwrap().progress = work;
+    assert_eq!(draw(&game).0, Some(1.0), "finished");
+}

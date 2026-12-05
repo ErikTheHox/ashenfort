@@ -3317,15 +3317,18 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   world pixels it spans, its PNG's name (`painted::file`; a `static`: as a `const` each use
   built in a copy of all 76). Each was
   painted over the building's plan at its first pose (dx 0, dy 1, not mirrored), the pixel the
-  pose stands in at its middle. `pictures::placed` gives a finished building's picture, if
-  there is one of it as it stands: its middle (half a pixel up and left of the pose, turned
+  pose stands in at its middle. `pictures::placed` gives a building's picture, if there is
+  one of it as it stands - finished, or a site's (since 2026-12-05; not of a `laid` kind),
+  with `Placed::built` the share of its work done (1 finished): its middle (half a pixel up and left of the pose, turned
   with it), its turn `atan2(-dx, dy)`, mirrored when `Pose::mirror` and a cottage's own flip
   differ. Before `world_pass`, `Renderer::render` lists those in view (`Renderer::placed`) and
   marks their footprints' pixels (`Pose::pixels`), but the work floor's (`Pose::floor_part`),
   in a frame-sized mask that `world_pixel` leaves open where the building stands up
   (`stands_up`: roofs, walls, chimneys, ovens) but not on a yard (`floor`); its beds, yards and
   what is round it (a kitchen garden, a woodbox, a porch, things by a door) stay the frame's.
-  The window trims each picture to its footprint in its layout.
+  A site's footprint, all of it, is 3 in the mask: open wherever it stands up (its earth
+  `M_SITE`, its frame `M_FRAME`, the pixels already built), but embers and ash, and bare earth
+  there (`dirt` 255). The window trims each picture to its footprint in its layout.
 - **The window** (`app.rs`): after the clear, `Painted::draw`, then the frame over it through
   `Painted::over` (below). `draw` makes the light texture first: each open pixel's colour, each
   solid one given that of the nearest open pixel to its left in its row (so the light runs on
@@ -3393,7 +3396,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   5. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
      first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
      behind it, and is the frame's to draw wherever it is), turned and mirrored; wet, darker
-     by as much as the frame's roofs (`0.3 + 0.7 * soak`).
+     by as much as the frame's roofs (`0.3 + 0.7 * soak`). A site's, from the picture's top
+     down to `Placed::built` of it (the source rectangle that far, turned about the whole
+     picture's middle, `pivot`), and the next `SITE_AHEAD` (8%) of it at 35%.
   6. The snow (code 20, `LAND` with `assets/painted/snow.png` at `PAINTED_TILE`, `keep` its
      channel only), after the buildings - so it lies on their roofs - and before the trees'
      shadows, which fall on it.

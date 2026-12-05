@@ -478,6 +478,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
             || is_crop(cov)
             || matches!(cov, M_YARD | C_STUBBLE | C_GARDEN | M_GARDEN)
             || (cut == 1 && stands_up(cov) && !floor(cov) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
+            || (cut == 3 && stands_up(cov) && !matches!(cov, M_EMBER | M_ASH))
             || (cov == C_NONE
                 && painted_ground(w.ground[i])
                 && (!matches!(w.ground[i], G_WATER | G_DEEP | G_SEA) || glint(scene, x, y, w.ground[i], 0).is_none())));
@@ -1006,6 +1007,8 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
                 // as the sea's, 8; a wall, stakes and a bridge are its
                 // strips, 7; a work floor is bare earth; snow is 20.)
                 let (bare, lay) = match w.cover[i] {
+                    // (A site, all of it, bare earth under its picture.)
+                    _ if cut[fx] == 3 => (255, 0),
                     M_YARD => (255, 0),
                     c if cut[fx] == 2 && strip_cover(c) => (0, if c == M_MOAT { 8 } else { 7 }),
                     c => (dirt_of(w.ground[i], wear), if snowed { 20 } else { field_of(c).unwrap_or_else(|| land_of(w.ground[i])) }),
@@ -1017,7 +1020,8 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
 }
 
 /// Painted, the buildings in view drawn as pictures (`pictures::placed`):
-/// where each lies, and its footprint's pixels in the frame (`cut`, 1).
+/// where each lies, and its footprint's pixels in the frame (`cut`, 1; a
+/// site's, all of it, 3).
 fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut [u8], placed: &mut Vec<pictures::Placed>) {
     cut.fill(0);
     let (ox, oy) = cam.origin(fw, fh);
@@ -1031,15 +1035,17 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
             continue;
         }
         placed.push(p);
-        // (Its work floor - a yard - stays the frame's, with what stands on it.)
-        let yard = b.pose.floor_part().map(|k| b.pose.parts()[k]);
+        // (Its work floor - a yard - stays the frame's, with what stands on
+        // it; a site's is site.)
+        let site = p.built < 1.0;
+        let yard = b.pose.floor_part().map(|k| b.pose.parts()[k]).filter(|_| !site);
         b.pose.pixels(0.0, |x, y, u, v| {
             if yard.is_some_and(|f| f.holds(u, v, 0.0)) {
                 return;
             }
             let (fx, fy) = ((x - ox).div_euclid(z), (y - oy).div_euclid(z));
             if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
-                cut[fy as usize * fw + fx as usize] = 1;
+                cut[fy as usize * fw + fx as usize] = if site { 3 } else { 1 };
             }
         });
     }

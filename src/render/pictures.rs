@@ -128,7 +128,9 @@ pub static PICTURES: [Picture; 76] = [
 ];
 
 /// A picture as it lies: which, its middle in the world, its turn (radians,
-/// clockwise on the screen) and whether it is mirrored.
+/// clockwise on the screen) and whether it is mirrored; and how much of it
+/// stands - 1 finished, less on a site (its work done so far), drawn from
+/// the picture's top so far down it.
 #[derive(Clone, Copy)]
 pub struct Placed {
     pub picture: usize,
@@ -136,15 +138,16 @@ pub struct Placed {
     pub y: f32,
     pub turn: f32,
     pub mirror: bool,
+    pub built: f32,
 }
 
-/// The picture a building is drawn as in the painted world: only a finished
-/// one, and only if there is a picture of it as it stands.
+/// The picture a building is drawn as in the painted world, if there is a
+/// picture of it as it stands: a finished one, or a site going up (since
+/// 2026-12-05, the owner: the sites looked "like the belong to the old
+/// game") - not a wall's, stakes' or a gatehouse's, laid along their line.
 pub fn placed(b: &Building) -> Option<Placed> {
-    if !b.built {
-        return None;
-    }
     let p = b.pose;
+    let built = if b.built { 1.0 } else if p.kind.laid() { return None } else { (b.progress as f32 / p.kind.build_work().max(1) as f32).clamp(0.0, 1.0) };
     let (form, flip) = if p.kind == Kind::House { p.house_shape() } else { (p.layout(), false) };
     let picture = PICTURES.iter().position(|q| q.kind == p.kind && q.form == form && q.roof.is_none_or(|r| r == b.style))?;
     // What lay at (sx, sy) from the pose in the picture lies at
@@ -152,5 +155,5 @@ pub fn placed(b: &Building) -> Option<Placed> {
     // its middle, half a pixel up and to the left of the pose.
     let s = if p.mirror ^ flip { -1.0 } else { 1.0 };
     let (sx, sy) = (-0.5, -0.5);
-    Some(Placed { picture, x: p.x + s * sx * p.dy + sy * p.dx, y: p.y - s * sx * p.dx + sy * p.dy, turn: (-p.dx).atan2(p.dy), mirror: s < 0.0 })
+    Some(Placed { picture, x: p.x + s * sx * p.dy + sy * p.dx, y: p.y - s * sx * p.dx + sy * p.dy, turn: (-p.dx).atan2(p.dy), mirror: s < 0.0, built })
 }

@@ -273,6 +273,10 @@ void main() {
     gl_FragColor = vec4(c.rgb, c.a * clamp((k - 0.5) * 4.0 + 0.5, 0.0, 1.0));
 }";
 
+/// How far of a site's picture past what is built shows faintly, as a share
+/// of the picture: where the work goes on next.
+const SITE_AHEAD: f32 = 0.08;
+
 /// The strips' pictures: how many world pixels along each repeats, its
 /// width across the line's or the bridge's.
 const STRIP_REPEAT: [f32; 3] = [35.4, 64.0, 64.0];
@@ -1261,11 +1265,23 @@ impl Painted {
         // their own shadows are the frame's, on the ground round them. Wet,
         // they darken as the frame's roofs do.
         let roofs = Color::new(0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 1.0);
+        // A site's picture rises with the work done (`Placed::built`), down
+        // from its top, a faint band of what comes next ahead of it, over
+        // the bare earth the frame leaves open (turned about the whole
+        // picture's middle).
         for p in &renderer.placed {
             let d = PICTURES[p.picture].side / z * px;
             let (sx, sy) = to_screen(p.x, p.y);
-            let params = DrawTextureParams { dest_size: Some(vec2(d, d)), rotation: p.turn, flip_x: p.mirror, ..Default::default() };
-            draw_texture_ex(&self.buildings[p.picture], sx - d / 2.0, sy - d / 2.0, roofs, params);
+            let picture = &self.buildings[p.picture];
+            let (w, h) = (picture.width(), picture.height());
+            let ahead = if p.built < 1.0 { (p.built + SITE_AHEAD).min(1.0) } else { 1.0 };
+            for (from, to, a) in [(0.0, p.built, 1.0), (p.built, ahead, 0.35)] {
+                if to > from {
+                    let source = Some(Rect::new(0.0, h * from, w, h * (to - from)));
+                    let params = DrawTextureParams { dest_size: Some(vec2(d, d * (to - from))), source, rotation: p.turn, flip_x: p.mirror, pivot: Some(vec2(sx, sy)), ..Default::default() };
+                    draw_texture_ex(picture, sx - d / 2.0, sy - d / 2.0 + d * from, Color { a, ..roofs }, params);
+                }
+            }
         }
         // The snow, where the frame would show it (`world_pixel`): on the
         // ground, and on the buildings' cold roofs here and there - so
