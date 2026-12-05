@@ -453,7 +453,7 @@ impl Session {
         // recipe with its HIRE - swordsmen, bowmen and militia at a garrison
         // (one for all three, the owner's: since 2026-11-26 and 2026-11-30).
         // (The militia at the town hall since 2026-12-04, from the town's stores.)
-        let has = |c: Cargo| if b.kind() == Kind::TownHall { game.count(c) } else { b.goods[c as usize] };
+        let has = |c: Cargo| if b.kind() == Kind::TownHall { game.count(c) } else { game.kit_to_hand(c, g) };
         p.line(&mut y, "HIRE A COMPANY".to_string(), INK);
         y += 2;
         let size = self.hire_size;

@@ -853,7 +853,7 @@ impl Game {
             let ballista = b.kind().gun();
             let stocked = |arm: Arm| {
                 let gear: &[(Cargo, u32)] = if ballista { &[] } else { kit(arm) };
-                !gear.iter().any(|&(c, n)| self.kit_sources(c, g as u16).map(|(_, have)| have).sum::<u32>() < n + self.kit_claimed(c))
+                !gear.iter().any(|&(c, n)| self.kit_to_hand(c, g as u16) < n)
             };
             // (No bow in store: a villager with their own will do.)
             let kitted = |arm: Arm| {
@@ -926,6 +926,15 @@ impl Game {
             };
             (have > 0).then_some((i, have))
         })
+    }
+
+    /// How much of a piece of kit garrison `g`'s recruits can still have:
+    /// what lies anywhere they fetch it from (`kit_sources`), less what
+    /// recruits on their way have claimed. (The hire panel and the war map
+    /// counted only the garrison's own store till 2026-12-05, and showed
+    /// red beside a full armory.)
+    pub fn kit_to_hand(&self, c: Cargo, g: u16) -> u32 {
+        self.kit_sources(c, g).map(|(_, have)| have).sum::<u32>().saturating_sub(self.kit_claimed(c))
     }
 
     /// How much of a good recruits on their way have yet to fetch.
@@ -1153,7 +1162,7 @@ impl Game {
                     s.ale_day = Some(day);
                 }
             }
-            if let Some(company) = out {
+            let meal = if let Some(company) = out {
                 // A meal from the camp's kitchen, else from their own
                 // garrison's store, which haulers keep stocked, else from
                 // the nearest store in town that has one. (Fed only from the
@@ -1163,24 +1172,23 @@ impl Game {
                 // nobody needs water, the owner's. (Needed by soldiers alone,
                 // it starved whole companies beside full kitchen tents.)
                 let camp = self.kitchen_of(company);
-                let meal = camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1)).or_else(|| MEALS.into_iter().find(|&m| self.take(s.garrison, m, 1) == 1)).or_else(|| self.from_town(s.x, s.y, &MEALS));
-                if let Some(m) = meal {
-                    self.tally(m, 0, 1);
-                }
-                if meal.is_some() {
-                    s.hunger = 0;
-                    return true;
-                }
+                camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1)).or_else(|| MEALS.into_iter().find(|&m| self.take(s.garrison, m, 1) == 1)).or_else(|| self.from_town(s.x, s.y, &MEALS))
             } else {
                 // From the garrison's own store, which haulers keep stocked,
                 // else from the nearest store in town that has a meal.
                 let g = s.garrison;
-                let meal = MEALS.into_iter().find(|&c| self.take(g, c, 1) == 1).or_else(|| self.from_town(s.x, s.y, &MEALS));
-                if let Some(c) = meal {
-                    self.tally(c, 0, 1);
-                    s.hunger = 0;
-                    return true;
+                MEALS.into_iter().find(|&c| self.take(g, c, 1) == 1).or_else(|| self.from_town(s.x, s.y, &MEALS))
+            };
+            if let Some(m) = meal {
+                self.tally(m, 0, 1);
+                s.hunger = 0;
+                // Fed, and resting - in the garrison, or asleep in camp - a
+                // wound heals (since 2026-12-05: they only added up, and one
+                // hit twice in spring fell to the next blow in autumn).
+                if matches!(s.duty, Duty::Garrison | Duty::Asleep) {
+                    s.wounds = s.wounds.saturating_sub(1);
                 }
+                return true;
             }
             s.hunger += 1;
             if s.hunger < STARVE_DAYS {

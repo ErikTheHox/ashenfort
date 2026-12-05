@@ -2919,8 +2919,9 @@ impl Game {
         if best == NONE && loads {
             for &p in &self.pickups {
                 let Some(b) = self.buildings[p as usize].as_ref() else { continue };
-                // One carrier per load waiting.
-                let loads = self.waiting(b).map_or(0, |(_, amount)| amount / SLOT_UNITS);
+                // One carrier per load waiting - one for less than a load
+                // where that is fetched too (`fetch_least`).
+                let loads = self.waiting(b).map_or(0, |(_, amount)| (amount / SLOT_UNITS).max(1));
                 if loads > b.builders && dist2(b) < best_d {
                     (best, best_d, why) = (p, dist2(b), super::explain::Errand::Pickup);
                 }
@@ -4557,9 +4558,11 @@ impl Game {
                     // The farm's own crop is carried in; its second crop is
                     // set down in the barn for others to fetch.
                     b.count_made(crop_cargo(crop), 1);
-                    // Every second unit of wheat leaves a unit of straw for the horses.
-                    if crop == WHEAT && b.made[0].is_multiple_of(2) {
-                        b.yard[4] = b.yard[4].saturating_add(1);
+                    // Every second unit of wheat leaves a unit of straw for the
+                    // horses - none past a full pile, 255 (counted as made and
+                    // lost there till 2026-12-05).
+                    if crop == WHEAT && b.made[0].is_multiple_of(2) && b.yard[4] < u8::MAX {
+                        b.yard[4] += 1;
                         b.note_made(Cargo::Hay, 1);
                     }
                     // (However much lies there: three quarters of it was lost
@@ -4904,13 +4907,16 @@ impl Game {
         };
         if found > 0 {
             n.take_up(if hunting { Cargo::Meat } else { Cargo::Food }, found);
-            if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+            // (Its workplace's only when gathered for it: a free hand
+            // foraging for a store - from a mine, a smith's - is not its
+            // workplace's making, as it was till 2026-12-05.)
+            if let Some(Some(b)) = self.buildings.get_mut(n.job as usize).filter(|_| n.dest == n.job) {
                 b.count_made(n.cargo, found as u32);
                 // (A hunter's spots go on the list as they are picked; a
                 // forager's as it gathers - but only gathering for its own
                 // hut: a hunter foraging as a free hand, for a store, put
                 // its open-ground spots on its lodge's hunting list.)
-                if !hunting && n.dest == n.job {
+                if !hunting {
                     b.note_work(n.x, n.y);
                 }
             }
@@ -5649,8 +5655,11 @@ pub(super) fn arms_smith(kind: Kind) -> bool {
 /// slot's worth - but at an arms smith every one, as soon as it is made
 /// (the owner, 2026-11-24: arms sat at the smiths as the first wave came).
 pub(super) fn fetch_least(kind: Kind) -> u8 {
-    // (And a stack on the ground: every last one of it.)
-    if arms_smith(kind) || kind == Kind::Stack { 1 } else { SLOT_UNITS }
+    // (And a stack on the ground: every last one of it. And a charcoal
+    // kiln's last coal, which it waits to be rid of before it is lit again:
+    // till 2026-12-05 one left with 1 to 4 - a smith had fetched one of its
+    // 50 - stood cold for good.)
+    if arms_smith(kind) || matches!(kind, Kind::Stack | Kind::CharcoalBurner) { 1 } else { SLOT_UNITS }
 }
 
 /// What a workshop uses besides its input for each batch of `to`: an ingot
