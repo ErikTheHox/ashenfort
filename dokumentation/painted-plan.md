@@ -113,7 +113,8 @@ Screenshots in [painted/](painted/README.md).
   next's.
 - **The light:** everything the frame does to the ground's light holds for the painting: the
   slopes' shading, the shadows of buildings and people, night, the lamps' and fires' glow, the
-  clouds' shadows, the fog of war (it dims the painting; it does not grey it yet).
+  clouds' shadows, the fog of war (greyed and dimmed as the frame is since 2026-12-05; dimmed
+  only till then).
 - **The buildings** (part 2): a finished building with a picture of it as it stands is drawn as
   that picture, turned and mirrored as it is. Only what stands up of it is painted - roof,
   walls, chimney: a cottage's beds, kitchen garden, woodbox and porch, the benches, barrels and
@@ -164,7 +165,14 @@ there.
 - **Colour:** the painted grass is greener and brighter than the pixel ground; so are the
   painted crops, and ripe hemp is yellow-green where the frame's
   is blue-green.
-- **Fog:** dims the painting but does not grey it.
+- **Speed** (2026-12-05, later): the land's, water's and fields' textures are worked out only
+  for the codes in view (`shares`), not all five every frame: at 1280 x 720, 1.6 ms of the
+  processor's work with their uploads 0.8, where it was 3.2 to 4.0 in all. Still the most: at
+  2 world pixels to a frame pixel, 88,000 trees in view on a 3,072 map, 2 ms to list and 6 ms
+  to hand to the graphics card, every frame. The painting is drawn to a texture of the
+  window's size, then lit and fogged onto the window in one pass (the light's pass before):
+  on the VM's software renderer the frame rate is as before, but the frame's measured work
+  grows, as the renderer finishes the painting before it is read rather than after.
 - **Speed:** measured on the Linux VM (4 cores, no graphics card: the graphics are done on the
   processor), a town's edge at 1280 x 720 in a dense wood: a frame's work on the processor 1.3
   ms before, 1.6 to 1.8 ms painted; the frame rate 60 before, 28 painted, the software renderer

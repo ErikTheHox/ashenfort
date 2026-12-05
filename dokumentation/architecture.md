@@ -3315,7 +3315,8 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      them and lays them on by their sum, its edge ragged as the earth's (the tone's fine
      noise). `WATER` takes each water texture twice, at `PAINTED_TILE` and 1.25 times it,
      drifting apart by `Renderer::time` (the world's own: still while paused), wrapped to
-     whole lots. `shares` fills `LANDS` (5) textures, four codes each, and says which codes
+     whole lots. `shares` fills `LANDS` (5) textures, four codes each - only those of the codes
+     in view, and a pixel whose 3 x 3 is one code at once (2026-12-05) - and says which codes
      are in view: each pass is drawn only then. The fields are three more `LAND` passes, a
      crop's looks each (`assets/painted/wheat_*` and stubble, `potato_*` and the garden,
      `hemp_*`), repeating every `FIELD_TILE`; each pass its own material, as macroquad keeps a
@@ -3361,7 +3362,13 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      lit (its brightness, broken by `tone`), as the frame whitens its lit crowns most; a
      shadow, drawn black, stays black. `FOREST` whitens the woods from afar the same way by
      how lit their crowns are.
-  9. The light (`SHADE`): the light texture, multiplied into all of it.
+  9. The light and the fog (`SHADE`): all of the above is drawn to `Painted::painting`, a
+     render target of the window's size, cleared black; `SHADE` lays it on the window
+     multiplied by the light texture and fogged as `render::fog::fogged` fogs the frame, by
+     `Painted::fog` - the sight squares over the view, how well each is seen (red) and
+     whether it is explored (green), smoothed between their middles as `fog_pass` does.
+     `fog_pass` leaves a hollow frame's open pixels alone (since 2026-12-05: before, the
+     light was fogged, which dimmed the painting but left its colour).
 - **The window's alpha:** partly see-through pixels drawn over the painting with the usual blend
   would lower the window's alpha, and a browser page composites its canvas by it (pale rings
   round the trees, the page showing through). So the buildings, the trees and the frame are drawn with `OVER`:
