@@ -412,6 +412,10 @@ pub struct Game {
     /// (`dead::Body`), `raid_from` the largest body's.
     #[serde(default)]
     pub raid_spots: Vec<(f32, f32)>,
+    /// How many of `skeletons` are the lairs' awake, wanderers and all
+    /// (`keep_lairs`): no war (`Game::raiders`).
+    #[serde(skip)]
+    pub lairs_out: usize,
     /// How many waves have risen, the raids' and those spawned by hand: a
     /// wave's bodies carry its number (`dead::Muster::wave`).
     #[serde(default)]
@@ -974,6 +978,7 @@ impl Game {
             hall_siege: None,
             hall_fell: false,
             raid_spots: Vec::new(),
+            lairs_out: 0,
             waves_risen: 0,
             path_rests: Vec::new(),
             musters: Vec::new(),

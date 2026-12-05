@@ -1003,6 +1003,11 @@ Run by hand:
 - `a_valley_shut_in_by_mountains_ends_the_way_where_it_fails`: A valley shut in by mountains, sent to in the dark: the company finds no way in and stops at the mountain, its next stop dropped.
 - `a_company_on_the_march_fights_back_only_once_struck`: On the march a company turns aside for none of the dead till one of its own is struck; then it fights back, and goes on after.
 
+### `tests/stragglers.rs` (2)
+
+- `the_dead_wander_outside_the_safe_circle_more_by_night`: A day of a new game: wanderers out by day, more by night, never in the safe circle, and no war; the free bands out, none marked as a lair; the home hills' iron unguarded. Every lair cleared, none come anew.
+- `wanderers_spare_newcomers`: One of a lair's out wandering goes for a villager near it, never for a newcomer on the way in beside it.
+
 ### `tests/food_balance.rs` (1)
 
 - `food_balance` (run by hand): The food buildings weighed against each other (the owner, 2026-11-27: "run balancing tests, compare hunter vs full pig farm, and test other food producers and see if some building is weaker than another; farm can be stronger, because of its seasons").
@@ -1015,7 +1020,7 @@ Run by hand:
 
 ### `tests/lairs.rs` (5)
 
-- `lairs_lie_out_by_the_edge_and_off_the_roads`: On every layout and the two smaller sizes: the home hills' iron, sulphur and crystal guarded, their stone and coal free; the rest off the roads and away from the start, the ore's guards and the camps in the band along the edge, small groups of skeletons anywhere; and no war for any of them
+- `lairs_lie_out_by_the_edge_and_off_the_roads`: On every layout and the two smaller sizes: the home hills' sulphur and crystal guarded, their stone, coal and iron free (the iron since 2026-12-05); the rest off the roads and away from the start, the ore's guards and the camps in the band along the edge, small groups of skeletons anywhere; and no war for any of them
 - `ten_militia_clear_the_home_lair`: Asleep, a lair neither moves nor counts as war, and holds its ground; ten militia sent to it clear one of eight, and it leaves a stack and lets the ground go.
 - `a_woken_lair_goes_home_and_sleeps`: Woken and the soldiers gone off again, the lair goes home and sleeps: none of it comes on to the town.
 - `a_lair_drawn_off_fights_on`: Fighting soldiers off from its ground, none of a lair drops asleep beside them.

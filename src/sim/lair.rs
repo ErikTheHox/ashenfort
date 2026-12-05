@@ -22,6 +22,16 @@ pub struct Lair {
     /// Has the player seen it (`sight`)?
     #[serde(default)]
     pub found: bool,
+    /// Those of `awake` out wandering, by id, and where they make for
+    /// (`Game::send_out`).
+    #[serde(default)]
+    pub out: Vec<u32>,
+    #[serde(default)]
+    pub to: (f32, f32),
+    /// A free band (`BANDS`): all of it always out, round `at`; no lair to
+    /// the player - not marked, nothing left when it falls.
+    #[serde(default)]
+    pub band: bool,
 }
 
 fn apart(a: (f32, f32), b: (f32, f32)) -> f32 {
@@ -69,7 +79,8 @@ impl Game {
         let may = |x: f32, y: f32| edge(x, y) <= band && far(x, y);
         let mut spots: Vec<((f32, f32), RaidMix)> = Vec::new();
         let home = self.world.home.clone();
-        for (ore, skeletons, giants) in [(G_IRON, LAIR_HOME, 0), (ORE_SULPHUR, 20, 2), (ORE_CRYSTAL, 20, 3)] {
+        // (The iron no more: within the safe circle, SAFE_START.)
+        for (ore, skeletons, giants) in [(ORE_SULPHUR, 20, 2), (ORE_CRYSTAL, 20, 3)] {
             if let Some(&(x, y, _)) = self.world.nodes.iter().find(|k| k.2 == ore && home.contains(k)) {
                 spots.push(((x, y), RaidMix { skeletons, giants, ..Default::default() }));
             }
@@ -114,12 +125,72 @@ impl Game {
             let clear = |p: (f32, f32)| apart(p, (x, y)) >= LAIR_APART;
             if edge(x, y) >= NODE_EDGE && far(x, y) && spots.iter().all(|s| clear(s.0)) && self.world.nodes.iter().all(|k| clear((k.0, k.1))) && open() {
                 let out = ((apart((x, y), start) - LAIR_START) / LAIR_START).min(1.0);
-                spots.push(((x, y), RaidMix { skeletons: 5 + (10.0 * out) as u32, ..Default::default() }));
+                spots.push(((x, y), RaidMix { skeletons: 2 + (13.0 * out) as u32, ..Default::default() }));
             }
         }
-        for (at, mix) in spots {
-            self.lay_lair(at, mix);
+        // Free bands between them, of 1 to 3, anywhere off the roads beyond
+        // the safe circle's wanderers' edge.
+        let lairs = spots.len();
+        let want = lairs + ((n / 1024.0) * (n / 1024.0) * BANDS) as usize;
+        for k in 0..20_000 {
+            if spots.len() >= want {
+                break;
+            }
+            let (x, y) = (hash01(seed, k, 0xBA4D) * n, hash01(seed, k, 0xBA4E) * n);
+            let beyond = apart((x, y), start) >= SAFE_START + ROAM_MARGIN && !by_road(x, y);
+            let clear = |p: (f32, f32)| apart(p, (x, y)) >= LAIR_APART;
+            if edge(x, y) >= NODE_EDGE && beyond && spots.iter().all(|s| clear(s.0)) && self.world.nodes.iter().all(|k| clear((k.0, k.1))) && self.dead_may_stand(x, y) {
+                spots.push(((x, y), RaidMix { skeletons: 1 + (hash01(seed, k, 0xBA4F) * 3.0) as u32, ..Default::default() }));
+            }
         }
+        for (k, (at, mix)) in spots.into_iter().enumerate() {
+            self.lay_lair(at, mix);
+            if k >= lairs {
+                let band = self.lairs.last_mut().expect("laid");
+                (band.band, band.loot) = (true, [0; 3]);
+            }
+        }
+    }
+
+    /// Lair `l`'s wanderers (`ROAM_DAY`, `ROAM_NIGHT`; a band's all of it):
+    /// as many more out as are wanted, from those asleep, skeletons and
+    /// hounds; those more than wanted no longer out - they go home and sleep
+    /// as any awake with none to go for; and somewhere new to make for now
+    /// and then.
+    fn send_out(&mut self, l: &mut Lair, night: bool) {
+        // (Somewhere to go first: with none, none go out.)
+        let phase = l.at.0 as u64 + l.at.1 as u64;
+        if l.to == (0.0, 0.0) || (self.clock.tick + phase) % ROAM_TICKS < 20 {
+            l.to = self.roam_spot(l).unwrap_or(l.to);
+        }
+        let share = if self.debug.still_lairs || l.to == (0.0, 0.0) { 0.0 } else if l.band { 1.0 } else if night { ROAM_NIGHT } else { ROAM_DAY };
+        let want = ((l.asleep.len() + l.awake.len()) as f32 * share).ceil() as usize;
+        while l.out.len() < want {
+            let Some(k) = l.asleep.iter().position(|s| matches!(s.kind, DeadKind::Skeleton | DeadKind::Hound)) else { break };
+            let s = l.asleep.remove(k);
+            l.awake.push(s.id);
+            l.out.push(s.id);
+            self.skeletons.push(s);
+        }
+        l.out.truncate(want);
+    }
+
+    /// A spot for lair `l`'s wanderers: within ROAM_RANGE of it (a band's
+    /// BAND_RANGE), ground the dead may stand on, no nearer the start than
+    /// SAFE_START + ROAM_MARGIN (`safe_from`); None in eight tries.
+    fn roam_spot(&self, l: &Lair) -> Option<(f32, f32)> {
+        let (range, seed, n) = (if l.band { BAND_RANGE } else { ROAM_RANGE }, self.world.seed, self.world.size as f32);
+        let away = |p: (f32, f32)| self.safe_from().is_none_or(|s| apart(p, s) >= SAFE_START + ROAM_MARGIN);
+        let salt = (self.clock.tick / 20) as u32;
+        (0..8u32)
+            .map(|k| (l.at.0 + (2.0 * hash01(l.at.0 as u32 ^ salt, k, seed ^ 0x40A3) - 1.0) * range, l.at.1 + (2.0 * hash01(l.at.1 as u32 ^ salt, k, seed ^ 0x40A4) - 1.0) * range))
+            .find(|&(x, y)| x.min(y).min(n - x).min(n - y) > 8.0 && away((x, y)) && self.dead_may_stand(x, y))
+    }
+
+    /// The middle of the safe circle (`SAFE_START`): the start, on a map with
+    /// home hills round it - none on a blank one.
+    pub fn safe_from(&self) -> Option<(f32, f32)> {
+        (!self.world.home.is_empty()).then(|| self.world.start())
     }
 
     /// A lair at `at`, asleep.
@@ -138,7 +209,7 @@ impl Game {
         }
         let camp = if mix.necros > 0 { 2 } else { 1 };
         let n = mix.total() * camp;
-        self.lairs.push(Lair { at, asleep, awake: Vec::new(), loot: [2 * n, 2 * n, n / 4 + 5 * mix.giants], found: false });
+        self.lairs.push(Lair { at, asleep, awake: Vec::new(), loot: [2 * n, 2 * n, n / 4 + 5 * mix.giants], found: false, out: Vec::new(), to: (0.0, 0.0), band: false });
     }
 
     /// Does a lair hold the ground at (x, y): nothing is built there, and no
@@ -165,6 +236,10 @@ impl Game {
             return;
         }
         let soldiers: Vec<(f32, f32)> = self.soldiers.iter().filter(|s| s.visible()).map(|s| (s.x, s.y)).collect();
+        let night = {
+            let ((rise, set), t) = (self.clock.sun(), self.clock.day_frac());
+            t < rise || t > set
+        };
         let mut lairs = std::mem::take(&mut self.lairs);
         for l in &mut lairs {
             // (Near any of them: one may sleep off its ground, no farther than LAIR_LEASH.)
@@ -177,7 +252,7 @@ impl Game {
                 while k < self.skeletons.len() {
                     let s = &self.skeletons[k];
                     let still = s.step.0.abs() + s.step.1.abs() < 0.05;
-                    if l.awake.contains(&s.id) && s.prey == Prey::None && (still || apart((s.x, s.y), l.at) < LAIR_REST) {
+                    if l.awake.contains(&s.id) && !l.out.contains(&s.id) && s.prey == Prey::None && (still || apart((s.x, s.y), l.at) < LAIR_REST) {
                         let mut s = self.skeletons.remove(k);
                         (s.striking, s.wait, s.step) = (false, 0, (0.0, 0.0));
                         l.asleep.push(s);
@@ -189,7 +264,10 @@ impl Game {
             if !l.awake.is_empty() {
                 l.awake.retain(|&id| self.skeletons.iter().any(|s| s.id == id));
             }
+            l.out.retain(|id| l.awake.contains(id));
+            self.send_out(l, night);
         }
+        self.lairs_out = lairs.iter().map(|l| l.awake.len()).sum();
         let (held, cleared): (Vec<Lair>, Vec<Lair>) = lairs.into_iter().partition(|l| !l.asleep.is_empty() || !l.awake.is_empty());
         self.lairs = held;
         for l in cleared {
