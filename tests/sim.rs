@@ -9530,6 +9530,28 @@ fn a_moat_follows_its_wall_with_a_gap_at_the_gatehouse() {
     assert!(game.nav.cost_at((before.0 / c) as i32, (before.1 / c) as i32) > 0, "the way out of the gatehouse stays open");
 }
 
+/// A gatehouse cut into a wall whose moat is dug already: the moat gets its
+/// gap before it, as one dug after (it ran on across its way till
+/// 2026-12-05), and the way out of it is open.
+#[test]
+fn a_gatehouse_cut_in_later_opens_its_moat() {
+    let mut game = bare_game(56);
+    game.place_built(pose(Kind::TownHall, 256.0, 420.0, 0.0, -1.0)).unwrap();
+    let wall = lay(&mut game, Kind::StoneWall, (80.0, 250.0), Some((240.0, 230.0)), (400.0, 260.0));
+    let plan = game.plan_along(Kind::Moat, wall).unwrap();
+    game.place_line(plan, true).unwrap();
+    let mid = { let l = game.lines[wall as usize].as_ref().unwrap(); l.samples[l.samples.len() / 2] };
+    let gate = game.cut_gate(mid.x, mid.y).unwrap();
+    game.finish(gate);
+    let before = game.buildings[gate as usize].as_ref().unwrap().pose.world(0.0, WALL_WIDTH / 2.0 + MOAT_GAP + MOAT_DEPTH / 2.0);
+    let water = (0..512 * 512).filter(|&i| game.world.cover[i] == M_MOAT && ((i % 512) as f32 - before.0).hypot((i / 512) as f32 - before.1) < 10.0).count();
+    assert_eq!(water, 0, "a gap before the gatehouse");
+    assert!((0..512 * 512).any(|i| game.world.cover[i] == M_MOAT), "the rest of the moat still there");
+    game.nav.rebuild(&game.world);
+    let c = CELL as f32;
+    assert!(game.nav.cost_at((before.0 / c) as i32, (before.1 / c) as i32) > 0, "the way out of the gatehouse open");
+}
+
 /// The living wade a moat, slowly (the owner, 2026-11-30: "make the moats
 /// thicker like 50% thicker, make it so normal soldiers, and npcs can walk
 /// across moats slowly"): one dug with no gap is 12 px of water, the ways of

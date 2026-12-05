@@ -11,7 +11,8 @@ shown by running it - only then fixed, with a test where it is worth one.
 2. A house's firewood lost when it is pulled down. **Fixed** (the same cause: 12 logs gone).
 3. A destroyed army tent's number taken by the next building put up. **Fixed** (shown: a house
    put up after a kitchen tent was brought down was the camp's kitchen from then on).
-4. No gap in a moat when a gatehouse is cut into the wall later.
+4. No gap in a moat when a gatehouse is cut into the wall later. **Fixed** (shown: 213 moat
+   pixels before a gatehouse cut in after its moat; stakes the same).
 5. The hire panel red beside a full armory.
 6. The thunder mortar missing from `Kind::work`.
 7. "HORSES NOT FED" on the day horses arrive.
