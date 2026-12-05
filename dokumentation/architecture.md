@@ -3304,7 +3304,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   1. The ground (`GROUND`): a quad over the frame; grass and earth (`assets/painted/`, 512 px,
      mipmapped, repeating every `PAINTED_TILE` world pixels, the earth set off from the grass),
      mixed by the light texture's alpha and a 64 px noise (`tone`) that also brightens and
-     darkens the grass in broad patches. The view's corner goes to the shader less whole lots of
+     darkens the grass in broad patches; each scaled by `grass_season` and `earth_season`
+     (`palette::turned`: the frame's `GRASS` and `DIRT` keys now over summer's, the pictures
+     being summer's). The view's corner goes to the shader less whole lots of
      5 tiles, to keep its numbers small.
   2. The land (`LAND`) and the water (`WATER`), each a quad over the frame where any is in
      view: `shares` softens `Renderer::land` as `dirt` is into two textures, each code's
