@@ -20,3 +20,5 @@ everything else pixel art as before. A two-house town on map seed 5 at 3,072 px,
 | `farm.png` | The farm painted: silo, barn and shed |
 | `batch3_old.png` | Part 3, the third batch placed by hand at noon, as the game has always drawn it: alehouses, town house, market, fire pit; forester, forager, hunter, hay cutter, hauler, fire brigade; stone quarry, coal and iron mines, sulphur quarry, crystal mine, mushroom farm; sheep, pig and horse farms, the fishery's two layouts |
 | `batch3_painted.png` | The same painted; their paddocks, fences, yards and goods still pixel art |
+| `batch4_old.png` | Part 3, the last batch placed by hand in a wood at noon, as the game has always drawn it: garrison, armory, arrow supply, ballista, cannon and mage towers; thunder mortar, gatehouse, powder maker, cannon maker, bomb forge, explosive storage; stone circle, field kitchen, tent, campfire, woodpile |
+| `batch4_painted.png` | The same painted; the blue squares are the war map's marks on garrisons and towers, drawn by the frame |
