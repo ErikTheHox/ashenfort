@@ -4,10 +4,16 @@
 //! Each picture was painted (PixelLab) over the building's plan as the game
 //! draws it at its first pose - its door down (dx 0, dy 1), not mirrored -
 //! in a square `side` world pixels across, with the pixel the pose stands in
-//! at its middle. Only the footprint (`Pose::parts`) is painted: what lies
-//! round it - a cottage's kitchen garden, its woodbox and porch, the things
-//! by a door - is drawn in the frame as it always was. So the window trims
-//! each picture to the footprint, and the frame leaves the footprint open.
+//! at its middle. Only what stands up of it (roof, walls, chimney) is
+//! painted: what lies round it and on the ground - a cottage's beds and
+//! kitchen garden, its woodbox and porch, the things by a door - is drawn in
+//! the frame as it always was. So the frame leaves only that open, and the
+//! window trims each picture to the footprint.
+//!
+//! Since 2026-12-05 a picture is the game's own plan of what stands up,
+//! repainted by PixelLab (an edit by text, its outline kept) and laid back
+//! on the plan: so it keeps to it, and a cottage's three roofs to one
+//! another (`dokumentation/painted-plan.md`, *Making a picture*).
 
 use crate::sim::building::{Building, Kind};
 
@@ -23,12 +29,28 @@ pub struct Picture {
     pub png: &'static [u8],
 }
 
+/// A cottage's picture: its shape (1 the L, 2 the narrow, 4 the T) under
+/// its roof (0 thatch, 1 shingles, 2 tiles).
+macro_rules! cottage {
+    ($shape:expr, $roof:expr, $file:literal) => {
+        Picture { kind: Kind::House, house: $shape, roof: Some($roof), side: 48.0, png: include_bytes!(concat!("../../assets/painted/buildings/", $file)) }
+    };
+}
+
 /// The pictures so far (2026-12-05): the rest of the buildings come in
 /// batches (`painted-plan.md`); until then they are drawn as before.
-pub const PICTURES: [Picture; 3] = [
+pub const PICTURES: [Picture; 11] = [
     Picture { kind: Kind::TownHall, house: 0, roof: None, side: 64.0, png: include_bytes!("../../assets/painted/buildings/town_hall.png") },
-    Picture { kind: Kind::House, house: 1, roof: Some(2), side: 48.0, png: include_bytes!("../../assets/painted/buildings/house_l_tiles.png") },
     Picture { kind: Kind::Tower, house: 0, roof: None, side: 48.0, png: include_bytes!("../../assets/painted/buildings/tower.png") },
+    cottage!(1, 0, "house_l_thatch.png"),
+    cottage!(1, 1, "house_l_shingles.png"),
+    cottage!(1, 2, "house_l_tiles.png"),
+    cottage!(4, 0, "house_t_thatch.png"),
+    cottage!(4, 1, "house_t_shingles.png"),
+    cottage!(4, 2, "house_t_tiles.png"),
+    cottage!(2, 0, "house_narrow_thatch.png"),
+    cottage!(2, 1, "house_narrow_shingles.png"),
+    cottage!(2, 2, "house_narrow_tiles.png"),
 ];
 
 /// A picture as it lies: which, its middle in the world, its turn (radians,

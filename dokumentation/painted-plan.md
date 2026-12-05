@@ -1,4 +1,4 @@
-# The painted world (plan, 2026-12-05; parts 1 and 2 built)
+# The painted world (plan, 2026-12-05; parts 1 and 2 built, 3 begun)
 
 The owner (2026-12-04): "lets remake the game in higher definition with real textures. like a
 million orcs". The textures were made with PixelLab and shown on a preview page; of five kinds
@@ -28,7 +28,9 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
   cottage 3 shapes, the brewery, the smithy and the dock 2 each), 25 PixelLab generations each
   and some tried again: 1,800 to 2,500. On 2026-12-05 1,303 of the month's 2,000 were left. So
   over two months: the most-seen buildings first, black powder and magic after the monthly
-  reset. A building with no picture yet is drawn as before.
+  reset. A building with no picture yet is drawn as before. Later that day the account became
+  Tier 2 ("the account is tier 2, you can test it out"): 5,000 generations a month, so all of
+  it fits this month.
 - **Zoom:** painted at every zoom, not only close in (the trees drawn in bulk from far out;
   pixel art far out only if that proves too slow).
 
@@ -36,11 +38,12 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
 
 1. **The painted layer** (built, PR #298): the ground and the roads, the four trees, under the
    game's light, night, firelight, shadows, clouds and fog. `F3`, the setting, `--painted`.
-2. **Buildings in the painted layer** (built, 2026-12-05): a picture laid on its building's
+2. **Buildings in the painted layer** (built, PR #299): a picture laid on its building's
    footprint, turned and mirrored as the building stands; the three pictures that keep to their
    plans - the town hall, the L cottage under tiles, the tower.
-3. **The pictures, in batches:** the cottages' other shapes and roofs, the T cottage, the farm
-   and the smithy made again, the stores and workshops; black powder and magic after the reset.
+3. **The pictures, in batches:** the cottages, all three shapes under all three roofs (built,
+   2026-12-05); then the farm and the smithy, the stores and workshops; black powder and magic
+   after the reset.
 4. **Every zoom.**
 5. **The ground and the walls:** rock, sand, water, fields, kitchen gardens, yards and snow;
    walls, gates and bridges.
@@ -66,12 +69,13 @@ Screenshots in [painted/](painted/README.md).
   slopes' shading, the shadows of buildings and people, night, the lamps' and fires' glow, the
   clouds' shadows, the fog of war (it dims the painting; it does not grey it yet).
 - **The buildings** (part 2): a finished building with a picture of it as it stands is drawn as
-  that picture, turned and mirrored as it is. Only its footprint is painted: a cottage's
-  kitchen garden, woodbox and porch, the benches, barrels and crates by a door are the game's
-  pixel art as before, so they are where the building has them. (A work yard inside a
+  that picture, turned and mirrored as it is. Only what stands up of it is painted - roof,
+  walls, chimney: a cottage's beds, kitchen garden, woodbox and porch, the benches, barrels and
+  crates by a door are the game's pixel art as before, so they are where the building has them
+  (painted with the ground, part 5). (A work yard inside a
   footprint, with goods drawn on it, is to be looked at with the first picture that has one.) A cottage is
   painted only in a shape and under a roof there is a picture of, as its roof shows its tier
-  (thatch, shingles, tiles): so far the L under tiles. The other buildings' roofs (thatch or
+  (thatch, shingles, tiles): all three shapes under all three roofs since 2026-12-05. The other buildings' roofs (thatch or
   shingles at random) are only a look: their picture shows its own. A site, until it is
   finished, is pixel art. At night its lit windows and door glow over the picture; its shadow
   on the ground is the frame's, as before.
@@ -88,8 +92,8 @@ drawn as it always was.
 
 - **Winter:** the trees stay green and the painted roofs take no snow until the seasons; snow
   on the ground shows as pixel art.
-- **Buildings:** only three pictures so far (above); a street of cottages is painted and pixel
-  art mixed until the other shapes and roofs come.
+- **Buildings:** so far the cottages, the town hall and the tower (above); the rest are pixel
+  art until their pictures come.
 - **Colour:** the painted grass is greener and brighter than the pixel ground, and has no
   season tint yet.
 - **Fog:** dims the painting but does not grey it.
@@ -98,8 +102,33 @@ drawn as it always was.
   ms before, 1.6 to 1.8 ms painted; the frame rate 60 before, 28 painted, the software renderer
   filling the screen five times over. A graphics card does that in a fraction of a
   millisecond; measure on the owner's PC.
-- **Size:** the textures are in the game itself: the download is about 0.9 MB larger, the
-  browser's too, whether the painted world is on or not.
+- **Size:** the textures are in the game itself, whether the painted world is on or not, the
+  browser's too: 1.9 MB of pictures on 2026-12-05 (a cottage's about 80 KB), so some 7 MB with
+  every building.
+
+## Making a picture (since 2026-12-05)
+
+PixelLab's text-to-image with the plan as a reference image kept to the plan only half the
+time (the T cottage, the farm and the smithy did not). What keeps to the plan is an **edit by
+text of the plan itself**:
+
+1. The game draws the building at its first pose (a test, as for the plans): its plan, and a
+   mask of what stands up of it (`world::stands_up`).
+2. Only the masked pixels of the plan, cropped to their box and padded square (a sixteenth of
+   the side each way), scaled to 512: the plan fills the canvas, so the edit has nothing to
+   frame anew. (Given the whole plan, the edit zoomed and stretched it.)
+3. `edit-images-v2`, `edit_with_text`: "Repaint this as the red-brown clay tile roof of ...,
+   keeping its outline, every shape where it is and the same size, filling the picture as it
+   does" and the shape in words, on a plain white background (kept); 25 generations, two
+   near-identical pictures. The roof comes back where the plan's was, to the pixel.
+4. Laid back on the plan's canvas, cut by the mask (its edge softened), made 512 across.
+
+The L and T cottages were made with PixelLab taking the background away, which crops the result
+to its top-left: their content's box was laid on the mask's box instead. On the narrow cottage
+it took the plain roof for background, so the background is kept since. PixelLab's inpainting
+(Tier 2) was tried on the T cottage: it paints pixel art in the plan's big blocks, and left the
+roof empty. The scripts are kept with the textures outside the repository
+(`~/ashenfort-hd/batch`: `erb.py` and `fitb.py`; `er.py` and `fit.py` the first way).
 
 ## The textures
 
@@ -107,8 +136,9 @@ drawn as it always was.
 512 px and seamless (the earth's patches flattened, so it repeats without a pattern); the trees
 at 128 px, cropped to their crowns and graded to one light: `oak_0`-`1`, `birch_0`-`2`,
 `maple_0`-`1`, `spruce_0`-`3`. The buildings in `assets/painted/buildings/`, 512 px: the town
-hall (64 world pixels across), the L cottage under tiles (48) and the tower (48), each painted
-over its plan as the game draws it at its first pose (`render::pictures`). The prompts, the
+hall (64 world pixels across) and the tower (48), each painted over its plan as the game draws
+it at its first pose (`render::pictures`), and the cottages (48),
+`house_{l,t,narrow}_{thatch,shingles,tiles}`, made as above. The prompts, the
 plans, each building's span (`sides.txt`) and the preview page's sources are kept outside the
 repository (`~/ashenfort-hd` on the Linux VM); the plans were made again on 2026-12-05 and were
 the same, pixel for pixel.
