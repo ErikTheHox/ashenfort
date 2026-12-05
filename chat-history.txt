@@ -5180,6 +5180,11 @@ Answered:
   Order sound: Reuse existing takes (Recommended)
   Balance: Keep today's strength (Recommended)
 change the houyse upgrade to cost 15 stone and 15 bricks instead of the 10
+is it all merged?
+what is left on the texture rework?
+do the gaps you think is ther, then implement it, remeber to tell on git
+continue if you got interupoted
+  (Questions asked went unanswered; going ahead with the recommended picks: the code-only gaps, the painting toward the pixel art's colours, an in-progress pull request up front.)
 
 == Session 57aa458b (2026-12-04) ==
 pull latest and build
