@@ -36,3 +36,5 @@ everything else pixel art as before. A two-house town on map seed 5 at 3,072 px,
 | `bridge_far.png` | Top: a bridge laid by hand over the river west of the town, pixel art at the left and painted at the right. Bottom: the town with its wall at 2 world pixels to a frame pixel |
 | `walls_night_magnified.png` | The wall at midnight (top) and magnified (bottom), pixel art at the left and painted at the right |
 | `fields.png` | Part 5: plots laid by hand below the town hall at noon, pixel art at the left and painted at the right. Rows: wheat, potatoes and hemp, each just sown, growing and ripe; at the ends stubble, a kitchen garden and a work floor (bare earth). The houses' own kitchen gardens are painted too |
+| `seasons.png` | Part 6: a wood west of the two-house town at noon (map seed 3, 1 world pixel to a frame pixel), painted: summer (day 12), autumn (day 20), the change to winter with some trees already bare (day 24), winter (day 28) - no snow on the painted trees yet |
+| `far_seasons.png` | The same town at 4 world pixels to a frame pixel, pixel art at the left and painted at the right, on days 20, 24 and 28: the woods from afar turning |
