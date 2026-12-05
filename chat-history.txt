@@ -5956,3 +5956,5 @@ Make power mine not have an "entrence" i mean the marker/line. add a circkle ind
 2026-12-05 10:45 UTC  PR #302: The painted world, part 3: the farm, the barn and 16 workshops painted (both layouts of smithy and brewery); work yards stay pixel art
 2026-12-05 10:46 UTC  PR #303: chat-history: PRs #301 and #302
 2026-12-05 11:32 UTC  PR #304: The painted world, part 3: gatherers, mines and quarries, alehouse, town house, market and the town's buildings, animal farms and the fishery painted (59 pictures)
+2026-12-05 11:32 UTC  PR #305: chat-history: PRs #303 and #304
+2026-12-05 12:05 UTC  PR #306: The painted world, part 3 done: defences, black powder workshops, stone circle and a company's camp painted (76 pictures); a burning building's ash shows over its picture
