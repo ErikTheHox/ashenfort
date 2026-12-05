@@ -5160,6 +5160,8 @@ Answered:
   Exploring: Yes, for you and villagers (Recommended)
   Town hall: Finished at once (Recommended)
 I want to be able to place "walk" lines for a troop i wnat to be able to place path lines like multple check points they need to pass
+pull the latest and tell me what you can work on for the texture rework, or if there is otehr wors
+yes do your recomandation, make sure you are alone on the task
 
 == Session 26336154 (2026-12-04) ==
 lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games
