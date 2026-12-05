@@ -5167,6 +5167,8 @@ Answered:
   Exploring: Yes, for you and villagers (Recommended)
   Town hall: Finished at once (Recommended)
 I want to be able to place "walk" lines for a troop i wnat to be able to place path lines like multple check points they need to pass
+pull the latest and tell me what you can work on for the texture rework, or if there is otehr wors
+yes do your recomandation, make sure you are alone on the task
 
 == Session 26336154 (2026-12-04) ==
 lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games
@@ -5990,3 +5992,4 @@ now what is next that no agent started on
 2026-12-05 16:44 UTC  PR #314: Leftovers of the building audit fixed, each shown by running first (bench goods kept when pulled down, a camp tent's number, a moat's gap at a later gatehouse, kit counted where recruits fetch it, the thunder mortar a work, a mine's pair fed late, a kiln's last coal, forage not the workplace's, straw past a full pile); the re-runs hold; wounds heal
 2026-12-05 16:56 UTC  PR #320: The people drawn finer: research - four ways weighed, painted parts seen from straight above recommended; nothing built
 2026-12-05 16:58 UTC  PR #321: Map number on the new game page (MAP NO.: the same number, map and size make the same map), and the game's map shown in the game menu
+2026-12-05 17:07 UTC  PR #318: The painted world greys in the fog as the pixel art does; its land textures cost less to work out

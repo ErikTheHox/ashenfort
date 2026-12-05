@@ -979,8 +979,9 @@ Run by hand:
 - `a_field_is_the_same_as_the_plain_build`: A field is the same, direction for direction, as the plain build: map-wide, and in windows at the edge and in the middle.
 - `map_wide_field_speed` (run by hand): How long a map-wide flow field takes on a 4,096-cell grid (the 16,384 px map's) - run by hand: `cargo test --release --test field_speed -- --ignored --nocapture`.
 
-### `tests/fog.rs` (1)
+### `tests/fog.rs` (2)
 
+- `the_fog_leaves_the_painted_worlds_holes`: Out of sight the frame is fogged, but not its holes onto the painted world: that is fogged as it is painted.
 - `the_fog_hides_the_dead_but_marks_the_main_army`: The dead are seen only near the town's own; the main army is marked, a raiding party is not; a lair once seen stays known; and the debug tools' switch shows it all
 
 ### `tests/fight.rs` (8)
