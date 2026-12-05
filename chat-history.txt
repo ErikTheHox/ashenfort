@@ -5227,6 +5227,7 @@ now what is leftr to work on this texture refacoring
   Desktop: Keep them built in (Recommended)
 lets make rivers fordable for soldiers like the enmy can
 but lakes is not fordable, or passable
+MNake rods on stone visible by making it darker
 
 == What came of it: pull requests merged into main ==
 
@@ -6037,3 +6038,4 @@ but lakes is not fordable, or passable
 2026-12-05 18:49 UTC  PR #330: Into the dark - stops never refused, ways over the land known, fighting back on the march, war notices, a sure Shift
 2026-12-05 18:50 UTC  PR #327: The battle music is the fighting - it starts on the first blow between the dead and the town and fades out over 5 s, 5 s after the last (not on the dead's nearness)
 2026-12-05 19:12 UTC  PR #328: Trees - green maples in summer, the seasons fading in over a day, forests a fifth thinner
+2026-12-05 19:33 UTC  PR #333: Roads and paths over bare rock drawn darker, the more trodden the darker, in both looks

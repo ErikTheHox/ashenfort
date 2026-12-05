@@ -14,7 +14,7 @@ mod particles;
 pub mod pictures;
 
 use crate::peaks;
-use crate::config::{ZOOMS, HORSES_PER_MINE, NODE_REACH, SULPHUR_PIT, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
+use crate::config::{ZOOMS, HORSES_PER_MINE, NODE_REACH, SULPHUR_PIT, OLD_RUT, RUT_SHOW, ROCK_WORN_DARK, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
 use crate::rng::{hash01, hash2, smoothstep, tile_noise};
 use crate::sim::building::{Kind, Labour, NONE};
 use crate::sim::npc::{Cargo, State};
@@ -672,6 +672,13 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
             }
         }
     };
+    // A way worn over bare rock darker, the more trodden the darker (the
+    // owner, 2026-12-05: "MNake rods on stone visible by making it
+    // darker"): the rock's own colour barely turns, and painted, the rock's
+    // texture lies over it whole. As light, so it falls on the painting too.
+    if cov == C_NONE && can == 0 && w.ground[i] == G_ROCK {
+        f = (f as f32 * (1.0 - ROCK_WORN_DARK * worn_share(wear))) as u32;
+    }
     // Shading of the slopes, lit from the north-west, to give the land shape:
     // faint on the lowland, strong high on the mountainsides.
     if !peak {
@@ -1161,6 +1168,12 @@ fn glint(scene: &Scene, x: usize, y: usize, g: u8, lvl: usize) -> Option<Rgb> {
     } else {
         None
     }
+}
+
+/// How worn ground is, 0 up to trampled to 1 packed.
+#[inline]
+fn worn_share(wear: u8) -> f32 {
+    (wear.saturating_sub(WEAR_TRAMPLED) as f32 / (WEAR_PACKED - WEAR_TRAMPLED) as f32).min(1.0)
 }
 
 /// How bare painted ground is, 0 grass to 255 earth: by its wear, from
