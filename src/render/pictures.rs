@@ -46,7 +46,7 @@ macro_rules! picture {
 /// (0 thatch, 1 shingles, 2 tiles), a town house under each; a farm only as
 /// farms stand since 2026-11-25 (`FARM_LAYOUT`): one from an older save is
 /// drawn as before.
-pub const PICTURES: [Picture; 76] = [
+pub static PICTURES: [Picture; 76] = [
     picture!(TownHall, 0, None, 64.0, "town_hall"),
     picture!(Tower, 0, None, 48.0, "tower"),
     picture!(House, 1, Some(0), 48.0, "house_l_thatch"),
