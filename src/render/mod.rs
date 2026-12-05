@@ -457,8 +457,8 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
                 && match w.ground[i] {
                     // (Water not turned to ice, and not drawn bright: `glint`.
                     // A stream's thin top is no lake: snow lies on it.)
-                    G_WATER | G_DEEP => pal.ice < 0.5 && glint(scene, x, y, w.ground[i]).is_none(),
-                    G_SEA => glint(scene, x, y, G_SEA).is_none(),
+                    G_WATER | G_DEEP => pal.ice < 0.5 && glint(scene, x, y, w.ground[i], 0).is_none(),
+                    G_SEA => glint(scene, x, y, G_SEA, 0).is_none(),
                     G_DITCH => pal.ice < 0.5 && !(wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll)),
                     _ => !(wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll)),
                 }));
@@ -626,7 +626,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
                 if g == G_ROCK && wear < 24 && (h >> 16) & 63 == 0 {
                     // Now and then a tuft in a crack of the rock.
                     pal.scrub
-                } else if let Some(c) = glint(scene, x, y, g) {
+                } else if let Some(c) = glint(scene, x, y, g, lvl as usize) {
                     c
                 } else {
                     pal.ground[g as usize][lvl as usize]
@@ -1026,9 +1026,9 @@ fn land_of(g: u8) -> u8 {
 /// A pixel of water drawn bright, if it is one: a trickle down a
 /// mountainside, foaming as it runs; surf breaking on the shore; rain
 /// rippling it, as it does the puddles - the harder it rains, the more,
-/// most under the bands sweeping over. (Painted, these stay the frame's,
-/// over the painted water.)
-fn glint(scene: &Scene, x: usize, y: usize, g: u8) -> Option<Rgb> {
+/// most under the bands sweeping over, in the water's shade `lvl`.
+/// (Painted, these stay the frame's, over the painted water.)
+fn glint(scene: &Scene, x: usize, y: usize, g: u8, lvl: usize) -> Option<Rgb> {
     let Scene { w, pal, noise, flicker, .. } = *scene;
     if !is_water(g) {
         return None;
@@ -1044,7 +1044,7 @@ fn glint(scene: &Scene, x: usize, y: usize, g: u8) -> Option<Rgb> {
     } else if g == G_WATER && scene.ruts && hash2(x as u32, y as u32, flicker / 4) & 3 == 0 && SIDES.iter().any(|d| near(d).is_some_and(|n| !is_water(n))) {
         Some(palette::mix(water, [214, 224, 230], 0.6))
     } else if scene.ruts && pal.rain > 0.0 && (hash2(x as u32, y as u32, flicker) & 255) < (pal.rain * (1.0 + 30.0 * rain_gust(noise, scene.gust, x as f32, y as f32))) as u32 {
-        Some(palette::mix(water, [220, 228, 234], 0.5))
+        Some(palette::mix(pal.ground[g as usize][lvl], [220, 228, 234], 0.5))
     } else {
         None
     }
