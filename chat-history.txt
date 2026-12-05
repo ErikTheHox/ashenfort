@@ -6045,3 +6045,4 @@ MNake rods on stone visible by making it darker
 2026-12-05 18:49 UTC  PR #330: Into the dark - stops never refused, ways over the land known, fighting back on the march, war notices, a sure Shift
 2026-12-05 18:50 UTC  PR #327: The battle music is the fighting - it starts on the first blow between the dead and the town and fades out over 5 s, 5 s after the last (not on the dead's nearness)
 2026-12-05 19:33 UTC  PR #333: Roads and paths over bare rock drawn darker, the more trodden the darker, in both looks
+2026-12-05 19:47 UTC  PR #334: The map more dangerous from the start - wanderers from the lairs, free bands, a safe circle round the start, newcomers spared
