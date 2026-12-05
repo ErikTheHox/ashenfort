@@ -5190,6 +5190,10 @@ keep the other agent updated with git
 in the future alwas commit what you start working on before starting it
 now what is next that no agent started on
   Next task: Map number field (Recommended)
+now what is leftr to work on this texture refacoring
+  Painted next: Textures out of the binary (Recommended)
+  Browser: Fetch when switched on (Recommended)
+  Desktop: Keep them built in (Recommended)
 
 == What came of it: pull requests merged into main ==
 

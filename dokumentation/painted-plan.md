@@ -188,9 +188,14 @@ there.
   pixel size 2): the processor's work 4.9 / 5.1 ms in the town, 5.1 / 5.4 in a wood, and at
   4 world pixels 17.4 / 18.8; the software renderer's frame rate 25 / 17, 18 / 11 and
   22 / 16 (the snow a pass over the screen, the ice a texture more in the water's).
-- **Size** (under way 2026-12-05: session dev-1a, branch `painted-textures-loaded`, the
-  textures out of the game's file): the textures are in the game itself, whether the painted world is on or not, the
-  browser's too: 12.9 MB of pictures on 2026-12-05, every building's (a building's about 80
+- **Size:** on the desktop the textures are in the game itself, whether the painted world is
+  on or not, and decoded the first time it shows; in a browser they are files beside the page
+  (`painted/`, `tools/build.sh web`), fetched only the first time the painted world is
+  switched on (2026-12-05, the owner's choice: the desktop stays one file; *In a browser* in
+  [architecture.md](architecture.md)). Till then the browser's game was 37.5 MB, 6.2 MB
+  before the painted world: the buildings' pictures were built in three times over
+  (`PICTURES` a `const`, copied at each of its three uses; a `static` since), 15 MB in every
+  build. Since: the browser's 6.5 MB, the Linux build 64 MB (79.4 MB before). 12.9 MB of pictures on 2026-12-05, every building's (a building's about 80
   KB), the three woods (about 600 KB each), the land's six (1 MB together), the three
   strips (0.4 MB), the fields' eleven (1.2 MB), the broadleaves' autumn and winter pictures
   (0.5 MB) and their woods from afar in those seasons (2.2 MB), snow and ice (0.2 MB): 15.9 MB.
