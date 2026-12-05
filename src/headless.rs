@@ -4614,6 +4614,7 @@ fn explore(args: &Args) {
     for at in [(home.0 - 200.0, home.1 + 60.0), (home.0 - 60.0, home.1 + 60.0)] {
         let _ = s.game.apply(Command::Then(company, at));
     }
+    let _ = s.game.apply(Command::Patrol(company));
     s.picked = vec![company];
     shot(&mut s, "way", 1);
     s.picked.clear();

@@ -400,7 +400,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `horde` | Thirty skeletons, a giant and three hounds (since 2026-12-01: hunting about the raid) coming in on a town through a band of forest (`--size 512`), arrayed as a raid comes (`dead::Muster`): spread out on the way (`horde_coming`), coming out of the wood in ranks and halting before the town (`horde_forest`), up against the town hall (`horde_through`), and the trodden way and the giant's cut left behind (`horde_trail`); prints how wide the crowd is and how far apart |
 | `giants` | A giant and four skeletons at a wall sealed against rock: on the way in, the club brought down on the wall, the gap with the giant through, and the builders raising it again; then a ballista behind the wall shooting a second giant down (see `dokumentation/giants/`; `--size 512`) |
 | `cannon` | Black powder: a cannon tower set onto a wall, its crew of four at the cannon (`cannon_tower`), and 64 skeletons (`AF_DEAD` for more) coming in close order - a shell on its way (`cannon_shot`), its burst (`cannon_burst`), its wave of fire (`cannon_fire`), the ground after (`cannon_after`); prints how many of the dead each shell felled (7, 8, 8, 6, 8, then fewer as they thin) |
-| `explore` | A new game as it starts (since 2026-12-04): the town hall and its four militia close up and from afar, the hall's PLAN and ARMY tabs, the militia's way with its stops, and the map after the militia's walk 640 px west |
+| `explore` | A new game as it starts (since 2026-12-04): the town hall and its four militia close up and from afar, the hall's PLAN and ARMY tabs, the militia's way with its stops made a patrol, and the map after the militia's walk 640 px west |
 | `lairs` | The dead asleep on a new map (since 2026-12-03): each lair printed; the home iron's, one with giants, a camp and a small group in the woods close by, and the whole map |
 | `salvage` | Pulled down by the player (2026-12-01): a storage yard full of wood, stone, coal, iron ore and clay and a smithy pulled down, their stacks printed and shown (`salvage_stacks`), then a house marked over the smithy's stack (`salvage_site`) |
 | `mortar` | Magic, the top weapon (2026-12-01): a thunder mortar 60 px behind a wall, its crew of six (`thunder_mortar`), 96 skeletons and 2 giants (`AF_DEAD`, `AF_GIANTS`) coming in close order - a shell high on its arc (`thunder_shot`), its burst with the forks of lightning (`thunder_burst`), its fire (`thunder_fire`); prints what each shell felled |
@@ -984,8 +984,9 @@ Run by hand:
 - `the_fog_leaves_the_painted_worlds_holes`: Out of sight the frame is fogged, but not its holes onto the painted world: that is fogged as it is painted.
 - `the_fog_hides_the_dead_but_marks_the_main_army`: The dead are seen only near the town's own; the main army is marked, a raiding party is not; a lair once seen stays known; and the debug tools' switch shows it all
 
-### `tests/fight.rs` (8)
+### `tests/fight.rs` (9)
 
+- `a_patrol_goes_round_its_stops`: PATROL turns the way a company is sent on into a round, back by where it stood: it passes its first stop again, and any other order ends it.
 - `shift_with_the_right_button_adds_stops_to_the_way`: Shift with the right click adds stops to the picked company's way: it passes each in turn, and any other order drops them.
 - `ctrl_with_the_right_button_sends_a_company_fighting`: Ctrl with the right click, or with the line drawn, sends the picked company on fighting; without it, on past the dead.
 - `a_company_still_gathering_forms_up_first`: Called out just now, its soldiers still far from their places, a company forms up before it attacks.
