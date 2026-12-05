@@ -8550,7 +8550,8 @@ fn far_food_gets_a_barn_and_a_far_workshop_a_yard() {
 /// The war map flags what wants the commander's hand: a broken wall
 /// section, a garrison raising soldiers without the kit for them, one with
 /// soldiers and no food, a tower low on arrows - and each flag goes once it
-/// is put right.
+/// is put right: the kit by bows in an armory, where its recruits fetch
+/// them (only the garrison's own store was counted till 2026-12-05).
 #[test]
 fn the_war_map_flags_breaches_kit_food_and_arrows() {
     use ashenfort::render::{war_alerts, WarAlert};
@@ -8575,7 +8576,8 @@ fn the_war_map_flags_breaches_kit_food_and_arrows() {
     assert_eq!(flags(&game), vec![WarAlert::Breach, WarAlert::NoKit, WarAlert::NoFood, WarAlert::LowArrows]);
     game.buildings[section as usize].as_mut().unwrap().broken = false;
     game.put(tower, Cargo::Arrows, TOWER_ARROWS);
-    game.put(archery, Cargo::Bows, 6);
+    let armory = game.place_built(pose(Kind::Armory, 380.0, 420.0, 0.0, -1.0)).unwrap();
+    game.put(armory, Cargo::Bows, 6);
     // (Potatoes: soldiers eat any of `MEALS`.)
     game.put(archery, Cargo::Potatoes, 10);
     assert_eq!(flags(&game), vec![], "all put right");

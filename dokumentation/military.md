@@ -13,8 +13,9 @@ swordsmen, bowmen and militia. The history below still speaks of them.
 **One garrison since 2026-11-26** (the owner's): the bowmen's and the swordsmen's garrisons are
 one, the GARRISON (the swordsmen's look and picture). Its panel has one company size and a row
 for each troop, as a smith's recipe (since 2026-11-26, the owner: "have paths for the soldiers
-like smiths, show all possible versions"): the kit a recruit takes, with what its store holds -
-red short of the company being hired - `>` the troop, and its own `HIRE`; each company is of the arm it was hired as
+like smiths, show all possible versions"): the kit a recruit takes, with how much of it its
+recruits can have - in its store, an armory, another store or on a smith's shelf, less what is
+claimed (since 2026-12-05; its own store only before) - red short of the company being hired - `>` the troop, and its own `HIRE`; each company is of the arm it was hired as
 (`Company::arm`), up to 60 strong, as many companies as the player likes. It keeps every arm's kit.
 Where the text below speaks of a bowmen's or a swordsmen's garrison, it is this one.
 
@@ -456,7 +457,9 @@ other castle-building games; the rules are our own.
   following a fight zoomed out. Since 2026-11-19 it also marks what wants the commander's hand,
   each with a small sign ringed dark: a wall section or gatehouse knocked down and not yet raised
   again (an orange cross, on the wall); a garrison raising soldiers without the kit for the next one
-  (a yellow shield); a garrison with soldiers and no food in store (a yellow bowl); a tower under half
+  anywhere its recruits fetch it - its own store, an armory or another store, a smith's shelf, less
+  what recruits on their way have claimed (`Game::kit_to_hand`; till 2026-12-05 its own store only,
+  and the hire panel the same: both red beside a full armory) - (a yellow shield); a garrison with soldiers and no food in store (a yellow bowl); a tower under half
   its arrows, or a ballista or another engine under half of what it shoots (a yellow arrow). Several
   at one building stand side by side above it. The war panel counts them, each by the sign the war map
   draws (`render::war_alerts`): breaches, no kit, no food, low arrows. And since 2026-11-27 (the

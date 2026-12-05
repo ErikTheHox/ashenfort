@@ -853,7 +853,7 @@ impl Game {
             let ballista = b.kind().gun();
             let stocked = |arm: Arm| {
                 let gear: &[(Cargo, u32)] = if ballista { &[] } else { kit(arm) };
-                !gear.iter().any(|&(c, n)| self.kit_sources(c, g as u16).map(|(_, have)| have).sum::<u32>() < n + self.kit_claimed(c))
+                !gear.iter().any(|&(c, n)| self.kit_to_hand(c, g as u16) < n)
             };
             // (No bow in store: a villager with their own will do.)
             let kitted = |arm: Arm| {
@@ -926,6 +926,15 @@ impl Game {
             };
             (have > 0).then_some((i, have))
         })
+    }
+
+    /// How much of a piece of kit garrison `g`'s recruits can still have:
+    /// what lies anywhere they fetch it from (`kit_sources`), less what
+    /// recruits on their way have claimed. (The hire panel and the war map
+    /// counted only the garrison's own store till 2026-12-05, and showed
+    /// red beside a full armory.)
+    pub fn kit_to_hand(&self, c: Cargo, g: u16) -> u32 {
+        self.kit_sources(c, g).map(|(_, have)| have).sum::<u32>().saturating_sub(self.kit_claimed(c))
     }
 
     /// How much of a good recruits on their way have yet to fetch.

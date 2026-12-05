@@ -13,7 +13,8 @@ shown by running it - only then fixed, with a test where it is worth one.
    put up after a kitchen tent was brought down was the camp's kitchen from then on).
 4. No gap in a moat when a gatehouse is cut into the wall later. **Fixed** (shown: 213 moat
    pixels before a gatehouse cut in after its moat; stakes the same).
-5. The hire panel red beside a full armory.
+5. The hire panel red beside a full armory. **Fixed** (shown: the war map's no-kit sign up
+   while five recruits were kitted from the armory beside it).
 6. The thunder mortar missing from `Kind::work`.
 7. "HORSES NOT FED" on the day horses arrive.
 8. A kiln stopped with 1 to 4 coal left.
