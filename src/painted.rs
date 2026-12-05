@@ -43,7 +43,8 @@ void main() {
 /// the ground is; the grass and the earth repeat every `tile` world pixels,
 /// the earth set off from the grass so their seams do not meet; `tone` is
 /// a soft noise that makes the grass come in lighter and darker patches and
-/// gives a road its ragged edge.
+/// gives a road its ragged edge; `grass_season` and `earth_season` turn
+/// them as the frame's ground turns (`palette::turned`).
 const GROUND: &str = "#version 100
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -58,10 +59,12 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform vec3 grass_season;
+uniform vec3 earth_season;
 void main() {
     vec2 w = origin + uv * span;
-    vec3 g = texture2D(grass, w / tile).rgb;
-    vec3 d = texture2D(earth, (w + vec2(37.0, 71.0)) / tile).rgb;
+    vec3 g = min(texture2D(grass, w / tile).rgb * grass_season, 1.0);
+    vec3 d = min(texture2D(earth, (w + vec2(37.0, 71.0)) / tile).rgb * earth_season, 1.0);
     float broad = texture2D(tone, w / (tile * 5.0)).r;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
     float bare = texture2D(Texture, uv).a;
@@ -481,7 +484,13 @@ impl Painted {
             VERTEX,
             GROUND,
             &["grass", "earth", "tone"],
-            vec![UniformDesc::new("origin", UniformType::Float2), UniformDesc::new("span", UniformType::Float2), UniformDesc::new("tile", UniformType::Float1)],
+            vec![
+                UniformDesc::new("origin", UniformType::Float2),
+                UniformDesc::new("span", UniformType::Float2),
+                UniformDesc::new("tile", UniformType::Float1),
+                UniformDesc::new("grass_season", UniformType::Float3),
+                UniformDesc::new("earth_season", UniformType::Float3),
+            ],
             BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
             None,
         );
@@ -698,6 +707,10 @@ impl Painted {
         self.ground.set_uniform("origin", vec2(ox.rem_euclid(lot) as f32, oy.rem_euclid(lot) as f32));
         self.ground.set_uniform("span", vec2(fw as f32 * z, fh as f32 * z));
         self.ground.set_uniform("tile", PAINTED_TILE);
+        // (The painted grass and earth are summer's.)
+        let yf = game.clock.year_frac();
+        self.ground.set_uniform("grass_season", Vec3::from(palette::turned(palette::GRASS, yf)));
+        self.ground.set_uniform("earth_season", Vec3::from(palette::turned(palette::DIRT, yf)));
         self.ground.set_texture("grass", self.grass.clone());
         self.ground.set_texture("earth", self.earth.clone());
         self.ground.set_texture("tone", self.tone.clone());
