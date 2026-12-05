@@ -3522,9 +3522,10 @@ impl Game {
         }
     }
 
-    /// Is this pixel a stream's water, which soldiers and the dead wade
-    /// (`Nav::wade`): shallow water in a stream's cell or beside one - its
-    /// edge in a cell left open; or a moat's.
+    /// Is this pixel water soldiers and the dead wade (`Nav::wade`): a
+    /// stream's or a river's (`nav::wades`; a river's since 2026-12-05, the
+    /// owner's: "lets make rivers fordable for soldiers like the enmy can"),
+    /// never a lake's; or a moat's.
     pub(super) fn wades(&self, x: f32, y: f32) -> bool {
         if !self.world.inside(x as i32, y as i32) {
             return false;
@@ -3534,11 +3535,7 @@ impl Game {
         if self.world.cover[i] == M_MOAT || (self.world.cover[i] == M_SITE && self.world.moat_bank(x, y)) {
             return true;
         }
-        if self.world.ground[i] != G_WATER {
-            return false;
-        }
-        let (cx, cy) = (x as i32 / CELL as i32, y as i32 / CELL as i32);
-        (-1..=1).any(|dy| (-1..=1).any(|dx| self.nav.stream_at(cx + dx, cy + dy)))
+        super::nav::wades(&self.world, &self.nav, x, y)
     }
 
     /// In water, not on a bridge, or in a moat: soldiers and the dead wade

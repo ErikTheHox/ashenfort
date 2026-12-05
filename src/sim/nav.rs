@@ -255,8 +255,8 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
     if base == 0 && building == 0 && deep == 0 && narrow(world, cx, cy, WADE_WIDEST, false) {
         return (0, WADE_MARK);
     }
-    // Shut by a river alone - no sea, no rock: the dead wade it
-    // (`Nav::dead_costs`), soldiers and villagers do not.
+    // Shut by a river alone - no sea, no rock: the dead and soldiers wade
+    // it (`Nav::dead_costs`, `Nav::wade`), villagers do not.
     if base == 0 && building == 0 && hard == 0 && water >= half && narrow(world, cx, cy, RIVER_WIDEST, true) {
         return (0, RIVER_MARK);
     }
@@ -326,7 +326,8 @@ fn narrow(world: &World, cx: usize, cy: usize, widest: u32, deep: bool) -> bool 
 const CLIMB_MARK: u8 = 255;
 const STONE_MARK: u8 = 254;
 const WADE_MARK: u8 = 253;
-/// And one shut by a river, which the dead alone wade.
+/// And one shut by a river, which soldiers and the dead wade (soldiers
+/// since 2026-12-05); villagers do not.
 const RIVER_MARK: u8 = 250;
 /// And one shut by the land itself: a mountain's rock, or water no one
 /// wades (a lake, the sea, a river too broad for the dead).
@@ -807,7 +808,12 @@ impl Nav {
         for y in y0..=y1.min(n.saturating_sub(1)) {
             for x in x0..=x1.min(n.saturating_sub(1)) {
                 let i = y * n + x;
-                self.wade[i] = if self.cost[i] == 0 && self.base[i] == 0 && self.wear[i] == WADE_MARK { COST_WADE as u8 } else { self.cost[i] };
+                // (A river's too since 2026-12-05, the owner's: soldiers ford it as the dead do.)
+                self.wade[i] = match (self.cost[i], self.base[i], self.wear[i]) {
+                    (0, 0, WADE_MARK) => COST_WADE as u8,
+                    (0, 0, RIVER_MARK) => COST_RIVER as u8,
+                    _ => self.cost[i],
+                };
             }
         }
     }
@@ -978,12 +984,17 @@ impl Nav {
         if cx < 0 || cy < 0 || cx >= self.n as i32 || cy >= self.n as i32 { 0 } else { self.wade[cy as usize * self.n + cx as usize] }
     }
 
-    /// Is this cell shut by a stream, which soldiers and the dead wade?
+    /// Is this cell shut by a stream, which soldiers and the dead wade
+    /// (not a river: `river_at`)?
     pub fn stream_at(&self, cx: i32, cy: i32) -> bool {
-        self.cost_at(cx, cy) == 0 && self.wade_at(cx, cy) != 0
+        cx >= 0 && cy >= 0 && cx < self.n as i32 && cy < self.n as i32 && {
+            let i = cy as usize * self.n + cx as usize;
+            self.cost[i] == 0 && self.base[i] == 0 && self.wear[i] == WADE_MARK
+        }
     }
 
-    /// Is this cell shut by a river, which the dead wade (RIVER_WIDEST)?
+    /// Is this cell shut by a river, which soldiers and the dead wade
+    /// (RIVER_WIDEST; soldiers since 2026-12-05)?
     pub fn river_at(&self, cx: i32, cy: i32) -> bool {
         cx >= 0 && cy >= 0 && cx < self.n as i32 && cy < self.n as i32 && {
             let i = cy as usize * self.n + cx as usize;
@@ -1676,4 +1687,27 @@ mod tests {
         let field = build_field(&dead, n, (28, 15), None);
         assert_ne!(field.dir_at(4, 15), DIR_NONE, "through the pass to the far side");
     }
+}
+
+/// Is this pixel water soldiers and the dead wade (`Game::wades`, the
+/// dead's `Lay::wades`): a stream's shallow water, or a river's, shallow or
+/// deep (RIVER_WIDEST: the dead since 2026-11-29, soldiers since
+/// 2026-12-05) - in the cell or beside it, its edge in a cell left open. A
+/// lake's and the sea's are nobody's.
+pub fn wades(world: &World, nav: &Nav, x: f32, y: f32) -> bool {
+    if !world.inside(x as i32, y as i32) {
+        return false;
+    }
+    let g = world.ground[world.idx(x as usize, y as usize)];
+    if g != G_WATER && g != G_DEEP {
+        return false;
+    }
+    let c = CELL as i32;
+    let (cx, cy) = (x as i32 / c, y as i32 / c);
+    // (A river's water in a river's own cell, or in an open cell beside
+    // one - not in a shut cell beside it: at a river's mouth that is the
+    // lake's, with no way on, and one pushed in there stood in it.)
+    let own = nav.river_at(cx, cy);
+    let open = nav.cost_at(cx, cy) != 0;
+    (-1..=1).any(|dy| (-1..=1).any(|dx| g == G_WATER && nav.stream_at(cx + dx, cy + dy) || (own || open) && nav.river_at(cx + dx, cy + dy)))
 }
