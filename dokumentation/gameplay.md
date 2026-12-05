@@ -96,7 +96,9 @@ when the first wave comes (since 2026-11-28; how hard the dead press from 2026-1
 ([military.md](military.md), *The dead*). It opens on a valley of the normal size, DEFAULT. Only a large map of open land has room for a sea (a half of at least `COAST_MIN`, 2600 px: since 2026-12-01 the normal map, 4096, has none).
 
 Forest is the land's default state: dense, closed forest covers more than half of the
-map, with open land where it happens to fall - nothing special about the middle, where the
+map (a fifth thinner since 2026-12-05, `FOREST_SHARE`: the owner, "now there is to many trees" -
+each tree gives the logs it did; saved games are thinned too when loaded, what was felled,
+planted or built kept, and a few more loose stones lie where trees no longer stand), with open land where it happens to fall - nothing special about the middle, where the
 old roads cross (since 2026-11-18 there is no glade there, nor a band of thicker forest round
 it): you pick where to settle, and the first houses are built of the trees standing where the
 town will be. But where the camera starts there is always a steppe (since 2026-11-26, the
