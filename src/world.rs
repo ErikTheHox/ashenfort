@@ -2455,7 +2455,7 @@ impl World {
     /// Chance of a tree at a point: the forest's natural density there, less on
     /// rock, none on sand or water or above the treeline, nor on the steppe
     /// round the start (START_STEPPE), nor on the home hills' rock (so they
-    /// are seen).
+    /// are seen); of all that, FOREST_SHARE.
     pub fn forest_chance(&self, x: f32, y: f32) -> f32 {
         let g = self.ground[(y as usize).min(self.size - 1) * self.size + (x as usize).min(self.size - 1)];
         if matches!(g, G_ROCK | G_COAL | G_IRON) && self.home.iter().any(|&(hx, hy, _)| (hx - x).powi(2) + (hy - y).powi(2) < HOME_ROCK * HOME_ROCK) {
@@ -2467,7 +2467,7 @@ impl World {
         let (sx, sy) = self.start();
         let ragged = (fbm(x / 70.0, y / 70.0, 2, self.seed ^ 0xE5) - 0.5) * STEPPE_EDGE;
         let steppe = smoothstep(START_STEPPE, START_STEPPE + STEPPE_EDGE, (x - sx).hypot(y - sy) + ragged);
-        forest_density(x, y, self.seed) * TREE_FACTOR[g as usize] * treeline * steppe
+        forest_density(x, y, self.seed) * TREE_FACTOR[g as usize] * treeline * steppe * FOREST_SHARE
     }
 
     /// Grows a tree of the given crown radius; its species follows the region.
