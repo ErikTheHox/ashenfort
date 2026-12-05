@@ -3326,7 +3326,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      of each kind of crown (oak, birch, spruce) and how lit they are; each kind's wood
      (`assets/painted/forest_*.png`, 512 px for `FOREST_TILE` world pixels, mipmapped,
      repeating, made by `tools/forest_tiles.py`) mixed by those shares, brightened and dimmed
-     by the light (0.6 to 0.95) and a broad noise, laid over the ground by their sum. The trees
+     by the light (0.6 to 0.95) and a broad noise, laid over the ground by their sum. The oak
+     and the birch wood are the season's (`LOOK` of `time::season_pos`'s two seasons, spring
+     and summer one look, then autumn, winter), the next season's mixed in by `turn`. The trees
      one by one (6 and 7) are not drawn there.
   5. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
      first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
@@ -3334,10 +3336,13 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   6. The trees' shadows by day (after the buildings, so they fall on roofs too): each tree's picture in black at 38%, moved the way the frame's
      shadows fall (by the hour), longer when the sun is low.
   7. The trees: every standing tree in view (`World::standing`, by `TREE_CELL`) and a crown past
-     its edges, from one 512 px atlas made at load (a kind to a row; each picture 112 px in a 128
-     px cell, its see-through pixels given its mean colour so its smaller copies keep no fringe).
-     Kind, picture and turn come from a hash of the tree's place. A crown is `r * PAINTED_CROWN`
-     across.
+     its edges, from one 1,024 px atlas made at load (`cell_of`: a kind to a row, a picture to a
+     column - summer's at the left of the top four rows, autumn's at their right, winter's
+     below; each picture 112 px in a 128 px cell, its see-through pixels given its mean colour
+     so its smaller copies keep no fringe). Kind, picture and turn come from a hash of the
+     tree's place; its look is the season's (`LOOK`), or the next season's once the change
+     between them has passed a second hash of its place, so a wood turns tree by tree. A
+     spruce's is summer's all year. A crown is `r * PAINTED_CROWN` across.
   8. The light (`SHADE`): the light texture, multiplied into all of it.
 - **The window's alpha:** partly see-through pixels drawn over the painting with the usual blend
   would lower the window's alpha, and a browser page composites its canvas by it (pale rings

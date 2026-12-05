@@ -1,4 +1,4 @@
-# The painted world (plan, 2026-12-05; parts 1 to 4 built)
+# The painted world (plan, 2026-12-05; parts 1 to 5 built, part 6 begun)
 
 The owner (2026-12-04): "lets remake the game in higher definition with real textures. like a
 million orcs". The textures were made with PixelLab and shown on a preview page; of five kinds
@@ -51,7 +51,8 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
    walls, moats, stakes and bridges; fields, kitchen gardens and yards. Snow goes with the
    seasons (part 6).
 6. **The seasons:** the trees' and the ground's season pictures, snow on the roofs, and the
-   change from one season to the next.
+   change from one season to the next. In three steps (2026-12-05): the trees' seasons
+   (built), snow and ice, the grass's season tint.
 
 ## How it looks (part 1)
 
@@ -93,6 +94,12 @@ Screenshots in [painted/](painted/README.md).
   of its kind, and how it is turned, comes from where the tree stands, so a tree is the same
   tree every frame. By day each casts a soft shadow the way the frame's own shadows fall,
   longer when the sun is low. A felled, burnt or cleared tree is gone at once, as in the frame.
+  **The seasons** (part 6): the oak, the birch and the maple green in spring and summer,
+  turned in autumn (an oak rust and brown, a maple red, a birch golden), bare in winter; the
+  spruce the same all year. Each tree's look follows the frame's crowns: a season's look at its
+  middle, changing to the next's between two middles - each tree at its own moment, so a wood
+  turns tree by tree (`time::season_pos`). From afar the woods blend from one season's into the
+  next's.
 - **The light:** everything the frame does to the ground's light holds for the painting: the
   slopes' shading, the shadows of buildings and people, night, the lamps' and fires' glow, the
   clouds' shadows, the fog of war (it dims the painting; it does not grey it yet).
@@ -133,8 +140,9 @@ there.
 
 ## Known limits of the test
 
-- **Winter:** the trees stay green and the painted roofs and walls take no snow until the
-  seasons; snow on the ground shows as pixel art, and so does the ice. A paved road shows bare cobbles
+- **Winter:** the trees are bare, but no snow lies on them, nor on the painted roofs and
+  walls, until the second step of the seasons; snow on the ground shows as pixel art, and so
+  does the ice. A paved road shows bare cobbles
   when the frame has snow in their joints.
 - **Buildings:** every one with something standing. The training ground, the yard and the
   large yard have nothing standing on them to paint, nor a salvage stack or a powder mine:
@@ -166,7 +174,8 @@ there.
 - **Size:** the textures are in the game itself, whether the painted world is on or not, the
   browser's too: 12.9 MB of pictures on 2026-12-05, every building's (a building's about 80
   KB), the three woods (about 600 KB each), the land's six (1 MB together), the three
-  strips (0.4 MB) and the fields' eleven (1.2 MB).
+  strips (0.4 MB), the fields' eleven (1.2 MB), the broadleaves' autumn and winter pictures
+  (0.5 MB) and their woods from afar in those seasons (2.2 MB): 15.7 MB.
 
 ## Making a picture (since 2026-12-05)
 
@@ -239,4 +248,12 @@ picture was made too and not used: the earth serves), made seamless by `fields/p
 cut at the height whose rows best match its first rows, so the wrap joins like rows, and
 joined across over a copy rolled half across along a wavy line down it, so the rows run on;
 graded to 1.15 times the pixel art's brightness, its hue followed a little; 256 px for 64
-world pixels.
+world pixels. The trees' seasons (part 6): `oak_0_autumn` ... `maple_1_winter`, each summer
+picture on white at 512 px repainted by PixelLab's edit by text ("the same oak tree in
+autumn: its leaves turned rust orange and brown" and in winter "bare: no leaves at all, only
+its dark grey-brown trunk, thick crooked branches and fine twigs"; 25 generations each), made
+128 again (`seasons/paint.py` in `~/ashenfort-hd`): autumn's cut by its summer picture's
+outline, near-white between the leaves see-through (one maple's pale specks too); winter's
+lifted off its white (each pixel as see-through as it is near white, the white taken back out
+of its colour) within the summer crown's reach. `forest_oak_autumn` to `forest_birch_winter`
+by `tools/forest_tiles.py`, each tree where it stands in summer's wood.
