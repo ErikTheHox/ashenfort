@@ -150,15 +150,20 @@ The tunes when calm: `tavern` of an evening with `CROWD_FEW` by an inn in sight 
 else `winter_day` by day with snow at half or more, else `town_day` or `town_night`. The title
 menu's scene is heard as a town is; the loading screen is quiet (`hush`).
 
-**The music follows the war** (2026-11-19). Once a second `Audio::life` asks `Game::war(300.0)`
-(`sim/dead.rs`): `Battle` while any of the dead stands within about 300 px of a building or a
-soldier (a grid of 64 px cells, each building's and soldier's neighbourhood marked), `Threat`
-while there are dead on the map, else `Calm`. The music rises at once and comes down only after
+**The music follows the war** (2026-11-19). Once a second `Audio::life` asks `Game::battle`
+(`sim/dead.rs`; since 2026-12-05, the owner's): `Battle` while a blow has been struck between
+the dead and the town in the last `BATTLE_LULL` (5 s of game time) - `Game::last_blow`, the
+tick of the last, set where the dead are struck (`strike_dead`: blades, arrows and bolts, shells
+and their fire, traps, the thunder) and where one of them strikes (its `wait` begun anew in the dead's step; not a
+necromancer's raising), not saved - `Threat` while there are dead on the map, else `Calm`.
+(Till then `Game::war(300.0)`: `Battle` while any of the dead stood within about 300 px of a
+building or a soldier - a raid mustering before the town too. `Game::war` is still the town's
+alarm, with its own reach.) The music rises at once and comes down only after
 the war has been easier for `WAR_COOL` (20) seconds. It then plays the set `battle` (`battle`,
 `battle_2`), `threat` (`threat`, `threat_2`) or the hour's `town_day` / `town_night`. A battle
 tune comes in after a 1.5 s fade-out of what played, fades in over 0.5 s, and the next follows
-with no quiet; the threat's leave 3 s between, the town's 8 s (`MUSIC_QUIET`). The battle over (`Game::war` easier than `Battle` while `Audio::war` is still `Battle`, i.e.
-cooling), `war_tunes` wants nothing: the battle's tune fades out over `BATTLE_FADE` (8 s) at
+with no quiet; the threat's leave 3 s between, the town's 8 s (`MUSIC_QUIET`). The battle over (`Game::battle` easier than `Battle` while `Audio::war` is still `Battle`, i.e.
+cooling), `war_tunes` wants nothing: the battle's tune fades out over `BATTLE_FADE` (5 s; 8 till 2026-12-05) at
 once and none starts after it; the threat's or the town's come once the 20 s are up (since
 2026-11-25, the owner's; before, the battle's tunes played on through the 20 s, a new one
 starting if one ended, then faded over 6 s). Back in battle meanwhile, its tune comes in at once.
@@ -802,8 +807,12 @@ rivers, but not lakes, they will just be slow like in the moats. walls needs to 
 the rivers now"**).** A cell shut by water alone - shallow or deep, but no sea and no mountain
 in it - where the water is no wider across than `RIVER_WIDEST` (48 px: the same `nav::narrow`,
 with its width and deep water let in; the broadest river a map makes is 40) is marked
-`RIVER_MARK` in its wear. It stays shut in `cost` and in `wade`: the living and the soldiers do
-not cross it. `dead_cost` gives it `COST_RIVER` (68: as much dearer than open ground as it is
+`RIVER_MARK` in its wear. It stays shut in `cost`: villagers do not cross it. In `wade` it
+costs `COST_RIVER` since 2026-12-05 (the owner: "lets make rivers fordable for soldiers like the
+enmy can" - "but lakes is not fordable, or passable"): soldiers' searches and fields lead
+through it, and `Game::wades` takes its water for theirs as for the dead's - one rule for both,
+`nav::wades`. `Nav::stream_at` still names a stream's cells alone. A villager's way round
+(`way_round`, over the same grid) is turned down if it goes through a river's cell. `dead_cost` gives it `COST_RIVER` (68: as much dearer than open ground as it is
 slower), so the dead's map-wide field and the tide lead through it - a raid no longer files
 over a bridge, it comes through the river as broad as it is; `Nav::river_at` says which cells
 they are and `dead_at` which cells are open to the dead on foot (`off_the_way`). On the pixels
@@ -2720,7 +2729,10 @@ A company holds:
   `Company::rank`, `COMPANY_RANK` to begin with, set by `Command::Form`).
 - `order` (`Hold`, `Guard`, `Attack`), `out` and `post`: out, the company stands at its post
   under its order; not out, it lives in its garrisons. `marching`: on its way where the player sent
-  it, turning aside for none of the dead; `hunt`: the enemy army it was sent against
+  it, turning aside for none of the dead till struck (`struck`: then it fights back for
+  FIGHT_BACK_TICKS); its field is made over the land as explored, the unseen taken as open
+  (`Game::wade_known`; `dark`: made again after each look round, `EXPLORE_TICKS`), and where that
+  field holds it and finds no way it stops (`halt_short`); `hunt`: the enemy army it was sent against
   (`Command::Target`, `keep_hunt`); `wall`: its post up on a wall.
 - `formed`, `anchor`, `facing`, `mustering` and a flow field: the formation out of doors, as the old
   lances had it.
@@ -2741,7 +2753,8 @@ in line to their place and strikes or shoots.
 that will ford a river ... they wait for enemies across rivvers and dont run stupidily away").
 The ground a company keeps is measured as soldiers walk: `Ground`, a field from the spot (post,
 or the garrison's door) over the soldiers' grid (`Nav::wade`: a stream waded, a river or a lake
-not - the dead wade a river, soldiers keep to the bridges), every open cell costing one, so
+not - a river's cells shut here, though soldiers wade one since 2026-12-05: a company on guard
+keeps its own bank and lets the dead come over, slow in the water), every open cell costing one, so
 `Ground::walk` is pixels walked (a road reaches no further than a meadow), out to `GUARD_REACH`.
 Kept in the company, not saved, made again when the spot's cell changes or `GUARD_GROUND_TICKS`
 on. `guard_aim` does nothing while none of the dead are within `GUARD_REACH + GUARD_LOOK` of the

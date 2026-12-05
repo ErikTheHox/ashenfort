@@ -137,6 +137,14 @@ pub struct Company {
     way: Vec<(i32, i32)>,
     #[serde(skip)]
     way_sought: Option<((i32, i32), u64, bool)>,
+    /// Its field made over land not yet explored (`Game::wade_known`): made
+    /// again as more is.
+    #[serde(default)]
+    dark: bool,
+    /// When one of its soldiers was last struck: on the march it fights
+    /// back for FIGHT_BACK_TICKS after.
+    #[serde(default)]
+    pub struck: u64,
     /// On the march where the player sent it (`move_company`), till it is
     /// there: it turns aside for none of the dead, its blades keep their
     /// places, its bows shoot in passing; there, its order again (the
@@ -187,12 +195,13 @@ pub struct Company {
 
 /// How far soldiers walk from a spot to every cell round it, out to
 /// GUARD_REACH and a bow's reach more: the ground a company keeps. Over a river
-/// - the dead wade it, soldiers keep to the bridges - a place is as far as
+/// - the dead wade it; soldiers do too since 2026-12-05, but not one on
+/// guard: it keeps its own bank, the river shut here - a place is as far as
 /// the way round by the bridge, out of the ground if that is further than
 /// GUARD_REACH (the owner, 2026-11-29: a company at a ford went round by a
 /// bridge far off after the dead on the far bank, and they crossed where it
 /// had stood). In pixels as walked, every open cell of the soldiers' grid
-/// alike (`Nav::wade`: a stream waded, a river or a lake not) - a road
+/// alike (`Nav::wade`: a stream waded, a river - here - or a lake not) - a road
 /// reaches no further than a meadow.
 struct Ground {
     /// The spot's cell, and the tick it was made.
@@ -221,7 +230,10 @@ impl Ground {
         let (x0, y0) = ((from.0 - r).max(0), (from.1 - r).max(0));
         let (x1, y1) = ((from.0 + r + 1).min(n), (from.1 + r + 1).min(n));
         let (w, h) = ((x1 - x0).max(0) as usize, (y1 - y0).max(0) as usize);
-        let mut open: Vec<u8> = (0..h as i32).flat_map(|ly| (0..w as i32).map(move |lx| (x0 + lx, y0 + ly))).map(|(cx, cy)| (nav.wade_at(cx, cy) != 0) as u8).collect();
+        // (A river not walked: soldiers ford one since 2026-12-05, but a
+        // company on guard keeps its own bank and lets the dead come over
+        // to it, slow in the water - the owner's, 2026-11-29.)
+        let mut open: Vec<u8> = (0..h as i32).flat_map(|ly| (0..w as i32).map(move |lx| (x0 + lx, y0 + ly))).map(|(cx, cy)| (nav.wade_at(cx, cy) != 0 && !nav.river_at(cx, cy)) as u8).collect();
         // (Through no gatehouse: each cell whose middle it stands over shut.)
         for g in gates {
             let r = (g.radius() / c) as i32 + 1;
@@ -316,6 +328,8 @@ impl Company {
             goal: (-1, -1),
             way: Vec::new(),
             way_sought: None,
+            dark: false,
+            struck: 0,
             marching: false,
             hunt: Vec::new(),
             hunted: 0,
@@ -2020,6 +2034,7 @@ impl Game {
         let felled = d.hp > 0 && d.hp <= hit;
         d.hp = d.hp.saturating_sub(hit);
         d.hurt = self.clock.tick + HURT_TICKS;
+        self.last_blow = self.clock.tick;
         if felled && let Some(Some(b)) = self.buildings.get_mut(from as usize) {
             b.kills_today += 1;
         }
@@ -2347,6 +2362,76 @@ impl Game {
         Ok(())
     }
 
+    /// `standable`, as far as the town knows: anywhere on the map not yet
+    /// explored will do (the owner, 2026-12-05: "never ever fail in the
+    /// dark") - once seen, a stop there no one can stand on moves to the
+    /// nearest ground that will do (`keep_to_ground`).
+    fn may_stand(&self, at: (f32, f32)) -> Result<(), &'static str> {
+        if self.world.inside(at.0 as i32, at.1 as i32) && !self.known(at.0, at.1) {
+            return Ok(());
+        }
+        self.standable(at)
+    }
+
+    /// Company `k`'s post and stops, those now seen to be on ground no one
+    /// can stand on (a mountain, a lake) moved to the nearest that will do,
+    /// up to SCOUT_SNAP px off; none so near, where they were (its way there
+    /// fails, and it stops: `way_on`).
+    fn keep_to_ground(&mut self, k: usize) {
+        let c = &self.companies[k];
+        let fix = |at: (f32, f32)| (self.known(at.0, at.1) && self.standable(at).is_err()).then(|| self.ground_near(at)).flatten();
+        let post = fix(c.post);
+        let stops: Vec<Option<(f32, f32)>> = c.stops.iter().map(|&s| fix(s)).collect();
+        let c = &mut self.companies[k];
+        if let Some(p) = post {
+            c.post = p;
+        }
+        for (s, to) in c.stops.iter_mut().zip(stops) {
+            *s = to.unwrap_or(*s);
+        }
+    }
+
+    /// The middle of the nearest cell to `at` a soldier can stand on, up to
+    /// SCOUT_SNAP px off, ring by ring of cells.
+    fn ground_near(&self, at: (f32, f32)) -> Option<(f32, f32)> {
+        let c = CELL as f32;
+        let (cx, cy) = ((at.0 / c).floor() as i32, (at.1 / c).floor() as i32);
+        let middle = |x: i32, y: i32| (x as f32 * c + c / 2.0, y as f32 * c + c / 2.0);
+        (1..=(SCOUT_SNAP / c) as i32).find_map(|r| {
+            (-r..=r)
+                .flat_map(|j| (-r..=r).map(move |i| (i, j)))
+                .filter(|&(i, j)| i.abs().max(j.abs()) == r)
+                .map(|(i, j)| middle(cx + i, cy + j))
+                .filter(|&p| self.standable(p).is_ok())
+                .min_by(|a, b| (a.0 - at.0).hypot(a.1 - at.1).total_cmp(&(b.0 - at.0).hypot(b.1 - at.1)))
+        })
+    }
+
+    /// `nav.wade` as the town knows it (the owner, 2026-12-05: "he does not
+    /// know better"): land not yet explored taken as open grass, so a
+    /// company sent into the dark goes as the player would guess and finds
+    /// its way as it sees. None: the window of a field round `goal`, `reach`
+    /// cells each way, is all explored.
+    fn wade_known(&self, goal: (usize, usize), reach: usize) -> Option<Vec<u8>> {
+        if self.explored.is_empty() || self.debug.no_fog {
+            return None;
+        }
+        let (n, per, sn) = (self.nav.n, SIGHT_CELL / CELL, self.world.size.div_ceil(SIGHT_CELL));
+        let (x0, y0) = (goal.0.saturating_sub(reach) / per, goal.1.saturating_sub(reach) / per);
+        let (x1, y1) = (((goal.0 + reach + 1).min(n) - 1) / per, ((goal.1 + reach + 1).min(n) - 1) / per);
+        let dark: Vec<(usize, usize)> = (y0..=y1).flat_map(|sy| (x0..=x1).map(move |sx| (sx, sy))).filter(|&(sx, sy)| self.explored[sy * sn + sx] < 128).collect();
+        if dark.is_empty() {
+            return None;
+        }
+        let mut cost = self.nav.wade.clone();
+        for (sx, sy) in dark {
+            for cy in sy * per..((sy + 1) * per).min(n) {
+                cost[cy * n + sx * per..cy * n + ((sx + 1) * per).min(n)].fill(COST_GRASS as u8);
+            }
+        }
+        Some(cost)
+    }
+
     /// Sets where a garrison's new companies meet (None: the spawn point, or
     /// out before its door).
     pub(super) fn set_rally(&mut self, g: u16, at: Option<(f32, f32)>) -> Result<(), &'static str> {
@@ -2413,7 +2498,7 @@ impl Game {
                 Some(self.post_on_wall(line, s)?)
             }
             None => {
-                self.standable(at)?;
+                self.may_stand(at)?;
                 None
             }
         };
@@ -2442,7 +2527,7 @@ impl Game {
         if c.wall.is_some() || !(c.marching || c.sweeping) {
             return self.move_company(id, at);
         }
-        self.standable(at)?;
+        self.may_stand(at)?;
         self.companies[k].stops.push(at);
         Ok(())
     }
@@ -3086,8 +3171,15 @@ impl Game {
                 k += 1;
                 continue;
             }
+            // (The land explored changes once every EXPLORE_TICKS.)
+            if (self.companies[k].marching || self.companies[k].sweeping) && self.clock.tick.is_multiple_of(EXPLORE_TICKS) {
+                self.keep_to_ground(k);
+            }
             let c = &self.companies[k];
-            let (order, out, post, anchor, marching, sweeping) = (c.order, c.out, c.post, c.anchor, c.marching, c.sweeping);
+            // (On the march, struck: it fights back - and only then: the
+            // owner, 2026-12-05.)
+            let fights_back = c.marching && self.clock.tick < c.struck + FIGHT_BACK_TICKS;
+            let (order, out, post, anchor, marching, sweeping) = (c.order, c.out, c.post, c.anchor, c.marching && !fights_back, c.sweeping || fights_back);
             let pace = self.march_pace(k, &index);
             // Keeping its ground - on guard round its post, at home round
             // its garrison's door: it fights the dead close by that it can
@@ -3256,7 +3348,9 @@ impl Game {
         let away = ((target.0 - ax).hypot(target.1 - ay) / c) as i32;
         let moved = (goal.0 - company.goal.0).abs() + (goal.1 - company.goal.1).abs();
         let stale = company.field.is_none() || moved > (away / 8).max(4);
-        if stale && (self.clock.tick + k as u64).is_multiple_of(10) {
+        // (Made over land not yet explored: made again once more is.)
+        let dark = company.dark && (self.clock.tick + k as u64).is_multiple_of(EXPLORE_TICKS);
+        if dark || stale && (self.clock.tick + k as u64).is_multiple_of(10) {
             let n = self.nav.n;
             let g = (goal.0.clamp(0, n as i32 - 1) as usize, goal.1.clamp(0, n as i32 - 1) as usize);
             // Wide enough to reach the company, so it goes round what is in
@@ -3264,16 +3358,21 @@ impl Game {
             let reach = (away as usize + 32).clamp(COMPANY_FIELD_CELLS, COMPANY_FIELD_MAX);
             // (Over the costs to those who wade: a company goes through a
             // stream, not round it.)
-            let field = build_field(&self.nav.wade, n, g, Some(reach));
+            let known = self.wade_known(g, reach);
+            let field = build_field(known.as_deref().unwrap_or(&self.nav.wade), n, g, Some(reach));
             let company = &mut self.companies[k];
-            (company.field, company.goal) = (Some(field), goal);
+            (company.field, company.goal, company.dark) = (Some(field), goal, known.is_some());
         }
         let company = &mut self.companies[k];
         let (ax, ay) = company.anchor;
         let (cx, cy) = ((ax / c).floor() as i32, (ay / c).floor() as i32);
         let dir = company.field.as_ref().map_or(DIR_NONE, |f| f.dir_at(cx, cy));
         let unreached = company.field.is_some() && dir == DIR_NONE;
+        // (Its field over the land as known holds it, and finds no way: as
+        // far as anyone knows there is none - it stops where it is.)
+        let lost = unreached && company.dark && company.field.as_ref().is_some_and(|f| (f.x0..f.x0 + f.w).contains(&(cx as usize)) && (f.y0..f.y0 + f.h).contains(&(cy as usize)));
         let to = match dir {
+            DIR_NONE if lost => self.halt_short(k, target),
             DIR_NONE if unreached => self.way_on(k, goal, target),
             DIR_NONE | DIR_GOAL => target,
             d => {
@@ -3321,17 +3420,24 @@ impl Game {
         }
         match company.way.first() {
             Some(&(x, y)) => (x as f32 * c + c / 2.0, y as f32 * c + c / 2.0),
-            None if nowhere => {
-                let to = self.near_side(anchor, target);
-                let company = &mut self.companies[k];
-                if company.marching && (to.0 - anchor.0).hypot(to.1 - anchor.1) < 0.5 {
-                    (company.post, company.marching) = (anchor, false);
-                    (company.stops, company.patrol) = (Vec::new(), false);
-                }
-                to
-            }
+            None if nowhere => self.halt_short(k, target),
             None => target,
         }
+    }
+
+    /// No way to `target` for company `k`: to the last open ground toward
+    /// it, and there, sent on its way by the player, its way is over - it
+    /// stands under its order again, its stops dropped, for the player to
+    /// send it on (the owner, 2026-12-05: "stop where the pathing failed").
+    fn halt_short(&mut self, k: usize, target: (f32, f32)) -> (f32, f32) {
+        let anchor = self.companies[k].anchor;
+        let to = self.near_side(anchor, target);
+        let company = &mut self.companies[k];
+        if (company.marching || company.sweeping) && (to.0 - anchor.0).hypot(to.1 - anchor.1) < 0.5 {
+            (company.post, company.marching, company.sweeping) = (anchor, false, false);
+            (company.stops, company.patrol) = (Vec::new(), false);
+        }
+        to
     }
 
     /// Where the soldier in `place` stands in company `k`: the front line in
@@ -3522,9 +3628,10 @@ impl Game {
         }
     }
 
-    /// Is this pixel a stream's water, which soldiers and the dead wade
-    /// (`Nav::wade`): shallow water in a stream's cell or beside one - its
-    /// edge in a cell left open; or a moat's.
+    /// Is this pixel water soldiers and the dead wade (`Nav::wade`): a
+    /// stream's or a river's (`nav::wades`; a river's since 2026-12-05, the
+    /// owner's: "lets make rivers fordable for soldiers like the enmy can"),
+    /// never a lake's; or a moat's.
     pub(super) fn wades(&self, x: f32, y: f32) -> bool {
         if !self.world.inside(x as i32, y as i32) {
             return false;
@@ -3534,11 +3641,7 @@ impl Game {
         if self.world.cover[i] == M_MOAT || (self.world.cover[i] == M_SITE && self.world.moat_bank(x, y)) {
             return true;
         }
-        if self.world.ground[i] != G_WATER {
-            return false;
-        }
-        let (cx, cy) = (x as i32 / CELL as i32, y as i32 / CELL as i32);
-        (-1..=1).any(|dy| (-1..=1).any(|dx| self.nav.stream_at(cx + dx, cy + dy)))
+        super::nav::wades(&self.world, &self.nav, x, y)
     }
 
     /// In water, not on a bridge, or in a moat: soldiers and the dead wade
@@ -3650,7 +3753,8 @@ impl Game {
         // (On HOLD he keeps the line: only one that comes up to his place in it.)
         let c = &self.companies[k];
         let holds = c.out && c.order == Order::Hold && c.hunt.is_empty() && !c.marching && !c.sweeping;
-        let chase = if watch.is_some() || !blade || s.up.is_some() || c.marching {
+        let marching = c.marching && self.clock.tick >= c.struck + FIGHT_BACK_TICKS;
+        let chase = if watch.is_some() || !blade || s.up.is_some() || marching {
             None
         } else if holds {
             s.braced = s.arm == Arm::Sword || s.shield;
@@ -4324,12 +4428,13 @@ mod tests {
         assert!((s.x, s.y) == (103.0, 101.5), "standing beside it: {:?}", (s.x, s.y));
     }
 
-    /// Soldiers and the dead wade a stream, slowly; villagers keep to its
-    /// bridges, and a river stops everyone. Across a stream from the town
-    /// the dead are not taken for shut out by a wall (the owner,
-    /// 2026-11-26: a giant stood for good on a stream's far bank).
+    /// Soldiers and the dead wade a stream, slowly, and a river (soldiers
+    /// since 2026-12-05, the owner's); villagers keep to their bridges.
+    /// Across a stream from the town the dead are not taken for shut out by
+    /// a wall (the owner, 2026-11-26: a giant stood for good on a stream's
+    /// far bank).
     #[test]
-    fn soldiers_and_the_dead_wade_a_stream_but_not_a_river() {
+    fn soldiers_and_the_dead_wade_a_stream_and_a_river() {
         use super::super::building::Pose;
         use super::super::dead::{DeadKind, Prey, Skeleton};
         let mut world = World::blank(512);
@@ -4356,7 +4461,7 @@ mod tests {
             k
         };
         assert!(cells(&walk) > 2 * cells(&wade), "a villager goes round the stream, they who wade through it: {} cells, {}", cells(&walk), cells(&wade));
-        assert!(!wade.reaches(50.0, 256.0), "the river in everyone's");
+        assert!(wade.reaches(50.0, 256.0) && !walk.reaches(50.0, 256.0), "the river waded by soldiers, not by villagers");
         // A soldier wades it, slower than they walk.
         let mut s = Soldier::fresh(1, 330.0, 400.0, NONE, Arm::Bow, NO_COMPANY);
         let (mut wading, mut ticks) = (0, 0);
