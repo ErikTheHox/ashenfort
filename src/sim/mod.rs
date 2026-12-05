@@ -378,6 +378,10 @@ pub struct Game {
     pub tower_up: Vec<u32>,
     /// The dead put down.
     pub slain: u32,
+    /// The tick of the last blow between the dead and the town - one of
+    /// them striking, or struck (`Game::battle`, the music's). Not saved.
+    #[serde(skip)]
+    pub last_blow: u64,
     /// The dead walking, where they come from, how many groups have set out,
     /// and the next one's number.
     pub skeletons: Vec<dead::Skeleton>,
@@ -960,6 +964,7 @@ impl Game {
             bowmen: (0, 0),
             tower_up: Vec::new(),
             slain: 0,
+            last_blow: 0,
             skeletons: Vec::new(),
             lairs: Vec::new(),
             sight: Default::default(),

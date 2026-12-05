@@ -12930,9 +12930,9 @@ fn a_site_in_the_forest_is_cleared_before_it_is_built() {
     assert_eq!(canopy_on_site(&game), 0, "no crown over the house");
 }
 
-/// The war as the music hears it: calm with none of the dead about, a threat
-/// while they are on the map far off, a battle once one is close to a
-/// building.
+/// How the war stands for the town's alarm (`Game::war`): calm with none of
+/// the dead about, a threat while they are on the map far off, a battle once
+/// one is close to a building.
 #[test]
 fn the_war_is_calm_then_a_threat_then_a_battle() {
     use ashenfort::sim::dead::{DeadKind, Skeleton, War};
@@ -12944,6 +12944,43 @@ fn the_war_is_calm_then_a_threat_then_a_battle() {
     assert_eq!(game.war(300.0), War::Threat, "far off");
     (game.skeletons[0].x, game.skeletons[0].y) = (350.0, 260.0);
     assert_eq!(game.war(300.0), War::Battle, "close to the hall");
+}
+
+/// The war as the music hears it (`Game::battle`; the owner, 2026-12-05):
+/// the dead close to the hall striking no one are a threat; a blow struck
+/// makes it a battle; BATTLE_LULL after the last blow, a threat again - its
+/// music fades.
+#[test]
+fn the_battle_is_its_blows() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton, War};
+    use ashenfort::sim::npc::Npc;
+    let mut game = Game::with_world(World::blank(1024), 5);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 200.0, 200.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.battle(), War::Calm);
+    game.skeletons.push(Skeleton::new(0, 350.0, 260.0, DeadKind::Skeleton));
+    assert_eq!(game.battle(), War::Threat, "close to the hall, striking no one");
+    // A villager (gone to the hall as one comes), and the dead beside them: a blow.
+    game.npcs.push(Npc::new(1, 352.0, 260.0, -(CHILD_DAYS as i32) - 1, 1_000_000));
+    game.tick();
+    assert_eq!(game.battle(), War::Threat, "no blow yet");
+    (game.skeletons[0].x, game.skeletons[0].y) = (game.npcs[0].x + 2.0, game.npcs[0].y);
+    let mut ticks = 0;
+    while game.battle() != War::Battle && ticks < 100 {
+        game.tick();
+        ticks += 1;
+    }
+    assert_eq!(game.battle(), War::Battle, "no blow in {ticks} ticks");
+    // The dead drawn off, out of reach of anything: no more blows.
+    game.npcs.clear();
+    (game.skeletons[0].x, game.skeletons[0].y) = (900.0, 900.0);
+    let blow = game.last_blow;
+    while game.clock.tick < blow + BATTLE_LULL - 1 {
+        game.tick();
+    }
+    assert_eq!((game.battle(), game.last_blow), (War::Battle, blow), "the battle ends before BATTLE_LULL");
+    game.tick();
+    assert_eq!(game.battle(), War::Threat, "the battle lasts past BATTLE_LULL");
 }
 
 // The production chains end to end (`dokumentation/testing-plan.md`, phase

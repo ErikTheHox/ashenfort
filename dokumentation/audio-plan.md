@@ -17,7 +17,7 @@ Phase 3 (music) built the same day: `town_day` and `town_night` (2.5 min each, E
 prompts in `tools/music.txt`), streamed on a music track, a 6 s fade from one to the other when
 the hour turns, none out of a game; a music volume. The threat and battle tunes (two each,
 2026-11-19): from the raid's horn while the dead march in, and while they are close to the town
-or its soldiers; back to the town's 20 s after (`architecture.md`, Sound). Since 2026-11-25 (the owner's) the battle's tune fades out over 8 s the moment the battle is over, with quiet after it till then. Since 2026-11-24 (the
+or its soldiers; back to the town's 20 s after (`architecture.md`, Sound). Since 2026-11-25 (the owner's) the battle's tune fades out the moment the battle is over, with quiet after it till then. Since 2026-12-05 (the owner's: "when enemies disengage make the battle music stop") the battle is its blows, not the dead's nearness: its tunes start with the first blow between the dead and the town, and 5 s after the last they fade out over 5 s (`battle-music-fade-plan.md`); the threat's play while the dead march in and muster. Since 2026-11-24 (the
 owner's choice, all of what was offered): two more night tunes (`town_night_2`, `_3`), two for
 winter days while snow lies (`winter_day`, `_2`), the title menu's (`title`; since the title's
 scene, also 2026-11-24, not played: the title plays the inn's, the owner's choice) and an inn's of an
