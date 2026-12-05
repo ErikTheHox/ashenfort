@@ -470,6 +470,8 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     };
     // The new game page's picks, kept from game to game while the window is open.
     let mut picks = SETUP_FIRST;
+    // And the map's number typed there (`SetupPage::number`).
+    let mut number = String::new();
     // The title's scene, while the title is up.
     let mut scene: Option<Scene> = None;
     let mut screen = match town {
@@ -620,7 +622,8 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                         _ => {}
                     }
                 } else if let Page::NewGame = page {
-                    let setup_page = SetupPage { pick: picks };
+                    let mut setup_page = SetupPage { pick: picks, number: std::mem::take(&mut number) };
+                    setup_page.type_number(&input.typed);
                     let over = setup_page.hit(&ui, input.mx, input.my);
                     setup_page.draw(&mut ui, over);
                     match (input.keys.contains(&Key::Cancel), input.left_released.then_some(over).flatten()) {
@@ -629,6 +632,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                         (_, Some(SetupHit::Start)) => next = Some(Some(new_game(setup_page.setup(if fixed { setup.seed } else { fresh_seed() })))),
                         _ => {}
                     }
+                    number = setup_page.number;
                 } else {
                     match shared_page(page, &mut ui, &input, &mut settings, &mut audio, store) {
                         Ask::Back => *page = Page::Main,
@@ -762,7 +766,8 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                         _ => {}
                     }
                 } else if let Page::Main = page {
-                    let menu = game_menu(note);
+                    let w = &session.game.world;
+                    let menu = game_menu(note, &map_line(w.layout, w.size, w.map_seed));
                     let over = menu.hit(&ui, input.mx, input.my);
                     menu.draw(&mut ui, over);
                     if input.keys.contains(&Key::Cancel) {
