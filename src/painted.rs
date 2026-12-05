@@ -18,6 +18,7 @@ use ashenfort::render::{palette, Camera, Frame, Renderer, Strip};
 use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::sim::wall;
 use ashenfort::rng::{hash2, smoothstep};
+use ashenfort::time::Clock;
 use ashenfort::sim::Game;
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapFilterMode, TextureWrap};
 use macroquad::prelude::*;
@@ -360,11 +361,14 @@ const LOOK: [usize; 4] = [0, 0, 1, 2];
 /// +-(1/2) days around fall"): the look before, the look after, and how
 /// many days from that moment it is now (-4 to 4). Each tree fades at its
 /// own moment within that day (`fade`); from afar the woods over the whole
-/// of it.
-fn turning(year_frac: f32) -> (usize, usize, f32) {
-    let s = year_frac * 4.0;
+/// of it. (The game starts at dawn on the first day of spring, with no
+/// winter before it: green from the first.)
+fn turning(clock: &Clock) -> (usize, usize, f32) {
+    let s = clock.year_frac() * 4.0;
     let k = s.round() as i32;
-    (LOOK[(k - 1).rem_euclid(4) as usize], LOOK[k.rem_euclid(4) as usize], (s - k as f32) * SEASON_DAYS as f32)
+    let after = LOOK[k.rem_euclid(4) as usize];
+    let before = if k == 0 && clock.year() == 0 { after } else { LOOK[(k - 1).rem_euclid(4) as usize] };
+    (before, after, (s - k as f32) * SEASON_DAYS as f32)
 }
 
 /// How far a tree has faded to the look after (`turning`), `days` from the
@@ -977,7 +981,7 @@ impl Painted {
         }
         // The season: the trees' look before and after the nearest
         // season's first moment, and how many days from it (`turning`).
-        let (before, after, days) = turning(game.clock.year_frac());
+        let (before, after, days) = turning(&game.clock);
         if let Some(crowns) = self.crowns.as_ref().filter(|_| far) {
             tiled(&self.forest, FOREST_TILE);
             for (name, wood) in ["oak", "birch", "spruce"].into_iter().zip(&self.woods) {
@@ -1253,5 +1257,37 @@ impl Painted {
     /// (`OVER`), until `gl_use_default_material`.
     pub fn over(&self) {
         gl_use_material(&self.over);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ashenfort::config::{DAY_TICKS, YEAR_DAYS};
+
+    /// The trees' looks at a day of the game (and a share of it): before,
+    /// after, and how far each of a few trees has faded.
+    fn looks(day: f32) -> (usize, usize, Vec<f32>) {
+        let clock = Clock { tick: (day * DAY_TICKS as f32) as u64 };
+        let (before, after, days) = turning(&clock);
+        (before, after, (0..=8).map(|k| fade(days, k as f32 / 8.0)).collect())
+    }
+
+    #[test]
+    fn trees_turn_within_half_a_day_of_each_seasons_start() {
+        let year = YEAR_DAYS as f32;
+        // A new game, at dawn on the first day of spring: green.
+        let (before, after, _) = looks(0.25);
+        assert_eq!((before, after), (0, 0));
+        // Mid-winter: bare.
+        let (before, _, w) = looks(year + 28.0);
+        assert!(before == 2 && w.iter().all(|&w| w == 0.0));
+        // Each season's start: none turned half a day before, all half a day after.
+        for start in [16.0, 24.0, year] {
+            let (b, a, w) = looks(year + start - 0.5);
+            assert!(b != a && w.iter().all(|&w| w == 0.0), "before {start}");
+            let (_, _, w) = looks(year + start + 0.5);
+            assert!(w.iter().all(|&w| w == 1.0), "after {start}");
+        }
     }
 }
