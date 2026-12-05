@@ -855,7 +855,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             && session.renderer.painted
         {
             let painter = painter.get_or_insert_with(crate::painted::Painted::new);
-            painter.draw(&session.game, &session.cam, &frame, &session.renderer, scale / dpi);
+            painter.draw(&session.game, &session.cam, &frame, &session.renderer, scale / dpi, if session.magnified { 2 } else { 1 });
             painter.over();
         }
         let dest = vec2(fw as f32 * scale / dpi, fh as f32 * scale / dpi);

@@ -1,4 +1,4 @@
-# The painted world (plan, 2026-12-05; parts 1 to 3 built)
+# The painted world (plan, 2026-12-05; parts 1 to 4 built)
 
 The owner (2026-12-04): "lets remake the game in higher definition with real textures. like a
 million orcs". The textures were made with PixelLab and shown on a preview page; of five kinds
@@ -32,7 +32,7 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
   Tier 2 ("the account is tier 2, you can test it out"): 5,000 generations a month, so all of
   it fits this month.
 - **Zoom:** painted at every zoom, not only close in (the trees drawn in bulk from far out;
-  pixel art far out only if that proves too slow).
+  pixel art far out only if that proves too slow). Built so: the woods a texture from afar.
 
 ## The parts
 
@@ -45,7 +45,8 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
    #300); the farm, the barn and 16 workshops (PR #302); the gatherers, the mines and
    quarries, the town's buildings, the animal farms and the fishery (PR #304); the defences,
    the black powder workshops, the stone circle and a company's camp (built, 2026-12-05).
-4. **Every zoom.**
+4. **Every zoom** (built, 2026-12-05): painted at every zoom step and magnified; from
+   `FOREST_ZOOM` out the woods are a texture (below).
 5. **The ground and the walls:** rock, sand, water, fields, kitchen gardens, yards and snow;
    walls, gates and bridges.
 6. **The seasons:** the trees' and the ground's season pictures, snow on the roofs, and the
@@ -90,9 +91,17 @@ Screenshots in [painted/](painted/README.md).
 
 ## Where it shows
 
-Only at the zoom steps with one world pixel to a frame pixel (`config::PAINTED_ZOOM`; at pixel
-size 4 the first three steps out from 1:1) and not zoomed in past 1:1. Further out the world is
-drawn as it always was.
+At every zoom step, and magnified (since 2026-12-05). Close in each standing tree is its own
+picture; from `config::FOREST_ZOOM` (4 world pixels to a frame pixel: at pixel size 4 the last
+two steps out) a tree is two to four screen pixels across and every step out has four times as
+many, so there the woods are a painted texture laid where the frame has crowns, a wood for
+each kind of crown - oak with its maples, birch, spruce - lighter and darker as the tree map's
+crowns are lit (`world::crown_shade`). It is made of the game's own tree pictures, grown as
+the tree map grows them (`tools/forest_tiles.py`), and matches the trees drawn one by one in
+colour. A road through a wood shows from there, as in the pixel art; close in the crowns
+hang over it. At the step before (2 world pixels to a frame pixel) the texture was tried
+too: blurrier, the woods' edges stepped, a lone tree a smudge - so the trees stay pictures
+there.
 
 ## Known limits of the test
 
@@ -109,10 +118,14 @@ drawn as it always was.
   processor), a town's edge at 1280 x 720 in a dense wood: a frame's work on the processor 1.3
   ms before, 1.6 to 1.8 ms painted; the frame rate 60 before, 28 painted, the software renderer
   filling the screen five times over. A graphics card does that in a fraction of a
-  millisecond; measure on the owner's PC.
+  millisecond; measure on the owner's PC. Further out (2026-12-05, a two-house town on a
+  3,072 map, 1280 x 720, a frame's work in ms, before / painted): at 1 world pixel to a frame
+  pixel 6.2 / 10.3; at 2, 7.8 / 20.0 (every tree a picture); at 4, 7.5 / 12.7; at 8 (the
+  whole map), 5.2 / 9.5. With every tree a picture the last two were 32 and 31 ms, and grow
+  with the map: about 280,000 trees stand on a 3,072 map.
 - **Size:** the textures are in the game itself, whether the painted world is on or not, the
-  browser's too: 8.5 MB of pictures on 2026-12-05, every building's (a building's about 80
-  KB).
+  browser's too: 10.4 MB of pictures on 2026-12-05, every building's (a building's about 80
+  KB) and the three woods (about 600 KB each).
 
 ## Making a picture (since 2026-12-05)
 
@@ -160,4 +173,8 @@ the rest (32 to 128), named as in the plans, one a layout (`alehouse_0`-`2`, `br
 `fishery_0`-`1`, `smithy_0`-`1`), made as above. The prompts, the
 plans, each building's span (`sides.txt`) and the preview page's sources are kept outside the
 repository (`~/ashenfort-hd` on the Linux VM); the plans were made again on 2026-12-05 and were
-the same, pixel for pixel.
+the same, pixel for pixel. The woods from afar, `forest_oak`, `forest_birch` and `forest_spruce`
+(512 px for 256 world pixels), are made of those tree pictures by `tools/forest_tiles.py`:
+a tree in nineteen cells of twenty, 5 world pixels apart, crowns 3.4 to 6.6 in radius, each
+turned its own way, an oak wood with a maple in four, their shadows under them on the
+grass's colour in the shade; seamless. Run it again after a tree picture changes.

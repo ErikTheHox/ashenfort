@@ -3,12 +3,14 @@
 //! the world's frame, which leaves holes for them (`Frame::hollow`).
 //!
 //! In this order, before the frame: the ground - grass, and bare earth as
-//! worn as `Renderer::dirt` says; the trees' shadows and the trees; then all
-//! of it multiplied by the light the frame's holes carry (the shadows of
-//! what stands on the ground, the slopes, night and firelight, the clouds'
-//! shadows, the fog). The frame is drawn over it as it always is.
+//! worn as `Renderer::dirt` says; the trees' shadows and the trees (from
+//! `FOREST_ZOOM` out, the woods as a texture where `Renderer::woods` says);
+//! then all of it multiplied by the light the frame's holes carry (the
+//! shadows of what stands on the ground, the slopes, night and firelight,
+//! the clouds' shadows, the fog). The frame is drawn over it as it always
+//! is.
 
-use ashenfort::config::{PAINTED_CROWN, PAINTED_TILE, TREE_CELL, TREE_R_STEP};
+use ashenfort::config::{FOREST_TILE, FOREST_ZOOM, PAINTED_CROWN, PAINTED_TILE, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
 use ashenfort::render::{Camera, Frame, Renderer};
@@ -65,6 +67,36 @@ void main() {
     gl_FragColor = vec4(mix(g * (0.86 + 0.22 * broad + 0.08 * fine), d, t), 1.0);
 }";
 
+/// The woods from afar (`FOREST_ZOOM`), laid over the ground: `Texture`
+/// holds how much of each frame pixel is a crown of each kind - oak (with
+/// its maples), birch, spruce, `Renderer::woods` softened - and in its alpha
+/// how lit those crowns are (`world::crown_shade`); each kind's wood
+/// (`forest_*.png`) repeats every `tile` world pixels, set off one from
+/// another.
+const FOREST: &str = "#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 uv;
+uniform sampler2D Texture;
+uniform sampler2D oak;
+uniform sampler2D birch;
+uniform sampler2D spruce;
+uniform sampler2D tone;
+uniform vec2 origin;
+uniform vec2 span;
+uniform float tile;
+void main() {
+    vec2 w = origin + uv * span;
+    vec4 k = texture2D(Texture, uv);
+    float cover = k.r + k.g + k.b;
+    vec3 f = texture2D(oak, w / tile).rgb * k.r + texture2D(birch, (w + vec2(91.0, 13.0)) / tile).rgb * k.g + texture2D(spruce, (w + vec2(17.0, 53.0)) / tile).rgb * k.b;
+    float broad = texture2D(tone, w / (tile * 2.5)).r;
+    gl_FragColor = vec4(f / max(cover, 0.004) * (0.6 + 0.35 * k.a) * (0.9 + 0.2 * broad), min(cover, 1.0));
+}";
+
 /// A picture drawn over the painting as usual, but leaving the window's
 /// alpha whole (`Painted::over`): where it is partly see-through it would
 /// else let through what lies behind the window - a browser page's
@@ -112,12 +144,15 @@ const REPEAT: i32 = 5;
 
 pub struct Painted {
     ground: Material,
+    forest: Material,
     shade: Material,
     over: Material,
     grass: Texture2D,
     earth: Texture2D,
     tone: Texture2D,
     trees: Texture2D,
+    /// Each kind of wood from afar: oak (with its maples), birch, spruce.
+    woods: [Texture2D; 3],
     /// The buildings' pictures, by `PICTURES`, each trimmed to its footprint.
     buildings: Vec<Texture2D>,
     /// The light on the painting: the frame's holes' colours, each solid
@@ -126,6 +161,9 @@ pub struct Painted {
     /// ground is there.
     light: Option<Texture2D>,
     bytes: Vec<u8>,
+    /// From afar, the woods in the frame (`FOREST`'s `Texture`).
+    crowns: Option<Texture2D>,
+    crown_bytes: Vec<u8>,
 }
 
 /// A texture smoothed when drawn smaller (its mipmaps), and repeating when asked.
@@ -195,6 +233,14 @@ impl Painted {
             BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
             None,
         );
+        let forest = material(
+            VERTEX,
+            FOREST,
+            &["oak", "birch", "spruce", "tone"],
+            vec![UniformDesc::new("origin", UniformType::Float2), UniformDesc::new("span", UniformType::Float2), UniformDesc::new("tile", UniformType::Float1)],
+            BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha)),
+            Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
+        );
         let shade = material(VERTEX, SHADE, &[], vec![], BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::DestinationColor), BlendFactor::Zero), None);
         let over = material(
             VERTEX,
@@ -227,12 +273,19 @@ impl Painted {
         }
         Painted {
             ground,
+            forest,
             shade,
             over,
             grass: smooth(texture(include_bytes!("../assets/painted/grass.png")), true),
             earth: smooth(texture(include_bytes!("../assets/painted/dirt.png")), true),
             tone: smooth(Texture2D::from_rgba8(64, 64, &tone), true),
             trees: smooth(Texture2D::from_rgba8(side as u16, side as u16, atlas.as_raw()), false),
+            woods: [
+                include_bytes!("../assets/painted/forest_oak.png").as_slice(),
+                include_bytes!("../assets/painted/forest_birch.png"),
+                include_bytes!("../assets/painted/forest_spruce.png"),
+            ]
+            .map(|bytes| smooth(texture(bytes), true)),
             buildings: (0..PICTURES.len())
                 .map(|n| {
                     let img = trimmed(n);
@@ -241,13 +294,16 @@ impl Painted {
                 .collect(),
             light: None,
             bytes: Vec::new(),
+            crowns: None,
+            crown_bytes: Vec::new(),
         }
     }
 
     /// Paints the world under `frame` (as the window lays it, `px` screen
-    /// units to a frame pixel): the frame is drawn over it after.
-    pub fn draw(&mut self, game: &Game, cam: &Camera, frame: &Frame, renderer: &Renderer, px: f32) {
-        let (fw, fh) = (frame.w, frame.h);
+    /// units to a frame pixel): the frame is drawn over it after. Magnified
+    /// (`m` 2), the frame shows each pixel of the world's as m x m.
+    pub fn draw(&mut self, game: &Game, cam: &Camera, frame: &Frame, renderer: &Renderer, px: f32, m: usize) {
+        let (fw, fh, px) = (frame.w / m, frame.h / m, px * m as f32);
         let dirt = &renderer.dirt;
         if dirt.len() != fw * fh {
             return;
@@ -259,9 +315,11 @@ impl Painted {
         // (How bare the ground is, softened over the pixels round each, so
         // a road's edge wanders smoothly rather than in the frame's steps.)
         let at = |x: usize, y: usize| dirt[y.min(fh - 1) * fw + x.min(fw - 1)] as u32;
-        self.bytes.par_chunks_mut(fw * 4).zip(frame.px.par_chunks(fw)).enumerate().for_each(|(y, (out, row))| {
+        self.bytes.par_chunks_mut(fw * 4).enumerate().for_each(|(y, out)| {
+            let row = &frame.px[y * m * frame.w..][..frame.w];
             let mut last = fill;
-            for (x, p) in row.iter().enumerate() {
+            for x in 0..fw {
+                let p = row[x * m];
                 if p[3] == 0 {
                     last = [p[0], p[1], p[2]];
                 }
@@ -275,6 +333,42 @@ impl Painted {
             let t = Texture2D::from_rgba8(fw as u16, fh as u16, &self.bytes);
             t.set_filter(FilterMode::Linear);
             self.light = Some(t);
+        }
+        // From afar, the woods: each kind's share of the pixels round each,
+        // softened as the bare ground is, and how lit their crowns are.
+        let far = cam.zoom >= FOREST_ZOOM;
+        if far {
+            let woods = &renderer.woods;
+            let at = |x: usize, y: usize| woods[y.min(fh - 1) * fw + x.min(fw - 1)] as u32;
+            self.crown_bytes.resize(fw * fh * 4, 0);
+            self.crown_bytes.par_chunks_mut(fw * 4).enumerate().for_each(|(y, out)| {
+                let (u, d) = (y.saturating_sub(1), y + 1);
+                for x in 0..fw {
+                    let l = x.saturating_sub(1);
+                    let (mut share, mut lit) = ([0u32; 4], 0u32);
+                    for (cx, cy, k) in [(x, y, 4), (l, y, 2), (x + 1, y, 2), (x, u, 2), (x, d, 2), (l, u, 1), (x + 1, u, 1), (l, d, 1), (x + 1, d, 1)] {
+                        // (`World::canopy`: 1 + the kind x 3 + the shade, 0 lit to 2 dark.)
+                        match at(cx, cy) {
+                            0 => share[3] += k,
+                            c => {
+                                share[(c as usize - 1) / 3] += k;
+                                lit += k * (2 - (c - 1) % 3);
+                            }
+                        }
+                    }
+                    let crowns = 16 - share[3];
+                    let lit = if crowns > 0 { lit * 255 / (2 * crowns) } else { 0 };
+                    out[x * 4..x * 4 + 4].copy_from_slice(&[(share[0] * 255 / 16) as u8, (share[1] * 255 / 16) as u8, (share[2] * 255 / 16) as u8, lit as u8]);
+                }
+            });
+            if self.crowns.as_ref().is_none_or(|t| t.width() as usize != fw || t.height() as usize != fh) {
+                let t = Texture2D::from_rgba8(fw as u16, fh as u16, &self.crown_bytes);
+                t.set_filter(FilterMode::Linear);
+                self.crowns = Some(t);
+            }
+            if let Some(t) = &self.crowns {
+                t.update_from_bytes(fw as u32, fh as u32, &self.crown_bytes);
+            }
         }
         let Some(light) = &self.light else { return };
         light.update_from_bytes(fw as u32, fh as u32, &self.bytes);
@@ -292,12 +386,24 @@ impl Painted {
         self.ground.set_texture("earth", self.earth.clone());
         self.ground.set_texture("tone", self.tone.clone());
         draw_texture_ex(light, 0.0, 0.0, WHITE, whole.clone());
+        if let Some(crowns) = self.crowns.as_ref().filter(|_| far) {
+            let lot = FOREST_TILE as i32 * REPEAT;
+            gl_use_material(&self.forest);
+            self.forest.set_uniform("origin", vec2(ox.rem_euclid(lot) as f32, oy.rem_euclid(lot) as f32));
+            self.forest.set_uniform("span", vec2(fw as f32 * z, fh as f32 * z));
+            self.forest.set_uniform("tile", FOREST_TILE);
+            for (name, wood) in ["oak", "birch", "spruce"].into_iter().zip(&self.woods) {
+                self.forest.set_texture(name, wood.clone());
+            }
+            self.forest.set_texture("tone", self.tone.clone());
+            draw_texture_ex(crowns, 0.0, 0.0, WHITE, whole.clone());
+        }
 
         gl_use_material(&self.over);
         // The trees in view, and those whose picture or shadow reaches into
         // it (the largest crown's picture, half of it, and its longest
         // shadow), each its kind's picture - the same one, the same way
-        // round, every frame.
+        // round, every frame. (From afar none: the woods are drawn above.)
         let w = &game.world;
         let cols = w.size.div_ceil(TREE_CELL);
         let reach = (1.0 + 15.0 * TREE_R_STEP) * (PAINTED_CROWN * CELL as f32 / (CELL - 2 * MARGIN) as f32 / 2.0 + 0.95) + 1.0;
@@ -305,7 +411,7 @@ impl Painted {
         let (cx0, cx1) = (cell(ox as f32 - reach), cell(ox as f32 + fw as f32 * z + reach));
         let (cy0, cy1) = (cell(oy as f32 - reach), cell(oy as f32 + fh as f32 * z + reach));
         let mut trees = Vec::new();
-        for cy in cy0..=cy1 {
+        for cy in (cy0..=cy1).filter(|_| !far) {
             for cx in cx0..=cx1 {
                 let Some(t) = w.standing(cy * cols + cx) else { continue };
                 let h = hash2(t.x as u32, t.y as u32, 4711);
