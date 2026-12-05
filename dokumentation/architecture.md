@@ -270,7 +270,7 @@ another every `WHEEL_REPEAT` while it goes on, a pause of `WHEEL_QUIET` or a tur
 new burst. Desktop wheels send an event a notch and keep a step a frame.
 ## Settings and key bindings (`settings.rs`)
 
-`Settings`: the pixel size, fullscreen, the autosave, the four volumes (master, effects, ambience,
+`Settings`: the pixel size, fullscreen, the autosave, the painted world (a test, since 2026-12-05: *The painted world* under *Renderer*), the four volumes (master, effects, ambience,
 music), the minimap's side, and every rebindable action (`Action`: a game `Key`, or one the window
 reads - pixel size, fullscreen, the debug tools, the status signs, moving the view, the zoom, turning) with the
 names of its two keys, main and second (`SLOTS`; "" for none; "H", "F4", "SPACE", "PERIOD",
@@ -3245,6 +3245,43 @@ Per frame:
    the path in front), a baker's oven and the watch's lamps, cut into dithered bands, plus a vignette. Embers and lit doors ignore darkness.
 7. **HUD** — drawn last, in PixelLab's bold font (*UI art*).
 
+### The painted world (`src/painted.rs`, a test, since 2026-12-05)
+
+The ground, the roads and the trees painted, drawn by the graphics card under the frame
+([painted-plan.md](painted-plan.md)). `Settings::painted` (F3, the settings page) goes to
+`Session::painted` every frame; `Session` sets `Renderer::painted` when it is on, the view is not
+magnified and `cam.zoom <= PAINTED_ZOOM`.
+- **Holes in the frame:** with `Renderer::painted` the frame is `hollow`. `world_pixel` leaves a
+  pixel open (alpha 0) where the painting shows: canopy, and grass, dry grass, dirt and road with
+  no cover, unless snow lies there unworn. An open pixel's colour is not a colour but the light
+  on it: white, shaded by the slope and the frame's shadows; the light pass multiplies it by the
+  ambient and the glow, smoothly (no bands, no dither) and with the vignette; clouds and fog
+  multiply it as they do any pixel. `Frame::blend` onto an open pixel of a hollow frame sets the
+  colour and the alpha it is blended at, so tufts, flowers and smoke stay as they were drawn.
+  `world_pass` also fills `Renderer::dirt`, a byte a frame pixel: how bare the ground there is
+  (dirt and road 255; worn ground from `WEAR_TRAMPLED`, 0, to `WEAR_PACKED`, 255).
+- **The window** (`app.rs`): after the clear, `Painted::draw`, then the frame over it through
+  `Painted::over` (below). `draw` makes the light texture first: each open pixel's colour, each
+  solid one given that of the nearest open pixel to its left in its row (so the light runs on
+  under it), and in the alpha `dirt` softened over the 3 x 3 round each pixel. Then:
+  1. The ground (`GROUND`): a quad over the frame; grass and earth (`assets/painted/`, 512 px,
+     mipmapped, repeating every `PAINTED_TILE` world pixels, the earth set off from the grass),
+     mixed by the light texture's alpha and a 64 px noise (`tone`) that also brightens and
+     darkens the grass in broad patches. The view's corner goes to the shader less whole lots of
+     5 tiles, to keep its numbers small.
+  2. The trees' shadows by day: each tree's picture in black at 38%, moved the way the frame's
+     shadows fall (by the hour), longer when the sun is low.
+  3. The trees: every standing tree in view (`World::standing`, by `TREE_CELL`) and a crown past
+     its edges, from one 512 px atlas made at load (a kind to a row; each picture 112 px in a 128
+     px cell, its see-through pixels given its mean colour so its smaller copies keep no fringe).
+     Kind, picture and turn come from a hash of the tree's place. A crown is `r * PAINTED_CROWN`
+     across.
+  4. The light (`SHADE`): the light texture, multiplied into all of it.
+- **The window's alpha:** partly see-through pixels drawn over the painting with the usual blend
+  would lower the window's alpha, and a browser page composites its canvas by it (pale rings
+  round the trees, the page showing through). So the trees and the frame are drawn with `OVER`:
+  the usual blend for the colour, the window's alpha left as it is.
+
 ## Tunables
 
 Every number that shapes the game lives in `src/config.rs`.
@@ -3292,7 +3329,7 @@ was clicked on (`order_card`); the garrison, planner and plan panels follow eith
 (not pinned itself) only while the hall is the only building open. Dragged panels (`Panel`: the
 town screen, the work order, the war panel, the town plan) keep where they were put in `town_at`,
 `orders_at`, `war_at` and `plan_at`. The settings page is `menu::SettingsPage` (its rows' widgets, the
-pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse); the game
+pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse; eight rows of `SET_ROW`, 14 UI pixels since 2026-12-05, so the page, 177 high, fits a 1280 x 720 window's 180); the game
 menu's two ways out ask first (`menu::Confirm`, `Page::Confirm`); the notices under the top bar
 are toasts (the card wood, a sign, the words, an X on a `button_box` at `ui::note_close`, halfway down the right side); badges are `art::badge_box` (the `ok_sign`, `danger_sign` and `info_sign`), `count_badge` (the
 dead on the map, beside the war button) and `sign_plate` (under each status overlay sign, ringed

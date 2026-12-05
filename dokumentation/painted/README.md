@@ -1,0 +1,12 @@
+# The painted world (a test, F3; 2026-12-05)
+
+Part 1 of [painted-plan.md](../painted-plan.md): the ground, the roads and the trees painted,
+everything else pixel art as before. A two-house town on map seed 5 at 3,072 px, the window
+1280 x 720 at pixel size 4, cropped to the world between the panels.
+
+| Picture | What it shows |
+|---|---|
+| `edge_old.png` | The town's edge at noon (spring), as the game has always drawn it |
+| `edge_painted.png` | The same view painted: grass, the worn ground and the roads as earth, the wood's edge at the left |
+| `forest.png` | A wood west of the town at noon: spruces, oaks, birches and maples, each with its shadow; the rock at the left stays pixel art |
+| `night.png` | The town just past midnight: the painting dark under the night, warm round the town hall's fire |

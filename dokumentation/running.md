@@ -280,6 +280,7 @@ target-dir = "/home/<you>/.cache/cargo-target/ashenfort"
 | `5` to `9` | The companies kept in a group picked - picked already, the view to them; with Ctrl or Shift, those picked kept in it (since 2026-12-04; with a build list open a digit picks from it) |
 | `F1` | Help |
 | `F2` | Pixel size of the world zoomed all the way in (the menus keep theirs); zoomed out it is drawn finer |
+| `F3` | The painted world on or off (a test, since 2026-12-05; also in the settings, PAINTED WORLD (TEST), kept): the ground, the roads and the trees as painted textures, zoomed in close ([painted-plan.md](painted-plan.md)) |
 | `F11` | Fullscreen |
 | `F8` | The debug tools on or off (since 2026-11-29, the owner's; the sound list alone from 2026-11-23): one window with three tabs, AUDIO, COMMANDS and ENEMIES - the last two under *The debug tools* below. **AUDIO** is the sound list: what is heard, to find the sounds that are wrong. **HEARD**: the sounds locked at the top; then what goes on sounding (the beds heard, the tune); then the sounds started, the newest first - the file's name (`anvil_3`), what it is played as (an effect, the town's life, a bed, music), how loud in decibels, `X3` when the same file played three times on end, and how long ago (`NOW` and in full ink while it still sounds). **ALL**: every sound file, a page at a time (`<`, `>`). Each row has a lock (the sound stays at the top of HEARD however many are heard after) and a play button (the file as it is: full, in the middle, unvaried, at the effects volume; pressed again while it sounds, it stops; a tune has none). The rows hold still while the mouse is over the window; it is dragged by its frame, and what it holds lasts from game to game until the window is closed. |
 
@@ -435,7 +436,9 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 `ashenfort --selftest FILE.png` opens the window, makes a world behind the loading screen
 (skipping the title menu), builds a village, runs for 240 frames, saves what is on screen and
 quits. It proves the window path works on a given machine. On the Linux VM, which has no
-display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`.
+display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`. With `--town HOUSES` (since
+2026-12-05) it is the ready-made town instead, the view on its hall; with `--painted`, the
+painted world on (`F3`; any game started with `--painted` opens with it on).
 
 ### The peaceful town (since 2026-11-29, the owner's)
 

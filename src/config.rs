@@ -3116,6 +3116,18 @@ pub const WHEEL_REPEAT: f64 = 0.3;
 pub const UI_DETAIL: usize = 4;
 /// World pixels per framebuffer pixel (mouse wheel).
 pub const ZOOMS: [i32; 6] = [1, 2, 4, 8, 16, 32];
+/// The painted world (a test, F3) shows while a frame pixel is at most this
+/// many world pixels: from further out the frame is drawn as it always was.
+/// (Each tree is a picture of its own: each step out has four times as many
+/// in view. Not measured further out yet.)
+pub const PAINTED_ZOOM: i32 = 1;
+/// The painted ground's textures repeat every this many world pixels: the
+/// grass and the earth are each 512 painted pixels across, four to a world
+/// pixel.
+pub const PAINTED_TILE: f32 = 128.0;
+/// A painted tree's picture is this many times its crown's radius across:
+/// a little over the crown in the tree map, as leaves stray past it.
+pub const PAINTED_CROWN: f32 = 2.35;
 pub const MAX_SMOKE: usize = 4000;
 
 /// Q and E turn a building in hand smoothly, TURN_SPEED radians a second
