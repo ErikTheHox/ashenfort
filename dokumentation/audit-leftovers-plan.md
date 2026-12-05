@@ -21,7 +21,8 @@ shown by running it - only then fixed, with a test where it is worth one.
    0.03 of the day with 20 hay there, unfed and idle till the next morning).
 8. A kiln stopped with 1 to 4 coal left. **Fixed** (shown: 4 coal at a kiln, its 50 wood
    stacked, cold three days running).
-9. Forage counted to the forager's own workplace, wherever it was brought.
+9. Forage counted to the forager's own workplace, wherever it was brought. **Fixed** (shown:
+   an idle weaponsmith's card listed 26 food its workers had gathered for the stores).
 
 ## Fixed, but not run again against what showed them
 

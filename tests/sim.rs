@@ -430,6 +430,46 @@ fn hunters_hunt_under_trees_and_not_twice_in_one_spot() {
     }
 }
 
+/// Food short, idle hands forage for the stores - a weaponsmith's with
+/// nothing to make among them - and what they gather is not their
+/// workplace's making: its card lists none (it listed food till
+/// 2026-12-05).
+#[test]
+fn forage_gathered_for_the_stores_is_not_the_workplaces() {
+    let mut world = World::blank(512);
+    for y in (380..500).step_by(9) {
+        for x in (30..480).step_by(9) {
+            world.plant(x as f32, y as f32, 4.0);
+        }
+    }
+    let mut game = Game::with_world(world, 5);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 190.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::StorageYard, 150.0, 330.0, 0.0, -1.0)).unwrap();
+    let w = game.place_built(pose(Kind::Weaponsmith, 330.0, 330.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    game.apply(Command::Staff(w, Some(2))).unwrap();
+    game.set_stock(Cargo::Food, 20);
+    // (Wood and stone enough: food the odd job wanted.)
+    for c in [Cargo::Wood, Cargo::Stone] {
+        let room = game.capacity(c);
+        game.set_stock(c, room);
+    }
+    for f in game.forage.iter_mut() {
+        *f = 50.0;
+    }
+    let mut foraged = false;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        foraged |= game.npcs.iter().any(|n| n.job == w && n.carry > 0 && n.cargo == Cargo::Food);
+    }
+    assert!(foraged, "its workers forage");
+    assert!(game.buildings[w as usize].as_ref().unwrap().made_week.is_empty(), "none of it the weaponsmith's");
+}
+
 /// Hunters and foragers do not stack (the owner, 2026-11-20): each hut works
 /// the woods within WOODS_REACH of it, as a dock its water, so huts built
 /// side by side share them - three make well under three times one. A hut

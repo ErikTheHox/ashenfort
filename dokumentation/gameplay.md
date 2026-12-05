@@ -2585,5 +2585,7 @@ hunters never pick a spot within 32 px of one on the list - so they do not hunt 
 twice, nor both make for one, but spread through the forest; with nothing fresh near by, a
 hunter walks back to the lodge and out to the nearest forest that still has game. With a
 pack of 12 meat, or at the end of the day, a hunter carries the kills home to the lodge. Idle
-hands that go foraging when food is short only gather; hunting is the hunters' trade. What
+hands that go foraging when food is short only gather; hunting is the hunters' trade. What they
+gather is for the stores, not their workplace's making (since 2026-12-05: an idle smith's card listed
+the food its hands had gathered). What
 villagers carry shows: logs, a basket, meat, fish, stone.

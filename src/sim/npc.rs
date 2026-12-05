@@ -4905,13 +4905,16 @@ impl Game {
         };
         if found > 0 {
             n.take_up(if hunting { Cargo::Meat } else { Cargo::Food }, found);
-            if let Some(Some(b)) = self.buildings.get_mut(n.job as usize) {
+            // (Its workplace's only when gathered for it: a free hand
+            // foraging for a store - from a mine, a smith's - is not its
+            // workplace's making, as it was till 2026-12-05.)
+            if let Some(Some(b)) = self.buildings.get_mut(n.job as usize).filter(|_| n.dest == n.job) {
                 b.count_made(n.cargo, found as u32);
                 // (A hunter's spots go on the list as they are picked; a
                 // forager's as it gathers - but only gathering for its own
                 // hut: a hunter foraging as a free hand, for a store, put
                 // its open-ground spots on its lodge's hunting list.)
-                if !hunting && n.dest == n.job {
+                if !hunting {
                     b.note_work(n.x, n.y);
                 }
             }
