@@ -188,7 +188,8 @@ there.
   pixel size 2): the processor's work 4.9 / 5.1 ms in the town, 5.1 / 5.4 in a wood, and at
   4 world pixels 17.4 / 18.8; the software renderer's frame rate 25 / 17, 18 / 11 and
   22 / 16 (the snow a pass over the screen, the ice a texture more in the water's).
-- **Size:** the textures are in the game itself, whether the painted world is on or not, the
+- **Size** (under way 2026-12-05: session dev-1a, branch `painted-textures-loaded`, the
+  textures out of the game's file): the textures are in the game itself, whether the painted world is on or not, the
   browser's too: 12.9 MB of pictures on 2026-12-05, every building's (a building's about 80
   KB), the three woods (about 600 KB each), the land's six (1 MB together), the three
   strips (0.4 MB), the fields' eleven (1.2 MB), the broadleaves' autumn and winter pictures
