@@ -5949,3 +5949,5 @@ Make power mine not have an "entrence" i mean the marker/line. add a circkle ind
 2026-12-05 06:18 UTC  PR #298: The painted world, part 1: ground, roads and trees as PixelLab textures under the pixel art (F3, a test, off by default)
 2026-12-05 08:50 UTC  PR #299: The painted world, part 2: buildings as pictures on their footprints (town hall, L cottage under tiles, tower; F3, a test)
 2026-12-05 09:51 UTC  PR #300: The painted world, part 3: every cottage painted, L, T and narrow under thatch, shingles and tiles; beds stay pixel art
+2026-12-05 09:51 UTC  PR #301: chat-history: PR #300
+2026-12-05 10:45 UTC  PR #302: The painted world, part 3: the farm, the barn and 16 workshops painted (both layouts of smithy and brewery); work yards stay pixel art
