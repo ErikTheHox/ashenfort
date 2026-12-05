@@ -676,7 +676,8 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     // owner, 2026-12-05: "MNake rods on stone visible by making it
     // darker"): the rock's own colour barely turns, and painted, the rock's
     // texture lies over it whole. As light, so it falls on the painting too.
-    if cov == C_NONE && can == 0 && w.ground[i] == G_ROCK {
+    // (Coal and iron as well: painted, they are the rock with veins in it.)
+    if cov == C_NONE && can == 0 && matches!(w.ground[i], G_ROCK | G_COAL | G_IRON) {
         f = (f as f32 * (1.0 - ROCK_WORN_DARK * worn_share(wear))) as u32;
     }
     // Shading of the slopes, lit from the north-west, to give the land shape:
@@ -1103,19 +1104,23 @@ fn strip_cover(c: u8) -> bool {
 }
 
 /// The ground the painted world paints (`Renderer::painted`): grass, poor
-/// soil, bare earth and the old roads. Water, sand, rock and the rest are
-/// drawn in the frame as they always were.
+/// soil, bare earth, the old roads, rock with its coal and iron, sand,
+/// gravel, paving and water. The mountains are drawn in the frame as they
+/// always were.
 #[inline]
 fn painted_ground(g: u8) -> bool {
-    matches!(g, G_GRASS | G_GRASS_DRY | G_DIRT | G_ROAD | G_ROCK | G_SAND | G_GRAVEL | G_PAVED | G_WATER | G_DEEP | G_SEA | G_DITCH)
+    matches!(g, G_GRASS | G_GRASS_DRY | G_DIRT | G_ROAD | G_ROCK | G_COAL | G_IRON | G_SAND | G_GRAVEL | G_PAVED | G_WATER | G_DEEP | G_SEA | G_DITCH)
 }
 
 /// Painted, which of the window's textures lies on open ground, besides
 /// the grass and the earth (0): rock 1, sand 2, gravel 3, paving 4,
 /// shallow water 5 (a stream's thin top too), deep water 6, the sea 8 (deep
-/// water that never freezes, as a moat's).
+/// water that never freezes, as a moat's); a coal seam 21 and an iron
+/// vein 22 (rock with veins through it).
 fn land_of(g: u8) -> u8 {
     match g {
+        G_COAL => 21,
+        G_IRON => 22,
         G_ROCK => 1,
         G_SAND => 2,
         G_GRAVEL => 3,

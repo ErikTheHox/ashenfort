@@ -3053,7 +3053,7 @@ Per frame:
    a one-pixel shadow, as a tree does. Open water flecks with the rain as puddles do (up to 31 pixels
    in 256 by `Pal::rain` and the bands sweeping over, `rain_gust`).
    Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
-   A way worn over bare rock (`G_ROCK`, open) is drawn darker as light, by `ROCK_WORN_DARK`
+   A way worn over bare rock (`G_ROCK`, and coal and iron since 2026-12-05; open) is drawn darker as light, by `ROCK_WORN_DARK`
    (0.35) at `WEAR_PACKED`, nothing at `WEAR_TRAMPLED` (`worn_share`): the rock's colour barely
    turns with wear, and painted its texture lies over the earth whole, so before 2026-12-05 (the
    owner: "MNake rods on stone visible by making it darker") a road over rock did not show. Being
@@ -3287,8 +3287,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
 `Session::painted` every frame, and on to `Renderer::painted`: at every zoom and magnified
 (the window passes `Painted::draw` how many of its pixels a world frame pixel is, 2 magnified).
 - **Holes in the frame:** with `Renderer::painted` the frame is `hollow`. `world_pixel` leaves a
-  pixel open (alpha 0) where the painting shows: canopy; grass, dry grass, dirt, road, rock,
-  sand, gravel and paving with no cover (`painted_ground`); water - a lake's, the sea's, a
+  pixel open (alpha 0) where the painting shows: canopy; grass, dry grass, dirt, road, rock
+  (coal and iron too, since 2026-12-05), sand, gravel and paving with no cover
+  (`painted_ground`); water - a lake's, the sea's, a
   stream's thin top - but where `glint` draws it bright (surf, a trickle, rain); what stands finished of a
   wall, stakes, a moat's water or a bridge in view (`cut` 2, `strip_cover`: masonry and flags,
   stakes and their earth, the moat's water, deck and rails; not a wall's stairs, a moat's
@@ -3305,7 +3306,7 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   (`land_of`: 0 grass and earth, 1 to 4 rock, sand, gravel, paving, 5 and 6 shallow and deep
   water, 8 the sea; a moat's water 8, a strip 7; `field_of`: each crop young, growing and
   ripe - wheat 9 to 11, potatoes 13 to 15, hemp 17 to 19 - stubble 12, a kitchen garden 16;
-  snow 20). A crop, stubble, a garden and a work floor (`M_YARD`) are open too; a work floor
+  snow 20; a coal seam 21 and an iron vein 22). A crop, stubble, a garden and a work floor (`M_YARD`) are open too; a work floor
   is bare earth there (`dirt` 255). **Snow** (part 6): `world_pixel` also says whether the
   frame would have drawn snow on an open pixel - open ground where `snow_lies` unworn (a
   stone road in its joints only, `cobble`, from `Pal::snow_road`, as the frame's), stubble
@@ -3352,9 +3353,25 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      them and lays them on by their sum, its edge ragged as the earth's (the tone's fine
      noise). `WATER` takes each water texture twice, at `PAINTED_TILE` and 1.25 times it,
      drifting apart by `Renderer::time` (the world's own: still while paused), wrapped to
-     whole lots. `shares` fills `LANDS` (5) textures, four codes each - only those of the codes
+     whole lots. `shares` fills `LANDS` (6) textures, four codes each - only those of the codes
      in view, and a pixel whose 3 x 3 is one code at once (2026-12-05) - and says which codes
-     are in view: each pass is drawn only then. The fields are three more `LAND` passes, a
+     are in view: each pass is drawn only then. **Coal and iron** (since 2026-12-05, the
+     owner: "make it half rock and make coal part of it, more like veins") count as rock in
+     the rock's channel, so the rock lies under them with no seam between; their own texture
+     (`ORES`, the sixth) holds the coal's and the iron's share spread over the square
+     `ORE_FADE` world pixels round each pixel (`spread`, a box blur across and down, the
+     frame's edge pixels taken again past it) and the rock's share. The `ORE` pass, after
+     the land's, lays `Painted::ores` over the rock: each the rock's picture twice across and
+     down (`ORE_TILE`, twice `PAINTED_TILE`, so it matches the rock texel for texel), veins
+     drawn through it when the painted world is made (`veined`, from a noise that repeats
+     with the picture, `wrapped` and `layered`): two families of wavy bands running one way,
+     roughly parallel (the strata), and fine veins wandering between, each as wide as a
+     second noise says - coal near black with the rock's grain and a glint, the rock round it
+     a little darker; iron rust red, mottled, staining the rock round it. A texel's alpha says
+     how far into a seam its vein holds on (1 on bare rock, a broad band's core the most):
+     `ORE` shows a texel where alpha plus the seam's spread share passes 1, sharply, so toward
+     a seam's edge its veins thin out, the finest first, and the broadest run a little into the
+     rock round it - never past the rock (its share). Tinted as the rock. The fields are three more `LAND` passes, a
      crop's looks each (`assets/painted/wheat_*` and stubble, `potato_*` and the garden,
      `hemp_*`), repeating every `FIELD_TILE`; each pass its own material, as macroquad keeps a
      material's textures with it, not with each draw (one material drawn twice draws both
