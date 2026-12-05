@@ -3370,8 +3370,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      (`assets/painted/forest_*.png`, 512 px for `FOREST_TILE` world pixels, mipmapped,
      repeating, made by `tools/forest_tiles.py`) mixed by those shares, brightened and dimmed
      by the light (0.6 to 0.95) and a broad noise, laid over the ground by their sum. The oak
-     and the birch wood are the season's (`LOOK` of `time::season_pos`'s two seasons, spring
-     and summer one look, then autumn, winter), the next season's mixed in by `turn`. The trees
+     and the birch wood are the look before and after the nearest season's first moment
+     (`turning`, `LOOK`: spring and summer one look, then autumn, winter), the one after mixed
+     in by `turn` over the day round it. The trees
      one by one (7 and 8) are not drawn there.
   5. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
      first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
@@ -3387,9 +3388,11 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      column - summer's at the left of the top four rows, autumn's at their right, winter's
      below; each picture 112 px in a 128 px cell, its see-through pixels given its mean colour
      so its smaller copies keep no fringe). Kind, picture and turn come from a hash of the
-     tree's place; its look is the season's (`LOOK`), or the next season's once the change
-     between them has passed a second hash of its place, so a wood turns tree by tree. A
-     spruce's is summer's all year. A crown is `r * PAINTED_CROWN` across.
+     tree's place; its look is the season's (`LOOK`); within half a day of a season's first
+     moment (`turning`: not the first spring's, a new game's) it fades to the next over a
+     quarter of a day at a moment from a second hash of its place (`fade`): both looks drawn,
+     the barer whole and the leafier over it by its share, their shadows each by its share.
+     A spruce's is summer's all year. A crown is `r * PAINTED_CROWN` across.
      The trees are drawn with `TREE`, `OVER` whitened by `Clock::snow` where a picture is
      lit (its brightness, broken by `tone`), as the frame whitens its lit crowns most; a
      shadow, drawn black, stays black. `FOREST` whitens the woods from afar the same way by

@@ -161,6 +161,14 @@ pub const WEAR_KILLS_CANOPY: u8 = 120;
 /// at most, as the forests are grown; its crown 1.0 to 7.0 px across in
 /// steps of TREE_R_STEP.
 pub const TREE_CELL: usize = 5;
+/// How thick the forests grow, as a share of what the land would bear
+/// (`World::forest_chance`: the trees grown on a map, and the seedlings that
+/// take root): a fifth thinner since 2026-12-05, the owner: "lets make the
+/// future generated forestes alot let dens like 20% less dens, now there is
+/// to many trees" - a tree gives the logs it did ("no change to the logs cut
+/// down needed"). Saved games too: their forests are grown anew on loading
+/// (`save::MAP_TURN` not raised), what was felled, planted or built kept.
+pub const FOREST_SHARE: f32 = 0.8;
 pub const TREE_R_STEP: f32 = 0.4;
 
 // --- Navigation costs (per cell; 0 = blocked) ------------------------------
