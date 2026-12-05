@@ -69,6 +69,15 @@ fn scale(c: Rgb, f: f32) -> Rgb {
     [(c[0] as f32 * f).min(255.0) as u8, (c[1] as f32 * f).min(255.0) as u8, (c[2] as f32 * f).min(255.0) as u8]
 }
 
+/// The grass's colour at the middle of each season: spring, summer, autumn,
+/// winter (`season_pos`).
+pub const GRASS: [Rgb; 4] = [[76, 100, 54], [80, 94, 50], [94, 88, 52], [88, 92, 80]];
+
+/// The grass's colour on this day of the year, `yf` (`Clock::year_frac`).
+pub fn grass(yf: f32) -> Rgb {
+    key(GRASS, yf)
+}
+
 fn key(keys: [Rgb; 4], yf: f32) -> Rgb {
     let (a, b, t) = season_pos(yf);
     mix(keys[a], keys[b], t)
@@ -95,7 +104,7 @@ impl Pal {
         let snow = clock.snow();
 
         // --- Ground ---------------------------------------------------------
-        let grass = key([[76, 100, 54], [80, 94, 50], [94, 88, 52], [88, 92, 80]], yf);
+        let grass = key(GRASS, yf);
         let grass_dry = key([[106, 104, 62], [120, 106, 62], [122, 98, 60], [104, 100, 86]], yf);
         let dirt = key([[96, 76, 54], [118, 98, 68], [100, 80, 56], [104, 96, 86]], yf);
         let packed = key([[114, 94, 68], [138, 118, 86], [118, 98, 70], [124, 116, 106]], yf);

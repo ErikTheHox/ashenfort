@@ -52,7 +52,8 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
    seasons (part 6).
 6. **The seasons:** the trees' and the ground's season pictures, snow on the roofs, and the
    change from one season to the next. In three steps (2026-12-05): the trees' seasons
-   (built), snow and ice (built), the grass's season tint.
+   (built), snow and ice (built), the grass's season tint (under way: session dev-1a, branch
+   `painted-grass-season`).
 
 ## How it looks (part 1)
 
