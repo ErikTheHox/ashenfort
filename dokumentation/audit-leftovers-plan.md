@@ -35,4 +35,5 @@ shown by running it - only then fixed, with a test where it is worth one.
 ## Then
 
 13. Wounds that heal (`genre-comparison.md`, item 4): a fed soldier resting at the garrison
-    or in camp loses a wound a day.
+    or in camp loses a wound a day. **Built** (a soldier on the camp's night watch is not
+    resting, and heals none that night).

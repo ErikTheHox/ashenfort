@@ -1162,7 +1162,7 @@ impl Game {
                     s.ale_day = Some(day);
                 }
             }
-            if let Some(company) = out {
+            let meal = if let Some(company) = out {
                 // A meal from the camp's kitchen, else from their own
                 // garrison's store, which haulers keep stocked, else from
                 // the nearest store in town that has one. (Fed only from the
@@ -1172,24 +1172,23 @@ impl Game {
                 // nobody needs water, the owner's. (Needed by soldiers alone,
                 // it starved whole companies beside full kitchen tents.)
                 let camp = self.kitchen_of(company);
-                let meal = camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1)).or_else(|| MEALS.into_iter().find(|&m| self.take(s.garrison, m, 1) == 1)).or_else(|| self.from_town(s.x, s.y, &MEALS));
-                if let Some(m) = meal {
-                    self.tally(m, 0, 1);
-                }
-                if meal.is_some() {
-                    s.hunger = 0;
-                    return true;
-                }
+                camp.and_then(|c| MEALS.into_iter().find(|&m| self.take(c, m, 1) == 1)).or_else(|| MEALS.into_iter().find(|&m| self.take(s.garrison, m, 1) == 1)).or_else(|| self.from_town(s.x, s.y, &MEALS))
             } else {
                 // From the garrison's own store, which haulers keep stocked,
                 // else from the nearest store in town that has a meal.
                 let g = s.garrison;
-                let meal = MEALS.into_iter().find(|&c| self.take(g, c, 1) == 1).or_else(|| self.from_town(s.x, s.y, &MEALS));
-                if let Some(c) = meal {
-                    self.tally(c, 0, 1);
-                    s.hunger = 0;
-                    return true;
+                MEALS.into_iter().find(|&c| self.take(g, c, 1) == 1).or_else(|| self.from_town(s.x, s.y, &MEALS))
+            };
+            if let Some(m) = meal {
+                self.tally(m, 0, 1);
+                s.hunger = 0;
+                // Fed, and resting - in the garrison, or asleep in camp - a
+                // wound heals (since 2026-12-05: they only added up, and one
+                // hit twice in spring fell to the next blow in autumn).
+                if matches!(s.duty, Duty::Garrison | Duty::Asleep) {
+                    s.wounds = s.wounds.saturating_sub(1);
                 }
+                return true;
             }
             s.hunger += 1;
             if s.hunger < STARVE_DAYS {

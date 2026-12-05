@@ -4141,6 +4141,43 @@ fn soldiers_eat_from_pantries_when_the_stores_are_empty() {
     assert!(game.buildings[house as usize].as_ref().unwrap().goods[Cargo::Bread as usize] < 40, "the pantry gave them their bread");
 }
 
+/// Wounds heal (genre-comparison.md, item 4): a soldier fed at midnight and
+/// resting - asleep in camp, as here, or in the garrison - loses a wound a
+/// day; one on watch, or gone hungry, keeps them all.
+#[test]
+fn a_fed_soldier_at_rest_loses_a_wound_a_day() {
+    use ashenfort::sim::war::Duty;
+    let mut game = bare_game(86);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let a = game.place_built(pose(Kind::Garrison, 200.0, 330.0, 1.0, 0.0)).unwrap();
+    game.add_settlers(12);
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 1_000);
+    game.put(a, Cargo::Bows, 10);
+    game.put(a, Cargo::Arrows, 20);
+    game.apply(Command::Hire(a, 5, Arm::Bow)).unwrap();
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(game.soldiers.len(), 5, "five bowmen");
+    let wounds = |game: &Game| game.soldiers.iter().map(|s| s.wounds).collect::<Vec<_>>();
+    game.soldiers.iter_mut().for_each(|s| s.wounds = 3);
+    // (Out in camp - hired with no post, the company stands by its
+    // garrison - most asleep at midnight; the watch on its feet does not
+    // rest, and heals no wound that night.)
+    let day = game.clock.day();
+    while game.clock.day_frac() < 0.999 || game.clock.day() != day {
+        game.tick();
+    }
+    let resting: Vec<u8> = game.soldiers.iter().map(|s| if matches!(s.duty, Duty::Garrison | Duty::Asleep) { 2 } else { 3 }).collect();
+    assert!(resting.contains(&2), "some at rest: {:?}", game.soldiers.iter().map(|s| s.duty).collect::<Vec<_>>());
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(wounds(&game), resting, "a night fed at rest: a wound healed - not on watch");
+    for c in ashenfort::sim::npc::MEALS {
+        game.set_stock(c, 0);
+    }
+    run(&mut game, DAY_TICKS);
+    assert_eq!(wounds(&game), resting, "a night hungry: none");
+}
+
 /// In war the war workshops are staffed first (owner, 2026-11-21): with too
 /// few hands for every workplace, an arrowsmith gets all its places once the
 /// dead are about, and fewer in peace.
