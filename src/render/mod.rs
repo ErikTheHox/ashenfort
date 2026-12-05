@@ -314,6 +314,9 @@ pub struct Renderer {
     /// earth (`dirt_of`): where the window paints a road. A row of the frame
     /// to a row.
     pub dirt: Vec<u8>,
+    /// Painted, the tree map's crown (`World::canopy`, 0 none) where a frame
+    /// pixel is open for a tree: where the window, from afar, paints a wood.
+    pub woods: Vec<u8>,
     /// Painted, the buildings drawn as pictures (`pictures`) in view, for
     /// the window to draw; and their footprints' pixels in the frame (1),
     /// which the frame leaves open for them.
@@ -323,7 +326,7 @@ pub struct Renderer {
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), placed: Vec::new(), cut: Vec::new() }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), placed: Vec::new(), cut: Vec::new() }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -338,12 +341,13 @@ impl Renderer {
         let gust = self.gust;
         frame.hollow = self.painted;
         self.dirt.resize(frame.w * frame.h, 0);
+        self.woods.resize(frame.w * frame.h, 0);
         self.cut.resize(frame.w * frame.h, 0);
         self.placed.clear();
         if self.painted {
             painted_buildings(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.placed);
         }
-        world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, &mut self.dirt, &self.cut), frame);
+        world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, &mut self.dirt, &mut self.woods, &self.cut), frame);
         cracks_pass(&game.world, cam, frame);
         life::clutter_pass(game, cam, &pal, frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
@@ -903,7 +907,7 @@ fn shadow_steps(clock: &crate::time::Clock, zoom: i32) -> [(i32, i32); 8] {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gust: (f32, f32), shadow: [(i32, i32); 8], (painted, dirt, cut): (bool, &mut [u8], &[u8]), frame: &mut Frame) {
+fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gust: (f32, f32), shadow: [(i32, i32); 8], (painted, dirt, woods, cut): (bool, &mut [u8], &mut [u8], &[u8]), frame: &mut Frame) {
     let scene = Scene { w, pal, noise, flicker, gust, shadow, ruts: cam.zoom <= 2, zoom: cam.zoom, painted };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom;
@@ -917,7 +921,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
     };
     let (xs, ys) = (on_map(ox, fw), on_map(oy, frame.h));
     // (Each thread its own three rows of heights: here, and to either side for the slope.)
-    frame.px.par_chunks_mut(fw).zip(dirt.par_chunks_mut(fw)).zip(cut.par_chunks(fw)).enumerate().for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, ((row, dirt), cut))| {
+    frame.px.par_chunks_mut(fw).zip(dirt.par_chunks_mut(fw)).zip(woods.par_chunks_mut(fw)).zip(cut.par_chunks(fw)).enumerate().for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, (((row, dirt), woods), cut))| {
         let wy = oy + fy as i32 * z;
         if ys.contains(&fy) {
             let (x, y) = (ox + xs.start as i32 * z + z / 2, wy + z / 2);
@@ -932,6 +936,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
             if sx < 0 || sy < 0 || sx >= size || sy >= size {
                 let v = 14 + (hash2(fx as u32, fy as u32, 3) & 3) as u8;
                 *px = [v, v - 2, v, 255];
+                (dirt[fx], woods[fx]) = (0, 0);
                 continue;
             }
             let wear = if z == 1 {
@@ -955,7 +960,8 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
             };
             *px = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], south[fx] - north[fx], painted && cut[fx] != 0);
             if painted {
-                dirt[fx] = if px[3] == 0 { dirt_of(w.ground[sy as usize * w.size + sx as usize], wear) } else { 0 };
+                let i = sy as usize * w.size + sx as usize;
+                (dirt[fx], woods[fx]) = if px[3] == 0 { (dirt_of(w.ground[i], wear), w.canopy[i]) } else { (0, 0) };
             }
         }
     });

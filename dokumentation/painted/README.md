@@ -22,3 +22,8 @@ everything else pixel art as before. A two-house town on map seed 5 at 3,072 px,
 | `batch3_painted.png` | The same painted; their paddocks, fences, yards and goods still pixel art |
 | `batch4_old.png` | Part 3, the last batch placed by hand in a wood at noon, as the game has always drawn it: garrison, armory, arrow supply, ballista, cannon and mage towers; thunder mortar, gatehouse, powder maker, cannon maker, bomb forge, explosive storage; stone circle, field kitchen, tent, campfire, woodpile |
 | `batch4_painted.png` | The same painted; the blue squares are the war map's marks on garrisons and towers, drawn by the frame |
+| `far4_old.png` | Part 4: the two-house town at noon, 4 world pixels to a frame pixel, as the game has always drawn it |
+| `far4_painted.png` | The same painted: the woods a texture (`forest_*.png`) where the frame has crowns |
+| `far_old.png` | The whole 3,072 map, 8 world pixels to a frame pixel, as the game has always drawn it |
+| `far_painted.png` | The same painted |
+| `magnified.png` | Magnified past 1:1 (8 screen pixels to a world pixel): the pixel art at the left, painted at the right |
