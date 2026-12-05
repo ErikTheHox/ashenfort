@@ -5193,6 +5193,15 @@ Answered:
   Fighting: Every normal move (Recommended)
   Warning: Attacked, plus first sight of a lair or army (Recommended)
 the shift does not feal like it is 100% i current old live game
+how can we amek the game more dangerous in the begining, i dont want the enemy inside the first areas of resources. but i want it more dangerous. i want random stranglers across the map, enemies everywhere. but in the resource circlke the player starts in i want it safe. if they clean an area it stays safe of course
+Answered:
+  Source: From the lairs (Recommended)
+  Safe area: Stone, coal, iron ring (Recommended)
+  Targets: Villagers and soldiers (Recommended)
+  Time: Always, more at night (Recommended)
+but not harm the input people
+the imigrants should stay safe
+add some free floating enemies in between areas as well. we want enemies in the average world but not in the players safe ciirckle
 
 == Session 26336154 (2026-12-04) ==
 lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games
@@ -6039,3 +6048,4 @@ MNake rods on stone visible by making it darker
 2026-12-05 18:50 UTC  PR #327: The battle music is the fighting - it starts on the first blow between the dead and the town and fades out over 5 s, 5 s after the last (not on the dead's nearness)
 2026-12-05 19:12 UTC  PR #328: Trees - green maples in summer, the seasons fading in over a day, forests a fifth thinner
 2026-12-05 19:33 UTC  PR #333: Roads and paths over bare rock drawn darker, the more trodden the darker, in both looks
+2026-12-05 19:47 UTC  PR #334: The map more dangerous from the start - wanderers from the lairs, free bands, a safe circle round the start, newcomers spared

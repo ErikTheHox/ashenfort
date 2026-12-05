@@ -1524,7 +1524,7 @@ impl Session {
     /// A session on a game made or loaded, the camera where given.
     pub fn with_game(game: Game, cam: Camera) -> Session {
         Session {
-            lairs_told: game.lairs.iter().filter(|l| l.found).map(|l| l.at).collect(),
+            lairs_told: game.lairs.iter().filter(|l| l.found && !l.band).map(|l| l.at).collect(),
             attacks_told: Vec::new(),
             game,
             cam,
@@ -1792,7 +1792,7 @@ impl Session {
             }
         }
         let told = &mut self.lairs_told;
-        for l in self.game.lairs.iter().filter(|l| l.found) {
+        for l in self.game.lairs.iter().filter(|l| l.found && !l.band) {
             if !told.contains(&l.at) {
                 told.push(l.at);
                 notes.push(("A LAIR FOUND".to_string(), l.at));
@@ -7051,7 +7051,7 @@ mod tests {
         }
         assert_eq!(titles(&s), ["1ST SWORDSMEN UNDER ATTACK"], "the one out of view, told once");
         assert_eq!(s.notes[0].at, Some(s.game.companies[0].anchor), "a click takes the view to it");
-        s.game.lairs.push(crate::sim::lair::Lair { at: (1500.0, 300.0), asleep: vec![crate::sim::dead::Skeleton::new(90_000, 1500.0, 300.0, crate::sim::dead::DeadKind::Skeleton)], awake: Vec::new(), loot: [0; 3], found: true });
+        s.game.lairs.push(crate::sim::lair::Lair { at: (1500.0, 300.0), asleep: vec![crate::sim::dead::Skeleton::new(90_000, 1500.0, 300.0, crate::sim::dead::DeadKind::Skeleton)], awake: Vec::new(), loot: [0; 3], found: true, out: Vec::new(), to: (0.0, 0.0), band: false });
         for _ in 0..2 {
             s.frame(&Input::default(), 0.1, &mut world, &mut ui);
         }

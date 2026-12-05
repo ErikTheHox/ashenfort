@@ -675,16 +675,36 @@ other castle-building games; the rules are our own.
   40% on the largest (`LAIR_BAND`).
   - **On ore:** 10 skeletons on stone and 15 on coal (every other node of each is free), 15 and a
     giant on iron, 20 and two giants on sulphur, 20 and three on crystal. One lair to 250 px.
-  - **The home hills** (wherever they lie, near a road or west of a valley's start too): 8 skeletons
-    on the iron, which ten militia clear; 20 and two giants on the sulphur, 20 and three on the
-    crystal (the owner, the same day). The stone and coal are free.
+  - **The home hills** (wherever they lie, near a road or west of a valley's start too): 20 and two
+    giants on the sulphur, 20 and three on the crystal (the owner, the same day). The stone, coal
+    and iron are free (the iron's 8 skeletons went on 2026-12-05: it lies in the safe circle).
   - **Camps** in clearings: a necromancer, 20 to 40 skeletons and 2 to 6 hounds, the more the
     nearer the edge; 3 on the smallest map, 5 on the normal, 21 on the largest.
   - **Small groups all over the map** (`LAIR_SCATTER`, since 2026-12-04, the owner: "enemies
-    scattered across the map in clusters, avoid around the player"): 5 to 15 skeletons, the more the
-    farther from the start, in the woods too; 13 on the smallest map, 24 on the normal, 96 on the
-    largest. As the others: none within 800 px of the start, by an old road or west of a valley's
+    scattered across the map in clusters, avoid around the player"): 2 to 15 skeletons (5 to 15 and
+    1.5 to 1024 x 1024 px till 2026-12-05; 2.5 since), the more the farther from the start, in the
+    woods too. As the others: none within 800 px of the start, by an old road or west of a valley's
     start; and none within 250 px of any ore.
+  - **The safe circle** (since 2026-12-05, the owner: "in the resource circle the player starts in
+    I want it safe. if they clean an area it stays safe"): no enemy of the map's own comes within
+    700 px of the start (`SAFE_START`) - the home hills' stone, coal and iron - and none out
+    wandering goes for anyone in it (`Game::safe_from`; a blank map has none). A lair the player's
+    soldiers wake fights them wherever they stand. The raids still come.
+  - **Wanderers** (the same day: "random stranglers across the map, enemies everywhere"): of each
+    lair 15% by day and 40% by night are out (`ROAM_DAY`, `ROAM_NIGHT`; skeletons and hounds,
+    rounded up), wandering within 400 px of it to a new spot each minute (`ROAM_RANGE`,
+    `ROAM_TICKS`), never nearer the start than 850 px (`ROAM_MARGIN`). They go for the soldiers and
+    villagers they see within 160 px - never a newcomer on the way in or a guest (the owner: "the
+    imigrants should stay safe"; `Npc::newcomer`) - up to 300 px from where they make for, then go
+    on; buildings they leave to the raids. Called in at dawn, the extra go home and sleep. They are
+    no war (`Game::raiders`). Lairs still wake whole with a soldier near.
+  - **Free bands** (the same day: "free floating enemies in between areas"): 3 to 1024 x 1024 px
+    (`BANDS`), 1 to 3 skeletons each, 250 px and more from the lairs and the ore, off the old roads,
+    850 px and more from the start, always out, wandering within 300 px of where they began
+    (`BAND_RANGE`). No lair to the player: not marked, no notice, nothing left when they fall
+    (`Lair::band`).
+  - **None come anew:** a lair or band cleared, its wanderers are gone with it, so cleared land
+    stays clear (but for wanderers of a lair near it).
   - **Asleep** they stand still, are no war, and let villagers by. Towers and bows do not shoot at
     them. A soldier within 100 px of any of them wakes the whole lair. It goes for anyone within 300
     px of it, then home to sleep; it never comes on to the town. Its necromancer raises the fallen
