@@ -66,7 +66,10 @@ Screenshots in [painted/](painted/README.md).
   turn as the frame's grass and earth turn, each colour scaled by the frame's colour now over
   its summer's (`palette::turned`): darker and lusher in spring, olive in autumn, grey-green in
   winter, the roads' earth greyer; between two seasons as the frame blends them
-  (`time::season_pos`). Rock, sand and gravel, painted in spring's colours, turn the same way
+  (`time::season_pos`). Each pixel keeps as much of its own colour off the picture's mean as
+  the frame's ground keeps of its colour over summer's (`palette::keeps`, since 2026-12-05):
+  all of it in spring and summer, about a quarter of it in winter, when the frame's grass is
+  near grey - the mean itself as turned. Rock, sand and gravel, painted in spring's colours, turn the same way
   (greyer in winter). **Rain:** wet, the painted ground - grass, earth, rock, sand, gravel,
   paving - is darker by as much as the frame's (up to 14%, drying over a third of a day), and
   the buildings' pictures by as much as the frame's roofs (up to 10%).
@@ -156,18 +159,18 @@ there.
 
 ## Known limits of the test
 
-- **Winter:** the winter grass is a little greener than the frame's (the painting is more saturated: the tint
-  scales its colours, it does not grey them).
 - **Buildings:** every one with something standing. The training ground, the yard and the
-  large yard have nothing standing on them to paint, nor a salvage stack or a powder mine:
-  pixel art until the ground (part 5). The garrison's drill yard is painted as trodden earth,
-  darker than the frame's.
+  large yard are painted earth, as a work floor is (`M_YARD`), what stands and lies on them
+  pixel art; so is the garrison's drill yard, darker than the frame's. A powder mine is the
+  frame's churned earth, as stakes half raised are.
 - **Walls:** a wall's painted strip is its 16 world pixels across, straight-edged, where the
   frame's band steps; at a join of two lines each lays its own strip, the later over the
   earlier. The wall repeats every 35 world pixels, a merlon every 7 (the frame's every 6).
-- **Colour:** the painted grass is greener and brighter than the pixel ground; so are the
-  painted crops, and ripe hemp is yellow-green where the frame's
-  is blue-green.
+- **Colour:** the painted grass and crops are 10 to 15% brighter and greener than the pixel
+  ground, by design: the textures are graded to 1.15 times the frame's colours (measured
+  2026-12-05, paused captures side by side at noon in each season). Ripe hemp is blue-green
+  as the frame's since 2026-12-05 (it was yellow-green), and growing hemp's shadows a dark
+  green-grey (they were navy blue).
 - **Speed** (2026-12-05, later): the land's, water's and fields' textures are worked out only
   for the codes in view (`shares`), not all five every frame: at 1280 x 720, 1.6 ms of the
   processor's work with their uploads 0.8, where it was 3.2 to 4.0 in all. Still the most: at
@@ -272,7 +275,9 @@ from PixelLab's text-to-image with the grass as its style (`fields/make.py`; a y
 picture was made too and not used: the earth serves), made seamless by `fields/prep.py`:
 cut at the height whose rows best match its first rows, so the wrap joins like rows, and
 joined across over a copy rolled half across along a wavy line down it, so the rows run on;
-graded to 1.15 times the pixel art's brightness, its hue followed a little; 256 px for 64
+graded to 1.15 times the pixel art's brightness, its hue followed a little (ripe hemp
+re-graded on 2026-12-05, its red 0.6 and its blue 0.85 of its green, to the frame's
+blue-green; growing hemp's blue held to 0.9 of its green and 10, its navy shadows gone); 256 px for 64
 world pixels. The trees' seasons (part 6): `oak_0_autumn` ... `maple_1_winter`, each summer
 picture on white at 512 px repainted by PixelLab's edit by text ("the same oak tree in
 autumn: its leaves turned rust orange and brown" and in winter "bare: no leaves at all, only

@@ -92,6 +92,14 @@ pub fn turned(keys: [Rgb; 4], from: usize, yf: f32) -> [f32; 3] {
     [0, 1, 2].map(|i| now[i] as f32 / then[i] as f32)
 }
 
+/// How much of its colour the ground in `keys` keeps on this day of the year
+/// over in the season `from` (0 to 1): the spread of the colour's channels
+/// now over then - the frame's winter grass is near grey (`painted::GROUND`).
+pub fn keeps(keys: [Rgb; 4], from: usize, yf: f32) -> f32 {
+    let spread = |c: Rgb| (c.iter().max().unwrap_or(&0) - c.iter().min().unwrap_or(&0)) as f32;
+    (spread(key(keys, yf)) / spread(keys[from]).max(1.0)).min(1.0)
+}
+
 /// How much darker the wet ground is (the frame's ground, a stone road and,
 /// less, its roofs), 1 when dry: `Weather::wet`.
 pub fn soak(wet: f32) -> f32 {
@@ -348,5 +356,19 @@ impl Pal {
             laundry: day > 0.5 && weather.rain == 0.0 && snow < 0.05,
             cloud: weather.cloud * (1.0 - weather.rain),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The painted grass keeps its colours in summer and spring, and in
+    /// winter much less of them, as the frame's grass is near grey then.
+    #[test]
+    fn the_grass_keeps_its_colour_but_in_winter() {
+        assert_eq!(keeps(GRASS, 1, 0.375), 1.0, "summer: all of it");
+        assert_eq!(keeps(GRASS, 1, 0.125), 1.0, "spring: all of it");
+        assert!(keeps(GRASS, 1, 0.875) < 0.4, "winter: {}", keeps(GRASS, 1, 0.875));
     }
 }

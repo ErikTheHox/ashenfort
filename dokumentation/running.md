@@ -1212,6 +1212,10 @@ Run by hand:
 
 - `sentence_case_keeps_keys_and_figures`: The UI's font: PixelLab's bold 12-pixel font (`font_atlas`, cut from `assets/ui/font/a_bold12.png` by `tools/font_atlas.py`), each letter its own width, drawn in the UI layer's finer pixels at two screen pixels a font pixel.
 
+### `src/render/palette.rs` (1)
+
+- `the_grass_keeps_its_colour_but_in_winter`: The painted grass keeps its colours in summer and spring, and in winter much less of them, as the frame's grass is near grey then.
+
 ### `src/sim/dead.rs` (4)
 
 - `a_raid_whose_way_leads_off_by_its_spot_still_gathers_there_and_storms`: A raid sent for a stretch of the town where its own way runs along the line it halts on, not in to it, still comes in to that line by its spot, gathers there and storms (`Game::keeps_rank`: the front at the spot faces straight in).
