@@ -43,9 +43,10 @@ macro_rules! picture {
 /// The pictures so far (2026-12-05): the rest of the buildings come in
 /// batches (`painted-plan.md`); until then they are drawn as before. A
 /// cottage in each shape (1 the L, 2 the narrow, 4 the T) under each roof
-/// (0 thatch, 1 shingles, 2 tiles); a farm only as farms stand since
-/// 2026-11-25 (`FARM_LAYOUT`): one from an older save is drawn as before.
-pub const PICTURES: [Picture; 31] = [
+/// (0 thatch, 1 shingles, 2 tiles), a town house under each; a farm only as
+/// farms stand since 2026-11-25 (`FARM_LAYOUT`): one from an older save is
+/// drawn as before.
+pub const PICTURES: [Picture; 59] = [
     picture!(TownHall, 0, None, 64.0, "town_hall"),
     picture!(Tower, 0, None, 48.0, "tower"),
     picture!(House, 1, Some(0), 48.0, "house_l_thatch"),
@@ -77,6 +78,34 @@ pub const PICTURES: [Picture; 31] = [
     picture!(Mason, 0, None, 96.0, "mason"),
     picture!(Weaponsmith, 0, None, 64.0, "weaponsmith"),
     picture!(Arrowsmith, 0, None, 64.0, "fletcher"),
+    picture!(Alehouse, 0, None, 64.0, "alehouse_0"),
+    picture!(Alehouse, 1, None, 48.0, "alehouse_1"),
+    picture!(Alehouse, 2, None, 48.0, "alehouse_2"),
+    picture!(TownHouse, 0, Some(0), 48.0, "town_house_thatch"),
+    picture!(TownHouse, 0, Some(1), 48.0, "town_house_shingles"),
+    picture!(TownHouse, 0, Some(2), 48.0, "town_house_tiles"),
+    picture!(Market, 0, None, 32.0, "market"),
+    picture!(FirePit, 0, None, 32.0, "fire_pit"),
+    picture!(TownPlanner, 0, None, 48.0, "town_planner"),
+    picture!(Woodcutter, 0, None, 48.0, "forester"),
+    picture!(Forager, 0, None, 48.0, "forager"),
+    picture!(Hunter, 0, None, 48.0, "hunter"),
+    picture!(HayCutter, 0, None, 48.0, "hay_cutter"),
+    picture!(Logistics, 0, None, 96.0, "hauler"),
+    picture!(FireBrigade, 0, None, 48.0, "fire_brigade"),
+    picture!(PavingYard, 0, None, 64.0, "paving_yard"),
+    picture!(Mine, 0, None, 96.0, "stone_quarry"),
+    picture!(CoalMine, 0, None, 96.0, "coal_mine"),
+    picture!(IronMine, 0, None, 96.0, "iron_mine"),
+    picture!(SulphurMine, 0, None, 96.0, "sulphur_quarry"),
+    picture!(CrystalMine, 0, None, 96.0, "crystal_mine"),
+    picture!(MushroomFarm, 0, None, 64.0, "mushroom_farm"),
+    picture!(ClayPit, 0, None, 64.0, "clay_pit"),
+    picture!(SheepFarm, 0, None, 128.0, "sheep_farm"),
+    picture!(PigFarm, 0, None, 128.0, "pig_farm"),
+    picture!(Stable, 0, None, 128.0, "horse_farm"),
+    picture!(Dock, 0, None, 96.0, "fishery_0"),
+    picture!(Dock, 1, None, 96.0, "fishery_1"),
 ];
 
 /// A picture as it lies: which, its middle in the world, its turn (radians,
