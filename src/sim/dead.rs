@@ -408,8 +408,9 @@ struct Arrays {
     /// Each hound running with a raid (`Muster::hounds`), by id, and the
     /// middle of that raid's walkers.
     packs: Vec<(u32, (f32, f32))>,
-    /// Each one awake from a lair (`lair`), by id: the lair's middle.
-    lairs: std::collections::HashMap<u32, (f32, f32)>,
+    /// Each one awake from a lair (`lair`), by id: the lair's middle - or,
+    /// out wandering, where it makes for (`Lair::to`) - and whether out.
+    lairs: std::collections::HashMap<u32, ((f32, f32), bool)>,
     /// The living out of doors, by square, when the dead are many
     /// (`Living`).
     living: Option<Living>,
@@ -421,7 +422,8 @@ struct Arrays {
 /// Made each tick while the dead are DEAD_MANY or more: each of them looks
 /// for prey every ten ticks, and looked over every villager of the town.
 struct Living {
-    villagers: Vec<(u32, f32, f32)>,
+    /// (And whether a newcomer on the way in: `Npc::newcomer`.)
+    villagers: Vec<(u32, f32, f32, bool)>,
     villagers_by: Squares,
     soldiers: Vec<(u32, f32, f32, bool)>,
     soldiers_by: Squares,
@@ -433,7 +435,7 @@ const DEAD_MANY: usize = 128;
 
 impl Living {
     fn of(game: &Game) -> Living {
-        let villagers: Vec<(u32, f32, f32)> = game.npcs.iter().filter(|n| n.visible()).map(|n| (n.id, n.x, n.y)).collect();
+        let villagers: Vec<(u32, f32, f32, bool)> = game.npcs.iter().filter(|n| n.visible()).map(|n| (n.id, n.x, n.y, n.newcomer())).collect();
         let soldiers: Vec<(u32, f32, f32, bool)> = game.soldiers.iter().filter(|m| m.visible()).map(|m| (m.id, m.x, m.y, m.up.is_some())).collect();
         Living { villagers_by: Squares::of(LIVING_SQUARE, villagers.iter().map(|v| (v.1, v.2))), soldiers_by: Squares::of(LIVING_SQUARE, soldiers.iter().map(|m| (m.1, m.2))), villagers, soldiers }
     }
@@ -1258,7 +1260,13 @@ impl Game {
     /// WAR_WARNING_DAYS - the soldiers' loads then go before even a starred
     /// site (`Game::claim_errand`).
     pub fn at_war(&self) -> bool {
-        !self.skeletons.is_empty() || (self.raids && self.hall.is_some() && self.clock.day() + WAR_WARNING_DAYS >= self.raid_day(self.raids_sent))
+        self.raiders() || (self.raids && self.hall.is_some() && self.clock.day() + WAR_WARNING_DAYS >= self.raid_day(self.raids_sent))
+    }
+
+    /// Are any of the dead about besides those of the lairs awake (their
+    /// wanderers: no war)? (`lairs_out` counted every 20 ticks.)
+    pub fn raiders(&self) -> bool {
+        self.skeletons.len() > self.lairs_out
     }
 
     /// The day raid `n` comes (the first is raid 0): the first RAIDS_SLOW
@@ -1345,7 +1353,7 @@ impl Game {
     /// Where the dead come from, a spot for each way: those about now,
     /// while there are any; else where the next raid will.
     pub fn raid_starts(&self) -> Vec<(f32, f32)> {
-        if !self.skeletons.is_empty() && (self.raid_from.is_some() || !self.raid_spots.is_empty()) {
+        if self.raiders() && (self.raid_from.is_some() || !self.raid_spots.is_empty()) {
             return if self.raid_spots.is_empty() { self.raid_from.into_iter().collect() } else { self.raid_spots.clone() };
         }
         self.next_bodies().iter().map(|b| b.at).collect()
@@ -1627,7 +1635,10 @@ impl Game {
         }
         let necro = s.kind == DeadKind::Necromancer;
         // (One of a lair's, awake: the lair's middle.)
-        let lair = arrays.lairs.get(&s.id).copied();
+        let lair = arrays.lairs.get(&s.id).map(|l| l.0);
+        // (Out wandering: never into the safe circle - a lair woken by the
+        // player's soldiers fights them wherever they stand.)
+        let safe = self.safe_from().filter(|_| arrays.lairs.get(&s.id).is_some_and(|l| l.1));
         if necro && self.conjure(s, lair) {
             return;
         }
@@ -1649,7 +1660,7 @@ impl Game {
         s.striking = s.wait > swing - if giant { GIANT_SWING / 3 } else { 6 };
         // (A necromancer fights no one; the bloated go for walls, not people.)
         if (self.clock.tick + s.id as u64).is_multiple_of(10) && !necro && s.kind != DeadKind::Bloated {
-            s.prey = self.nearest_prey(s.x, s.y, if lair.is_some() { LAIR_SIGHT } else if hound { HOUND_SIGHT } else { SKELETON_SIGHT }, arrays.living.as_ref());
+            s.prey = self.nearest_prey(s.x, s.y, if lair.is_some() { LAIR_SIGHT } else if hound { HOUND_SIGHT } else { SKELETON_SIGHT }, arrays.living.as_ref(), lair.is_some(), safe);
         }
         let at = match s.prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
@@ -1674,7 +1685,9 @@ impl Game {
             None => cut_off && self.wade_far.as_ref().is_some_and(|f| f.reaches(px, py)),
         };
         // (A hound with its raid: those within HOUND_LEASH of its middle.)
-        let leashed = |px: f32, py: f32| pack.is_none_or(|(cx, cy)| (px - cx).hypot(py - cy) <= HOUND_LEASH) && lair.is_none_or(|(cx, cy)| (px - cx).hypot(py - cy) <= LAIR_LEASH);
+        // (One of a lair's: those within LAIR_LEASH of its middle, never in
+        // the safe circle round the start.)
+        let leashed = |px: f32, py: f32| pack.is_none_or(|(cx, cy)| (px - cx).hypot(py - cy) <= HOUND_LEASH) && lair.is_none_or(|(cx, cy)| (px - cx).hypot(py - cy) <= LAIR_LEASH) && safe.is_none_or(|s| (px - s.0).hypot(py - s.1) >= SAFE_START);
         if let Some((px, py)) = at.filter(|&(px, py)| !apart(px, py) && leashed(px, py)) {
             s.look = (px, py);
             let d = (px - s.x).hypot(py - s.y);
@@ -1955,7 +1968,7 @@ impl Game {
     /// that all came up together; then for a few hours the skeletons at
     /// once and the rest later). And where each raid's front is.
     fn keep_musters(&mut self) -> Arrays {
-        let mut arrays = Arrays { slots: vec![None; self.skeletons.len()], fronts: Vec::new(), packs: Vec::new(), lairs: self.lairs.iter().flat_map(|l| l.awake.iter().map(|&id| (id, l.at))).collect(), living: None };
+        let mut arrays = Arrays { slots: vec![None; self.skeletons.len()], fronts: Vec::new(), packs: Vec::new(), lairs: self.lairs.iter().flat_map(|l| l.awake.iter().map(move |&id| (id, if l.out.contains(&id) { (l.to, true) } else { (l.at, false) }))).collect(), living: None };
         if self.musters.is_empty() {
             return arrays;
         }
@@ -3581,8 +3594,12 @@ impl Game {
     /// and only with none, the nearest villager (the owner, 2026-11-29:
     /// they go for buildings and villagers "if no real threat to them are
     /// close"; till then the nearest of either).
-    fn nearest_prey(&self, x: f32, y: f32, sight: f32, living: Option<&Living>) -> Prey {
+    /// (`wild`: for one of a lair's - no newcomer on the way in; `safe`,
+    /// for one out wandering, the safe circle's middle: none in it. The
+    /// owner, 2026-12-05.)
+    fn nearest_prey(&self, x: f32, y: f32, sight: f32, living: Option<&Living>, wild: bool, safe: Option<(f32, f32)>) -> Prey {
         let up_too = self.climbing(x, y);
+        let fair = |px: f32, py: f32| safe.is_none_or(|s| (px - s.0).hypot(py - s.1) >= SAFE_START);
         // (The nearest; of two as near, the one that comes first in its
         // list - the same either way it is looked for.)
         let mut best = (Prey::None, sight * sight, usize::MAX);
@@ -3598,23 +3615,25 @@ impl Game {
                 let reach = (sight / LIVING_SQUARE).ceil() as i32;
                 for k in l.soldiers_by.round(x, y, reach) {
                     let (id, px, py, up) = l.soldiers[k as usize];
-                    if !up || up_too {
+                    if (!up || up_too) && fair(px, py) {
                         near(&mut best, k as usize, px, py, Prey::Soldier(id));
                     }
                 }
                 if best.0 == Prey::None {
                     for k in l.villagers_by.round(x, y, reach) {
-                        let (id, px, py) = l.villagers[k as usize];
-                        near(&mut best, k as usize, px, py, Prey::Villager(id));
+                        let (id, px, py, newcomer) = l.villagers[k as usize];
+                        if fair(px, py) && !(wild && newcomer) {
+                            near(&mut best, k as usize, px, py, Prey::Villager(id));
+                        }
                     }
                 }
             }
             None => {
-                for (k, m) in self.soldiers.iter().filter(|m| m.visible()).enumerate().filter(|(_, m)| m.up.is_none() || up_too) {
+                for (k, m) in self.soldiers.iter().filter(|m| m.visible()).enumerate().filter(|(_, m)| (m.up.is_none() || up_too) && fair(m.x, m.y)) {
                     near(&mut best, k, m.x, m.y, Prey::Soldier(m.id));
                 }
                 if best.0 == Prey::None {
-                    for (k, n) in self.npcs.iter().filter(|n| n.visible()).enumerate() {
+                    for (k, n) in self.npcs.iter().filter(|n| n.visible()).enumerate().filter(|(_, n)| fair(n.x, n.y) && !(wild && n.newcomer())) {
                         near(&mut best, k, n.x, n.y, Prey::Villager(n.id));
                     }
                 }
@@ -4212,8 +4231,11 @@ mod tests {
         for i in 0..4_000 {
             let (x, y) = (350.0 + pick(i, 7) as f32 * 0.35, 380.0 + pick(i, 8) as f32 * 0.3);
             for sight in [SKELETON_SIGHT, HOUND_SIGHT] {
-                let prey = game.nearest_prey(x, y, sight, Some(&living));
-                assert_eq!(prey, game.nearest_prey(x, y, sight, None), "from ({x}, {y}), sight {sight}");
+                let safe = Some((400.0, 400.0));
+                let wild = game.nearest_prey(x, y, sight, Some(&living), true, safe);
+                assert_eq!(wild, game.nearest_prey(x, y, sight, None, true, safe), "one of a lair's, from ({x}, {y}), sight {sight}");
+                let prey = game.nearest_prey(x, y, sight, Some(&living), false, None);
+                assert_eq!(prey, game.nearest_prey(x, y, sight, None, false, None), "from ({x}, {y}), sight {sight}");
                 found[match prey {
                     Prey::Soldier(_) => 0,
                     Prey::Villager(_) => 1,

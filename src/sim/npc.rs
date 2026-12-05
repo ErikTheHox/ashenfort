@@ -583,6 +583,11 @@ impl Npc {
         self.worn_out > day as i32
     }
 
+    /// A newcomer on the way in, or a guest: spared by the lairs' dead.
+    pub fn newcomer(&self) -> bool {
+        self.guest || self.on_the_way()
+    }
+
     pub fn on_the_way(&self) -> bool {
         self.state == State::Arrive || (self.state == State::Camp && self.back == State::Arrive)
     }

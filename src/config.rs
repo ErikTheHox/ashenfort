@@ -1545,16 +1545,35 @@ pub const FOG_LIGHT: u32 = 165;
 /// map's share, the largest's), LAIR_START and more from the start and
 /// LAIR_ROAD from an old road (newcomers camp CAMP_ASIDE off it, a hound sees
 /// HOUND_SIGHT), LAIR_APART from each other. The home hills' iron, sulphur and
-/// crystal are guarded wherever they lie, the iron by LAIR_HOME skeletons.
+/// crystal are guarded wherever they lie (the iron no more since 2026-12-05:
+/// it lies in the safe circle).
 pub const LAIR_BAND: (f32, f32) = (0.25, 0.4);
 pub const LAIR_START: f32 = 800.0;
 pub const LAIR_ROAD: f32 = 200.0;
 pub const LAIR_APART: f32 = 250.0;
-pub const LAIR_HOME: u32 = 8;
-/// Small groups besides, 5 to 15 skeletons, so many to 1024 x 1024 px: as far
-/// from the start, the roads and each other, LAIR_APART from any ore, but
-/// anywhere on the map (the owner, 2026-12-04).
-pub const LAIR_SCATTER: f32 = 1.5;
+/// Small groups besides, 2 to 15 skeletons (5 to 15 till 2026-12-05), so many
+/// to 1024 x 1024 px (1.5 till then): as far from the start, the roads and
+/// each other, LAIR_APART from any ore, but anywhere on the map (the owner,
+/// 2026-12-04).
+pub const LAIR_SCATTER: f32 = 2.5;
+/// The map more dangerous from the start (the owner, 2026-12-05): no enemy
+/// within SAFE_START of the start - the home hills' stone, coal and iron -
+/// ever. Of each lair ROAM_DAY by day and ROAM_NIGHT by night are out (the
+/// skeletons and hounds; rounded up), wandering within ROAM_RANGE of it, to a
+/// new spot every ROAM_TICKS, never nearer the start than SAFE_START +
+/// ROAM_MARGIN; they go for the living they see, all but newcomers on their
+/// way in, and never into the safe circle. Free bands besides, BANDS to
+/// 1024 x 1024 px of 1 to 3 skeletons, LAIR_APART from the lairs, always out,
+/// wandering within BAND_RANGE of where they began. A lair cleared, its
+/// wanderers are gone with it; none come anew.
+pub const SAFE_START: f32 = 700.0;
+pub const ROAM_DAY: f32 = 0.15;
+pub const ROAM_NIGHT: f32 = 0.4;
+pub const ROAM_RANGE: f32 = 400.0;
+pub const ROAM_TICKS: u64 = 1200;
+pub const ROAM_MARGIN: f32 = 150.0;
+pub const BANDS: f32 = 3.0;
+pub const BAND_RANGE: f32 = 300.0;
 /// A soldier within LAIR_WAKE of any of it wakes a lair. Awake, they see
 /// LAIR_SIGHT far and go for those within LAIR_LEASH of it, then home: within
 /// LAIR_REST they sleep. Nothing is built within LAIR_HOLDS (the home hills'

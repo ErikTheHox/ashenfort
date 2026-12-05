@@ -2824,9 +2824,13 @@ by `party_from`, its ids kept in `Game::parties` (`in_party`), its aim `least_de
 `Muster`, so `step_skeleton` walks it on the dead's way till within `PARTY_NEAR` of its aim
 (`reached`), keeps its aim till alight and skips the garrisons' pull. **Lairs** (2026-12-03,
 `sim/lair.rs`): `place_lairs` lays them in `Game::start`; those asleep are in `Game::lairs`, not
-`Game::skeletons`, since anything in there is war. `keep_lairs` (every 20 ticks) moves a lair's dead
+`Game::skeletons`, since anything in there is war - but for the lairs' awake, counted in
+`Game::lairs_out` (`raiders`, `at_war`). `keep_lairs` (every 20 ticks) moves a lair's dead
 over when it wakes - their ids in `Lair::awake`, looked up by `step_skeleton` through
-`Arrays::lairs` - and back when they are home. `off_lairs` is asked of each walk a hunter or forager
+`Arrays::lairs` - and back when they are home. `send_out` (2026-12-05) sends its wanderers out
+(`Lair::out`, a share of `awake`, and free bands, `Lair::band`, all of theirs), making for
+`Lair::to`, which `Arrays::lairs` gives them in place of the lair's middle; `nearest_prey` with
+`wild` spares newcomers and anyone in the safe circle (`Game::safe_from`). `off_lairs` is asked of each walk a hunter or forager
 might take (`wild.rs`, `safe_walk`). Till then the
 skeletons went by the people. `Game::years_in` is the dead's years: 0 at the start of the founding
 year, `wave_later` days later with the first wave later (`first_raid` and `raids_year2` move by as
