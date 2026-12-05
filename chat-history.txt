@@ -5959,3 +5959,4 @@ Make power mine not have an "entrence" i mean the marker/line. add a circkle ind
 2026-12-05 11:32 UTC  PR #305: chat-history: PRs #303 and #304
 2026-12-05 12:05 UTC  PR #306: The painted world, part 3 done: defences, black powder workshops, stone circle and a company's camp painted (76 pictures); a burning building's ash shows over its picture
 2026-12-05 12:41 UTC  PR #307: The painted world, part 4: painted at every zoom and magnified; from afar the woods a texture made of the trees' pictures (chat-history for #305 and #306 with it)
+2026-12-05 13:38 UTC  PR #308: The painted world, part 5: rock, sand, gravel, paving and water painted; the water drifts, surf, rain and ice stay pixel art
