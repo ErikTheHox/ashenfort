@@ -1,4 +1,4 @@
-# The painted world (plan, 2026-12-05; parts 1 to 5 built, part 6 begun)
+# The painted world (plan, 2026-12-05; parts 1 to 5 built, part 6 under way)
 
 The owner (2026-12-04): "lets remake the game in higher definition with real textures. like a
 million orcs". The textures were made with PixelLab and shown on a preview page; of five kinds
@@ -52,7 +52,7 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
    seasons (part 6).
 6. **The seasons:** the trees' and the ground's season pictures, snow on the roofs, and the
    change from one season to the next. In three steps (2026-12-05): the trees' seasons
-   (built), snow and ice, the grass's season tint.
+   (built), snow and ice (built), the grass's season tint.
 
 ## How it looks (part 1)
 
@@ -68,10 +68,17 @@ Screenshots in [painted/](painted/README.md).
   a stream's thin top) and deep (the sea too), each its texture twice at two scales drifting
   apart, so its ripples move - with the world's time, so they stand still while the game is
   paused. Surf on a shore, a trickle down a mountainside and rain rippling the water stay
-  the frame's bright pixels over the painted water. In winter, when the lakes turn to ice in
-  the frame's colours, the water is the frame's again (but the sea, which never freezes),
-  until the seasons (part 6). Snow lying on rock, sand and gravel is the frame's, as on the
-  grass.
+  the frame's bright pixels over the painted water. In winter the lakes, the rivers and the
+  streams turn to painted ice as the frame's do, little by little over the change to winter,
+  and back over the change to spring (part 6); the sea and a moat never freeze, as in the
+  frame.
+- **Snow** (part 6): painted snow lies wherever the frame would draw snow - on the open
+  ground, rock, sand and gravel as it comes, in patches, to the open land first and to the
+  roads and walls last; on stubble and kitchen gardens; on a cold roof in patches (a heated
+  one stays clear, as in the frame); on the ground in a wood. Trodden snow is greyer; a road
+  worn to earth stays earth. The trees take snow on their lit parts, the spruces' needles
+  white-tipped and the bare broadleaves whitened, as much as the frame whitens its crowns;
+  from afar the woods whiten the same way. Stone walls take none, as in the frame.
 - **Walls, stakes, moats and bridges** (part 5, the owner's choice: strips along the line): a
   stone wall, a row of stakes and a bridge's deck are each a painted strip laid along its
   line - bending as the wall bends, its stones and merlons following it, the merlons on the
@@ -140,10 +147,9 @@ there.
 
 ## Known limits of the test
 
-- **Winter:** the trees are bare, but no snow lies on them, nor on the painted roofs and
-  walls, until the second step of the seasons; snow on the ground shows as pixel art, and so
-  does the ice. A paved road shows bare cobbles
-  when the frame has snow in their joints.
+- **Winter:** the painted grass stays green where the frame's turns winter grey (round the
+  town and by the roads, where snow comes late) until the grass's season tint (the third
+  step). A paved road shows bare cobbles when the frame has snow in their joints.
 - **Buildings:** every one with something standing. The training ground, the yard and the
   large yard have nothing standing on them to paint, nor a salvage stack or a powder mine:
   pixel art until the ground (part 5). The garrison's drill yard is painted as trodden earth,
@@ -170,12 +176,16 @@ there.
   processor's work; on the VM's software renderer the strips take the frame rate from 59 to
   56, and the moat's water to 44, as any water in view does. Fields of all three crops in
   view take it from 46 to 30 (each crop's fields a pass over the screen) and add 0.8 ms of
-  the processor's work at 2 world pixels to a frame pixel, nothing at 1.
+  the processor's work at 2 world pixels to a frame pixel, nothing at 1. Snow and ice (map
+  seed 3 on day 28, deep winter, `main` before and after, 1 world pixel to a frame pixel at
+  pixel size 2): the processor's work 4.9 / 5.1 ms in the town, 5.1 / 5.4 in a wood, and at
+  4 world pixels 17.4 / 18.8; the software renderer's frame rate 25 / 17, 18 / 11 and
+  22 / 16 (the snow a pass over the screen, the ice a texture more in the water's).
 - **Size:** the textures are in the game itself, whether the painted world is on or not, the
   browser's too: 12.9 MB of pictures on 2026-12-05, every building's (a building's about 80
   KB), the three woods (about 600 KB each), the land's six (1 MB together), the three
   strips (0.4 MB), the fields' eleven (1.2 MB), the broadleaves' autumn and winter pictures
-  (0.5 MB) and their woods from afar in those seasons (2.2 MB): 15.7 MB.
+  (0.5 MB) and their woods from afar in those seasons (2.2 MB), snow and ice (0.2 MB): 15.9 MB.
 
 ## Making a picture (since 2026-12-05)
 
@@ -256,4 +266,9 @@ its dark grey-brown trunk, thick crooked branches and fine twigs"; 25 generation
 outline, near-white between the leaves see-through (one maple's pale specks too); winter's
 lifted off its white (each pixel as see-through as it is near white, the white taken back out
 of its colour) within the summer crown's reach. `forest_oak_autumn` to `forest_birch_winter`
-by `tools/forest_tiles.py`, each tree where it stands in summer's wood.
+by `tools/forest_tiles.py`, each tree where it stands in summer's wood. Snow and ice
+(part 6): `snow` and `ice`, from PixelLab's text-to-image without the grass as its style
+(`ground/make.py`: fresh snow in shallow drifts with a few tufts; the frozen lake's ice,
+cracked every way - a first try came back as pixel art with one large star of cracks, made
+again "a smooth painting ..., no large crack, no centre"), made seamless and graded by
+`ground/prep.py` to the frame's snow and to its winter water, 512 px for 128 world pixels.
