@@ -45,7 +45,9 @@ void main() {
 /// the earth set off from the grass so their seams do not meet; `tone` is
 /// a soft noise that makes the grass come in lighter and darker patches and
 /// gives a road its ragged edge; `grass_season` and `earth_season` turn
-/// them as the frame's ground turns (`palette::turned`).
+/// them as the frame's ground turns (`palette::turned`), and `*_keep` keeps
+/// that much of each pixel's colour off the picture's own (`*_mean`, turned):
+/// the frame's grass is near grey in winter (`palette::keeps`).
 const GROUND: &str = "#version 100
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -62,10 +64,18 @@ uniform vec2 span;
 uniform float tile;
 uniform vec3 grass_season;
 uniform vec3 earth_season;
+uniform vec3 grass_mean;
+uniform vec3 earth_mean;
+uniform float grass_keep;
+uniform float earth_keep;
+vec3 calm(vec3 c, vec3 m, float keep) {
+    vec3 luma = vec3(0.3, 0.59, 0.11);
+    return c - (1.0 - keep) * ((c - dot(c, luma)) - (m - dot(m, luma)));
+}
 void main() {
     vec2 w = origin + uv * span;
-    vec3 g = min(texture2D(grass, w / tile).rgb * grass_season, 1.0);
-    vec3 d = min(texture2D(earth, (w + vec2(37.0, 71.0)) / tile).rgb * earth_season, 1.0);
+    vec3 g = calm(min(texture2D(grass, w / tile).rgb * grass_season, 1.0), grass_mean, grass_keep);
+    vec3 d = calm(min(texture2D(earth, (w + vec2(37.0, 71.0)) / tile).rgb * earth_season, 1.0), earth_mean, earth_keep);
     float broad = texture2D(tone, w / (tile * 5.0)).r;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
     float bare = texture2D(Texture, uv).a;
@@ -350,6 +360,8 @@ pub struct Painted {
     tree: Material,
     grass: Texture2D,
     earth: Texture2D,
+    /// Their pictures' mean colours (`GROUND`'s `*_mean`).
+    means: [Vec3; 2],
     tone: Texture2D,
     trees: Texture2D,
     /// Rock, sand, gravel and paving; shallow and deep water.
@@ -471,6 +483,12 @@ fn png(bytes: &[u8]) -> image::RgbaImage {
     image::load_from_memory_with_format(bytes, image::ImageFormat::Png).expect("a painted picture").to_rgba8()
 }
 
+/// A picture's mean colour, 0 to 1.
+fn mean(img: &image::RgbaImage) -> Vec3 {
+    let sum = img.pixels().fold(Vec3::ZERO, |s, p| s + vec3(p[0] as f32, p[1] as f32, p[2] as f32));
+    sum / (img.pixels().len().max(1) as f32 * 255.0)
+}
+
 /// A building's picture (`PICTURES`) trimmed to its footprint as the
 /// picture lies at the building's first pose (`render::pictures`), kept
 /// whole a world pixel past it and at half the next for a soft edge. (What
@@ -524,6 +542,10 @@ impl Painted {
                 UniformDesc::new("tile", UniformType::Float1),
                 UniformDesc::new("grass_season", UniformType::Float3),
                 UniformDesc::new("earth_season", UniformType::Float3),
+                UniformDesc::new("grass_mean", UniformType::Float3),
+                UniformDesc::new("earth_mean", UniformType::Float3),
+                UniformDesc::new("grass_keep", UniformType::Float1),
+                UniformDesc::new("earth_keep", UniformType::Float1),
             ],
             BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
             None,
@@ -601,6 +623,7 @@ impl Painted {
             shade,
             over,
             tree,
+            means: [include_bytes!("../assets/painted/grass.png").as_slice(), include_bytes!("../assets/painted/dirt.png")].map(|b| mean(&png(b))),
             grass: smooth(texture(include_bytes!("../assets/painted/grass.png")), true),
             earth: smooth(texture(include_bytes!("../assets/painted/dirt.png")), true),
             tone: smooth(Texture2D::from_rgba8(64, 64, &tone), true),
@@ -770,8 +793,12 @@ impl Painted {
         // (The painted grass and earth are summer's; wet, darker.)
         let yf = game.clock.year_frac();
         let soak = palette::soak(game.clock.weather().wet);
-        self.ground.set_uniform("grass_season", Vec3::from(palette::turned(palette::GRASS, 1, yf)) * soak);
-        self.ground.set_uniform("earth_season", Vec3::from(palette::turned(palette::DIRT, 1, yf)) * soak);
+        for (k, (name, keys)) in [("grass", palette::GRASS), ("earth", palette::DIRT)].into_iter().enumerate() {
+            let season = Vec3::from(palette::turned(keys, 1, yf)) * soak;
+            self.ground.set_uniform(&format!("{name}_season"), season);
+            self.ground.set_uniform(&format!("{name}_mean"), (self.means[k] * season).min(Vec3::ONE));
+            self.ground.set_uniform(&format!("{name}_keep"), palette::keeps(keys, 1, yf));
+        }
         self.ground.set_texture("grass", self.grass.clone());
         self.ground.set_texture("earth", self.earth.clone());
         self.ground.set_texture("tone", self.tone.clone());
