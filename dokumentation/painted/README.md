@@ -18,3 +18,5 @@ everything else pixel art as before. A two-house town on map seed 5 at 3,072 px,
 | `workshops_old.png` | Part 3: workshops placed by hand at noon - barn, windmill, bakery; brick kiln, mason, weaponsmith - as the game has always drawn them |
 | `workshops_painted.png` | The same painted: their roofs, ovens, forges and kilns pictures; the windmill's sails, the work yards and their goods still pixel art |
 | `farm.png` | The farm painted: silo, barn and shed |
+| `batch3_old.png` | Part 3, the third batch placed by hand at noon, as the game has always drawn it: alehouses, town house, market, fire pit; forester, forager, hunter, hay cutter, hauler, fire brigade; stone quarry, coal and iron mines, sulphur quarry, crystal mine, mushroom farm; sheep, pig and horse farms, the fishery's two layouts |
+| `batch3_painted.png` | The same painted; their paddocks, fences, yards and goods still pixel art |
