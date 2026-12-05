@@ -3692,6 +3692,10 @@ impl Game {
                 }
                 self.soldiers[k].wounds = self.soldiers[k].wounds.saturating_add(if giant { GIANT_WOUNDS } else { 1 });
                 self.soldiers[k].hurt = self.clock.tick + HURT_TICKS;
+                let (company, tick) = (self.soldiers[k].company, self.clock.tick);
+                if let Some(c) = self.companies.iter_mut().find(|c| c.id == company) {
+                    c.struck = tick;
+                }
                 if self.soldiers[k].wounds >= self.soldiers[k].toughness() {
                     let m = self.soldiers.swap_remove(k);
                     self.hear(Noise::Falls, m.x, m.y);

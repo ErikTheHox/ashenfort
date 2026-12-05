@@ -5170,6 +5170,17 @@ Answered:
 I want to be able to place "walk" lines for a troop i wnat to be able to place path lines like multple check points they need to pass
 pull the latest and tell me what you can work on for the texture rework, or if there is otehr wors
 yes do your recomandation, make sure you are alone on the task
+anything else we need to work on
+ge mig lite artifct pictures från spelet, vill se hur det ser ut
+kan vi göra den artifacten publik, vill dela den med min bror
+was that the latest graphic?
+when i take the first troop to serch the suronding area and i hold shift down to place multiple way point. i want it to never ever fail in the dark. place it close but not where i placed it. the marker can stay untill seen. test worst case scenarios against mountains wher the marker is impossible. let then the group just abandon the pathing, because he does not now better. if the group finds and enemy engage them, if the enemy engages, dont engage otherwise if ther is a path to some invisible area, as this is telling us that the player wnat to serach for new land. if it is impossible to path with now knowledge just stop where the pathing failed! the player will have to take  up the patthing again. if they see enemis should we tell the player about it? what does other games do?
+Answered:
+  Knowledge: Only what is explored (Recommended)
+  Bad stop: Stop there, drop the rest (Recommended)
+  Fighting: Every normal move (Recommended)
+  Warning: Attacked, plus first sight of a lair or army (Recommended)
+the shift does not feal like it is 100% i current old live game
 
 == Session 26336154 (2026-12-04) ==
 lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games

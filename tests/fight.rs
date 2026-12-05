@@ -171,13 +171,18 @@ fn shift_with_the_right_button_adds_stops_to_the_way() {
     let mut s = Session::with_game(game, Camera { x: 1200.0, y: 1024.0, zoom: 1 });
     let (mut world, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
     s.picked = vec![c];
-    let mut send = |s: &mut Session, mx: i32, my: i32, shift: bool| {
+    // (Pressed at mx, let go `moved` px to the right; Shift held at the
+    // press, and at the let-go `kept`.)
+    let mut click = |s: &mut Session, mx: i32, my: i32, moved: i32, shift: bool, kept: bool| {
         s.frame(&Input { mx, my, right_down: true, shift, ..Default::default() }, 0.0, &mut world, &mut ui);
-        s.frame(&Input { mx, my, shift, ..Default::default() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { mx: mx + moved, my, shift: shift && kept, ..Default::default() }, 0.0, &mut world, &mut ui);
     };
-    for (mx, my) in [(300, 60), (300, 200), (180, 200)] {
-        send(&mut s, mx, my, true);
+    for (mx, my) in [(300, 60), (300, 200)] {
+        click(&mut s, mx, my, 0, true, true);
     }
+    // (A sloppy third: the mouse moves 10 px, and Shift is let go before
+    // the button - still a stop where it was pressed, not a line.)
+    click(&mut s, 180, 200, 10, true, false);
     let co = s.game.company(c).unwrap();
     let way: Vec<_> = std::iter::once(co.post).chain(co.stops.iter().copied()).collect();
     assert_eq!(way.len(), 3);
@@ -191,9 +196,9 @@ fn shift_with_the_right_button_adds_stops_to_the_way() {
     }
     let co = s.game.company(c).unwrap();
     assert_eq!((passed, co.anchor, co.marching), (3, way[2], false), "each in turn, and there at the last");
-    send(&mut s, 300, 60, true);
-    send(&mut s, 300, 200, true);
-    send(&mut s, 180, 60, false);
+    click(&mut s, 300, 60, 0, true, true);
+    click(&mut s, 300, 200, 0, true, true);
+    click(&mut s, 180, 60, 0, false, true);
     assert!(s.game.company(c).unwrap().stops.is_empty(), "a plain order drops them");
 }
 

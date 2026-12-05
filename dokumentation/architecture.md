@@ -2720,7 +2720,10 @@ A company holds:
   `Company::rank`, `COMPANY_RANK` to begin with, set by `Command::Form`).
 - `order` (`Hold`, `Guard`, `Attack`), `out` and `post`: out, the company stands at its post
   under its order; not out, it lives in its garrisons. `marching`: on its way where the player sent
-  it, turning aside for none of the dead; `hunt`: the enemy army it was sent against
+  it, turning aside for none of the dead till struck (`struck`: then it fights back for
+  FIGHT_BACK_TICKS); its field is made over the land as explored, the unseen taken as open
+  (`Game::wade_known`; `dark`: made again after each look round, `EXPLORE_TICKS`), and where that
+  field holds it and finds no way it stops (`halt_short`); `hunt`: the enemy army it was sent against
   (`Command::Target`, `keep_hunt`); `wall`: its post up on a wall.
 - `formed`, `anchor`, `facing`, `mustering` and a flow field: the formation out of doors, as the old
   lances had it.

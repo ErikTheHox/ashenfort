@@ -1411,6 +1411,12 @@ pub const COMPANY_FIELD_CELLS: usize = 200;
 /// A company's field reaches as far as it has to go, up to COMPANY_FIELD_MAX
 /// cells either way (beyond, it goes straight on till it is in reach).
 pub const COMPANY_FIELD_MAX: usize = 600;
+/// Sent into the dark (the owner, 2026-12-05): a stop on ground nobody can
+/// stand on, once seen, moves to the nearest that will do within SCOUT_SNAP
+/// px; and a company on the march fights back for FIGHT_BACK_TICKS after
+/// one of its own is struck.
+pub const SCOUT_SNAP: f32 = 400.0;
+pub const FIGHT_BACK_TICKS: u64 = 100;
 /// A soldier whose straight way is blocked looks for a way round
 /// (`Nav::search`: a rough way over blocks of cells, then the cells' way in
 /// a corridor round it) over at most SOLDIER_SEARCH_CELLS cells - ten times
