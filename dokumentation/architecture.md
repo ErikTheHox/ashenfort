@@ -3252,14 +3252,26 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
 `Session::painted` every frame; `Session` sets `Renderer::painted` when it is on, the view is not
 magnified and `cam.zoom <= PAINTED_ZOOM`.
 - **Holes in the frame:** with `Renderer::painted` the frame is `hollow`. `world_pixel` leaves a
-  pixel open (alpha 0) where the painting shows: canopy, and grass, dry grass, dirt and road with
-  no cover, unless snow lies there unworn. An open pixel's colour is not a colour but the light
+  pixel open (alpha 0) where the painting shows: canopy; grass, dry grass, dirt and road with no
+  cover, unless snow lies there unworn; and a painted building's own pixels (below), but embers
+  and, at night, a lit door, window or rune. An open pixel's colour is not a colour but the light
   on it: white, shaded by the slope and the frame's shadows; the light pass multiplies it by the
   ambient and the glow, smoothly (no bands, no dither) and with the vignette; clouds and fog
   multiply it as they do any pixel. `Frame::blend` onto an open pixel of a hollow frame sets the
   colour and the alpha it is blended at, so tufts, flowers and smoke stay as they were drawn.
   `world_pass` also fills `Renderer::dirt`, a byte a frame pixel: how bare the ground there is
   (dirt and road 255; worn ground from `WEAR_TRAMPLED`, 0, to `WEAR_PACKED`, 255).
+- **Buildings** (`render/pictures.rs`, since 2026-12-05): `PICTURES` lists each building
+  picture - its kind, a cottage's shape (`Pose::house_shape`) and a home's roof
+  (`Building::style`, the tier less one), how many world pixels it spans, its PNG. Each was
+  painted over the building's plan at its first pose (dx 0, dy 1, not mirrored), the pixel the
+  pose stands in at its middle. `pictures::placed` gives a finished building's picture, if
+  there is one of it as it stands: its middle (half a pixel up and left of the pose, turned
+  with it), its turn `atan2(-dx, dy)`, mirrored when `Pose::mirror` and a cottage's own flip
+  differ. Before `world_pass`, `Renderer::render` lists those in view (`Renderer::placed`) and
+  marks their footprints' pixels (`Pose::pixels`) in a frame-sized mask that `world_pixel`
+  leaves open where the building stands (`cover >= C_BUILDING`); what is round the footprint
+  (a kitchen garden, a woodbox, a porch, things by a door) stays the frame's.
 - **The window** (`app.rs`): after the clear, `Painted::draw`, then the frame over it through
   `Painted::over` (below). `draw` makes the light texture first: each open pixel's colour, each
   solid one given that of the nearest open pixel to its left in its row (so the light runs on
@@ -3269,17 +3281,20 @@ magnified and `cam.zoom <= PAINTED_ZOOM`.
      mixed by the light texture's alpha and a 64 px noise (`tone`) that also brightens and
      darkens the grass in broad patches. The view's corner goes to the shader less whole lots of
      5 tiles, to keep its numbers small.
-  2. The trees' shadows by day: each tree's picture in black at 38%, moved the way the frame's
+  2. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
+     first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
+     behind it, and is the frame's to draw wherever it is), turned and mirrored.
+  3. The trees' shadows by day (after the buildings, so they fall on roofs too): each tree's picture in black at 38%, moved the way the frame's
      shadows fall (by the hour), longer when the sun is low.
-  3. The trees: every standing tree in view (`World::standing`, by `TREE_CELL`) and a crown past
+  4. The trees: every standing tree in view (`World::standing`, by `TREE_CELL`) and a crown past
      its edges, from one 512 px atlas made at load (a kind to a row; each picture 112 px in a 128
      px cell, its see-through pixels given its mean colour so its smaller copies keep no fringe).
      Kind, picture and turn come from a hash of the tree's place. A crown is `r * PAINTED_CROWN`
      across.
-  4. The light (`SHADE`): the light texture, multiplied into all of it.
+  5. The light (`SHADE`): the light texture, multiplied into all of it.
 - **The window's alpha:** partly see-through pixels drawn over the painting with the usual blend
   would lower the window's alpha, and a browser page composites its canvas by it (pale rings
-  round the trees, the page showing through). So the trees and the frame are drawn with `OVER`:
+  round the trees, the page showing through). So the buildings, the trees and the frame are drawn with `OVER`:
   the usual blend for the colour, the window's alpha left as it is.
 
 ## Tunables

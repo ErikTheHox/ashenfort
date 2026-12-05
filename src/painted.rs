@@ -10,7 +10,9 @@
 
 use ashenfort::config::{PAINTED_CROWN, PAINTED_TILE, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
-use ashenfort::render::{Camera, Frame};
+use ashenfort::render::pictures::PICTURES;
+use ashenfort::render::{Camera, Frame, Renderer};
+use ashenfort::sim::building::Pose;
 use ashenfort::rng::hash2;
 use ashenfort::sim::Game;
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapFilterMode, TextureWrap};
@@ -116,6 +118,8 @@ pub struct Painted {
     earth: Texture2D,
     tone: Texture2D,
     trees: Texture2D,
+    /// The buildings' pictures, by `PICTURES`, each trimmed to its footprint.
+    buildings: Vec<Texture2D>,
     /// The light on the painting: the frame's holes' colours, each solid
     /// pixel of the frame given the colour of the nearest hole to its left
     /// (so the light shades smoothly up to it); its alpha how bare the
@@ -138,6 +142,25 @@ fn smooth(t: Texture2D, repeat: bool) -> Texture2D {
 
 fn png(bytes: &[u8]) -> image::RgbaImage {
     image::load_from_memory_with_format(bytes, image::ImageFormat::Png).expect("a painted picture").to_rgba8()
+}
+
+/// A building's picture (`PICTURES`) trimmed to its footprint as the
+/// picture lies at the building's first pose (`render::pictures`), kept
+/// whole a world pixel past it and at half the next for a soft edge. (What
+/// lies outside - a cottage's kitchen garden, painted behind it - is the
+/// frame's to draw, wherever it is.)
+fn trimmed(n: usize) -> image::RgbaImage {
+    let q = &PICTURES[n];
+    let mut img = png(q.png);
+    let first = Pose { kind: q.kind, span: 0, x: 0.0, y: 0.0, dx: 0.0, dy: 1.0, mirror: false };
+    let (w, h) = (img.width(), img.height());
+    let at = |k: u32, n: u32| -0.5 - q.side / 2.0 + (k as f32 + 0.5) * q.side / n as f32;
+    for (i, j, p) in img.enumerate_pixels_mut() {
+        let (sx, sy) = (at(i, w), at(j, h));
+        let keep = if first.contains(sx, sy, 1.0) { 1.0 } else if first.contains(sx, sy, 2.0) { 0.5 } else { 0.0 };
+        p[3] = (p[3] as f32 * keep) as u8;
+    }
+    bled(img)
 }
 
 /// A picture's see-through pixels given its own mean colour: smoothed, its
@@ -208,6 +231,12 @@ impl Painted {
             earth: smooth(texture(include_bytes!("../assets/painted/dirt.png")), true),
             tone: smooth(Texture2D::from_rgba8(64, 64, &tone), true),
             trees: smooth(Texture2D::from_rgba8(side as u16, side as u16, atlas.as_raw()), false),
+            buildings: (0..PICTURES.len())
+                .map(|n| {
+                    let img = trimmed(n);
+                    smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
+                })
+                .collect(),
             light: None,
             bytes: Vec::new(),
         }
@@ -215,8 +244,9 @@ impl Painted {
 
     /// Paints the world under `frame` (as the window lays it, `px` screen
     /// units to a frame pixel): the frame is drawn over it after.
-    pub fn draw(&mut self, game: &Game, cam: &Camera, frame: &Frame, dirt: &[u8], px: f32) {
+    pub fn draw(&mut self, game: &Game, cam: &Camera, frame: &Frame, renderer: &Renderer, px: f32) {
         let (fw, fh) = (frame.w, frame.h);
+        let dirt = &renderer.dirt;
         if dirt.len() != fw * fh {
             return;
         }
@@ -291,6 +321,14 @@ impl Painted {
             }
         }
         let to_screen = |x: f32, y: f32| ((x - ox as f32) / z * px, (y - oy as f32) / z * px);
+        // The buildings in view that have pictures (`Renderer::placed`):
+        // their own shadows are the frame's, on the ground round them.
+        for p in &renderer.placed {
+            let d = PICTURES[p.picture].side / z * px;
+            let (sx, sy) = to_screen(p.x, p.y);
+            let params = DrawTextureParams { dest_size: Some(vec2(d, d)), rotation: p.turn, flip_x: p.mirror, ..Default::default() };
+            draw_texture_ex(&self.buildings[p.picture], sx - d / 2.0, sy - d / 2.0, WHITE, params);
+        }
         let cell_px = CELL as f32;
         let sprite = |x: f32, y: f32, r: f32, kind: usize, pick: usize, turn: f32, colour: Color| {
             // (The cell's margin drawn too: the picture is the crown's size.)

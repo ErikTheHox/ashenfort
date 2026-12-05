@@ -11,6 +11,7 @@ mod life;
 mod light;
 pub mod palette;
 mod particles;
+pub mod pictures;
 
 use crate::peaks;
 use crate::config::{ZOOMS, HORSES_PER_MINE, NODE_REACH, SULPHUR_PIT, OLD_RUT, RUT_SHOW, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
@@ -313,11 +314,16 @@ pub struct Renderer {
     /// earth (`dirt_of`): where the window paints a road. A row of the frame
     /// to a row.
     pub dirt: Vec<u8>,
+    /// Painted, the buildings drawn as pictures (`pictures`) in view, for
+    /// the window to draw; and their footprints' pixels in the frame (1),
+    /// which the frame leaves open for them.
+    pub placed: Vec<pictures::Placed>,
+    cut: Vec<u8>,
 }
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new() }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), placed: Vec::new(), cut: Vec::new() }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -332,7 +338,12 @@ impl Renderer {
         let gust = self.gust;
         frame.hollow = self.painted;
         self.dirt.resize(frame.w * frame.h, 0);
-        world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, &mut self.dirt), frame);
+        self.cut.resize(frame.w * frame.h, 0);
+        self.placed.clear();
+        if self.painted {
+            painted_buildings(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.placed);
+        }
+        world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, &mut self.dirt, &self.cut), frame);
         cracks_pass(&game.world, cam, frame);
         life::clutter_pass(game, cam, &pal, frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
@@ -400,7 +411,7 @@ impl Default for Renderer {
 /// south-east (a face that rises so is turned to the light), worked out a
 /// row at a time (`world_pass`).
 #[inline]
-fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f32) -> [u8; 4] {
+fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f32, cut: bool) -> [u8; 4] {
     let Scene { w, pal, noise, flicker, shadow, .. } = *scene;
     let i = y * w.size + x;
     let h = hash2(x as u32, y as u32, 7);
@@ -417,18 +428,22 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     let can = w.canopy[i];
     // (A mountain's faces are lit by its own height map, not the land's.)
     let mut peak = false;
-    // Painted, a tree's crown and open ground with no snow on it are holes
-    // in the frame, white but for the shading of the slopes and the shadows
-    // on them: the light that falls on the painting there.
+    // Painted, a tree's crown, open ground with no snow on it and a painted
+    // building (`cut`; but a door, a window or a rune lit at night, and
+    // embers) are holes in the frame, white but for the shading of the
+    // slopes and the shadows on them: the light that falls on the painting
+    // there.
+    let cov = w.cover[i];
     let hollow = scene.painted
-        && (can != 0 || (w.cover[i] == C_NONE && painted_ground(w.ground[i]) && !(wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll))));
+        && (can != 0
+            || (cut && cov >= C_BUILDING && cov != M_EMBER && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
+            || (cov == C_NONE && painted_ground(w.ground[i]) && !(wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll))));
     let c: Rgb = if hollow {
         (f, alpha) = (256, 0);
         [255; 3]
     } else if can != 0 {
         if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
     } else {
-        let cov = w.cover[i];
         // (A work floor is trodden ground, drawn below as the paths are.)
         if (stands_up(cov) && cov != M_YARD) || is_trap(cov) {
             if cov == M_EMBER {
@@ -887,7 +902,7 @@ fn shadow_steps(clock: &crate::time::Clock, zoom: i32) -> [(i32, i32); 8] {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gust: (f32, f32), shadow: [(i32, i32); 8], (painted, dirt): (bool, &mut [u8]), frame: &mut Frame) {
+fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gust: (f32, f32), shadow: [(i32, i32); 8], (painted, dirt, cut): (bool, &mut [u8], &[u8]), frame: &mut Frame) {
     let scene = Scene { w, pal, noise, flicker, gust, shadow, ruts: cam.zoom <= 2, zoom: cam.zoom, painted };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom;
@@ -901,7 +916,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
     };
     let (xs, ys) = (on_map(ox, fw), on_map(oy, frame.h));
     // (Each thread its own three rows of heights: here, and to either side for the slope.)
-    frame.px.par_chunks_mut(fw).zip(dirt.par_chunks_mut(fw)).enumerate().for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, (row, dirt))| {
+    frame.px.par_chunks_mut(fw).zip(dirt.par_chunks_mut(fw)).zip(cut.par_chunks(fw)).enumerate().for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, ((row, dirt), cut))| {
         let wy = oy + fy as i32 * z;
         if ys.contains(&fy) {
             let (x, y) = (ox + xs.start as i32 * z + z / 2, wy + z / 2);
@@ -937,12 +952,36 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
                 }
                 if road { m.max(crate::config::WEAR_PACKED) } else { m }
             };
-            *px = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], south[fx] - north[fx]);
+            *px = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], south[fx] - north[fx], painted && cut[fx] != 0);
             if painted {
                 dirt[fx] = if px[3] == 0 { dirt_of(w.ground[sy as usize * w.size + sx as usize], wear) } else { 0 };
             }
         }
     });
+}
+
+/// Painted, the buildings in view drawn as pictures (`pictures::placed`):
+/// where each lies, and its footprint's pixels in the frame (`cut`, 1).
+fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut [u8], placed: &mut Vec<pictures::Placed>) {
+    cut.fill(0);
+    let (ox, oy) = cam.origin(fw, fh);
+    let z = cam.zoom;
+    let (x1, y1) = ((ox + fw as i32 * z) as f32, (oy + fh as i32 * z) as f32);
+    for b in game.buildings.iter().flatten() {
+        let Some(p) = pictures::placed(b) else { continue };
+        // (Half the picture's diagonal: all of it, however it is turned.)
+        let reach = pictures::PICTURES[p.picture].side * 0.71;
+        if p.x + reach < ox as f32 || p.x - reach > x1 || p.y + reach < oy as f32 || p.y - reach > y1 {
+            continue;
+        }
+        placed.push(p);
+        b.pose.pixels(0.0, |x, y, _, _| {
+            let (fx, fy) = ((x - ox).div_euclid(z), (y - oy).div_euclid(z));
+            if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
+                cut[fy as usize * fw + fx as usize] = 1;
+            }
+        });
+    }
 }
 
 /// The ground the painted world paints (`Renderer::painted`): grass, poor
