@@ -3269,7 +3269,10 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   `Renderer::woods`, the crown there (`World::canopy`: 1 + its kind x 3 + its shade) where the
   pixel is open, else 0; and `Renderer::land`, the window's texture for its ground there
   (`land_of`: 0 grass and earth, 1 to 4 rock, sand, gravel, paving, 5 and 6 shallow and deep
-  water; a moat's water 6, a strip 7).
+  water; a moat's water 6, a strip 7; `field_of`: each crop young, growing and ripe - wheat
+  9 to 11, potatoes 13 to 15, hemp 17 to 19 - stubble 12, a kitchen garden 16). A crop,
+  stubble, a garden and a work floor (`M_YARD`) are open too, but stubble and a garden where
+  the frame draws snow on them; a work floor is bare earth there (`dirt` 255).
 - **Walls, stakes and bridges** (painted, since 2026-12-05): `painted_strips` lists in
   `Renderer::strips` each line (`Game::lines`: a wall's, stakes') with a sample in view, and
   each finished bridge (`Strip::Line`, `Strip::Bridge`), and marks the pixels of their
@@ -3305,8 +3308,12 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      them and lays them on by their sum, its edge ragged as the earth's (the tone's fine
      noise). `WATER` takes each water texture twice, at `PAINTED_TILE` and 1.25 times it,
      drifting apart by `Renderer::time` (the world's own: still while paused), wrapped to
-     whole lots. `shares` says which of the land, the water and the strips (code 7, the
-     second texture's blue) are in view, and each pass is drawn only then.
+     whole lots. `shares` fills `LANDS` (5) textures, four codes each, and says which codes
+     are in view: each pass is drawn only then. The fields are three more `LAND` passes, a
+     crop's looks each (`assets/painted/wheat_*` and stubble, `potato_*` and the garden,
+     `hemp_*`), repeating every `FIELD_TILE`; each pass its own material, as macroquad keeps a
+     material's textures with it, not with each draw (one material drawn twice draws both
+     with the last textures given it).
   3. The strips (`STRIP`): along each of `Renderer::strips` a mesh of quads - every fourth
      sample of a line (2 world pixels), a bridge's two ends - as wide as it
      (`wall::width`, 17 for a bridge), its picture (`assets/painted/wall`, `stakes`,

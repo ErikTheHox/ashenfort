@@ -10,7 +10,7 @@
 //! the clouds' shadows, the fog). The frame is drawn over it as it always
 //! is.
 
-use ashenfort::config::{FOREST_TILE, FOREST_ZOOM, PAINTED_CROWN, PAINTED_TILE, TREE_CELL, TREE_R_STEP};
+use ashenfort::config::{FIELD_TILE, FOREST_TILE, FOREST_ZOOM, PAINTED_CROWN, PAINTED_TILE, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
 use ashenfort::render::{Camera, Frame, Renderer, Strip};
@@ -99,8 +99,9 @@ void main() {
 }";
 
 /// The land besides the grass and the earth, laid over them: `Texture`
-/// holds how much of each frame pixel is rock, sand, gravel and paving
-/// (`Renderer::land`, softened), the edge made ragged as the earth's is.
+/// holds how much of each frame pixel is each of four textures (`shares`:
+/// rock, sand, gravel and paving; or a crop young, growing and ripe and
+/// stubble or a garden), the edge made ragged as the earth's is.
 const LAND: &str = "#version 100
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -109,10 +110,10 @@ precision mediump float;
 #endif
 varying vec2 uv;
 uniform sampler2D Texture;
-uniform sampler2D rock;
-uniform sampler2D sand;
-uniform sampler2D gravel;
-uniform sampler2D paving;
+uniform sampler2D a;
+uniform sampler2D b;
+uniform sampler2D c;
+uniform sampler2D d;
 uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
@@ -121,8 +122,8 @@ void main() {
     vec2 w = origin + uv * span;
     vec4 k = texture2D(Texture, uv);
     float cover = k.r + k.g + k.b + k.a;
-    vec3 f = texture2D(rock, w / tile).rgb * k.r + texture2D(sand, (w + vec2(53.0, 29.0)) / tile).rgb * k.g
-        + texture2D(gravel, (w + vec2(19.0, 83.0)) / tile).rgb * k.b + texture2D(paving, (w + vec2(71.0, 7.0)) / tile).rgb * k.a;
+    vec3 f = texture2D(a, w / tile).rgb * k.r + texture2D(b, (w + vec2(53.0, 29.0)) / tile).rgb * k.g
+        + texture2D(c, (w + vec2(19.0, 83.0)) / tile).rgb * k.b + texture2D(d, (w + vec2(71.0, 7.0)) / tile).rgb * k.a;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
     gl_FragColor = vec4(f / max(cover, 0.004), clamp((cover - 0.5 + (fine - 0.5) * 0.5) * 3.0 + 0.5, 0.0, 1.0));
 }";
@@ -246,7 +247,9 @@ const REPEAT: i32 = 5;
 
 pub struct Painted {
     ground: Material,
-    land: Material,
+    /// `LAND` for the land and for each crop's fields: one each, as a
+    /// material's textures are its own, not each draw's.
+    land: [Material; 4],
     water: Material,
     strip: Material,
     forest: Material,
@@ -259,6 +262,9 @@ pub struct Painted {
     /// Rock, sand, gravel and paving; shallow and deep water.
     stone: [Texture2D; 4],
     waters: [Texture2D; 2],
+    /// Each crop young, growing and ripe, with stubble (wheat's), a garden
+    /// (potatoes') or nothing more (hemp's): `LANDS` 2 to 4.
+    fields: [[Texture2D; 4]; 3],
     /// A stone wall's, stakes' and a bridge's strip (`STRIP_REPEAT`).
     strips: [Texture2D; 3],
     /// Each kind of wood from afar: oak (with its maples), birch, spruce.
@@ -274,9 +280,10 @@ pub struct Painted {
     /// From afar, the woods in the frame (`FOREST`'s `Texture`).
     crowns: Option<Texture2D>,
     crown_bytes: Vec<u8>,
-    /// The land and the water in the frame (`LAND`'s and `WATER`'s `Texture`).
-    lands: [Option<Texture2D>; 2],
-    land_bytes: [Vec<u8>; 2],
+    /// The land, the water, the strips' mask and the fields in the frame
+    /// (`LAND`'s, `WATER`'s and `STRIP`'s `mask`): `LANDS`.
+    lands: [Option<Texture2D>; LANDS],
+    land_bytes: [Vec<u8>; LANDS],
 }
 
 /// A texture of the frame's size, made anew when the frame's size changes,
@@ -292,38 +299,52 @@ fn upload(slot: &mut Option<Texture2D>, w: usize, h: usize, bytes: &[u8]) {
     }
 }
 
+/// The textures of `Renderer::land`'s codes, four codes to a texture
+/// (`shares`): the land (1 to 4); the water (5, 6) and the strips' mask
+/// (7); the fields: wheat and stubble (9 to 12), potatoes and gardens (13
+/// to 16), hemp (17 to 19).
+const LANDS: usize = 5;
+
 /// Each frame pixel's share, 0 to 255, of the 3 x 3 round it (the middle
 /// 4, its sides 2, its corners 1, as the bare ground is softened) bearing
-/// each code 1 to 8 of `codes` (`Renderer::land`): 1 to 4 in the first
-/// texture's channels, 5 to 8 in the second's. And whether any pixel
-/// bears one of 1 to 4 (land), 5 or 6 (water), 7 or 8 (a strip).
-fn shares(codes: &[u8], fw: usize, fh: usize, [a, b]: &mut [Vec<u8>; 2]) -> [bool; 3] {
-    a.resize(fw * fh * 4, 0);
-    b.resize(fw * fh * 4, 0);
+/// each code of `codes` (`Renderer::land`, 1 to 20): code c in texture
+/// (c - 1) / 4's channel (c - 1) % 4. And which codes any pixel bears (bit
+/// c).
+fn shares(codes: &[u8], fw: usize, fh: usize, out: &mut [Vec<u8>; LANDS]) -> u32 {
+    for t in out.iter_mut() {
+        t.resize(fw * fh * 4, 0);
+    }
     let at = |x: usize, y: usize| codes[y.min(fh - 1) * fw + x.min(fw - 1)] as usize;
-    a.par_chunks_mut(fw * 4)
-        .zip(b.par_chunks_mut(fw * 4))
+    let [a, b, c, d, e] = out;
+    let row = fw * 4;
+    a.par_chunks_mut(row)
+        .zip(b.par_chunks_mut(row))
+        .zip(c.par_chunks_mut(row))
+        .zip(d.par_chunks_mut(row))
+        .zip(e.par_chunks_mut(row))
         .enumerate()
-        .map(|(y, (ra, rb))| {
+        .map(|(y, ((((ra, rb), rc), rd), re))| {
+            let mut rows = [ra, rb, rc, rd, re];
             let (u, d) = (y.saturating_sub(1), y + 1);
-            let mut any = [false; 3];
+            let mut any = 0u32;
             for x in 0..fw {
                 let l = x.saturating_sub(1);
-                let mut share = [0u32; 9];
+                let mut share = [0u32; LANDS * 4 + 1];
                 for (cx, cy, k) in [(x, y, 4), (l, y, 2), (x + 1, y, 2), (x, u, 2), (x, d, 2), (l, u, 1), (x + 1, u, 1), (l, d, 1), (x + 1, d, 1)] {
                     share[at(cx, cy)] += k;
                 }
-                for c in 0..4 {
-                    ra[x * 4 + c] = (share[1 + c] * 255 / 16) as u8;
-                    rb[x * 4 + c] = (share[5 + c] * 255 / 16) as u8;
+                for (t, out) in rows.iter_mut().enumerate() {
+                    for c in 0..4 {
+                        out[x * 4 + c] = (share[1 + t * 4 + c] * 255 / 16) as u8;
+                    }
                 }
-                any[0] |= share[1..5].iter().any(|&s| s > 0);
-                any[1] |= share[5..7].iter().any(|&s| s > 0);
-                any[2] |= share[7..9].iter().any(|&s| s > 0);
+                for (code, &n) in share.iter().enumerate().skip(1) {
+                    any |= ((n > 0) as u32) << code;
+                }
             }
             any
         })
-        .reduce(|| [false; 3], |p, q| [p[0] || q[0], p[1] || q[1], p[2] || q[2]])
+        .reduce(|| 0, |p, q| p | q)
 }
 
 /// A texture smoothed when drawn smaller (its mipmaps), and repeating when asked.
@@ -396,7 +417,7 @@ impl Painted {
         let tiled = || vec![UniformDesc::new("origin", UniformType::Float2), UniformDesc::new("span", UniformType::Float2), UniformDesc::new("tile", UniformType::Float1)];
         let laid = || BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
         let kept = || Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One));
-        let land = material(VERTEX, LAND, &["rock", "sand", "gravel", "paving", "tone"], tiled(), laid(), kept());
+        let land = [(); 4].map(|_| material(VERTEX, LAND, &["a", "b", "c", "d", "tone"], tiled(), laid(), kept()));
         let water = material(VERTEX, WATER, &["water", "deep", "tone"], [tiled(), vec![UniformDesc::new("drift", UniformType::Float2)]].concat(), laid(), kept());
         let strip = material(STRIP_VERTEX, STRIP, &["mask"], vec![UniformDesc::new("screen", UniformType::Float2)], laid(), kept());
         let forest = material(VERTEX, FOREST, &["oak", "birch", "spruce", "tone"], tiled(), laid(), kept());
@@ -450,6 +471,24 @@ impl Painted {
             ]
             .map(|bytes| smooth(texture(bytes), true)),
             waters: [include_bytes!("../assets/painted/water.png").as_slice(), include_bytes!("../assets/painted/deep.png")].map(|bytes| smooth(texture(bytes), true)),
+            fields: {
+                let f = [
+                    include_bytes!("../assets/painted/wheat_young.png").as_slice(),
+                    include_bytes!("../assets/painted/wheat_growing.png"),
+                    include_bytes!("../assets/painted/wheat_ripe.png"),
+                    include_bytes!("../assets/painted/potato_young.png"),
+                    include_bytes!("../assets/painted/potato_growing.png"),
+                    include_bytes!("../assets/painted/potato_ripe.png"),
+                    include_bytes!("../assets/painted/hemp_young.png"),
+                    include_bytes!("../assets/painted/hemp_growing.png"),
+                    include_bytes!("../assets/painted/hemp_ripe.png"),
+                    include_bytes!("../assets/painted/stubble.png"),
+                    include_bytes!("../assets/painted/garden.png"),
+                ]
+                .map(|bytes| smooth(texture(bytes), true));
+                let set = |a: usize, b: usize, c: usize, d: usize| [f[a].clone(), f[b].clone(), f[c].clone(), f[d].clone()];
+                [set(0, 1, 2, 9), set(3, 4, 5, 10), set(6, 7, 8, 8)]
+            },
             strips: [
                 include_bytes!("../assets/painted/wall.png").as_slice(),
                 include_bytes!("../assets/painted/stakes.png"),
@@ -472,8 +511,8 @@ impl Painted {
             bytes: Vec::new(),
             crowns: None,
             crown_bytes: Vec::new(),
-            lands: [None, None],
-            land_bytes: [Vec::new(), Vec::new()],
+            lands: Default::default(),
+            land_bytes: Default::default(),
         }
     }
 
@@ -509,13 +548,12 @@ impl Painted {
         });
         upload(&mut self.light, fw, fh, &self.bytes);
         // The land and the water besides the grass and the earth.
-        let shown = if renderer.land.par_iter().any(|&c| c != 0) { shares(&renderer.land, fw, fh, &mut self.land_bytes) } else { [false; 3] };
-        if shown[0] {
-            upload(&mut self.lands[0], fw, fh, &self.land_bytes[0]);
+        let shown = if renderer.land.par_iter().any(|&c| c != 0) { shares(&renderer.land, fw, fh, &mut self.land_bytes) } else { 0 };
+        let has = |t: usize| (shown >> (1 + 4 * t)) & 15 != 0;
+        for t in (0..LANDS).filter(|&t| has(t)) {
+            upload(&mut self.lands[t], fw, fh, &self.land_bytes[t]);
         }
-        if shown[1] || shown[2] {
-            upload(&mut self.lands[1], fw, fh, &self.land_bytes[1]);
-        }
+        let (water, strips) = (shown & (3 << 5) != 0, shown & (1 << 7) != 0);
         // From afar, the woods: each kind's share of the pixels round each,
         // softened as the bare ground is, and how lit their crowns are.
         let far = cam.zoom >= FOREST_ZOOM;
@@ -568,14 +606,17 @@ impl Painted {
             m.set_uniform("tile", tile);
             m.set_texture("tone", self.tone.clone());
         };
-        if let Some(shares) = self.lands[0].as_ref().filter(|_| shown[0]) {
-            tiled(&self.land, PAINTED_TILE);
-            for (name, t) in ["rock", "sand", "gravel", "paving"].into_iter().zip(&self.stone) {
-                self.land.set_texture(name, t.clone());
+        for (m, (t, set, tile)) in [(0, &self.stone, PAINTED_TILE), (2, &self.fields[0], FIELD_TILE), (3, &self.fields[1], FIELD_TILE), (4, &self.fields[2], FIELD_TILE)].into_iter().enumerate() {
+            if let Some(shares) = self.lands[t].as_ref().filter(|_| has(t)) {
+                let land = &self.land[m];
+                tiled(land, tile);
+                for (name, texture) in ["a", "b", "c", "d"].into_iter().zip(set) {
+                    land.set_texture(name, texture.clone());
+                }
+                draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
             }
-            draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
-        if let Some(shares) = self.lands[1].as_ref().filter(|_| shown[1]) {
+        if let Some(shares) = self.lands[1].as_ref().filter(|_| water) {
             tiled(&self.water, PAINTED_TILE);
             // (Drifting some 2 world pixels a second one way and 1.2 the other.)
             let (lot, t) = ((PAINTED_TILE as i32 * REPEAT) as f32, renderer.time());
@@ -585,7 +626,7 @@ impl Painted {
             }
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
-        if let Some(mask) = self.lands[1].as_ref().filter(|_| shown[2]) {
+        if let Some(mask) = self.lands[1].as_ref().filter(|_| strips) {
             gl_use_material(&self.strip);
             self.strip.set_uniform("screen", vec2(fw as f32 * px, fh as f32 * px));
             self.strip.set_texture("mask", mask.clone());

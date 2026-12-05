@@ -47,9 +47,9 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
    the black powder workshops, the stone circle and a company's camp (built, 2026-12-05).
 4. **Every zoom** (built, 2026-12-05): painted at every zoom step and magnified; from
    `FOREST_ZOOM` out the woods are a texture (below).
-5. **The ground and the walls:** rock, sand, gravel, paving and water; walls, moats, stakes
-   and bridges (both built, 2026-12-05); then fields, kitchen gardens and yards. Snow goes
-   with the seasons (part 6).
+5. **The ground and the walls** (built, 2026-12-05): rock, sand, gravel, paving and water;
+   walls, moats, stakes and bridges; fields, kitchen gardens and yards. Snow goes with the
+   seasons (part 6).
 6. **The seasons:** the trees' and the ground's season pictures, snow on the roofs, and the
    change from one season to the next.
 
@@ -79,6 +79,14 @@ Screenshots in [painted/](painted/README.md).
   picture) or the tails carried into rock and water. A
   moat's water is the painted deep water, drifting; its banks stay the frame's. A wall's
   stairs stay pixel art.
+- **Fields, gardens and yards** (part 5): each crop - wheat, potatoes, hemp - is painted in
+  three looks as it grows: just sown, its shoots in the furrows (the frame's stages 1 and
+  2), growing (3 to 5) and ripe (6 and 7); stubble once reaped. A field sown or reaped across
+  shows each pixel's own look, the two softened into one another where they meet. A kitchen
+  garden is rows of vegetables. These repeat every 64 world pixels, a row every 8 or so (the
+  frame's every 2 or 3), the rows running across the screen whichever way the field lies,
+  as the frame's do. A work floor or a yard is bare painted earth, as the frame draws it as
+  well-worn ground. Where snow shows on stubble or a garden, the frame's snow stays.
 - **The trees:** every standing tree's crown is a painted tree: a conifer a spruce; of the
   map's two broadleaf kinds the rarer (two trees in five) a birch, the other an oak or, one in
   four, a maple. Which picture
@@ -105,9 +113,9 @@ Screenshots in [painted/](painted/README.md).
   pixel, over its picture. The towers' weapons - the ballista, the cannon, the thunder mortar -
   turn on their painted platforms, drawn by the frame as before.
 - **The rest:** mountains (their relief, tarns and streams are the frame's own, lit by their
-  height map, `mountain_pixel`), coal seams and iron veins (to be read as such), fields,
-  floors, yards, a wall's stairs, a moat's banks, people, clutter, snow where it lies: pixel
-  art as before, drawn over the painting.
+  height map, `mountain_pixel`), coal seams and iron veins (to be read as such), fences, a
+  wall's stairs, a moat's banks, people, clutter and goods on the yards, snow where it lies:
+  pixel art as before, drawn over the painting.
 
 ## Where it shows
 
@@ -136,7 +144,8 @@ there.
   frame's band steps; at a join of two lines each lays its own strip, the later over the
   earlier. The wall repeats every 35 world pixels, a merlon every 7 (the frame's every 6).
 - **Colour:** the painted grass is greener and brighter than the pixel ground, and has no
-  season tint yet.
+  season tint yet; so are the painted crops, and ripe hemp is yellow-green where the frame's
+  is blue-green.
 - **Fog:** dims the painting but does not grey it.
 - **Speed:** measured on the Linux VM (4 cores, no graphics card: the graphics are done on the
   processor), a town's edge at 1280 x 720 in a dense wood: a frame's work on the processor 1.3
@@ -151,11 +160,13 @@ there.
   a frame pixel 6.5 / 13.1, 4 world pixels 8.0 / 15.2). A wall, stakes and a moat in view
   (a 120-pixel arc of each, 1 world pixel to a frame pixel, pixel size 4) add 0.2 ms of the
   processor's work; on the VM's software renderer the strips take the frame rate from 59 to
-  56, and the moat's water to 44, as any water in view does.
+  56, and the moat's water to 44, as any water in view does. Fields of all three crops in
+  view take it from 46 to 30 (each crop's fields a pass over the screen) and add 0.8 ms of
+  the processor's work at 2 world pixels to a frame pixel, nothing at 1.
 - **Size:** the textures are in the game itself, whether the painted world is on or not, the
-  browser's too: 11.7 MB of pictures on 2026-12-05, every building's (a building's about 80
-  KB), the three woods (about 600 KB each), the land's six (1 MB together) and the three
-  strips (0.4 MB).
+  browser's too: 12.9 MB of pictures on 2026-12-05, every building's (a building's about 80
+  KB), the three woods (about 600 KB each), the land's six (1 MB together), the three
+  strips (0.4 MB) and the fields' eleven (1.2 MB).
 
 ## Making a picture (since 2026-12-05)
 
@@ -221,4 +232,11 @@ repeating every 64), then cut out (`strips/paint.py`): the stakes and the bridge
 guide's band, their last 8 world pixels folded into their first, the white between the
 bridge's planks darkened; the wall (`strips/wall.py`) cut to all it painted (its merlons
 stood out of the band) between two merlon gaps five merlons apart, the white round the
-merlons the embrasures' dark, a joint drawn across the cut.
+merlons the embrasures' dark, a joint drawn across the cut. The fields (part 5): each crop
+`young`, `growing` and `ripe` (`wheat_*`, `potato_*`, `hemp_*`), `stubble` and `garden`,
+from PixelLab's text-to-image with the grass as its style (`fields/make.py`; a yard's
+picture was made too and not used: the earth serves), made seamless by `fields/prep.py`:
+cut at the height whose rows best match its first rows, so the wrap joins like rows, and
+joined across over a copy rolled half across along a wavy line down it, so the rows run on;
+graded to 1.15 times the pixel art's brightness, its hue followed a little; 256 px for 64
+world pixels.
