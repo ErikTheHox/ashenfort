@@ -1155,6 +1155,10 @@ pub const BLADE_ROOM: f32 = 4.0;
 pub const SWORD_HIT: u8 = 1;
 /// A soldier or one of the dead just struck shows it this many ticks.
 pub const HURT_TICKS: u64 = 5;
+/// Ticks after the last blow between the dead and the town that the battle
+/// lasts, as the music has it (`Game::battle`; the owner, 2026-12-05: five
+/// seconds without a blow and its music fades out, over BATTLE_FADE).
+pub const BATTLE_LULL: u64 = 5 * TICKS_PER_SEC as u64;
 /// The militia (`war::Arm::Militia`, hired at the garrison since 2026-11-30
 /// - at the militia hall till then; the owner, 2026-11-26): a weaker front
 /// line - MILITIA_HIT blow every MILITIA_SWING, its spear reaching
@@ -1421,6 +1425,12 @@ pub const COMPANY_FIELD_CELLS: usize = 200;
 /// A company's field reaches as far as it has to go, up to COMPANY_FIELD_MAX
 /// cells either way (beyond, it goes straight on till it is in reach).
 pub const COMPANY_FIELD_MAX: usize = 600;
+/// Sent into the dark (the owner, 2026-12-05): a stop on ground nobody can
+/// stand on, once seen, moves to the nearest that will do within SCOUT_SNAP
+/// px; and a company on the march fights back for FIGHT_BACK_TICKS after
+/// one of its own is struck.
+pub const SCOUT_SNAP: f32 = 400.0;
+pub const FIGHT_BACK_TICKS: u64 = 100;
 /// A soldier whose straight way is blocked looks for a way round
 /// (`Nav::search`: a rough way over blocks of cells, then the cells' way in
 /// a corridor round it) over at most SOLDIER_SEARCH_CELLS cells - ten times

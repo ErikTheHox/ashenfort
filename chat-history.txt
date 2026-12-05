@@ -5133,6 +5133,7 @@ is there new textures / animations for npcs?
   (No: by the owner's word of 2026-12-05 the people stay pixel art over the painting.)
 lets look into npcs, how can we do this! reserch what you think is the best option to handle these we ofcourse what better fidality
   (Asked: the view - straight above; the way - painted parts; the first step - a prototype first. The owner took all three as recommended.)
+when enemies disengage make the battle music stop lets fade it out over like 5s
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
@@ -5179,6 +5180,17 @@ Answered:
 I want to be able to place "walk" lines for a troop i wnat to be able to place path lines like multple check points they need to pass
 pull the latest and tell me what you can work on for the texture rework, or if there is otehr wors
 yes do your recomandation, make sure you are alone on the task
+anything else we need to work on
+ge mig lite artifct pictures från spelet, vill se hur det ser ut
+kan vi göra den artifacten publik, vill dela den med min bror
+was that the latest graphic?
+when i take the first troop to serch the suronding area and i hold shift down to place multiple way point. i want it to never ever fail in the dark. place it close but not where i placed it. the marker can stay untill seen. test worst case scenarios against mountains wher the marker is impossible. let then the group just abandon the pathing, because he does not now better. if the group finds and enemy engage them, if the enemy engages, dont engage otherwise if ther is a path to some invisible area, as this is telling us that the player wnat to serach for new land. if it is impossible to path with now knowledge just stop where the pathing failed! the player will have to take  up the patthing again. if they see enemis should we tell the player about it? what does other games do?
+Answered:
+  Knowledge: Only what is explored (Recommended)
+  Bad stop: Stop there, drop the rest (Recommended)
+  Fighting: Every normal move (Recommended)
+  Warning: Attacked, plus first sight of a lair or army (Recommended)
+the shift does not feal like it is 100% i current old live game
 
 == Session 26336154 (2026-12-04) ==
 lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games
@@ -6020,3 +6032,5 @@ but lakes is not fordable, or passable
 2026-12-05 17:52 UTC  PR #322: The painted people's prototype - villagers and plain skeletons of nine painted parts at the nearest view (F3), turned to their heading, tools swung by the frame figure's tables; screenshots in dokumentation/painted-people/
 2026-12-05 18:06 UTC  PR #325: The painted world's textures: the buildings' pictures built in once, not three times (a const copied at each use), and in a browser fetched only once the painted world is switched on - the browser's game 37.5 MB to 6.5 MB, the Linux build 79 to 64 MB
 2026-12-05 18:37 UTC  PR #329: Soldiers ford rivers as the dead do, slowly; lakes and the sea stop everyone; a company on guard keeps its own bank; villagers keep to the bridges
+2026-12-05 18:49 UTC  PR #330: Into the dark - stops never refused, ways over the land known, fighting back on the march, war notices, a sure Shift
+2026-12-05 18:50 UTC  PR #327: The battle music is the fighting - it starts on the first blow between the dead and the town and fades out over 5 s, 5 s after the last (not on the dead's nearness)

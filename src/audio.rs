@@ -162,17 +162,15 @@ pub fn slider_db(v: u8) -> f32 {
     20.0 * (v.clamp(1, 10) as f32 / 10.0).log10()
 }
 const MUSIC_FADE: f32 = 6.0;
-/// The dead within this many world pixels of a building or a soldier: the
-/// battle's tunes (`Game::war`).
-const BATTLE_REACH: f32 = 300.0;
-/// Seconds the war has to have eased (the dead gone, or no longer close)
-/// before the music follows it down.
+/// Seconds the war has to have eased (the dead gone, or no blow for
+/// BATTLE_LULL) before the music follows it down.
 const WAR_COOL: f32 = 20.0;
 /// Seconds the battle's tune takes to fade out once the battle is over -
 /// begun at once, not after WAR_COOL (the owner, 2026-11-25: "fade out
-/// the battle music once the battle ends"); quiet after it till the
-/// town's tunes come back.
-const BATTLE_FADE: f32 = 8.0;
+/// the battle music once the battle ends"; 2026-12-05: over 5 s, once no
+/// blow has been struck for BATTLE_LULL); quiet after it till the town's
+/// tunes come back.
+const BATTLE_FADE: f32 = 5.0;
 /// A stroke of work is heard at most every WORK_GAP seconds (to twice that,
 /// at random), one at a time, the nearest the middle of the screen.
 /// Builders on sites play no strokes: they are the worksite bed.
@@ -353,12 +351,13 @@ impl Audio {
         let wind = game.clock.snow() * far;
         self.fade(&[wild * day, wild * (1.0 - day), water * far, rain, few, many, building, fire, tavern, wind, campfire]);
         // The war before the hour: the threat's tunes from the horn while
-        // the dead march in, the battle's while they are close; the town's
-        // again once it has eased for WAR_COOL seconds.
+        // the dead march in and muster, the battle's while blows are struck
+        // (`Game::battle`); the town's again once it has eased for WAR_COOL
+        // seconds.
         self.war_in -= dt;
         if self.war_in <= 0.0 {
             self.war_in = 1.0;
-            let now = game.war(BATTLE_REACH);
+            let now = game.battle();
             if now >= self.war {
                 (self.war, self.cooling) = (now, 0.0);
             } else {

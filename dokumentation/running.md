@@ -401,7 +401,7 @@ runs without a window and writes PNG screenshots (default directory `shots/`).
 | `horde` | Thirty skeletons, a giant and three hounds (since 2026-12-01: hunting about the raid) coming in on a town through a band of forest (`--size 512`), arrayed as a raid comes (`dead::Muster`): spread out on the way (`horde_coming`), coming out of the wood in ranks and halting before the town (`horde_forest`), up against the town hall (`horde_through`), and the trodden way and the giant's cut left behind (`horde_trail`); prints how wide the crowd is and how far apart |
 | `giants` | A giant and four skeletons at a wall sealed against rock: on the way in, the club brought down on the wall, the gap with the giant through, and the builders raising it again; then a ballista behind the wall shooting a second giant down (see `dokumentation/giants/`; `--size 512`) |
 | `cannon` | Black powder: a cannon tower set onto a wall, its crew of four at the cannon (`cannon_tower`), and 64 skeletons (`AF_DEAD` for more) coming in close order - a shell on its way (`cannon_shot`), its burst (`cannon_burst`), its wave of fire (`cannon_fire`), the ground after (`cannon_after`); prints how many of the dead each shell felled (7, 8, 8, 6, 8, then fewer as they thin) |
-| `explore` | A new game as it starts (since 2026-12-04): the town hall and its four militia close up and from afar, the hall's PLAN and ARMY tabs, the militia's way with its stops made a patrol, and the map after the militia's walk 640 px west |
+| `explore` | A new game as it starts (since 2026-12-04): the town hall and its four militia close up and from afar, the hall's PLAN and ARMY tabs, the militia's way with its stops made a patrol, the map after the militia's walk 640 px west, and the militia struck out of the view (`attacked`: its notice, the minimap's ring) |
 | `lairs` | The dead asleep on a new map (since 2026-12-03): each lair printed; the home iron's, one with giants, a camp and a small group in the woods close by, and the whole map |
 | `salvage` | Pulled down by the player (2026-12-01): a storage yard full of wood, stone, coal, iron ore and clay and a smithy pulled down, their stacks printed and shown (`salvage_stacks`), then a house marked over the smithy's stack (`salvage_site`) |
 | `mortar` | Magic, the top weapon (2026-12-01): a thunder mortar 60 px behind a wall, its crew of six (`thunder_mortar`), 96 skeletons and 2 giants (`AF_DEAD`, `AF_GIANTS`) coming in close order - a shell high on its arc (`thunder_shot`), its burst with the forks of lightning (`thunder_burst`), its fire (`thunder_fire`); prints what each shell felled |
@@ -988,7 +988,7 @@ Run by hand:
 ### `tests/fight.rs` (9)
 
 - `a_patrol_goes_round_its_stops`: PATROL turns the way a company is sent on into a round, back by where it stood: it passes its first stop again, and any other order ends it.
-- `shift_with_the_right_button_adds_stops_to_the_way`: Shift with the right click adds stops to the picked company's way: it passes each in turn, and any other order drops them.
+- `shift_with_the_right_button_adds_stops_to_the_way`: Shift with the right click adds stops to the picked company's way - a sloppy click too, the mouse moved and Shift let go first: it passes each in turn, and any other order drops them.
 - `ctrl_with_the_right_button_sends_a_company_fighting`: Ctrl with the right click, or with the line drawn, sends the picked company on fighting; without it, on past the dead.
 - `a_company_still_gathering_forms_up_first`: Called out just now, its soldiers still far from their places, a company forms up before it attacks.
 - `a_fight_shows_on_those_struck_and_the_companys_strength`: Those struck show it for a moment, and a company's strength, full before the fight, goes down with the blows and the fallen.
@@ -996,6 +996,12 @@ Run by hand:
 - `a_company_sweeping_fights_on_its_way`: Sent on with Ctrl held a company fights what it meets, then goes on where it was sent; sent plainly it marches past the dead.
 - `blades_keep_apart_in_a_fight`: Soldiers in a fight do not stand inside one another: half of them at least 2 px from the nearest (0.2 px before 2026-12-04, all in a heap).
 - `a_company_on_hold_keeps_its_line`: On HOLD a company keeps its line: none of its blades goes after the dead (by HOLD_REACH at the most from his place), who are beaten before it.
+
+### `tests/scouting.rs` (3)
+
+- `a_stop_in_the_dark_on_a_mountain_ends_at_its_foot`: Stops on a mountain not yet seen are taken; once seen, one 200 px into it moves to its foot and the company stands there; one 600 px in, with no ground near, it looks along the mountain while the land unseen may hold a way, and stops at its foot. Seen, a stop on the mountain is refused.
+- `a_valley_shut_in_by_mountains_ends_the_way_where_it_fails`: A valley shut in by mountains, sent to in the dark: the company finds no way in and stops at the mountain, its next stop dropped.
+- `a_company_on_the_march_fights_back_only_once_struck`: On the march a company turns aside for none of the dead till one of its own is struck; then it fights back, and goes on after.
 
 ### `tests/food_balance.rs` (1)
 
@@ -1258,7 +1264,7 @@ Run by hand:
 - `a_soldier_slides_up_beside_a_shut_spot_and_stands`: A soldier before a spot they cannot step onto - an open pixel in a cell the walking grid has shut - slides up beside it and stands: no further along than the spot lies, never past it and back again. (A full step each way took the owner's bowman to and fro before his tent's standing spot at every tick, 1.5 and 1.8 px off, for days.)
 - `soldiers_and_the_dead_wade_a_stream_and_a_river`: Soldiers and the dead wade a stream, slowly, and a river (soldiers since 2026-12-05, the owner's); villagers keep to their bridges. Across a stream from the town the dead are not taken for shut out by a wall (the owner, 2026-11-26: a giant stood for good on a stream's far bank).
 
-### `src/ui.rs` (52)
+### `src/ui.rs` (53)
 
 - `every_build_tab_has_a_digit_for_each`: A garrison opens one window (the owner, 2026-11-30: "no building should ever launch 2 windows"): its ARMY tab first, its STORE tab the card in the panel's place; either X lets it go, and opened anew it is on ARMY again.
 - `a_garrison_opens_one_window_with_tabs`: A garrison opens one window with tabs.
@@ -1283,6 +1289,7 @@ Run by hand:
 - `a_planners_site_can_be_set_before_it_is_built`: A town planner's site has its panel too: its build area set before it is built, the villagers building there only once it is (the owner, 2026-11-25).
 - `a_paving_yard_sets_the_road_stone_on_its_panel`: The stone roads' slider is a paving yard's (the owner, 2026-11-27): the town plan has none; a yard's panel has it, 10 stone a day to begin with; clicked at its far end, 100; at its near end, none - and the town's road stone is what its built yards set aside; its card charts the stone used over seven days.
 - `only_a_town_planner_builds_of_itself`: The town hall plans nothing (the owner, 2026-11-27: "town hall does not support auto build"): no build area round it, nor its box and sliders on the town plan.
+- `a_company_struck_out_of_view_and_a_lair_found_are_told_of`: A company struck out of the view is told of, once while the fight lasts; one struck in view is not; a lair found is told of once (the owner, 2026-12-05).
 - `the_dead_notice_closes_after_ten_seconds`: The notice that the dead have come closes by itself after DEAD_NOTE_SECS; one without a timer stays (the owner, 2026-11-26).
 - `a_hauler_has_no_ring`: A hauler has no ring; a store and a garrison still do (the owner, 2026-11-26).
 - `the_skull_goes_to_each_group_of_the_dead`: The top bar's skull clicked goes to each group of the dead in turn, the biggest first, and round again (the owner, 2026-11-25).

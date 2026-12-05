@@ -150,15 +150,20 @@ The tunes when calm: `tavern` of an evening with `CROWD_FEW` by an inn in sight 
 else `winter_day` by day with snow at half or more, else `town_day` or `town_night`. The title
 menu's scene is heard as a town is; the loading screen is quiet (`hush`).
 
-**The music follows the war** (2026-11-19). Once a second `Audio::life` asks `Game::war(300.0)`
-(`sim/dead.rs`): `Battle` while any of the dead stands within about 300 px of a building or a
-soldier (a grid of 64 px cells, each building's and soldier's neighbourhood marked), `Threat`
-while there are dead on the map, else `Calm`. The music rises at once and comes down only after
+**The music follows the war** (2026-11-19). Once a second `Audio::life` asks `Game::battle`
+(`sim/dead.rs`; since 2026-12-05, the owner's): `Battle` while a blow has been struck between
+the dead and the town in the last `BATTLE_LULL` (5 s of game time) - `Game::last_blow`, the
+tick of the last, set where the dead are struck (`strike_dead`: blades, arrows and bolts, shells
+and their fire, traps, the thunder) and where one of them strikes (its `wait` begun anew in the dead's step; not a
+necromancer's raising), not saved - `Threat` while there are dead on the map, else `Calm`.
+(Till then `Game::war(300.0)`: `Battle` while any of the dead stood within about 300 px of a
+building or a soldier - a raid mustering before the town too. `Game::war` is still the town's
+alarm, with its own reach.) The music rises at once and comes down only after
 the war has been easier for `WAR_COOL` (20) seconds. It then plays the set `battle` (`battle`,
 `battle_2`), `threat` (`threat`, `threat_2`) or the hour's `town_day` / `town_night`. A battle
 tune comes in after a 1.5 s fade-out of what played, fades in over 0.5 s, and the next follows
-with no quiet; the threat's leave 3 s between, the town's 8 s (`MUSIC_QUIET`). The battle over (`Game::war` easier than `Battle` while `Audio::war` is still `Battle`, i.e.
-cooling), `war_tunes` wants nothing: the battle's tune fades out over `BATTLE_FADE` (8 s) at
+with no quiet; the threat's leave 3 s between, the town's 8 s (`MUSIC_QUIET`). The battle over (`Game::battle` easier than `Battle` while `Audio::war` is still `Battle`, i.e.
+cooling), `war_tunes` wants nothing: the battle's tune fades out over `BATTLE_FADE` (5 s; 8 till 2026-12-05) at
 once and none starts after it; the threat's or the town's come once the 20 s are up (since
 2026-11-25, the owner's; before, the battle's tunes played on through the 20 s, a new one
 starting if one ended, then faded over 6 s). Back in battle meanwhile, its tune comes in at once.
@@ -2724,7 +2729,10 @@ A company holds:
   `Company::rank`, `COMPANY_RANK` to begin with, set by `Command::Form`).
 - `order` (`Hold`, `Guard`, `Attack`), `out` and `post`: out, the company stands at its post
   under its order; not out, it lives in its garrisons. `marching`: on its way where the player sent
-  it, turning aside for none of the dead; `hunt`: the enemy army it was sent against
+  it, turning aside for none of the dead till struck (`struck`: then it fights back for
+  FIGHT_BACK_TICKS); its field is made over the land as explored, the unseen taken as open
+  (`Game::wade_known`; `dark`: made again after each look round, `EXPLORE_TICKS`), and where that
+  field holds it and finds no way it stops (`halt_short`); `hunt`: the enemy army it was sent against
   (`Command::Target`, `keep_hunt`); `wall`: its post up on a wall.
 - `formed`, `anchor`, `facing`, `mustering` and a flow field: the formation out of doors, as the old
   lances had it.
