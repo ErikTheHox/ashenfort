@@ -118,7 +118,12 @@ for name in "${WANTED[@]}"; do
             mkdir -p "dist/web/audio/$kind"
             cp assets/audio/"$kind"/*.ogg assets/audio/"$kind"/*.c2pa "dist/web/audio/$kind/"
         done
-        MADE+=("dist/web/ashenfort.wasm" "dist/web/audio")
+        # The painted world's pictures too: fetched only once it is switched on
+        # (src/painted.rs, fetch).
+        mkdir -p dist/web/painted/buildings
+        cp assets/painted/*.png dist/web/painted/
+        cp assets/painted/buildings/*.png dist/web/painted/buildings/
+        MADE+=("dist/web/ashenfort.wasm" "dist/web/audio" "dist/web/painted")
         continue
     fi
     case "$name" in

@@ -29,14 +29,16 @@ pub struct Picture {
     pub roof: Option<u8>,
     /// How many world pixels the picture spans, each way.
     pub side: f32,
-    pub png: &'static [u8],
+    /// Its picture's name in `assets/painted/` (`buildings/NAME`): built
+    /// into the game, or in a browser fetched (`painted.rs`, `file`).
+    pub file: &'static str,
 }
 
 /// A picture: of what kind, in what form, under what roof, how many world
 /// pixels across, from which file in `assets/painted/buildings/`.
 macro_rules! picture {
     ($kind:ident, $form:expr, $roof:expr, $side:expr, $file:literal) => {
-        Picture { kind: Kind::$kind, form: $form, roof: $roof, side: $side, png: include_bytes!(concat!("../../assets/painted/buildings/", $file, ".png")) }
+        Picture { kind: Kind::$kind, form: $form, roof: $roof, side: $side, file: concat!("buildings/", $file) }
     };
 }
 
@@ -46,7 +48,7 @@ macro_rules! picture {
 /// (0 thatch, 1 shingles, 2 tiles), a town house under each; a farm only as
 /// farms stand since 2026-11-25 (`FARM_LAYOUT`): one from an older save is
 /// drawn as before.
-pub const PICTURES: [Picture; 76] = [
+pub static PICTURES: [Picture; 76] = [
     picture!(TownHall, 0, None, 64.0, "town_hall"),
     picture!(Tower, 0, None, 48.0, "tower"),
     picture!(House, 1, Some(0), 48.0, "house_l_thatch"),

@@ -5198,6 +5198,10 @@ keep the other agent updated with git
 in the future alwas commit what you start working on before starting it
 now what is next that no agent started on
   Next task: Map number field (Recommended)
+now what is leftr to work on this texture refacoring
+  Painted next: Textures out of the binary (Recommended)
+  Browser: Fetch when switched on (Recommended)
+  Desktop: Keep them built in (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -5503,7 +5507,6 @@ now what is next that no agent started on
 2026-11-22 18:33 UTC  PR #321: A barn keeps only food and its makings, a yard the rest; horse carts are the haulers' alone; far workshops get a small yard
 2026-11-22 18:39 UTC  PR #322: Stone roads: 5 stone a day to start; only the busiest paths paved
 2026-11-22 18:43 UTC  PR #323: Villager note: a title by trade, rules, the load with its icon, equipment; a company's gear on its order menu
-2026-11-22 18:46 UTC  PR #325: Alehouses go where the houses are thickest, at least 6 near, never within 200 px of another inn
 2026-11-22 19:07 UTC  PR #327: Walls drawn out length after length and built at once; towers and ballistas onto a wall not yet built; a ballista on a tower's structure
 2026-11-22 19:14 UTC  PR #328: Haulers spread out: by the most industry, never within 250 px of another
 2026-11-22 19:25 UTC  PR #330: Recruits fetch their own weapons from any store or the smith's shelf
@@ -6002,3 +6005,5 @@ now what is next that no agent started on
 2026-12-05 17:20 UTC  PR #323: PATROL - a company's way made a round, back by where it stood, fighting what it meets
 2026-12-05 17:38 UTC  PR #324: The painted world: ripe hemp blue-green as the pixel art's, growing hemp's shadows no longer navy, the winter grass and earth greyer; the plan's known limits brought up to date
 2026-12-05 17:52 UTC  PR #322: The painted people's prototype - villagers and plain skeletons of nine painted parts at the nearest view (F3), turned to their heading, tools swung by the frame figure's tables; screenshots in dokumentation/painted-people/
+2026-12-05 17:41 UTC  PR #325: The painted world's textures: the buildings' pictures built in once, not three times (a const copied at each use), and in a browser fetched only once the painted world is switched on - the browser's game 37.5 MB to 6.5 MB, the Linux build 79 to 64 MB
+2026-12-05 18:06 UTC  PR #325: Alehouses go where the houses are thickest, at least 6 near, never within 200 px of another inn

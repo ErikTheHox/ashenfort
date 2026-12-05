@@ -243,6 +243,16 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
     console, and is not made to fetch what it cannot use (no tune is asked for; the effects
     are left once the first has not unpacked).
   - The browser build: 4.8 MB (1.6 MB gzipped), and 37 MB of sound beside it.
+- **The painted world's pictures** (since 2026-12-05) are not in the program either: `build.rs`
+  writes `$OUT_DIR/painted.rs`, `PAINTED_FILES`, every `assets/painted/` PNG's name (and
+  `buildings/NAME`) with its bytes on the desktop and none in a browser. `tools/build.sh web`
+  copies them to `painted/` beside the page. The first time the painted world is switched on,
+  the window starts `painted::fetch` (a macroquad coroutine: `load_file`, one after another, the
+  build's version on each) and keeps them (`FETCHED`); till all 132 (16 MB) have come,
+  `painted::ready` says no, `Session::painted` stays off and the frame draws everything. One
+  missing, and it never shows (an error in the page's console). Measured 2026-12-05 in headless
+  Chromium from a local server: all fetched in 5 s, and none with the painted world off.
+  Pictures are looked up by name (`painted::file`; `Picture::file`).
 - **Files:** none. `store` is off (no settings, scores or autosave kept; the save is the page's,
   above); QUIT is greyed in the menus (`ui/menu.rs`), and the new game page offers the small map only.
 - **Drawing** is most of a frame's work on one thread. The window takes the page's own pixels
@@ -3290,7 +3300,8 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
 - **Buildings** (`render/pictures.rs`, since 2026-12-05): `PICTURES` lists each building
   picture - its kind, its form (a cottage's shape, `Pose::house_shape`; any other kind's
   layout, `Pose::layout`) and a home's roof (`Building::style`, the tier less one), how many
-  world pixels it spans, its PNG. Each was
+  world pixels it spans, its PNG's name (`painted::file`; a `static`: as a `const` each use
+  built in a copy of all 76). Each was
   painted over the building's plan at its first pose (dx 0, dy 1, not mirrored), the pixel the
   pose stands in at its middle. `pictures::placed` gives a finished building's picture, if
   there is one of it as it stands: its middle (half a pixel up and left of the pose, turned

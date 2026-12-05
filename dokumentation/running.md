@@ -65,7 +65,8 @@ tools/build.sh --list         # what there is, what this machine can make, and w
   the page that starts it (`web/index.html`, `web/ashenfort.js`), miniquad's loader
   (`gl.js`, from `vendor/miniquad`) and, since 2026-11-29, the sound as files of its own
   (`audio/sfx/`, `audio/music/`: 37 MB, each Ogg with its `.c2pa`), which the page fetches
-  one after another once the game runs. One thread, the small map, one save kept by the browser
+  one after another once the game runs; and since 2026-12-05 the painted world's pictures
+  (`painted/`, 16 MB), fetched only once it is switched on (`?painted` starts with it on). One thread, the small map, one save kept by the browser
   ([architecture.md](architecture.md), *In a browser*). A browser will not start it from a
   file: `python3 -m http.server -d dist/web 8000`, then `http://localhost:8000` (from WSL, a
   browser on the Windows side reaches it too). The page's address is the command line:
