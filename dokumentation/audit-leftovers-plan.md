@@ -1,0 +1,28 @@
+# Leftovers of the building audit (plan, 2026-12-05)
+
+The building-by-building audit of 2026-12-04 (PR #279) fixed 17 faults. These were found
+beside them and not yet checked; the owner, 2026-12-05: "yes start with it". Each is first
+shown by running it - only then fixed, with a test where it is worth one.
+
+## Not yet checked
+
+1. A charcoal burner's or an idle workshop's materials lost when it is pulled down.
+2. A house's firewood lost when it is pulled down.
+3. A destroyed army tent's number taken by the next building put up.
+4. No gap in a moat when a gatehouse is cut into the wall later.
+5. The hire panel red beside a full armory.
+6. The thunder mortar missing from `Kind::work`.
+7. "HORSES NOT FED" on the day horses arrive.
+8. A kiln stopped with 1 to 4 coal left.
+9. Forage counted to the forager's own workplace, wherever it was brought.
+
+## Fixed, but not run again against what showed them
+
+10. A farm's potatoes and straw past 15 lost.
+11. A joined town house at half health.
+12. Goods counted twice (200 meat counted as 365).
+
+## Then
+
+13. Wounds that heal (`genre-comparison.md`, item 4): a fed soldier resting at the garrison
+    or in camp loses a wound a day.
