@@ -124,7 +124,7 @@ ground behaves differently.
 | Sand | Nothing grows | Slow | Beaches and lake shores |
 | Gravel | Nothing grows | A little slower | What a quarry leaves behind |
 | Ditch | Nothing grows | Slow, half pace | A thin stream that can be waded: the shallow top of a stream (since 2026-11-18). Never built on; no tree's crown hangs over it. (Marsh, dike and polder, and the drain mill that made polder of marsh, were taken out on 2026-11-23: too confusing for new players) |
-| Water | — | Impassable to the living | Lakes and rivers: crossed only by bridge. A stream - water no more than 6 px across, none of it deep - soldiers and the dead wade, at 30% of their pace (since 2026-11-26); villagers keep to its bridges and fords. **The dead wade a river too** (since 2026-11-29, the owner: "we make the enemy be able to walk rivers, but not lakes, they will just be slow like in the moats"): water no more than 48 px across, shallow or deep, at the same 30% (a giant at 78% of its pace, through a stream too) - so a river no longer shuts a town off, and its wall has to go over it (a wall crosses water up to 60 px). A lake stops them as before, its rim and its ends too (a river is a channel: water on along its course for 12 px either way from the middle of the way across it); the sea always |
+| Water | — | Impassable to the living | Lakes and rivers: crossed only by bridge - but **soldiers wade a river as the dead do** (since 2026-12-05, the owner: "lets make rivers fordable for soldiers like the enmy can" - "but lakes is not fordable, or passable"), at the same 30% of their pace, except a company on guard, which keeps its own bank and lets the dead come over to it. A stream - water no more than 6 px across, none of it deep - soldiers and the dead wade, at 30% of their pace (since 2026-11-26); villagers keep to its bridges and fords. **The dead wade a river too** (since 2026-11-29, the owner: "we make the enemy be able to walk rivers, but not lakes, they will just be slow like in the moats"): water no more than 48 px across, shallow or deep, at the same 30% (a giant at 78% of its pace, through a stream too) - so a river no longer shuts a town off, and its wall has to go over it (a wall crosses water up to 60 px). A lake stops them as before, its rim and its ends too (a river is a channel: water on along its course for 12 px either way from the middle of the way across it); the sea always |
 | Mountain | - | Impassable | The crests and peaks of the ranges: nobody crosses them, nothing is built on them |
 | Sea | - | Impassable | Along the south or west edge and up its fjords; never freezes |
 
@@ -270,8 +270,8 @@ The land has a height everywhere, and everything else follows it (since 2026-11-
   (impassable, as the mountain is). Below the mountain, or from its source, the first 150 px of
   a stream no more than four pixels wide is shallow enough to wade - everyone crosses it, the
   dead too, at half pace, as a ditch; after that it is water, crossed only by bridge. On two
-  8192 maps there are some 240 such fords. Big rivers can never be waded by the living; the
-  dead wade them since 2026-11-29 (the terrain table, *Water*). Soldiers and the dead
+  8192 maps there are some 240 such fords. Big rivers can never be waded by villagers; the
+  dead wade them since 2026-11-29, soldiers since 2026-12-05 (the terrain table, *Water*). Soldiers and the dead
   wade the whole of a stream, at 30% of their pace (since 2026-11-26, the owner: "giants, and
   soldiers should not have issues with these small streams" - a giant stood for good on a
   stream's far bank, its raid beyond it): water no more than 6 px across (`WADE_WIDEST`; the
