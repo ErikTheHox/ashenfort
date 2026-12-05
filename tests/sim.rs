@@ -11224,6 +11224,41 @@ fn a_camp_is_never_in_an_animal_pen() {
     }
 }
 
+/// A camp's kitchen tent brought down (by the dead, as here, or a fire) is
+/// its camp's no more: a house put up after it, taking its number, is not
+/// the camp's kitchen (it was till 2026-12-05), and the company pitches a
+/// kitchen tent again.
+#[test]
+fn a_camp_tent_brought_down_is_pitched_again() {
+    let mut game = Game::with_world(World::blank(2048), 91);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    let g = game.place_built(pose(Kind::Garrison, 700.0, 1024.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 2_000);
+    for c in [Cargo::Swords, Cargo::Shields] {
+        game.put(g, c, 20);
+    }
+    game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
+    game.apply(Command::Hire(g, 10, Arm::Sword)).unwrap();
+    let day = game.clock.day();
+    while game.clock.day() == day || game.clock.day_frac() < 0.35 {
+        game.tick();
+    }
+    let kitchen = |game: &Game| game.war_camps[0].built(Kind::FieldCamp).next();
+    let k = kitchen(&game).expect("a kitchen tent");
+    let at = game.buildings[k as usize].as_ref().unwrap().pose;
+    game.bulldoze(at.x, at.y).unwrap();
+    let house = game.place_built(pose(Kind::House, 400.0, 700.0, 0.0, 1.0)).unwrap();
+    assert_eq!(house, k, "the house takes the tent's number");
+    assert_eq!(kitchen(&game), None, "and is not the camp's kitchen");
+    run(&mut game, DAY_TICKS);
+    assert!(kitchen(&game).is_some_and(|k| game.buildings[k as usize].as_ref().is_some_and(|b| b.kind() == Kind::FieldCamp)), "pitched again");
+}
+
 /// A company in camp, moved, strikes its tents and puts out its fires
 /// before it leaves its post. And none is made with the dead in reach.
 #[test]

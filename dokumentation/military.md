@@ -341,6 +341,8 @@ other castle-building games; the rules are our own.
       over the rings. Beyond the fires the kitchen tent, and the wood pile beside it.
       The kitchen tent and wood pile go up first, the tents and fires after (since 2026-11-21: a
       tent pitched first in front of the kitchen tent's door left no room for one).
+      One brought down - by the dead, or burnt - is pitched again (since 2026-12-05; till then the
+      camp kept its number, and the next building put up anywhere was taken for it).
       - The **kitchen tent** is the camp's store: 60 of each food, 30 sheaves of arrows, 30 ale and 30
         hay, gathered from the other stores by carts and horse carts. Since 2026-11-20 it (and every
         garrison) keeps any kind of food soldiers eat - potatoes, grain and flour too - and is filled

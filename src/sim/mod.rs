@@ -3636,6 +3636,13 @@ impl Game {
         self.sites.retain(|&s| s != idx);
         self.starred.retain(|&s| s != idx);
         self.garrison_gone(idx, b.kind().gun());
+        // A camp's tent, fire or kitchen gone - torn down by the dead - is its
+        // camp's no more, to be pitched again: its number goes to the next
+        // building put up (till 2026-12-05 a house so put up was taken for
+        // a company's kitchen tent).
+        for p in self.war_camps.iter_mut().flat_map(|k| k.pieces.iter_mut()).filter(|p| p.built == Some(idx)) {
+            p.built = None;
+        }
         // Its horses are led off to wherever else they are kept.
         if whole && b.built {
             self.horses = self.horses.saturating_sub(b.horses as u32);
