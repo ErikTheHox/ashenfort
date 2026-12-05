@@ -118,7 +118,7 @@ ground behaves differently.
 | Lush grass | Best soil (100%) | Normal | |
 | Dry grass | Poor soil (50%) | Normal | Large dry regions |
 | Bare earth | Middling soil (75%) | Normal | |
-| Rock | Nothing grows | Slower | Solid masses of stone; stone quarries work it |
+| Rock | Nothing grows | Slower | Solid masses of stone; stone quarries work it. A road or path over it shows darker, the more trodden the darker (since 2026-12-05) |
 | Coal seam | Nothing grows | Slower | Black veins in rocky ground - only at a coal node, where a mine can stand |
 | Iron vein | Nothing grows | Slower | Rust-red veins in rocky ground - only at an iron node |
 | Sand | Nothing grows | Slow | Beaches and lake shores |

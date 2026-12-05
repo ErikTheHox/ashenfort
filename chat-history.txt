@@ -5225,6 +5225,7 @@ now what is leftr to work on this texture refacoring
   Desktop: Keep them built in (Recommended)
 lets make rivers fordable for soldiers like the enmy can
 but lakes is not fordable, or passable
+MNake rods on stone visible by making it darker
 
 == What came of it: pull requests merged into main ==
 

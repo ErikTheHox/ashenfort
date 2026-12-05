@@ -151,6 +151,10 @@ pub const WEAR_FAST_DECAY: u8 = 192;
 /// Wear levels at which the ground changes look.
 pub const WEAR_TRAMPLED: u8 = 24;
 pub const WEAR_DIRT: u8 = 80;
+/// How much darker a way worn over bare rock is drawn at its most trodden
+/// (WEAR_PACKED), from nothing at WEAR_TRAMPLED (the owner, 2026-12-05:
+/// roads on stone shown by making them darker).
+pub const ROCK_WORN_DARK: f32 = 0.35;
 pub const WEAR_PACKED: u8 = 160;
 /// Wheat dies above this wear; fields do not spread onto ground above WEAR_NO_SOW.
 pub const WEAR_KILLS_CROP: u8 = 56;
