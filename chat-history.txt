@@ -5202,6 +5202,8 @@ now what is leftr to work on this texture refacoring
   Painted next: Textures out of the binary (Recommended)
   Browser: Fetch when switched on (Recommended)
   Desktop: Keep them built in (Recommended)
+lets make rivers fordable for soldiers like the enmy can
+but lakes is not fordable, or passable
 
 == What came of it: pull requests merged into main ==
 

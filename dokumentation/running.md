@@ -1086,9 +1086,9 @@ Run by hand:
 ### `tests/pathing.rs` (7)
 
 - `soldiers_and_the_dead_cross_every_ground`: Over a mountain ridge by its pass, round a lake, through a stream and a stream's thin top, over a river by its bridge, and all of them at once: a company marches over and back in order - there in time, never strung out, every one by the one way, nobody stuck or on ground nobody crosses; a raid of the dead comes to the town the same way; and soldiers on attack go over to the dead and put them down.
-- `the_dead_wade_a_river_but_not_a_lake`: The dead wade a river, but not a lake (the owner, 2026-11-29: "we make the enemy be able to walk rivers, but not lakes, they will just be slow like in the moats").
-- `with_no_way_over_a_company_halts_on_its_own_bank`: With no way over a river, a company sent to the far side halts in order on its own bank - its march over there, under its order again - and so does one on attack against the dead over it (before 2026-11-26 its middle went on over the water, its soldiers left on the bank out of their places).
-- `a_company_goes_round_by_a_far_bridge_in_order`: A wide river down a big map, its one bridge 1,700 px up from the straight way over: a company sent over goes round by it in order (before 2026-11-26 its field did not reach that far round: its middle went straight on over the water and its soldiers trailed round by the bridge one by one, 1,800 px from it).
+- `soldiers_and_the_dead_wade_a_river_but_not_a_lake`: The dead and soldiers wade a river, but not a lake (the owner, 2026-11-29: "we make the enemy be able to walk rivers, but not lakes, they will just be slow like in the moats"; 2026-12-05: "lets make rivers fordable for soldiers like the enmy can" - "but lakes is not fordable, or passable"). With no bridge over a river 24 px across, a raid of every kind from beyond it comes to the town all the same, and a company marched over wades it in order - none stuck, none on ground they do not cross. A river's cells are theirs to wade and not the villagers'; a lake's are nobody's - its rim and its ends neither.
+- `with_no_way_over_a_company_halts_on_its_own_bank`: With no way over a lake, a company sent to the far side halts in order on its own bank - its march over there, under its order again - and so does one on attack against the dead over it (before 2026-11-26 its middle went on over the water, its soldiers left on the bank out of their places).
+- `a_company_goes_round_far_in_order`: A long lake down a big map, 60 px across - wider than RIVER_WIDEST, so no river: nobody wades it - with land 400 px deep past its north end: a company sent over goes round it in order, there before dusk (before 2026-11-26 its field did not reach that far round; a river with a far bridge till 2026-12-05, when soldiers began to ford a river).
 - `a_crowd_of_the_dead_comes_through_a_pass`: The dead crowd through the ridge's pass - forty, two giants, four hounds and six in armour - and come on to the town, none stuck.
 - `a_company_marches_out_in_order_on_every_layout`: A company marches out in order on every layout.
 - `marches_on_more_maps` (run by hand): Marches on more maps.
@@ -1256,7 +1256,7 @@ Run by hand:
 
 - `the_man_behind_steps_up`: Ten in three ranks of four: the second of the front rank falls, the man behind him steps up, and the one behind him; nobody else moves.
 - `a_soldier_slides_up_beside_a_shut_spot_and_stands`: A soldier before a spot they cannot step onto - an open pixel in a cell the walking grid has shut - slides up beside it and stands: no further along than the spot lies, never past it and back again. (A full step each way took the owner's bowman to and fro before his tent's standing spot at every tick, 1.5 and 1.8 px off, for days.)
-- `soldiers_and_the_dead_wade_a_stream_but_not_a_river`: Soldiers and the dead wade a stream, slowly; villagers keep to its bridges, and a river stops everyone.
+- `soldiers_and_the_dead_wade_a_stream_and_a_river`: Soldiers and the dead wade a stream, slowly, and a river (soldiers since 2026-12-05, the owner's); villagers keep to their bridges. Across a stream from the town the dead are not taken for shut out by a wall (the owner, 2026-11-26: a giant stood for good on a stream's far bank).
 
 ### `src/ui.rs` (52)
 

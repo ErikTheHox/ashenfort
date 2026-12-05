@@ -4,7 +4,8 @@
 //! solve this that they wait for enemies across rivvers and dont run
 //! stupidily away"). A river down a 2,048 px map, its one bridge far up it;
 //! the town on the west side, the dead raised on the east. The dead wade
-//! the river; soldiers do not (they keep to the bridges).
+//! the river; soldiers do too since 2026-12-05, but a company on guard
+//! keeps its own bank (`war::Ground`).
 use ashenfort::config::*;
 use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::sim::dead::{DeadKind, Skeleton};

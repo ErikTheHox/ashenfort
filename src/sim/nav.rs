@@ -10,8 +10,9 @@
 //! the rate, and packed road fades only slowly. Grid paths are replaced by
 //! straight chords wherever the chord costs at most a little more. A bridge costs ten times
 //! ordinary ground, so it is crossed only when the water must be. Soldiers
-//! and the dead wade a stream (`Nav::wade`); villagers keep to its bridges
-//! and fords.
+//! and the dead wade a stream and a river (`Nav::wade`; soldiers a river
+//! since 2026-12-05); villagers keep to their bridges and fords, and a lake
+//! or the sea stops everyone.
 
 use crate::config::*;
 use crate::rng::hash2;
@@ -28,8 +29,9 @@ pub struct Nav {
     pub n: usize,
     /// Cost of crossing each cell; 0 = blocked.
     pub cost: Vec<u8>,
-    /// The same to those who wade a stream - soldiers and the dead: a
-    /// stream's cell costs COST_WADE (`WADE_MARK`). Their ways are searched
+    /// The same to those who wade - soldiers and the dead: a stream's cell
+    /// costs COST_WADE (`WADE_MARK`), a river's COST_RIVER (`RIVER_MARK`,
+    /// since 2026-12-05). Their ways are searched
     /// over it (`Nav::search`, and the rough grid's blocks), a company's
     /// field made over it. Kept with the blocks (`reblock_cells`).
     pub wade: Vec<u8>,
