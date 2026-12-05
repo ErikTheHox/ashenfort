@@ -27,8 +27,10 @@ shown by running it - only then fixed, with a test where it is worth one.
 ## Fixed, but not run again against what showed them
 
 10. A farm's potatoes and straw past 15 lost.
-11. A joined town house at half health.
-12. Goods counted twice (200 meat counted as 365).
+11. A joined town house at half health. **Holds** (run again: two cottages joined stand at
+    8000 of 8000, health 100%, nothing to mend).
+12. Goods counted twice (200 meat counted as 365). **Holds** (run again: a pig farm made 128
+    meat in 14 days, 3 still in its yard, and the town counted the other 125 once).
 
 ## Then
 
