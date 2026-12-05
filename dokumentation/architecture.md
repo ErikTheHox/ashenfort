@@ -3253,9 +3253,8 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
 (the window passes `Painted::draw` how many of its pixels a world frame pixel is, 2 magnified).
 - **Holes in the frame:** with `Renderer::painted` the frame is `hollow`. `world_pixel` leaves a
   pixel open (alpha 0) where the painting shows: canopy; grass, dry grass, dirt, road, rock,
-  sand, gravel and paving with no cover, unless snow lies there unworn (`painted_ground`);
-  water - a lake's, the sea's, a stream's thin top - but where `glint` draws it bright (surf,
-  a trickle, rain) and, but the sea's, once `Pal::ice` is past half; what stands finished of a
+  sand, gravel and paving with no cover (`painted_ground`); water - a lake's, the sea's, a
+  stream's thin top - but where `glint` draws it bright (surf, a trickle, rain); what stands finished of a
   wall, stakes, a moat's water or a bridge in view (`cut` 2, `strip_cover`: masonry and flags,
   stakes and their earth, the moat's water, deck and rails; not a wall's stairs, a moat's
   banks or a trench); and what stands up of a painted building (below), but
@@ -3269,10 +3268,16 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   `Renderer::woods`, the crown there (`World::canopy`: 1 + its kind x 3 + its shade) where the
   pixel is open, else 0; and `Renderer::land`, the window's texture for its ground there
   (`land_of`: 0 grass and earth, 1 to 4 rock, sand, gravel, paving, 5 and 6 shallow and deep
-  water; a moat's water 6, a strip 7; `field_of`: each crop young, growing and ripe - wheat
-  9 to 11, potatoes 13 to 15, hemp 17 to 19 - stubble 12, a kitchen garden 16). A crop,
-  stubble, a garden and a work floor (`M_YARD`) are open too, but stubble and a garden where
-  the frame draws snow on them; a work floor is bare earth there (`dirt` 255).
+  water, 8 the sea; a moat's water 8, a strip 7; `field_of`: each crop young, growing and
+  ripe - wheat 9 to 11, potatoes 13 to 15, hemp 17 to 19 - stubble 12, a kitchen garden 16;
+  snow 20). A crop, stubble, a garden and a work floor (`M_YARD`) are open too; a work floor
+  is bare earth there (`dirt` 255). **Snow** (part 6): `world_pixel` also says whether the
+  frame would have drawn snow on an open pixel - open ground where `snow_lies` unworn, stubble
+  and a garden as the frame whitens them, a cold roof (`takes_snow`, its warmth in the wear
+  layer as the frame's) on two pixels in five where the frame dusts it, and the ground under
+  a crown where the frame whitens the crown (`Pal::snow_canopy`) - and `world_pass` gives
+  such a pixel code 20, whatever its ground. Trodden snow (from `WEAR_TRAMPLED`) is open with
+  less light (210 of 256), so the painted snow is greyer there.
 - **Walls, stakes and bridges** (painted, since 2026-12-05): `painted_strips` lists in
   `Renderer::strips` each line (`Game::lines`: a wall's, stakes') with a sample in view, and
   each finished bridge (`Strip::Line`, `Strip::Bridge`), and marks the pixels of their
@@ -3313,7 +3318,11 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      crop's looks each (`assets/painted/wheat_*` and stubble, `potato_*` and the garden,
      `hemp_*`), repeating every `FIELD_TILE`; each pass its own material, as macroquad keeps a
      material's textures with it, not with each draw (one material drawn twice draws both
-     with the last textures given it).
+     with the last textures given it). `LAND`'s `keep` picks which of a texture's four
+     codes a pass lays: hemp's pass leaves the snow (20, in the same texture). `WATER` lays
+     the sea's and a moat's water (8) as the deep, and turns the shallow and the deep to
+     `assets/painted/ice.png` by `palette::ice` (`Pal::ice`: the frame's ice coming and
+     going with the season's changes).
   3. The strips (`STRIP`): along each of `Renderer::strips` a mesh of quads - every fourth
      sample of a line (2 world pixels), a bridge's two ends - as wide as it
      (`wall::width`, 17 for a bridge), its picture (`assets/painted/wall`, `stakes`,
@@ -3329,13 +3338,16 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      by the light (0.6 to 0.95) and a broad noise, laid over the ground by their sum. The oak
      and the birch wood are the season's (`LOOK` of `time::season_pos`'s two seasons, spring
      and summer one look, then autumn, winter), the next season's mixed in by `turn`. The trees
-     one by one (6 and 7) are not drawn there.
+     one by one (7 and 8) are not drawn there.
   5. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
      first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
      behind it, and is the frame's to draw wherever it is), turned and mirrored.
-  6. The trees' shadows by day (after the buildings, so they fall on roofs too): each tree's picture in black at 38%, moved the way the frame's
+  6. The snow (code 20, `LAND` with `assets/painted/snow.png` at `PAINTED_TILE`, `keep` its
+     channel only), after the buildings - so it lies on their roofs - and before the trees'
+     shadows, which fall on it.
+  7. The trees' shadows by day (after the buildings, so they fall on roofs too): each tree's picture in black at 38%, moved the way the frame's
      shadows fall (by the hour), longer when the sun is low.
-  7. The trees: every standing tree in view (`World::standing`, by `TREE_CELL`) and a crown past
+  8. The trees: every standing tree in view (`World::standing`, by `TREE_CELL`) and a crown past
      its edges, from one 1,024 px atlas made at load (`cell_of`: a kind to a row, a picture to a
      column - summer's at the left of the top four rows, autumn's at their right, winter's
      below; each picture 112 px in a 128 px cell, its see-through pixels given its mean colour
@@ -3343,7 +3355,11 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      tree's place; its look is the season's (`LOOK`), or the next season's once the change
      between them has passed a second hash of its place, so a wood turns tree by tree. A
      spruce's is summer's all year. A crown is `r * PAINTED_CROWN` across.
-  8. The light (`SHADE`): the light texture, multiplied into all of it.
+     The trees are drawn with `TREE`, `OVER` whitened by `Clock::snow` where a picture is
+     lit (its brightness, broken by `tone`), as the frame whitens its lit crowns most; a
+     shadow, drawn black, stays black. `FOREST` whitens the woods from afar the same way by
+     how lit their crowns are.
+  9. The light (`SHADE`): the light texture, multiplied into all of it.
 - **The window's alpha:** partly see-through pixels drawn over the painting with the usual blend
   would lower the window's alpha, and a browser page composites its canvas by it (pale rings
   round the trees, the page showing through). So the buildings, the trees and the frame are drawn with `OVER`:
