@@ -5945,3 +5945,4 @@ Make power mine not have an "entrence" i mean the marker/line. add a circkle ind
 2026-12-04 18:10 UTC  PR #296: Shift + right click adds stops to a company's way, drawn dotted with a flag on each
 2026-12-04 18:21 UTC  PR #297: Small groups of the dead asleep all over a new map - 5 to 15 skeletons each, in the woods too, none within 800 px of the start or near any ore
 2026-12-05 06:18 UTC  PR #298: The painted world, part 1: ground, roads and trees as PixelLab textures under the pixel art (F3, a test, off by default)
+2026-12-05 08:50 UTC  PR #299: The painted world, part 2: buildings as pictures on their footprints (town hall, L cottage under tiles, tower; F3, a test)
