@@ -27,3 +27,8 @@ everything else pixel art as before. A two-house town on map seed 5 at 3,072 px,
 | `far_old.png` | The whole 3,072 map, 8 world pixels to a frame pixel, as the game has always drawn it |
 | `far_painted.png` | The same painted |
 | `magnified.png` | Magnified past 1:1 (8 screen pixels to a world pixel): the pixel art at the left, painted at the right |
+| `land_old.png` | Part 5: a two-house town on map seed 3 at noon, sand at its right and rock at its bottom left, as the game has always drawn it |
+| `land_painted.png` | The same painted: the sand and the rock textures |
+| `paving.png` | A strip of paving laid by hand below the town hall, as the game has always drawn it (above) and painted (below) |
+| `river.png` | A river through a wood at twice the size, pixel art at the left and painted at the right: the surf on its banks stays the frame's |
+| `land_far.png` | The land round the town from 4 world pixels to a frame pixel, at noon and at night, pixel art at the left and painted at the right: lakes, the river, rock, sand |

@@ -317,6 +317,9 @@ pub struct Renderer {
     /// Painted, the tree map's crown (`World::canopy`, 0 none) where a frame
     /// pixel is open for a tree: where the window, from afar, paints a wood.
     pub woods: Vec<u8>,
+    /// Painted, which texture besides the grass and the earth lies where a
+    /// frame pixel is open (`land_of`: rock, sand, gravel, paving, water).
+    pub land: Vec<u8>,
     /// Painted, the buildings drawn as pictures (`pictures`) in view, for
     /// the window to draw; and their footprints' pixels in the frame (1),
     /// which the frame leaves open for them.
@@ -326,7 +329,7 @@ pub struct Renderer {
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), placed: Vec::new(), cut: Vec::new() }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), cut: Vec::new() }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -342,12 +345,13 @@ impl Renderer {
         frame.hollow = self.painted;
         self.dirt.resize(frame.w * frame.h, 0);
         self.woods.resize(frame.w * frame.h, 0);
+        self.land.resize(frame.w * frame.h, 0);
         self.cut.resize(frame.w * frame.h, 0);
         self.placed.clear();
         if self.painted {
             painted_buildings(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.placed);
         }
-        world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, &mut self.dirt, &mut self.woods, &self.cut), frame);
+        world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, [&mut self.dirt, &mut self.woods, &mut self.land], &self.cut), frame);
         cracks_pass(&game.world, cam, frame);
         life::clutter_pass(game, cam, &pal, frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
@@ -393,6 +397,12 @@ impl Renderer {
             return;
         }
         bubbles::bubbles_pass(game, cam, self.time, frame);
+    }
+
+    /// The seconds the world has been drawn, the game's pauses left out:
+    /// what moves in it (the painted water too) stands still while paused.
+    pub fn time(&self) -> f32 {
+        self.time
     }
 
     /// Lets smoke build up before a still picture is taken.
@@ -442,7 +452,16 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     let hollow = scene.painted
         && (can != 0
             || (cut && stands_up(cov) && !floor(cov) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
-            || (cov == C_NONE && painted_ground(w.ground[i]) && !(wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll))));
+            || (cov == C_NONE
+                && painted_ground(w.ground[i])
+                && match w.ground[i] {
+                    // (Water not turned to ice, and not drawn bright: `glint`.
+                    // A stream's thin top is no lake: snow lies on it.)
+                    G_WATER | G_DEEP => pal.ice < 0.5 && glint(scene, x, y, w.ground[i]).is_none(),
+                    G_SEA => glint(scene, x, y, G_SEA).is_none(),
+                    G_DITCH => pal.ice < 0.5 && !(wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll)),
+                    _ => !(wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll)),
+                }));
     let c: Rgb = if hollow {
         (f, alpha) = (256, 0);
         [255; 3]
@@ -607,23 +626,8 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
                 if g == G_ROCK && wear < 24 && (h >> 16) & 63 == 0 {
                     // Now and then a tuft in a crack of the rock.
                     pal.scrub
-                } else if g == G_WATER && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().filter(|&&(dx, dy)| {
-                    let (px, py) = (x as i32 + dx, y as i32 + dy);
-                    w.inside(px, py) && w.ground[py as usize * w.size + px as usize] == G_MOUNTAIN
-                }).count() >= 2 {
-                    // A trickle down a mountainside: white water, foaming as it runs.
-                    palette::mix(pal.ground[g as usize][0], [214, 228, 238], if hash2(x as u32, y as u32, flicker / 4) & 3 == 0 { 0.8 } else { 0.55 })
-                } else if g == G_WATER && scene.ruts && hash2(x as u32, y as u32, flicker / 4) & 3 == 0 && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
-                    let (px, py) = (x as i32 + dx, y as i32 + dy);
-                    w.inside(px, py) && !is_water(w.ground[py as usize * w.size + px as usize])
-                }) {
-                    // Surf breaking on the shore.
-                    palette::mix(pal.ground[g as usize][0], [214, 224, 230], 0.6)
-                } else if is_water(g) && scene.ruts && pal.rain > 0.0 && (hash2(x as u32, y as u32, flicker) & 255) < (pal.rain * (1.0 + 30.0 * rain_gust(noise, scene.gust, x as f32, y as f32))) as u32 {
-                    // Rain rippling the water, as it does the puddles: the
-                    // harder it rains, the more - most under the bands
-                    // sweeping over.
-                    palette::mix(pal.ground[g as usize][lvl as usize], [220, 228, 234], 0.5)
+                } else if let Some(c) = glint(scene, x, y, g) {
+                    c
                 } else {
                     pal.ground[g as usize][lvl as usize]
                 }
@@ -907,7 +911,7 @@ fn shadow_steps(clock: &crate::time::Clock, zoom: i32) -> [(i32, i32); 8] {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gust: (f32, f32), shadow: [(i32, i32); 8], (painted, dirt, woods, cut): (bool, &mut [u8], &mut [u8], &[u8]), frame: &mut Frame) {
+fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gust: (f32, f32), shadow: [(i32, i32); 8], (painted, [dirt, woods, land], cut): (bool, [&mut [u8]; 3], &[u8]), frame: &mut Frame) {
     let scene = Scene { w, pal, noise, flicker, gust, shadow, ruts: cam.zoom <= 2, zoom: cam.zoom, painted };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom;
@@ -921,7 +925,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
     };
     let (xs, ys) = (on_map(ox, fw), on_map(oy, frame.h));
     // (Each thread its own three rows of heights: here, and to either side for the slope.)
-    frame.px.par_chunks_mut(fw).zip(dirt.par_chunks_mut(fw)).zip(woods.par_chunks_mut(fw)).zip(cut.par_chunks(fw)).enumerate().for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, (((row, dirt), woods), cut))| {
+    frame.px.par_chunks_mut(fw).zip(dirt.par_chunks_mut(fw)).zip(woods.par_chunks_mut(fw)).zip(land.par_chunks_mut(fw)).zip(cut.par_chunks(fw)).enumerate().for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, ((((row, dirt), woods), land), cut))| {
         let wy = oy + fy as i32 * z;
         if ys.contains(&fy) {
             let (x, y) = (ox + xs.start as i32 * z + z / 2, wy + z / 2);
@@ -936,7 +940,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
             if sx < 0 || sy < 0 || sx >= size || sy >= size {
                 let v = 14 + (hash2(fx as u32, fy as u32, 3) & 3) as u8;
                 *px = [v, v - 2, v, 255];
-                (dirt[fx], woods[fx]) = (0, 0);
+                (dirt[fx], woods[fx], land[fx]) = (0, 0, 0);
                 continue;
             }
             let wear = if z == 1 {
@@ -961,7 +965,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
             *px = world_pixel(&scene, sx as usize, sy as usize, wear, hill[fx], south[fx] - north[fx], painted && cut[fx] != 0);
             if painted {
                 let i = sy as usize * w.size + sx as usize;
-                (dirt[fx], woods[fx]) = if px[3] == 0 { (dirt_of(w.ground[i], wear), w.canopy[i]) } else { (0, 0) };
+                (dirt[fx], woods[fx], land[fx]) = if px[3] == 0 { (dirt_of(w.ground[i], wear), w.canopy[i], land_of(w.ground[i])) } else { (0, 0, 0) };
             }
         }
     });
@@ -1001,7 +1005,49 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
 /// drawn in the frame as they always were.
 #[inline]
 fn painted_ground(g: u8) -> bool {
-    matches!(g, G_GRASS | G_GRASS_DRY | G_DIRT | G_ROAD)
+    matches!(g, G_GRASS | G_GRASS_DRY | G_DIRT | G_ROAD | G_ROCK | G_SAND | G_GRAVEL | G_PAVED | G_WATER | G_DEEP | G_SEA | G_DITCH)
+}
+
+/// Painted, which of the window's textures lies on open ground, besides
+/// the grass and the earth (0): rock 1, sand 2, gravel 3, paving 4,
+/// shallow water 5 (a stream's thin top too), deep water 6 (the sea too).
+fn land_of(g: u8) -> u8 {
+    match g {
+        G_ROCK => 1,
+        G_SAND => 2,
+        G_GRAVEL => 3,
+        G_PAVED => 4,
+        G_WATER | G_DITCH => 5,
+        G_DEEP | G_SEA => 6,
+        _ => 0,
+    }
+}
+
+/// A pixel of water drawn bright, if it is one: a trickle down a
+/// mountainside, foaming as it runs; surf breaking on the shore; rain
+/// rippling it, as it does the puddles - the harder it rains, the more,
+/// most under the bands sweeping over. (Painted, these stay the frame's,
+/// over the painted water.)
+fn glint(scene: &Scene, x: usize, y: usize, g: u8) -> Option<Rgb> {
+    let Scene { w, pal, noise, flicker, .. } = *scene;
+    if !is_water(g) {
+        return None;
+    }
+    let near = |(dx, dy): &(i32, i32)| {
+        let (px, py) = (x as i32 + dx, y as i32 + dy);
+        w.inside(px, py).then(|| w.ground[py as usize * w.size + px as usize])
+    };
+    const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+    let water = pal.ground[g as usize][0];
+    if g == G_WATER && SIDES.iter().filter(|d| near(d) == Some(G_MOUNTAIN)).count() >= 2 {
+        Some(palette::mix(water, [214, 228, 238], if hash2(x as u32, y as u32, flicker / 4) & 3 == 0 { 0.8 } else { 0.55 }))
+    } else if g == G_WATER && scene.ruts && hash2(x as u32, y as u32, flicker / 4) & 3 == 0 && SIDES.iter().any(|d| near(d).is_some_and(|n| !is_water(n))) {
+        Some(palette::mix(water, [214, 224, 230], 0.6))
+    } else if scene.ruts && pal.rain > 0.0 && (hash2(x as u32, y as u32, flicker) & 255) < (pal.rain * (1.0 + 30.0 * rain_gust(noise, scene.gust, x as f32, y as f32))) as u32 {
+        Some(palette::mix(water, [220, 228, 234], 0.5))
+    } else {
+        None
+    }
 }
 
 /// How bare painted ground is, 0 grass to 255 earth: by its wear, from

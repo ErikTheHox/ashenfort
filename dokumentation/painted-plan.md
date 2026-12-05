@@ -47,8 +47,9 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
    the black powder workshops, the stone circle and a company's camp (built, 2026-12-05).
 4. **Every zoom** (built, 2026-12-05): painted at every zoom step and magnified; from
    `FOREST_ZOOM` out the woods are a texture (below).
-5. **The ground and the walls:** rock, sand, water, fields, kitchen gardens, yards and snow;
-   walls, gates and bridges.
+5. **The ground and the walls:** rock, sand, gravel, paving and water (built, 2026-12-05);
+   then walls, moats, stakes and bridges; then fields, kitchen gardens and yards. Snow goes
+   with the seasons (part 6).
 6. **The seasons:** the trees' and the ground's season pictures, snow on the roofs, and the
    change from one season to the next.
 
@@ -61,6 +62,15 @@ Screenshots in [painted/](painted/README.md).
   pixels and broken by a noise, so a road's edge wanders rather than steps. The grass is lighter
   and darker in broad patches. Both pictures repeat every 128 world pixels, set off one from the
   other so their seams never meet.
+- **The land** (part 5): rock, sand, gravel and paving each its own painted texture, laid
+  over the grass with the same ragged, softened edge; the water too, shallow (a lake, a river,
+  a stream's thin top) and deep (the sea too), each its texture twice at two scales drifting
+  apart, so its ripples move - with the world's time, so they stand still while the game is
+  paused. Surf on a shore, a trickle down a mountainside and rain rippling the water stay
+  the frame's bright pixels over the painted water. In winter, when the lakes turn to ice in
+  the frame's colours, the water is the frame's again (but the sea, which never freezes),
+  until the seasons (part 6). Snow lying on rock, sand and gravel is the frame's, as on the
+  grass.
 - **The trees:** every standing tree's crown is a painted tree: a conifer a spruce; of the
   map's two broadleaf kinds the rarer (two trees in five) a birch, the other an oak or, one in
   four, a maple. Which picture
@@ -86,8 +96,10 @@ Screenshots in [painted/](painted/README.md).
   on the ground is the frame's, as before. A burning building chars in the frame's ash, pixel by
   pixel, over its picture. The towers' weapons - the ballista, the cannon, the thunder mortar -
   turn on their painted platforms, drawn by the frame as before.
-- **The rest:** rock, sand, water, fields, floors, yards, walls, people, clutter, snow where it
-  lies, the buildings with no picture yet: pixel art as before, drawn over the painting.
+- **The rest:** mountains (their relief, tarns and streams are the frame's own, lit by their
+  height map, `mountain_pixel`), coal seams and iron veins (to be read as such), fields,
+  floors, yards, walls, people, clutter, snow where it lies: pixel art as before, drawn over
+  the painting.
 
 ## Where it shows
 
@@ -106,7 +118,8 @@ there.
 ## Known limits of the test
 
 - **Winter:** the trees stay green and the painted roofs take no snow until the seasons; snow
-  on the ground shows as pixel art.
+  on the ground shows as pixel art, and so does the ice. A paved road shows bare cobbles
+  when the frame has snow in their joints.
 - **Buildings:** every one with something standing. The training ground, the yard and the
   large yard have nothing standing on them to paint, nor a salvage stack or a powder mine:
   pixel art until the ground (part 5), as the walls, gates in them, moats and bridges. The
@@ -122,10 +135,12 @@ there.
   3,072 map, 1280 x 720, a frame's work in ms, before / painted): at 1 world pixel to a frame
   pixel 6.2 / 10.3; at 2, 7.8 / 20.0 (every tree a picture); at 4, 7.5 / 12.7; at 8 (the
   whole map), 5.2 / 9.5. With every tree a picture the last two were 32 and 31 ms, and grow
-  with the map: about 280,000 trees stand on a 3,072 map.
+  with the map: about 280,000 trees stand on a 3,072 map. The land and the water (part 5)
+  add some 2.5 ms on the VM where they are in view (map seed 3 by its lake: 1 world pixel to
+  a frame pixel 6.5 / 13.1, 4 world pixels 8.0 / 15.2).
 - **Size:** the textures are in the game itself, whether the painted world is on or not, the
-  browser's too: 10.4 MB of pictures on 2026-12-05, every building's (a building's about 80
-  KB) and the three woods (about 600 KB each).
+  browser's too: 11.4 MB of pictures on 2026-12-05, every building's (a building's about 80
+  KB), the three woods (about 600 KB each) and the land's six (1 MB together).
 
 ## Making a picture (since 2026-12-05)
 
@@ -177,4 +192,10 @@ the same, pixel for pixel. The woods from afar, `forest_oak`, `forest_birch` and
 (512 px for 256 world pixels), are made of those tree pictures by `tools/forest_tiles.py`:
 a tree in nineteen cells of twenty, 5 world pixels apart, crowns 3.4 to 6.6 in radius, each
 turned its own way, an oak wood with a maple in four, their shadows under them on the
-grass's colour in the shade; seamless. Run it again after a tree picture changes.
+grass's colour in the shade; seamless. Run it again after a tree picture changes. The land (part 5): `rock`, `sand`,
+`gravel`, `paving`, `water` and `deep`, 512 px for 128 world pixels, from PixelLab's
+text-to-image (`ground/make.py` in `~/ashenfort-hd`, the grass as its style; the water
+without it, as the grass put tufts in it), made seamless over a copy of themselves rolled
+half their size and joined along a wavy line (a wide cross-fade doubled the rock's cracks),
+graded to 1.15 times the pixel art's spring colours, the cobbles halved (`ground/prep.py`).
+The deep water is the lake's at half its ripples.

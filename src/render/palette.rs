@@ -22,6 +22,9 @@ pub struct Pal {
     pub snow_trodden: Rgb,
     /// Hash thresholds (0..=256): a pixel shows snow when its hash byte is below.
     pub snow_ground: u32,
+    /// How far the lakes and streams are turned to winter's ice (their
+    /// colour, `key`), 0 to 1. The sea never freezes.
+    pub ice: f32,
     /// The same beside a well-worn road, and against a wall: snow comes to
     /// the open land first and creeps in toward roads and buildings. In the
     /// thaw the roads clear first, and the drifts against the walls go last.
@@ -287,6 +290,10 @@ impl Pal {
             snow: [[214, 220, 226], [194, 202, 214]],
             snow_trodden: mix([204, 210, 218], dirt, 0.4),
             snow_ground: lying(2.0, 0.0),
+            ice: {
+                let (a, b, t) = season_pos(yf);
+                (if a == 3 { 1.0 - t } else { 0.0 }) + if b == 3 { t } else { 0.0 }
+            },
             snow_road: lying(2.0, 1.0),
             snow_wall: if thaw { lying(4.0, 0.0) } else { lying(2.0, 1.0) },
             // A cold roof is all but buried; heat from within keeps it clear.

@@ -3252,8 +3252,10 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
 `Session::painted` every frame, and on to `Renderer::painted`: at every zoom and magnified
 (the window passes `Painted::draw` how many of its pixels a world frame pixel is, 2 magnified).
 - **Holes in the frame:** with `Renderer::painted` the frame is `hollow`. `world_pixel` leaves a
-  pixel open (alpha 0) where the painting shows: canopy; grass, dry grass, dirt and road with no
-  cover, unless snow lies there unworn; and what stands up of a painted building (below), but
+  pixel open (alpha 0) where the painting shows: canopy; grass, dry grass, dirt, road, rock,
+  sand, gravel and paving with no cover, unless snow lies there unworn (`painted_ground`);
+  water - a lake's, the sea's, a stream's thin top - but where `glint` draws it bright (surf,
+  a trickle, rain) and, but the sea's, once `Pal::ice` is past half; and what stands up of a painted building (below), but
   embers, ash where a fire has charred it and, at night, a lit door, window or rune. An open pixel's colour is not a colour but
   the light on it: white, shaded by the slope and the frame's shadows; the light pass multiplies
   it by the ambient and the glow, smoothly (no bands, no dither) and with the vignette; clouds and fog
@@ -3262,7 +3264,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   `world_pass` also fills `Renderer::dirt`, a byte a frame pixel: how bare the ground there is
   (dirt and road 255; worn ground from `WEAR_TRAMPLED`, 0, to `WEAR_PACKED`, 255); and
   `Renderer::woods`, the crown there (`World::canopy`: 1 + its kind x 3 + its shade) where the
-  pixel is open, else 0.
+  pixel is open, else 0; and `Renderer::land`, the window's texture for its ground there
+  (`land_of`: 0 grass and earth, 1 to 4 rock, sand, gravel, paving, 5 and 6 shallow and deep
+  water).
 - **Buildings** (`render/pictures.rs`, since 2026-12-05): `PICTURES` lists each building
   picture - its kind, its form (a cottage's shape, `Pose::house_shape`; any other kind's
   layout, `Pose::layout`) and a home's roof (`Building::style`, the tier less one), how many
@@ -3286,24 +3290,32 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      mixed by the light texture's alpha and a 64 px noise (`tone`) that also brightens and
      darkens the grass in broad patches. The view's corner goes to the shader less whole lots of
      5 tiles, to keep its numbers small.
-  2. From `FOREST_ZOOM` out, the woods (`FOREST`): a quad over the frame, a second texture of
+  2. The land (`LAND`) and the water (`WATER`), each a quad over the frame where any is in
+     view: `shares` softens `Renderer::land` as `dirt` is into two textures, each code's
+     share of the 3 x 3 round each pixel in a channel (rock, sand, gravel, paving; shallow,
+     deep). `LAND` mixes the four textures (`assets/painted/`, 512 px for `PAINTED_TILE`) by
+     them and lays them on by their sum, its edge ragged as the earth's (the tone's fine
+     noise). `WATER` takes each water texture twice, at `PAINTED_TILE` and 1.25 times it,
+     drifting apart by `Renderer::time` (the world's own: still while paused), wrapped to
+     whole lots.
+  3. From `FOREST_ZOOM` out, the woods (`FOREST`): a quad over the frame, a second texture of
      the frame's size giving, softened over the 3 x 3 round each pixel as `dirt` is, the share
      of each kind of crown (oak, birch, spruce) and how lit they are; each kind's wood
      (`assets/painted/forest_*.png`, 512 px for `FOREST_TILE` world pixels, mipmapped,
      repeating, made by `tools/forest_tiles.py`) mixed by those shares, brightened and dimmed
      by the light (0.6 to 0.95) and a broad noise, laid over the ground by their sum. The trees
-     one by one (3 and 4) are not drawn there.
-  3. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
+     one by one (5 and 6) are not drawn there.
+  4. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
      first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
      behind it, and is the frame's to draw wherever it is), turned and mirrored.
-  4. The trees' shadows by day (after the buildings, so they fall on roofs too): each tree's picture in black at 38%, moved the way the frame's
+  5. The trees' shadows by day (after the buildings, so they fall on roofs too): each tree's picture in black at 38%, moved the way the frame's
      shadows fall (by the hour), longer when the sun is low.
-  5. The trees: every standing tree in view (`World::standing`, by `TREE_CELL`) and a crown past
+  6. The trees: every standing tree in view (`World::standing`, by `TREE_CELL`) and a crown past
      its edges, from one 512 px atlas made at load (a kind to a row; each picture 112 px in a 128
      px cell, its see-through pixels given its mean colour so its smaller copies keep no fringe).
      Kind, picture and turn come from a hash of the tree's place. A crown is `r * PAINTED_CROWN`
      across.
-  6. The light (`SHADE`): the light texture, multiplied into all of it.
+  7. The light (`SHADE`): the light texture, multiplied into all of it.
 - **The window's alpha:** partly see-through pixels drawn over the painting with the usual blend
   would lower the window's alpha, and a browser page composites its canvas by it (pale rings
   round the trees, the page showing through). So the buildings, the trees and the frame are drawn with `OVER`:
