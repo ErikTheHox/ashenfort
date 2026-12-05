@@ -479,9 +479,8 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     // Where the frame would show snow on a hole, the window lays its
     // painted snow (`world_pass`): on open ground as `snow_lies` (a stream's
     // thin top too: no lake; a stone road in its joints), stubble and a
-    // garden as the frame's, on a cold
-    // roof here and there (the frame's dusting), and under a crown where the
-    // frame whitens the crown.
+    // garden as the frame's, on a cold roof here and there (the frame's
+    // dusting), and under a crown where the frame whitens the crown.
     let snowed = hollow
         && match cov {
             _ if can != 0 => roll < pal.snow_canopy[can as usize],

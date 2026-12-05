@@ -66,7 +66,10 @@ Screenshots in [painted/](painted/README.md).
   turn as the frame's grass and earth turn, each colour scaled by the frame's colour now over
   its summer's (`palette::turned`): darker and lusher in spring, olive in autumn, grey-green in
   winter, the roads' earth greyer; between two seasons as the frame blends them
-  (`time::season_pos`).
+  (`time::season_pos`). Rock, sand and gravel, painted in spring's colours, turn the same way
+  (greyer in winter). **Rain:** wet, the painted ground - grass, earth, rock, sand, gravel,
+  paving - is darker by as much as the frame's (up to 14%, drying over a third of a day), and
+  the buildings' pictures by as much as the frame's roofs (up to 10%).
 - **The land** (part 5): rock, sand, gravel and paving each its own painted texture, laid
   over the grass with the same ragged, softened edge; the water too, shallow (a lake, a river,
   a stream's thin top) and deep (the sea too), each its texture twice at two scales drifting
@@ -79,7 +82,8 @@ Screenshots in [painted/](painted/README.md).
 - **Snow** (part 6): painted snow lies wherever the frame would draw snow - on the open
   ground, rock, sand and gravel as it comes, in patches, to the open land first and to the
   roads and walls last; on stubble and kitchen gardens; on a cold roof in patches (a heated
-  one stays clear, as in the frame); on the ground in a wood. Trodden snow is greyer; a road
+  one stays clear, as in the frame); on the ground in a wood; on a stone road where the
+  frame has it in the joints, there lying among the cobbles. Trodden snow is greyer; a road
   worn to earth stays earth. The trees take snow on their lit parts, the spruces' needles
   white-tipped and the bare broadleaves whitened, as much as the frame whitens its crowns;
   from afar the woods whiten the same way. Stone walls take none, as in the frame.
@@ -151,8 +155,7 @@ there.
 
 ## Known limits of the test
 
-- **Winter:** a paved road shows bare cobbles when the frame has snow in their joints. The
-  winter grass is a little greener than the frame's (the painting is more saturated: the tint
+- **Winter:** the winter grass is a little greener than the frame's (the painting is more saturated: the tint
   scales its colours, it does not grey them).
 - **Buildings:** every one with something standing. The training ground, the yard and the
   large yard have nothing standing on them to paint, nor a salvage stack or a powder mine:
