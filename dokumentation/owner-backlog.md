@@ -65,6 +65,8 @@ with your session's id while you work on it, and strike it through (with the PR)
 29. ~~**The weaponsmith:** never barrels on its card - only weapons; and weapons always made
     while the town has none, whenever the iron is there.~~ (this PR)
 30. ~~**Smoke** only from a workshop at work.~~ (this PR)
+31. **Soldiers ford rivers** as the dead can (asked 2026-12-05: "lets make rivers fordable for soldiers
+    like the enmy can"). Under way: session dev-1a, branch `soldiers-ford`.
 
 The owner's choices for the interface (2026-11-20): the mock-up's screens (top bar, time
 controls, build tabs, left buttons, minimap) in one go; the left buttons open the town screen,
