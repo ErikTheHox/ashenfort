@@ -572,24 +572,10 @@ impl Lay<'_> {
         self.walled(x, y) || matches!(kind, DeadKind::Giant | DeadKind::Hound | DeadKind::Bloated) && is_wall(self.world.cover[self.world.idx(x as usize, y as usize)])
     }
 
-    /// `Game::wades`: a stream's shallow water, as soldiers wade it - or a
-    /// river's, shallow or deep, which the dead alone do (since 2026-11-29:
-    /// RIVER_WIDEST). In the cell or beside it: its edge in a cell left open.
+    /// `Game::wades`, the water alone (`nav::wades`): a stream's or a
+    /// river's (since 2026-11-29: RIVER_WIDEST).
     fn wades(&self, x: f32, y: f32) -> bool {
-        if !self.world.inside(x as i32, y as i32) {
-            return false;
-        }
-        let g = self.world.ground[self.world.idx(x as usize, y as usize)];
-        if g != G_WATER && g != G_DEEP {
-            return false;
-        }
-        let (cx, cy) = (x as i32 / CELL as i32, y as i32 / CELL as i32);
-        // (A river's water in a river's own cell, or in an open cell beside
-        // one - not in a shut cell beside it: at a river's mouth that is
-        // the lake's, with no way on, and one pushed in there stood in it.)
-        let own = self.nav.river_at(cx, cy);
-        let open = self.nav.cost_at(cx, cy) != 0;
-        (-1..=1).any(|dy| (-1..=1).any(|dx| g == G_WATER && self.nav.stream_at(cx + dx, cy + dy) || (own || open) && self.nav.river_at(cx + dx, cy + dy)))
+        super::nav::wades(self.world, self.nav, x, y)
     }
 
     /// `Game::barred`.
@@ -3712,6 +3698,10 @@ impl Game {
                 }
                 self.soldiers[k].wounds = self.soldiers[k].wounds.saturating_add(if giant { GIANT_WOUNDS } else { 1 });
                 self.soldiers[k].hurt = self.clock.tick + HURT_TICKS;
+                let (company, tick) = (self.soldiers[k].company, self.clock.tick);
+                if let Some(c) = self.companies.iter_mut().find(|c| c.id == company) {
+                    c.struck = tick;
+                }
                 if self.soldiers[k].wounds >= self.soldiers[k].toughness() {
                     let m = self.soldiers.swap_remove(k);
                     self.hear(Noise::Falls, m.x, m.y);

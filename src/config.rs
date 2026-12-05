@@ -258,9 +258,11 @@ pub const WADE_WIDEST: u32 = 6;
 /// water up to WALL_WATER_SPAN - shallow or deep, but not the sea; a lake,
 /// broader than that, stops them as before (a pond no broader is waded).
 /// At MOAT_WADE_PACE; a cell of it costs them COST_RIVER on their way, as
-/// much dearer than open ground as it is slower. Soldiers and villagers
-/// keep to the bridges: a river no longer shuts a town off, and its wall
-/// has to go over it.
+/// much dearer than open ground as it is slower. A river no longer shuts a
+/// town off, and its wall has to go over it. Soldiers wade one too since
+/// 2026-12-05 (the owner: "lets make rivers fordable for soldiers like the
+/// enmy can" - "but lakes is not fordable, or passable"), but not a company
+/// on guard (`war::Ground`); villagers keep to the bridges.
 pub const RIVER_WIDEST: u32 = 48;
 /// And a river is a channel: so many px of water on along its course,
 /// either way, from the middle of the way across it (`nav::narrow`) - which
@@ -1415,6 +1417,12 @@ pub const COMPANY_FIELD_CELLS: usize = 200;
 /// A company's field reaches as far as it has to go, up to COMPANY_FIELD_MAX
 /// cells either way (beyond, it goes straight on till it is in reach).
 pub const COMPANY_FIELD_MAX: usize = 600;
+/// Sent into the dark (the owner, 2026-12-05): a stop on ground nobody can
+/// stand on, once seen, moves to the nearest that will do within SCOUT_SNAP
+/// px; and a company on the march fights back for FIGHT_BACK_TICKS after
+/// one of its own is struck.
+pub const SCOUT_SNAP: f32 = 400.0;
+pub const FIGHT_BACK_TICKS: u64 = 100;
 /// A soldier whose straight way is blocked looks for a way round
 /// (`Nav::search`: a rough way over blocks of cells, then the cells' way in
 /// a corridor round it) over at most SOLDIER_SEARCH_CELLS cells - ten times

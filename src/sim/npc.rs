@@ -5274,7 +5274,9 @@ impl Game {
         let (sx, sy) = cell(n.x, n.y);
         let Some(from) = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)].map(|(dx, dy)| (sx + dx, sy + dy)).into_iter().find(|&(x, y)| self.nav.wade_at(x, y) != 0) else { return false };
         let mut cells = Vec::new();
-        if self.nav.search(from, cell(n.tx, n.ty), FARM_ROUND_CELLS, &mut cells) != Search::Found {
+        // (Over the grid of those who wade: a way through a river is not a
+        // villager's - they keep to its bridges.)
+        if self.nav.search(from, cell(n.tx, n.ty), FARM_ROUND_CELLS, &mut cells) != Search::Found || cells.iter().any(|&(x, y)| self.nav.river_at(x, y)) {
             return false;
         }
         cells.pop();

@@ -4620,6 +4620,11 @@ fn explore(args: &Args) {
     s.picked.clear();
     (0..3000).for_each(|_| s.game.tick());
     shot(&mut s, "explored", 4);
+    // Struck out of the view: a notice, and its place ringed on the minimap.
+    let now = s.game.clock.tick;
+    s.game.companies.iter_mut().filter(|c| c.id == company).for_each(|c| c.struck = now);
+    s.cam.x = home.0 + 900.0;
+    shot(&mut s, "attacked", 1);
 }
 
 /// How a wave meets a wall, measured (`dokumentation/horde-plan.md`): on
