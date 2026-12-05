@@ -83,6 +83,7 @@ impl Act {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Figure {
     /// 0 south, 1 east, 2 north, 3 west.
     pub face: u8,
@@ -127,6 +128,8 @@ const KNEAD: [(i32, i32, i32); 2] = [(0, 1, 1), (0, 1, 2)];
 const PITCH: [(i32, i32, i32); 3] = [(0, 1, 3), (1, 1, 3), (1, -1, 3)];
 
 const SKIN: Rgb = [204, 164, 124];
+/// A load of wood: logs (painted, a log bundle: `painted.rs`).
+pub const WOOD_LOAD: Rgb = [126, 92, 58];
 const SHIELD: Rgb = [150, 44, 40];
 const SHIELD_RIM: Rgb = [220, 180, 80];
 const BOW: Rgb = [150, 104, 58];
@@ -143,6 +146,50 @@ pub fn forward(face: u8) -> (i32, i32) {
     FORWARD[face as usize % 4]
 }
 
+/// A figure the painted window draws over the frame (`painted.rs`,
+/// `Painted::people`) instead of the frame: at world (x, y), turned to
+/// `heading` (radians, 0 east, y down), `t` how far into its frame. `bones`:
+/// a skeleton's parts.
+#[derive(Clone, Copy)]
+pub struct Painted {
+    pub x: f32,
+    pub y: f32,
+    pub heading: f32,
+    pub t: f32,
+    pub bones: bool,
+    pub fig: Figure,
+}
+
+/// The heading (radians, 0 east, y down) of a facing.
+pub fn heading(face: u8) -> f32 {
+    let (x, y) = forward(face);
+    (y as f32).atan2(x as f32)
+}
+
+/// The tool's direction and length at a frame of a swing (to the right,
+/// forward, pixels), if the act swings one.
+pub fn swing(act: Act, step: u32) -> Option<(i32, i32, i32)> {
+    let table: &[(i32, i32, i32)] = match act {
+        Act::Chop => &CHOP,
+        Act::Hammer => &HAMMER,
+        Act::Slash => &SLASH,
+        Act::Sow => &SOW,
+        Act::Mow => &MOW,
+        Act::Pump => &PUMP,
+        Act::Crank => &CRANK,
+        Act::Saw => &SAW,
+        Act::Stir => &STIR,
+        Act::Scrape => &SCRAPE,
+        Act::Dig => &DIG,
+        Act::Whittle => &WHITTLE,
+        Act::Peel => &PEEL,
+        Act::Knead => &KNEAD,
+        Act::Pitch => &PITCH,
+        Act::Stand | Act::Walk | Act::Shoot => return None,
+    };
+    Some(table[step as usize % table.len()])
+}
+
 /// Draws `f` standing at framebuffer pixel (x, y).
 pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
     let rows: &[&str] = if f.face % 2 == 0 { &SOUTH } else { &EAST };
@@ -157,24 +204,7 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
             marks[k] = (x + c - w / 2, y + r - h / 2, mark);
         }
     }
-    let swing = match f.act {
-        Act::Chop => Some(CHOP[f.step as usize % CHOP.len()]),
-        Act::Hammer => Some(HAMMER[f.step as usize % HAMMER.len()]),
-        Act::Slash => Some(SLASH[f.step as usize % SLASH.len()]),
-        Act::Sow => Some(SOW[f.step as usize % SOW.len()]),
-        Act::Mow => Some(MOW[f.step as usize % MOW.len()]),
-        Act::Pump => Some(PUMP[f.step as usize % PUMP.len()]),
-        Act::Crank => Some(CRANK[f.step as usize % CRANK.len()]),
-        Act::Saw => Some(SAW[f.step as usize % SAW.len()]),
-        Act::Stir => Some(STIR[f.step as usize % STIR.len()]),
-        Act::Scrape => Some(SCRAPE[f.step as usize % SCRAPE.len()]),
-        Act::Dig => Some(DIG[f.step as usize % DIG.len()]),
-        Act::Whittle => Some(WHITTLE[f.step as usize % WHITTLE.len()]),
-        Act::Peel => Some(PEEL[f.step as usize % PEEL.len()]),
-        Act::Knead => Some(KNEAD[f.step as usize % KNEAD.len()]),
-        Act::Pitch => Some(PITCH[f.step as usize % PITCH.len()]),
-        _ => None,
-    };
+    let swing = swing(f.act, f.step);
     // Walking empty-handed, the arms swing in turn: one hand forward and the
     // other back, then the other way round.
     let walking = f.act == Act::Walk && f.load.is_none();

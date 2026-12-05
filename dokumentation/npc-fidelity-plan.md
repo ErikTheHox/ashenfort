@@ -5,7 +5,7 @@ best option to handle these we ofcourse what better fidality". Till now (painted
 owner's answer of the same day) villagers, soldiers, animals, the dead and carts stay pixel art
 drawn over the painted world.
 
-**Status: researched; nothing built.** The owner's choices are at the end.
+**Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`) and waits on the owner's judgement of the look.**
 
 Recommended: **painted cut-out figures seen from straight above** (way A below).
 
@@ -104,12 +104,72 @@ pixels across; the parts of A, turned on the card, need neither.
 2. Screenshots beside the pixel figures; the frame time measured with 500 of each on screen.
 3. Then the owner judges the look before the rest is made.
 
-## The owner's choices
+## The owner's choices (2026-12-05)
 
-1. The view: straight above (recommended: it matches the roofs, and one picture serves every
-   heading) or at an angle (a face and a body; 8 pictures each).
-2. The way: A (recommended), B, C or D.
-3. The first step as above (recommended), or more at once.
+1. The view: **straight above** (asked against at an angle; as recommended).
+2. The way: **A, painted parts** (as recommended).
+3. **The prototype first** (as recommended): one woodcutter and one skeleton, then the owner
+   judges the look.
+
+## The prototype (built 2026-12-05)
+
+**The parts.** Nine, each 128 pixels, seen from straight above with the front up the picture:
+a villager's body (shoulders and back in undyed linen), head (the crown of the hair), hand,
+axe and log bundle; a skeleton's shoulders, skull, hand and rusted blade. Each drawn as a
+plan of flat shapes on white (`tools/people_plans.py`) and repainted by PixelLab's edit by
+text (`tools/paint_parts.py`: `edit-images-v2`, `edit_with_text`, its background taken away;
+the picture comes back cropped to its top-left and is laid back on the plan's box). 10
+generations a part, 90 for the nine. The building pictures' own scripts are not in the repository (kept with
+the textures on another machine), so these are new, after `painted-plan.md`, *Making a
+picture*. `tools/people_atlas.py` lays them into `assets/painted/people.png` (512 pixels,
+four cells to a row) and prints the body's, head's and hand's own colours for
+`painted.rs`'s `LINEN`, `HAIR` and `SKIN`.
+
+**Where they are drawn.** At the nearest view (zoom 1, and magnified), with the painting on,
+`people_pass` and `dead_pass` hand each villager and each plain skeleton to
+`Renderer::figures` (`figure::Painted`: where, the very heading, the frame figure, how far
+into its frame) instead of drawing it into the frame; the window draws them **over** the
+frame (`Painted::people`, after the frame in `app.rs`). Over, not under: under the frame a
+figure would be hidden wherever the frame draws a floor, a yard or a pile. Each is lit by
+the light where it stands (the light the painting is shaded by, `Painted::draw`) and drawn
+with the painting's `over` material, keeping the screen's alpha whole. Further out, and with
+the painting off, the frame draws them as before.
+
+**How they move.** Turned to the very heading (where they walk, work or shoot), not one of
+four. Walking, the hands swing in turn and the shoulders turn with them. A tool is swung by
+the frame figure's own tables (`figure::swing`, shared): its direction and length from the
+hand each frame, eased into the next frame's over the second half of each, so a stroke
+passes through the hand as it is raised (seen from above, shorter). The axe and the blade are
+their own pictures, stretched along their length; every other tool a wooden haft (the axe's).
+A load of wood is the log bundle across the arms; any other load a sack in its colour. A
+villager's body and hair are the parts tinted toward the frame figure's colours (a trade's,
+an arm's); the tint only darkens.
+
+**Not yet** (the prototype): soldiers, the armoured dead, the necromancer, the giant, hounds,
+crows and animals stay pixel art; the watch's lamp is not drawn; helmets, hoods and hats are
+the hair tinted; the other tools and loads have no pictures of their own. Over the frame, a
+figure is over the frame's rain, smoke, fog and speech bubbles too.
+
+**How it looks**: screenshots beside the pixel figures in [painted-people/](painted-people/README.md).
+
+**Speed** (the VM, no graphics card: the window drawn in software under Xvfb; the test town of
+40 houses, the nearest view, 500 figures added in view - half walking, half chopping, a third
+skeletons; frames a second, and a frame's work on the processor):
+
+| Added | Frames a second | A frame's work |
+|---|---|---|
+| none | 33 | 3.5 ms |
+| 500 pixel figures | 29 to 32 | 3.6 to 3.8 ms |
+| 500 painted figures | 26 | 3.8 to 4.1 ms |
+
+On the processor the painted figures cost about what the pixel ones do (each a few numbers
+pushed, not pixels drawn); the frames lost are the drawing of some 3,500 small pictures, done
+here in software. On a graphics card that is little: they are one picture's pieces, drawn in
+one batch.
+
+Next, when the owner has judged the look: the soldiers (bodies by arm and armour, a helm, the
+sword, shield, bow and spear), the other trades' tools and the loads, the armoured dead and the
+necromancer, then the giant, the hound, the beasts.
 
 ## Sources (looked up 2026-12-05)
 

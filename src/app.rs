@@ -873,6 +873,12 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         let dest = vec2(fw as f32 * scale / dpi, fh as f32 * scale / dpi);
         draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() });
         gl_use_default_material();
+        // The people, painted, over the frame where it left them out.
+        if let Screen::Playing { session, .. } = &screen
+            && let Some(painter) = painter.as_ref().filter(|_| session.renderer.painted)
+        {
+            painter.people(&session.cam, &frame, &session.renderer, scale / dpi, if session.magnified { 2 } else { 1 });
+        }
         // The lines from what was clicked on to its people (or a villager's
         // home and work): one screen pixel thin, under the interface.
         if let Screen::Playing { session, .. } = &screen {
