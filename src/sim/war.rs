@@ -187,12 +187,13 @@ pub struct Company {
 
 /// How far soldiers walk from a spot to every cell round it, out to
 /// GUARD_REACH and a bow's reach more: the ground a company keeps. Over a river
-/// - the dead wade it, soldiers keep to the bridges - a place is as far as
+/// - the dead wade it; soldiers do too since 2026-12-05, but not one on
+/// guard: it keeps its own bank, the river shut here - a place is as far as
 /// the way round by the bridge, out of the ground if that is further than
 /// GUARD_REACH (the owner, 2026-11-29: a company at a ford went round by a
 /// bridge far off after the dead on the far bank, and they crossed where it
 /// had stood). In pixels as walked, every open cell of the soldiers' grid
-/// alike (`Nav::wade`: a stream waded, a river or a lake not) - a road
+/// alike (`Nav::wade`: a stream waded, a river - here - or a lake not) - a road
 /// reaches no further than a meadow.
 struct Ground {
     /// The spot's cell, and the tick it was made.
@@ -221,7 +222,10 @@ impl Ground {
         let (x0, y0) = ((from.0 - r).max(0), (from.1 - r).max(0));
         let (x1, y1) = ((from.0 + r + 1).min(n), (from.1 + r + 1).min(n));
         let (w, h) = ((x1 - x0).max(0) as usize, (y1 - y0).max(0) as usize);
-        let mut open: Vec<u8> = (0..h as i32).flat_map(|ly| (0..w as i32).map(move |lx| (x0 + lx, y0 + ly))).map(|(cx, cy)| (nav.wade_at(cx, cy) != 0) as u8).collect();
+        // (A river not walked: soldiers ford one since 2026-12-05, but a
+        // company on guard keeps its own bank and lets the dead come over
+        // to it, slow in the water - the owner's, 2026-11-29.)
+        let mut open: Vec<u8> = (0..h as i32).flat_map(|ly| (0..w as i32).map(move |lx| (x0 + lx, y0 + ly))).map(|(cx, cy)| (nav.wade_at(cx, cy) != 0 && !nav.river_at(cx, cy)) as u8).collect();
         // (Through no gatehouse: each cell whose middle it stands over shut.)
         for g in gates {
             let r = (g.radius() / c) as i32 + 1;
@@ -4321,12 +4325,13 @@ mod tests {
         assert!((s.x, s.y) == (103.0, 101.5), "standing beside it: {:?}", (s.x, s.y));
     }
 
-    /// Soldiers and the dead wade a stream, slowly; villagers keep to its
-    /// bridges, and a river stops everyone. Across a stream from the town
-    /// the dead are not taken for shut out by a wall (the owner,
-    /// 2026-11-26: a giant stood for good on a stream's far bank).
+    /// Soldiers and the dead wade a stream, slowly, and a river (soldiers
+    /// since 2026-12-05, the owner's); villagers keep to their bridges.
+    /// Across a stream from the town the dead are not taken for shut out by
+    /// a wall (the owner, 2026-11-26: a giant stood for good on a stream's
+    /// far bank).
     #[test]
-    fn soldiers_and_the_dead_wade_a_stream_but_not_a_river() {
+    fn soldiers_and_the_dead_wade_a_stream_and_a_river() {
         use super::super::building::Pose;
         use super::super::dead::{DeadKind, Prey, Skeleton};
         let mut world = World::blank(512);
@@ -4353,7 +4358,7 @@ mod tests {
             k
         };
         assert!(cells(&walk) > 2 * cells(&wade), "a villager goes round the stream, they who wade through it: {} cells, {}", cells(&walk), cells(&wade));
-        assert!(!wade.reaches(50.0, 256.0), "the river in everyone's");
+        assert!(wade.reaches(50.0, 256.0) && !walk.reaches(50.0, 256.0), "the river waded by soldiers, not by villagers");
         // A soldier wades it, slower than they walk.
         let mut s = Soldier::fresh(1, 330.0, 400.0, NONE, Arm::Bow, NO_COMPANY);
         let (mut wading, mut ticks) = (0, 0);

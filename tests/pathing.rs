@@ -36,8 +36,12 @@ enum Scene {
     Ditch,
     /// A river from top to bottom, 24 px of water, bridged at y 250.
     River,
-    /// The river with no bridge: no way over.
+    /// The river with no bridge: waded (soldiers since 2026-12-05).
     Wide,
+    /// A lake from top to bottom, 160 px across, deep in its middle: no
+    /// way over for anyone (since 2026-12-05, when the river with no bridge
+    /// stopped being one: soldiers ford it).
+    Mere,
     /// The ridge, a stream through its pass and on down the map, and a
     /// lake beyond the pass.
     All,
@@ -88,6 +92,13 @@ fn paint(scene: Scene, world: &mut World) {
             for y in 0..n {
                 for x in 500..524 {
                     set(x, y, G_WATER);
+                }
+            }
+        }
+        Scene::Mere => {
+            for y in 0..n {
+                for x in 432..592 {
+                    set(x, y, if (452..572).contains(&x) { G_DEEP } else { G_WATER });
                 }
             }
         }
@@ -206,9 +217,10 @@ fn out_of_place(game: &Game, id: u32) -> Vec<(u32, f32, f32, (f32, f32))> {
 
 /// Ground nobody stands on: a mountain, deep water, the sea, or water
 /// wider than a stream (no wading there: not in a stream's cell or beside
-/// one, as `Game::wades`) - more than its outermost pixel. For one of the
-/// `dead` a river is not such ground, shallow or deep (since 2026-11-29:
-/// they wade water no wider than RIVER_WIDEST; a lake stops them still).
+/// one, as `Game::wades`) - more than its outermost pixel. A river is not
+/// such ground, shallow or deep: the dead wade water no wider than
+/// RIVER_WIDEST since 2026-11-29, soldiers since 2026-12-05; a lake stops
+/// them still. (`dead` is kept for `hard_ground`'s sake.)
 /// (The walking grid is in cells of 4 px, and a cell with a few such
 /// pixels in it is open: one going by treads the edge, as
 /// `one_strayed_onto_a_mountain_walks_off_it` allows. Further in is a fault.)
@@ -217,7 +229,8 @@ fn shut_ground(game: &Game, x: f32, y: f32, dead: bool) -> Option<u8> {
     let (px, py) = (x as i32, y as i32);
     let g = w.ground[w.idx(px as usize, py as usize)];
     let c = CELL as i32;
-    if dead && by_river(game, x, y) && matches!(g, G_WATER | G_DEEP) {
+    let _ = dead;
+    if by_river(game, x, y) && matches!(g, G_WATER | G_DEEP) {
         return None;
     }
     let by_stream = (-1..=1).any(|dy| (-1..=1).any(|dx| game.nav.stream_at(px / c + dx, py / c + dy)));
@@ -519,10 +532,10 @@ fn attack(scene: Scene) -> Result<(), String> {
     if !on_shut.is_empty() || !linger.over.is_empty() {
         return Err(format!("{scene:?} attack: on shut ground {on_shut:?}, standing on hard ground {:?}", linger.over));
     }
-    if matches!(scene, Scene::Wide) {
-        let over = game.soldiers.iter().filter(|s| ids.contains(&s.company) && s.x >= 500.0).count();
+    if matches!(scene, Scene::Mere) {
+        let over = game.soldiers.iter().filter(|s| ids.contains(&s.company) && s.x >= 432.0).count();
         let anchors: Vec<_> = ids.iter().filter_map(|&id| game.company(id)).map(|c| c.anchor).collect();
-        return if over == 0 && anchors.iter().all(|a| a.0 < 500.0) { Ok(()) } else { Err(format!("{scene:?} attack: no way over, yet {over} soldiers and the companies at {anchors:?}")) };
+        return if over == 0 && anchors.iter().all(|a| a.0 < 432.0) { Ok(()) } else { Err(format!("{scene:?} attack: no way over, yet {over} soldiers and the companies at {anchors:?}")) };
     }
     if done.is_none() || !stuck.is_empty() {
         return Err(format!("{scene:?} attack: the dead put down at {done:?}, {} left; stuck {stuck:?}", game.skeletons.len()));
@@ -542,25 +555,32 @@ fn soldiers_and_the_dead_cross_every_ground() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// The dead wade a river, but not a lake (the owner, 2026-11-29: "we make
-/// the enemy be able to walk rivers, but not lakes, they will just be slow
-/// like in the moats"). With no bridge over a river 24 px across, a raid
-/// of every kind from beyond it comes to the town all the same - none
-/// stuck, none on ground the dead do not cross - while a company of
-/// soldiers still halts on its own bank
-/// (`with_no_way_over_a_company_halts_on_its_own_bank`). A river's cells
-/// are the dead's to wade and not the soldiers'; a lake's are nobody's -
-/// its rim and its ends neither.
+/// The dead and soldiers wade a river, but not a lake (the owner,
+/// 2026-11-29: "we make the enemy be able to walk rivers, but not lakes,
+/// they will just be slow like in the moats"; 2026-12-05: "lets make
+/// rivers fordable for soldiers like the enmy can" - "but lakes is not
+/// fordable, or passable"). With no bridge over a river 24 px across, a
+/// raid of every kind from beyond it comes to the town all the same, and
+/// a company marched over wades it in order - none stuck, none on ground
+/// they do not cross. A river's cells are theirs to wade and not the
+/// villagers'; a lake's are nobody's - its rim and its ends neither (a
+/// company halts at one: `with_no_way_over_a_company_halts_on_its_own_bank`).
 #[test]
-fn the_dead_wade_a_river_but_not_a_lake() {
+fn soldiers_and_the_dead_wade_a_river_but_not_a_lake() {
     let mut game = scene_game(Scene::Wide, 6);
     let r = raid(&mut game, (960.0, 512.0), &EVERY_KIND, 2 * DAY_TICKS);
     let bad = check_raid("over a river with no bridge", &r);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
     assert!(r.first_in.is_some(), "the first of them at the town");
     let c = CELL as i32;
-    assert!(game.nav.river_at(512 / c, 512 / c) && !game.nav.stream_at(512 / c, 512 / c), "a river's cell: the dead's to wade, not a stream to the soldiers");
-    assert!(game.nav.cost_at(512 / c, 512 / c) == 0 && game.nav.wade_at(512 / c, 512 / c) == 0, "shut to the living and to those who wade a stream");
+    assert!(game.nav.river_at(512 / c, 512 / c) && !game.nav.stream_at(512 / c, 512 / c), "a river's cell, not a stream's");
+    assert!(game.nav.cost_at(512 / c, 512 / c) == 0 && game.nav.wade_at(512 / c, 512 / c) as u32 == COST_RIVER, "shut to villagers, waded by soldiers at COST_RIVER");
+    let mut over = scene_game(Scene::Wide, 5);
+    let ids = army(&mut over, 15, 10);
+    let m = march(&mut over, ids[0], (850.0, 512.0), 2_500);
+    let bad = check_march("swordsmen over a river with no bridge", &m, 60.0);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    assert!(over.company(ids[0]).unwrap().anchor.0 > 800.0, "the company over the river: at {:?}", over.company(ids[0]).unwrap().anchor);
     let lake = scene_game(Scene::Lake, 6);
     assert!(!lake.nav.river_at(512 / c, 512 / c) && !lake.nav.river_at(400 / c, 512 / c) && !lake.nav.river_at(512 / c, 300 / c), "a lake 320 px across is no river, in its middle or toward its shores");
     // (Nor its rim or its end, however short a run through them: a river is a channel, RIVER_COURSE.)
@@ -568,42 +588,43 @@ fn the_dead_wade_a_river_but_not_a_lake() {
     assert_eq!(rim, 0, "no cell of the lake is a river's, its rim and its ends neither");
 }
 
-/// With no way over a river, a company sent to the far side halts in order
+/// With no way over a lake, a company sent to the far side halts in order
 /// on its own bank - its march over there, under its order again - and so
 /// does one on attack against the dead over it (before 2026-11-26 its
 /// middle went on over the water, its soldiers left on the bank out of
 /// their places).
 #[test]
 fn with_no_way_over_a_company_halts_on_its_own_bank() {
-    let mut game = scene_game(Scene::Wide, 5);
+    let mut game = scene_game(Scene::Mere, 5);
     let ids = army(&mut game, 15, 10);
     let m = march(&mut game, ids[0], (850.0, 512.0), 2_500);
     let c = game.company(ids[0]).unwrap();
     assert!(c.anchor.0 < 500.0 && m.off.is_empty() && m.stuck.is_empty() && m.on_shut.is_empty(), "on its bank in order: at {:?}, out of place {:?}, stuck {:?}, on shut ground {:?}", c.anchor, m.off, m.stuck, m.on_shut);
     // (Halted there, its march is over: it meets the dead under its order again.)
     assert!(!c.marching && (c.post.0 - c.anchor.0).hypot(c.post.1 - c.anchor.1) < 3.0, "its march over where it stands: post {:?}", c.post);
-    attack(Scene::Wide).unwrap();
+    attack(Scene::Mere).unwrap();
 }
 
-/// A wide river down a big map, its one bridge 1,700 px up from the straight
-/// way over: a company sent over goes round by it in order (before
-/// 2026-11-26 its field did not reach that far round: its middle went
-/// straight on over the water and its soldiers trailed round by the bridge
-/// one by one, 1,800 px from it).
+/// A long lake down a big map, 60 px across - wider than RIVER_WIDEST, so
+/// no river: nobody wades it -
+/// with land 400 px deep past its north end: a company sent over goes round
+/// it in order (before 2026-11-26 its field did not reach that far round:
+/// its middle went straight on over the water and its soldiers trailed
+/// round by the bridge one by one, 1,800 px from it - a river then; since
+/// 2026-12-05 soldiers ford a river).
 #[test]
-fn a_company_goes_round_by_a_far_bridge_in_order() {
+fn a_company_goes_round_far_in_order() {
     let n = 4096;
     let mut world = World::blank(n);
-    for y in 0..n {
-        for x in 2000..2024 {
-            world.ground[y * n + x] = G_WATER;
+    for y in 400..n {
+        for x in 2000..2060 {
+            world.ground[y * n + x] = if (2012..2048).contains(&x) { G_DEEP } else { G_WATER };
         }
     }
     let mut game = Game::with_world(world, 9);
     game.autonomy = false;
     game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
     game.place_built(pose(Kind::TownHall, 1500.5, 2048.5, 1.0, 0.0)).unwrap();
-    game.place_built(pose(Kind::Bridge, 2012.0, 350.5, 1.0, 0.0)).unwrap();
     let g = game.place_built(pose(Kind::Garrison, 1550.5, 2186.5, 0.0, -1.0)).unwrap();
     game.add_settlers(50);
     game.set_stock(Cargo::Food, 5_000);
@@ -619,9 +640,10 @@ fn a_company_goes_round_by_a_far_bridge_in_order() {
         }
         game.tick();
     }
-    // (Round by the bridge, 3,500 px: there before dusk.)
+    // (Round the lake's end, about 3,800 px: there before dusk - past it,
+    // soldiers leave their places for the night.)
     let m = march(&mut game, id, (2600.0, 2048.0), 3_600);
-    let bad = check_march("far bridge", &m, 150.0);
+    let bad = check_march("round far", &m, 150.0);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
