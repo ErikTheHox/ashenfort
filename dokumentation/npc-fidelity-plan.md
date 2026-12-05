@@ -5,7 +5,7 @@ best option to handle these we ofcourse what better fidality". Till now (painted
 owner's answer of the same day) villagers, soldiers, animals, the dead and carts stay pixel art
 drawn over the painted world.
 
-**Status: researched; nothing built.** The owner's choices are at the end.
+**Status: the owner chose painted parts seen from straight above; a prototype is being built.**
 
 Recommended: **painted cut-out figures seen from straight above** (way A below).
 
@@ -104,12 +104,23 @@ pixels across; the parts of A, turned on the card, need neither.
 2. Screenshots beside the pixel figures; the frame time measured with 500 of each on screen.
 3. Then the owner judges the look before the rest is made.
 
-## The owner's choices
+## The owner's choices (2026-12-05)
 
-1. The view: straight above (recommended: it matches the roofs, and one picture serves every
-   heading) or at an angle (a face and a body; 8 pictures each).
-2. The way: A (recommended), B, C or D.
-3. The first step as above (recommended), or more at once.
+1. The view: **straight above** (asked against at an angle; as recommended).
+2. The way: **A, painted parts** (as recommended).
+3. **The prototype first** (as recommended): one woodcutter and one skeleton, then the owner
+   judges the look.
+
+## The prototype (being built)
+
+To do, each committed as it is done:
+
+1. Find how the buildings' pictures were made (the tool and its prompts) and make the parts
+   the same way: a woodcutter's body, head, hands, axe and log bundle, and a skeleton's.
+2. A figure pass on the graphics card in `painted.rs`, with the painting on, at the nearest
+   two views and magnified: the parts put together by `figure.rs`'s act tables, turned to
+   the heading, lit by the painting's light; the frame leaves the people out there.
+3. Screenshots beside the pixel figures, and the frame time with 500 of each on screen.
 
 ## Sources (looked up 2026-12-05)
 
