@@ -5213,6 +5213,8 @@ now what is leftr to work on this texture refacoring
   Painted next: Textures out of the binary (Recommended)
   Browser: Fetch when switched on (Recommended)
   Desktop: Keep them built in (Recommended)
+lets make rivers fordable for soldiers like the enmy can
+but lakes is not fordable, or passable
 
 == What came of it: pull requests merged into main ==
 
@@ -6018,3 +6020,4 @@ now what is leftr to work on this texture refacoring
 2026-12-05 17:38 UTC  PR #324: The painted world: ripe hemp blue-green as the pixel art's, growing hemp's shadows no longer navy, the winter grass and earth greyer; the plan's known limits brought up to date
 2026-12-05 17:52 UTC  PR #322: The painted people's prototype - villagers and plain skeletons of nine painted parts at the nearest view (F3), turned to their heading, tools swung by the frame figure's tables; screenshots in dokumentation/painted-people/
 2026-12-05 18:06 UTC  PR #325: The painted world's textures: the buildings' pictures built in once, not three times (a const copied at each use), and in a browser fetched only once the painted world is switched on - the browser's game 37.5 MB to 6.5 MB, the Linux build 79 to 64 MB
+2026-12-05 18:37 UTC  PR #329: Soldiers ford rivers as the dead do, slowly; lakes and the sea stop everyone; a company on guard keeps its own bank; villagers keep to the bridges

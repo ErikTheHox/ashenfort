@@ -802,8 +802,12 @@ rivers, but not lakes, they will just be slow like in the moats. walls needs to 
 the rivers now"**).** A cell shut by water alone - shallow or deep, but no sea and no mountain
 in it - where the water is no wider across than `RIVER_WIDEST` (48 px: the same `nav::narrow`,
 with its width and deep water let in; the broadest river a map makes is 40) is marked
-`RIVER_MARK` in its wear. It stays shut in `cost` and in `wade`: the living and the soldiers do
-not cross it. `dead_cost` gives it `COST_RIVER` (68: as much dearer than open ground as it is
+`RIVER_MARK` in its wear. It stays shut in `cost`: villagers do not cross it. In `wade` it
+costs `COST_RIVER` since 2026-12-05 (the owner: "lets make rivers fordable for soldiers like the
+enmy can" - "but lakes is not fordable, or passable"): soldiers' searches and fields lead
+through it, and `Game::wades` takes its water for theirs as for the dead's - one rule for both,
+`nav::wades`. `Nav::stream_at` still names a stream's cells alone. A villager's way round
+(`way_round`, over the same grid) is turned down if it goes through a river's cell. `dead_cost` gives it `COST_RIVER` (68: as much dearer than open ground as it is
 slower), so the dead's map-wide field and the tide lead through it - a raid no longer files
 over a bridge, it comes through the river as broad as it is; `Nav::river_at` says which cells
 they are and `dead_at` which cells are open to the dead on foot (`off_the_way`). On the pixels
@@ -2744,7 +2748,8 @@ in line to their place and strikes or shoots.
 that will ford a river ... they wait for enemies across rivvers and dont run stupidily away").
 The ground a company keeps is measured as soldiers walk: `Ground`, a field from the spot (post,
 or the garrison's door) over the soldiers' grid (`Nav::wade`: a stream waded, a river or a lake
-not - the dead wade a river, soldiers keep to the bridges), every open cell costing one, so
+not - a river's cells shut here, though soldiers wade one since 2026-12-05: a company on guard
+keeps its own bank and lets the dead come over, slow in the water), every open cell costing one, so
 `Ground::walk` is pixels walked (a road reaches no further than a meadow), out to `GUARD_REACH`.
 Kept in the company, not saved, made again when the spot's cell changes or `GUARD_GROUND_TICKS`
 on. `guard_aim` does nothing while none of the dead are within `GUARD_REACH + GUARD_LOOK` of the

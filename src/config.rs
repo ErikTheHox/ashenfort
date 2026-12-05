@@ -258,9 +258,11 @@ pub const WADE_WIDEST: u32 = 6;
 /// water up to WALL_WATER_SPAN - shallow or deep, but not the sea; a lake,
 /// broader than that, stops them as before (a pond no broader is waded).
 /// At MOAT_WADE_PACE; a cell of it costs them COST_RIVER on their way, as
-/// much dearer than open ground as it is slower. Soldiers and villagers
-/// keep to the bridges: a river no longer shuts a town off, and its wall
-/// has to go over it.
+/// much dearer than open ground as it is slower. A river no longer shuts a
+/// town off, and its wall has to go over it. Soldiers wade one too since
+/// 2026-12-05 (the owner: "lets make rivers fordable for soldiers like the
+/// enmy can" - "but lakes is not fordable, or passable"), but not a company
+/// on guard (`war::Ground`); villagers keep to the bridges.
 pub const RIVER_WIDEST: u32 = 48;
 /// And a river is a channel: so many px of water on along its course,
 /// either way, from the middle of the way across it (`nav::narrow`) - which
