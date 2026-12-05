@@ -2919,8 +2919,9 @@ impl Game {
         if best == NONE && loads {
             for &p in &self.pickups {
                 let Some(b) = self.buildings[p as usize].as_ref() else { continue };
-                // One carrier per load waiting.
-                let loads = self.waiting(b).map_or(0, |(_, amount)| amount / SLOT_UNITS);
+                // One carrier per load waiting - one for less than a load
+                // where that is fetched too (`fetch_least`).
+                let loads = self.waiting(b).map_or(0, |(_, amount)| (amount / SLOT_UNITS).max(1));
                 if loads > b.builders && dist2(b) < best_d {
                     (best, best_d, why) = (p, dist2(b), super::explain::Errand::Pickup);
                 }
@@ -5649,8 +5650,11 @@ pub(super) fn arms_smith(kind: Kind) -> bool {
 /// slot's worth - but at an arms smith every one, as soon as it is made
 /// (the owner, 2026-11-24: arms sat at the smiths as the first wave came).
 pub(super) fn fetch_least(kind: Kind) -> u8 {
-    // (And a stack on the ground: every last one of it.)
-    if arms_smith(kind) || kind == Kind::Stack { 1 } else { SLOT_UNITS }
+    // (And a stack on the ground: every last one of it. And a charcoal
+    // kiln's last coal, which it waits to be rid of before it is lit again:
+    // till 2026-12-05 one left with 1 to 4 - a smith had fetched one of its
+    // 50 - stood cold for good.)
+    if arms_smith(kind) || matches!(kind, Kind::Stack | Kind::CharcoalBurner) { 1 } else { SLOT_UNITS }
 }
 
 /// What a workshop uses besides its input for each batch of `to`: an ingot

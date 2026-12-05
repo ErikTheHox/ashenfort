@@ -8288,6 +8288,28 @@ fn a_tannery_tans_hides_with_wood_into_leather() {
     assert!(made(&game) <= before + 3, "with no room for more leather it stops (at most the batch under way)");
 }
 
+/// A kiln with less than a load of coal left - a smith fetched one of its 50
+/// itself - is emptied all the same and lit again (it stood cold for good
+/// till 2026-12-05: the haulers fetched only a load of 5).
+#[test]
+fn a_charcoal_kiln_with_coal_left_is_emptied_and_lit_again() {
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 120.0, 0.0, 1.0)).unwrap();
+    for x in [150.0, 190.0, 330.0, 360.0] {
+        game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::StorageYard, 150.0, 330.0, 0.0, -1.0)).unwrap();
+    let k = game.place_built(pose(Kind::CharcoalBurner, 300.0, 330.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 2_000);
+    if let Some(b) = game.buildings[k as usize].as_mut() {
+        (b.stored, b.input) = (4, KILN_WOOD as u8);
+    }
+    run(&mut game, DAY_TICKS / 2);
+    let b = game.buildings[k as usize].as_ref().unwrap();
+    assert!(b.stored == 0 && b.kiln > 0, "the 4 coal carried off, the kiln lit: {} left, lit {}", b.stored, b.kiln > 0);
+}
+
 /// A charcoal burner fells wood and stacks it in the kiln; full, the kiln
 /// burns for days on its own - the burner free for other work - and leaves
 /// coal for the carts.

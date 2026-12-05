@@ -725,6 +725,7 @@ Run by hand:
 - `fields_go_on_past_a_path`: A path across a farm's land does not stop its field: the field goes on beyond it, the path left unsown.
 - `a_smelter_makes_ingots_from_ore_and_coal`: A smelter makes iron ingots from iron ore, a unit of coal for each, the coal carried to it, in batches of SMELT_BATCH (owner, 2026-11-21); with no coal it makes none.
 - `a_tannery_tans_hides_with_wood_into_leather`: A tannery tans hides into leather, three at a batch, a unit of wood (its bark) carried to it for each; with no wood it makes none.
+- `a_charcoal_kiln_with_coal_left_is_emptied_and_lit_again`: A kiln with less than a load of coal left is emptied all the same and lit again.
 - `a_charcoal_kiln_burns_wood_into_coal`: A charcoal burner fells wood and stacks it in the kiln; full, the kiln burns for days on its own - the burner free for other work - and leaves coal for the carts.
 - `a_mines_ring_comes_round_as_it_digs`: A mine's card ring tells the truth: with one miner, it comes round to full just as a batch (MINE_BATCH units) comes up, and starts again (`Game::batch`); nothing comes up between batches.
 - `a_workshops_ring_is_one_batch_for_all_its_workers`: A bakery's ring with three bakers (the owner, 2026-11-25, of a smithy: "after it is 100% does it sometimes start 80% then 20%" - each worker had a batch of their own, and the ring showed the furthest): one batch for them all, which never goes back but, as bread is made, from full to empty.

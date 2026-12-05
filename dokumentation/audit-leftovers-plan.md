@@ -19,7 +19,8 @@ shown by running it - only then fixed, with a test where it is worth one.
    dead's way put the town 428 px off - at the hall - against 88 px from a cannon tower).
 7. "HORSES NOT FED" on the day horses arrive. **Fixed** (shown: a mine's three horses came at
    0.03 of the day with 20 hay there, unfed and idle till the next morning).
-8. A kiln stopped with 1 to 4 coal left.
+8. A kiln stopped with 1 to 4 coal left. **Fixed** (shown: 4 coal at a kiln, its 50 wood
+   stacked, cold three days running).
 9. Forage counted to the forager's own workplace, wherever it was brought.
 
 ## Fixed, but not run again against what showed them
