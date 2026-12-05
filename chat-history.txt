@@ -6021,3 +6021,4 @@ but lakes is not fordable, or passable
 2026-12-05 17:52 UTC  PR #322: The painted people's prototype - villagers and plain skeletons of nine painted parts at the nearest view (F3), turned to their heading, tools swung by the frame figure's tables; screenshots in dokumentation/painted-people/
 2026-12-05 18:06 UTC  PR #325: The painted world's textures: the buildings' pictures built in once, not three times (a const copied at each use), and in a browser fetched only once the painted world is switched on - the browser's game 37.5 MB to 6.5 MB, the Linux build 79 to 64 MB
 2026-12-05 18:37 UTC  PR #329: Soldiers ford rivers as the dead do, slowly; lakes and the sea stop everyone; a company on guard keeps its own bank; villagers keep to the bridges
+2026-12-05 18:49 UTC  PR #330: Into the dark - stops never refused, ways over the land known, fighting back on the march, war notices, a sure Shift
