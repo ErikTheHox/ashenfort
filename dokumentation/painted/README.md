@@ -50,3 +50,5 @@ everything else pixel art as before. A two-house town on map seed 5 at 3,072 px,
 | `coal_painted.png` | The same seam after: the painted rock with coal veins through it, thinning out toward the seam's edge |
 | `coal_seam.png` | The next coal seam out: long, roughly parallel bands of coal and fine veins between, in the rock round them; an iron vein at the top right |
 | `iron_vein.png` | The iron vein nearest the start: rust-red veins through the rock, staining it round them |
+| `sites_old.png` | Sites, 2026-12-05: the owner's town (Y1 spring, day 2, moved to noon) as the game has always drawn it: the houses going up south of the hall, each filling in pixel by pixel |
+| `sites_painted.png` | The same painted: each site bare earth, its house's picture risen over it as far as its work has come, a faint band of what comes next; finished, the whole picture |

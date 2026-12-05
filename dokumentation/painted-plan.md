@@ -147,8 +147,13 @@ Screenshots in [painted/](painted/README.md).
   brewery, the alehouse, the fishery) in its own. A farm is
   painted only as farms stand since 2026-11-25: one in an older save, standing another way, is
   pixel art. The other buildings' roofs (thatch or shingles at random) are only a look: their
-  picture shows its own. A site, until it is
-  finished, is pixel art. At night its lit windows and door glow over the picture; its shadow
+  picture shows its own. **A site** (since 2026-12-05, the owner: "som houses are realy
+  nicely pixelated but soem are like the belong to the old game ... they are "under
+  construction" how can we solve this?"; his choice, rising as it is built) is bare earth
+  with its building's picture rising over it as the work goes on - drawn from the picture's
+  top as far down as the share of the work done, a faint band of what comes next ahead of it
+  - and whole when finished; a site of a building with no picture yet, or a wall's, stakes'
+  or a gatehouse's, is pixel art. At night its lit windows and door glow over the picture; its shadow
   on the ground is the frame's, as before. A burning building chars in the frame's ash, pixel by
   pixel, over its picture. The towers' weapons - the ballista, the cannon, the thunder mortar -
   turn on their painted platforms, drawn by the frame as before.
