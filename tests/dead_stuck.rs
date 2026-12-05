@@ -39,6 +39,8 @@ fn follow_raid(layout: Layout, seed: u64, size: usize, days: u32) -> (Vec<String
     let game = &mut sess.game;
     game.raids = true;
     game.stand_in = true;
+    // (The raid alone: none of the lairs' out wandering.)
+    game.debug.still_lairs = true;
     let (sx, sy) = game.world.start();
     game.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: sx.floor() + 0.5, y: sy.floor() + 0.5, dx: 0.0, dy: 1.0 }).expect("hall");
     game.plan_by_hall();

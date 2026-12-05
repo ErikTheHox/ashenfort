@@ -38,7 +38,7 @@ impl Game {
             (self.sight.made, self.sight.hall) = (tick, self.hall);
             self.sight.seen = if self.debug.no_fog { Vec::new() } else { self.seen_now(false) };
             for k in 0..self.lairs.len() {
-                self.lairs[k].found |= !self.debug.no_fog && self.lairs[k].asleep.iter().any(|s| self.sees(s.x, s.y));
+                self.lairs[k].found |= !self.debug.no_fog && !self.lairs[k].band && self.lairs[k].asleep.iter().any(|s| self.sees(s.x, s.y));
             }
         }
         // (Till the town hall is marked out the land is clear, to find it a place.)
@@ -88,7 +88,7 @@ impl Game {
 
     /// The lairs the player knows of: once seen, for good.
     pub fn lairs_known(&self) -> impl Iterator<Item = &Lair> {
-        self.lairs.iter().filter(|l| l.found || self.sight.seen.is_empty())
+        self.lairs.iter().filter(|l| !l.band && (l.found || self.sight.seen.is_empty()))
     }
 
     fn army_bodies(&self) -> Vec<(f32, f32)> {
