@@ -3254,7 +3254,7 @@ magnified and `cam.zoom <= PAINTED_ZOOM`.
 - **Holes in the frame:** with `Renderer::painted` the frame is `hollow`. `world_pixel` leaves a
   pixel open (alpha 0) where the painting shows: canopy; grass, dry grass, dirt and road with no
   cover, unless snow lies there unworn; and what stands up of a painted building (below), but
-  embers and, at night, a lit door, window or rune. An open pixel's colour is not a colour but
+  embers, ash where a fire has charred it and, at night, a lit door, window or rune. An open pixel's colour is not a colour but
   the light on it: white, shaded by the slope and the frame's shadows; the light pass multiplies
   it by the ambient and the glow, smoothly (no bands, no dither) and with the vignette; clouds and fog
   multiply it as they do any pixel. `Frame::blend` onto an open pixel of a hollow frame sets the

@@ -1,4 +1,4 @@
-# The painted world (plan, 2026-12-05; parts 1 and 2 built, 3 under way)
+# The painted world (plan, 2026-12-05; parts 1 to 3 built)
 
 The owner (2026-12-04): "lets remake the game in higher definition with real textures. like a
 million orcs". The textures were made with PixelLab and shown on a preview page; of five kinds
@@ -43,8 +43,8 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
    plans - the town hall, the L cottage under tiles, the tower.
 3. **The pictures, in batches:** the cottages, all three shapes under all three roofs (PR
    #300); the farm, the barn and 16 workshops (PR #302); the gatherers, the mines and
-   quarries, the town's buildings, the animal farms and the fishery (built, 2026-12-05); then
-   the defences, the black powder workshops and the stone circle.
+   quarries, the town's buildings, the animal farms and the fishery (PR #304); the defences,
+   the black powder workshops, the stone circle and a company's camp (built, 2026-12-05).
 4. **Every zoom.**
 5. **The ground and the walls:** rock, sand, water, fields, kitchen gardens, yards and snow;
    walls, gates and bridges.
@@ -82,7 +82,9 @@ Screenshots in [painted/](painted/README.md).
   pixel art. The other buildings' roofs (thatch or shingles at random) are only a look: their
   picture shows its own. A site, until it is
   finished, is pixel art. At night its lit windows and door glow over the picture; its shadow
-  on the ground is the frame's, as before.
+  on the ground is the frame's, as before. A burning building chars in the frame's ash, pixel by
+  pixel, over its picture. The towers' weapons - the ballista, the cannon, the thunder mortar -
+  turn on their painted platforms, drawn by the frame as before.
 - **The rest:** rock, sand, water, fields, floors, yards, walls, people, clutter, snow where it
   lies, the buildings with no picture yet: pixel art as before, drawn over the painting.
 
@@ -96,11 +98,10 @@ drawn as it always was.
 
 - **Winter:** the trees stay green and the painted roofs take no snow until the seasons; snow
   on the ground shows as pixel art.
-- **Buildings:** all but the defences (the garrison, the training ground, the armory, the
-  arrow supply, the ballista, the cannon and mage towers, the thunder mortar, the gatehouse),
-  the black powder workshops and the stone circle, which are pixel art until their pictures
-  come. The yard and the large yard have nothing standing on them to paint: they come with
-  the ground (part 5).
+- **Buildings:** every one with something standing. The training ground, the yard and the
+  large yard have nothing standing on them to paint, nor a salvage stack or a powder mine:
+  pixel art until the ground (part 5), as the walls, gates in them, moats and bridges. The
+  garrison's drill yard is painted as trodden earth, darker than the frame's.
 - **Colour:** the painted grass is greener and brighter than the pixel ground, and has no
   season tint yet.
 - **Fog:** dims the painting but does not grey it.
@@ -110,8 +111,8 @@ drawn as it always was.
   filling the screen five times over. A graphics card does that in a fraction of a
   millisecond; measure on the owner's PC.
 - **Size:** the textures are in the game itself, whether the painted world is on or not, the
-  browser's too: 6.2 MB of pictures on 2026-12-05 (a building's about 80 KB), so about 7.5 MB
-  with every building.
+  browser's too: 8.5 MB of pictures on 2026-12-05, every building's (a building's about 80
+  KB).
 
 ## Making a picture (since 2026-12-05)
 
@@ -136,15 +137,15 @@ A picture that comes back as blocky pixel art, smaller than its plan or with whi
 (of 20 workshops: the windmill, the smelter, the tannery, the fletcher, the woodwright) is made
 again with another seed and "a smooth painting with fine detail, not pixel art" - asked from
 the first since (of the next 28, three made again: a herb rack and a hide frame with white
-closed in, a sty longer than its plan). White closed in by a frame or a wheel's rim can also
+closed in, a sty longer than its plan; of the last 17, none). White closed in by a frame or a wheel's rim can also
 be taken out by its colour (the hunter's frame, the coal and iron mines' wheels).
 The L and T cottages were made with PixelLab taking the background away, which crops the result
 to its top-left: their content's box was laid on the mask's box instead. On the narrow cottage
 it took the plain roof for background, so the background is kept since. PixelLab's inpainting
 (Tier 2) was tried on the T cottage: it paints pixel art in the plan's big blocks, and left the
 roof empty. The scripts are kept with the textures outside the repository
-(`~/ashenfort-hd/batch2` and `batch3`: `paint.py`, the list `jobs.txt`, `run.sh`; the
-plan-and-mask tests `zz_guides2.rs.txt`, `zz_guides3.rs.txt`).
+(`~/ashenfort-hd/batch2` to `batch4`: `paint.py`, the list `jobs.txt`, `run.sh`; the
+plan-and-mask tests `zz_guides2.rs.txt` to `zz_guides4.rs.txt`).
 
 ## The textures
 

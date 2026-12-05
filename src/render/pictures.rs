@@ -40,13 +40,13 @@ macro_rules! picture {
     };
 }
 
-/// The pictures so far (2026-12-05): the rest of the buildings come in
-/// batches (`painted-plan.md`); until then they are drawn as before. A
+/// The pictures (2026-12-05): every building with something standing on it
+/// (not the yards nor the training ground, `painted-plan.md`). A
 /// cottage in each shape (1 the L, 2 the narrow, 4 the T) under each roof
 /// (0 thatch, 1 shingles, 2 tiles), a town house under each; a farm only as
 /// farms stand since 2026-11-25 (`FARM_LAYOUT`): one from an older save is
 /// drawn as before.
-pub const PICTURES: [Picture; 59] = [
+pub const PICTURES: [Picture; 76] = [
     picture!(TownHall, 0, None, 64.0, "town_hall"),
     picture!(Tower, 0, None, 48.0, "tower"),
     picture!(House, 1, Some(0), 48.0, "house_l_thatch"),
@@ -106,6 +106,23 @@ pub const PICTURES: [Picture; 59] = [
     picture!(Stable, 0, None, 128.0, "horse_farm"),
     picture!(Dock, 0, None, 96.0, "fishery_0"),
     picture!(Dock, 1, None, 96.0, "fishery_1"),
+    picture!(Garrison, 0, None, 64.0, "garrison"),
+    picture!(Armory, 0, None, 48.0, "armory"),
+    picture!(ArrowSupply, 0, None, 32.0, "arrow_supply"),
+    picture!(Ballista, 0, None, 32.0, "ballista"),
+    picture!(CannonTower, 0, None, 32.0, "cannon_tower"),
+    picture!(MageTower, 0, None, 48.0, "mage_tower"),
+    picture!(ThunderMortar, 0, None, 32.0, "thunder_mortar"),
+    picture!(Gate, 0, None, 48.0, "gatehouse"),
+    picture!(PowderMaker, 0, None, 48.0, "powder_maker"),
+    picture!(CannonMaker, 0, None, 64.0, "cannon_maker"),
+    picture!(BombForge, 0, None, 48.0, "bomb_forge"),
+    picture!(ExplosiveStorage, 0, None, 48.0, "explosive_storage"),
+    picture!(StoneCircle, 0, None, 64.0, "stone_circle"),
+    picture!(FieldCamp, 0, None, 32.0, "field_camp"),
+    picture!(Tent, 0, None, 32.0, "tent"),
+    picture!(CampFire, 0, None, 32.0, "camp_fire"),
+    picture!(WoodPile, 0, None, 32.0, "wood_pile"),
 ];
 
 /// A picture as it lies: which, its middle in the world, its turn (radians,
