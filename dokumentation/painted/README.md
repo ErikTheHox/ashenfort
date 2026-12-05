@@ -32,3 +32,6 @@ everything else pixel art as before. A two-house town on map seed 5 at 3,072 px,
 | `paving.png` | A strip of paving laid by hand below the town hall, as the game has always drawn it (above) and painted (below) |
 | `river.png` | A river through a wood at twice the size, pixel art at the left and painted at the right: the surf on its banks stays the frame's |
 | `land_far.png` | The land round the town from 4 world pixels to a frame pixel, at noon and at night, pixel art at the left and painted at the right: lakes, the river, rock, sand |
+| `walls.png` | Part 5: a stone wall, a row of stakes and a moat laid by hand in an arc below the two-house town at noon, as the game has always drawn them (above) and painted (below): the wall's strip bending with it, merlons outward; the gatehouse where it crosses the road is its picture; the stairs and the moat's banks stay pixel art |
+| `bridge_far.png` | Top: a bridge laid by hand over the river west of the town, pixel art at the left and painted at the right. Bottom: the town with its wall at 2 world pixels to a frame pixel |
+| `walls_night_magnified.png` | The wall at midnight (top) and magnified (bottom), pixel art at the left and painted at the right |

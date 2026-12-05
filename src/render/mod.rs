@@ -1024,8 +1024,10 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
 }
 
 /// Painted, the walls, stakes and bridges in view (`Strip`), and the
-/// pixels of theirs and of the moats in view in the frame (`cut`, 2, where
-/// no picture is): which it leaves open where they stand finished.
+/// pixels of their finished sections and of the moats' in view in the frame
+/// (`cut`, 2, where no picture is), which it leaves open. (A section going
+/// up, or breached, is the frame's, as a building's site is: a row of
+/// stakes half raised is churned earth there, like the earth between them.)
 fn painted_strips(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut [u8], strips: &mut Vec<Strip>) {
     let (ox, oy) = cam.origin(fw, fh);
     let z = cam.zoom;
@@ -1044,7 +1046,7 @@ fn painted_strips(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut
         if l.kind != Kind::Moat {
             strips.push(Strip::Line(i as u16));
         }
-        for b in l.sections.iter().filter_map(|&b| game.buildings.get(b as usize)?.as_ref()) {
+        for b in l.sections.iter().filter_map(|&b| game.buildings.get(b as usize)?.as_ref()).filter(|b| b.built) {
             for &(x, y, ..) in b.line.as_deref().map_or(&[][..], |p| &p.px) {
                 mark(x as i32, y as i32);
             }

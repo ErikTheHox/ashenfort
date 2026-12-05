@@ -296,8 +296,8 @@ fn upload(slot: &mut Option<Texture2D>, w: usize, h: usize, bytes: &[u8]) {
 /// 4, its sides 2, its corners 1, as the bare ground is softened) bearing
 /// each code 1 to 8 of `codes` (`Renderer::land`): 1 to 4 in the first
 /// texture's channels, 5 to 8 in the second's. And whether any pixel
-/// bears one of 1 to 4, and one of 5 to 8.
-fn shares(codes: &[u8], fw: usize, fh: usize, [a, b]: &mut [Vec<u8>; 2]) -> [bool; 2] {
+/// bears one of 1 to 4 (land), 5 or 6 (water), 7 or 8 (a strip).
+fn shares(codes: &[u8], fw: usize, fh: usize, [a, b]: &mut [Vec<u8>; 2]) -> [bool; 3] {
     a.resize(fw * fh * 4, 0);
     b.resize(fw * fh * 4, 0);
     let at = |x: usize, y: usize| codes[y.min(fh - 1) * fw + x.min(fw - 1)] as usize;
@@ -306,7 +306,7 @@ fn shares(codes: &[u8], fw: usize, fh: usize, [a, b]: &mut [Vec<u8>; 2]) -> [boo
         .enumerate()
         .map(|(y, (ra, rb))| {
             let (u, d) = (y.saturating_sub(1), y + 1);
-            let mut any = [false; 2];
+            let mut any = [false; 3];
             for x in 0..fw {
                 let l = x.saturating_sub(1);
                 let mut share = [0u32; 9];
@@ -318,11 +318,12 @@ fn shares(codes: &[u8], fw: usize, fh: usize, [a, b]: &mut [Vec<u8>; 2]) -> [boo
                     rb[x * 4 + c] = (share[5 + c] * 255 / 16) as u8;
                 }
                 any[0] |= share[1..5].iter().any(|&s| s > 0);
-                any[1] |= share[5..9].iter().any(|&s| s > 0);
+                any[1] |= share[5..7].iter().any(|&s| s > 0);
+                any[2] |= share[7..9].iter().any(|&s| s > 0);
             }
             any
         })
-        .reduce(|| [false; 2], |p, q| [p[0] || q[0], p[1] || q[1]])
+        .reduce(|| [false; 3], |p, q| [p[0] || q[0], p[1] || q[1], p[2] || q[2]])
 }
 
 /// A texture smoothed when drawn smaller (its mipmaps), and repeating when asked.
@@ -508,11 +509,12 @@ impl Painted {
         });
         upload(&mut self.light, fw, fh, &self.bytes);
         // The land and the water besides the grass and the earth.
-        let shown = if renderer.land.par_iter().any(|&c| c != 0) { shares(&renderer.land, fw, fh, &mut self.land_bytes) } else { [false; 2] };
-        for k in 0..2 {
-            if shown[k] {
-                upload(&mut self.lands[k], fw, fh, &self.land_bytes[k]);
-            }
+        let shown = if renderer.land.par_iter().any(|&c| c != 0) { shares(&renderer.land, fw, fh, &mut self.land_bytes) } else { [false; 3] };
+        if shown[0] {
+            upload(&mut self.lands[0], fw, fh, &self.land_bytes[0]);
+        }
+        if shown[1] || shown[2] {
+            upload(&mut self.lands[1], fw, fh, &self.land_bytes[1]);
         }
         // From afar, the woods: each kind's share of the pixels round each,
         // softened as the bare ground is, and how lit their crowns are.
@@ -583,7 +585,7 @@ impl Painted {
             }
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
-        if let Some(mask) = self.lands[1].as_ref().filter(|_| shown[1] && !renderer.strips.is_empty()) {
+        if let Some(mask) = self.lands[1].as_ref().filter(|_| shown[2]) {
             gl_use_material(&self.strip);
             self.strip.set_uniform("screen", vec2(fw as f32 * px, fh as f32 * px));
             self.strip.set_texture("mask", mask.clone());
