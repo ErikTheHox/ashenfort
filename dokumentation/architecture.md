@@ -18,7 +18,10 @@ The rules of the game are in [gameplay.md](gameplay.md); this file is about how 
 NEW GAME opens the new game page (`Page::NewGame`, on the title only; `menu::SetupPage`: three
 rows of three planks, its `pick`s kept in `main_loop` from game to game; `SetupPage::setup`
 turns them into a `sim::Setup` - `world::LAYOUTS`, `config::MAP_SIZES`, `config::WAVE_LATER` -
-on a `fresh_seed()`, or the command line's seed when one was asked for). START makes the
+on the map number typed (`SetupPage::number`, digits from `Input::typed` by `type_number`, kept
+in `main_loop` as the picks are), else a `fresh_seed()`, or the command line's seed when one was
+asked for). The game menu shows the game's map as the page would make it again (`menu::map_line`:
+`World::layout`, `size`, `map_seed`). START makes the
 `Session` (`Session::start`: the world, then the `Game`) on a thread of its own and hands it
 back over a channel; until it arrives the loading screen draws `world::PROGRESS`, a share of
 the work done and the stage's name, which `World::generate_laid` and `Game::with_world` set as

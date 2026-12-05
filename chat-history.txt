@@ -5188,6 +5188,8 @@ pull latest, what is the other agaent workign on now, something you can start wi
   Next task: Grass season tint
 keep the other agent updated with git
 in the future alwas commit what you start working on before starting it
+now what is next that no agent started on
+  Next task: Map number field (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -5987,3 +5989,4 @@ in the future alwas commit what you start working on before starting it
 2026-12-05 16:17 UTC  PR #316: chat-history: PR #313 and the owner's two prompts
 2026-12-05 16:44 UTC  PR #314: Leftovers of the building audit fixed, each shown by running first (bench goods kept when pulled down, a camp tent's number, a moat's gap at a later gatehouse, kit counted where recruits fetch it, the thunder mortar a work, a mine's pair fed late, a kiln's last coal, forage not the workplace's, straw past a full pile); the re-runs hold; wounds heal
 2026-12-05 16:56 UTC  PR #320: The people drawn finer: research - four ways weighed, painted parts seen from straight above recommended; nothing built
+2026-12-05 16:58 UTC  PR #321: Map number on the new game page (MAP NO.: the same number, map and size make the same map), and the game's map shown in the game menu
