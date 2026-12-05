@@ -119,7 +119,8 @@ void main() {
 /// rock, sand, gravel and paving; or a crop young, growing and ripe and
 /// stubble or a garden), the edge made ragged as the earth's is. `keep`
 /// says which of the four this pass lays (hemp's pass leaves the snow,
-/// which shares its texture, to a pass of its own).
+/// which shares its texture, to a pass of its own); `tint_a` to `tint_d`
+/// turn each to the season and the wet (`palette::turned`, `soak`).
 const LAND: &str = "#version 100
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -137,12 +138,16 @@ uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
 uniform vec4 keep;
+uniform vec3 tint_a;
+uniform vec3 tint_b;
+uniform vec3 tint_c;
+uniform vec3 tint_d;
 void main() {
     vec2 w = origin + uv * span;
     vec4 k = texture2D(Texture, uv) * keep;
     float cover = k.r + k.g + k.b + k.a;
-    vec3 f = texture2D(a, w / tile).rgb * k.r + texture2D(b, (w + vec2(53.0, 29.0)) / tile).rgb * k.g
-        + texture2D(c, (w + vec2(19.0, 83.0)) / tile).rgb * k.b + texture2D(d, (w + vec2(71.0, 7.0)) / tile).rgb * k.a;
+    vec3 f = texture2D(a, w / tile).rgb * tint_a * k.r + texture2D(b, (w + vec2(53.0, 29.0)) / tile).rgb * tint_b * k.g
+        + texture2D(c, (w + vec2(19.0, 83.0)) / tile).rgb * tint_c * k.b + texture2D(d, (w + vec2(71.0, 7.0)) / tile).rgb * tint_d * k.a;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
     gl_FragColor = vec4(f / max(cover, 0.004), clamp((cover - 0.5 + (fine - 0.5) * 0.5) * 3.0 + 0.5, 0.0, 1.0));
 }";
@@ -526,7 +531,10 @@ impl Painted {
         let tiled = || vec![UniformDesc::new("origin", UniformType::Float2), UniformDesc::new("span", UniformType::Float2), UniformDesc::new("tile", UniformType::Float1)];
         let laid = || BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
         let kept = || Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One));
-        let land = [(); 5].map(|_| material(VERTEX, LAND, &["a", "b", "c", "d", "tone"], [tiled(), vec![UniformDesc::new("keep", UniformType::Float4)]].concat(), laid(), kept()));
+        let land = [(); 5].map(|_| {
+            let tints = ["tint_a", "tint_b", "tint_c", "tint_d"].map(|n| UniformDesc::new(n, UniformType::Float3));
+            material(VERTEX, LAND, &["a", "b", "c", "d", "tone"], [tiled(), vec![UniformDesc::new("keep", UniformType::Float4)], tints.to_vec()].concat(), laid(), kept())
+        });
         let water = material(
             VERTEX,
             WATER,
@@ -759,10 +767,11 @@ impl Painted {
         self.ground.set_uniform("origin", vec2(ox.rem_euclid(lot) as f32, oy.rem_euclid(lot) as f32));
         self.ground.set_uniform("span", vec2(fw as f32 * z, fh as f32 * z));
         self.ground.set_uniform("tile", PAINTED_TILE);
-        // (The painted grass and earth are summer's.)
+        // (The painted grass and earth are summer's; wet, darker.)
         let yf = game.clock.year_frac();
-        self.ground.set_uniform("grass_season", Vec3::from(palette::turned(palette::GRASS, yf)));
-        self.ground.set_uniform("earth_season", Vec3::from(palette::turned(palette::DIRT, yf)));
+        let soak = palette::soak(game.clock.weather().wet);
+        self.ground.set_uniform("grass_season", Vec3::from(palette::turned(palette::GRASS, 1, yf)) * soak);
+        self.ground.set_uniform("earth_season", Vec3::from(palette::turned(palette::DIRT, 1, yf)) * soak);
         self.ground.set_texture("grass", self.grass.clone());
         self.ground.set_texture("earth", self.earth.clone());
         self.ground.set_texture("tone", self.tone.clone());
@@ -783,6 +792,17 @@ impl Painted {
                     land.set_texture(name, texture.clone());
                 }
                 land.set_uniform("keep", if t == 4 { vec4(1.0, 1.0, 1.0, 0.0) } else { Vec4::ONE });
+                // (Rock, sand and gravel, painted in spring's colours, turn
+                // with the season; they and the paving darken when wet. A
+                // crop keeps its look.)
+                let tints = if t == 0 {
+                    [palette::turned(palette::ROCK, 0, yf), palette::turned(palette::SAND, 0, yf), palette::turned(palette::GRAVEL, 0, yf), [1.0; 3]].map(|c| Vec3::from(c) * soak)
+                } else {
+                    [Vec3::ONE; 4]
+                };
+                for (name, tint) in ["tint_a", "tint_b", "tint_c", "tint_d"].into_iter().zip(tints) {
+                    land.set_uniform(name, tint);
+                }
                 draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
             }
         }
@@ -889,12 +909,14 @@ impl Painted {
         }
         let to_screen = |x: f32, y: f32| ((x - ox as f32) / z * px, (y - oy as f32) / z * px);
         // The buildings in view that have pictures (`Renderer::placed`):
-        // their own shadows are the frame's, on the ground round them.
+        // their own shadows are the frame's, on the ground round them. Wet,
+        // they darken as the frame's roofs do.
+        let roofs = Color::new(0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 1.0);
         for p in &renderer.placed {
             let d = PICTURES[p.picture].side / z * px;
             let (sx, sy) = to_screen(p.x, p.y);
             let params = DrawTextureParams { dest_size: Some(vec2(d, d)), rotation: p.turn, flip_x: p.mirror, ..Default::default() };
-            draw_texture_ex(&self.buildings[p.picture], sx - d / 2.0, sy - d / 2.0, WHITE, params);
+            draw_texture_ex(&self.buildings[p.picture], sx - d / 2.0, sy - d / 2.0, roofs, params);
         }
         // The snow, where the frame would show it (`world_pixel`): on the
         // ground, and on the buildings' cold roofs here and there - so
@@ -906,6 +928,7 @@ impl Painted {
                 land.set_texture(name, self.snow.clone());
             }
             land.set_uniform("keep", vec4(0.0, 0.0, 0.0, 1.0));
+            land.set_uniform("tint_d", Vec3::ONE);
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
         gl_use_material(&self.tree);

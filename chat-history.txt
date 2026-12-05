@@ -5077,6 +5077,7 @@ Answered:
 continue
 another agent will start working, check git for updates and what they work on
 in the future alwas commit what you start working on before starting it
+lets continue with the still open, make sure no agent started them already
 
 == Session dbbd04f4 (2026-12-03) ==
 Lets rework the storage yard and barn. i want the inventory menu to be like the "statistics", but we can have 2 columns instead of one. I think a cechkbox  left of the icon (this is if the building recives the resource). in the top we want a button "check all" and "clear". like statistics we have a number field with +- on the side. 0 is no target. but if you set 100, haulers will want to fill up to that number of that resource. if a building does not accept a resource and there is it haulers will remove it, if there is space. We are gonna remove the flag we hade before if the building is taking or sending out. everything above target is free to move to any other building for any reason. if a hauler can pick resources to that exist above limit in one storage it shold prefer it, but it is still gonna be a weighted decision so he does not travvel across the world just to pick 5 leather. If material is targeting a producing building, then there is no restiction on where to pick the resource(target value is ignored). so workers/haulers can pick resources from closes storage to fill a building to produce new items. Haulers if they dont have "priority" work or any other real work (we still want a minimum of like 10% of all work trip to be moving goods to fill yards with targets if there is posibility to move from one storage that has more resources than they have targeted.
@@ -5116,6 +5117,12 @@ change it to 12 seconds at nodrmal speed
 give me an artifact of the explosion and the advanced shell
   (A page that plays the fire shell's and the thunder shell's explosions.)
 change fire ring timer from 0.6 to 0.4
+is it all merged
+there is now 2 agents working on the assets, check git, what we can work on
+in the future alwas commit what you start working on before starting it. yes start with it
+is there new textures / animations for npcs?
+  (No: by the owner's word of 2026-12-05 the people stay pixel art over the painting.)
+lets look into npcs, how can we do this! reserch what you think is the best option to handle these we ofcourse what better fidality
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
@@ -5183,6 +5190,8 @@ pull latest, what is the other agaent workign on now, something you can start wi
   Next task: Grass season tint
 keep the other agent updated with git
 in the future alwas commit what you start working on before starting it
+now what is next that no agent started on
+  Next task: Map number field (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -5979,3 +5988,8 @@ in the future alwas commit what you start working on before starting it
 2026-12-05 15:18 UTC  PR #312: The painted world, part 6: the trees' seasons - autumn and bare winter pictures, each tree turning at its own moment; the woods from afar blend
 2026-12-05 15:54 UTC  PR #313: The painted world, part 6: snow and ice - painted snow wherever the pixel art's lies, on roofs in patches, lit trees whitened; lakes and rivers freeze to painted ice
 2026-12-05 16:15 UTC  PR #315: The painted world, part 6 done: the grass and the earth turn with the seasons as the frame's do - darker in spring, olive in autumn, grey-green with greyer roads in winter
+2026-12-05 16:17 UTC  PR #316: chat-history: PR #313 and the owner's two prompts
+2026-12-05 16:44 UTC  PR #314: Leftovers of the building audit fixed, each shown by running first (bench goods kept when pulled down, a camp tent's number, a moat's gap at a later gatehouse, kit counted where recruits fetch it, the thunder mortar a work, a mine's pair fed late, a kiln's last coal, forage not the workplace's, straw past a full pile); the re-runs hold; wounds heal
+2026-12-05 16:56 UTC  PR #320: The people drawn finer: research - four ways weighed, painted parts seen from straight above recommended; nothing built
+2026-12-05 16:58 UTC  PR #321: Map number on the new game page (MAP NO.: the same number, map and size make the same map), and the game's map shown in the game menu
+2026-12-05 17:07 UTC  PR #318: The painted world greys in the fog as the pixel art does; its land textures cost less to work out

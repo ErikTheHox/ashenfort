@@ -7,7 +7,7 @@ use ashenfort::render::{Camera, Frame};
 use ashenfort::settings::{Action, Settings};
 use ashenfort::sim::building::Kind;
 use ashenfort::sim::Game;
-use ashenfort::ui::menu::{KeyHit, KeyList, SetHit, SettingsPage, SetupHit, SetupPage, SETUP_FIRST};
+use ashenfort::ui::menu::{KeyHit, KeyList, SetHit, SettingsPage, SetupHit, SetupPage, NUMBER_DIGITS, SETUP_FIRST};
 use ashenfort::ui::scroll::Hit;
 use ashenfort::ui::{raid_left, wave_in, Input, Key, Session, Tool};
 use ashenfort::world::{Layout, World};
@@ -443,7 +443,7 @@ fn the_build_area_slider_is_clicked_and_dragged() {
 #[test]
 fn the_new_game_page_picks_the_map_its_size_and_the_dead() {
     let ui = Frame::layer(320, 180, UI_DETAIL);
-    let mut page = SetupPage { pick: SETUP_FIRST };
+    let mut page = SetupPage { pick: SETUP_FIRST, number: String::new() };
     let first = page.setup(7);
     assert_eq!((first.layout, first.size, first.seed, first.wave_later), (Layout::Valley, 4096, 7, 0));
     for (row, k) in [(0, 2), (1, 0), (2, 2)] {
@@ -460,6 +460,23 @@ fn the_new_game_page_picks_the_map_its_size_and_the_dead() {
         assert_eq!(page.hit(&ui, x, y), Some(button));
     }
     assert_eq!(page.hit(&ui, 1, 1), None, "nothing off the panel");
+}
+
+/// The map's number on the new game page: digits typed go into it, other
+/// keys do not, Backspace takes the last off, and no more than its nine
+/// digits are taken; typed, the game is set up on that map, and emptied
+/// again on the new map it was given.
+#[test]
+fn the_new_game_page_takes_a_map_number() {
+    let mut page = SetupPage { pick: SETUP_FIRST, number: String::new() };
+    page.type_number(&['4', '0', '4', '1', '8', '\u{8}', '7']);
+    assert_eq!(page.number, "40417");
+    assert_eq!(page.setup(7).seed, 40417, "the map of the number typed");
+    page.type_number(&['1'; 10]);
+    assert_eq!(page.number.len(), NUMBER_DIGITS, "nine digits at most");
+    page.type_number(&['\u{8}'; 12]);
+    assert_eq!(page.number, "");
+    assert_eq!(page.setup(7).seed, 7, "with no number, the new map");
 }
 
 /// The key list in the window as it opens (1280 x 720, 320 x 180 UI

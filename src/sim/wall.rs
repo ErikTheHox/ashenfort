@@ -897,6 +897,21 @@ impl Game {
     pub fn cut_gate(&mut self, x: f32, y: f32) -> Result<u16, &'static str> {
         let (id, s, pose) = self.gate_at(x, y)?;
         self.cut_wall(id, &pose);
+        // A moat or stakes already before it get the gap one dug after it
+        // would (`plan_along`; till 2026-12-05 they ran on across its way).
+        let reach = WALL_WIDTH / 2.0 + STAKES_GAP + MOAT_DEPTH + 2.0;
+        let before = |x: u16, y: u16| {
+            let (rx, ry) = (x as f32 + 0.5 - pose.x, y as f32 + 0.5 - pose.y);
+            let (out, along) = (rx * pose.dx + ry * pose.dy, ry * pose.dx - rx * pose.dy);
+            out > 0.0 && out < reach && along.abs() < GATEHOUSE_LEN / 2.0 + 4.0
+        };
+        let ditches: Vec<u16> = (0..self.lines.len() as u16).filter(|&i| self.lines[i as usize].as_ref().is_some_and(|l| matches!(l.kind, Kind::Moat | Kind::Stakes))).collect();
+        for m in ditches {
+            self.cut_line(m, &before);
+        }
+        let r = (reach + GATEHOUSE_LEN) as i32;
+        self.nav.rebuild_rect(&self.world, pose.x as i32 - r, pose.y as i32 - r, pose.x as i32 + r, pose.y as i32 + r);
+        self.nav_dirty = true;
         let door = pose.world(0.0, -(WALL_WIDTH / 2.0 + 6.0));
         let idx = self.place_with(pose, Some((door.0 as u16, door.1 as u16)), None)?;
         if let Some(l) = self.lines[id as usize].as_mut() {
@@ -1065,7 +1080,6 @@ impl Game {
     /// it - out of their sections, for a gatehouse or tower to stand there
     /// (a section left with none goes).
     pub(super) fn cut_wall(&mut self, id: u16, pose: &Pose) {
-        let sections = self.lines[id as usize].as_ref().map_or(Vec::new(), |l| l.sections.clone());
         // A stair where it goes is taken out with the wall under it.
         let mut stair_px: std::collections::HashSet<(u16, u16)> = Default::default();
         if let Some(l) = self.lines[id as usize].as_mut() {
@@ -1085,17 +1099,25 @@ impl Game {
         for r in gone {
             let _ = self.demolish(r);
         }
+        self.cut_line(id, &|x, y| pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0) || stair_px.contains(&(x, y)));
+    }
+
+    /// Takes the pixels `cut` picks out of line `id`'s sections, open ground
+    /// again; a section left with none is pulled down.
+    fn cut_line(&mut self, id: u16, cut: &dyn Fn(u16, u16) -> bool) {
+        let sections = self.lines[id as usize].as_ref().map_or(Vec::new(), |l| l.sections.clone());
         for i in sections {
             let Some(b) = self.buildings[i as usize].as_mut() else { continue };
             let Some(piece) = b.line.as_mut() else { continue };
             type Px4 = (u16, u16, u8, u8);
-            let (inside, rest): (Vec<Px4>, Vec<Px4>) = piece.px.iter().copied().partition(|&(x, y, ..)| pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0) || stair_px.contains(&(x, y)));
+            let (inside, rest): (Vec<Px4>, Vec<Px4>) = piece.px.iter().copied().partition(|&(x, y, ..)| cut(x, y));
             if inside.is_empty() {
                 continue;
             }
             for &(x, y, ..) in &inside {
                 let k = self.world.idx(x as usize, y as usize);
                 self.world.cover[k] = C_NONE;
+                self.world.touch(x as usize, y as usize);
             }
             piece.px = rest;
             if piece.px.is_empty() {

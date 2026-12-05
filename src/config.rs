@@ -291,7 +291,7 @@ pub const LODGE_RADIUS: usize = 384;
 pub const TRUNK_SLACK: f32 = 32.0;
 /// Within this of its hut, a felled tree lying is always a forester's own.
 pub const TRUNK_OWN: f32 = 160.0;
-/// How often a logistics center's or the hall's horses not fed at dawn are fed, once hay is there.
+/// How often a logistics center's, the hall's or a mine's horses not fed at dawn are fed, once hay is there.
 pub const LATE_FEED_TICKS: u64 = 150;
 /// Of each weapon (shields, swords, bows) the town always wants at least this many,
 /// garrisons or not: the smiths make them whenever there are fewer.

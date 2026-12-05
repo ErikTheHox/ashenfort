@@ -495,7 +495,7 @@ pub fn run(args: &Args) {
             // autosave from another version; the load list LOAD opens; the
             // loading screen part way through making the world.
             use crate::save::{Header, MAP_TURN};
-            use crate::ui::menu::{draw_backdrop, draw_loading, game_menu, load_menu, title_menu, Confirm, KeyHit, Notice, KeyList, SetHit, SettingsPage, SetupHit, SetupPage, CONTINUE, MUSIC, SAVE, SETUP_FIRST, YES};
+            use crate::ui::menu::{draw_backdrop, draw_loading, game_menu, load_menu, map_line, title_menu, Confirm, KeyHit, Notice, KeyList, SetHit, SettingsPage, SetupHit, SetupPage, CONTINUE, MUSIC, SAVE, SETUP_FIRST, YES};
             use crate::ui::sounds::{Played, SoundList, Voice};
             let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
             let saves = [
@@ -513,11 +513,11 @@ pub fn run(args: &Args) {
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("load.png"), 1);
             // The new game page as it opens, the mouse on START.
             ui.clear();
-            SetupPage { pick: SETUP_FIRST }.draw(&mut ui, Some(SetupHit::Start));
+            SetupPage { pick: SETUP_FIRST, number: String::new() }.draw(&mut ui, Some(SetupHit::Start));
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("new_game.png"), 1);
             // And with the first wave 12 days later, the mouse on +6 DAYS.
             ui.clear();
-            SetupPage { pick: [0, 1, 2] }.draw(&mut ui, Some(SetupHit::Pick(2, 1)));
+            SetupPage { pick: [0, 1, 2], number: "40417".to_string() }.draw(&mut ui, Some(SetupHit::Pick(2, 1)));
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("new_game_later.png"), 1);
             // The sound list (F8): two sounds locked, a bed and the tune
             // going on, and what was heard, the newest sounding still.
@@ -554,7 +554,7 @@ pub fn run(args: &Args) {
             let rank = crate::sim::score::rank(&mut table, fell.clone());
             let pages: [(&str, &dyn Fn(&mut Frame)); 7] = [
                 ("game_over", &|ui| crate::ui::menu::Board { score: &fell, table: &table, rank, hall: false }.draw(ui, Some(crate::ui::menu::OVER_WATCH))),
-                ("game_menu", &|ui| game_menu("SAVED: Y1 SPRING 1, 0 PEOPLE").draw(ui, Some(SAVE))),
+                ("game_menu", &|ui| game_menu("SAVED: Y1 SPRING 1, 0 PEOPLE", &map_line(crate::world::Layout::Valley, 4096, 40417)).draw(ui, Some(SAVE))),
                 ("settings", &|ui| SettingsPage { s: &settings, open: false }.draw(ui, Some(SetHit::Row(MUSIC, 8)))),
                 ("settings_open", &|ui| SettingsPage { s: &settings, open: true }.draw(ui, Some(SetHit::Size(2)))),
                 ("confirm", &|ui| Confirm { title: "CONFIRMATION", question: "QUIT TO THE TITLE?", line: "WHAT IS NOT SAVED IS LOST" }.draw(ui, Some(YES))),

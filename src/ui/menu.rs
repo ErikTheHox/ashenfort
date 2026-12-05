@@ -138,12 +138,20 @@ pub fn title_menu(saves: &Saves, note: &str, best: Option<&str>) -> Menu {
 /// taken out: one scaling for every game, `Game::raid_size`; the first
 /// wave's day the third since 2026-11-28, `config::WAVE_LATER`), the one
 /// picked rimmed in gold - a few lines on what is picked, and START and
-/// BACK under them.
+/// BACK under them. Under the planks, the map's number (2026-12-05,
+/// `genre-comparison.md` item 7): typed, the same number, map and size make
+/// the same map, as the score table shows them; left empty, a new map.
 pub struct SetupPage {
     /// The plank picked in each row: the map (`world::LAYOUTS`), the size
     /// (`config::MAP_SIZES`), the first wave (`config::WAVE_LATER`).
     pub pick: [usize; 3],
+    /// The map's number as typed (digits only, `NUMBER_DIGITS` at most):
+    /// empty for a new map.
+    pub number: String,
 }
+
+/// The most digits the map's number takes.
+pub const NUMBER_DIGITS: usize = 9;
 
 /// What the new game page opens with: a valley, the normal size, the
 /// first wave in mid-autumn.
@@ -158,6 +166,8 @@ fn open(row: usize, k: usize) -> bool {
 }
 const SETUP_ROWS: [(&str, [&str; 3]); 3] = [("MAP", ["VALLEY", "PASSES", "OPEN LAND"]), ("SIZE", ["SMALL", "NORMAL", "LARGE"]), ("FIRST WAVE", ["DEFAULT", "+6 DAYS", "+12 DAYS"])];
 const SETUP_PLANK_W: i32 = 62;
+/// The label of the map's number's row.
+const NUMBER_LABEL: &str = "MAP NO.";
 const SETUP_BUTTON_W: i32 = 70;
 
 /// What is under the mouse on the new game page: a row's plank, START or BACK.
@@ -169,9 +179,23 @@ pub enum SetupHit {
 }
 
 impl SetupPage {
-    /// The game it sets up, on the map `seed` makes.
+    /// The game it sets up: on the map of the number typed, or with none
+    /// typed, the map `seed` makes.
     pub fn setup(&self, seed: u64) -> Setup {
+        let seed = self.number.parse().unwrap_or(seed);
         Setup { layout: LAYOUTS[self.pick[0]], size: MAP_SIZES[self.pick[1]], seed, wave_later: WAVE_LATER[self.pick[2]] }
+    }
+
+    /// The keys typed this frame (`Input::typed`): a digit is added to
+    /// the number, Backspace ('\u{8}') takes the last one off.
+    pub fn type_number(&mut self, typed: &[char]) {
+        for &c in typed {
+            if c == '\u{8}' {
+                self.number.pop();
+            } else if c.is_ascii_digit() && self.number.len() < NUMBER_DIGITS {
+                self.number.push(c);
+            }
+        }
     }
 
     /// What is picked, in a few lines: the map (two), the size, and when
@@ -191,17 +215,19 @@ impl SetupPage {
 
     /// The panel, each row's three planks, and START and BACK.
     #[allow(clippy::type_complexity)]
-    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), [[(i32, i32, i32, i32); 3]; 3], [(i32, i32, i32, i32); 2]) {
-        let label_w = SETUP_ROWS.iter().map(|(n, _)| text_width(n)).max().unwrap_or(0) + 10;
+    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), [[(i32, i32, i32, i32); 3]; 4], [(i32, i32, i32, i32); 2]) {
+        let label_w = SETUP_ROWS.iter().map(|(n, _)| text_width(n)).chain([text_width(NUMBER_LABEL)]).max().unwrap_or(0) + 10;
         let rows_w = label_w + 3 * SETUP_PLANK_W + 2 * GAP;
         // (As wide as its longest line can be, whatever is picked, so the panel keeps its size.)
-        let lines_w = (0..3).flat_map(|k| SetupPage { pick: [k; 3] }.lines()).map(|l| text_width(&l)).max().unwrap_or(0);
+        let lines_w = (0..3).flat_map(|k| SetupPage { pick: [k; 3], number: String::new() }.lines()).map(|l| text_width(&l)).max().unwrap_or(0);
         let pw = rows_w.max(lines_w) + 2 * PAD;
-        let ph = 2 * PAD + 2 * LINE + GAP + 3 * (PLANK_H + GAP) + GAP + 4 * LINE + 2 * GAP + PLANK_H;
+        let ph = 2 * PAD + 2 * LINE + GAP + 4 * (PLANK_H + GAP) + GAP + 4 * LINE + 2 * GAP + PLANK_H;
         let (px, py) = ((w - pw) / 2, (h - ph) / 2);
         let top = py + PAD + 2 * LINE + GAP;
         let x0 = px + (pw - rows_w) / 2 + label_w;
-        let planks = [0, 1, 2].map(|r| [0, 1, 2].map(|k| (x0 + k * (SETUP_PLANK_W + GAP), top + r * (PLANK_H + GAP), SETUP_PLANK_W, PLANK_H)));
+        // (The fourth row the number's field, as wide as the three planks: in [3][0].)
+        let mut planks = [0, 1, 2, 3].map(|r| [0, 1, 2].map(|k| (x0 + k * (SETUP_PLANK_W + GAP), top + r * (PLANK_H + GAP), SETUP_PLANK_W, PLANK_H)));
+        planks[3][0].2 = 3 * SETUP_PLANK_W + 2 * GAP;
         let by = py + ph - PAD - PLANK_H;
         let mid = px + pw / 2;
         ((px, py, pw, ph), planks, [(mid - GAP - SETUP_BUTTON_W, by, SETUP_BUTTON_W, PLANK_H), (mid + GAP, by, SETUP_BUTTON_W, PLANK_H)])
@@ -234,7 +260,13 @@ impl SetupPage {
         text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
         let note = "THE MAP, HOW BIG, AND WHEN THE DEAD COME";
         text(frame, px + (pw - text_width(note)) / 2, py + PAD + LINE, note, WRITING_DIM);
-        let label_x = planks[0][0].0 - (SETUP_ROWS.iter().map(|(n, _)| text_width(n)).max().unwrap_or(0) + 10);
+        let label_x = planks[0][0].0 - (SETUP_ROWS.iter().map(|(n, _)| text_width(n)).chain([text_width(NUMBER_LABEL)]).max().unwrap_or(0) + 10);
+        // The map's number: what is typed, with a mark where the next digit goes.
+        let (x, y, w, h) = planks[3][0];
+        text(frame, label_x, y + (h - CHAR_H) / 2, NUMBER_LABEL, WRITING);
+        art::button_box(frame, x, y, w, h, art::Tone::Plain);
+        let (shown, ink) = if self.number.is_empty() { ("A NEW MAP, OR TYPE A NUMBER".to_string(), DIM) } else { (format!("{}_", self.number), INK) };
+        text(frame, x + (w - text_width(&shown)) / 2, y + (h - CHAR_H) / 2, &shown, ink);
         for (r, (name, labels)) in SETUP_ROWS.iter().enumerate() {
             text(frame, label_x, planks[r][0].1 + (PLANK_H - CHAR_H) / 2, name, WRITING);
             for (k, &(x, y, w, h)) in planks[r].iter().enumerate() {
@@ -248,7 +280,7 @@ impl SetupPage {
                 text(frame, x + (w - text_width(labels[k])) / 2, y + (h - CHAR_H) / 2, labels[k], if open(r, k) { INK } else { DIM });
             }
         }
-        let lines_y = planks[2][0].1 + PLANK_H + 2 * GAP;
+        let lines_y = planks[3][0].1 + PLANK_H + 2 * GAP;
         for (k, line) in self.lines().iter().enumerate() {
             text(frame, px + (pw - text_width(line)) / 2, lines_y + k as i32 * LINE, line, WRITING_DIM);
         }
@@ -328,12 +360,21 @@ pub const QUIT_GAME: usize = 6;
 
 /// The menu Esc opens in the game, the game paused behind it; `note` under
 /// its title (what saving did).
-pub fn game_menu(note: &str) -> Menu {
+/// The map a game is on, as the new game page would make it again: its
+/// kind, its size and its number (`SetupPage::number`).
+pub fn map_line(layout: crate::world::Layout, size: usize, seed: u64) -> String {
+    let size = MAP_SIZES.iter().position(|&s| s == size).map_or_else(|| format!("{size} PX"), |k| SETUP_ROWS[1].1[k].to_string());
+    format!("{}, {size}, MAP NO. {seed}", layout.name().to_uppercase())
+}
+
+/// The game menu; under its last button the map the game is on
+/// (`map_line`), so it can be played again or by a friend.
+pub fn game_menu(note: &str, map: &str) -> Menu {
     // (A page cannot close itself: in a browser QUIT is greyed. SAVE there
     // is the one save the browser keeps: `save.rs`.)
     let items = [("RESUME", true), ("SAVE", true), ("LOAD", true), ("SETTINGS", true), ("KEY BINDINGS", true), ("QUIT TO THE TITLE", true), ("QUIT", !IN_BROWSER)];
     let note = if !note.is_empty() { note } else { "THE GAME IS PAUSED" };
-    Menu { title: "ASHENFORT".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect(), under: Vec::new() }
+    Menu { title: "ASHENFORT".to_string(), note: note.to_string(), items: items.iter().map(|&(l, live)| (l.to_string(), live)).collect(), under: vec![(items.len() - 1, map.to_string())] }
 }
 
 /// The game over page's buttons, by place.
