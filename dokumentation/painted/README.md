@@ -15,3 +15,6 @@ everything else pixel art as before. A two-house town on map seed 5 at 3,072 px,
 | `turns.png` | L cottages under tiles placed by hand at eight turns, the second row mirrored, and three towers turned: each picture lies on its footprint as the building stands |
 | `cottages_old.png` | Part 3: the same town, its cottages given thatch, shingles and tiles in turn, as the game has always drawn it |
 | `cottages_painted.png` | The same view painted: every cottage a picture of its shape under its roof; its beds, garden, woodbox and porch still pixel art |
+| `workshops_old.png` | Part 3: workshops placed by hand at noon - barn, windmill, bakery; brick kiln, mason, weaponsmith - as the game has always drawn them |
+| `workshops_painted.png` | The same painted: their roofs, ovens, forges and kilns pictures; the windmill's sails, the work yards and their goods still pixel art |
+| `farm.png` | The farm painted: silo, barn and shed |
