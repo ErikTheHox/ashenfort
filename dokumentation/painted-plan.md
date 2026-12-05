@@ -74,7 +74,16 @@ Screenshots in [painted/](painted/README.md).
   paving - is darker by as much as the frame's (up to 14%, drying over a third of a day), and
   the buildings' pictures by as much as the frame's roofs (up to 10%).
 - **The land** (part 5): rock, sand, gravel and paving each its own painted texture, laid
-  over the grass with the same ragged, softened edge; the water too, shallow (a lake, a river,
+  over the grass with the same ragged, softened edge. **Coal and iron** (2026-12-05, the
+  owner: "coal looks like an amature can we make it half rock and make coal part of it, more
+  like veins this time. i love the stone/ mountina areas"; the same for iron, his choice):
+  a seam is the painted rock with veins running through it - coal in near-black bands, about
+  half of it deep in a seam, roughly parallel and wandering, fine veins between; iron in
+  rust-red veins staining the rock round them. Toward a seam's edge the veins thin out, the
+  finest first, the broadest running on a little into the rock round it, so a seam has no
+  edge of its own: it is the rock's. Drawn from noise over the rock's own picture, not
+  painted (no generations); the same veins all year, greyed with the rock in winter.
+  The water is painted too, shallow (a lake, a river,
   a stream's thin top) and deep (the sea too), each its texture twice at two scales drifting
   apart, so its ripples move - with the world's time, so they stand still while the game is
   paused. Surf on a shore, a trickle down a mountainside and rain rippling the water stay
