@@ -5999,3 +5999,4 @@ now what is next that no agent started on
 2026-12-05 16:58 UTC  PR #321: Map number on the new game page (MAP NO.: the same number, map and size make the same map), and the game's map shown in the game menu
 2026-12-05 17:07 UTC  PR #318: The painted world greys in the fog as the pixel art does; its land textures cost less to work out
 2026-12-05 17:20 UTC  PR #323: PATROL - a company's way made a round, back by where it stood, fighting what it meets
+2026-12-05 17:38 UTC  PR #324: The painted world: ripe hemp blue-green as the pixel art's, growing hemp's shadows no longer navy, the winter grass and earth greyer; the plan's known limits brought up to date
