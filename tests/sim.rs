@@ -4857,6 +4857,22 @@ fn a_building_pulled_down_leaves_a_stack_of_three_quarters() {
     assert!(now[1] >= total[1], "no stone lost: {} of {}", now[1], total[1]);
 }
 
+/// What is on a building's bench lies in its stack too, though it has nothing
+/// to make just then: a house's firewood, an unlit charcoal kiln's wood, a
+/// weaponsmith's wood between orders (lost till 2026-12-05).
+#[test]
+fn a_building_pulled_down_leaves_its_bench_in_its_stack() {
+    for kind in [Kind::House, Kind::CharcoalBurner, Kind::Weaponsmith] {
+        let mut game = bare_game(67);
+        game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+        let b = game.place_built(pose(kind, 256.0, 340.0, 0.0, -1.0)).unwrap();
+        game.buildings[b as usize].as_mut().unwrap().input = 12;
+        game.salvage(b).unwrap();
+        let wood: u32 = stacks(&game).iter().flat_map(|s| s.2.iter()).filter(|g| g.0 == Cargo::Wood).map(|g| g.1).sum();
+        assert_eq!(wood, (kind.wood_cost() * 3 + 2) / 4 + 12, "{}: the 12 wood on its bench with its own", kind.name());
+    }
+}
+
 /// A site marked over a stack (the owner, 2026-12-01: "new buildings can be
 /// placed on these stacks, but they must be cleared before the building can
 /// be built"): it is placed, but nobody builds it till the haulers have

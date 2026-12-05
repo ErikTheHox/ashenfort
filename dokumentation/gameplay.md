@@ -622,7 +622,8 @@ middle (by its door if its middle is in water): three quarters of each good it w
 rounded - a house's 20 wood 15, a smithy's 35 wood, 20 stone and 15 bricks 26, 15 and 11, a cannon
 tower's cannon still 1, a mage tower's 5 rune stones 4 - and of a site, three quarters of what was
 built in so far, with what was brought to it and not yet built in whole; and everything it held,
-whole: a store's goods, what a workshop made and what it works with, a mine's or a farm's yard,
+whole: a store's goods, what a workshop made and what it works with - between orders too, and a
+house's firewood and an unlit charcoal kiln's wood (lost till 2026-12-05) - a mine's or a farm's yard,
 logs felled on it. A stack within 6 px of another goes into that one. Nothing goes into a store by
 itself: the stack is counted where it lies (the count), and the haulers carry it off - a medium
 call, after the starred sites, the soldiers' loads, an upgrade's materials, a crew's own output and

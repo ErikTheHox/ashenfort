@@ -6,8 +6,9 @@ shown by running it - only then fixed, with a test where it is worth one.
 
 ## Not yet checked
 
-1. A charcoal burner's or an idle workshop's materials lost when it is pulled down.
-2. A house's firewood lost when it is pulled down.
+1. A charcoal burner's or an idle workshop's materials lost when it is pulled down. **Fixed**
+   (shown: an unlit kiln's 30 wood, a weaponsmith's 20 between orders gone from the stack).
+2. A house's firewood lost when it is pulled down. **Fixed** (the same cause: 12 logs gone).
 3. A destroyed army tent's number taken by the next building put up.
 4. No gap in a moat when a gatehouse is cut into the wall later.
 5. The hire panel red beside a full armory.

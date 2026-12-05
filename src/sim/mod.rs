@@ -3500,7 +3500,18 @@ impl Game {
         for c in Cargo::ALL {
             goods[c as usize] += b.goods[c as usize];
         }
-        if let Some((from, ..)) = self.recipe_of(idx).filter(|_| b.built) {
+        // What is on its bench: its batch's goods - or, with nothing to make
+        // just now, what is brought to it all the same (a house's firewood, a
+        // charcoal kiln's wood before it is lit, a workshop's between orders:
+        // lost till 2026-12-05).
+        let bench = match b.kind() {
+            _ if !b.built => None,
+            k if k.is_home() => Some(Cargo::Wood),
+            Kind::CharcoalBurner => (b.kiln == 0).then_some(Cargo::Wood),
+            Kind::Carpenter | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Woodwright => Some(Cargo::Wood),
+            k => self.recipe_of(idx).or(npc::recipe(k)).map(|r| r.0),
+        };
+        if let Some(from) = bench {
             goods[from as usize] += b.input as u32;
         }
         if let Some(c) = output_of(b).filter(|_| b.stored > 0) {
