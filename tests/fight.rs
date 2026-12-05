@@ -196,3 +196,30 @@ fn shift_with_the_right_button_adds_stops_to_the_way() {
     send(&mut s, 180, 60, false);
     assert!(s.game.company(c).unwrap().stops.is_empty(), "a plain order drops them");
 }
+
+/// PATROL turns the way a company is sent on into a round, back by where it
+/// stood: it passes its first stop again, and any other order ends it.
+#[test]
+fn a_patrol_goes_round_its_stops() {
+    let (mut game, c) = battle(Order::Guard);
+    game.skeletons.clear();
+    assert!(game.apply(Command::Patrol(c)).is_err(), "nowhere to go round");
+    let start = game.company(c).unwrap().anchor;
+    let (a, b) = ((start.0 + 120.0, start.1), (start.0 + 120.0, start.1 + 100.0));
+    game.apply(Command::Move(c, a)).unwrap();
+    game.apply(Command::Then(c, b)).unwrap();
+    game.apply(Command::Patrol(c)).unwrap();
+    let near = |p: (f32, f32), q: (f32, f32)| (p.0 - q.0).hypot(p.1 - q.1) <= 2.0;
+    let (mut at_a, mut was_a) = (0, false);
+    for _ in 0..6_000 {
+        game.tick();
+        let now = near(game.company(c).unwrap().anchor, a);
+        at_a += (now && !was_a) as u32;
+        was_a = now;
+    }
+    let co = game.company(c).unwrap();
+    assert!(at_a >= 2 && co.patrol && co.stops.len() == 2, "round {at_a} times, stops {:?}", co.stops);
+    game.apply(Command::Order(c, Order::Hold)).unwrap();
+    let co = game.company(c).unwrap();
+    assert!(!co.patrol && co.stops.is_empty(), "another order ends it");
+}

@@ -150,6 +150,9 @@ pub struct Company {
     /// Where it goes on to once at its post, in turn (`Command::Then`).
     #[serde(default)]
     pub stops: Vec<(f32, f32)>,
+    /// Round its stops again and again (`Command::Patrol`).
+    #[serde(default)]
+    pub patrol: bool,
     /// The player's group it is kept in, 1 to 5 (`Key::Group`); 0: none.
     #[serde(default)]
     pub group: u8,
@@ -307,6 +310,7 @@ impl Company {
             mustering: None,
             sweeping: false,
             stops: Vec::new(),
+            patrol: false,
             group: 0,
             field: None,
             goal: (-1, -1),
@@ -2374,7 +2378,7 @@ impl Game {
         let c = &mut self.companies[k];
         (c.out, c.order, c.mustering, c.marching, c.sweeping) = (true, order, mustering, false, false);
         c.hunt.clear();
-        c.stops.clear();
+        (c.stops, c.patrol) = (Vec::new(), false);
         // Attacking, down off a wall and after the dead; else they stay up.
         if order == Order::Attack {
             c.wall = None;
@@ -2426,7 +2430,7 @@ impl Game {
         // march till it is there, whatever the dead do.
         (c.out, c.post, c.wall, c.stand, c.marching, c.sweeping) = (true, at, wall, None, true, false);
         c.hunt.clear();
-        c.stops.clear();
+        (c.stops, c.patrol) = (Vec::new(), false);
         Ok(())
     }
 
@@ -2440,6 +2444,25 @@ impl Game {
         }
         self.standable(at)?;
         self.companies[k].stops.push(at);
+        Ok(())
+    }
+
+    /// A company on its way goes round it again and again, back by where it
+    /// stands now, fighting what it meets (`Command::Patrol`; the owner,
+    /// 2026-12-05).
+    pub(super) fn patrol_company(&mut self, id: u32) -> Result<(), &'static str> {
+        if self.is_crew(id) {
+            return Err(CREW_STAYS);
+        }
+        let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
+        let c = &mut self.companies[k];
+        if c.wall.is_some() || !(c.marching || c.sweeping) {
+            return Err("SEND IT ON ITS WAY FIRST - RIGHT CLICK, WITH SHIFT FOR MORE STOPS");
+        }
+        if !c.patrol {
+            c.stops.push(c.anchor);
+        }
+        (c.patrol, c.marching, c.sweeping) = (true, false, true);
         Ok(())
     }
 
@@ -2500,7 +2523,7 @@ impl Game {
         }
         (c.out, c.post, c.wall, c.stand, c.marching, c.sweeping, c.mustering) = (true, at, None, None, false, false, mustering);
         (c.hunt, c.hunted) = (army, dead);
-        c.stops.clear();
+        (c.stops, c.patrol) = (Vec::new(), false);
         Ok(())
     }
 
@@ -2535,7 +2558,7 @@ impl Game {
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         let c = &mut self.companies[k];
         (c.out, c.wall, c.marching, c.sweeping) = (false, None, false, false);
-        c.stops.clear();
+        (c.stops, c.patrol) = (Vec::new(), false);
         self.companies[k].hunt.clear();
         if self.companies[k].formed && !self.strike_camp(k) {
             self.stand_down(k);
@@ -3116,7 +3139,11 @@ impl Game {
                 let away = (anchor.0 - to.0).hypot(anchor.1 - to.1);
                 // (There: on to its next stop; at the last, its order again.)
                 if away <= 2.0 && (c.marching || c.sweeping) && !c.stops.is_empty() {
-                    c.post = c.stops.remove(0);
+                    let next = c.stops.remove(0);
+                    if c.patrol {
+                        c.stops.push(c.post);
+                    }
+                    c.post = next;
                     k += 1;
                     continue;
                 }
@@ -3299,7 +3326,7 @@ impl Game {
                 let company = &mut self.companies[k];
                 if company.marching && (to.0 - anchor.0).hypot(to.1 - anchor.1) < 0.5 {
                     (company.post, company.marching) = (anchor, false);
-                    company.stops.clear();
+                    (company.stops, company.patrol) = (Vec::new(), false);
                 }
                 to
             }
