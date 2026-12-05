@@ -45,3 +45,18 @@ fn the_fog_hides_the_dead_but_marks_the_main_army() {
     game.look_out();
     assert_eq!(game.the_dead(), 2, "the fog switched off");
 }
+
+/// Out of sight the frame is fogged, but not its holes onto the painted
+/// world: that is fogged as it is painted.
+#[test]
+fn the_fog_leaves_the_painted_worlds_holes() {
+    use ashenfort::render::{fog::fog_pass, Camera, Frame};
+    let mut game = Game::with_world(World::blank(2048), 1);
+    (game.autonomy, game.locks_off) = (false, true);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 600.5, y: C + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.look_out();
+    let mut frame = Frame::new(4, 1);
+    (frame.hollow, frame.px) = (true, vec![[200, 120, 40, 255], [200, 120, 40, 0], [200, 120, 40, 255], [200, 120, 40, 0]]);
+    fog_pass(&game, &Camera { x: 1600.0, y: C, zoom: 1 }, &mut frame);
+    assert!(frame.px[0] != [200, 120, 40, 255] && frame.px[1] == [200, 120, 40, 0], "{:?}", frame.px);
+}
