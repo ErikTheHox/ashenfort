@@ -76,12 +76,26 @@ pub const GRASS: [Rgb; 4] = [[76, 100, 54], [80, 94, 50], [94, 88, 52], [88, 92,
 /// The bare earth's, the same way.
 pub const DIRT: [Rgb; 4] = [[96, 76, 54], [118, 98, 68], [100, 80, 56], [104, 96, 86]];
 
-/// `keys` (`GRASS`, `DIRT`) on this day of the year, `yf`
-/// (`Clock::year_frac`), over their summer's: how a painting of summer's
-/// grass or earth is turned to the frame's season.
-pub fn turned(keys: [Rgb; 4], yf: f32) -> [f32; 3] {
-    let (now, summer) = (key(keys, yf), keys[1]);
-    [0, 1, 2].map(|i| now[i] as f32 / summer[i] as f32)
+/// The land's rock, sand and gravel, the same way: weathered and mossy, close
+/// in tone to the land around them.
+pub const ROCK: [Rgb; 4] = [[112, 110, 100], [118, 114, 102], [112, 106, 98], [116, 118, 120]];
+pub const SAND: [Rgb; 4] = [[146, 132, 100], [156, 142, 106], [146, 130, 98], [150, 146, 136]];
+pub const GRAVEL: [Rgb; 4] = [[118, 108, 94], [126, 116, 100], [118, 106, 92], [120, 116, 112]];
+
+/// `keys` (`GRASS`, `DIRT`, ...) on this day of the year, `yf`
+/// (`Clock::year_frac`), over their colour in the season `from` (0 spring,
+/// 1 summer): how a painting of that season's ground is turned to the
+/// frame's season. (The painted grass and earth are summer's, the rock,
+/// sand and gravel spring's.)
+pub fn turned(keys: [Rgb; 4], from: usize, yf: f32) -> [f32; 3] {
+    let (now, then) = (key(keys, yf), keys[from]);
+    [0, 1, 2].map(|i| now[i] as f32 / then[i] as f32)
+}
+
+/// How much darker the wet ground is (the frame's ground, a stone road and,
+/// less, its roofs), 1 when dry: `Weather::wet`.
+pub fn soak(wet: f32) -> f32 {
+    1.0 - 0.14 * wet
 }
 
 fn key(keys: [Rgb; 4], yf: f32) -> Rgb {
@@ -115,12 +129,11 @@ impl Pal {
         let dirt = key(DIRT, yf);
         let packed = key([[114, 94, 68], [138, 118, 86], [118, 98, 70], [124, 116, 106]], yf);
         let bare = mix(dirt, grass, 0.25);
-        // Stone is weathered and mossy, close in tone to the land around it.
-        let rock = key([[112, 110, 100], [118, 114, 102], [112, 106, 98], [116, 118, 120]], yf);
+        let rock = key(ROCK, yf);
         let coal = [50, 48, 52];
         let iron = [134, 84, 60];
-        let sand = key([[146, 132, 100], [156, 142, 106], [146, 130, 98], [150, 146, 136]], yf);
-        let gravel = key([[118, 108, 94], [126, 116, 100], [118, 106, 92], [120, 116, 112]], yf);
+        let sand = key(SAND, yf);
+        let gravel = key(GRAVEL, yf);
         let water = key([[58, 82, 98], [56, 86, 100], [54, 74, 88], [142, 158, 168]], yf);
         // A range's rock is cold and bare, unlike the mossy rock of the land;
         // the sea is darker than any lake, and never freezes.
@@ -130,7 +143,7 @@ impl Pal {
 
         let weather = clock.weather();
         // Wet ground and wet thatch are darker.
-        let soak = 1.0 - 0.14 * weather.wet;
+        let soak = soak(weather.wet);
         let mut ground = [[[0u8; 3]; 16]; GROUND_KINDS];
         for lvl in 0..16 {
             let w = (lvl * 16 + 8) as f32;
