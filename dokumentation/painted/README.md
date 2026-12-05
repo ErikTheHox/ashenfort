@@ -45,3 +45,7 @@ everything else pixel art as before. A two-house town on map seed 5 at 3,072 px,
 | `rain_stone.png` | The two-house town at noon, pixel art and painted in pairs: day 22, dry, and day 23 just after a shower, the ground darker; below, the sand east of the town on day 24 before (left) and after (right) rock, sand and gravel turn with the season, cooler and greyer |
 | `paving_snow.png` | A strip of paving laid by hand below the town hall on day 28, as the frame draws it (above, snow in the joints) and painted (below, snow lying among the cobbles) |
 | `hemp.png` | Plots laid by hand on map seed 3 at noon on day 12, pixel art (above) and painted (below): ripe wheat, ripe potatoes, ripe hemp - blue-green since 2026-12-05, as the frame's - and growing hemp, its shadows no longer navy |
+| `coal_old.png` | Coal and iron, 2026-12-05: the coal seam nearest the start on map seed 3 (16,384 px, open land) at 07:00 in spring, before - the rock painted, the coal the frame's flat black; the cracks are the node's (a mine can stand there) |
+| `coal_painted.png` | The same seam after: the painted rock with coal veins through it, thinning out toward the seam's edge |
+| `coal_seam.png` | The next coal seam out: long, roughly parallel bands of coal and fine veins between, in the rock round them; an iron vein at the top right |
+| `iron_vein.png` | The iron vein nearest the start: rust-red veins through the rock, staining it round them |

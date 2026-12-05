@@ -1096,19 +1096,23 @@ fn strip_cover(c: u8) -> bool {
 }
 
 /// The ground the painted world paints (`Renderer::painted`): grass, poor
-/// soil, bare earth and the old roads. Water, sand, rock and the rest are
-/// drawn in the frame as they always were.
+/// soil, bare earth, the old roads, rock with its coal and iron, sand,
+/// gravel, paving and water. The mountains are drawn in the frame as they
+/// always were.
 #[inline]
 fn painted_ground(g: u8) -> bool {
-    matches!(g, G_GRASS | G_GRASS_DRY | G_DIRT | G_ROAD | G_ROCK | G_SAND | G_GRAVEL | G_PAVED | G_WATER | G_DEEP | G_SEA | G_DITCH)
+    matches!(g, G_GRASS | G_GRASS_DRY | G_DIRT | G_ROAD | G_ROCK | G_COAL | G_IRON | G_SAND | G_GRAVEL | G_PAVED | G_WATER | G_DEEP | G_SEA | G_DITCH)
 }
 
 /// Painted, which of the window's textures lies on open ground, besides
 /// the grass and the earth (0): rock 1, sand 2, gravel 3, paving 4,
 /// shallow water 5 (a stream's thin top too), deep water 6, the sea 8 (deep
-/// water that never freezes, as a moat's).
+/// water that never freezes, as a moat's); a coal seam 21 and an iron
+/// vein 22 (rock with veins through it).
 fn land_of(g: u8) -> u8 {
     match g {
+        G_COAL => 21,
+        G_IRON => 22,
         G_ROCK => 1,
         G_SAND => 2,
         G_GRAVEL => 3,

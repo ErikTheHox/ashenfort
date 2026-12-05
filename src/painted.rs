@@ -11,14 +11,14 @@
 //! shadows) and fogged as the frame is (`render::fog`). The frame is drawn
 //! over it as it always is.
 
-use ashenfort::config::{FIELD_TILE, FOG_LIGHT, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, PAINTED_CROWN, PAINTED_TILE, SIGHT_CELL, TREE_CELL, TREE_R_STEP};
+use ashenfort::config::{FIELD_TILE, FOG_LIGHT, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, ORE_FADE, ORE_TILE, PAINTED_CROWN, PAINTED_TILE, SIGHT_CELL, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
 use ashenfort::render::{palette, Camera, Frame, Renderer, Strip};
 use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::sim::wall;
 use ashenfort::time::season_pos;
-use ashenfort::rng::hash2;
+use ashenfort::rng::{hash2, smoothstep};
 use ashenfort::sim::Game;
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapFilterMode, TextureWrap};
 use macroquad::prelude::*;
@@ -160,6 +160,42 @@ void main() {
         + texture2D(c, (w + vec2(19.0, 83.0)) / tile).rgb * tint_c * k.b + texture2D(d, (w + vec2(71.0, 7.0)) / tile).rgb * tint_d * k.a;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
     gl_FragColor = vec4(f / max(cover, 0.004), clamp((cover - 0.5 + (fine - 0.5) * 0.5) * 3.0 + 0.5, 0.0, 1.0));
+}";
+
+/// The coal seams and the iron veins, laid over the rock (which lies under
+/// them as well): `Texture` holds how much of the frame round each pixel is
+/// coal (red) and iron (green), spread over `ORE_FADE` (`spread`), and how
+/// much of the pixels next to it is rock (blue, the rock's own share). Each
+/// of `coal` and `iron` is the rock's picture with its veins drawn through
+/// (`veined`), its alpha how far a vein's texel holds on as the seam thins
+/// out: deep in a seam every vein shows, toward its edge only the broadest
+/// cores, past it - into the rock round it, never past the rock - none. A
+/// texel of bare rock is the rock beneath, whatever it shows.
+const ORE: &str = "#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 uv;
+uniform sampler2D Texture;
+uniform sampler2D coal;
+uniform sampler2D iron;
+uniform sampler2D tone;
+uniform vec2 origin;
+uniform vec2 span;
+uniform float tile;
+uniform vec3 tint;
+void main() {
+    vec2 w = origin + uv * span;
+    vec4 k = texture2D(Texture, uv);
+    float rag = (texture2D(tone, w / 160.0 + vec2(0.31, 0.57)).r - 0.5) * 0.3;
+    vec4 c = texture2D(coal, w / tile);
+    vec4 i = texture2D(iron, w / tile);
+    float ac = clamp((c.a - 1.0 + min(k.r + rag, k.b)) * 10.0, 0.0, 1.0);
+    float ai = clamp((i.a - 1.0 + min(k.g + rag, k.b)) * 10.0, 0.0, 1.0);
+    float a = ac + ai * (1.0 - ac);
+    gl_FragColor = vec4(mix(c.rgb, i.rgb, ai * (1.0 - ac) / max(a, 0.004)) * tint, a);
 }";
 
 /// The water, laid over the ground: `Texture` holds how much of each frame
@@ -380,6 +416,7 @@ pub struct Painted {
     /// each, as a material's textures are its own, not each draw's.
     land: [Material; 5],
     water: Material,
+    ore: Material,
     strip: Material,
     forest: Material,
     shade: Material,
@@ -395,6 +432,8 @@ pub struct Painted {
     stone: [Texture2D; 4],
     /// Shallow and deep water, ice.
     waters: [Texture2D; 3],
+    /// The rock of a coal seam and of an iron vein (`veined`).
+    ores: [Texture2D; 2],
     snow: Texture2D,
     /// Each crop young, growing and ripe, with stubble (wheat's), a garden
     /// (potatoes') or nothing more (hemp's): `LANDS` 2 to 4.
@@ -444,18 +483,28 @@ fn upload(slot: &mut Option<Texture2D>, w: usize, h: usize, bytes: &[u8]) {
 /// The textures of `Renderer::land`'s codes, four codes to a texture
 /// (`shares`): the land (1 to 4); the water (5, 6) and the strips' mask
 /// (7); the fields: wheat and stubble (9 to 12), potatoes and gardens (13
-/// to 16), hemp (17 to 19).
-const LANDS: usize = 5;
+/// to 16), hemp (17 to 19); and the snow (20); coal and iron (21, 22: `ORE`).
+const LANDS: usize = 6;
+/// `Renderer::land`'s codes for coal and iron, and their texture.
+const COAL: u8 = 21;
+const IRON: u8 = 22;
+const ORES: usize = 5;
 
 /// Each frame pixel's share, 0 to 255, of the 3 x 3 round it (the middle
 /// 4, its sides 2, its corners 1, as the bare ground is softened) bearing
 /// each code of `codes` (`Renderer::land`, 1 to 20): code c in texture
-/// (c - 1) / 4's channel (c - 1) % 4. Only the textures of the codes in the
+/// (c - 1) / 4's channel (c - 1) % 4. Coal and iron count as rock as well,
+/// which lies under their veins, and their own texture is `ORE`'s (`ORES`,
+/// spread over `fade` frame pixels). Only the textures of the codes in the
 /// frame are written (bit 1 + t of the second answer) - most frames bear one
-/// or two of the five, and each is 4 bytes a pixel - and a pixel whose 3 x 3
+/// or two of the six, and each is 4 bytes a pixel - and a pixel whose 3 x 3
 /// is all one code at once. And which codes the frame bears (bit c).
-fn shares(codes: &[u8], fw: usize, fh: usize, out: &mut [Vec<u8>; LANDS]) -> u32 {
-    let shown = codes.par_chunks(fw).map(|row| row.iter().fold(0u32, |a, &c| a | 1 << c)).reduce(|| 0, |p, q| p | q) & !1;
+fn shares(codes: &[u8], fw: usize, fh: usize, fade: usize, out: &mut [Vec<u8>; LANDS]) -> u32 {
+    let mut shown = codes.par_chunks(fw).map(|row| row.iter().fold(0u32, |a, &c| a | 1 << c)).reduce(|| 0, |p, q| p | q) & !1;
+    let ore = |c: u8| c == COAL || c == IRON;
+    if shown & (1 << COAL | 1 << IRON) != 0 {
+        shown |= 1 << 1;
+    }
     let used = (0..LANDS).filter(|t| (shown >> (1 + 4 * t)) & 15 != 0).fold(0u32, |a, t| a | 1 << t);
     if used == 0 {
         return 0;
@@ -463,7 +512,7 @@ fn shares(codes: &[u8], fw: usize, fh: usize, out: &mut [Vec<u8>; LANDS]) -> u32
     for t in out.iter_mut() {
         t.resize(fw * fh * 4, 0);
     }
-    let [a, b, c, d, e] = out;
+    let [a, b, c, d, e, f] = out;
     let row = fw * 4;
     a.par_chunks_mut(row)
         .zip(b.par_chunks_mut(row))
@@ -481,9 +530,11 @@ fn shares(codes: &[u8], fw: usize, fh: usize, out: &mut [Vec<u8>; LANDS]) -> u32
                 let mut share = [0u32; LANDS * 4 + 1];
                 if round.iter().all(|&(c, _)| c == mid[x]) {
                     share[mid[x] as usize] = 16;
+                    share[1] += 16 * ore(mid[x]) as u32;
                 } else {
                     for (c, k) in round {
                         share[c as usize] += k;
+                        share[1] += k * ore(c) as u32;
                     }
                 }
                 for (t, out) in rows.iter_mut().enumerate().filter(|(t, _)| used & 1 << t != 0) {
@@ -493,7 +544,38 @@ fn shares(codes: &[u8], fw: usize, fh: usize, out: &mut [Vec<u8>; LANDS]) -> u32
                 }
             }
         });
+    if used & 1 << ORES != 0 {
+        let (coal, iron) = (spread(codes, fw, fh, fade, COAL), spread(codes, fw, fh, fade, IRON));
+        f.par_chunks_mut(4).zip(a.par_chunks(4)).enumerate().for_each(|(i, (out, rock))| {
+            out.copy_from_slice(&[coal[i], iron[i], rock[0], 255]);
+        });
+    }
     shown
+}
+
+/// Each frame pixel's share, 0 to 255, of the square `2 r + 1` a side round
+/// it bearing `code` (past the frame's edge, its edge pixels again, so a
+/// seam does not thin out at the window's edge).
+fn spread(codes: &[u8], fw: usize, fh: usize, r: usize, code: u8) -> Vec<u8> {
+    let (fw_i, r_i) = (fw as isize, r as isize);
+    let mut across = vec![0u16; fw * fh];
+    across.par_chunks_mut(fw).zip(codes.par_chunks(fw)).for_each(|(out, line)| {
+        let at = |x: isize| (line[x.clamp(0, fw_i - 1) as usize] == code) as u16;
+        let mut sum: u16 = (-r_i..=r_i).map(at).sum();
+        for (x, o) in out.iter_mut().enumerate() {
+            *o = sum;
+            sum = sum + at(x as isize + r_i + 1) - at(x as isize - r_i);
+        }
+    });
+    let whole = ((2 * r + 1) * (2 * r + 1)) as u32;
+    let mut out = vec![0u8; fw * fh];
+    out.par_chunks_mut(fw).enumerate().for_each(|(y, row)| {
+        for (x, o) in row.iter_mut().enumerate() {
+            let sum: u32 = (y as isize - r_i..=y as isize + r_i).map(|yy| across[yy.clamp(0, fh as isize - 1) as usize * fw + x] as u32).sum();
+            *o = (sum * 255 / whole) as u8;
+        }
+    });
+    out
 }
 
 /// A texture smoothed when drawn smaller (its mipmaps), and repeating when asked.
@@ -592,6 +674,153 @@ fn bled(mut img: image::RgbaImage) -> image::RgbaImage {
     img
 }
 
+/// A smooth noise, 0 to 1, repeating every `p` of its squares across and
+/// down; (x, y) in squares.
+fn wrapped(x: f32, y: f32, p: u32, seed: u32) -> f32 {
+    let (fx, fy) = (x.floor(), y.floor());
+    let (i, j, p) = (fx as i64, fy as i64, p as i64);
+    let (tx, ty) = (x - fx, y - fy);
+    let (sx, sy) = (tx * tx * (3.0 - 2.0 * tx), ty * ty * (3.0 - 2.0 * ty));
+    let v = |di: i64, dj: i64| (hash2((i + di).rem_euclid(p) as u32, (j + dj).rem_euclid(p) as u32, seed) & 0xFFFF) as f32 / 65535.0;
+    let top = v(0, 0) + (v(1, 0) - v(0, 0)) * sx;
+    let bottom = v(0, 1) + (v(1, 1) - v(0, 1)) * sx;
+    top + (bottom - top) * sy
+}
+
+/// `wrapped` in `octaves` layers, the first `p` squares across a picture
+/// (u, v from 0 to 1), each next twice as fine and half as strong: it
+/// repeats with the picture.
+fn layered(u: f32, v: f32, p: u32, octaves: u32, seed: u32) -> f32 {
+    let (mut sum, mut amp, mut norm, mut q) = (0.0, 1.0, 0.0, p);
+    for o in 0..octaves {
+        sum += wrapped(u * q as f32, v * q as f32, q, seed.wrapping_add(o * 7919)) * amp;
+        norm += amp;
+        amp *= 0.5;
+        q *= 2;
+    }
+    sum / norm
+}
+
+/// The rock's picture twice across and twice down, the rock of a coal seam
+/// or an iron vein (`ORE`, `ORE_TILE`), its seams drawn through it - not
+/// painted, drawn here from noise when the painted world is made. Each
+/// family of veins follows a line where a noise crosses its middle, as
+/// wide as `veins` says there - swelling, thinning, pinching out - its
+/// distance from the line taken from the noise's slope: broad seams
+/// wandering across, narrower veins between them, and fine ones. Coal is
+/// near black with the rock's grain in it and a glint here and there, the
+/// rock darkened just round it; iron rust red, mottled, staining the rock
+/// round it. The alpha: 1 on the rock, on a vein how far in from a seam's
+/// edge it holds on (`ORE`) - a broad seam's core the furthest.
+fn veined(rock: &image::RgbaImage, iron: bool) -> image::RgbaImage {
+    let (rw, rh) = (rock.width(), rock.height());
+    let side = 2 * rw as usize;
+    let seed = if iron { 0x1A0F } else { 0xC0A1 };
+    let lum = |p: &image::Rgba<u8>| 0.3 * p[0] as f32 + 0.59 * p[1] as f32 + 0.11 * p[2] as f32;
+    let mean = rock.pixels().map(lum).sum::<f32>() / (rw * rh) as f32;
+    // Each family: how many squares its noise has across the picture, how
+    // much the picture is bent under it, how wide it runs at most (in
+    // texels, half of it, four to a world pixel), and how far in its core
+    // and its edge hold on.
+    struct Family {
+        strata: (f32, f32),
+        squares: u32,
+        lines: f32,
+        bend: f32,
+        widest: f32,
+        core: f32,
+        edge: f32,
+    }
+    let families: [Family; 3] = if iron {
+        [
+            Family { strata: (4.0, -3.0), squares: 4, lines: 1.5, bend: 0.06, widest: 12.0, core: 1.0, edge: 0.55 },
+            Family { strata: (8.0, -5.0), squares: 8, lines: 2.0, bend: 0.04, widest: 5.0, core: 0.8, edge: 0.45 },
+            Family { strata: (0.0, 0.0), squares: 16, lines: 2.0, bend: 0.03, widest: 2.0, core: 0.45, edge: 0.4 },
+        ]
+    } else {
+        [
+            Family { strata: (7.0, 4.0), squares: 4, lines: 1.5, bend: 0.06, widest: 14.0, core: 1.0, edge: 0.55 },
+            Family { strata: (12.0, 7.0), squares: 8, lines: 2.0, bend: 0.04, widest: 6.0, core: 0.8, edge: 0.45 },
+            Family { strata: (0.0, 0.0), squares: 14, lines: 2.0, bend: 0.03, widest: 3.0, core: 0.45, edge: 0.4 },
+        ]
+    };
+    let at = |k: usize| k as f32 / side as f32;
+    // Each family's noise over the picture, and its width.
+    let fields: Vec<(Vec<f32>, Vec<f32>)> = families
+        .iter()
+        .enumerate()
+        .map(|(n, f)| {
+            let s = seed + 100 * n as u32;
+            let mut noise = vec![0.0f32; side * side];
+            let mut wide = vec![0.0f32; side * side];
+            noise.par_chunks_mut(side).zip(wide.par_chunks_mut(side)).enumerate().for_each(|(y, (row, widths))| {
+                for x in 0..side {
+                    let (u, v) = (at(x), at(y));
+                    let bu = u + f.bend * (layered(u, v, 3, 3, s + 1) - 0.5);
+                    let bv = v + f.bend * (layered(u, v, 3, 3, s + 2) - 0.5);
+                    row[x] = u * f.strata.0 + v * f.strata.1 + (layered(bu, bv, f.squares, 3, s + 3) - 0.5) * f.lines;
+                    widths[x] = f.widest * smoothstep(0.2, 0.65, layered(u, v, f.squares + 1, 2, s + 4)) - 0.8;
+                }
+            });
+            (noise, wide)
+        })
+        .collect();
+    let mut out = image::RgbaImage::new(side as u32, side as u32);
+    out.par_chunks_mut(side * 4).enumerate().for_each(|(y, row)| {
+        for x in 0..side {
+            let r = rock.get_pixel(x as u32 % rw, y as u32 % rh);
+            let base = [r[0] as f32, r[1] as f32, r[2] as f32];
+            let grain = lum(r) / mean.max(1.0);
+            // (The nearest vein's cover of this texel, how far in it holds
+            // on, and how near the texel is to a vein, in its widths.)
+            let (mut cover, mut hold, mut near) = (0.0f32, 1.0f32, f32::MAX);
+            for (f, (noise, wide)) in families.iter().zip(&fields) {
+                let i = y * side + x;
+                let n = |dx: isize, dy: isize| noise[((y as isize + dy).rem_euclid(side as isize) as usize) * side + (x as isize + dx).rem_euclid(side as isize) as usize];
+                // (Across the picture's edge the strata's term jumps by a
+                // whole number: the lines are the same, the slope is not.)
+                let step = |a: f32, b: f32| (a - b) - (a - b).round();
+                let slope = (step(n(1, 0), n(-1, 0)).powi(2) + step(n(0, 1), n(0, -1)).powi(2)).sqrt() / 2.0;
+                let d = (noise[i] - noise[i].round()).abs() / slope.max(1e-6);
+                let w = wide[i];
+                if w <= 0.0 {
+                    continue;
+                }
+                let c = (w - d + 0.5).clamp(0.0, 1.0);
+                if c > cover {
+                    cover = c;
+                    hold = f.edge + (f.core - f.edge) * (1.0 - d / w).clamp(0.0, 1.0);
+                }
+                near = near.min(d / w.max(1.5));
+            }
+            // The vein's own colour, with the rock's grain in it.
+            let h = hash2(x as u32 / 2, y as u32 / 2, seed + 9);
+            let vein = if iron {
+                let mottle = layered(at(x), at(y), 40, 2, seed + 7);
+                let rust = [112.0 + 52.0 * mottle, 50.0 + 42.0 * mottle, 28.0 + 22.0 * mottle];
+                rust.map(|c| c * (0.7 + 0.3 * grain))
+            } else if h % 211 == 0 {
+                [78.0, 82.0, 92.0]
+            } else {
+                [26.0, 25.0, 30.0].map(|c| c * (0.6 + 0.5 * grain))
+            };
+            // Round it, the rock darkened (coal) or stained (iron), fading
+            // out over a width or two.
+            let halo = (1.0 - (near - 1.0) / if iron { 2.0 } else { 0.5 }).clamp(0.0, 1.0);
+            let round = if iron {
+                let stain = [150.0, 96.0, 62.0];
+                std::array::from_fn::<f32, 3, _>(|k| base[k] + (stain[k] * grain - base[k]) * 0.3 * halo)
+            } else {
+                base.map(|c| c * (1.0 - 0.15 * halo))
+            };
+            let c: [f32; 3] = std::array::from_fn(|k| round[k] + (vein[k] - round[k]) * cover);
+            let a = if cover > 0.0 { hold } else if halo > 0.0 { 0.6 } else { 1.0 };
+            row[x * 4..x * 4 + 4].copy_from_slice(&[c[0] as u8, c[1] as u8, c[2] as u8, (a * 255.0) as u8]);
+        }
+    });
+    out
+}
+
 impl Painted {
     pub fn new() -> Painted {
         let material = |vertex: &str, fragment: &str, textures: &[&str], uniforms: Vec<UniformDesc>, color_blend: BlendState, alpha_blend: Option<BlendState>| {
@@ -632,6 +861,7 @@ impl Painted {
             laid(),
             kept(),
         );
+        let ore = material(VERTEX, ORE, &["coal", "iron", "tone"], [tiled(), vec![UniformDesc::new("tint", UniformType::Float3)]].concat(), laid(), kept());
         let strip = material(STRIP_VERTEX, STRIP, &["mask"], vec![UniformDesc::new("screen", UniformType::Float2)], laid(), kept());
         let forest = material(
             VERTEX,
@@ -685,6 +915,7 @@ impl Painted {
             ground,
             land,
             water,
+            ore,
             strip,
             forest,
             shade,
@@ -704,6 +935,13 @@ impl Painted {
             .map(|bytes| smooth(texture(bytes), true)),
             waters: [file("water"), file("deep"), file("ice")]
                 .map(|bytes| smooth(texture(bytes), true)),
+            ores: {
+                let rock = png(file("rock"));
+                [false, true].map(|iron| {
+                    let img = veined(&rock, iron);
+                    smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), true)
+                })
+            },
             snow: smooth(texture(file("snow")), true),
             fields: {
                 let f = [
@@ -800,7 +1038,9 @@ impl Painted {
         });
         upload(&mut self.light, fw, fh, &self.bytes);
         // The land and the water besides the grass and the earth.
-        let shown = shares(&renderer.land, fw, fh, &mut self.land_bytes);
+        // (Coal and iron's veins thin out over ORE_FADE world pixels.)
+        let fade = (ORE_FADE / cam.zoom as f32).ceil().max(1.0) as usize;
+        let shown = shares(&renderer.land, fw, fh, fade, &mut self.land_bytes);
         let has = |t: usize| (shown >> (1 + 4 * t)) & 15 != 0;
         for t in (0..LANDS).filter(|&t| has(t)) {
             upload(&mut self.lands[t], fw, fh, &self.land_bytes[t]);
@@ -903,6 +1143,14 @@ impl Painted {
                 }
                 draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
             }
+        }
+        // Coal and iron: their veins over the rock.
+        if let Some(shares) = self.lands[ORES].as_ref().filter(|_| has(ORES)) {
+            tiled(&self.ore, ORE_TILE);
+            self.ore.set_texture("coal", self.ores[0].clone());
+            self.ore.set_texture("iron", self.ores[1].clone());
+            self.ore.set_uniform("tint", Vec3::from(palette::turned(palette::ROCK, 0, yf)) * soak);
+            draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
         if let Some(shares) = self.lands[1].as_ref().filter(|_| water) {
             tiled(&self.water, PAINTED_TILE);

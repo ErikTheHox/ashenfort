@@ -16205,3 +16205,29 @@ fn painted_people_are_left_to_the_window() {
     assert_eq!(figures, 2, "painted, the window was given {figures} figures");
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
+
+/// With the painting on (F3), a coal seam and an iron vein are holes in the
+/// frame as the rock beside them is, marked for the window to paint as the
+/// rock with its veins through it (`Renderer::land` 21 and 22, the rock 1).
+/// With it off, the frame draws all three.
+#[test]
+fn painted_coal_and_iron_are_left_to_the_window() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    let mut game = Game::with_world(World::blank(256), 1);
+    for (x, g) in [(120, G_COAL), (128, G_ROCK), (136, G_IRON)] {
+        let i = game.world.idx(x, 128);
+        game.world.ground[i] = g;
+    }
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(&game, &cam, &mut frame, 0.0);
+        let (ox, oy) = cam.origin(96, 96);
+        let at = |x: i32| ((128 - oy) * 96 + x - ox) as usize;
+        [120, 128, 136].map(|x| (frame.px[at(x)][3], r.land.get(at(x)).copied().unwrap_or(0)))
+    };
+    assert_eq!(draw(true), [(0, 21), (0, 1), (0, 22)], "painted");
+    assert!(draw(false).iter().all(|&(alpha, _)| alpha != 0), "unpainted: {:?}", draw(false));
+}

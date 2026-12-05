@@ -3131,6 +3131,16 @@ pub const PAINTED_TILE: f32 = 128.0;
 /// The painted fields' and gardens' textures repeat every this many world
 /// pixels: a row every 8 or so (the pixel art's every 2 or 3).
 pub const FIELD_TILE: f32 = 64.0;
+/// The painted coal and iron (the owner, 2026-12-05: "make it half rock
+/// and make coal part of it, more like veins") are the rock's picture with
+/// seams drawn through it, repeating every this many world pixels: twice
+/// the rock's, more than a seam is across, so no seam shows the same veins
+/// twice.
+pub const ORE_TILE: f32 = 256.0;
+/// A painted seam's veins thin out over about this many world pixels on
+/// either side of its edge, the finest first, the broadest running on a
+/// little into the rock round it: not cut off where the seam ends.
+pub const ORE_FADE: f32 = 12.0;
 /// A painted tree's picture is this many times its crown's radius across:
 /// a little over the crown in the tree map, as leaves stray past it.
 pub const PAINTED_CROWN: f32 = 2.35;
