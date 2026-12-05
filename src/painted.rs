@@ -534,7 +534,10 @@ pub async fn fetch() {
                 got.insert(name, bytes);
             }
             // (One missing, and the painted world never shows: the frame draws it.)
-            Err(e) => return error!("the painted world's {name}.png: {e}"),
+            Err(e) => {
+                error!("the painted world's {name}.png: {e}");
+                return;
+            }
         }
     }
     let _ = FETCHED.set(got);
