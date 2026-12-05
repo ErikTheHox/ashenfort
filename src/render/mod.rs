@@ -429,15 +429,15 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     // (A mountain's faces are lit by its own height map, not the land's.)
     let mut peak = false;
     // Painted, a tree's crown, open ground with no snow on it and what
-    // stands up of a painted building (`cut`: its roof and walls, not its
-    // beds; but a door, a window or a rune lit at night, and embers) are
-    // holes in the frame, white but for the shading of the
+    // stands up of a painted building (`cut`: its roofs and walls, not its
+    // beds or yards; but a door, a window or a rune lit at night, and
+    // embers) are holes in the frame, white but for the shading of the
     // slopes and the shadows on them: the light that falls on the painting
     // there.
     let cov = w.cover[i];
     let hollow = scene.painted
         && (can != 0
-            || (cut && stands_up(cov) && cov != M_EMBER && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
+            || (cut && stands_up(cov) && !floor(cov) && cov != M_EMBER && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
             || (cov == C_NONE && painted_ground(w.ground[i]) && !(wear < WEAR_DIRT && snow_lies(w, pal, x, y, snow_roll))));
     let c: Rgb = if hollow {
         (f, alpha) = (256, 0);
@@ -976,7 +976,12 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
             continue;
         }
         placed.push(p);
-        b.pose.pixels(0.0, |x, y, _, _| {
+        // (Its work floor - a yard - stays the frame's, with what stands on it.)
+        let yard = b.pose.floor_part().map(|k| b.pose.parts()[k]);
+        b.pose.pixels(0.0, |x, y, u, v| {
+            if yard.is_some_and(|f| f.holds(u, v, 0.0)) {
+                return;
+            }
             let (fx, fy) = ((x - ox).div_euclid(z), (y - oy).div_euclid(z));
             if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
                 cut[fy as usize * fw + fx as usize] = 1;

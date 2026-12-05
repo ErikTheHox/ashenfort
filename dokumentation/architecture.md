@@ -3262,16 +3262,19 @@ magnified and `cam.zoom <= PAINTED_ZOOM`.
   `world_pass` also fills `Renderer::dirt`, a byte a frame pixel: how bare the ground there is
   (dirt and road 255; worn ground from `WEAR_TRAMPLED`, 0, to `WEAR_PACKED`, 255).
 - **Buildings** (`render/pictures.rs`, since 2026-12-05): `PICTURES` lists each building
-  picture - its kind, a cottage's shape (`Pose::house_shape`) and a home's roof
-  (`Building::style`, the tier less one), how many world pixels it spans, its PNG. Each was
+  picture - its kind, its form (a cottage's shape, `Pose::house_shape`; any other kind's
+  layout, `Pose::layout`) and a home's roof (`Building::style`, the tier less one), how many
+  world pixels it spans, its PNG. Each was
   painted over the building's plan at its first pose (dx 0, dy 1, not mirrored), the pixel the
   pose stands in at its middle. `pictures::placed` gives a finished building's picture, if
   there is one of it as it stands: its middle (half a pixel up and left of the pose, turned
   with it), its turn `atan2(-dx, dy)`, mirrored when `Pose::mirror` and a cottage's own flip
   differ. Before `world_pass`, `Renderer::render` lists those in view (`Renderer::placed`) and
-  marks their footprints' pixels (`Pose::pixels`) in a frame-sized mask that `world_pixel`
-  leaves open where the building stands up (`stands_up`: roof, walls, chimney); its beds and
+  marks their footprints' pixels (`Pose::pixels`), but the work floor's (`Pose::floor_part`),
+  in a frame-sized mask that `world_pixel` leaves open where the building stands up
+  (`stands_up`: roofs, walls, chimneys, ovens) but not on a yard (`floor`); its beds, yards and
   what is round it (a kitchen garden, a woodbox, a porch, things by a door) stay the frame's.
+  The window trims each picture to its footprint in its layout.
 - **The window** (`app.rs`): after the clear, `Painted::draw`, then the frame over it through
   `Painted::over` (below). `draw` makes the light texture first: each open pixel's colour, each
   solid one given that of the nearest open pixel to its left in its row (so the light runs on

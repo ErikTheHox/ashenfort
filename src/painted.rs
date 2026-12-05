@@ -12,7 +12,7 @@ use ashenfort::config::{PAINTED_CROWN, PAINTED_TILE, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
 use ashenfort::render::{Camera, Frame, Renderer};
-use ashenfort::sim::building::Pose;
+use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::rng::hash2;
 use ashenfort::sim::Game;
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapFilterMode, TextureWrap};
@@ -152,7 +152,9 @@ fn png(bytes: &[u8]) -> image::RgbaImage {
 fn trimmed(n: usize) -> image::RgbaImage {
     let q = &PICTURES[n];
     let mut img = png(q.png);
-    let first = Pose { kind: q.kind, span: 0, x: 0.0, y: 0.0, dx: 0.0, dy: 1.0, mirror: false };
+    // (In its layout; a cottage's `span` is its garden's side, not its shape.)
+    let span = if q.kind == Kind::House { 0 } else { q.form };
+    let first = Pose { kind: q.kind, span, x: 0.0, y: 0.0, dx: 0.0, dy: 1.0, mirror: false };
     let (w, h) = (img.width(), img.height());
     let at = |k: u32, n: u32| -0.5 - q.side / 2.0 + (k as f32 + 0.5) * q.side / n as f32;
     for (i, j, p) in img.enumerate_pixels_mut() {

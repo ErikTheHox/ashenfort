@@ -13,14 +13,17 @@
 //! Since 2026-12-05 a picture is the game's own plan of what stands up,
 //! repainted by PixelLab (an edit by text, its outline kept) and laid back
 //! on the plan: so it keeps to it, and a cottage's three roofs to one
-//! another (`dokumentation/painted-plan.md`, *Making a picture*).
+//! another (`dokumentation/painted-plan.md`, *Making a picture*). A work
+//! floor (a smithy's yard and the like) and what stands on it are the
+//! frame's, as a cottage's beds are.
 
-use crate::sim::building::{Building, Kind};
+use crate::sim::building::{Building, Kind, FARM_LAYOUT};
 
 pub struct Picture {
     pub kind: Kind,
-    /// The cottage's shape it shows (`Pose::house_shape`); 0 for the rest.
-    pub house: u8,
+    /// The cottage's shape it shows (`Pose::house_shape`), or the layout
+    /// (`Pose::layout`) for the rest.
+    pub form: u8,
     /// The roof it shows, for a home (`Building::style`: a cottage's roof
     /// tier, as it shows); any for the rest, whose roof is only a look.
     pub roof: Option<u8>,
@@ -29,28 +32,51 @@ pub struct Picture {
     pub png: &'static [u8],
 }
 
-/// A cottage's picture: its shape (1 the L, 2 the narrow, 4 the T) under
-/// its roof (0 thatch, 1 shingles, 2 tiles).
-macro_rules! cottage {
-    ($shape:expr, $roof:expr, $file:literal) => {
-        Picture { kind: Kind::House, house: $shape, roof: Some($roof), side: 48.0, png: include_bytes!(concat!("../../assets/painted/buildings/", $file)) }
+/// A picture: of what kind, in what form, under what roof, how many world
+/// pixels across, from which file in `assets/painted/buildings/`.
+macro_rules! picture {
+    ($kind:ident, $form:expr, $roof:expr, $side:expr, $file:literal) => {
+        Picture { kind: Kind::$kind, form: $form, roof: $roof, side: $side, png: include_bytes!(concat!("../../assets/painted/buildings/", $file, ".png")) }
     };
 }
 
 /// The pictures so far (2026-12-05): the rest of the buildings come in
-/// batches (`painted-plan.md`); until then they are drawn as before.
-pub const PICTURES: [Picture; 11] = [
-    Picture { kind: Kind::TownHall, house: 0, roof: None, side: 64.0, png: include_bytes!("../../assets/painted/buildings/town_hall.png") },
-    Picture { kind: Kind::Tower, house: 0, roof: None, side: 48.0, png: include_bytes!("../../assets/painted/buildings/tower.png") },
-    cottage!(1, 0, "house_l_thatch.png"),
-    cottage!(1, 1, "house_l_shingles.png"),
-    cottage!(1, 2, "house_l_tiles.png"),
-    cottage!(4, 0, "house_t_thatch.png"),
-    cottage!(4, 1, "house_t_shingles.png"),
-    cottage!(4, 2, "house_t_tiles.png"),
-    cottage!(2, 0, "house_narrow_thatch.png"),
-    cottage!(2, 1, "house_narrow_shingles.png"),
-    cottage!(2, 2, "house_narrow_tiles.png"),
+/// batches (`painted-plan.md`); until then they are drawn as before. A
+/// cottage in each shape (1 the L, 2 the narrow, 4 the T) under each roof
+/// (0 thatch, 1 shingles, 2 tiles); a farm only as farms stand since
+/// 2026-11-25 (`FARM_LAYOUT`): one from an older save is drawn as before.
+pub const PICTURES: [Picture; 31] = [
+    picture!(TownHall, 0, None, 64.0, "town_hall"),
+    picture!(Tower, 0, None, 48.0, "tower"),
+    picture!(House, 1, Some(0), 48.0, "house_l_thatch"),
+    picture!(House, 1, Some(1), 48.0, "house_l_shingles"),
+    picture!(House, 1, Some(2), 48.0, "house_l_tiles"),
+    picture!(House, 4, Some(0), 48.0, "house_t_thatch"),
+    picture!(House, 4, Some(1), 48.0, "house_t_shingles"),
+    picture!(House, 4, Some(2), 48.0, "house_t_tiles"),
+    picture!(House, 2, Some(0), 48.0, "house_narrow_thatch"),
+    picture!(House, 2, Some(1), 48.0, "house_narrow_shingles"),
+    picture!(House, 2, Some(2), 48.0, "house_narrow_tiles"),
+    picture!(Farm, FARM_LAYOUT, None, 64.0, "farm"),
+    picture!(Warehouse, 0, None, 48.0, "barn"),
+    picture!(Mill, 0, None, 48.0, "windmill"),
+    picture!(Bakery, 0, None, 64.0, "bakery"),
+    picture!(Brewery, 0, None, 96.0, "brewery_0"),
+    picture!(Brewery, 1, None, 96.0, "brewery_1"),
+    picture!(Smithy, 0, None, 64.0, "smithy_0"),
+    picture!(Smithy, 1, None, 96.0, "smithy_1"),
+    picture!(Smelter, 0, None, 64.0, "smelter"),
+    picture!(CharcoalBurner, 0, None, 64.0, "charcoal_burner"),
+    picture!(Carpenter, 0, None, 64.0, "carpenter"),
+    picture!(Woodwright, 0, None, 64.0, "woodwright"),
+    picture!(Tannery, 0, None, 64.0, "tannery"),
+    picture!(Spinner, 0, None, 48.0, "spinner"),
+    picture!(Weaver, 0, None, 48.0, "weaver"),
+    picture!(Leatherworker, 0, None, 64.0, "leatherworker"),
+    picture!(TileKiln, 0, None, 64.0, "brick_kiln"),
+    picture!(Mason, 0, None, 96.0, "mason"),
+    picture!(Weaponsmith, 0, None, 64.0, "weaponsmith"),
+    picture!(Arrowsmith, 0, None, 64.0, "fletcher"),
 ];
 
 /// A picture as it lies: which, its middle in the world, its turn (radians,
@@ -71,8 +97,8 @@ pub fn placed(b: &Building) -> Option<Placed> {
         return None;
     }
     let p = b.pose;
-    let (house, flip) = if p.kind == Kind::House { p.house_shape() } else { (0, false) };
-    let picture = PICTURES.iter().position(|q| q.kind == p.kind && q.house == house && q.roof.is_none_or(|r| r == b.style))?;
+    let (form, flip) = if p.kind == Kind::House { p.house_shape() } else { (p.layout(), false) };
+    let picture = PICTURES.iter().position(|q| q.kind == p.kind && q.form == form && q.roof.is_none_or(|r| r == b.style))?;
     // What lay at (sx, sy) from the pose in the picture lies at
     // pose + s sx (dy, -dx) + sy (dx, dy), s -1 mirrored (`Pose::world`):
     // its middle, half a pixel up and to the left of the pose.
