@@ -97,6 +97,65 @@ void main() {
     gl_FragColor = vec4(f / max(cover, 0.004) * (0.6 + 0.35 * k.a) * (0.9 + 0.2 * broad), min(cover, 1.0));
 }";
 
+/// The land besides the grass and the earth, laid over them: `Texture`
+/// holds how much of each frame pixel is rock, sand, gravel and paving
+/// (`Renderer::land`, softened), the edge made ragged as the earth's is.
+const LAND: &str = "#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 uv;
+uniform sampler2D Texture;
+uniform sampler2D rock;
+uniform sampler2D sand;
+uniform sampler2D gravel;
+uniform sampler2D paving;
+uniform sampler2D tone;
+uniform vec2 origin;
+uniform vec2 span;
+uniform float tile;
+void main() {
+    vec2 w = origin + uv * span;
+    vec4 k = texture2D(Texture, uv);
+    float cover = k.r + k.g + k.b + k.a;
+    vec3 f = texture2D(rock, w / tile).rgb * k.r + texture2D(sand, (w + vec2(53.0, 29.0)) / tile).rgb * k.g
+        + texture2D(gravel, (w + vec2(19.0, 83.0)) / tile).rgb * k.b + texture2D(paving, (w + vec2(71.0, 7.0)) / tile).rgb * k.a;
+    float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
+    gl_FragColor = vec4(f / max(cover, 0.004), clamp((cover - 0.5 + (fine - 0.5) * 0.5) * 3.0 + 0.5, 0.0, 1.0));
+}";
+
+/// The water, laid over the ground: `Texture` holds how much of each frame
+/// pixel is shallow and deep water (`Renderer::land`, softened); each is
+/// its texture twice, at two scales, drifting apart (`drift`, by the
+/// world's own time), so the ripples move.
+const WATER: &str = "#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 uv;
+uniform sampler2D Texture;
+uniform sampler2D water;
+uniform sampler2D deep;
+uniform sampler2D tone;
+uniform vec2 origin;
+uniform vec2 span;
+uniform float tile;
+uniform vec2 drift;
+void main() {
+    vec2 w = origin + uv * span;
+    vec4 k = texture2D(Texture, uv);
+    float cover = k.r + k.g;
+    vec2 a = (w + drift) / tile;
+    vec2 b = (w - drift.yx + vec2(41.0, 17.0)) / (tile * 1.25);
+    vec3 f = (texture2D(water, a).rgb + texture2D(water, b).rgb) * 0.5 * k.r + (texture2D(deep, a).rgb + texture2D(deep, b).rgb) * 0.5 * k.g;
+    float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
+    gl_FragColor = vec4(f / max(cover, 0.004), clamp((cover - 0.5 + (fine - 0.5) * 0.3) * 4.0 + 0.5, 0.0, 1.0));
+}";
+
 /// A picture drawn over the painting as usual, but leaving the window's
 /// alpha whole (`Painted::over`): where it is partly see-through it would
 /// else let through what lies behind the window - a browser page's
@@ -144,6 +203,8 @@ const REPEAT: i32 = 5;
 
 pub struct Painted {
     ground: Material,
+    land: Material,
+    water: Material,
     forest: Material,
     shade: Material,
     over: Material,
@@ -151,6 +212,9 @@ pub struct Painted {
     earth: Texture2D,
     tone: Texture2D,
     trees: Texture2D,
+    /// Rock, sand, gravel and paving; shallow and deep water.
+    stone: [Texture2D; 4],
+    waters: [Texture2D; 2],
     /// Each kind of wood from afar: oak (with its maples), birch, spruce.
     woods: [Texture2D; 3],
     /// The buildings' pictures, by `PICTURES`, each trimmed to its footprint.
@@ -164,6 +228,55 @@ pub struct Painted {
     /// From afar, the woods in the frame (`FOREST`'s `Texture`).
     crowns: Option<Texture2D>,
     crown_bytes: Vec<u8>,
+    /// The land and the water in the frame (`LAND`'s and `WATER`'s `Texture`).
+    lands: [Option<Texture2D>; 2],
+    land_bytes: [Vec<u8>; 2],
+}
+
+/// A texture of the frame's size, made anew when the frame's size changes,
+/// else written over; smoothed between its pixels.
+fn upload(slot: &mut Option<Texture2D>, w: usize, h: usize, bytes: &[u8]) {
+    match slot {
+        Some(t) if t.width() as usize == w && t.height() as usize == h => t.update_from_bytes(w as u32, h as u32, bytes),
+        _ => {
+            let t = Texture2D::from_rgba8(w as u16, h as u16, bytes);
+            t.set_filter(FilterMode::Linear);
+            *slot = Some(t);
+        }
+    }
+}
+
+/// Each frame pixel's share, 0 to 255, of the 3 x 3 round it (the middle
+/// 4, its sides 2, its corners 1, as the bare ground is softened) bearing
+/// each code 1 to 8 of `codes` (`Renderer::land`): 1 to 4 in the first
+/// texture's channels, 5 to 8 in the second's. And whether any pixel
+/// bears one of 1 to 4, and one of 5 to 8.
+fn shares(codes: &[u8], fw: usize, fh: usize, [a, b]: &mut [Vec<u8>; 2]) -> [bool; 2] {
+    a.resize(fw * fh * 4, 0);
+    b.resize(fw * fh * 4, 0);
+    let at = |x: usize, y: usize| codes[y.min(fh - 1) * fw + x.min(fw - 1)] as usize;
+    a.par_chunks_mut(fw * 4)
+        .zip(b.par_chunks_mut(fw * 4))
+        .enumerate()
+        .map(|(y, (ra, rb))| {
+            let (u, d) = (y.saturating_sub(1), y + 1);
+            let mut any = [false; 2];
+            for x in 0..fw {
+                let l = x.saturating_sub(1);
+                let mut share = [0u32; 9];
+                for (cx, cy, k) in [(x, y, 4), (l, y, 2), (x + 1, y, 2), (x, u, 2), (x, d, 2), (l, u, 1), (x + 1, u, 1), (l, d, 1), (x + 1, d, 1)] {
+                    share[at(cx, cy)] += k;
+                }
+                for c in 0..4 {
+                    ra[x * 4 + c] = (share[1 + c] * 255 / 16) as u8;
+                    rb[x * 4 + c] = (share[5 + c] * 255 / 16) as u8;
+                }
+                any[0] |= share[1..5].iter().any(|&s| s > 0);
+                any[1] |= share[5..9].iter().any(|&s| s > 0);
+            }
+            any
+        })
+        .reduce(|| [false; 2], |p, q| [p[0] || q[0], p[1] || q[1]])
 }
 
 /// A texture smoothed when drawn smaller (its mipmaps), and repeating when asked.
@@ -233,14 +346,12 @@ impl Painted {
             BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
             None,
         );
-        let forest = material(
-            VERTEX,
-            FOREST,
-            &["oak", "birch", "spruce", "tone"],
-            vec![UniformDesc::new("origin", UniformType::Float2), UniformDesc::new("span", UniformType::Float2), UniformDesc::new("tile", UniformType::Float1)],
-            BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha)),
-            Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
-        );
+        let tiled = || vec![UniformDesc::new("origin", UniformType::Float2), UniformDesc::new("span", UniformType::Float2), UniformDesc::new("tile", UniformType::Float1)];
+        let laid = || BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
+        let kept = || Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One));
+        let land = material(VERTEX, LAND, &["rock", "sand", "gravel", "paving", "tone"], tiled(), laid(), kept());
+        let water = material(VERTEX, WATER, &["water", "deep", "tone"], [tiled(), vec![UniformDesc::new("drift", UniformType::Float2)]].concat(), laid(), kept());
+        let forest = material(VERTEX, FOREST, &["oak", "birch", "spruce", "tone"], tiled(), laid(), kept());
         let shade = material(VERTEX, SHADE, &[], vec![], BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::DestinationColor), BlendFactor::Zero), None);
         let over = material(
             VERTEX,
@@ -273,6 +384,8 @@ impl Painted {
         }
         Painted {
             ground,
+            land,
+            water,
             forest,
             shade,
             over,
@@ -280,6 +393,14 @@ impl Painted {
             earth: smooth(texture(include_bytes!("../assets/painted/dirt.png")), true),
             tone: smooth(Texture2D::from_rgba8(64, 64, &tone), true),
             trees: smooth(Texture2D::from_rgba8(side as u16, side as u16, atlas.as_raw()), false),
+            stone: [
+                include_bytes!("../assets/painted/rock.png").as_slice(),
+                include_bytes!("../assets/painted/sand.png"),
+                include_bytes!("../assets/painted/gravel.png"),
+                include_bytes!("../assets/painted/paving.png"),
+            ]
+            .map(|bytes| smooth(texture(bytes), true)),
+            waters: [include_bytes!("../assets/painted/water.png").as_slice(), include_bytes!("../assets/painted/deep.png")].map(|bytes| smooth(texture(bytes), true)),
             woods: [
                 include_bytes!("../assets/painted/forest_oak.png").as_slice(),
                 include_bytes!("../assets/painted/forest_birch.png"),
@@ -296,6 +417,8 @@ impl Painted {
             bytes: Vec::new(),
             crowns: None,
             crown_bytes: Vec::new(),
+            lands: [None, None],
+            land_bytes: [Vec::new(), Vec::new()],
         }
     }
 
@@ -329,10 +452,13 @@ impl Painted {
                 out[x * 4 + 3] = (soft / 16) as u8;
             }
         });
-        if self.light.as_ref().is_none_or(|t| t.width() as usize != fw || t.height() as usize != fh) {
-            let t = Texture2D::from_rgba8(fw as u16, fh as u16, &self.bytes);
-            t.set_filter(FilterMode::Linear);
-            self.light = Some(t);
+        upload(&mut self.light, fw, fh, &self.bytes);
+        // The land and the water besides the grass and the earth.
+        let shown = if renderer.land.par_iter().any(|&c| c != 0) { shares(&renderer.land, fw, fh, &mut self.land_bytes) } else { [false; 2] };
+        for k in 0..2 {
+            if shown[k] {
+                upload(&mut self.lands[k], fw, fh, &self.land_bytes[k]);
+            }
         }
         // From afar, the woods: each kind's share of the pixels round each,
         // softened as the bare ground is, and how lit their crowns are.
@@ -361,17 +487,9 @@ impl Painted {
                     out[x * 4..x * 4 + 4].copy_from_slice(&[(share[0] * 255 / 16) as u8, (share[1] * 255 / 16) as u8, (share[2] * 255 / 16) as u8, lit as u8]);
                 }
             });
-            if self.crowns.as_ref().is_none_or(|t| t.width() as usize != fw || t.height() as usize != fh) {
-                let t = Texture2D::from_rgba8(fw as u16, fh as u16, &self.crown_bytes);
-                t.set_filter(FilterMode::Linear);
-                self.crowns = Some(t);
-            }
-            if let Some(t) = &self.crowns {
-                t.update_from_bytes(fw as u32, fh as u32, &self.crown_bytes);
-            }
+            upload(&mut self.crowns, fw, fh, &self.crown_bytes);
         }
         let Some(light) = &self.light else { return };
-        light.update_from_bytes(fw as u32, fh as u32, &self.bytes);
         let whole = DrawTextureParams { dest_size: Some(vec2(fw as f32 * px, fh as f32 * px)), ..Default::default() };
 
         // The ground.
@@ -386,16 +504,36 @@ impl Painted {
         self.ground.set_texture("earth", self.earth.clone());
         self.ground.set_texture("tone", self.tone.clone());
         draw_texture_ex(light, 0.0, 0.0, WHITE, whole.clone());
+        let tiled = |m: &Material, tile: f32| {
+            let lot = tile as i32 * REPEAT;
+            gl_use_material(m);
+            m.set_uniform("origin", vec2(ox.rem_euclid(lot) as f32, oy.rem_euclid(lot) as f32));
+            m.set_uniform("span", vec2(fw as f32 * z, fh as f32 * z));
+            m.set_uniform("tile", tile);
+            m.set_texture("tone", self.tone.clone());
+        };
+        if let Some(shares) = self.lands[0].as_ref().filter(|_| shown[0]) {
+            tiled(&self.land, PAINTED_TILE);
+            for (name, t) in ["rock", "sand", "gravel", "paving"].into_iter().zip(&self.stone) {
+                self.land.set_texture(name, t.clone());
+            }
+            draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
+        }
+        if let Some(shares) = self.lands[1].as_ref().filter(|_| shown[1]) {
+            tiled(&self.water, PAINTED_TILE);
+            // (Drifting some 2 world pixels a second one way and 1.2 the other.)
+            let (lot, t) = ((PAINTED_TILE as i32 * REPEAT) as f32, renderer.time());
+            self.water.set_uniform("drift", vec2((t * 2.0) % lot, (t * 1.2) % lot));
+            for (name, t) in ["water", "deep"].into_iter().zip(&self.waters) {
+                self.water.set_texture(name, t.clone());
+            }
+            draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
+        }
         if let Some(crowns) = self.crowns.as_ref().filter(|_| far) {
-            let lot = FOREST_TILE as i32 * REPEAT;
-            gl_use_material(&self.forest);
-            self.forest.set_uniform("origin", vec2(ox.rem_euclid(lot) as f32, oy.rem_euclid(lot) as f32));
-            self.forest.set_uniform("span", vec2(fw as f32 * z, fh as f32 * z));
-            self.forest.set_uniform("tile", FOREST_TILE);
+            tiled(&self.forest, FOREST_TILE);
             for (name, wood) in ["oak", "birch", "spruce"].into_iter().zip(&self.woods) {
                 self.forest.set_texture(name, wood.clone());
             }
-            self.forest.set_texture("tone", self.tone.clone());
             draw_texture_ex(crowns, 0.0, 0.0, WHITE, whole.clone());
         }
 
