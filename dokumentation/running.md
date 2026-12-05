@@ -565,7 +565,7 @@ Run by hand:
 - `targets_have_their_share_of_the_errands`: With more building to do than hands, one errand in TARGET_TRIPS at least is still a load to a target (the owner, 2026-12-03).
 - `a_yard_by_a_woodcutter_empties_its_wood`: A storage yard with only a woodcutter near empties its wood toward the houses, into the hall's yards - but for what the player's target keeps.
 - `a_store_by_a_mill_pulls_grain`: A warehouse beside a mill pulls grain from the hall, and haulers bring the mill its grain.
-- `horses_eat_only_hay`: A mine's pair of horses eats MINE_HAY_PER_HORSE hay each a day - all of it or none: short of enough for both, none is eaten.
+- `horses_eat_only_hay`: A mine's pair of horses eats MINE_HAY_PER_HORSE hay each a day - all of it or none: short of enough for both, none is eaten - till hay comes later that day: then they eat and work the same day.
 - `farms_make_hay_for_horses`: While the village has horses to feed, farms make hay: they mow the grass on their land in summer, and wheat leaves straw.
 - `breweries_need_barrels_which_add_room`: Barrels: each in a store adds room for food and ale, and a brewery fills one with every batch - without barrels it brews nothing.
 - `breweries_brew_wheat_and_potatoes`: Ale is brewed of wheat as well as of potatoes: a stack of each at the brewery, and a batch of the one, then of the other (the owner, 2026-12-03).

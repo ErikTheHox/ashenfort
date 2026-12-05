@@ -2053,7 +2053,10 @@ fn a_store_by_a_mill_pulls_grain() {
 /// A mine's pair of horses eats MINE_HAY_PER_HORSE hay each a day - all of
 /// it or none: short of enough for both, none is eaten. Unfed (grain is no
 /// feed), the pair does not walk the capstan and the mine digs no faster
-/// for it. In spring and summer they graze their pen instead, while it is grass.
+/// for it - till hay comes later that day: then they eat, and work (from
+/// 2026-12-05; the next morning before, and a pair led there after the
+/// morning's feeding showed unfed all its first day). In spring and summer
+/// they graze their pen instead, while it is grass.
 #[test]
 fn horses_eat_only_hay() {
     let mut world = World::blank(512);
@@ -2072,8 +2075,9 @@ fn horses_eat_only_hay() {
     game.apply(Command::LockPopulation(true)).unwrap();
     // (Not the hay the settlers brought.)
     game.set_stock(Cargo::Hay, 0);
+    // (Fed this morning: else they eat as soon as there is hay.)
     if let Some(b) = game.buildings[mine as usize].as_mut() {
-        (b.horses, b.yard_clear) = (HORSES_PER_MINE as u8, true);
+        (b.horses, b.yard_clear, b.horsed) = (HORSES_PER_MINE as u8, true, true);
     }
     let horsed = |game: &Game| game.horsed(game.buildings[mine as usize].as_ref().unwrap());
     // Winter: nothing to graze, nor any grass to mow.
@@ -2098,6 +2102,9 @@ fn horses_eat_only_hay() {
     next_day(&mut game);
     assert!(!horsed(&game), "short of a full feed, the pair does not work");
     assert_eq!(kept(&game, Cargo::Hay), HORSES_PER_MINE * MINE_HAY_PER_HORSE - 1, "and nothing is eaten");
+    keep(&mut game, Cargo::Hay, HORSES_PER_MINE * MINE_HAY_PER_HORSE);
+    run(&mut game, LATE_FEED_TICKS as u32);
+    assert!(horsed(&game) && kept(&game, Cargo::Hay) == 0, "the hay come later that day: fed then, at work");
     keep(&mut game, Cargo::Hay, 0);
     keep(&mut game, Cargo::Grain, 10);
     next_day(&mut game);

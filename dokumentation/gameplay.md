@@ -1490,7 +1490,10 @@ owner's: six a day for a mine's three) - hay is their only feed - of what is kep
 store's own, or the hay haulers bring to a mine, a horse farm or a farm), all of it or none: short of
 enough for every horse there, none is eaten and none is fed. A mine's pair walks the horse gin while its
 miners are at work, round and round the pole, and the mine digs 30% faster (half again as fast until
-2026-12-03) - but only on a day both were fed; otherwise they rest in the mine's pen by the hay. A horse
+2026-12-03) - but only on a day both were fed; otherwise they rest in the mine's pen by the hay. A pair
+come after the morning's feeding, or whose hay comes after it, is fed once the hay is there (or, in
+spring and summer, grazes) and works the same day (since 2026-12-05; till then it waited for the next
+morning, "HORSES NOT FED" all its first day). A horse
 farm's herd goes about its pen in pairs between the grass and the hay; it raises more only while its herd
 is fed and horses are wanted. Fed horses beyond the farms' breeding pairs, and wagon horses, are the spare
 ones that draw horse carts. Hay comes from the farms and the hay cutters: while the stores hold less than
