@@ -13,8 +13,9 @@
 use ashenfort::config::{FOREST_TILE, FOREST_ZOOM, PAINTED_CROWN, PAINTED_TILE, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
-use ashenfort::render::{Camera, Frame, Renderer};
+use ashenfort::render::{Camera, Frame, Renderer, Strip};
 use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::wall;
 use ashenfort::rng::hash2;
 use ashenfort::sim::Game;
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapFilterMode, TextureWrap};
@@ -156,6 +157,48 @@ void main() {
     gl_FragColor = vec4(f / max(cover, 0.004), clamp((cover - 0.5 + (fine - 0.5) * 0.3) * 4.0 + 0.5, 0.0, 1.0));
 }";
 
+/// A strip laid along a wall, stakes or a bridge (`Renderer::strips`):
+/// `uv` how far along it (in its picture's repeats) and across, `at` where
+/// on the screen, for its mask: `Texture` of `WATER`, its blue the share
+/// of each frame pixel where a strip stands finished (`render::strip_cover`).
+const STRIP_VERTEX: &str = "#version 100
+attribute vec3 position;
+attribute vec2 texcoord;
+attribute vec4 color0;
+varying vec2 uv;
+varying vec2 at;
+varying vec4 color;
+uniform mat4 Model;
+uniform mat4 Projection;
+uniform vec2 screen;
+void main() {
+    gl_Position = Projection * Model * vec4(position, 1);
+    color = color0 / 255.0;
+    uv = texcoord;
+    at = position.xy / screen;
+}";
+
+const STRIP: &str = "#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 uv;
+varying vec2 at;
+varying vec4 color;
+uniform sampler2D Texture;
+uniform sampler2D mask;
+void main() {
+    vec4 c = texture2D(Texture, vec2(uv.x, clamp(uv.y, 0.004, 0.996))) * color;
+    float k = texture2D(mask, at).b;
+    gl_FragColor = vec4(c.rgb, c.a * clamp((k - 0.5) * 4.0 + 0.5, 0.0, 1.0));
+}";
+
+/// The strips' pictures: how many world pixels along each repeats, its
+/// width across the line's or the bridge's.
+const STRIP_REPEAT: [f32; 3] = [35.4, 64.0, 64.0];
+
 /// A picture drawn over the painting as usual, but leaving the window's
 /// alpha whole (`Painted::over`): where it is partly see-through it would
 /// else let through what lies behind the window - a browser page's
@@ -205,6 +248,7 @@ pub struct Painted {
     ground: Material,
     land: Material,
     water: Material,
+    strip: Material,
     forest: Material,
     shade: Material,
     over: Material,
@@ -215,6 +259,8 @@ pub struct Painted {
     /// Rock, sand, gravel and paving; shallow and deep water.
     stone: [Texture2D; 4],
     waters: [Texture2D; 2],
+    /// A stone wall's, stakes' and a bridge's strip (`STRIP_REPEAT`).
+    strips: [Texture2D; 3],
     /// Each kind of wood from afar: oak (with its maples), birch, spruce.
     woods: [Texture2D; 3],
     /// The buildings' pictures, by `PICTURES`, each trimmed to its footprint.
@@ -351,6 +397,7 @@ impl Painted {
         let kept = || Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One));
         let land = material(VERTEX, LAND, &["rock", "sand", "gravel", "paving", "tone"], tiled(), laid(), kept());
         let water = material(VERTEX, WATER, &["water", "deep", "tone"], [tiled(), vec![UniformDesc::new("drift", UniformType::Float2)]].concat(), laid(), kept());
+        let strip = material(STRIP_VERTEX, STRIP, &["mask"], vec![UniformDesc::new("screen", UniformType::Float2)], laid(), kept());
         let forest = material(VERTEX, FOREST, &["oak", "birch", "spruce", "tone"], tiled(), laid(), kept());
         let shade = material(VERTEX, SHADE, &[], vec![], BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::DestinationColor), BlendFactor::Zero), None);
         let over = material(
@@ -386,6 +433,7 @@ impl Painted {
             ground,
             land,
             water,
+            strip,
             forest,
             shade,
             over,
@@ -401,6 +449,12 @@ impl Painted {
             ]
             .map(|bytes| smooth(texture(bytes), true)),
             waters: [include_bytes!("../assets/painted/water.png").as_slice(), include_bytes!("../assets/painted/deep.png")].map(|bytes| smooth(texture(bytes), true)),
+            strips: [
+                include_bytes!("../assets/painted/wall.png").as_slice(),
+                include_bytes!("../assets/painted/stakes.png"),
+                include_bytes!("../assets/painted/bridge.png"),
+            ]
+            .map(|bytes| smooth(texture(bytes), true)),
             woods: [
                 include_bytes!("../assets/painted/forest_oak.png").as_slice(),
                 include_bytes!("../assets/painted/forest_birch.png"),
@@ -528,6 +582,47 @@ impl Painted {
                 self.water.set_texture(name, t.clone());
             }
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
+        }
+        if let Some(mask) = self.lands[1].as_ref().filter(|_| shown[1] && !renderer.strips.is_empty()) {
+            gl_use_material(&self.strip);
+            self.strip.set_uniform("screen", vec2(fw as f32 * px, fh as f32 * px));
+            self.strip.set_texture("mask", mask.clone());
+            let to_screen = |x: f32, y: f32| vec3((x - ox as f32) / z * px, (y - oy as f32) / z * px, 0.0);
+            for strip in &renderer.strips {
+                // Points along its middle: where, which way is its left,
+                // how far along; which picture, how wide, which side out.
+                let (points, k, wide, out): (Vec<(f32, f32, f32, f32, f32)>, usize, f32, f32) = match *strip {
+                    Strip::Line(i) => {
+                        let Some(l) = game.lines.get(i as usize).and_then(|l| l.as_ref()) else { continue };
+                        // (Every 2 world pixels: the samples are every half.)
+                        let mut points: Vec<_> = l.samples.iter().step_by(4).map(|p| (p.x, p.y, p.normal().0, p.normal().1, p.s)).collect();
+                        if let Some(p) = l.samples.last().filter(|_| l.samples.len() % 4 != 1) {
+                            points.push((p.x, p.y, p.normal().0, p.normal().1, p.s));
+                        }
+                        (points, if l.kind == Kind::Stakes { 1 } else { 0 }, wall::width(l.kind), l.outside)
+                    }
+                    Strip::Bridge(i) => {
+                        let Some(b) = game.buildings.get(i as usize).and_then(|b| b.as_ref()) else { continue };
+                        let p = b.pose;
+                        let (span, n) = (p.span as f32, (p.dy, -p.dx));
+                        (vec![(p.x - p.dx * span, p.y - p.dy * span, n.0, n.1, 0.0), (p.x + p.dx * span, p.y + p.dy * span, n.0, n.1, 2.0 * span)], 2, 17.0, 1.0)
+                    }
+                };
+                // Its outer side (toward the dead) at the top of the picture.
+                let half = wide / 2.0;
+                let vertex = |&(x, y, nx, ny, s): &(f32, f32, f32, f32, f32), d: f32| Vertex::new2(to_screen(x + nx * d, y + ny * d), vec2(s / STRIP_REPEAT[k], (half - d * out) / wide), WHITE);
+                // (In pieces of up to 800 quads: a draw's 5,000 indices.)
+                for chunk in points.windows(2).collect::<Vec<_>>().chunks(800) {
+                    let mut vertices = vec![vertex(&chunk[0][0], half), vertex(&chunk[0][0], -half)];
+                    let mut indices = Vec::with_capacity(chunk.len() * 6);
+                    for (j, pair) in chunk.iter().enumerate() {
+                        vertices.extend([vertex(&pair[1], half), vertex(&pair[1], -half)]);
+                        let a = (j * 2) as u16;
+                        indices.extend([a, a + 1, a + 2, a + 1, a + 3, a + 2]);
+                    }
+                    draw_mesh(&Mesh { vertices, indices, texture: Some(self.strips[k].clone()) });
+                }
+            }
         }
         if let Some(crowns) = self.crowns.as_ref().filter(|_| far) {
             tiled(&self.forest, FOREST_TILE);
