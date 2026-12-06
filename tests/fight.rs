@@ -228,3 +228,54 @@ fn a_patrol_goes_round_its_stops() {
     let co = game.company(c).unwrap();
     assert!(!co.patrol && co.stops.is_empty(), "another order ends it");
 }
+
+/// Fighting trains, slowly (the owner, 2026-12-06: "if any troop engages an
+/// enemy they get skill points automatically like the training yard, even
+/// staying close to combat gives training points ... a slow progress"): a
+/// company on HOLD that beats 40 of the dead has every swordsman learnt
+/// something - the front, who struck and felled them, more than the rows
+/// behind, who stood near - and none a whole day's drill.
+#[test]
+fn soldiers_learn_by_fighting() {
+    let (mut game, _) = battle(Order::Hold);
+    // (Hired here they come trained up: untrained, they have it to learn.)
+    for s in game.soldiers.iter_mut() {
+        s.trained = 0.0;
+    }
+    for _ in 0..1_200 {
+        game.tick();
+    }
+    assert!(game.skeletons.is_empty(), "the dead beaten: {} left", game.skeletons.len());
+    let mut days: Vec<f32> = game.soldiers.iter().map(|s| s.trained).collect();
+    days.sort_by(f32::total_cmp);
+    let (least, most) = (days[0], days[days.len() - 1]);
+    println!("training from the fight: {least:.3} to {most:.3} days");
+    assert!(least > 0.0, "the rows behind learnt by being near");
+    assert!(most > 2.0 * least, "those who fought learnt more: {most} against {least}");
+    assert!(most < 1.0, "slow: less than a day's drill ({most})");
+}
+
+/// A bowman's arrow that fells one of the dead is a kill to them:
+/// KILL_TRAIN_TICKS of drill.
+#[test]
+fn a_bowmans_kill_trains_them() {
+    let mut game = Game::with_world(World::blank(2048), 5);
+    (game.autonomy, game.locks_off, game.camping) = (false, true, false);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 1000.5, y: 1024.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.debug.instant_garrison = true;
+    let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 920.5, y: 1124.5, dx: 0.0, dy: -1.0 }).unwrap();
+    game.apply(Command::Hire(g, 1, Arm::Bow)).unwrap();
+    game.tick();
+    let id = game.soldiers[0].id;
+    // (Far from the bowman: no training from being near.)
+    let mut d = Skeleton::new(10_000, 1600.0, 1024.0, DeadKind::Skeleton);
+    d.hp = 1;
+    game.skeletons.push(d);
+    game.arrows_flying.push(ashenfort::sim::war::Arrow { x: 1600.0, y: 1024.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX, by: Some(id) });
+    game.soldiers[0].trained = 0.0;
+    game.tick();
+    assert!(game.skeletons.iter().all(|d| d.hp == 0) || game.skeletons.is_empty(), "felled");
+    let gained = game.soldiers[0].trained;
+    let kill = KILL_TRAIN_TICKS as f32 * game.drill_tick();
+    assert!((gained - kill).abs() < 1e-4, "a kill's training: {gained} (one is {kill})");
+}

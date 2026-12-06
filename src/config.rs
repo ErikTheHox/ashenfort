@@ -1424,6 +1424,20 @@ pub const TRAIN_WOOD: u32 = 40;
 pub const TRAIN_STONE: u32 = 20;
 /// How often each garrison's training ground is looked for (`Game::find_grounds`).
 pub const TRAIN_LOOK_TICKS: u64 = 100;
+/// Fighting trains as drill does (the owner, 2026-12-06: "if any troop
+/// engages an enemy they get skill points automatically like the training
+/// yard, even staying close to combat gives training points ... a slow
+/// progress"; his answers: slow, and the same TRAIN_DAYS as the ground): a
+/// tick in a fight - having struck or shot at the dead within FIGHT_WITHIN
+/// ticks - is a tick of drill; one within NEAR_FIGHT px of the dead
+/// NEAR_TRAIN of one; each of the dead a soldier fells, by blade or arrow,
+/// KILL_TRAIN_TICKS of drill (an hour's). Looked at every FIGHT_LOOK ticks,
+/// for that many.
+pub const FIGHT_WITHIN: u16 = 60;
+pub const NEAR_FIGHT: f32 = 90.0;
+pub const NEAR_TRAIN: f32 = 0.5;
+pub const KILL_TRAIN_TICKS: u32 = DAY_TICKS / 24;
+pub const FIGHT_LOOK: u64 = 20;
 pub const SOLDIER_SPEED: f32 = NPC_SPEED;
 /// While any of the dead are within THREAT_RADIUS of the town hall, nobody
 /// drills. A company stands with its front line

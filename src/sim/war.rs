@@ -373,6 +373,11 @@ pub struct Arrow {
     pub iron: bool,
     /// A ballista's bolt: BOLT_HIT where it comes down within BOLT_REACH.
     pub bolt: bool,
+    /// The soldier who loosed it (`Soldier::id`), whose training a kill
+    /// adds to (KILL_TRAIN_TICKS); None from a tower's crew, a ballista or
+    /// a villager.
+    #[serde(default)]
+    pub by: Option<u32>,
     /// How much harder it strikes than a plain arrow: loosed by soldiers
     /// with ale (`Soldier::had_ale`) or trained (`Soldier::drill`) - `Game::hit`.
     #[serde(default)]
@@ -514,7 +519,8 @@ pub struct Soldier {
     /// they are dismissed and live as villagers again.
     pub born: i32,
     pub dies: i32,
-    /// Days of drill at a training ground (`Game::train`), up to TRAIN_DAYS.
+    /// Days of drill at a training ground (`Game::train`), or its worth in
+    /// fighting (`Soldier::train_for`, FIGHT_WITHIN), up to TRAIN_DAYS.
     #[serde(default)]
     pub trained: f32,
     /// The day they last had ale (`had_ale`).
@@ -591,6 +597,12 @@ impl Soldier {
     /// Trained all there is to train.
     pub fn trained_up(&self) -> bool {
         self.trained >= TRAIN_DAYS
+    }
+
+    /// `ticks` of drill's worth of training (`Game::drill_tick` a tick):
+    /// a fight's, or a kill's (FIGHT_WITHIN, KILL_TRAIN_TICKS).
+    pub fn train_for(&mut self, ticks: f32, drill_tick: f32) {
+        self.trained = (self.trained + ticks * drill_tick).min(TRAIN_DAYS);
     }
 
     /// How far they go in a tick.
@@ -1376,6 +1388,13 @@ impl Game {
     /// One tick for the military: companies called out or turning out
     /// against the dead, soldiers walking, drilling, standing in line and
     /// fighting, and the arrows in the air.
+    /// A tick of drill as training: a day's drill, from waking to the
+    /// evening, is a day of it.
+    pub fn drill_tick(&self) -> f32 {
+        let (wake, evening, _) = self.clock.schedule();
+        1.0 / ((evening - wake).max(0.01) * DAY_TICKS as f32)
+    }
+
     pub(super) fn step_soldiers(&mut self) {
         if self.clock.tick % RECRUIT_TICKS == 37 {
             self.better_kits();
@@ -1424,13 +1443,24 @@ impl Game {
                 *n += 1;
             }
         }
-        // A day's drill, from waking to the evening, is a day of training.
-        let drill_tick = 1.0 / ((evening - wake).max(0.01) * DAY_TICKS as f32);
+        let drill_tick = self.drill_tick();
         let mut leaving = Vec::new();
         let mut soldiers = std::mem::take(&mut self.soldiers);
         for (i, s) in soldiers.iter_mut().enumerate() {
             s.cool = s.cool.saturating_sub(1);
             s.fought = s.fought.saturating_add(1);
+            // In a fight, or near one, they learn (FIGHT_WITHIN, NEAR_FIGHT) -
+            // out, not indoors or asleep in a tent.
+            if !s.trained_up() && s.visible() && (self.clock.tick + s.id as u64).is_multiple_of(FIGHT_LOOK) {
+                let share = if s.fought < FIGHT_WITHIN {
+                    1.0
+                } else if self.dead_near(s.x, s.y, NEAR_FIGHT) {
+                    NEAR_TRAIN
+                } else {
+                    0.0
+                };
+                s.train_for(share * FIGHT_LOOK as f32, drill_tick);
+            }
             // Up on a wall and wanted elsewhere: down the stairs first.
             if s.up.is_some() {
                 self.fall_off(s);
@@ -1723,7 +1753,7 @@ impl Game {
                 let left = (d / ARROW_SPEED).ceil() as u16;
                 // (The town guards are no soldiers: no ale of theirs; only the
                 // tower's training.)
-                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, more, shell: false, thunder: false, from: tower });
+                self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron, bolt: false, more, shell: false, thunder: false, from: tower, by: None });
                 self.hear(Noise::Bow, at.0, at.1);
             }
         }
@@ -1768,7 +1798,7 @@ impl Game {
         let (ax, ay) = (target.0 + spread(&mut self.rng), target.1 + spread(&mut self.rng));
         let left = ((ax - at.0).hypot(ay - at.1) / BOLT_SPEED).ceil().max(1.0) as u16;
         let more = self.crew_ale(b);
-        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, more, shell: false, thunder: false, from: b });
+        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: true, more, shell: false, thunder: false, from: b, by: None });
         self.hear(Noise::Ballista, at.0, at.1);
     }
 
@@ -1859,7 +1889,7 @@ impl Game {
         }
         let left = ((ax - at.0).hypot(ay - at.1) / SHELL_SPEED).ceil().max(1.0) as u16;
         let more = self.crew_ale(b);
-        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: false, more, shell: true, thunder: false, from: b });
+        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: false, more, shell: true, thunder: false, from: b, by: None });
         self.hear(Noise::Cannon, at.0, at.1);
     }
 
@@ -1885,7 +1915,7 @@ impl Game {
         }
         let left = ((ax - at.0).hypot(ay - at.1) / MORTAR_SPEED).ceil().max(1.0) as u16;
         let more = self.crew_ale(b);
-        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: false, more, shell: true, thunder: true, from: b });
+        self.arrows_flying.push(Arrow { x: at.0, y: at.1, vx: (ax - at.0) / left as f32, vy: (ay - at.1) / left as f32, left, iron: true, bolt: false, more, shell: true, thunder: true, from: b, by: None });
         self.hear(Noise::Mortar, at.0, at.1);
     }
 
@@ -2028,8 +2058,9 @@ impl Game {
     }
 
     /// The dead `k` struck for `hit`: felled by it, a kill to the tower
-    /// `from` it was shot from (NONE: none) - its card's chart.
-    pub(super) fn strike_dead(&mut self, k: usize, hit: u8, from: u16) {
+    /// `from` it was shot from (NONE: none) - its card's chart. Whether it
+    /// was felled by it.
+    pub(super) fn strike_dead(&mut self, k: usize, hit: u8, from: u16) -> bool {
         let d = &mut self.skeletons[k];
         let felled = d.hp > 0 && d.hp <= hit;
         d.hp = d.hp.saturating_sub(hit);
@@ -2038,6 +2069,7 @@ impl Game {
         if felled && let Some(Some(b)) = self.buildings.get_mut(from as usize) {
             b.kills_today += 1;
         }
+        felled
     }
 
     /// The waves of fire grow: each of the dead on the ground a wave's ring
@@ -3828,19 +3860,25 @@ impl Game {
         match s.arm {
             Arm::Sword => {
                 let hit = self.hit(SWORD_HIT, more);
-                self.strike_dead(k, hit, NONE);
+                if self.strike_dead(k, hit, NONE) {
+                    s.train_for(KILL_TRAIN_TICKS as f32, self.drill_tick());
+                }
                 self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
             }
             Arm::Bow if sword => {
                 let hit = self.hit(SWORD_HIT, more);
-                self.strike_dead(k, hit, NONE);
+                if self.strike_dead(k, hit, NONE) {
+                    s.train_for(KILL_TRAIN_TICKS as f32, self.drill_tick());
+                }
                 self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (SWORD_SWING, 0);
             }
             Arm::Militia => {
                 let hit = self.hit(MILITIA_HIT, more);
-                self.strike_dead(k, hit, NONE);
+                if self.strike_dead(k, hit, NONE) {
+                    s.train_for(KILL_TRAIN_TICKS as f32, self.drill_tick());
+                }
                 self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (MILITIA_SWING, 0);
             }
@@ -4069,7 +4107,7 @@ impl Game {
         let from = self.tower_under(s.x, s.y);
         let tower = from.map_or(0.0, |t| self.tower_drill(t));
         let more = self.fights_harder(s) + (tower - s.drill()).max(0.0);
-        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, more, shell: false, thunder: false, from: from.unwrap_or(NONE) });
+        self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, more, shell: false, thunder: false, from: from.unwrap_or(NONE), by: Some(s.id) });
         self.hear(Noise::Bow, s.x, s.y);
         s.arrows -= 1;
         s.iron_arrows -= iron as u8;
@@ -4139,6 +4177,7 @@ impl Game {
     /// dead (HOUND_ARROW_HIT of a hound), it strikes (a bolt within
     /// BOLT_REACH, for BOLT_HIT).
     fn fly_arrows(&mut self) {
+        let drill = self.drill_tick();
         let mut arrows = std::mem::take(&mut self.arrows_flying);
         arrows.retain_mut(|a| {
             (a.x, a.y) = (a.x + a.vx, a.y + a.vy);
@@ -4169,7 +4208,12 @@ impl Game {
                 })
             {
                 let hit = self.hit(if a.bolt { BOLT_HIT } else { 1 }, a.more);
-                self.strike_dead(k, hit, a.from);
+                // (A soldier's arrow's kill: theirs to learn from.)
+                if self.strike_dead(k, hit, a.from)
+                    && let Some(s) = a.by.and_then(|id| self.soldiers.iter_mut().find(|s| s.id == id))
+                {
+                    s.train_for(KILL_TRAIN_TICKS as f32, drill);
+                }
                 self.hear(if a.bolt { Noise::BoltHit } else { Noise::ArrowHit }, a.x, a.y);
             }
             false
