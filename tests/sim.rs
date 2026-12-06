@@ -1009,12 +1009,23 @@ fn a_dragged_bridge_lands_on_both_banks() {
         assert!(!is_water(game.world.ground[y as usize * 512 + x as usize]), "a corner in the water at {:?}", (x, y));
     }
     game.check_place(&q).expect("it can be built");
-    // Laid, its site takes a wood a pixel of its length, and it is 25 px wide.
-    let i = game.place(p).unwrap();
-    let b = game.buildings[i as usize].as_ref().unwrap();
-    assert_eq!(b.pose.build_costs()[0], (Cargo::Wood, p.long() * BRIDGE_WOOD_A_PX));
-    let wide = (230..290).filter(|&y| p.contains(256.5, y as f32 + 0.5, 0.0)).count();
+    // It takes a wood a pixel of its length; built, its deck and rails are
+    // 25 px wide, a lantern at each corner.
+    assert_eq!(p.build_costs()[0], (Cargo::Wood, p.long() * BRIDGE_WOOD_A_PX));
+    game.place_built(p).unwrap();
+    // (Across it 2 px from its middle: between its rails' posts, off its pier.)
+    let x = (p.x + 2.0 * p.dx) as usize;
+    let wide = (230..290).filter(|&y| is_bridge(game.world.cover[y * 512 + x])).count();
     assert_eq!(wide, 25, "its width");
+    let lit = |&(x, y): &(f32, f32)| game.world.cover[y as usize * 512 + x as usize] == M_LANTERN;
+    assert!(p.bridge_lanterns().iter().all(lit), "its lanterns");
+    // Piers beside it, in the water.
+    let beside = |&(x, y): &(usize, usize)| {
+        let (u, v) = p.local(x as f32 + 0.5, y as f32 + 0.5);
+        u.abs() > BRIDGE_HALF_WIDE && v.abs() < p.front() - 3.0 && game.world.cover[y * 512 + x] == M_STAKE
+    };
+    let piers: Vec<(usize, usize)> = (200..320).flat_map(|x| (220..300).map(move |y| (x, y))).filter(beside).collect();
+    assert!(!piers.is_empty() && piers.iter().all(|&(x, y)| is_water(game.world.ground[y * 512 + x])), "piers in the water: {piers:?}");
     // No water on the line, no bridge.
     assert!(game.bridge_across((100.0, 100.5), (200.0, 100.5)).is_err());
 }

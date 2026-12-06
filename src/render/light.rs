@@ -98,6 +98,18 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
                     lamps.push(Lamp::new(fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, (20.0 / z).max(1.5), 0.85 * dark.powf(0.7)));
                 }
             }
+            // A bridge's four lanterns, on the tall posts at its ends.
+            if b.kind() == Kind::Bridge {
+                let r = (18.0 / z).max(1.5);
+                for (lx, ly) in b.pose.bridge_lanterns() {
+                    let (fx, fy) = cam.to_frame(fw, fh, lx, ly);
+                    if (fx as f32) < -r || (fy as f32) < -r || fx as f32 > fw as f32 + r || fy as f32 > fh as f32 + r {
+                        continue;
+                    }
+                    lamps.push(Lamp::new(fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, 0.8 * dark.powf(0.7)));
+                }
+                continue;
+            }
             let (x, y, radius, strength) = match b.kind() {
                 // A building on fire lights up everything around it.
                 _ if b.burning > 0 => (b.pose.x, b.pose.y, 70.0 + b.kind().radius() * 2.0, 1.3),
@@ -122,8 +134,8 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
                     (x, y, 28.0, 0.8)
                 }
                 k if k.is_home() && home[i] > 0 => (b.door.0 as f32, b.door.1 as f32, 26.0, glow(i, home[i])),
-                // Nothing to light on a cold fire, a well, a bridge or an empty house.
-                Kind::FirePit | Kind::Bridge | Kind::House | Kind::TownHouse => continue,
+                // Nothing to light on a cold fire, a well or an empty house.
+                Kind::FirePit | Kind::House | Kind::TownHouse => continue,
                 // Any other door shows a lamp while someone is at work inside.
                 _ if busy[i] => (b.door.0 as f32, b.door.1 as f32, 24.0, 0.55),
                 _ => continue,

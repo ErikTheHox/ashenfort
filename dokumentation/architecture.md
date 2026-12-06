@@ -2600,6 +2600,15 @@ the same). `lay` places it (`Command::Place`); the window is the wall's (`wall_s
 The village's own (`found_bridge`) are laid by it too. `Pose::build_costs` and
 `Pose::build_work` are a kind's, but a bridge's by its length (`Pose::long`): everything with a
 building reads them, not `Kind`'s (which keep the shortest bridge's, for the menu).
+Its footprint is `BRIDGE_OUT` (2) wider each side than its deck and rails
+(`BRIDGE_HALF_WIDE`): `Pose::bridge_material` gives the deck `C_BRIDGE`, the rails `C_RAIL` with a
+post (`M_STAKE`) every fourth pixel on their outer side, a tall post 4 by 3 at each corner with
+an `M_LANTERN` on it (`bridge_lanterns`, which `render::light` lights at night), a pier's head
+every `BRIDGE_PIERS` px beyond the rails - which `stamp` lays only on water - and `C_NONE`
+elsewhere beyond them, the water left as it is. The posts and piers are building pixels: they
+stand up and cast shadows, and the nav counts them as such (never enough in a cell to shut it).
+Painted, the bridge's strip is laid over its deck and rails, `2 * BRIDGE_HALF_WIDE` across (17
+till 2026-12-06), and the posts, piers and lanterns show through it as the frame's.
 
 Snow on open ground is decided per pixel in the renderer (`snow_lies`): three thresholds from
 the palette - open land, beside a worn road, against a wall - blended by the heaviest wear and

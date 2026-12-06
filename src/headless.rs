@@ -848,8 +848,20 @@ pub fn run(args: &Args) {
             }
             // (Noon in summer.)
             game.clock.tick = 12 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
-            for (name, x, y, zoom) in [("bridges", 256.0, 210.0, 1), ("bridge_river", 200.0, 200.0, 2), ("bridge_askew", 200.0, 275.0, 2), ("bridge_stream", 356.0, 230.0, 2)] {
-                shot(&game, &mut renderer, x, y, zoom, name, &args.out);
+            shot(&game, &mut renderer, 256.0, 210.0, 1, "bridges", &args.out);
+            // Close: each, 160 world px across, at noon and at night.
+            let mut frame = Frame::new(160, 90);
+            for (name, x, y) in [("bridge_river", 195.0, 200.0), ("bridge_askew", 200.0, 275.0), ("bridge_stream", 356.0, 230.0), ("bridge_site", 195.0, 120.0)] {
+                for (when, tick) in [("", 12 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2), ("_night", 12 * DAY_TICKS as u64 + DAY_TICKS as u64 / 20)] {
+                    if name == "bridge_site" && !when.is_empty() {
+                        continue;
+                    }
+                    game.clock.tick = tick;
+                    let cam = Camera { x, y, zoom: 1 };
+                    renderer.warm_up(&game, &cam, &frame);
+                    renderer.render(&game, &cam, &mut frame, 1.0 / 30.0);
+                    save_png(&frame, &Path::new(&args.out).join(format!("{name}{when}.png")), 6);
+                }
             }
         }
         "workfloors" => {

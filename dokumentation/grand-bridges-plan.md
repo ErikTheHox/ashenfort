@@ -77,3 +77,16 @@ Each phase tested, documented and committed.
 - Tests: `a_dragged_bridge_lands_on_both_banks`, `a_bridge_crosses_a_stream_and_is_walked`
   (`tests/sim.rs`, in place of `a_bridge_reaches_six_pixels_onto_each_bank`),
   `a_bridge_is_drafted_bank_to_bank` (`src/ui.rs`). Scenario `bridges`.
+
+### Phase 2: grand (2026-12-06)
+
+- The footprint `BRIDGE_OUT` (2) wider each side than the deck and rails; `Pose::bridge_material`:
+  the rails' outer pixel a post (`M_STAKE`) every fourth; a tall post 4 by 3 at each corner, a
+  lantern on it (`M_LANTERN`, `bridge_lanterns`), lit at night (`render::light`); a pier's head
+  3 px along every `BRIDGE_PIERS` (20) px beyond the rails, more than 10 px from the ends, stamped
+  on water only (on a diagonal river a bridge runs on over the land, and a pier stood on the
+  bank); `C_NONE` elsewhere beyond the rails.
+- Painted: the bridge strip 25 px across (it was 17), along `Pose::front` (a bridge of no span
+  drew none); the posts, piers and lanterns show through it.
+- `a_dragged_bridge_lands_on_both_banks` checks the built width, the lanterns and the piers.
+  `bridges` shoots each bridge close, by day and by night.
