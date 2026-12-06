@@ -11587,6 +11587,62 @@ fn a_camp_is_never_in_an_animal_pen() {
     }
 }
 
+/// A camp left behind is brought nothing more (the owner, 2026-12-06:
+/// villagers ran to and fro between an old kitchen tent and a barn - the
+/// meals carried out of it to be taken down were brought straight back, a
+/// soldiers' store under half its food). The company marched off and
+/// camped anew, the old kitchen tent is emptied and taken down.
+#[test]
+fn a_camp_left_behind_is_brought_no_meals() {
+    let (mut game, c) = posted_company(92, |_| {});
+    to_midnight(&mut game);
+    let old = game.war_camps.first().expect("a camp").centre;
+    let tent = game.war_camps[0].built(Kind::FieldCamp).next().expect("a kitchen tent");
+    game.put(tent, Cargo::Food, 10);
+    game.apply(Command::Move(c, (1500.0, 1024.0))).unwrap();
+    let stands = |game: &Game| game.war_camps.iter().any(|k| k.centre == old && k.built(Kind::FieldCamp).next().is_some());
+    let mut brought = 0;
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        let left = game.war_camps.iter().any(|k| k.centre == old && k.company == ashenfort::sim::war::NO_COMPANY);
+        if left && stands(&game) {
+            brought += game.hauls.iter().filter(|h| h.to == tent).count();
+        }
+    }
+    assert_eq!(brought, 0, "nothing asked for at a camp left behind");
+    assert!(game.war_camps.iter().any(|k| k.company == c && k.pitched()), "the company in a new camp");
+    assert!(!stands(&game), "the old kitchen tent emptied and taken down");
+}
+
+/// Nor is a camp left behind and kept, no other pitched, drawn on by the
+/// town (the owner's save, 2026-12-06: a barn drew the meals from the kept
+/// kitchen tent, and they were brought back): a day on, with a barn by it,
+/// it holds what it held.
+#[test]
+fn a_camp_kept_is_neither_drawn_on_nor_filled() {
+    let (mut game, c) = posted_company(92, |_| {});
+    to_midnight(&mut game);
+    let tent = game.war_camps[0].built(Kind::FieldCamp).next().expect("a kitchen tent");
+    game.camping = false;
+    game.apply(Command::Move(c, (1500.0, 1024.0))).unwrap();
+    while game.war_camps[0].company != ashenfort::sim::war::NO_COMPANY {
+        game.tick();
+    }
+    // (A barn nearer it than any other store; a load or two of meals in
+    // the tent, under half of what it keeps.)
+    let at = game.war_camps[0].centre;
+    game.place_built(pose(Kind::Warehouse, at.0, at.1 + 90.0, 0.0, -1.0)).expect("a barn by the camp");
+    game.buildings[tent as usize].as_mut().unwrap().goods[Cargo::Food as usize] = 20;
+    let held = |game: &Game| game.buildings[tent as usize].as_ref().expect("the tent stands").goods;
+    let before = held(&game);
+    let mut asked = 0;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        asked += game.hauls.iter().filter(|h| h.to == tent || h.from == tent).count();
+    }
+    assert_eq!((asked, held(&game)), (0, before), "kept as it was left");
+}
+
 /// A camp's kitchen tent brought down (by the dead, as here, or a fire) is
 /// its camp's no more: a house put up after it, taking its number, is not
 /// the camp's kitchen (it was till 2026-12-05), and the company pitches a
