@@ -319,7 +319,7 @@ impl Tools {
     /// The mouse and the keys on the window: a press on it does what is
     /// pressed, or takes hold of the window to drag it, and goes no further;
     /// while a figure is being typed the keys are its own - digits,
-    /// Backspace, Enter or Esc to leave it. The input for the game is the
+    /// Backspace, Enter or Esc to leave it, Tab to type the next. The input for the game is the
     /// one given back.
     pub fn take(&mut self, input: &Input, game: &mut Game, fw: i32, fh: i32, now: f64) -> Input {
         if !self.open {
@@ -354,7 +354,9 @@ impl Tools {
                 self.own[k] = digits.parse().unwrap_or(0);
             }
             if !input.keys.contains(&Key::Confirm) && !input.keys.contains(&Key::Cancel) {
-                self.typing = Some((k, digits));
+                // (Tab, the next figure along the row; Shift and Tab, the one before.)
+                let n = crate::sim::debug::WAVE_KINDS.len();
+                self.typing = Some(if input.typed.contains(&'\t') { ((k + if input.shift { n - 1 } else { 1 }) % n, String::new()) } else { (k, digits) });
             }
             (out.keys, out.typed) = (Vec::new(), Vec::new());
         }

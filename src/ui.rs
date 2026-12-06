@@ -233,8 +233,8 @@ pub struct Input {
     pub keys: Vec<Key>,
     /// The keys a click of the middle button stands for (a drag moves the view).
     pub middle: Vec<Key>,
-    /// What was typed this frame: digits, and '\u{8}' for Backspace (a
-    /// figure being typed into a field, `Session::typing`).
+    /// What was typed this frame: digits, '\u{8}' for Backspace and '\t'
+    /// for Tab (a figure being typed into a field, `Session::typing`).
     pub typed: Vec<char>,
 }
 
@@ -505,6 +505,13 @@ fn card_bar(x: i32, y: i32, (w, h): (i32, i32), foot: i32, first: usize) -> Opti
     (h > room).then(|| scroll::Bar { x: x + w - PANEL_PAD + 1, y: y + 20, h: room - 30, first: first.min((h - room) as usize), shown: room as usize, total: h as usize })
 }
 
+/// How far a card scrolled by `bar` is to be scrolled to show the part of it
+/// `top` to `top + h` (from its top) whole: no further than it must.
+fn into_view(bar: &scroll::Bar, (top, h): (i32, i32)) -> usize {
+    // (A little room to spare: the frame's foot is drawn over the band's end.)
+    let least = top + h + 8 - bar.shown as i32;
+    (bar.first as i32).max(least).min(top - 4).clamp(0, bar.last() as i32) as usize
+}
 
 fn close_spot(x: i32, y: i32, w: i32) -> (i32, i32, i32, i32) {
     const SIZE: i32 = 11;
@@ -1321,6 +1328,8 @@ pub struct Session {
     /// A figure being typed: which (`ORDER_TYPING`, `CAP_TYPING`), of
     /// which good, and the digits so far.
     pub typing: Option<(u8, u8, String)>,
+    /// Tab has moved `typing` to another field: its card is scrolled to it.
+    reveal: bool,
     /// The notices showing (`Note`), and the raids already told of.
     pub notes: Vec<Note>,
     /// The statistics panel open (a left-hand button).
@@ -1584,6 +1593,7 @@ impl Session {
             dead_turn: 0,
             top_arrows_x: Default::default(),
             typing: None,
+            reveal: false,
             notes: Vec::new(),
             stats: false,
             turn_held: None,
@@ -2035,7 +2045,9 @@ impl Session {
             self.plan_shut = false;
         }
         // A figure being typed takes the keys: digits, Backspace, Enter to
-        // set it, Escape to leave it - and nothing else reacts to them.
+        // set it, Escape to leave it, Tab to set it and type the next
+        // figure, Shift and Tab the one before (the owner, 2026-12-06) -
+        // and nothing else reacts to them.
         let mut keys = input.keys.clone();
         // (The middle button let go without a drag: `move_camera`.)
         if self.drag.is_some() && !self.dragged && !self.right_was_down && !input.right_down && !input.middle_down {
@@ -2054,7 +2066,11 @@ impl Session {
             let cap = kind == CAP_TYPING;
             let target = (kind == TARGET_TYPING).then(|| Cargo::ALL[idx as usize]);
             let store = (kind == STORE_TYPING).then(|| Cargo::ALL[idx as usize]).zip(self.order_at());
-            if keys.contains(&Key::Confirm) {
+            // (The fields in their order before the figure is set: a good
+            // set to nothing may leave the statistics.)
+            let tab = input.typed.contains(&'\t');
+            let fields = if tab { self.fields(kind) } else { Vec::new() };
+            if keys.contains(&Key::Confirm) || tab {
                 if let Ok(n) = digits.parse::<u32>() {
                     if cap {
                         let _ = self.game.apply(Command::PopulationCap(n));
@@ -2069,8 +2085,18 @@ impl Session {
                         self.set_order(idx as usize, n);
                     }
                 }
-            } else if !keys.contains(&Key::Cancel) && (if cap { self.people } else if target.is_some() { self.stats } else { store.is_some() || (order && self.order_at().is_some()) }) {
-                self.typing = Some((kind, idx, digits));
+            }
+            let open = if cap { self.people } else if target.is_some() { self.stats } else { store.is_some() || (order && self.order_at().is_some()) };
+            if open && !keys.contains(&Key::Confirm) && !keys.contains(&Key::Cancel) {
+                // (Round from the last to the first, and back.)
+                let next = fields.iter().position(|&f| f == idx).map(|k| fields[(k + if input.shift { fields.len() - 1 } else { 1 }) % fields.len()]);
+                self.typing = Some(match next {
+                    Some(n) => {
+                        self.reveal = true;
+                        (kind, n, String::new())
+                    }
+                    None => (kind, idx, digits),
+                });
             }
             keys.clear();
         }
@@ -2253,6 +2279,19 @@ impl Session {
                 _ if on_stats => (bar.first as i32 - input.wheel * CARD_WHEEL).clamp(0, bar.last() as i32) as usize,
                 _ => bar.first,
             };
+        }
+        // The field Tab moved to, scrolled into its card's band.
+        if std::mem::take(&mut self.reveal) {
+            if let Some((_, _, card, Some(bar))) = &stats
+                && let Some(span) = card.typing_span()
+            {
+                self.stats_first = into_view(bar, span);
+            }
+            for ((i, (_, _, card)), bar) in slots.iter().zip(&bars) {
+                if let (Some(bar), Some(span)) = (bar, card.typing_span()) {
+                    self.scroll_card(*i, into_view(bar, span));
+                }
+            }
         }
         // A good's minimum target clicked: typed in; its - and + step it
         // by TARGET_STEP (Shift ten times, Ctrl a hundred; both, - takes it
@@ -3592,6 +3631,22 @@ impl Session {
         let kind = at.and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
         if let (Some(i), Some(&cargo)) = (at, kind.and_then(|k2| crate::sim::order_goods(k2).get(k))) {
             let _ = self.game.apply(Command::MakeOrder(i, cargo, n.min(card::ORDER_MOST) as u16));
+        }
+    }
+
+    /// The fields of a kind of figure (`Session::typing`) in the order Tab
+    /// goes through them, as their index: down the statistics, down a
+    /// store's list - its left column, then its right - and down a
+    /// workshop's orders; the cap is a field of its own.
+    fn fields(&self, kind: u8) -> Vec<u8> {
+        match kind {
+            TARGET_TYPING => self.stats_card().fields(),
+            STORE_TYPING => self.order_at().and_then(|i| Some(self.store_card(self.game.buildings[i as usize].as_ref()?, i, true).fields())).unwrap_or_default(),
+            ORDER_TYPING => {
+                let kind = self.order_at().and_then(|i| self.game.buildings[i as usize].as_ref()).map(|b| b.kind());
+                (0..kind.map_or(0, |k| crate::sim::order_goods(k).len()) as u8).collect()
+            }
+            _ => vec![0],
         }
     }
 
@@ -6914,6 +6969,56 @@ mod tests {
             s.frame(&Input { mx: x + 30, my: y + 40, wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
         }
         assert_eq!((s.stats_first, s.cam.zoom), (bar.last(), zoom), "scrolled to the end, the map not zoomed");
+    }
+
+    /// Tab in a typed figure (the owner, 2026-12-06): sets it and types the
+    /// field below, Shift and Tab the one above, round from the last to the
+    /// first; the statistics scroll to the field; a store's list goes down
+    /// its left column, then its right.
+    #[test]
+    fn tab_sets_the_figure_and_types_the_next() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        // (Some of every good: a line each, too many for the room.)
+        for c in Cargo::ALL {
+            game.set_stock(c, 5);
+        }
+        let barn = barn_by_hall(&game);
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.stats = true;
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let fields = s.fields(TARGET_TYPING);
+        let (first, second, last) = (fields[0], fields[1], *fields.last().unwrap());
+        let (mx, my) = s.target_spot(Cargo::ALL[first as usize], w as i32, h as i32).expect("the first good's field");
+        s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, &mut world, &mut ui);
+        let tab = |s: &mut Session, typed: &[char], shift: bool, world: &mut Frame, ui: &mut Frame| {
+            let typed = typed.iter().copied().chain(['\t']).collect();
+            s.frame(&Input { mx: 400, my: 200, typed, shift, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx: 400, my: 200, ..Default::default() }, 0.0, world, ui);
+            s.typing.as_ref().map(|t| (t.0, t.1, t.2.clone()))
+        };
+        assert_eq!(tab(&mut s, &['7', '5'], false, &mut world, &mut ui), Some((TARGET_TYPING, second, String::new())), "Tab: the next field");
+        assert_eq!(s.game.min_target[first as usize], 75, "the figure set");
+        assert_eq!(tab(&mut s, &[], true, &mut world, &mut ui), Some((TARGET_TYPING, first, String::new())), "Shift and Tab: the one above");
+        assert_eq!(s.game.min_target[first as usize], 75, "nothing typed: left as it was");
+        assert_eq!(tab(&mut s, &[], true, &mut world, &mut ui), Some((TARGET_TYPING, last, String::new())), "round to the last");
+        let (_, _, card, bar) = s.stats_panel(w as i32, h as i32).expect("open");
+        let (top, fh) = card.typing_span().expect("the last field on the card");
+        let first = bar.expect("too tall: scrolled").first as i32;
+        assert!(top >= first && top + fh <= first + bar.unwrap().shown as i32, "scrolled to it: {top}..{} not in {first}..", top + fh);
+        s.frame(&Input { keys: vec![Key::Cancel], ..Default::default() }, 0.0, &mut world, &mut ui);
+        // A store's list: its left column first, down.
+        s.stats = false;
+        s.pinned = Some(barn);
+        let b = s.game.buildings[barn as usize].as_ref().unwrap();
+        let card = s.store_card(b, barn, true);
+        let list: Vec<u8> = card.cells.iter().filter(|c| c.kept.is_some()).map(|c| c.cargo as u8).collect();
+        assert!(list.len() > 4, "a list of goods");
+        s.typing = Some((STORE_TYPING, list[0], String::new()));
+        assert_eq!(tab(&mut s, &[], false, &mut world, &mut ui), Some((STORE_TYPING, list[2], String::new())), "the good beneath, not beside");
     }
 
     /// A good's minimum target on the statistics (the owner, 2026-12-01):

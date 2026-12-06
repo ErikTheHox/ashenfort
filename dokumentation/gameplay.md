@@ -1184,7 +1184,9 @@ supply's and an explosive storage's card** lists its goods two side by
 side, as the statistics do (since 2026-12-03, the owner's): a box, the small icon (the name in its
 tip), what is here, and the target between a - and a +. A click on the box or the icon ticks the
 good or unticks it (the icon dimmed). The - and + step the target by 10 (Shift 100, Ctrl 1,000; arrows by the sheaf of 20),
-a click on the figure types it (Enter sets it, Escape leaves it); it is gold once met, red while
+a click on the figure types it (Enter sets it, Escape leaves it; Tab sets it and types the good
+below it, down the left column and on down the right, Shift and Tab the one above, round from the
+last to the first: since 2026-12-06); it is gold once met, red while
 the store holds less. Over the goods, CHECK ALL and CLEAR tick and untick them all, pressed in
 when all are; the targets stay. Its health is under its capacity. The town hall has no card since 2026-11-29: what it stored is its barn's and yard's, each
 clicked for its own; clicked, the hall opens only the town plan. `Esc` or a second click closes it.
@@ -1328,7 +1330,9 @@ are free hands and wood for it (*What the villagers do on their own*).
 
 **Minimum targets** (since 2026-12-01, the owner's: "so the player can set what he thinks are
 good targets"): the statistics panel has a field at the end of every good's line, MIN TARGET,
-clicked and typed (Enter sets it, Escape leaves it, 0 takes it off), with a - and a + either side of it
+clicked and typed (Enter sets it, Escape leaves it, 0 takes it off; Tab sets it and types the next
+good's below, Shift and Tab the one above, round from the last to the first, the panel scrolled to
+it: since 2026-12-06), with a - and a + either side of it
 (since 2026-12-02, the owner's): 10 a click, Shift 100, Ctrl 1,000, never under 0 (arrows by the arrow,
 as typed); it shows 0 with none set, gold
 once the store holds as much, red while it holds less. While the town's count of a good (as the
@@ -2414,7 +2418,8 @@ barrels, carts and horse carts in its PRODUCTION list, an ORDER section: a row f
 its icon and name (clicked: switched off or on, as above), how many the stores hold, and `-`
 [figure] `+` for how many more to make. The `-` and `+` step by one, ten with Shift, a hundred with
 Ctrl, all the way (0 or 999) with both; clicking the figure lets it be typed (Enter sets it, Esc
-leaves it). While anything is ordered the carpenter's makes it whether the town wants it or not -
+leaves it, Tab sets it and types the order below, Shift and Tab the one above, round: since
+2026-12-06). While anything is ordered the carpenter's makes it whether the town wants it or not -
 one of each ordered good in turn, carrying off what is on its benches before it starts the next
 - each made counting its order down (a barrel batch is two). With everything ordered made, it
 goes back to making what the town wants, as before. An ordered good the stores have no room for
