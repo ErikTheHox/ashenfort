@@ -6145,3 +6145,4 @@ build what you have pull latest
 2026-12-06 12:54 UTC  PR #352: The fog of war drawn by the graphics card (the window's shader; what is drawn after it unfogged, blends over fogged ground; --cpu-fog to compare): 1.5 to 2.5 ms off the processor far out on 4 cores
 2026-12-06 18:30 UTC  PR #353: The hay cutter in HARVEST, last (Z 5), back from RESOURCES now there is room; the sheep farm C 8
 2026-12-06 18:39 UTC  PR #356: Checkboxes rimmed in the buttons' bronze, warm gold when pointed at (the pale gold read as white)
+2026-12-06 19:10 UTC  PR #355: The stone road in cut setts - squared stones in rows offset as brickwork, tight dark joints - in the pixel art and a new painted texture (tools/paint_paving.py)
