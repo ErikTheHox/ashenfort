@@ -111,7 +111,9 @@ Screenshots in [painted/](painted/README.md).
   three looks as it grows: just sown, its shoots in the furrows (the frame's stages 1 and
   2), growing (3 to 5) and ripe (6 and 7); stubble once reaped. A field sown or reaped across
   shows each pixel's own look, the two softened into one another where they meet. A kitchen
-  garden is rows of vegetables. These repeat every 64 world pixels, a row every 8 or so (the
+  garden is rows of vegetables: cabbages, leafy greens, tomato and red berry bushes (the two
+  leek rows covered on 2026-12-06 by a berry and a greens row of its own, the owner: "the leaks
+  or onion thing ... has to much angle"). These repeat every 64 world pixels, a row every 8 or so (the
   frame's every 2 or 3), the rows running across the screen whichever way the field lies,
   as the frame's do. A work floor or a yard is bare painted earth, as the frame draws it as
   well-worn ground. Where snow shows on stubble or a garden, the frame's snow stays.
