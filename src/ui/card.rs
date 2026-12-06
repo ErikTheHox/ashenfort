@@ -928,7 +928,7 @@ impl Session {
         // clicked"): what the dead's hands and a giant's club have left of
         // it, on the card.
         if b.built {
-            let whole = kind.build_work();
+            let whole = b.pose.build_work();
             if pinned {
                 // (In hundredths: what is whole is the work it took to build.
                 // Damaged, it has its sign too - `status::trouble` - which
@@ -1125,7 +1125,7 @@ impl Session {
     /// (the owner, 2026-12-01: none at first, filling as it is delivered).
     fn site_card(&self, b: &Building, i: u16) -> Card {
         let kind = b.kind();
-        let work = kind.build_work().max(1);
+        let work = b.pose.build_work().max(1);
         let builders = self.game.npcs.iter().filter(|n| matches!(n.state, crate::sim::npc::State::Build | crate::sim::npc::State::ToBuild) && n.site == i).count();
         let rank = self.game.starred.iter().position(|&s| s == i);
         let most = kind.max_builders() as u32;
@@ -1139,7 +1139,7 @@ impl Session {
         let mut signs = Vec::new();
         let used = |cost: u32| b.progress.min(work) * cost / work;
         let mut cells = Vec::new();
-        for (c, cost) in kind.build_costs() {
+        for (c, cost) in b.pose.build_costs() {
             if cost == 0 {
                 continue;
             }
@@ -1176,7 +1176,7 @@ impl Session {
         let up = |b: &Building| b.built;
         let standing = parts.iter().filter(|(_, b)| up(b)).count();
         let (work, done) = parts.iter().fold((0u32, 0u32), |(w, d), (_, b)| {
-            let k = b.kind().build_work().max(1);
+            let k = b.pose.build_work().max(1);
             (w + k, d + if up(b) { k } else { b.progress.min(k) })
         });
         let builders = g.npcs.iter().filter(|n| matches!(n.state, crate::sim::npc::State::Build | crate::sim::npc::State::ToBuild) && parts.iter().any(|(j, _)| *j == n.site)).count();
@@ -1195,7 +1195,7 @@ impl Session {
         // there, as a site's card (the owner, 2026-12-01).
         let mut goods: Vec<Cargo> = Vec::new();
         for (_, b) in &parts {
-            for (c, _) in b.kind().build_costs() {
+            for (c, _) in b.pose.build_costs() {
                 if !goods.contains(&c) {
                     goods.push(c);
                 }
@@ -1205,7 +1205,7 @@ impl Session {
         for c in goods {
             let (mut brought, mut total) = (0u32, 0u32);
             for (_, b) in &parts {
-                let (work, cost) = (b.kind().build_work().max(1), b.kind().build_costs().iter().find(|&&(k, _)| k == c).map_or(0, |&(_, n)| n));
+                let (work, cost) = (b.pose.build_work().max(1), b.pose.build_costs().iter().find(|&&(k, _)| k == c).map_or(0, |&(_, n)| n));
                 total += cost;
                 brought += if up(b) {
                     cost

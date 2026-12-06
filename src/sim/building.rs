@@ -605,16 +605,21 @@ const STABLE: [Part; 2] = [rect(0.0, 0.0, 12.0, 8.0), rect(21.0, -3.0, 7.5, 10.5
 const BREWERY: [Part; 4] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -3.0, 6.0), disc(19.0, 9.0, 5.0), rect(21.0, 4.0, 9.5, 13.0)];
 // Or three vats in a row on a longer floor (the floor last: `Pose::floor_part`).
 const BREWERY_3: [Part; 5] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -5.0, 4.5), disc(19.0, 4.5, 4.5), disc(19.0, 13.5, 4.0), rect(21.0, 6.0, 9.5, 15.0)];
-// A deck of planks, its length along v: from bank to bank, the door at one end.
-const BRIDGE: [Part; 1] = [rect(0.0, 0.0, 8.5, 30.0)];
-/// Bridges come in every half-length from BRIDGE_SHORTEST to BRIDGE_LONGEST.
+// A deck of planks, its length along v: from bank to bank, the door at one
+// end. BRIDGE_HALF_WIDE either side of its middle (8.5 till 2026-12-06: the
+// owner's "grand and big").
+pub const BRIDGE_HALF_WIDE: f32 = 12.5;
+const BRIDGE: [Part; 1] = [rect(0.0, 0.0, BRIDGE_HALF_WIDE, 30.0)];
+/// Bridges come in every half-length from BRIDGE_SHORTEST to BRIDGE_LONGEST
+/// (30 till 2026-12-06: BRIDGE_WATER_MOST of water and onto both banks).
 pub const BRIDGE_SHORTEST: u8 = 8;
-pub const BRIDGE_LONGEST: u8 = 30;
+pub const BRIDGE_LONGEST: u8 = 90;
+const _: () = assert!(BRIDGE_LONGEST as f32 * 2.0 >= BRIDGE_WATER_MOST + 2.0 * BRIDGE_ONTO_LAND as f32 + 2.0);
 static BRIDGES: [[Part; 1]; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize] = {
     let mut all = [BRIDGE; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize];
     let mut i = 0;
     while i < all.len() {
-        all[i] = [rect(0.0, 0.0, 8.5, (BRIDGE_SHORTEST as usize + i) as f32)];
+        all[i] = [rect(0.0, 0.0, BRIDGE_HALF_WIDE, (BRIDGE_SHORTEST as usize + i) as f32)];
         i += 1;
     }
     all
@@ -1342,7 +1347,9 @@ impl Kind {
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::MushroomFarm => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
             Kind::Garrison => 50,
-            Kind::Bridge | Kind::Logistics => 50,
+            Kind::Logistics => 50,
+            // (The least a bridge takes: `Pose::build_costs` by its length.)
+            Kind::Bridge => 2 * BRIDGE_SHORTEST as u32 * BRIDGE_WOOD_A_PX,
             Kind::Tower => 60,
             Kind::Ballista => 30,
             Kind::TrainingGround => TRAIN_WOOD,
@@ -2020,6 +2027,27 @@ impl Pose {
         earlier.iter().rev().copied().find(|&p| d(p, at) > 0.7 && clear(at, p)).unwrap_or(to)
     }
 
+    /// What it takes to build this one, good by good: its kind's
+    /// (`Kind::build_costs`), but a bridge's wood by its length.
+    pub fn build_costs(&self) -> [(Cargo, u32); BUILD_GOODS] {
+        let mut costs = self.kind.build_costs();
+        if self.kind == Kind::Bridge {
+            costs[0].1 = self.long() * BRIDGE_WOOD_A_PX;
+        }
+        costs
+    }
+
+    /// The work it takes to build this one: its kind's, but a bridge's by
+    /// its length.
+    pub fn build_work(&self) -> u32 {
+        if self.kind == Kind::Bridge { self.long() * BRIDGE_WORK_A_PX } else { self.kind.build_work() }
+    }
+
+    /// A bridge's length, end to end, in pixels.
+    pub fn long(&self) -> u32 {
+        (2.0 * self.front()).round() as u32
+    }
+
     /// Half the depth of the main part: how far the door is from the centre.
     pub fn front(&self) -> f32 {
         match self.parts()[0].shape {
@@ -2030,7 +2058,7 @@ impl Pose {
 
     /// Radius of a circle around the centre that holds the whole footprint.
     pub fn radius(&self) -> f32 {
-        if self.kind == Kind::Bridge { self.front() + 5.0 } else { reach(self.parts()) }
+        if self.kind == Kind::Bridge { self.front() + BRIDGE_HALF_WIDE + 2.0 } else { reach(self.parts()) }
     }
 
     /// Local coordinates of a world point: u runs along the front edge, v toward the door.
@@ -2283,7 +2311,7 @@ impl Pose {
         let mine = self.kind.quarries().is_some();
         // A bridge is not built up but walked on: planks, with a rail each side.
         if self.kind == Kind::Bridge {
-            return if u.abs() > 6.5 { C_RAIL } else { C_BRIDGE };
+            return if u.abs() > BRIDGE_HALF_WIDE - 2.0 { C_RAIL } else { C_BRIDGE };
         }
 
         // (A wall's and a moat's sections draw themselves from their lines.)
@@ -3416,7 +3444,9 @@ impl Pose {
                 return;
             }
             let i = world.idx(x as usize, y as usize);
-            wet |= is_water(world.ground[i]);
+            // (A stream's thin water too: a bridge may cross one, the
+            // owner's, 2026-12-06.)
+            wet |= is_water(world.ground[i]) || (bridge && world.ground[i] == G_DITCH);
             // A dock's pier stands in the water, and a bridge over it;
             // everything else on dry land.
             // (Its deck and pier, not its hut nor its smokehouse.)
@@ -3493,12 +3523,15 @@ impl Pose {
         }
         if bridge {
             let front = self.front() - 1.5;
-            // Each end rests on land - or on another bridge, so wide water
-            // is crossed by a chain of them.
-            let ends = [self.world(0.0, front), self.world(0.0, -front)];
+            // Each end rests on land, its corners too - or on another
+            // bridge, so wide water is crossed by a chain of them.
+            let side = BRIDGE_HALF_WIDE - 1.5;
+            let ends = [-side, 0.0, side].map(|u| [self.world(u, front), self.world(u, -front)]).concat();
             let rests = |&(x, y): &(f32, f32)| {
-                let i = world.idx(x as usize, y as usize);
-                can_build(world.ground[i]) || is_bridge(world.cover[i])
+                world.inside(x as i32, y as i32) && {
+                    let i = world.idx(x as usize, y as usize);
+                    can_build(world.ground[i]) || is_bridge(world.cover[i])
+                }
             };
             if !ends.iter().all(rests) {
                 reason = Some("A BRIDGE MUST REACH LAND OR A BRIDGE AT BOTH ENDS");

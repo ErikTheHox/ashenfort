@@ -459,7 +459,8 @@ measures keep it from degenerating into grid staircases or a star of separate li
   close together merge into one - a cell's own wear counting in full beside it.
 - Worn ground is at most five times as cheap as grass: people go round by road unless the way
   round is five times as long.
-- A bridge costs ten times ordinary ground, so people cross one only when they must.
+- A bridge costs as a road (`COST_BRIDGE`, since 2026-12-06; ten times ordinary ground before,
+  so people crossed one only when they must).
 - Grid paths are replaced by straight chords wherever the chord costs at most 5% more (string pulling),
   and each walker strays up to three pixels (`STRAY`, passed to `Nav::route`), so busy roads
   widen to some ten pixels instead of becoming a thin line. A hauler with a cart strays one
@@ -849,7 +850,7 @@ the node, keeping its turn; `check_place` refuses one whose middle is off its pi
 and tool shed round it; `Kind::gin` and `Kind::track` give its gin and track their places
 (`SULPHUR_GIN`, `SULPHUR_TRACK`), and `SULPHUR_SPOTS` its miners' round.
 
-**Towers on walls.** `Game::fit_tower` (the build ghost's, like `fit_bridge`) sets a tower near
+**Towers on walls.** `Game::fit_tower` (the build ghost's) sets a tower near
 a wall onto its centre line, facing in. `can_place` lets a tower stand on wall pixels, and
 `place_with` cuts them away first (`wall_under`, `cut_wall` - shared with `cut_gate`, a stair
 reaching under it going too) and records the tower in `Line::towers`; `walkway::on_wall` counts a
@@ -2582,8 +2583,23 @@ needed.
 
 Fences and bridges are cover values below `C_BUILDING`. A cell with any fence pixel is blocked
 (`nav::scan_cell`); since the pathfinder never cuts corners, a one-pixel fence seals what it
-encloses. A cell with any bridge pixel costs `COST_BRIDGE`, ten times grass, whatever water lies beneath:
-a bridge is taken only where the water must be crossed.
+encloses. A cell with any bridge pixel costs `COST_BRIDGE`, whatever water lies beneath: as a
+road, one more than `COST_ROAD`, since a bridge's cell is told by its cost (`cell_cost` takes no
+wear off it; a const assert keeps it apart from every other ground's). Ten times grass until
+2026-12-06: a bridge was taken only where the water had to be crossed, and never over a stream,
+whose wading cost less.
+
+**Bridges** (since 2026-12-06, `dokumentation/grand-bridges-plan.md`): dragged, a bridge is a
+`Draft` as a wall is (`ui.rs`, `Tool::Build(Kind::Bridge)`): two points, its end markers, laid
+by `Game::bridge_across(a, b)` - from `a`'s pixel's middle along the line to `b`'s, the first
+and the last `t` where water (`is_water`, or a stream's `G_DITCH`) lies anywhere across the
+deck's width, on past an end in the water to its bank, then `BRIDGE_ONTO_LAND` onto each bank;
+its door at `a`'s end unless only `b`'s is reached (`Game::far`). Let go, the markers move onto
+the ends it snapped to (`bridge_ends`, a pixel in from each, so drawn again from them it lies
+the same). `lay` places it (`Command::Place`); the window is the wall's (`wall_sum`, no stone).
+The village's own (`found_bridge`) are laid by it too. `Pose::build_costs` and
+`Pose::build_work` are a kind's, but a bridge's by its length (`Pose::long`): everything with a
+building reads them, not `Kind`'s (which keep the shortest bridge's, for the menu).
 
 Snow on open ground is decided per pixel in the renderer (`snow_lies`): three thresholds from
 the palette - open land, beside a worn road, against a wall - blended by the heaviest wear and
@@ -2933,7 +2949,7 @@ Moving a soldier is `Game::go_to`: along their path while they have one (a way o
 door to the company, or a detour), else a step straight (`step_to`); stuck - no nearer for the
 step - a detour (`Game::detour`, every five ticks, near or far). Since 2026-11-22 (the owner's:
 soldiers stood for good by rivers and in towns) a detour is an A* search over the nav grid
-(`Nav::search`: the flow fields' steps and costs, a bridge as dear as grass, guessed as grass all
+(`Nav::search`: the flow fields' steps and costs - a bridge as dear as grass until 2026-12-06, at its own cost since - guessed as grass all
 the way so it heads for the goal; at most `SOLDIER_SEARCH_CELLS` cells looked at; it says whether
 it found a way, found there is none, or gave up), from their cell - a shut one, the nearest open
 cell - to the place's (likewise), the cells' middles then drawn straight wherever the pixels

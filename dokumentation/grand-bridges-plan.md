@@ -51,3 +51,29 @@ a strip over its pixels (`render::Strip::Bridge`).
    parapets and arches, walked at `PAVED_PACE`.
 
 Each phase tested, documented and committed.
+
+## Built
+
+### Phase 1: drafted and big (2026-12-06)
+
+- `Tool::Build(Kind::Bridge)` drafts as a wall does (`ui.rs`, `Draft`): press on a bank, drag
+  or click to the other, the end markers dragged; BUILD (Enter) lays it, DROP (Esc) drops it.
+  The window: its length and its wood. (A wall's draft is built by Enter or BUILD, not a right
+  click: the bridge's the same.)
+- `Game::bridge_across(a, b)` (`settle.rs`, in place of `fit_bridge`): from the first water to
+  the last along the line - a stream's too - on past an end in the water, `BRIDGE_ONTO_LAND`
+  onto each bank past where the deck's whole width is dry; from the pixels' middles, so the
+  same bridge wherever it is pressed. At most `BRIDGE_WATER_MOST` (160) px of water.
+  `found_bridge` lays the village's by it.
+- 25 px wide (`BRIDGE_HALF_WIDE` 12.5), half-lengths up to 90 (`BRIDGE_LONGEST`); the rail the
+  outer 2 px each side. `check_place`: a stream is water to a bridge; both corners of each end
+  rest on land (or a bridge).
+- `Pose::build_costs` / `build_work`: a bridge's wood (`BRIDGE_WOOD_A_PX`, 1) and work
+  (`BRIDGE_WORK_A_PX`, 160) by its length; every reader with a building goes through the pose.
+- `COST_BRIDGE` 5, as a road (the owner's answer: people use a bridge as gladly as a road, a
+  stream's too; 200 before). The soldiers' search took a bridge as grass because it was dear:
+  it takes it at its cost now.
+- Old bridges in a save keep their pixels; their footprint is the new width.
+- Tests: `a_dragged_bridge_lands_on_both_banks`, `a_bridge_crosses_a_stream_and_is_walked`
+  (`tests/sim.rs`, in place of `a_bridge_reaches_six_pixels_onto_each_bank`),
+  `a_bridge_is_drafted_bank_to_bank` (`src/ui.rs`). Scenario `bridges`.

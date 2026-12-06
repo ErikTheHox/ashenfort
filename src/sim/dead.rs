@@ -3141,7 +3141,7 @@ impl Game {
                 continue;
             }
             if let Some(b) = self.buildings[i as usize].as_mut() {
-                let work = b.kind().build_work();
+                let work = b.pose.build_work();
                 b.progress = (b.progress + work.div_ceil(hours)).min(work);
                 // (Whole: what is left of its mending materials is used up.)
                 b.mend = b.mend.min(work - b.progress);
@@ -3155,7 +3155,7 @@ impl Game {
     /// (`breach`); anything else falls to a ruin.
     pub fn batter(&mut self, b: u16, blow: f32) {
         let Some(Some(bd)) = self.buildings.get(b as usize) else { return };
-        let work = bd.kind().build_work();
+        let work = bd.pose.build_work();
         let mut taken = ((work as f32 * blow) as u32).max(1);
         if bd.kind() == Kind::TownHall {
             // The town hall falls no sooner than HALL_FALL_TICKS after the
@@ -3218,7 +3218,7 @@ impl Game {
     /// stand built till now?
     pub(super) fn breach(&mut self, b: u16) -> bool {
         let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return false };
-        let work = bd.kind().build_work();
+        let work = bd.pose.build_work();
         let fell = bd.built;
         (bd.built, bd.broken) = (false, true);
         let (pose, style, progress, piece) = (bd.pose, bd.style, bd.progress as f32 / work as f32, bd.line.clone());

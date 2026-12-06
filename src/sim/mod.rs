@@ -3193,7 +3193,7 @@ impl Game {
             return self.tally(Cargo::Stone, put, 0);
         }
         let Some(Some(b)) = self.buildings.get_mut(i as usize) else { return };
-        let work = b.kind().build_work().max(1);
+        let work = b.pose.build_work().max(1);
         let done = b.progress.min(work);
         // (The site's own ground again where it lay.)
         if !b.built {
@@ -3202,7 +3202,7 @@ impl Game {
                 None => b.pose.stamp(&mut self.world, b.style, done as f32 / work as f32, 0),
             }
         }
-        let cost = b.kind().build_costs().iter().find(|(c, _)| *c == Cargo::Stone).map_or(0, |&(_, c)| c);
+        let cost = b.pose.build_costs().iter().find(|(c, _)| *c == Cargo::Stone).map_or(0, |&(_, c)| c);
         let put = got.min((cost - done * cost / work).saturating_sub(b.goods[Cargo::Stone as usize]));
         b.goods[Cargo::Stone as usize] += put;
         b.stone_pile = b.stone_pile.saturating_add((got - put) as u8);
@@ -3419,7 +3419,7 @@ impl Game {
         b.trees = false;
         self.clear_rest(idx);
         let Some(b) = self.buildings[idx as usize].as_mut() else { return };
-        b.progress = b.kind().build_work();
+        b.progress = b.pose.build_work();
         b.builders = 0;
         b.since = self.clock.day();
         let (pose, style, kind) = (b.pose, b.style, b.kind());
@@ -3518,9 +3518,9 @@ impl Game {
         }
         let mut goods = [0u32; GOODS];
         // What it was built of: three quarters, rounded.
-        let work = b.kind().build_work().max(1);
+        let work = b.pose.build_work().max(1);
         let done = if b.built { work } else { b.progress.min(work) };
-        for (c, cost) in b.kind().build_costs() {
+        for (c, cost) in b.pose.build_costs() {
             goods[c as usize] += (cost * done / work * SALVAGE_QUARTERS + 2) / 4;
         }
         // What it held, whole.

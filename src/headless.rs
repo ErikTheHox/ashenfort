@@ -815,6 +815,43 @@ pub fn run(args: &Args) {
             renderer.render(&game, &Camera { x: 260.0, y: 320.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("dock_winter.png"), 6);
         }
+        "bridges" => {
+            // Bridges as the player drags them (the owner, 2026-12-06): over
+            // a river square across and askew, over a stream, and one still
+            // a site; each from bank to bank (`Game::bridge_across`).
+            let mut world = World::blank(512);
+            for y in 0..512usize {
+                // (A river bending a little, 36 px across; a stream 3 px.)
+                let bend = (y as f32 / 40.0).sin() * 6.0;
+                for x in 0..512usize {
+                    let (xf, i) = (x as f32, y * 512 + x);
+                    if (xf - 200.0 - bend).abs() < 18.0 {
+                        world.ground[i] = crate::world::G_WATER;
+                    } else if (355..358).contains(&x) {
+                        world.ground[i] = crate::world::G_DITCH;
+                    }
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
+            (game.autonomy, game.locks_off) = (false, true);
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 300.5, y: 440.5, dx: 0.0, dy: 1.0 });
+            for (a, b, built) in [((150.0, 200.0), (250.0, 200.0), true), ((150.0, 250.0), (250.0, 300.0), true), ((330.0, 230.0), (380.0, 230.0), true), ((150.0, 120.0), (250.0, 120.0), false)] {
+                match game.bridge_across(a, b) {
+                    Ok(p) => {
+                        let placed = if built { game.place_built(p) } else { game.place(p) };
+                        if let Err(e) = placed {
+                            println!("  could not place a bridge: {e}");
+                        }
+                    }
+                    Err((_, why)) => println!("  no bridge from {a:?} to {b:?}: {why}"),
+                }
+            }
+            // (Noon in summer.)
+            game.clock.tick = 12 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+            for (name, x, y, zoom) in [("bridges", 256.0, 210.0, 1), ("bridge_river", 200.0, 200.0, 2), ("bridge_askew", 200.0, 275.0, 2), ("bridge_stream", 356.0, 230.0, 2)] {
+                shot(&game, &mut renderer, x, y, zoom, name, &args.out);
+            }
+        }
         "workfloors" => {
             // The later work floors at work: the brewery's vats, the
             // arrowsmith's lean-to and bench, the mill's sack bay (the miller
@@ -1728,7 +1765,7 @@ pub fn run(args: &Args) {
             game.skeletons.clear();
             for _ in 0..2 * DAY_TICKS {
                 game.tick();
-                if game.buildings.iter().flatten().any(|b| b.broken && b.progress * 2 > b.kind().build_work()) {
+                if game.buildings.iter().flatten().any(|b| b.broken && b.progress * 2 > b.pose.build_work()) {
                     break;
                 }
             }

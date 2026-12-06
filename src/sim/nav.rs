@@ -525,6 +525,9 @@ fn window_max(src: &[u8], r: usize, out: &mut [u8]) {
     }
 }
 
+// (A bridge's cell is told by its base cost alone too: `cell_cost`, `reblock`.)
+const _: () = assert!(COST_BRIDGE != COST_GRASS && COST_BRIDGE != COST_ROUGH && COST_BRIDGE != COST_FIELD && COST_BRIDGE != COST_FOREST && COST_BRIDGE != COST_WADE && COST_BRIDGE != COST_ROAD && COST_BRIDGE != COST_YARD && COST_BRIDGE != COST_TRAP);
+
 // (A moat's cell is told by its base cost alone: no other ground's may be it.)
 const _: () = assert!(COST_MOAT != COST_GRASS && COST_MOAT != COST_ROUGH && COST_MOAT != COST_FIELD && COST_MOAT != COST_FOREST && COST_MOAT != COST_WADE && COST_MOAT != COST_ROAD && COST_MOAT != COST_YARD && COST_MOAT != COST_BRIDGE);
 
@@ -1183,14 +1186,10 @@ impl Nav {
         use std::cmp::Reverse;
         out.clear();
         let n = self.n as i32;
-        // (A bridge as dear as the ground: to soldiers it is no way out of
-        // their way, and at ten times it, all the bank nearer was looked at
-        // before it.)
-        // (Over the costs to those who wade: soldiers and the dead search.)
-        let cost = |x: i32, y: i32| match self.wade_at(x, y) as u32 {
-            COST_BRIDGE => COST_GRASS,
-            c => c,
-        };
+        // (Over the costs to those who wade: soldiers and the dead search.
+        // A bridge was searched as the ground till 2026-12-06, when it cost
+        // ten times it; it costs as a road since.)
+        let cost = |x: i32, y: i32| self.wade_at(x, y) as u32;
         // The window: SEARCH_WINDOW square (the whole grid, if smaller),
         // centred between the two ends; both must be in it.
         let w = SEARCH_WINDOW.min(self.n) as i32;

@@ -258,6 +258,16 @@ struct Draft {
     held: bool,
 }
 
+/// A bridge's two ends, where its draft's markers go once let go (a pixel
+/// in from each, so drawn again from them it lies as it did), the one
+/// nearer `first` first.
+fn bridge_ends(p: &Pose, first: (f32, f32)) -> Vec<(f32, f32)> {
+    let f = p.front() - 1.0;
+    let ends = [(p.x - p.dx * f, p.y - p.dy * f), (p.x + p.dx * f, p.y + p.dy * f)];
+    let d = |e: (f32, f32)| (e.0 - first.0).hypot(e.1 - first.1);
+    if d(ends[0]) <= d(ends[1]) { ends.to_vec() } else { vec![ends[1], ends[0]] }
+}
+
 impl Draft {
     /// Where length `k`'s middle marker is: its bend, else halfway along.
     fn mid(&self, k: usize) -> (f32, f32) {
@@ -769,7 +779,7 @@ fn kind_makes(kind: Kind) -> &'static str {
         Kind::Armory => "STORES ARMS AND ARMOUR",
         Kind::ArrowSupply => "600 ARROWS WHERE THE BOWMEN WANT THEM",
         Kind::ExplosiveStorage => "STORES SHELLS AND BLACK POWDER",
-        Kind::Bridge => "THE ONLY WAY ACROSS WATER",
+        Kind::Bridge => "DRAG BANK TO BANK: 1 WOOD A PIXEL LONG",
         Kind::TownPlanner => "VILLAGERS BUILD ON THEIR OWN IN ITS RING",
         Kind::FireBrigade => "ITS WATER CART PUTS OUT FIRES",
         Kind::PavingYard => "PAVES BUSY PATHS: WALKED TWICE AS FAST",
@@ -2747,6 +2757,58 @@ impl Session {
         // (Red where no wall can start: the mountains, water, a building.)
         let mut cursor_red = false;
         match self.tool {
+            // A bridge (the owner, 2026-12-06): drafted as a wall is. Pressed
+            // on one bank and dragged (or clicked) to the other, it is laid
+            // between, its ends snapped onto the banks
+            // (`Game::bridge_across`), a square marker at each end to drag;
+            // BUILD (Enter) builds it, DROP (Esc) drops it.
+            Tool::Build(Kind::Bridge) => {
+                let grab = 4.0 * self.view().max(1.0);
+                let confirm = input.keys.contains(&Key::Confirm);
+                if let Some(mut d) = self.draft.take() {
+                    let click = input.left_pressed && !over_ui;
+                    let mut let_go = false;
+                    if d.bends.is_empty() {
+                        // Its far end: where a drag from the start is let
+                        // go, else where the next click comes.
+                        let moved = (wx - d.pts[0].0).hypot(wy - d.pts[0].1) > 6.0;
+                        if (d.held && !input.left_down && moved) || (click && !d.held) {
+                            d.pts.push((wx, wy));
+                            d.bends.push(None);
+                            let_go = true;
+                        }
+                    } else if click {
+                        // A press on an end's marker takes hold of it.
+                        d.grabbed = (0..2).find(|&k| (d.pts[k].0 - wx).hypot(d.pts[k].1 - wy) <= grab).map(|k| (false, k));
+                    }
+                    if !input.left_down {
+                        d.held = false;
+                        let_go |= d.grabbed.take().is_some();
+                    }
+                    if let Some((_, k)) = d.grabbed {
+                        d.pts[k] = (wx, wy);
+                    }
+                    let laid = self.game.bridge_across(d.pts[0], d.pts.get(1).copied().unwrap_or((wx, wy)));
+                    // Let go, its markers move onto the ends it snapped to.
+                    if let (true, Ok(p)) = (let_go, &laid) {
+                        d.pts = bridge_ends(p, d.pts[0]);
+                    }
+                    let (pose, why) = match laid {
+                        Ok(p) => (p, self.game.check_place_player(&p).err()),
+                        Err((p, why)) => (p, Some(why)),
+                    };
+                    ghost = vec![(pose, why)];
+                    if !d.bends.is_empty() {
+                        self.wall_sum = Some((pose.long() as f32, 0, pose.build_costs()[0].1, why));
+                    }
+                    self.draft = if confirm && !d.bends.is_empty() { self.lay(Kind::Bridge, d) } else { Some(d) };
+                } else {
+                    wall_cursor = (!over_ui).then_some((wx, wy));
+                    if input.left_pressed && !over_ui {
+                        self.draft = Some(Draft { pts: vec![(wx, wy)], bends: Vec::new(), grabbed: None, held: true });
+                    }
+                }
+            }
             // A wall or a moat: a square round the cursor shows where it
             // would start. Press there, then drag (or click) to where its
             // first length ends; from then on the next length is drawn on to
@@ -2905,10 +2967,8 @@ impl Session {
                 let free = Pose { mirror: self.mirror, span, kind, x, y, dx: angle.cos(), dy: angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
-                // A bridge in hand is fitted to the water under it.
                 // A tower near a wall is set on it.
                 let free = match kind {
-                    Kind::Bridge => self.game.fit_bridge(free),
                     Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower => self.game.fit_tower(free),
                     // A sulphur quarry onto the pit near it, turning round it.
                     Kind::SulphurMine | Kind::CrystalMine => self.game.fit_pit(free),
@@ -3041,7 +3101,7 @@ impl Session {
         if !matches!(self.tool, Tool::Build(_)) {
             self.anchor = None;
         }
-        if !matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat | Kind::Stakes)) {
+        if !matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat | Kind::Stakes | Kind::Bridge)) {
             self.draft = None;
         }
 
@@ -3195,7 +3255,10 @@ impl Session {
             let mut marks: Vec<((i32, i32), (i32, i32))> = Vec::new();
             if let Some(d) = self.draft.as_ref().filter(|d| !d.bends.is_empty()) {
                 marks.extend(d.pts.iter().flat_map(|&p| outline(p, 2, false)));
-                marks.extend((0..d.bends.len()).flat_map(|k| outline(d.mid(k), 2, true)));
+                // (A bridge has no bends.)
+                if self.tool != Tool::Build(Kind::Bridge) {
+                    marks.extend((0..d.bends.len()).flat_map(|k| outline(d.mid(k), 2, true)));
+                }
             }
             let cursor: Vec<_> = wall_cursor.into_iter().flat_map(|p| outline(p, 3, false)).collect();
             for (at, d) in marks {
@@ -3700,6 +3763,18 @@ impl Session {
     /// could not be built stays drawn out (None: all of it built - or only
     /// its start was marked).
     fn lay(&mut self, kind: Kind, mut d: Draft) -> Option<Draft> {
+        if kind == Kind::Bridge {
+            let placed = match d.pts.get(1).map(|&b| self.game.bridge_across(d.pts[0], b)) {
+                Some(Ok(p)) => self.game.apply(Command::Place(p)),
+                Some(Err((_, why))) => Err(why),
+                None => return Some(d),
+            };
+            if let Err(why) = placed {
+                self.say(why);
+                return Some(d);
+            }
+            return None;
+        }
         if let Some(why) = (0..d.bends.len()).find_map(|k| self.game.plan_line(kind, d.pts[k], d.bends[k], d.pts[k + 1], self.mirror).error) {
             self.say(why);
             return Some(d);
@@ -3848,7 +3923,7 @@ impl Session {
         let (g, kind) = (&self.game, b.kind());
         if !b.built {
             let waiting = if kind.wood_cost() > 0 && g.wood == 0 { " - WAITING FOR WOOD" } else { "" };
-            return format!("{} SITE {}%{waiting}", kind.name(), b.progress * 100 / kind.build_work());
+            return format!("{} SITE {}%{waiting}", kind.name(), b.progress * 100 / b.pose.build_work());
         }
         let name = kind.name();
         // (Those at work there just now, against its places.)
@@ -6102,6 +6177,12 @@ impl Session {
                     Some(d) if d.bends.is_empty() => "DRAG, OR CLICK, WHERE IT ENDS",
                     Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - F: OUTSIDE",
                 }
+            } else if self.tool == Tool::Build(Kind::Bridge) {
+                match &self.draft {
+                    None => "PRESS ON ONE BANK",
+                    Some(d) if d.bends.is_empty() => "DRAG, OR CLICK, TO THE OTHER BANK",
+                    Some(_) => "DRAG THE MARKERS TO MOVE ITS ENDS",
+                }
             } else if matches!(self.tool, Tool::Build(k) if k.is_home()) {
                 if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - Q/E TO TURN - J: SNAP INTO ROWS" }
             } else {
@@ -6114,10 +6195,14 @@ impl Session {
         // wood) it takes, why it cannot be built in red, BUILD and DROP.
         self.wall_box.set(None);
         if let Some((len, stone, wood, why)) = self.wall_sum {
-            let sum = if wood > 0 { format!("{} PX - {stone} STONE, {wood} WOOD", len.round() as u32) } else { format!("{} PX - {stone} STONE", len.round() as u32) };
+            let sum = match (stone, wood) {
+                (0, _) => format!("{} PX - {wood} WOOD", len.round() as u32),
+                (_, 0) => format!("{} PX - {stone} STONE", len.round() as u32),
+                _ => format!("{} PX - {stone} STONE, {wood} WOOD", len.round() as u32),
+            };
             let (bw, bh) = WALL_BUTTON;
             // (What the markers are for: the owner, 2026-11-26.)
-            let drag = "DRAG A SQUARE TO MOVE A POINT, A DIAMOND TO BEND";
+            let drag = if self.tool == Tool::Build(Kind::Bridge) { "DRAG A SQUARE TO MOVE AN END" } else { "DRAG A SQUARE TO MOVE A POINT, A DIAMOND TO BEND" };
             let w = text_width(&sum).max(why.map_or(0, text_width)).max(text_width(drag)).max(2 * bw + 8) + 2 * NOTE_PAD + 4;
             let h = 2 * NOTE_PAD + LINE * (2 + why.is_some() as i32) + bh + 2;
             let (x, y) = ((fw - w) / 2, layout.y - 22 - h);
@@ -6529,6 +6614,44 @@ mod tests {
         assert_eq!(s.trouble(mill, b).map(|t| t.0), Some(status::Trouble::Sign(art::Sign::Disabled)), "the R overlay's sign");
         press(&mut s, &mut world, &mut ui);
         assert!(!off(&s), "clicked again: on");
+    }
+
+    /// A bridge is drafted as a wall is (the owner, 2026-12-06): pressed on
+    /// one bank and dragged into the water, it is laid from bank to bank,
+    /// its markers on its ends; its far end's marker dragged far up the far
+    /// bank, it lands on the bank as before; Enter lays it.
+    #[test]
+    fn a_bridge_is_drafted_bank_to_bank() {
+        use crate::sim::building::Pose;
+        let mut world = crate::world::World::blank(512);
+        for y in 0..512 {
+            for x in 246..266 {
+                world.ground[y * 512 + x] = crate::world::G_WATER;
+            }
+        }
+        let mut game = Game::with_world(world, 3);
+        (game.autonomy, game.locks_off) = (false, true);
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 120.0, y: 400.0, dx: 1.0, dy: 0.0 }).unwrap();
+        let want = game.bridge_across((200.0, 256.5), (300.0, 256.5)).ok().expect("a bridge");
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.tool = Tool::Build(Kind::Bridge);
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let drag = |s: &mut Session, from: (f32, f32), to: (f32, f32), world: &mut Frame, ui: &mut Frame| {
+            let ((ax, ay), (bx, by)) = (s.cam.to_frame(w, h, from.0, from.1), s.cam.to_frame(w, h, to.0, to.1));
+            s.frame(&Input { mx: ax, my: ay, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx: bx, my: by, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx: bx, my: by, ..Default::default() }, 0.0, world, ui);
+        };
+        drag(&mut s, (220.0, 256.5), (256.0, 256.5), &mut world, &mut ui);
+        let ends = bridge_ends(&want, (220.0, 256.5));
+        assert_eq!(s.draft.as_ref().map(|d| d.pts.clone()), Some(ends.clone()), "drawn to the water: from bank to bank");
+        drag(&mut s, ends[1], (340.0, 256.5), &mut world, &mut ui);
+        assert_eq!(s.draft.as_ref().map(|d| d.pts.clone()), Some(ends), "its end dragged up the bank: back on the bank");
+        s.frame(&Input { keys: vec![Key::Confirm], ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert!(s.draft.is_none(), "laid");
+        let laid: Vec<Pose> = s.game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Bridge).map(|b| b.pose).collect();
+        assert!(laid.len() == 1 && (laid[0].x, laid[0].y, laid[0].span) == (want.x, want.y, want.span), "one bridge, where it was drawn");
     }
 
     /// A wall going up is clicked as any building (the owner, 2026-11-27):

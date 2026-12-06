@@ -4321,7 +4321,7 @@ impl Game {
         self.drift(n, 0.6);
         let pace = self.build_pace(n);
         let Some(Some(b)) = self.buildings.get_mut(n.site as usize) else { return };
-        let work = b.kind().build_work();
+        let work = b.pose.build_work();
         let free = b.kind().mended_with().is_none();
         let done = if free { pace } else { pace.min(b.mend) };
         b.progress = (b.progress + done).min(work);
@@ -5010,9 +5010,9 @@ impl Game {
         // Building uses up wood and stone as it goes: the trees felled on the
         // site first, then what has been carried to it (`haul::supplies`) -
         // or, for the town hall, what it holds. With none there the work waits.
-        let work = b.kind().build_work();
+        let work = b.pose.build_work();
         let due = due_next(b);
-        let costs = b.kind().build_costs();
+        let costs = b.pose.build_costs();
         let site = n.site;
         if !self.can_build(site) {
             return;
@@ -5193,7 +5193,7 @@ impl Game {
             return false;
         }
         let here = |c: Cargo| if self.keeps_stock(site) { self.held_at(site, c) } else { b.goods[c as usize] };
-        b.kind().build_costs().into_iter().zip(due_next(b)).all(|((c, _), due)| !due || here(c) > 0 || (c == Cargo::Wood && b.felled > 0))
+        b.pose.build_costs().into_iter().zip(due_next(b)).all(|((c, _), due)| !due || here(c) > 0 || (c == Cargo::Wood && b.felled > 0))
     }
 
     /// Like `drift`, but round the workplace rather than into it: when the
@@ -5643,8 +5643,8 @@ impl Game {
 /// Whether the next step of work on a site uses up a unit of each of its
 /// building goods (`Kind::build_costs`).
 pub(super) fn due_next(b: &Building) -> [bool; super::building::BUILD_GOODS] {
-    let work = b.kind().build_work();
-    b.kind().build_costs().map(|(_, cost)| (b.progress + 1) * cost / work > b.progress * cost / work)
+    let work = b.pose.build_work();
+    b.pose.build_costs().map(|(_, cost)| (b.progress + 1) * cost / work > b.progress * cost / work)
 }
 
 /// A cannon maker between casts (none begun: `dig` 0): its founders fill
