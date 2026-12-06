@@ -129,14 +129,17 @@ def tuft(x, y):
 
 m = [[tuft(x, y) for x in range(SIZE)] for y in range(SIZE)]
 row = len(ROWS)
-for k, (cx, cy) in enumerate(centres(m, 8, False)):
+# (A wide patch of them, so that tuft on tuft along a row strews it.)
+for k, (cx, cy) in enumerate(centres(m, 14, False)):
+    kept = 0
     for j in range(CELL):
         for i in range(CELL):
             dx, dy = i - CELL / 2 + 0.5, j - CELL / 2 + 0.5
             x, y = (cx + round(dx)) % SIZE, (cy + round(dy)) % SIZE
-            if m[y][x] and math.hypot(dx, dy) <= 9:
+            if m[y][x] and math.hypot(dx, dy) <= 14 + (hash((x, y, row)) % 3 - 1):
                 out[k * CELL + i, row * CELL + j] = px[x, y] + (255,)
-    print(f"stubble {k}: ({cx}, {cy})")
+                kept += 1
+    print(f"stubble {k}: ({cx}, {cy}), {kept} px")
 
 # A piece of furrow: the darkest band of the just-sown wheat's earth, a
 # cell long, fading out toward its ends and its sides.

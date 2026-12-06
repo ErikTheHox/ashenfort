@@ -555,11 +555,15 @@ const PLANTS: [(f32, f32); 4] = [(0.0, 2.5), (1.0, 3.6), (2.0, 3.6), (3.0, 3.6)]
 const PLANT_ROW: f32 = 3.4;
 const PLANT_STEP: f32 = 0.8;
 const GARDEN_REACH: f32 = 24.0;
-/// A bed's row wanders this far to either side (world pixels), over this
-/// long a stretch: planted by hand (the owner, 2026-12-06: "same goes for
-/// hoses farms").
-const GARDEN_BEND: f32 = 1.1;
+/// Planted by hand (the owner, 2026-12-06: "same goes for hoses farms"):
+/// a bed's rows wander this far to either side (world pixels), together
+/// with the rows beside them, over this long a stretch; the gaps between
+/// rows are this uneven (a share of a gap); and a plant is this much larger
+/// or smaller than the next (a share of its side).
+const GARDEN_BEND: f32 = 1.6;
 const GARDEN_WAVE: f32 = 9.0;
+const GARDEN_SLACK: f32 = 0.35;
+const GARDEN_SIZES: f32 = 0.3;
 
 /// The fields' plant pictures (`Painted::crops`): each one's side in the
 /// atlas, how many of each, and the rows of stubble's tufts and of the
@@ -1671,10 +1675,13 @@ impl Painted {
         // view's field looked over as it comes into view, and again every
         // `ROWS_EVERY` frames while the game runs - each farm on its own
         // frame - and forgotten once out of view. Wet, they darken as the
-        // roofs do; none under the snow.
+        // roofs do.
         self.turn = self.turn.wrapping_add(1);
-        if cam.zoom < FIELD_ZOOM && game.clock.snow() < 0.5 {
+        if cam.zoom < FIELD_ZOOM {
             let reach = ashenfort::config::FIELD_RADIUS_MAX as f32 + 8.0;
+            // (The snow lies on reaped land, not on a standing crop, as the
+            // frame's: no tufts through it.)
+            let snowy = game.clock.snow() >= 0.5;
             let (x0, y0, x1, y1) = (ox as f32, oy as f32, ox as f32 + fw as f32 * z, oy as f32 + fh as f32 * z);
             let farms: Vec<u16> = game
                 .buildings
@@ -1703,7 +1710,7 @@ impl Painted {
                 let Some(rows) = self.rows.get(i) else { continue };
                 // (A step out, a furrow is thinner than a screen pixel: none.)
                 let first = if cam.zoom > 1 { rows.furrows } else { 0 };
-                for s in rows.sprites[first..].iter().filter(|s| s.at.0 > x0 - far && s.at.0 < x1 + far && s.at.1 > y0 - far && s.at.1 < y1 + far) {
+                for s in rows.sprites[first..].iter().filter(|s| s.at.0 > x0 - far && s.at.0 < x1 + far && s.at.1 > y0 - far && s.at.1 < y1 + far).filter(|s| !(snowy && s.cell.1 == STUBBLE_ROW)) {
                     let (u, v) = (s.cell.0 as f32 * cell_w, s.cell.1 as f32 * cell_h);
                     let a = mesh.vertices.len() as u16;
                     for (du, dv) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
@@ -1739,21 +1746,23 @@ impl Painted {
                 }
                 let turn = p.dx.atan2(-p.dy);
                 for k in 0..(2.0 * GARDEN_REACH / PLANT_ROW) as i32 {
-                    let v = -GARDEN_REACH + (k as f32 + 0.5) * PLANT_ROW;
+                    let slack = (hash2(p.x as u32, p.y as u32 ^ (k as u32) << 20, 0x6A7F) & 255) as f32 / 255.0 - 0.5;
+                    let v = -GARDEN_REACH + (k as f32 + 0.5 + slack * GARDEN_SLACK) * PLANT_ROW;
                     let (row, size) = PLANTS[k as usize % PLANTS.len()];
                     let step = size * PLANT_STEP;
                     for i in 0..(2.0 * GARDEN_REACH / step) as i32 {
                         let h = hash2(p.x as u32 ^ (k as u32) << 20, p.y as u32 ^ (i as u32) << 20, 0x6A7D);
                         let jitter = |shift: u32| ((h >> shift) & 255) as f32 / 255.0 - 0.5;
-                        // (Planted by hand: a row wanders a little along
-                        // its length, its plants unevenly apart.)
+                        // (Planted by hand: a row wanders along its length
+                        // with the rows beside it, its plants unevenly apart
+                        // and no two the same size.)
                         let u = -GARDEN_REACH + (i as f32 + 0.5) * step + jitter(0) * 0.9;
-                        let bend = GARDEN_BEND * (vnoise(u / GARDEN_WAVE + p.x * 0.37, k as f32 * 1.9 + p.y * 0.37, 0x6A7E) - 0.5) * 2.0;
+                        let bend = GARDEN_BEND * (vnoise(u / GARDEN_WAVE + p.x * 0.37, v / (GARDEN_WAVE * 0.6) + p.y * 0.37, 0x6A7E) - 0.5) * 2.0;
                         let (x, y) = p.world(u, v + bend + jitter(8) * 0.5);
                         if !w.inside(x as i32, y as i32) || !matches!(w.cover[w.idx(x as usize, y as usize)], C_GARDEN | M_GARDEN) {
                             continue;
                         }
-                        let d = size / z * px;
+                        let d = size * (1.0 + jitter(18) * GARDEN_SIZES) / z * px;
                         let (sx, sy) = to_screen(x, y);
                         let cell = PLANT_CELL as f32;
                         let source = Rect::new(((h >> 16) as usize % PLANT_VARIANTS) as f32 * cell, row * cell, cell, cell);
