@@ -343,10 +343,12 @@ impl Game {
     }
 
     /// The farm whose land (x, y) lies on, if it is short of room for a full
-    /// field (`Sweep::wants_room`): the nearest barn within FIELD_RADIUS.
+    /// field (`Sweep::wants_room`): the nearest barn within FIELD_RADIUS -
+    /// nearest as the land's borders go (`land::bent`).
     pub(super) fn farm_wanting_room(&self, x: f32, y: f32) -> Option<u16> {
-        let d2 = |b: &Building| (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2);
-        let (i, b) = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.kind() == Kind::Farm).map(|b| (i, b))).min_by(|a, b| d2(a.1).total_cmp(&d2(b.1)))?;
+        let from = |b: &Building, (x, y): (f32, f32)| (b.pose.x - x).powi(2) + (b.pose.y - y).powi(2);
+        let (at, d2) = (super::land::bent(x, y), |b: &Building| from(b, (x, y)));
+        let (i, b) = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.kind() == Kind::Farm).map(|b| (i, b))).min_by(|a, b| from(a.1, at).total_cmp(&from(b.1, at)))?;
         (d2(b) < (FIELD_RADIUS * FIELD_RADIUS) as f32 && b.built && b.sweep.as_ref().is_some_and(|s| s.wants_room())).then_some(i as u16)
     }
 

@@ -2740,6 +2740,15 @@ pub const TIDY_REACH: i32 = 6;
 pub const FIELD_CAP: u32 = 7200;
 pub const FIELD_RADIUS: i32 = 79;
 pub const FIELD_RADIUS_MAX: i32 = 158;
+/// The line between two farms' land, and between a farm's two crops, is not
+/// a ruler's (the owner, 2026-12-06: "none straight lines close to straight
+/// but it it is manual work not industry"): it wanders up to BORDER_BEND
+/// world pixels to either side over a stretch of BORDER_WAVE or so
+/// (`land::bent`). Three bends must stay under a wave, or the land folds
+/// and a farm gets an island in its neighbour's.
+pub const BORDER_BEND: f32 = 9.0;
+pub const BORDER_WAVE: f32 = 40.0;
+const _: () = assert!(3.0 * BORDER_BEND < BORDER_WAVE);
 /// Hay for the horses: a farm mows the grass on its land in summer while the
 /// stores hold less than HAY_DAYS of it per horse, at most MOW_DAY_PX pixels
 /// a day, MOW_PX_PER_HAY of them making a unit; and every second unit of
