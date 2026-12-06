@@ -2155,13 +2155,17 @@ under `C_BUILDING`.
 
 ## Stone roads
 
-A stone road is drawn in cobbles (`render::cobble`, since 2026-11-24): the stones are the
-cells about points laid as a honeycomb - rows `COBBLE` (4 px) apart, every other row set over
-by half a stone - each strayed up to `COBBLE_STRAY` of that from its place; a pixel is its
-nearest stone's, or the joint where the next stone is less than `COBBLE_JOINT` further. Each
-stone has its own shade of the paved ground's, lighter on its north-west side and darker on
-the other; snow lies in the joints. Nothing in it goes by the road's direction (until then:
-cobbles of 2 x 2 in rows along the map's axes).
+A stone road is drawn in cut setts (`render::cobble`, since 2026-12-06, the owner's: "more
+cut stone"): rows `SETT_ROW` (4 px) apart across the map, the last pixel of each the joint;
+each row set over by half a stone from the last (`SETT_LONG / 2`, and a pixel more or not, by
+the row), and the joint at each stone's start (`SETT_LONG`, 7 px, apart) a pixel out of its
+place or not, so a stone is 4 to 8 px long and 3 high - all integer, from the pixel's own
+place. Each stone has its own shade of the paved ground's, lit along its top and left edges
+(the light is from the north-west) and darker along its bottom and right; snow lies in the
+joints. The rows go by the map's axes, not the road's (from 2026-11-24 till then: round
+cobbles in a honeycomb, each strayed from its place, the same whichever way a road ran;
+before that, cobbles of 2 x 2 in rows along the map's axes). Painted, the road is
+`assets/painted/paving.png`, setts in rows of the same size, made by `tools/paint_paving.py`.
 
 A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground layer; `is_laid`
 (an old road or a stone road) stands where an old road used to be checked by name, and
@@ -2210,6 +2214,9 @@ is what a horse farm breeds for. Mines and horse farms first clear the trees fro
 (`clearing_yard`, `Pose::tree_in_gin`, `Building::yard_clear`). Where they are and what they do -
 walking a mine's gin while its miners are at work, resting in its pen, going about a horse farm's pen in
 pairs between grazing spots and the bales - is only drawn (`horses_pass`), from the time.
+Every horse is drawn through `steed`: the painting's at the nearest view with it on, else the
+frame's. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
+2026-12-06): a pig from spot to spot of its fence, a flock walking together.
 
 ## Stores and carrying
 
@@ -2613,7 +2620,9 @@ The village's own (`found_bridge`) are laid by it too. `Pose::build_costs` and
 `Pose::build_work` are a kind's, but a bridge's by its length (`Pose::long`): everything with a
 building reads them, not `Kind`'s (which keep the shortest bridge's, for the menu).
 Its footprint is `BRIDGE_OUT` (2) wider each side than its deck and rails
-(`BRIDGE_HALF_WIDE`): `Pose::bridge_material` gives the deck `C_BRIDGE`, the rails `C_RAIL` with a
+(`BRIDGE_HALF_WIDE`, 8.5: 17 px; 12.5 for an afternoon - a save keeps the width its bridges were
+laid at, and loaded at another `save` takes up what lies past the footprint out to
+`BRIDGE_WIDEST` and lays each bridge anew): `Pose::bridge_material` gives the deck `C_BRIDGE`, the rails `C_RAIL` with a
 post (`M_STAKE`) every fourth pixel on their outer side, a tall post 4 by 3 at each corner with
 an `M_LANTERN` on it (`bridge_lanterns`, which `render::light` lights at night), a pier's head
 every `BRIDGE_PIERS` px beyond the rails - which `stamp` lays only on water - and `C_NONE`

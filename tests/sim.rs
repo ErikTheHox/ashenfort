@@ -982,7 +982,7 @@ fn a_spinner_spins_wool_then_hemp_and_the_farmers_no_more() {
 /// to bank, BRIDGE_ONTO_LAND (6) px onto each past the water (3 until
 /// 2026-11-27), both corners of each end on the land: the same bridge
 /// wherever the drag is let go along the line - far up a bank, or in the
-/// water - and square across or askew. 25 px wide; its wood by its length.
+/// water - and square across or askew. 17 px wide; its wood by its length.
 #[test]
 fn a_dragged_bridge_lands_on_both_banks() {
     let mut world = World::blank(512);
@@ -1010,13 +1010,13 @@ fn a_dragged_bridge_lands_on_both_banks() {
     }
     game.check_place(&q).expect("it can be built");
     // It takes a wood a pixel of its length; built, its deck and rails are
-    // 25 px wide, a lantern at each corner.
+    // 17 px wide (25 for an afternoon), a lantern at each corner.
     assert_eq!(p.build_costs()[0], (Cargo::Wood, p.long() * BRIDGE_WOOD_A_PX));
     game.place_built(p).unwrap();
     // (Across it 2 px from its middle: between its rails' posts, off its pier.)
     let x = (p.x + 2.0 * p.dx) as usize;
     let wide = (230..290).filter(|&y| is_bridge(game.world.cover[y * 512 + x])).count();
-    assert_eq!(wide, 25, "its width");
+    assert_eq!(wide, 17, "its width");
     let lit = |&(x, y): &(f32, f32)| game.world.cover[y as usize * 512 + x as usize] == M_LANTERN;
     assert!(p.bridge_lanterns().iter().all(lit), "its lanterns");
     // Piers beside it, in the water.
