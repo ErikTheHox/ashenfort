@@ -5140,6 +5140,11 @@ lets look into npcs, how can we do this! reserch what you think is the best opti
   (Asked: the view - straight above; the way - painted parts; the first step - a prototype first. The owner took all three as recommended.)
 when enemies disengage make the battle music stop lets fade it out over like 5s
 my paving yard is being built but when i click on it it gives the modal of the finished building, i am expecting the "under construction" modal giving me progress and need, it was 9% build when mouse hover the buidling. check this for all buildings under constructions, even add test
+  (Answered for the paving yard's site and the planner's: their site's card first, the panel a tab away, so the planner can still be set before it is built.)
+Large yard and yard needs new texture for there edges, can just be plans place on the dirt marking of the yard area. woodwrights out door area needs retexturing as well, have a "såg bock" on the outside that was a swedish word for it. and a box in on corner and ad some wood across the edges like in the "air"
+The barns "chingles" they look bad redoe them, it looks now with the beams that it is a indor area we are watching, make it more like the foresters roof
+the foresters long roof or the small building give it also chingles have the roof nock along the long part
+  (Asked: the edge wood - a raised rail on posts; the carpenter too, sharing the woodwright's plan - both; the roofs - in the plan and the painting; the yards - planks all round. The owner took the rail, the roofs and the planks as recommended, and the carpenter changed as well.)
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
