@@ -370,6 +370,65 @@ pub fn view_ladder(pixel: u32, finest: u32) -> [(u32, i32); ZOOMS.len()] {
     })
 }
 
+/// The frame's pixels that lie on the map, across and down, for a frame
+/// `fw` x `fh` over a map `size` across: from far out most of a frame is the
+/// dark beyond the map's edges, which no pass works out pixel by pixel
+/// (`Beyond`; `dokumentation/painted-far-plan.md`, phase A).
+pub fn on_map(cam: &Camera, size: usize, fw: usize, fh: usize) -> (std::ops::Range<usize>, std::ops::Range<usize>) {
+    let (ox, oy) = cam.origin(fw, fh);
+    let (z, size) = (cam.zoom, size as i32);
+    // (A frame pixel shows the middle of the block of the world it covers.)
+    let along = |o: i32, n: usize| {
+        let first = |edge: i32| (edge - o - z / 2 + z - 1).div_euclid(z).clamp(0, n as i32) as usize;
+        first(0)..first(size)
+    };
+    (along(ox, fw), along(oy, fh))
+}
+
+/// The dark beyond the map's edges: a grain of four near-blacks, the same
+/// every `BEYOND` frame pixels across and down, copied into a frame's rows
+/// rather than worked out (`world_pass`), and known again by the light
+/// (`light::light_pass`), which lights what nothing was drawn on by the
+/// copy. No clouds' shadow falls on it and the frame's corners do not
+/// darken it.
+pub struct Beyond(Vec<[u8; 4]>);
+
+pub const BEYOND: usize = 256;
+
+impl Beyond {
+    pub fn get() -> &'static Beyond {
+        static DARK: std::sync::OnceLock<Beyond> = std::sync::OnceLock::new();
+        DARK.get_or_init(|| {
+            Beyond((0..BEYOND * BEYOND).map(|i| {
+                let v = 14 + (hash2((i % BEYOND) as u32, (i / BEYOND) as u32, 3) & 3) as u8;
+                [v, v - 2, v, 255]
+            }).collect())
+        })
+    }
+
+    /// The same grain through `lit`, what the light makes of a channel's
+    /// value: the dark as it stands lit.
+    pub fn lit(&self, lit: &[[u8; 256]; 3]) -> Beyond {
+        Beyond(self.0.iter().map(|p| [lit[0][p[0] as usize], lit[1][p[1] as usize], lit[2][p[2] as usize], 255]).collect())
+    }
+
+    /// The dark of row `y`'s pixels from `x` on: as many as lie before the
+    /// grain starts again, `most` at most.
+    pub fn run(&self, x: usize, y: usize, most: usize) -> &[[u8; 4]] {
+        let at = x % BEYOND;
+        &self.0[(y % BEYOND) * BEYOND + at..][..(BEYOND - at).min(most)]
+    }
+
+    /// Lays the dark on a row's pixels `from..to`.
+    pub fn fill(&self, row: &mut [[u8; 4]], y: usize, (mut x, to): (usize, usize)) {
+        while x < to {
+            let dark = self.run(x, y, to - x);
+            row[x..x + dark.len()].copy_from_slice(dark);
+            x += dark.len();
+        }
+    }
+}
+
 /// Rows of a frame `fw` pixels across that a drawing pass hands one thread
 /// at a time: PASS_SHARE pixels' worth, so a small frame wakes few threads.
 pub fn rows_at_once(fw: usize) -> usize {
@@ -1072,31 +1131,30 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
     let size = w.size as i32;
     let fw = frame.w;
     // The frame's pixels that lie on the map, along either axis: from far
-    // out most of a frame is the dark beyond its edges.
-    let on_map = |o: i32, n: usize| {
-        let first = |edge: i32| (edge - o - z / 2 + z - 1).div_euclid(z).clamp(0, n as i32) as usize;
-        first(0)..first(size)
-    };
-    let (xs, ys) = (on_map(ox, fw), on_map(oy, frame.h));
+    // out most of a frame is the dark beyond its edges, copied in.
+    let (xs, ys) = on_map(cam, w.size, fw, frame.h);
+    let dark = Beyond::get();
     // (Each thread its own three rows of heights: here, and to either side for the slope.)
     frame.px.par_chunks_mut(fw).zip(dirt.par_chunks_mut(fw)).zip(woods.par_chunks_mut(fw)).zip(land.par_chunks_mut(fw)).zip(cut.par_chunks(fw)).enumerate().with_min_len(rows_at_once(fw)).for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, ((((row, dirt), woods), land), cut))| {
         let wy = oy + fy as i32 * z;
-        if ys.contains(&fy) {
+        // (Beyond the map: all of a row above or below it, and a row's ends.)
+        let xs = if ys.contains(&fy) { xs.clone() } else { 0..0 };
+        for (from, to) in [(0, xs.start), (xs.end, fw)] {
+            dark.fill(row, fy, (from, to));
+            for mask in [&mut *dirt, &mut *woods, &mut *land] {
+                mask[from..to].fill(0);
+            }
+        }
+        if !xs.is_empty() {
             let (x, y) = (ox + xs.start as i32 * z + z / 2, wy + z / 2);
             w.height_row(x, y, z, &mut hill[xs.clone()]);
             w.height_row(x - 12, y - 12, z, &mut north[xs.clone()]);
             w.height_row(x + 12, y + 12, z, &mut south[xs.clone()]);
         }
-        for (fx, px) in row.iter_mut().enumerate() {
+        for (fx, px) in row.iter_mut().enumerate().take(xs.end).skip(xs.start) {
             let wx = ox + fx as i32 * z;
             // Sample the middle of the block this framebuffer pixel covers.
             let (sx, sy) = (wx + z / 2, wy + z / 2);
-            if sx < 0 || sy < 0 || sx >= size || sy >= size {
-                let v = 14 + (hash2(fx as u32, fy as u32, 3) & 3) as u8;
-                *px = [v, v - 2, v, 255];
-                (dirt[fx], woods[fx], land[fx]) = (0, 0, 0);
-                continue;
-            }
             let wear = if z == 1 {
                 w.wear[sy as usize * w.size + sx as usize]
             } else {
@@ -1479,12 +1537,14 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
     let fw = frame.w;
     // (The noise's place for a coordinate: it tiles, NOISE across.)
     let cell = |v: f32| (v as i32 & (NOISE as i32 - 1)) as usize;
-    frame.px.par_chunks_mut(fw).enumerate().with_min_len(rows_at_once(fw)).for_each(|(fy, row)| {
+    // (No shadow falls on the dark beyond the map's edges: `Beyond`.)
+    let (xs, ys) = on_map(cam, game.world.size, fw, frame.h);
+    frame.px.par_chunks_mut(fw).enumerate().skip(ys.start).take(ys.len()).with_min_len(rows_at_once(fw)).for_each(|(fy, row)| {
         let wy = oy as f32 + (fy as f32 + 0.5) * z;
         // (The two rows of the noise this row of the frame runs along.)
         let cy = wy - drift_y;
         let (fine, broad) = (&noise[cell(cy * 0.25) * NOISE..][..NOISE], &noise[cell(cy * 0.1) * NOISE..][..NOISE]);
-        for (fx, p) in (0u32..).zip(row.iter_mut()) {
+        for (fx, p) in (xs.start as u32..).zip(row[xs.clone()].iter_mut()) {
             let wx = ox as f32 + (fx as f32 + 0.5) * z;
             let cx = wx - drift_x;
             let v = fine[cell(cx * 0.25)] as f32 * 0.6 + broad[cell(cx * 0.1)] as f32 * 0.4;
@@ -3750,6 +3810,50 @@ mod tests {
         f.blend(0, 0, [120, 220, 120], 220);
         let p = f.px[0];
         assert!(p[3] >= 220 && p[1] > 210 && p[0] < 130, "the green over the faint puff, as good as whole: {p:?}");
+    }
+
+    /// Beyond the map's edges nothing is worked out (`Beyond`,
+    /// `painted-far-plan.md`, phase A): `on_map` is the pixels whose middle
+    /// lies on the map, and the dark the light copies in where nothing was
+    /// drawn is the dark it makes pixel by pixel where something was.
+    #[test]
+    fn the_dark_beyond_the_map_is_copied_as_it_would_be_lit() {
+        let (fw, fh) = (600, 300);
+        let cam = Camera { x: 100.0, y: 180.0, zoom: 2 };
+        let ((xs, ys), (ox, oy)) = (on_map(&cam, 256, fw, fh), cam.origin(fw, fh));
+        assert!(!xs.is_empty() && !ys.is_empty() && xs.len() < fw && ys.len() < fh);
+        for fx in 0..fw {
+            assert_eq!(xs.contains(&fx), (0..256).contains(&(ox + fx as i32 * 2 + 1)), "column {fx}");
+        }
+        for fy in 0..fh {
+            assert_eq!(ys.contains(&fy), (0..256).contains(&(oy + fy as i32 * 2 + 1)), "row {fy}");
+        }
+        // By night, a frame wholly beyond the map: lit as it is, and lit
+        // with a speck drawn in every run of the grain.
+        let mut game = Game::with_world(crate::world::World::blank(256), 1);
+        game.clock.tick = (0..crate::config::DAY_TICKS as u64).step_by(60).find(|&t| {
+            game.clock.tick = t;
+            Pal::new(&game.clock).daylight < 0.1
+        }).expect("a night");
+        let pal = Pal::new(&game.clock);
+        assert!(pal.ambient.iter().all(|&a| a < 0.9), "the night dims: {:?}", pal.ambient);
+        let away = Camera { x: -9000.0, y: -9000.0, zoom: 2 };
+        let lit = |speck: bool| {
+            let mut frame = Frame::new(fw, fh);
+            for (y, row) in frame.px.chunks_mut(fw).enumerate() {
+                Beyond::get().fill(row, y, (0, fw));
+                for p in row.iter_mut().step_by(97).filter(|_| speck) {
+                    *p = [200, 120, 40, 255];
+                }
+            }
+            light::light_pass(&game, &away, &pal, 0, &mut frame);
+            frame.px
+        };
+        let (plain, specked) = (lit(false), lit(true));
+        assert!(plain.iter().zip(Beyond::get().0.iter().cycle()).any(|(a, b)| a != b), "the dark is lit");
+        for (i, (a, b)) in plain.iter().zip(&specked).enumerate().filter(|(i, _)| (i % fw) % 97 != 0) {
+            assert_eq!(a, b, "pixel {}, {}", i % fw, i / fw);
+        }
     }
 
     /// A puff in its last moment, blended at no alpha, leaves a hole as it

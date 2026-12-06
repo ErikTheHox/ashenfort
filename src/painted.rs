@@ -14,7 +14,7 @@
 use ashenfort::config::{FIELD_TILE, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, ORE_FADE, ORE_TILE, PAINTED_CROWN, PAINTED_TILE, SEASON_DAYS, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
-use ashenfort::render::{palette, rows_at_once, Camera, Frame, Renderer, Strip};
+use ashenfort::render::{on_map, palette, rows_at_once, Camera, Frame, Renderer, Strip};
 use ashenfort::sim::building::{Kind, Pose, BRIDGE_HALF_WIDE};
 use ashenfort::sim::wall;
 use ashenfort::rng::{hash2, smoothstep};
@@ -1153,12 +1153,27 @@ impl Painted {
         // (How bare the ground is, softened over the pixels round each, so
         // a road's edge wanders smoothly rather than in the frame's steps.)
         let line = |y: usize| &dirt[y.min(fh - 1) * fw..][..fw];
+        // (Beyond the map's edges the frame is its solid dark, `Beyond`:
+        // nothing to work out there but a pixel round the map, which the
+        // softening and the card's smoothing read. From far out that is
+        // most of a frame.)
+        let (xs, ys) = if m == 1 { on_map(cam, game.world.size, fw, fh) } else { (0..fw, 0..fh) };
+        let round = |r: std::ops::Range<usize>, n: usize| if r.is_empty() { r } else { r.start.saturating_sub(1)..(r.end + 1).min(n) };
+        let (xs, ys) = (round(xs, fw), round(ys, fh));
+        let beyond = [fill[0], fill[1], fill[2], 0];
         self.bytes.par_chunks_mut(fw * 4).enumerate().with_min_len(rows_at_once(fw)).for_each(|(y, out)| {
+            let xs = if ys.contains(&y) { xs.clone() } else { 0..0 };
+            for part in [0..xs.start, xs.end..fw] {
+                out[part.start * 4..part.end * 4].chunks_exact_mut(4).for_each(|o| o.copy_from_slice(&beyond));
+            }
+            if xs.is_empty() {
+                return;
+            }
             let (up, mid, down) = (line(y.saturating_sub(1)), line(y), line(y + 1));
             let row = &frame.px[y * m * frame.w..][..frame.w];
             let under = frame.under.get(y * m * frame.w..).and_then(|u| u.get(..frame.w));
             let mut last = fill;
-            for x in 0..fw {
+            for x in xs {
                 let p = row[x * m];
                 // (Under smoke on a hole, the light kept there: `Frame::under`.)
                 let q = under.map(|u| u[x * m]).filter(|q| q[3] != 0 && p[3] != 255);
@@ -1199,9 +1214,13 @@ impl Painted {
             let woods = &renderer.woods;
             let at = |x: usize, y: usize| woods[y.min(fh - 1) * fw + x.min(fw - 1)] as u32;
             self.crown_bytes.resize(fw * fh * 4, 0);
-            self.crown_bytes.par_chunks_mut(fw * 4).enumerate().for_each(|(y, out)| {
+            self.crown_bytes.par_chunks_mut(fw * 4).enumerate().with_min_len(rows_at_once(fw)).for_each(|(y, out)| {
+                // (No woods beyond the map, nor more than a pixel off it.)
+                let xs = if ys.contains(&y) { xs.clone() } else { 0..0 };
+                out[..xs.start * 4].fill(0);
+                out[xs.end * 4..].fill(0);
                 let (u, d) = (y.saturating_sub(1), y + 1);
-                for x in 0..fw {
+                for x in xs {
                     let l = x.saturating_sub(1);
                     let (mut share, mut lit) = ([0u32; 4], 0u32);
                     for (cx, cy, k) in [(x, y, 4), (l, y, 2), (x + 1, y, 2), (x, u, 2), (x, d, 2), (l, u, 1), (x + 1, u, 1), (l, d, 1), (x + 1, d, 1)] {
