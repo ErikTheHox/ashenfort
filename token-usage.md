@@ -1,8 +1,8 @@
 # Token usage
 
-Counted 2026-12-06 10:33 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
+Counted 2026-12-06 10:38 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
 sessions that worked in a `mainwt` folder, on every machine that has run the script,
-covering 2026-11-15T11:26:35.790Z to 2026-12-06T09:33:24.006Z (UTC).
+covering 2026-11-15T11:26:35.790Z to 2026-12-06T09:38:04.812Z (UTC).
 Each model request is counted once (by message id). The request still in progress when this
 was counted, and context-compaction summaries, are not in the transcripts and so not included.
 
@@ -10,14 +10,14 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 
 | | Tokens |
 |---|---:|
-| Model requests | 43,475 |
-| Input, uncached | 91,321 |
-| Input, written to cache | 156,299,220 |
-| Input, read from cache | 15,048,499,897 |
-| **Input, all** | **15,204,890,438** |
-| **Output** (including thinking) | **36,229,985** |
-| of which thinking | 14,020,061 |
-| **Input + output** | **15,241,120,423** |
+| Model requests | 43,477 |
+| Input, uncached | 91,325 |
+| Input, written to cache | 156,301,436 |
+| Input, read from cache | 15,049,071,585 |
+| **Input, all** | **15,205,464,346** |
+| **Output** (including thinking) | **36,232,154** |
+| of which thinking | 14,020,089 |
+| **Input + output** | **15,241,696,500** |
 
 ## By day
 
@@ -44,13 +44,13 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | 2026-12-03 | 1,347 | 296,613,511 | 1,584,804 |
 | 2026-12-04 | 962 | 195,614,760 | 1,098,660 |
 | 2026-12-05 | 2,338 | 521,905,777 | 1,858,892 |
-| 2026-12-06 | 372 | 81,135,073 | 239,656 |
+| 2026-12-06 | 374 | 81,708,981 | 241,825 |
 
 ## By agent
 
 | Agent | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| main | 43,475 | 15,204,890,438 | 36,229,985 |
+| main | 43,477 | 15,205,464,346 | 36,232,154 |
 
 ## By model
 
@@ -58,7 +58,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 |---|---:|---:|---:|
 | claude-fable-5-2 | 6,458 | 2,376,842,027 | 7,593,993 |
 | claude-haiku-5-5 | 49 | 1,335,442 | 93,603 |
-| claude-opus-5-5 | 36,968 | 12,826,712,969 | 28,542,389 |
+| claude-opus-5-5 | 36,970 | 12,827,286,877 | 28,544,558 |
 
 ## By transcript
 
@@ -179,7 +179,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | `-mnt-c-dev-final-defense/7a0d4c01-eb23-4324-bf68-20a00065a804/subagents/agent-ab6a82e80b8b94d94.jsonl` | 4 | 131,751 | 9,150 |
 | `-mnt-c-dev-final-defense/7a0d4c01-eb23-4324-bf68-20a00065a804/subagents/agent-ad1e643bfb101119e.jsonl` | 3 | 72,532 | 6,400 |
 | `-mnt-c-dev-final-defense/ad3f57e4-65f0-4a6a-9a16-df58a9d6b08a.jsonl` | 45 | 5,559,150 | 58,812 |
-| `-mnt-f-dev-ashenfort/094745f8-2b3f-4793-828e-27435ab7aec9.jsonl` | 331 | 71,306,933 | 258,515 |
+| `-mnt-f-dev-ashenfort/094745f8-2b3f-4793-828e-27435ab7aec9.jsonl` | 333 | 71,880,841 | 260,684 |
 | `-mnt-f-dev-ashenfort/504c4b06-d59d-44b5-8009-296ebf12b210.jsonl` | 641 | 163,736,238 | 501,516 |
 | `-mnt-f-dev-ashenfort/57aa458b-f180-4246-a096-d7c1347c60a1.jsonl` | 34 | 4,016,456 | 33,355 |
 | `-mnt-f-dev-final-defense/0fd2d4df-c86c-4658-a47c-0611102ba313.jsonl` | 1,774 | 665,546,819 | 1,418,135 |
