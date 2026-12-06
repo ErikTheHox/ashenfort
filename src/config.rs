@@ -3226,6 +3226,10 @@ pub const ORE_FADE: f32 = 12.0;
 /// a little over the crown in the tree map, as leaves stray past it.
 pub const PAINTED_CROWN: f32 = 2.35;
 pub const MAX_SMOKE: usize = 4000;
+/// How much paler smoke grows from where it leaves the fire (grey 56) to its
+/// end: 56 + this. Thin smoke over sunlit ground then lightens it a little, as
+/// a haze, rather than darkening it as a shadow (84 before 2026-12-06).
+pub const SMOKE_PALE: f32 = 150.0;
 
 /// Q and E turn a building in hand smoothly, TURN_SPEED radians a second
 /// (about a quarter turn).
