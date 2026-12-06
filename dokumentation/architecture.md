@@ -2220,7 +2220,12 @@ is what a horse farm breeds for. Mines and horse farms first clear the trees fro
 walking a mine's gin while its miners are at work, resting in its pen, going about a horse farm's pen in
 pairs between grazing spots and the bales - is only drawn (`horses_pass`), from the time.
 Every horse is drawn through `steed`: the painting's at the nearest view with it on, else the
-frame's. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
+frame's. So is every cart, through `cart` (since 2026-12-06, `painted-carts-plan.md`): a horse
+cart, the settlers' covered wagon, the fire wagon, a hand cart and the water cart - on the road,
+parked at home, at their buildings and stores, at the mines and passing through - handed to the
+painting as a `figure::Beast` of its kind (`figure::WAGON` on) with what it carries: logs
+(`figure::WOOD_LOAD`), or the load's colour as a whole (`load_tone`), which tints a heap of sacks
+and crates (a horse cart's two). `Painted::people` draws it before its horse. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
 2026-12-06): a pig from spot to spot of its fence, a flock walking together.
 
 ## Stores and carrying
@@ -3195,6 +3200,20 @@ as large).
   painting is the same, byte for byte (the owner's autosave at 1x night and day, 8x, 0.25x).
   `Frame::clear_under` (32 MB at 4K) is cleared on every core. STATS' PAINTING row shows
   `Painted::draw`'s time in the window, its uploads to the graphics card with it.
+- **Beyond the map's edge** (2026-12-06, `painted-far-plan.md`, phase A): from far out most
+  of a frame is the dark beyond the map (on a 4,096 map at 3840 x 2070: 47% at 1:2, 87% at
+  1:4, 97% at 1:8), and it is not worked out pixel by pixel. `render::on_map` gives the
+  frame's columns and rows that lie on the map; `world_pass` copies the dark in beyond them
+  (`Beyond`: a grain of four near-blacks, the same every `BEYOND` = 256 pixels across and
+  down) and zeroes its masks there; `clouds_pass` shades the map's pixels only; `light_pass`
+  compares each run of the dark with the grain and, where nothing was drawn on it and no lamp
+  reaches, copies the lit grain in (`Beyond::lit`) - where something was, it lights pixel by
+  pixel, to the same values (no corner's murk beyond the edge either way; the test
+  `the_dark_beyond_the_map_is_copied_as_it_would_be_lit`); `Painted::draw` works out the
+  light's bytes and the woods' mask on the map and a pixel round it. On the map the picture
+  is the same byte for byte. A `--town 100 --size 4096` painted at 3840 x 2070: the drawing
+  36-38 to 29-30 ms at 1:4, 29 to 24-26 at 1:8 (the machine busy); the rest there is the
+  filling and sending of whole-screen buffers.
 - **Cost:** a 1080p frame at one screen pixel is 16 times the pixels. At 1x the window's
   `--town 100` drew in 20 ms at 1920×1080, 26 ms at 2560×1440 and 56 ms at 3840×2160 on the VM
   (2026-12-06, software OpenGL, the machine busy with other work): a 4K screen at 1x is about

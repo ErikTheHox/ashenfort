@@ -213,7 +213,8 @@ frame's pixels and the painting's pictures:
 
 **The horses** (the owner: "the horses also needs a rerender with the new system. we will
 need this for all scenarios with horses"; his answer: every horse, those in a wagon's
-shafts too, the wagons left pixel art). Two pictures, a bay and a chestnut with a white blaze
+shafts too, the wagons left pixel art; the carts painted the same evening:
+`painted-carts-plan.md`). Two pictures, a bay and a chestnut with a white blaze
 (`tools/people_plans.py`, 30 generations), in the atlas's cells 15 and 16 (its fifth row).
 Every horse drawn goes through `render::steed`: at the mines' gins and pens, a horse farm's
 pairs, a farm's spare horses, a logistics center's rail, a mason's, a fire brigade's and a

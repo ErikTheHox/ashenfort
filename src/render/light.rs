@@ -225,20 +225,27 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
         }
     }
     let (hx, hy) = (fw as f32 / 2.0, fh as f32 / 2.0);
+    // The dark beyond the map's edges (`Beyond`): where nothing was drawn on
+    // it and no lamp reaches, its lit grain copied in, not worked out. (What
+    // is lit there pixel by pixel is lit the same way: by no corner's murk.)
+    let (xs, ys) = super::on_map(cam, game.world.size, fw, fh);
+    let dark = super::Beyond::get();
+    let dark_lit = dark.lit(&shades[0]);
     let row = |y: usize, px: &mut [[u8; 4]], mut under: Option<&mut [[u8; 4]]>, light: &mut [f32]| {
         light.fill(0.0);
         for lamp in &lamps {
             lamp.shine(y, light);
         }
+        let light = &*light;
         let dy = (y as f32 - hy) / hy;
-        for (x, p) in px.iter_mut().enumerate() {
+        let one = |x: usize, p: &mut [u8; 4], q: Option<&mut [u8; 4]>, beyond: bool| {
             if p[3] == EMISSIVE {
                 p[3] = 255;
-                continue;
+                return;
             }
             // Vignette: the corners fall away into murk.
             let dx = (x as f32 - hx) / hx;
-            let edge = ((dx * dx + dy * dy - 0.55) * 0.32).max(0.0);
+            let edge = if beyond { 0.0 } else { ((dx * dx + dy * dy - 0.55) * 0.32).max(0.0) };
             // A hole onto the painted world (`Frame::hollow`): the light
             // falling there, smooth - it is the painting that is lit, not
             // pixels to be cut into bands. So too the light kept under
@@ -251,9 +258,9 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
             };
             if p[3] == 0 {
                 hole(p);
-                continue;
+                return;
             }
-            if let Some(q) = under.as_deref_mut().map(|u| &mut u[x]).filter(|q| q[3] != 0) {
+            if let Some(q) = q.filter(|q| q[3] != 0) {
                 hole(q);
             }
             let dither = BAYER[(y & 3) * 4 + (x & 3)] / 16.0;
@@ -264,6 +271,25 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
             for k in 0..3 {
                 p[k] = shade[k][p[k] as usize];
             }
+        };
+        let xs = if ys.contains(&y) { xs.clone() } else { 0..0 };
+        for (from, to) in [(0, xs.start), (xs.end, px.len())] {
+            let mut x = from;
+            while x < to {
+                let plain = dark.run(x, y, to - x);
+                let n = plain.len();
+                if px[x..x + n] == *plain && light.get(x..x + n).map_or(true, |l| l.iter().all(|&l| l == 0.0)) {
+                    px[x..x + n].copy_from_slice(dark_lit.run(x, y, n));
+                } else {
+                    for i in x..x + n {
+                        one(i, &mut px[i], under.as_deref_mut().map(|u| &mut u[i]), true);
+                    }
+                }
+                x += n;
+            }
+        }
+        for x in xs {
+            one(x, &mut px[x], under.as_deref_mut().map(|u| &mut u[x]), false);
         }
     };
     // (Row by row on every core, each with a row of firelight of its own

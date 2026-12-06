@@ -959,6 +959,7 @@ Run by hand:
 - `the_head_count_tells_free_hands_from_idle_workers`: The head count of the top bar and the people's card (the owner, 2026-12-03): grown-ups in the town, the soldiers among them - no child, and nobody still on the road; the free hands with a hauler's temporary ones; and those whose workplace has nothing for them to do.
 
 - `painted_people_are_left_to_the_window`: With the painting on (F3), a villager and a plain skeleton at the nearest view are left for the window to paint (`Renderer::figures`, `Painted::people`).
+- `painted_carts_are_left_to_the_window`: With the painting on (F3), a hauler's horse cart and hand cart at the nearest view are left for the window to paint (`Renderer::beasts`, `render::cart`), each with its load - logs, or a heap in the good's colour - and the horse cart's horse.
 - `a_yards_edge_is_planks_walked_over`: A yard's edge is planks laid on its earth (the owner, 2026-12-06), two pixels deep and all round, the gate too: walked over as its earth is, so every pixel of a yard, large or small, square or turned, is floor.
 - `a_site_is_staked_out_till_it_stands`: A site is staked out (the owner, 2026-12-06: a building going up had no edge to see): a dashed cord round its footprint, a pixel outside it, in both looks - painted, the cord's own pixels over the painting - and none once it stands.
 - `a_painted_site_rises_with_its_work`: With the painting on (F3), a site going up is its building's picture as far as the work has come (`Placed::built`), over bare earth: the frame leaves the whole site open and marks it bare.
@@ -1277,6 +1278,8 @@ Run by hand:
 - `a_stone_road_is_laid_in_setts`: A stone road's setts (the owner, 2026-12-06: "more cut stone"): a joint row every SETT_ROW pixels, and along every row stones 4 to 8 px long between one-pixel joints.
 - `drawn_after_the_fog_is_marked`: While the window fogs the frame (`Renderer::gpu_fog`), what is drawn after the fog - the war map, the bubbles, the interface's marks - is marked, so the window leaves it unfogged; nothing before it is. A blend after it lies over the ground fogged first, as on the processor, so out of sight it does not show the ground unfogged.
 - `smoke_on_a_hole_keeps_its_light_and_lets_green_show`: Painted (a hollow frame), smoke blended onto a hole keeps the light there (`Frame::under`), and a selected building's green blended over faint smoke still shows nearly whole (the owner, 2026-12-06).
+- `a_puff_at_no_alpha_leaves_a_hole_alone`: a blend at no alpha - a puff of smoke in its last moment - leaves a hole of a hollow frame open, with its light (2026-12-06: it laid its grey as the light, a puff-shaped shadow on the painting).
+- `the_dark_beyond_the_map_is_copied_as_it_would_be_lit`: `render::on_map` is the frame's pixels whose middle lies on the map; by night, the dark beyond the map's edge that the light copies in where nothing was drawn (`Beyond`) is the dark it makes pixel by pixel where something was (2026-12-06, `painted-far-plan.md`, phase A).
 
 ### `src/render/palette.rs` (1)
 
