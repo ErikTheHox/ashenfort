@@ -260,8 +260,8 @@ impl Camera {
 
 /// The views the mouse wheel steps through, nearest first, as (screen
 /// pixels to a frame pixel, world pixels to a frame pixel). Each step out
-/// shows twice the world across, as the pixel-size setting (`pixel`) with
-/// `ZOOMS` once did - but with as many pixels as the screen has: the
+/// shows twice the world across, as the nearest step (`pixel`,
+/// `config::NEAREST`) with `ZOOMS` once did - but with as many pixels as the screen has: the
 /// frame's pixels shrink first, down to `finest` (one screen pixel, or more
 /// on a screen too wide for the largest frame), and only then does each
 /// stand for more of the world.
@@ -299,8 +299,8 @@ pub struct Renderer {
     /// saw drawn - with the worker's trade and where: for the window to
     /// play (`audio.rs`). Only those close enough to be drawn at work.
     pub beats: Vec<(Act, Option<Kind>, f32, f32)>,
-    /// Frame pixels to a pixel of the player's pixel-size setting: 1 at the
-    /// setting's own size, up to 4 zoomed out where a frame pixel is one
+    /// Frame pixels to a pixel of the view's nearest step (`config::NEAREST`):
+    /// 1 at its own size, up to 4 zoomed out where a frame pixel is one
     /// screen pixel. What should keep its size on screen (rain) is drawn by it.
     pub fine: i32,
     /// Horse carts passing that are no one's: the title scene's on its road

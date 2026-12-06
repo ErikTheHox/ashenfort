@@ -17,7 +17,7 @@ use ashenfort::sim::Setup;
 use ashenfort::ui::menu::*;
 use ashenfort::ui::scroll::Hit as ScrollHit;
 use ashenfort::ui::sounds::SoundList;
-use ashenfort::ui::tools::Tools;
+use ashenfort::ui::tools::{Figures, Tools};
 use ashenfort::ui::{Input, Key, Session};
 use macroquad::color::{BLACK, WHITE};
 use macroquad::input::{get_last_key_pressed, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, is_mouse_button_released, mouse_position, mouse_wheel, KeyCode, MouseButton};
@@ -165,8 +165,8 @@ enum Page {
     /// The new game page, on the title (its picks are the window's, kept from game to game).
     NewGame,
     Load(Saves),
-    /// The settings; whether the pixel size's dropdown is open.
-    Settings(bool),
+    /// The settings.
+    Settings,
     /// Asking before leaving the game for the title (`TO_TITLE`) or the desktop (`QUIT_GAME`).
     Confirm(usize),
     /// Saying the game was saved (true) or could not be, till OK is clicked.
@@ -186,7 +186,7 @@ impl Page {
             Page::Main => 0,
             Page::NewGame => 1,
             Page::Load(_) => 2,
-            Page::Settings(_) => 3,
+            Page::Settings => 3,
             Page::Confirm(_) => 4,
             Page::Saved(_) => 5,
             Page::Keys(..) => 6,
@@ -297,18 +297,14 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                 _ => Ask::Nothing,
             }
         }
-        Page::Settings(open) => {
+        Page::Settings => {
             let over = {
-                let page = SettingsPage { s: settings, open: *open };
+                let page = SettingsPage { s: settings };
                 let over = page.hit(ui, input.mx, input.my);
                 page.draw(ui, over);
                 over
             };
             if esc {
-                if *open {
-                    *open = false;
-                    return Ask::Nothing;
-                }
                 return Ask::Back;
             }
             match over {
@@ -324,15 +320,6 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                         set_fullscreen(settings.fullscreen);
                     }
                     audio.set_volumes(settings);
-                    *open = false;
-                }
-                Some(SetHit::Size(k)) if click => {
-                    settings.pixel = k;
-                    *open = false;
-                }
-                Some(SetHit::Row(PIXEL, _)) if click => {
-                    *open = true;
-                    return Ask::Nothing;
                 }
                 Some(SetHit::Row(FULLSCREEN, _)) if click => {
                     settings.fullscreen = !settings.fullscreen;
@@ -353,11 +340,6 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                     }
                     *v = level;
                     audio.set_volumes(settings);
-                }
-                // A click off the open dropdown closes it.
-                _ if click && *open => {
-                    *open = false;
-                    return Ask::Nothing;
                 }
                 _ => return Ask::Nothing,
             }
@@ -451,13 +433,14 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     // In a browser its pictures are fetched first (`painted::fetch`), the
     // first time it is switched on; till they have come the frame draws all.
     let mut fetching = false;
-    if IN_BROWSER {
-        // The pixel size the window is small enough for (BROWSER_FRAME_PX).
+    // Screen pixels to a world pixel at the view's nearest step: NEAREST, or
+    // in a browser as few as the window is small enough for (BROWSER_FRAME_PX).
+    let pixel = if IN_BROWSER {
         let px = screen_width() * screen_height() * screen_dpi_scale().powi(2);
-        let mut sizes: Vec<usize> = (0..PIXEL_SCALES.len()).filter(|&k| PIXEL_SCALES[k] >= PIXEL_SCALES[0]).collect();
-        sizes.sort_by_key(|&k| PIXEL_SCALES[k]);
-        settings.pixel = sizes.iter().copied().find(|&k| px / (PIXEL_SCALES[k] as f32).powi(2) <= BROWSER_FRAME_PX).or(sizes.last().copied()).unwrap_or(0);
-    }
+        BROWSER_PIXELS.into_iter().find(|&p| px / (p as f32).powi(2) <= BROWSER_FRAME_PX).unwrap_or(BROWSER_PIXELS[BROWSER_PIXELS.len() - 1])
+    } else {
+        NEAREST
+    };
     let mut audio = Audio::new(&settings);
     // The debug tools (F8): the sound list - what is heard - and the
     // commands and enemies; kept from game to game.
@@ -496,11 +479,13 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     let mut texture: Option<Texture2D> = None;
     let mut ui_texture: Option<Texture2D> = None;
     let mut frames = 0u32;
+    // Milliseconds a frame, on average (STATS, F8).
+    let mut frame_ms = 16.7f32;
     // The fewest screen pixels a world pixel may be on this machine, and how
-    // long the world takes to draw at it (`DRAW_SLOW_MS`).
-    // (In a browser no finer than the pixel size it opens with, till the
-    // drawing proves quick: BROWSER_FRAME_PX.)
-    let (mut coarse, mut slow) = (if IN_BROWSER { PIXEL_SCALES[settings.pixel] } else { 1u32 }, 0.0f32);
+    // long the world takes to draw at it (`DRAW_SLOW_MS`): on a PC one,
+    // always; in a browser no finer than its nearest step, till the drawing
+    // proves quick (BROWSER_FRAME_PX).
+    let (mut coarse, mut slow) = (if IN_BROWSER { pixel } else { 1u32 }, 0.0f32);
     // In a browser the page may leave fullscreen without the game's doing
     // (the browser's own Esc), or refuse to enter it: the setting follows
     // what the page shows - at once when that changes, and after a second
@@ -519,12 +504,6 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             full = now;
         }
         let picking = matches!(screen, Screen::Title { page: Page::Keys(_, Some(_), _), .. } | Screen::Playing { menu: Some(Page::Keys(_, Some(_), _)), .. });
-        if !picking && pressed(&settings, Action::PixelSize) {
-            settings.pixel = (settings.pixel + 1) % PIXEL_SCALES.len();
-            if store {
-                let _ = settings.store();
-            }
-        }
         if !picking && pressed(&settings, Action::Painted) {
             settings.painted = !settings.painted;
             if store {
@@ -551,24 +530,24 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         }
 
         // The framebuffer covers the window at `scale` screen pixels per pixel:
-        // the setting's, or in a game the view's - finer zoomed out (down to
-        // one, or as few as keep the frame within 2048 across).
+        // the nearest step's, or in a game the view's - finer zoomed out (down
+        // to one, or as few as keep the frame within FRAME_MAX across).
         let dpi = screen_dpi_scale();
-        let finest = ((screen_width().max(screen_height()) * dpi / 2048.0).ceil() as u32).max(1).max(coarse);
+        let finest = ((screen_width().max(screen_height()) * dpi / FRAME_MAX as f32).ceil() as u32).max(1).max(coarse);
         let scale = match &mut screen {
             Screen::Playing { session, .. } => {
-                session.set_view(PIXEL_SCALES[settings.pixel], finest);
+                session.set_view(pixel, finest);
                 session.scale
             }
             // (The title no finer than shows more than its town: TITLE_FRAME.)
             Screen::Title { .. } => {
                 let (w, h) = (screen_width() * dpi / TITLE_FRAME.0, screen_height() * dpi / TITLE_FRAME.1);
-                PIXEL_SCALES[settings.pixel].max(w.max(h).ceil() as u32)
+                pixel.max(w.max(h).ceil() as u32)
             }
-            _ => PIXEL_SCALES[settings.pixel],
+            _ => pixel,
         } as f32;
-        let fw = ((screen_width() * dpi / scale).ceil() as usize).clamp(160, 2048);
-        let fh = ((screen_height() * dpi / scale).ceil() as usize).clamp(90, 2048);
+        let fw = ((screen_width() * dpi / scale).ceil() as usize).clamp(160, FRAME_MAX);
+        let fh = ((screen_height() * dpi / scale).ceil() as usize).clamp(90, FRAME_MAX);
         if frame.w != fw || frame.h != fh {
             frame.resize(fw, fh);
             texture = None;
@@ -623,7 +602,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                         Some(CONTINUE) => next = newest(saves).map(|slot| Some(load(slot))),
                         Some(NEW_GAME) => *page = Page::NewGame,
                         Some(LOAD) => *page = Page::Load(saves.clone()),
-                        Some(SETTINGS) => *page = Page::Settings(false),
+                        Some(SETTINGS) => *page = Page::Settings,
                         Some(KEYS) => *page = Page::Keys(0, None, None),
                         Some(QUIT) => return,
                         _ => {}
@@ -662,6 +641,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                         }
                         session.keys = settings.game_keys();
                         session.map_side = settings.minimap;
+                        // The view opens at 1x: a screen pixel to a world pixel
+                        // (`config::NEAREST`; in a browser as near it as it goes).
+                        (session.scale, session.cam.zoom) = (1, 1);
                         // The war map on from the start (the owner, 2026-11-26): T,
                         // or its button under the gear, turns it off.
                         session.renderer.war_map = true;
@@ -692,10 +674,11 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                         let _ = settings.store();
                     }
                 }
-                // Too slow a machine for the finest pixels: they double
+                // In a browser, too slow for the finest pixels: they double
                 // (DRAW_SLOW_MS) - judged only while the view is at the
-                // finest, so zooming in and out does not undo it.
-                if session.scale == finest {
+                // finest, so zooming in and out does not undo it. (On a PC
+                // a world pixel at 1x is one screen pixel, always.)
+                if IN_BROWSER && session.scale == finest {
                     slow = slow * 0.95 + session.drawn_ms * 0.05;
                     if slow > DRAW_SLOW_MS && coarse < session.pixel {
                         (coarse, slow) = (coarse * 2, slow / 4.0);
@@ -714,6 +697,19 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 for name in tools.sounds.asks.drain(..) {
                     audio.audition(name);
                 }
+                // STATS' figures (F8): the zoom as screen pixels to a world pixel.
+                frame_ms = frame_ms * 0.9 + get_frame_time() * 1000.0 * 0.1;
+                tools.figures = Figures {
+                    zoom: scale * if session.magnified { 2.0 } else { 1.0 } / session.cam.zoom as f32,
+                    frame: (frame.w, frame.h),
+                    screen: ((screen_width() * dpi) as u32, (screen_height() * dpi) as u32),
+                    dpi,
+                    frame_ms,
+                    ticked_ms: session.ticked_ms,
+                    drawn_ms: session.drawn_ms,
+                    speed: (!session.paused).then(|| SPEEDS[session.speed]),
+                    at: (session.cam.x, session.cam.y),
+                };
                 tools.draw(&mut ui, &session.game, input.mx, input.my, now);
                 frames += 1;
                 // The town has fallen: its score into the table, and the game
@@ -797,7 +793,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                             }
                         },
                         Some(LOAD) => *page = Page::Load(saves()),
-                        Some(SETTINGS) => *page = Page::Settings(false),
+                        Some(SETTINGS) => *page = Page::Settings,
                         Some(KEYS) => *page = Page::Keys(0, None, None),
                         Some(TO_TITLE) => *page = Page::Confirm(TO_TITLE),
                         Some(QUIT_GAME) => *page = Page::Confirm(QUIT_GAME),

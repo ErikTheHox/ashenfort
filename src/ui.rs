@@ -1251,7 +1251,7 @@ pub struct Session {
     /// Zoomed in past 1:1: the world is drawn at half the size and shown
     /// twice as large; the menus and the top bar stay as they are.
     pub magnified: bool,
-    /// Screen pixels to a frame pixel: at the pixel-size setting (`pixel`),
+    /// Screen pixels to a frame pixel: at the nearest step (`pixel`, `NEAREST`),
     /// for the view as it is (`scale`), and the fewest the screen allows
     /// (`finest`) - zoomed out, the world is drawn finer (`view_ladder`).
     pub pixel: u32,
@@ -1554,8 +1554,8 @@ impl Session {
             map_drag: None,
             magnified: false,
             painted: false,
-            pixel: PIXEL_SCALES[0],
-            scale: PIXEL_SCALES[0],
+            pixel: NEAREST,
+            scale: NEAREST,
             finest: 1,
             ticked_ms: 0.0,
             drawn_ms: 0.0,
@@ -3526,8 +3526,9 @@ impl Session {
         }
     }
 
-    /// The pixel-size setting and the fewest screen pixels a frame pixel may
-    /// be: when either changes, the view keeps its step on the ladder.
+    /// The nearest step's screen pixels to a world pixel and the fewest a
+    /// frame pixel may be: when either changes, the view keeps its step on
+    /// the ladder.
     pub fn set_view(&mut self, pixel: u32, finest: u32) {
         if (pixel, finest) != (self.pixel, self.finest) {
             let i = self.level();
@@ -3544,7 +3545,7 @@ impl Session {
         ladder.iter().position(|&step| step == (self.scale, self.cam.zoom)).unwrap_or_else(|| ladder.iter().position(|&(s, z)| z as f32 / s as f32 >= view * 0.99).unwrap_or(ladder.len() - 1))
     }
 
-    /// World pixels to a pixel of the setting's size on screen: how far out
+    /// World pixels to a pixel of the nearest step's size on screen: how far out
     /// the view is, whatever the frame's pixels.
     pub fn view(&self) -> f32 {
         self.cam.zoom as f32 * self.pixel as f32 / self.scale as f32
@@ -3623,13 +3624,13 @@ impl Session {
         })
     }
 
-    /// Frame pixels to a pixel of the setting's size.
+    /// Frame pixels to a pixel of the nearest step's size.
     fn fine(&self) -> i32 {
         (self.pixel / self.scale).max(1) as i32
     }
 
     /// One pixel of a marker drawn over the world, `(dx, dy)` from `(fx,
-    /// fy)` in pixels of the setting's size: a block of `fine()` frame
+    /// fy)` in pixels of the nearest step's size: a block of `fine()` frame
     /// pixels, so markers keep their size on screen when the world is drawn
     /// finer. (`a` 256: opaque.)
     /// Builds the wall or moat drawn out, length by length from its start.

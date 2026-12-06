@@ -64,13 +64,15 @@ fn a_rebound_key_is_swapped_and_kept() {
     s.rebind(row(&s, homes), 0, "SHIFT+KP1");
     assert!(s.game_keys().contains(&(Key::Category(0), "SHIFT+NUM 1".to_string())), "with Shift held, as the menus show it");
     s.autosave = false;
-    s.pixel = 2;
+    s.painted = true;
     s.master = 4;
     s.minimap = 120;
     let back = Settings::from_text(&s.to_text());
     assert!(back == s, "read back as written:\n{}", s.to_text());
-    let odd = Settings::from_text("key layout = 4\nkey BUILD NOTHING = Q\npixel size = 99\nnonsense\nkey PAUSE =\n");
+    // (A pixel size and its key, from before 2026-12-06, passed over.)
+    let odd = Settings::from_text("key layout = 4\nkey BUILD NOTHING = Q\npixel size = 2\nkey PIXEL SIZE = F3\nnonsense\nkey PAUSE =\n");
     assert!(odd == Settings::default());
+    assert!(!s.to_text().contains("pixel"), "no pixel size kept:\n{}", s.to_text());
     let one = Settings::from_text("key layout = 4\nkey MOVE THE VIEW UP = I\n");
     assert_eq!(keys(&one, Action::Pan(0)), ["I", "UP"], "a one-key line keeps the second");
     let old = Settings::from_text("key layout = 2\nmusic volume = 3\nkey REMOVE A BUILDING = X, DELETE\nkey WAR MAP = M\n");
@@ -617,7 +619,9 @@ fn the_debug_tools_switch_and_spawn() {
         assert_eq!(tools.hit(fw, fh, mx, my), Some(hit), "{hit:?} is what is pressed there");
         tools.take(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, game, fw, fh, 1.0)
     };
-    // AUDIO: the sound list, pressed through the window.
+    // STATS first, the window's figures; then AUDIO: the sound list, pressed through the window.
+    assert_eq!(tools.tab, Tab::Stats, "it opens on STATS");
+    press(&mut tools, &mut game, ToolHit::Tab(Tab::Audio));
     tools.sounds.heard(Played { name: "horn", voice: Voice::Effect, db: -6.0, secs: 1.0 }, 0.5);
     tools.take(&Input { mx: 0, my: 100, ..Default::default() }, &mut game, fw, fh, 1.0);
     let (mx, my) = tools.sounds.spot(fw, fh, SoundHit::Lock("horn"), 1.0).unwrap();
@@ -669,9 +673,9 @@ fn the_debug_tools_switch_and_spawn() {
     press(&mut tools, &mut game, ToolHit::Page(-1));
     assert_eq!(page(&tools), 1);
     // Each tab fits the screen; the X closes the window.
-    for tab in [Tab::Commands, Tab::Enemies, Tab::Audio] {
+    for tab in [Tab::Commands, Tab::Enemies, Tab::Audio, Tab::Stats] {
         press(&mut tools, &mut game, ToolHit::Tab(tab));
-        for hit in [ToolHit::Tab(Tab::Audio), ToolHit::Tab(Tab::Enemies)] {
+        for hit in [ToolHit::Tab(Tab::Stats), ToolHit::Tab(Tab::Audio), ToolHit::Tab(Tab::Enemies)] {
             let (mx, my) = tools.spot(fw, fh, hit).unwrap();
             assert!((0..fw).contains(&mx) && (0..fh).contains(&my), "{tab:?}: its tabs are on the screen");
         }
@@ -742,7 +746,7 @@ fn one_esc_or_a_right_click_closes_a_building_clicked() {
 #[test]
 fn the_settings_page_has_defaults_beside_back() {
     let s = Settings::default();
-    let page = SettingsPage { s: &s, open: false };
+    let page = SettingsPage { s: &s };
     let ui = Frame::layer(480, 270, UI_DETAIL);
     let (w, h) = (ui.w as i32, ui.h as i32);
     let at = |want: SetHit| (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).find(|&(x, y)| page.hit(&ui, x, y) == Some(want));
