@@ -1004,10 +1004,11 @@ Run by hand:
 - `a_valley_shut_in_by_mountains_ends_the_way_where_it_fails`: A valley shut in by mountains, sent to in the dark: the company finds no way in and stops at the mountain, its next stop dropped.
 - `a_company_on_the_march_fights_back_only_once_struck`: On the march a company turns aside for none of the dead till one of its own is struck; then it fights back, and goes on after.
 
-### `tests/stragglers.rs` (2)
+### `tests/stragglers.rs` (3)
 
 - `the_dead_wander_outside_the_safe_circle_more_by_night`: A day of a new game: wanderers out by day, more by night, never in the safe circle, and no war; the free bands out, none marked as a lair; the home hills' iron unguarded. Every lair cleared, none come anew.
 - `wanderers_spare_newcomers`: One of a lair's out wandering goes for a villager near it, never for a newcomer on the way in beside it.
+- `a_guard_in_town_stays_on_its_line_while_the_dead_wander`: Militia on guard in a new town stay on the line drawn for them through a day while the lairs' dead wander within the guard's look, never coming (the owner, 2026-12-06).
 
 ### `tests/food_balance.rs` (1)
 
@@ -1224,6 +1225,10 @@ Run by hand:
 ### `src/render/font.rs` (1)
 
 - `sentence_case_keeps_keys_and_figures`: The UI's font: PixelLab's bold 12-pixel font (`font_atlas`, cut from `assets/ui/font/a_bold12.png` by `tools/font_atlas.py`), each letter its own width, drawn in the UI layer's finer pixels at two screen pixels a font pixel.
+
+### `src/render/mod.rs` (1)
+
+- `smoke_on_a_hole_keeps_its_light_and_lets_green_show`: Painted (a hollow frame), smoke blended onto a hole keeps the light there (`Frame::under`), and a selected building's green blended over faint smoke still shows nearly whole (the owner, 2026-12-06).
 
 ### `src/render/palette.rs` (1)
 
