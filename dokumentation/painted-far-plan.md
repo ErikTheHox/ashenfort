@@ -1,0 +1,146 @@
+# The painted world far out, and single plants (plan, 2026-12-06)
+
+The owner (2026-12-06): "i want the high resolution perfect pixel look for everything. i want to
+render textures like the farms as induvidual crops, same for trees. but it should still stay
+pixel graphic the high resolution kind. right now it colapses on the higher zooms, yes we wmight
+need somthing like "LOD" levels to handkle it and i am totaly in for it to minimize the sprites.
+but the limit now is high zoom levels." - "rotating picutres of trees and crops, i want the 2d
+top down look we have now" - "how to solve it i mean 3d games exist?"
+
+## The owner's answers (2026-12-06)
+
+- **One look:** the painted world (F3) is the game's look; the far-zoom speed is done for it
+  only. The pixel art stays, at today's speed, for the headless pictures and the tests.
+- **Order:** the far zooms' frame rate first, fields as single plants after.
+- **Draft #319** (painted-colour, another agent's) lands before the crops' code is touched.
+
+## What is slow (measured)
+
+A 3D game is fast because the graphics card draws every pixel and the processor only says what
+goes where. Here the processor works out every pixel of the screen every frame - also under the
+painting, to say where it shows and how it is lit - and hands the card finished bytes: at
+3840 x 2070 a frame is 32 MB, the light another 32, the woods' mask another 32.
+
+A painted `--town 100` (560 people, a 4,096 map, wooded) at 3840 x 2070, the game running,
+milliseconds a frame on the processor, per step of the zoom ladder (`render::view_ladder`; at 4K
+it ends at 1:8 - 1:16 and 1:32 are never shown there):
+
+| | 1x | 1:2 | 1:4 | 1:8 | what it is |
+|---|---|---|---|---|---|
+| `world_pass` | 28-33 | 57-69 | 50-119 | 57-154 | each pixel: ground, hole or not, the masks |
+| `light_pass` | 9-11 | 10-11 | 8-28 | 9-38 | night, lamps, vignette |
+| `clouds_pass` | 7-11 | 10-14 | 7-39 | - | not drawn beyond 1:4 |
+| `cracks_pass` | 1 | 3-4 | 6-7 | 14-30 | each ore node in view |
+| the light's bytes and upload | 15-18 | 16 | 13-44 | 16-55 | `Painted::draw` |
+| the land's textures | 21-30 | 13-27 | 1-7 | 2 | remade in a third of the frames at 1x |
+| single trees | 43-57 | 117-123 | - | - | 186,848 a frame at 1x, 411,601 at 1:2 |
+| the woods' mask | - | - | 29-75 | 33-96 | each pixel, 9 reads |
+
+**How far to trust it.** The machine was at load 24 to 65 from other agents while this ran (the
+later steps the worst), on the hidden screen, so a column says what is large beside what, not
+what the owner's PC takes; the card's own time and the uploads are not measured at all (his F8
+STATS, FRAME RATE and PAINTING, are). The tree loop and the uploads run on one core, the pixel
+passes on all: on his 24 threads the single-core work weighs more than here. The probe:
+`perf-probe5-zooms.diff` (not in the repository).
+
+**Three things follow.**
+1. **Everything that costs is the processor's**, per pixel or per tree. Nothing is the card's.
+2. **From 1:2 out most of a 4K screen is the dark beyond a 4,096 map's edge** (the map fills 53%
+   of it at 1:2, 13% at 1:4, 3% at 1:8), and every pass but the cracks still works all of it.
+3. **Single pictures cost by their number**: 0.2 to 0.3 microseconds each through macroquad's
+   `draw_texture_ex`, twice by day (the shadow) - 120 ms for a map's 411,601 trees. Single
+   crops the same way would be worse: so the pictures must be handed to the card once and kept
+   there, not each frame.
+
+**What a pixel's light is made of** (`world_pixel`'s hole, `clouds_pass`, `light_pass`), by how
+often it changes - only the last needs work every frame:
+- *never (the land's shape):* the slopes' shading;
+- *with the hour or slower:* the sun's shadows of what stands (eight steps toward the sun over
+  the heights), the day's and the season's colours, snow, wetness;
+- *every frame:* the clouds' drift (a noise), the fires' flicker, the lamps (a few hundred
+  circles), the vignette.
+
+## The way
+
+As the 3D games: the standing world is kept on the card in pieces of the map and made again
+only where it changes; what there is much of is handed over once and drawn in bulk; far out the
+card shows smaller pieces made from the same pictures (the LOD levels); the light is the card's.
+
+### Phase A - nothing worked out beyond the map's edge (small, first)
+
+Every per-pixel pass and `Painted::draw`'s own loops bounded to the map's rectangle in the
+frame (`world_pass` has it: `on_map`); the dark beyond it filled once, not worked out. No
+change in the picture (checked byte for byte, as PR #361). Gains only where the map does not
+fill the screen - on the owner's 4,096 map at 4K from 1:2 out, where it should about halve the
+pixel work at 1:2 and leave a small part of it at 1:4 and 1:8; nothing on a 16,384 map.
+
+### Phase B - the standing world kept on the card (a prototype first)
+
+The map in pieces, each kept as a texture the card painted itself: the ground and the land's
+kinds, the fields, the woods and each tree's picture, turned as today. A frame then draws the
+few dozen pieces in view; the processor looks only for pieces that changed.
+
+- **One level to a step of the zoom ladder**, at that step's own density (4, 2 and 1 painted
+  pixels to a world pixel, then 1:2, 1:4, 1:8...), drawn one to one: a level stretched to serve
+  another would soften the pixel-perfect steps (PR #343). No seam at a piece's edge.
+- **Far levels from the same pictures** as the near ones, so stepping out never swaps one
+  picture of the woods for another (today: single trees to 1:2, `forest_*.png` from 1:4).
+- **What changed** is found without touching the game or the saves: the world's layers are
+  plain vectors written from all over the sim, so each piece in view has its layers summed
+  (a hash) in turn, a few a frame, and is made again when the sum differs. Far pieces may lag
+  ("lie wherever it cannot be seen").
+- **Not baked in** (drawn or tinted when the piece is drawn, or made again on a budget - the
+  prototype says which): the trees' shadows (each offset by its tree's size, turning with the
+  hour), a tree's fade from one season's look to the next (each tree its own moment), snow,
+  wetness, the water's drift and glint. Wherever the picture changes, the owner sees it first.
+- **Memory:** a cap on the pieces kept and the oldest dropped (a 16,384 map at one to one is
+  1 GB, so never the whole map at a near level); smaller in a browser.
+- **macroquad:** no instancing, and a mesh holds about 16,000 pictures (16-bit indices): a
+  piece's trees in a few meshes, or its buffers kept on the card through the vendored miniquad.
+- **In its own file** (beside `painted.rs`): drafts #319 and #359 are in `painted.rs`, #359
+  and #362 in `render/mod.rs`.
+
+The prototype (the ground and the trees, behind a flag, the old way beside it to compare)
+answers four figures before the rest is built: a full 4K screen made from nothing at 1x; a
+frame of kept pieces; pieces made again a second in a running town; the picture against
+today's at each step.
+
+### Phase C - the light by the card
+
+The slopes' shading and the heights kept with the pieces; the sun's shadows, the clouds, night
+and the lamps worked out by the window's shader (as the fog since PR #352). Changes the picture
+a little (the dither, the lamps' bands: `performance-plan.md`, *The render on the graphics
+card*): shown to the owner first. After it nothing is worked out per pixel under the painting.
+
+### Phase D - what moves
+
+What stands over the painting (people from 1:2 out, carts, smoke, sites, the unpainted) is
+still the processor's frame, 32 MB sent each frame at 4K. Sent only where something is, or
+drawn as pictures by the card. By what STATS shows is left after C.
+
+### Phase E - fields as single plants (after draft #319)
+
+Each plant its own picture, turned, at a place fixed by a hash of where it stands; its crop
+and how grown it is read from the field's own pixels, so sowing and reaping still sweep across
+the field. Only the drawing: no rule of the game and no save changes. Kept on the card as the
+trees are, far levels from the same pictures. The pictures: cut from the fields' nine painted
+today, as the garden's were (`tools/garden_plants.py`), if they cut cleanly - no new PixelLab
+generations; else about 25 a picture, some 225.
+
+## What each phase takes away
+
+| | A | B | C | D |
+|---|---|---|---|---|
+| `world_pass` | beyond the map | the masks | the rest under the painting | |
+| the land's textures, the woods' mask | beyond the map | all | | |
+| single trees | | all | | |
+| `clouds_pass`, `light_pass`, the light's bytes | beyond the map | | all | |
+| `cracks_pass` | | with the pieces | | |
+| the frame's upload | | | | most |
+
+## Still to measure
+
+- The owner's PC: FRAME RATE, A FRAME and PAINTING at 1x over forest and over open ground,
+  running and paused, on the build with PR #361.
+- A 16,384 map at 1:8 and on a screen whose ladder reaches 1:16 and 1:32.
+- Each phase's gain, as it is built, in this file.
