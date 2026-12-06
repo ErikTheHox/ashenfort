@@ -1384,8 +1384,9 @@ Run by hand:
 - `a_burst_of_wheel_events_is_a_step`: The wheel in a browser comes as a burst of events, and a burst is a step (the owner, 2026-11-30: "The scroll in the web version of the game is to sensetive ... cant zoom one step"): one event, one step; a second of events a frame - a trackpad flicked, momentum and all - a step and one each WHEEL_REPEAT after, not sixty; after a pause, or turned the other way, a step at once.
 - `a_zoom_key_steps_about_the_middle`: A zoom key (numpad + and -, Page Up and Down: the owner, 2026-11-30) steps the view one step out or in about its middle, wherever the mouse is.
 
-### `src/ui/army.rs` (6)
+### `src/ui/army.rs` (7)
 
+- `a_companys_place_is_its_bodys`: A company's place is its body's (the owner, 2026-12-06: its strength bar hung far off it): eight together and two 600 px off toward the town, the middle of the eight.
 - `a_groups_key_keeps_and_picks_companies`: Ctrl and a group's key keeps the companies picked in it (out of it those no longer picked), the key alone picks them, and again takes the view to them.
 - `the_hire_figure_is_what_is_set`: The garrison's panel shows the company's size as set, up to sixty, whatever the garrison has out already (the owner, 2026-11-24: it showed the room left, 49, while + raised a figure behind it to 60, so - took steps to show); + at sixty stays at sixty, and the first - is seen at once.
 - `shift_and_ctrl_step_further`: - and + step one, Shift ten, Ctrl a hundred, both all the way - no further than there is; a company's size five, ten, twenty-five, all.
