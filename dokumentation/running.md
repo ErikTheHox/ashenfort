@@ -529,7 +529,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (425)
+### `tests/sim.rs` (426)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -750,6 +750,7 @@ Run by hand:
 - `a_tannery_tans_hides_with_wood_into_leather`: A tannery tans hides into leather, three at a batch, a unit of wood (its bark) carried to it for each; with no wood it makes none.
 - `a_charcoal_kiln_with_coal_left_is_emptied_and_lit_again`: A kiln with less than a load of coal left is emptied all the same and lit again.
 - `a_charcoal_kiln_burns_wood_into_coal`: A charcoal burner fells wood and stacks it in the kiln; full, the kiln burns for days on its own - the burner free for other work - and leaves coal for the carts.
+- `quarrymen_keep_their_own_places`: A stone quarry's quarrymen keep their own places (the owner, 2026-12-06: "have npc work on fixed sites"): each at the spot of their place among their workmates all day - two at the faces, one at the windlass, one at the banker - whichever way the quarry is turned or mirrored, and an upgraded quarry's crew too, its eight places all open; and it digs.
 - `a_mines_ring_comes_round_as_it_digs`: A mine's card ring tells the truth: with one miner, it comes round to full just as a batch (MINE_BATCH units) comes up, and starts again (`Game::batch`); nothing comes up between batches.
 - `a_workshops_ring_is_one_batch_for_all_its_workers`: A bakery's ring with three bakers (the owner, 2026-11-25, of a smithy: "after it is 100% does it sometimes start 80% then 20%" - each worker had a batch of their own, and the ring showed the furthest): one batch for them all, which never goes back but, as bread is made, from full to empty.
 - `a_bakery_bakes_only_with_coal_and_a_mill_grinds_five_at_a_time`: The bakery's oven takes coal (the owner, 2026-12-01: "make bakery take flour + coal to make bread"): with flour and no coal its bakers bake nothing; once coal comes, a unit to each batch of three loaves.
@@ -1118,7 +1119,7 @@ Run by hand:
 
 ### `tests/painted_plans.rs` (1)
 
-- `a_pictures_plan` (run by hand): A building's plan for its painted picture, at its first pose in a square its picture's side across: what stands up of it in the materials' colours and its mask, 512 px, and the whole of it a world pixel to a pixel (`PLAN_FILE=barn PLAN_OUT=DIR cargo test --release --test painted_plans -- --ignored`; `painted-plan.md`, *Making a picture*).
+- `a_pictures_plan` (run by hand): A building's plan for its painted picture, at its first pose in a square its picture's side across (a mine or a quarry on a node of its own): what stands up of it in the materials' colours (a stone quarry's pit too) and its mask, 512 px, and the whole of it a world pixel to a pixel (`PLAN_FILE=barn PLAN_OUT=DIR cargo test --release --test painted_plans -- --ignored`; `painted-plan.md`, *Making a picture*).
 
 ### `tests/old_saves.rs` (2)
 

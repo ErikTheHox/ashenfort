@@ -565,9 +565,9 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     // (A mountain's faces are lit by its own height map, not the land's.)
     let mut peak = false;
     // Painted, a tree's crown, open ground and what stands up of a painted
-    // building (`cut`: its roofs and walls, not its beds or yards; but a
-    // door, a window or a rune lit at night, embers and where a fire has
-    // burnt it to ash), what stands finished of a wall, stakes, a moat's
+    // building (`cut`: its roofs and walls and a stone quarry's pit, not its
+    // beds or yards; but a door, a window or a rune lit at night, embers and
+    // where a fire has burnt it to ash), what stands finished of a wall, stakes, a moat's
     // water or a bridge in view (`cut` 2, `strip_cover`), a field's crop or
     // stubble, a kitchen garden and a work floor are holes in the frame,
     // white but for the shading of the slopes and the shadows on them: the
@@ -579,7 +579,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
             || (cut == 2 && strip_cover(cov))
             || is_crop(cov)
             || matches!(cov, M_YARD | C_STUBBLE | C_GARDEN | M_GARDEN)
-            || (cut == 1 && stands_up(cov) && !floor(cov) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
+            || (cut == 1 && stands_up(cov) && (!floor(cov) || is_quarry(cov)) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
             || (cut == 3 && stands_up(cov) && !matches!(cov, M_EMBER | M_ASH))
             || (cov == C_NONE
                 && painted_ground(w.ground[i])
@@ -1604,7 +1604,8 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
     // A mine's track from the shaft door to the ore yard: two rails on
     // sleepers.
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().vein().is_some()) {
+    // (A stone quarry has none: its derrick lifts the blocks out.)
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().vein().is_some() && b.kind() != Kind::Mine) {
         let [a, z] = b.kind().track();
         let len = (z.0 - a.0).hypot(z.1 - a.1);
         let (tu, tv) = ((z.0 - a.0) / len, (z.1 - a.1) / len);
@@ -2671,7 +2672,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                     let act = match labour {
                         Labour::Hammer => Act::Hammer,
                         Labour::Pump => Act::Pump,
-                        Labour::Grind => Act::Crank,
+                        Labour::Grind | Labour::Winch => Act::Crank,
                         Labour::Saw => Act::Saw,
                         Labour::Stir => Act::Stir,
                         Labour::Scrape => Act::Scrape,

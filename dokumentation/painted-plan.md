@@ -283,6 +283,15 @@ before the edit, for the new to match, and over the result after it). So were th
 shingled gable, its plan's cross beams gone; "warm dark brown ... both slopes the same tone",
 the first try, "grey-brown", came back pale on one slope) and the forester's cutting line (a
 long shingled roof, the cabin kept) repainted (the owner's, 2026-12-06; `yard-edges-roofs-plan.md`).
+The stone quarry too (the owner's, 2026-12-06: an open pit with a derrick in place of its shaft
+house and headframe): over its new plan - the pit and the derrick's ground are painted, though
+walked (`world::is_quarry`) - its old tool shed kept (KEEP_MASK: the plan's mask in the shed's
+box), seed 1, the first try (25 generations). The words: "Repaint this as a top-down view of a
+medieval stone quarry, keeping its outline, every shape where it is and the same size, filling
+the picture as it does", then the pit (two square steps cut in pale limestone, block joints,
+blocks on the ledge and floor), the derrick (mast, two legs, boom over the pit to a hanging
+block), the shed and the yard, "a smooth painting with fine detail, not pixel art, on a plain
+white background".
 The tower too, the same day: its first picture (2026-12-05) was 29% larger than its plan and without the three merlons between its corner turrets, so the trim
 to the footprint (`painted.rs` `trimmed`) cut 18% of it - its turrets' outer edges and its
 walls. Painted again over its plan with its old roof kept (KEEP: the old picture scaled by
