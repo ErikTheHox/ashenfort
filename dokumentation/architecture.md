@@ -2605,7 +2605,9 @@ The village's own (`found_bridge`) are laid by it too. `Pose::build_costs` and
 `Pose::build_work` are a kind's, but a bridge's by its length (`Pose::long`): everything with a
 building reads them, not `Kind`'s (which keep the shortest bridge's, for the menu).
 Its footprint is `BRIDGE_OUT` (2) wider each side than its deck and rails
-(`BRIDGE_HALF_WIDE`): `Pose::bridge_material` gives the deck `C_BRIDGE`, the rails `C_RAIL` with a
+(`BRIDGE_HALF_WIDE`, 8.5: 17 px; 12.5 for an afternoon - a save keeps the width its bridges were
+laid at, and loaded at another `save` takes up what lies past the footprint out to
+`BRIDGE_WIDEST` and lays each bridge anew): `Pose::bridge_material` gives the deck `C_BRIDGE`, the rails `C_RAIL` with a
 post (`M_STAKE`) every fourth pixel on their outer side, a tall post 4 by 3 at each corner with
 an `M_LANTERN` on it (`bridge_lanterns`, which `render::light` lights at night), a pier's head
 every `BRIDGE_PIERS` px beyond the rails - which `stamp` lays only on water - and `C_NONE`
@@ -3618,7 +3620,8 @@ tick to in `process` at their own pace, `shop_ticks` over their mood, the batch 
 emptied at 1; since 2026-11-25, each worker's own `work` counter before), a mine's over its batch,
 the units dug toward it (`Building::dug`) and the work into the next (`dig`), MINE_BATCH a ring),
 and the widgets: `slider`, `toggle`,
-`checkbox`, `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
+`checkbox` (rimmed in the buttons' bronze, warm gold `TRIM` when pointed at; a field's pale
+`TRIM_LIGHT` read as white there: the owner, 2026-12-06), `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
 `warning` and `ok_sign` signs, and `green_button` (the wall window's BUILD). A panel's X is
 `Session::close_x`: drawn at `close_spot` in the panel's top right corner, it keeps its box and
 what it closes (`Close`) in `Session::closers`; the next frame's press on one closes that panel and

@@ -553,7 +553,7 @@ Run by hand:
 - `two_cottages_in_a_row_are_joined_into_a_town_house`: Two cottages side by side in a row are joined into a town house of five households once the town is big enough (the owner, 2026-11-21): the second's people move in with the first's; a cottage on its own stays.
 - `the_end_pair_of_a_row_is_joined_into_a_town_house_turned_across_it`: The pair of cottages at the end of a row is joined into a town house turned across the row's end, its door out of the block (the owner, 2026-11-29: "3x2 with a corner building rotated 90 deg ish (close enough, slightly off)"): on the end cottage's plot, a quarter turn and two to five degrees; the row's other pair is joined as it stands - one turned to a block.
 - `a_spinner_spins_wool_then_hemp_and_the_farmers_no_more`: The spinner spins yarn in summer as in winter - wool first, then hemp - and the farmers spin no more in winter (the owner, 2026-11-29).
-- `a_dragged_bridge_lands_on_both_banks`: A bridge dragged across a river (the owner, 2026-12-06) lies from bank to bank, BRIDGE_ONTO_LAND (6) px onto each past the water, both corners of each end on the land: the same bridge wherever the drag is let go along the line - far up a bank, or in the water - and square across or askew. 25 px wide; its wood by its length; built, a lantern at each corner and piers in the water.
+- `a_dragged_bridge_lands_on_both_banks`: A bridge dragged across a river (the owner, 2026-12-06) lies from bank to bank, BRIDGE_ONTO_LAND (6) px onto each past the water, both corners of each end on the land: the same bridge wherever the drag is let go along the line - far up a bank, or in the water - and square across or askew. 17 px wide (25 for an afternoon); its wood by its length; built, a lantern at each corner and piers in the water.
 - `a_bridge_crosses_a_stream_and_is_walked`: A bridge may cross a stream (the owner, 2026-12-06), and it counts as a road: cheaper to cross than wading the stream beside it.
 - `a_bridge_upgraded_to_stone_is_walked_faster`: A wooden bridge upgraded to stone (the owner, 2026-12-06): its stone by length and the bricks carried to it, worked in by the builders while it stays open; then its deck is flagstones, walked at a stone road's pace, and the search still knows it for a bridge.
 - `a_bridge_opens_the_way_across`: A river can only be crossed where there is a bridge - and once one is built, the way is open.
@@ -1165,8 +1165,9 @@ Run by hand:
 
 - `the_first_stone_roads_are_laid_by_midsummer`: Stone roads in a town of the villagers' own (the owner, 2026-11-24: the first by midsummer).
 
-### `tests/save.rs` (6)
+### `tests/save.rs` (7)
 
+- `a_saves_wider_bridge_is_laid_anew_at_its_width`: A save from when bridges were 25 px wide (the afternoon of 2026-12-06) loads with them 17 px wide, the owner's "30% thinner": the old rails and posts past the footprint taken up, the bridge as it is laid now, the rest of the map as it was.
 - `a_saves_yard_is_drawn_anew_with_planks`: A save made before a look changed (the owner, 2026-12-06: a yard's edge in planks, a low rail till then) loads with the look of now: a large yard standing in it, its edge the old rail, is drawn anew with planks.
 - `a_saved_game_loads_as_it_was`: A village a day old, saved and loaded: everything a save keeps comes back the same (saving it again gives the same bytes), the map's changed chunks are laid back on the map made again from its seed, and the navigation grid is made again as it was.
 - `a_mined_stone_stays_gone`: The stone map (since 2026-11-26): made from the seed - some stones under the trees - and a stone mined is still gone once saved and loaded, the others all there.
