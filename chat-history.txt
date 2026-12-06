@@ -5266,6 +5266,10 @@ Answered:
   Workers: Four fixed jobs (Recommended)
   Painted: Repaint it with PixelLab (Recommended)
   Footprint: Same size, same rules (Recommended)
+we need a picture for felled trees, still uses the old design
+Answered:
+  Which: Lying trees + log stacks (Recommended)
+  Art: Crown reused, trunk painted (Recommended)
 
 == Session 57aa458b (2026-12-04) ==
 pull latest and build
@@ -6177,3 +6181,5 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-06 19:34 UTC  PR #354: The stone quarry is an open pit - squared and cut in two steps, pale fresh faces, blocks on the ledges, a derrick lifting a block out - its quarrymen each at a fixed place all day (two cutting, one at the windlass, one dressing); repainted
 2026-12-06 19:43 UTC  PR #361: The painted world at 4K: the land's textures worked out faster and kept while the view stands still, STATS' PAINTING row; no puff-shaped shadows from smoke in its last moment (a blend at no alpha laid its grey as the light on the painting)
 2026-12-06 20:02 UTC  PR #360: A camp left behind is brought no meals and, while kept, holds what it held - no more haulers to and fro between an old kitchen tent and a barn
+2026-12-06 20:08 UTC  PR #359: Painted felled trees - the trunk lying from its stump the way it fell (a broadleaf's or a spruce's), its crown at the end the tree's own picture in the season's look; the log stacks at camps and at buildings painted too
+2026-12-06 20:28 UTC  PR #363: A lair with none left at home is cleared - its ground free to build on, its stack left, its wanderers a free band; a lair never sends its last one out; a free band holds no ground
