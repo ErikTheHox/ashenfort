@@ -1399,7 +1399,8 @@ yourself goes anywhere, as before.
   area's radius - three quarters of the circle across (1,500 px at 100%; `PLAN_WALK`). Round a
   bend of water still goes; across a lake, a day's walk round its end, not.
 - **Where the sliders are**: on the panel a click on a town planner opens, its PLAN tab (the hall's on the
-  town plan from 2026-11-23 to 27).
+  town plan from 2026-11-23 to 27); a planner's site opens on its SITE card - its progress and what
+  it needs - with PLAN a tab away (since 2026-12-06), to be set before it is built.
 - **The ring**: while a town planner is pointed at or its card is pinned, every build area is
   ringed on the map, that one in gold; while a town planner is being placed, its ring at full
   size.

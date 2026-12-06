@@ -339,7 +339,7 @@ impl Session {
     fn tab_planks(&self, p: &mut ArmyPanel, y: &mut i32, i: u16) {
         if let Some([panel, card]) = self.tabs(i) {
             let (w0, w1) = (super::card::tab_w(panel), super::card::tab_w(card));
-            let second = self.store_tab.contains(&i);
+            let second = self.on_card(i);
             let turn = |chosen: bool| (!chosen).then_some(ArmyAct::Tab(i));
             p.put(PANEL_PAD, *y, w0, PLANK_H, panel.to_string(), INK, turn(!second), Look::Plank { chosen: !second });
             p.put(PANEL_PAD + w0 + 2, *y, w1, PLANK_H, card.to_string(), INK, turn(second), Look::Plank { chosen: second });
@@ -734,7 +734,8 @@ impl Session {
         // another open beside a held one there is no room for it. Pinned, it
         // stays open whatever else is opened or closed, the hall's card too,
         // till its X - the owner, 2026-11-24.)
-        let unpinned_shut = (self.pinned != game.hall && self.held != game.hall) || self.plan_shut || (self.pinned.is_some() && self.held.is_some());
+        // (A hall's site opens its site's card, not the plan.)
+        let unpinned_shut = (self.pinned != game.hall && self.held != game.hall) || game.hall.is_some_and(|h| self.site(h)) || self.plan_shut || (self.pinned.is_some() && self.held.is_some());
         let army = game.hall.is_some_and(|h| self.store_tab.contains(&h));
         if game.hall.is_none() || ((unpinned_shut || army) && !self.kept(Close::Plan)) {
             return None;
@@ -863,7 +864,7 @@ impl Session {
     pub(super) fn paving_panel(&self) -> Option<ArmyPanel> {
         let game = &self.game;
         let yard = |i: &u16| game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::PavingYard);
-        let i = [self.pinned, self.held].into_iter().flatten().filter(|i| !self.store_tab.contains(i)).find(yard)?;
+        let i = [self.pinned, self.held].into_iter().flatten().filter(|&i| !self.on_card(i)).find(yard)?;
         let b = game.buildings.get(i as usize)?.as_ref()?;
         let mut p = ArmyPanel::new(PLAN_W);
         let inner = p.inner();
@@ -894,7 +895,7 @@ impl Session {
 
     pub(super) fn planner_panel(&self) -> Option<ArmyPanel> {
         let planner = |i: &u16| self.game.buildings.get(*i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.kind() == Kind::TownPlanner);
-        let i = [self.pinned, self.held].into_iter().flatten().filter(|i| !self.store_tab.contains(i)).find(planner)?;
+        let i = [self.pinned, self.held].into_iter().flatten().filter(|&i| !self.on_card(i)).find(planner)?;
         let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let mut p = ArmyPanel::new(PLAN_W);
         let mut y = PANEL_PAD;
@@ -950,12 +951,7 @@ impl Session {
             ArmyAct::AutoBuild(planner, on) => self.game.apply(Command::AutoBuild(planner, on)),
             ArmyAct::Crew(tower, size) => self.game.apply(Command::Crew(tower, size)),
             ArmyAct::Tab(i) => {
-                match self.store_tab.iter().position(|&s| s == i) {
-                    Some(k) => {
-                        self.store_tab.remove(k);
-                    }
-                    None => self.store_tab.push(i),
-                }
+                self.turn_tab(i);
                 Ok(())
             }
             ArmyAct::Pick(c) => {

@@ -233,6 +233,7 @@ target-dir = "/home/<you>/.cache/cargo-target/ashenfort"
 | Mouse wheel | Zoom - nothing else, but over a pinned card too tall for the screen, which it scrolls (since 2026-11-23). In a browser a burst of wheel events - a notch, a trackpad's flick and its momentum - is one step, wheeling on another every 0.3 s, a pause of 0.2 s or a turn the other way a new one (since 2026-11-30, the owner: "The scroll in the web version of the game is to sensetive"; a step a frame took the whole zoom at one flick: `WheelBurst`, `WHEEL_QUIET`, `WHEEL_REPEAT`). In to 2:1; out, each step shows twice the world across, drawn with as many pixels as the screen has: first 2, then 1 screen pixel to a world pixel, then 1:2, 1:4, 1:8 at one screen pixel each (the menus keep their size) |
 | `Tab`, or click the house at the top of the left-hand buttons | The town screen: who does what, and the outlook (opened by a click on the house, not by pointing at it, since 2026-11-30). Its "WAR" line opens the war panel |
 | Click the town hall | The town plan, and nothing else (since 2026-11-29; its card, with its goods, and the town screen before); again, closed |
+| Click a building under construction | Its SITE card: how far it is built, its builders, what it still needs (since 2026-12-06, the owner's: a paving yard's or a town planner's site opened on its ROADS or PLAN panel, a town hall's on the town plan); a planner's or a paving yard's panel a tab away, to be set before it is built |
 | Click a garrison | One window on its ARMY tab, its STORE tab the store's card (since 2026-11-30, the owner's: "no building should ever launch 2 windows"; the two side by side with an X each before, and at the top left before 2026-11-28); a tower or ballista the same with CREW, a town planner PLAN, a paving yard ROADS, then the card's tab; `-` `+` set a new company's size five at a time (Shift ten, Ctrl twenty-five, both all the way), `HIRE` raises it; its companies (a click picks one out; the eye at the end of a company's row picks it out and takes the view to it, all the way in - since 2026-11-25); its rally point |
 | Click a company's soldiers, or its flag | Picks it out: its soldiers marked, its order menu at the bottom right just above the minimap (since 2026-11-30; under the wave timer left of any card open from 2026-11-28, and so still at 1280 x 720; at the bottom left before) - `HOLD`, `GUARD`, `ATTACK`, `JOIN` (then click another company), `DISBAND` (its soldiers go home and are villagers again); it is moved with the right button (below); `Esc` lets it go |
 | Left drag on the map, Shift + drag or click, Ctrl + click | A box: picks every company with a soldier in it (Shift adds to those picked, Ctrl + click drops one; since 2026-11-26). With several picked the order menu's orders go to all |
@@ -513,7 +514,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (410)
+### `tests/sim.rs` (412)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -933,6 +934,9 @@ Run by hand:
 - `a_horse_farms_card_says_when_the_next_foal_comes`: A horse farm's card shows its next foal as a pig farm's shows its piglets (the owner, 2026-12-02: "you know when the next horse is gonna be produced"): hay > +1, the ring the breeders' work toward the foal, the tip when it comes - or why it does not.
 - `the_head_count_tells_free_hands_from_idle_workers`: The head count of the top bar and the people's card (the owner, 2026-12-03): grown-ups in the town, the soldiers among them - no child, and nobody still on the road; the free hands with a hauler's temporary ones; and those whose workplace has nothing for them to do.
 
+- `painted_people_are_left_to_the_window`: With the painting on (F3), a villager and a plain skeleton at the nearest view are left for the window to paint (`Renderer::figures`, `Painted::people`).
+- `the_battle_is_its_blows`: The war as the music hears it (`Game::battle`; the owner, 2026-12-05): the dead close to the hall striking no one are a threat; a blow struck makes it a battle; BATTLE_LULL after the last blow, a threat again.
+
 ### `tests/audit.rs` (1)
 
 - `audit` (run by hand): The audit (2026-11-24, `dokumentation/audit-2026-11-24.md`): a whole game nobody plays, checked as it runs for what should never be - a villager whose home or job is no such building, counts that do not add up, the town's stock against what the stores hold, jumps, someone deep in water, the dead standing still, sites that do not get on, the hungry beside food.
@@ -1275,9 +1279,10 @@ Run by hand:
 - `a_soldier_slides_up_beside_a_shut_spot_and_stands`: A soldier before a spot they cannot step onto - an open pixel in a cell the walking grid has shut - slides up beside it and stands: no further along than the spot lies, never past it and back again. (A full step each way took the owner's bowman to and fro before his tent's standing spot at every tick, 1.5 and 1.8 px off, for days.)
 - `soldiers_and_the_dead_wade_a_stream_and_a_river`: Soldiers and the dead wade a stream, slowly, and a river (soldiers since 2026-12-05, the owner's); villagers keep to their bridges. Across a stream from the town the dead are not taken for shut out by a wall (the owner, 2026-11-26: a giant stood for good on a stream's far bank).
 
-### `src/ui.rs` (53)
+### `src/ui.rs` (54)
 
 - `every_build_tab_has_a_digit_for_each`: A garrison opens one window (the owner, 2026-11-30: "no building should ever launch 2 windows"): its ARMY tab first, its STORE tab the card in the panel's place; either X lets it go, and opened anew it is on ARMY again.
+- `a_site_opens_its_sites_card`: A building under construction opens its site's card - its progress and what it still needs - not its finished panel (the owner, 2026-12-06).
 - `a_garrison_opens_one_window_with_tabs`: A garrison opens one window with tabs.
 - `the_town_plan_pinned_stays_open`: The town plan has a pin of its own (the owner, 2026-11-24): pinned, it stays open with the hall let go and another building's card open; its X closes it, and it is gone till the hall is clicked again.
 - `a_workplace_star_is_its_priority_and_troubles_are_signs`: A pinned workplace's star is its priority: clicked, it is put first (always full), clicked again, back in the work order; it has a tip.
@@ -1297,7 +1302,7 @@ Run by hand:
 - `the_statistics_take_a_typed_min_target`: A good's minimum target on the statistics (the owner, 2026-12-01): its field clicked takes a typed figure, Enter sets it.
 - `a_tower_pointed_at_shows_every_towers_reach`: A tower pointed at shows every tower's reach: its own in gold, the others' paler, so the ground no bow covers shows (the owner, 2026-11-24).
 - `rings_show_while_their_kind_is_in_hand`: With a town planner or a tower in hand, every one's ring shows - a planner's site too - wherever the cursor is, off the map as well (the owner, 2026-11-24).
-- `a_planners_site_can_be_set_before_it_is_built`: A town planner's site has its panel too: its build area set before it is built, the villagers building there only once it is (the owner, 2026-11-25).
+- `a_planners_site_can_be_set_before_it_is_built`: A town planner's site has its panel too: its build area set before it is built, the villagers building there only once it is (the owner, 2026-11-25) - a tab away, the site opening on its card (the owner, 2026-12-06).
 - `a_paving_yard_sets_the_road_stone_on_its_panel`: The stone roads' slider is a paving yard's (the owner, 2026-11-27): the town plan has none; a yard's panel has it, 10 stone a day to begin with; clicked at its far end, 100; at its near end, none - and the town's road stone is what its built yards set aside; its card charts the stone used over seven days.
 - `only_a_town_planner_builds_of_itself`: The town hall plans nothing (the owner, 2026-11-27: "town hall does not support auto build"): no build area round it, nor its box and sliders on the town plan.
 - `a_company_struck_out_of_view_and_a_lair_found_are_told_of`: A company struck out of the view is told of, once while the fight lasts; one struck in view is not; a lair found is told of once (the owner, 2026-12-05).
