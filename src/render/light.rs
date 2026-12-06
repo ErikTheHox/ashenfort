@@ -213,7 +213,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
         }
     }
     let (hx, hy) = (fw as f32 / 2.0, fh as f32 / 2.0);
-    let row = |y: usize, px: &mut [[u8; 4]], light: &mut [f32]| {
+    let row = |y: usize, px: &mut [[u8; 4]], mut under: Option<&mut [[u8; 4]]>, light: &mut [f32]| {
         light.fill(0.0);
         for lamp in &lamps {
             lamp.shine(y, light);
@@ -227,15 +227,22 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
             // Vignette: the corners fall away into murk.
             let dx = (x as f32 - hx) / hx;
             let edge = ((dx * dx + dy * dy - 0.55) * 0.32).max(0.0);
-            if p[3] == 0 {
-                // A hole onto the painted world (`Frame::hollow`): the light
-                // falling there, smooth - it is the painting that is lit,
-                // not pixels to be cut into bands.
+            // A hole onto the painted world (`Frame::hollow`): the light
+            // falling there, smooth - it is the painting that is lit, not
+            // pixels to be cut into bands. So too the light kept under
+            // smoke blended onto a hole (`Frame::under`).
+            let hole = |q: &mut [u8; 4]| {
                 let glow = light.get(x).map_or(0.0, |l| l.min(1.2));
                 for k in 0..3 {
-                    p[k] = (p[k] as f32 * (pal.ambient[k] + WARM[k] * glow) * (1.0 - edge.min(0.5))).min(255.0) as u8;
+                    q[k] = (q[k] as f32 * (pal.ambient[k] + WARM[k] * glow) * (1.0 - edge.min(0.5))).min(255.0) as u8;
                 }
+            };
+            if p[3] == 0 {
+                hole(p);
                 continue;
+            }
+            if let Some(q) = under.as_deref_mut().map(|u| &mut u[x]).filter(|q| q[3] != 0) {
+                hole(q);
             }
             let dither = BAYER[(y & 3) * 4 + (x & 3)] / 16.0;
             // (Neither sum is below 0: cut short, they are rounded down.)
@@ -249,5 +256,10 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
     };
     // (Row by row on every core, each with a row of firelight of its own
     // - none by day: a frame one screen pixel to a pixel is big.)
-    frame.px.par_chunks_mut(fw).enumerate().for_each_init(|| vec![0.0f32; if lit { fw } else { 0 }], |light, (y, px)| row(y, px, light));
+    let new_light = || vec![0.0f32; if lit { fw } else { 0 }];
+    if frame.under.is_empty() {
+        frame.px.par_chunks_mut(fw).enumerate().for_each_init(new_light, |light, (y, px)| row(y, px, None, light));
+    } else {
+        frame.px.par_chunks_mut(fw).zip(frame.under.par_chunks_mut(fw)).enumerate().for_each_init(new_light, |light, (y, (px, under))| row(y, px, Some(under), light));
+    }
 }

@@ -5243,6 +5243,8 @@ now what is leftr to work on this texture refacoring
 lets make rivers fordable for soldiers like the enmy can
 but lakes is not fordable, or passable
 MNake rods on stone visible by making it darker
+Smoke has some artifacts in the end of it , it goes into shadow like looking
+i see it on selected buildings as well, that the green overlay disapears where there is smoke
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
@@ -6073,3 +6075,4 @@ but there is a bug [Image #2] se this shadoe at the center of the picture
 2026-12-05 20:08 UTC  PR #332: A right click while WASD pans is a click; Shift + right click always adds a stop
 2026-12-05 20:10 UTC  PR #335: The painted sites - a house going up is bare earth with its picture rising over it as the work goes on, a faint band of what comes next; finished, the whole picture (the pixel art filling in before)
 2026-12-06 08:36 UTC  PR #338: The painted kitchen garden's leek rows replaced by berry and greens rows
+2026-12-06 08:45 UTC  PR #339: Painted: the light under smoke kept, no shadow streaks under its fading tail; a selected building's green shows through smoke
