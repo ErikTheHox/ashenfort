@@ -6140,3 +6140,6 @@ build what you have pull latest
 2026-12-06 12:54 UTC  PR #352: The fog of war drawn by the graphics card (the window's shader; what is drawn after it unfogged, blends over fogged ground; --cpu-fog to compare): 1.5 to 2.5 ms off the processor far out on 4 cores
 2026-12-06 18:30 UTC  PR #353: The hay cutter in HARVEST, last (Z 5), back from RESOURCES now there is room; the sheep farm C 8
 2026-12-06 18:39 UTC  PR #356: Checkboxes rimmed in the buttons' bronze, warm gold when pointed at (the pale gold read as white)
+tell me do you have anything left
+lets make pigs and sheep move, sheep can stay close to eachother like a flock the horses also needs a rerender with the new system. we will need this for all scenarios with horses
+  (Answers: sheep and pigs in the farms' pens and in fenced pastures, the sheep as a flock; every horse painted, those in a wagon's shafts too, the wagons left pixel art.)
