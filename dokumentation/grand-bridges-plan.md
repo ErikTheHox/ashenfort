@@ -20,6 +20,18 @@ Asked, and answered (all as recommended):
 - **The town's own bridges** (`settle::found_bridge`): it lays the new wooden ones; stone is
   only ever the player's.
 
+Then, the same day: "make bridges adjustable like walls, i want the grand feal, make the corners
+always touch the banks on each side, but we want it to feal like it can be built anywjere. allow
+bridges on small "streams" of water". Asked, and answered (as recommended):
+
+- **Drafted like a wall:** dragged out, the bridge is a draft with a marker at each end, to
+  grab and move; Enter or a right click builds it, Esc drops it.
+- **Its ends snap to the banks, both ways:** wherever an end is let go - in the water or far
+  up the land - it lands just onto its bank, both its corners on dry ground. So it can be
+  dragged roughly anywhere across, and fits the crossing.
+- **Streams too:** a bridge may cross a stream's thin water (`G_DITCH`), not only a river or a
+  lake.
+
 ## What there is
 
 `Kind::Bridge`: one rectangle (`BRIDGE`, `BRIDGES`), 17 px wide, its half-length `Pose::span`
@@ -30,8 +42,9 @@ a strip over its pixels (`render::Strip::Bridge`).
 
 ## Phases
 
-1. **Dragged and big.** The bridge tool drags bank to bank; the bridge 25 px wide, up to about
-   160 px of water; wood by length; the town's own fitted the same.
+1. **Drafted and big.** The bridge tool drafts bank to bank as a wall does, its ends snapped
+   onto the banks; the bridge 25 px wide, up to about 160 px of water, over streams too; wood
+   by length; the town's own fitted the same.
 2. **Grand.** Piers in the water, the railing on posts, the end posts with lanterns lit at
    night; the painted view's strip.
 3. **Stone.** The upgrade from the card, stone by length, worked in by builders; a stone deck,
