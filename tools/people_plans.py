@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Draws the plans of the people's parts for `paint_parts.py`: flat shapes on
-white, 128 px, seen from straight above, facing up the picture (north).
+"""Draws the plans of the people's parts and the animals (two sheep, two pigs,
+two cows: 2026-12-06) for `paint_parts.py`: flat shapes on white, 128 px, seen
+from straight above, facing up the picture (north).
 
 Run: python3 tools/people_plans.py OUT_DIR
 """
+import math
 import os
 import sys
 
@@ -112,7 +114,6 @@ def sheep(fleece, face):
         im, d = canvas()
         d.ellipse((38, 26, 90, 116), fill=fleece, outline=WOOL_EDGE, width=2)
         for k in range(18):
-            import math
             a = k / 18 * 2 * math.pi
             x, y = 64 + 25 * math.cos(a), 71 + 44 * math.sin(a)
             d.ellipse((x - 7, y - 7, x + 7, y + 7), fill=fleece, outline=WOOL_EDGE, width=1)

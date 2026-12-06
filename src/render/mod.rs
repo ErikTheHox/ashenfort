@@ -3568,8 +3568,6 @@ fn camps_pass(game: &Game, cam: &Camera, flicker: u32, frame: &mut Frame) {
     }
 }
 
-/// Cattle, sheep and pigs inside their fences. Purely for the eye: each animal
-/// ambles slowly around a spot of its own, inside the ring.
 /// A pen's or pasture's animal for the painting (`figure::Beast`): where it
 /// is and where it is a moment on (its heading), of `kind`, its picture by
 /// its own hash.
@@ -3577,6 +3575,8 @@ fn beast((x, y): (f32, f32), (nx, ny): (f32, f32), kind: u8, h: u32) -> figure::
     figure::Beast { x, y, heading: (ny - y).atan2(nx - x), kind, pick: (h >> 3 & 1) as u8 }
 }
 
+/// Cattle, sheep and pigs inside their fences. Purely for the eye: each animal
+/// ambles slowly around a spot of its own, inside the ring.
 fn animals_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;

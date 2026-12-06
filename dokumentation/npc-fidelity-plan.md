@@ -5,7 +5,7 @@ best option to handle these we ofcourse what better fidality". Till now (painted
 owner's answer of the same day) villagers, soldiers, animals, the dead and carts stay pixel art
 drawn over the painted world.
 
-**Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`) and waits on the owner's judgement of the look.**
+**Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`) and waits on the owner's judgement of the look. The pens' and pastures' sheep, pigs and cattle painted the same way since 2026-12-06 (*The animals* below).**
 
 Recommended: **painted cut-out figures seen from straight above** (way A below).
 
@@ -146,7 +146,7 @@ villager's body and hair are the parts tinted toward the frame figure's colours 
 an arm's); the tint only darkens.
 
 **Not yet** (the prototype): soldiers, the armoured dead, the necromancer, the giant, hounds,
-crows and animals stay pixel art; the watch's lamp is not drawn; helmets, hoods and hats are
+crows, horses and wild animals stay pixel art; the watch's lamp is not drawn; helmets, hoods and hats are
 the hair tinted; the other tools and loads have no pictures of their own. Over the frame, a
 figure is over the frame's rain, smoke, fog and speech bubbles too.
 
@@ -170,6 +170,32 @@ one batch.
 Next, when the owner has judged the look: the soldiers (bodies by arm and armour, a helm, the
 sword, shield, bow and spear), the other trades' tools and the loads, the armoured dead and the
 necromancer, then the giant, the hound, the beasts.
+
+## The animals (built 2026-12-06)
+
+The owner, 2026-12-06: "sheeps and pigs in the game needs a better texture"; his answers:
+painted like the people, and sheep, pigs and cattle (horses already had a finer sprite).
+
+**The pictures.** Six, two of each, seen from straight above with the head up the picture: a
+white sheep with a black face and a cream one with a tan face; a pink pig and a spotted one; a
+red-brown cow with a white face and a black-and-white one. Plans in `tools/people_plans.py`,
+painted by `tools/paint_parts.py` as the people's parts were ("a smooth painting with fine
+detail, not pixel art" from the first); 260 generations for the six. `tools/people_atlas.py`
+lays them into the free cells of `people.png` (cells 9 to 14); a part not given keeps its cell
+from the atlas, so the people's nine stayed as they were.
+
+**Where they are drawn.** The animals of a sheep farm's and a pig farm's pen (`horses_pass`)
+and of a fenced pasture (`animals_pass`: cattle, sheep or pigs) go to `Renderer::beasts`
+(`figure::Beast`: where, the heading, sheep, pig or cow, which picture) instead of the frame,
+at the nearest zoom (`cam.zoom` 1: 1x and nearer) with the painting on. `Painted::people`
+draws them first, so a villager among them is over them: each its picture turned to where its
+wander takes it next (the same path the frame's pixels follow, a moment on), with a shadow
+down and to the right, lit by the light where it stands. A sheep or a pig is about 5 world
+pixels from nose to tail, a cow about 6.5 (`BEAST_SIDE`, the cell's side; a horse is 7 to 9).
+Further out, and with the painting off, the frame draws them as before.
+
+Screenshots in [painted-people/](painted-people/README.md): `animals.png`, `sheep.png`,
+`pigs_cattle.png`, `animals_1x.png`.
 
 ## Sources (looked up 2026-12-05)
 
