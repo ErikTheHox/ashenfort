@@ -5522,6 +5522,10 @@ impl Session {
                 let inside = if pose.kind == Kind::Farm && !whole {
                     let (u, v) = pose.local(wx, wy);
                     pose.parts()[0].holds(u, v, 0.0)
+                } else if pose.kind == Kind::Logistics {
+                    // (Its cart yard is open ground: dotted, below.)
+                    let (u, v) = pose.local(wx, wy);
+                    pose.parts()[..2].iter().any(|p| p.holds(u, v, 0.0))
                 } else {
                     pose.contains(wx, wy, 0.0)
                 };
@@ -5530,17 +5534,26 @@ impl Session {
                 } else {
                     // A short stub out of the front shows where the door will be.
                     let (u, v) = pose.local(wx, wy);
-                    // (A fire pit and a powder mine are round: they have no front.)
-                    if !matches!(pose.kind, Kind::FirePit | Kind::Bridge | Kind::PowderMine) && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
+                    // (A fire pit and a powder mine are round: they have no
+                    // front. A yard is open all round, walked into from any
+                    // side - the owner, 2026-12-06: "remove the entrence from
+                    // yard". Ramparts keep theirs: the foot of their stair.)
+                    if !matches!(pose.kind, Kind::FirePit | Kind::Bridge | Kind::PowderMine) && !pose.kind.is_yard() && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
                         frame.blend(fx, fy, [255, 240, 200], 170);
                     }
                 }
             }
         }
         // An alehouse's drinking yard, before it and down its free side,
-        // where the tables go: a green dotted area (red where it cannot go).
-        if pose.kind.is_inn() {
+        // where the tables go - and a hauler's cart yard, where its carts
+        // stand (the owner, 2026-12-06: "give a soft outline line the
+        // alehouse has"): a green dotted area (red where it cannot go).
+        if pose.kind.is_inn() || pose.kind == Kind::Logistics {
             let yard = |u: f32, v: f32| {
+                if pose.kind == Kind::Logistics {
+                    let p = pose.parts();
+                    return p[2].holds(u, v, 0.0) && !p[..2].iter().any(|p| p.holds(u, v, 0.0));
+                }
                 let (x, y) = pose.world(u, v);
                 pose.owns(x, y) && !pose.contains(x, y, 0.0)
             };
