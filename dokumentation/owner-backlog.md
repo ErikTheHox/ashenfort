@@ -98,7 +98,11 @@ with your session's id while you work on it, and strike it through (with the PR)
     second at 1x on 3840 x 2070 - "continue with the improvments you can think of"). The land's
     textures worked out faster and kept while the view stands still, STATS' PAINTING row (this PR);
     next, by what PAINTING shows on the owner's PC: the land's shares and the light worked out by the
-    graphics card.
+    graphics card. **The plan** (2026-12-06: "i want the high resolution perfect pixel look for
+    everything ... induvidual crops, same for trees ... "LOD" levels", "go all out"):
+    `painted-far-plan.md` - A, nothing worked out beyond the map's edge (this PR); B, the standing
+    world kept on the graphics card in pieces; C, the light by the card; D, what moves; E, fields as
+    single plants.
 40. **Painted fields plant by plant** (2026-12-06: "The farms are strange, they look like I-frame that
     the farm fields are not part of this world. can we go back to handle more like individual plants or
     how does the houses do it" - "none straight lines close to straight but it it is manual work not
@@ -110,6 +114,10 @@ with your session's id while you work on it, and strike it through (with the PR)
     straight borders between two farms' land and between a farm's two crops bent (the game's rules,
     both looks).~~ (2026-12-06: the line wanders up to 9 px either way over 40 px or so, my own
     figures; `farm-borders/README.md`)
+41. **A faint band beyond the map's edge** (seen 2026-12-06 while measuring, not asked): the fog of
+    war is taken from the nearest square of the map, so where the map's edge is explored the dark
+    beyond it shows unfogged, a slightly lighter band out to the screen's edge from far out. Make
+    all of it beyond the edge as dark as the unexplored.
 
 The owner's choices for the interface (2026-11-20): the mock-up's screens (top bar, time
 controls, build tabs, left buttons, minimap) in one go; the left buttons open the town screen,

@@ -5346,6 +5346,13 @@ build what you have pull latest
 build me the latest version of ashenfort
 also check your shell it is stuck i think
 still some shadow artifact on the running game [Image #3]. this is the frame rate on a high zoom right now [Image #4] continue with the improvments you can think of
+FOr the performance waht if we use the graphic card to render the game, using the same falt 2d world but we just do textures for trees/houses on multiple levels, will this increse render speed?
+lets say it like this i want the high resolution perfect pixel look for everything. i want  to render textures like the farms as induvidual crops, same for trees. but it should still stay pixel graphic the high resolution kind. right now it colapses on the higher zooms, yes we wmight need somthing like "LOD" levels to handkle it and i am totaly in for it to minimize the sprites. but the limit now is high zoom levels.
+rotating picutres of trees and crops, i want the 2d top down look we have now
+  (Answers: the painted world is the game's one look, the far-zoom speed done for it only, the pixel art left at today's speed; the far zooms' frame rate first, single crop plants after; draft #319, painted-colour, lands before the crops' code is touched.)
+how to solve it i mean 3d games exist?
+  (Answer to the plan, A nothing worked out beyond the map's edge, B the standing world kept on the graphics card in pieces, C the light by the card, D what moves, E fields as single plants: go, A then B.)
+go all out, you are quite good at this so do anything you feal is the right goal i pre approve it all
 
 == Session 25ce22bb (2026-12-06) ==
 right now i have people running back and forth between an old kitchen tent and to a barn in myu city center. they just move things back and forth, find out why and fix it
@@ -6214,3 +6221,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-06 21:25 UTC  PR #370: A company's strength bar hangs over its body - those within 80 px of its middle soldier - not toward the few gone off
 2026-12-06 21:31 UTC  PR #366: Every cart painted - the horse carts, the settlers' covered wagon, the fire wagon, the hand carts and the water cart, at the nearest view with the painting on; a load in the bed as logs or a heap of sacks and crates in the good's colour
 2026-12-06 21:38 UTC  PR #371: Placing outlines - a yard's without a door stub, walked into from any side (ramparts keep theirs at their stair's foot); a hauler's cart yard dotted, as an alehouse's drinking yard
+2026-12-06 21:53 UTC  PR #373: The painted world far out - the plan (painted-far-plan.md: the standing world kept on the graphics card in pieces, far levels from the same pictures, the light by the card, fields as single plants) and its first phase: nothing worked out beyond the map's edge (on a 4,096 map a 4K screen is 87% dark at 1:4), the picture on the map the same byte for byte
