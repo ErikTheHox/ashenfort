@@ -20,7 +20,8 @@ use crate::sim::nav::Nav;
 use crate::sim::Game;
 use crate::time::SEASON_NAMES;
 use crate::ui::Session;
-use crate::world::{World, MAP_KINDS};
+use crate::sim::building::Kind;
+use crate::world::{World, MAP_KINDS, M_ASH};
 use flate2::{read::DeflateDecoder, write::DeflateEncoder, Compression};
 use std::io::{Read, Write};
 use std::path::PathBuf;
@@ -440,6 +441,19 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
             continue;
         }
         world.put_chunk_bytes(*at as usize, *layer as usize, px);
+    }
+    // Looks changed since a save may have been made (the owner, 2026-12-06:
+    // a yard's planks, a carpenter's and woodwright's work floor, the barn's
+    // and the forester's roofs): those standing drawn anew - but one a fire
+    // has charred, which keeps its ash, or one not wholly on the map. (On a
+    // map made anew `after_load` stamps every building.)
+    let redrawn = [Kind::Yard, Kind::StorageYard, Kind::Carpenter, Kind::Woodwright, Kind::Warehouse, Kind::Woodcutter];
+    for b in game.buildings.iter().flatten().filter(|b| b.built && !map_changed && redrawn.contains(&b.kind())) {
+        let mut keep = false;
+        b.pose.pixels(0.0, |x, y, _, _| keep |= !world.inside(x, y) || world.cover[world.idx(x as usize, y as usize)] == M_ASH);
+        if !keep {
+            b.restamp(world);
+        }
     }
     world.recount_stones();
     // A sulphur pit or crystal vein no quarry fits on for its ground (a map

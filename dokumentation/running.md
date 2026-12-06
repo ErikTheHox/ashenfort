@@ -520,7 +520,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (412)
+### `tests/sim.rs` (422)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -941,6 +941,9 @@ Run by hand:
 - `the_head_count_tells_free_hands_from_idle_workers`: The head count of the top bar and the people's card (the owner, 2026-12-03): grown-ups in the town, the soldiers among them - no child, and nobody still on the road; the free hands with a hauler's temporary ones; and those whose workplace has nothing for them to do.
 
 - `painted_people_are_left_to_the_window`: With the painting on (F3), a villager and a plain skeleton at the nearest view are left for the window to paint (`Renderer::figures`, `Painted::people`).
+- `a_yards_edge_is_planks_walked_over`: A yard's edge is planks laid on its earth (the owner, 2026-12-06), two pixels deep and all round, the gate too: walked over as its earth is, so every pixel of a yard, large or small, square or turned, is floor.
+- `a_painted_site_rises_with_its_work`: With the painting on (F3), a site going up is its building's picture as far as the work has come (`Placed::built`), over bare earth: the frame leaves the whole site open and marks it bare.
+- `painted_coal_and_iron_are_left_to_the_window`: With the painting on (F3), a coal seam and an iron vein are holes in the frame as the rock beside them is, marked for the window to paint as the rock with its veins through it.
 - `the_battle_is_its_blows`: The war as the music hears it (`Game::battle`; the owner, 2026-12-05): the dead close to the hall striking no one are a threat; a blow struck makes it a battle; BATTLE_LULL after the last blow, a threat again.
 
 ### `tests/audit.rs` (1)
@@ -1101,6 +1104,10 @@ Run by hand:
 
 - `old_roads_bridge_seldom_and_short`: On the maps of seeds 1 and 2 the six roads there were bridged 63 times, over 5,177 px of water, up to 293 px at once (before 2026-11-16).
 
+### `tests/painted_plans.rs` (1)
+
+- `a_pictures_plan` (run by hand): A building's plan for its painted picture, at its first pose in a square its picture's side across: what stands up of it in the materials' colours and its mask, 512 px, and the whole of it a world pixel to a pixel (`PLAN_FILE=barn PLAN_OUT=DIR cargo test --release --test painted_plans -- --ignored`; `painted-plan.md`, *Making a picture*).
+
 ### `tests/old_saves.rs` (2)
 
 - `every_reference_save_loads_and_runs`: Saves made by older builds still load (the owner, 2026-11-24: old saves load, whatever it costs, `save.rs`).
@@ -1146,8 +1153,9 @@ Run by hand:
 
 - `the_first_stone_roads_are_laid_by_midsummer`: Stone roads in a town of the villagers' own (the owner, 2026-11-24: the first by midsummer).
 
-### `tests/save.rs` (5)
+### `tests/save.rs` (6)
 
+- `a_saves_yard_is_drawn_anew_with_planks`: A save made before a look changed (the owner, 2026-12-06: a yard's edge in planks, a low rail till then) loads with the look of now: a large yard standing in it, its edge the old rail, is drawn anew with planks.
 - `a_saved_game_loads_as_it_was`: A village a day old, saved and loaded: everything a save keeps comes back the same (saving it again gives the same bytes), the map's changed chunks are laid back on the map made again from its seed, and the navigation grid is made again as it was.
 - `a_mined_stone_stays_gone`: The stone map (since 2026-11-26): made from the seed - some stones under the trees - and a stone mined is still gone once saved and loaded, the others all there.
 - `a_save_from_before_saves_carried_over_is_refused`: A save from before saves carried over (bincode, by position) is refused, and its header still reads, so the menus can say why.

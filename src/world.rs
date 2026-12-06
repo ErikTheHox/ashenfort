@@ -283,7 +283,11 @@ pub const M_RUNE: u8 = 132;
 pub const M_SPIKE: u8 = 133;
 pub const M_CHURNED: u8 = 134;
 pub const M_LID: u8 = 135;
-pub const MATERIALS: usize = 136;
+/// A yard's edge (the owner, 2026-12-06): planks laid flat on its earth, in
+/// two shades, and the joints between them. Walked over as the floor it
+/// edges (`floor`), and lying flat, it throws no shadow.
+pub const M_PLANK: u8 = 136;
+pub const MATERIALS: usize = 139;
 
 /// Part of a trap: stakes, or a powder mine?
 #[inline]
@@ -313,7 +317,7 @@ pub fn is_wall(c: u8) -> bool {
 /// stood on, but dear to walk across.
 #[inline]
 pub fn floor(c: u8) -> bool {
-    c == M_YARD || c == M_RAIL || is_trap(c)
+    c == M_YARD || c == M_RAIL || (M_PLANK..M_PLANK + 3).contains(&c) || is_trap(c)
 }
 
 /// Does this cover stand up from the ground - a building, not its garden,

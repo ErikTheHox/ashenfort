@@ -337,8 +337,11 @@ directions (`nav::Field::dir`) and a changed chunk's pixels (`save::Chunk`) - go
   and most of it never changes. `Game::new` notes each 64 px chunk's hash in each layer as made
   (`World::made`, after `find_nodes`); a save keeps the chunks whose hash differs
   (`chunk_bytes`). Loading makes the map again from `World::map_seed` and its kind, runs
-  `find_nodes` as `Game::new` did, and lays the saved chunks back on (`put_chunk_bytes`). The
-  world's small parts (ruts, relief, nodes, the chunk flags) are saved whole. Trees fall and
+  `find_nodes` as `Game::new` did, and lays the saved chunks back on (`put_chunk_bytes`). A
+  building is drawn as it was when stamped, so a look changed since stays on those standing:
+  the kinds whose look changed on 2026-12-06 (the yards, the carpenter, the woodwright, the
+  barn, the forester) are drawn anew once laid back (`restamp`), but one a fire has charred,
+  which keeps its ash. The world's small parts (ruts, relief, nodes, the chunk flags) are saved whole. Trees fall and
   saplings grow all over the map, so a long game's save holds more and more canopy chunks.
 - **Left out and made again:** `Game::nav` (`Nav::new` over the loaded world: whole, so a little
   fresher than the running game's patched grid) and the flow fields being worked out on other
@@ -2248,8 +2251,10 @@ room depends on what it already holds (since 2026-11-21): `Kind::holds` is its t
 `BARN_HOLDS` - one to an item, and a good's room is that less what the others take (`Building::held`);
 carts and horse carts are outside it, in `CART_SLOTS`. Its card's CAPACITY is `held` against `holds`.
 The squares are only for the eye: wood, stone, coal and ore (`YARD_BULKY`) drawn in whole squares, the
-rest in crates. The yard's floor is `M_YARD`, ringed by a low rail `M_RAIL` with a gate gap in front;
-both are `world::floor`: stood on (`open_px`), and in the cost grid `COST_YARD` rather than blocked, so
+rest in crates. The yard's floor is `M_YARD`, edged all round, its gate too, by planks laid flat two
+pixels deep (`M_PLANK`: two shades and the joint between boards, `Building::yard_plank`; since
+2026-12-06, the owner's - a one-pixel low rail `M_RAIL` with a gate gap in front till then); all are
+`world::floor`: stood on (`open_px`), and in the cost grid `COST_YARD` rather than blocked, so
 a path never crosses one but a walk can end in it; its door is its middle, reached from any side. (The
 rail is stepped over: a ring of building pixels would block the 4 px cells along it and change ways
 round the hall's yards.) A barn and a yard are placed with the hall (`Game::found_hall_stores`; two
@@ -3080,8 +3085,9 @@ Per frame:
 1. **World** — for each framebuffer pixel: canopy, else cover, else ground by wear level, with
    per-pixel grain and a tiling noise that makes snow, ripening and tone come in patches. A work
    floor (`M_YARD`) is drawn as its ground at `WEAR_PACKED` (beneath a building the wear layer
-   holds warmth, not traffic), takes shadows and casts none; a yard's rail (`M_RAIL`) casts only
-   a one-pixel shadow, as a tree does. Open water flecks with the rain as puddles do (up to 31 pixels
+   holds warmth, not traffic), takes shadows and casts none, as a yard's planks (`M_PLANK`) do; a
+   low rail (`M_RAIL`: the training ground's, a cannon maker's) casts only a one-pixel shadow, as a
+   tree does. Open water flecks with the rain as puddles do (up to 31 pixels
    in 256 by `Pal::rain` and the bands sweeping over, `rain_gust`).
    Zoomed-out views take the *maximum* wear of the block they cover, so thin paths never vanish.
    A way worn over bare rock (`G_ROCK`, and coal and iron since 2026-12-05; open) is drawn darker as light, by `ROCK_WORN_DARK`
