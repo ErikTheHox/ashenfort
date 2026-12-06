@@ -298,7 +298,9 @@ on it never reaches the game; the wheel over it does not zoom. (`dokumentation/d
   f8 button"), the tab it opens on: the zoom (screen pixels to a world pixel: `8X` to `0.125X`,
   `1X` real pixels), the world in view (world pixels), the frame (the world as drawn, in its
   pixels) and the screen (its pixels and DPI scale), the frames a second and a frame's
-  milliseconds on average, the last frame's ticks and drawing in milliseconds, the threads,
+  milliseconds on average, the last frame's ticks and drawing in milliseconds, the painted
+  world's (PAINTING, since 2026-12-06: working out what it lays and handing it to the graphics
+  card, OFF when the world is not painted), the threads,
   the game's speed, the time, the people, the dead on the map, the buildings standing and the
   sites, and the map's size and seed and where the view is.
 
@@ -819,6 +821,8 @@ Run by hand:
 - `soldiers_find_their_way_round_and_keep_to_their_side`: Soldiers find their way round, near or far, and take up their places on their company's own side (the owner, 2026-11-22: by a river, a soldier whose place fell across the water stood at the bank for good, the bridge out of reach of the short search for a way round).
 - `a_camp_goes_to_a_clearing_or_fells_its_trees`: Behind a company posted at the edge of a wood the camp goes to a clearing near by, if there is one.
 - `a_camp_is_never_in_an_animal_pen`: A camp is never pitched in an animal farm's pen (the owner, 2026-11-21): with a sheep farm's pen just where the camp would go, the camp goes elsewhere, no piece in the pen and its ring clear of the farm's ground.
+- `a_camp_left_behind_is_brought_no_meals`: A camp left behind is brought nothing more (the owner, 2026-12-06: villagers ran to and fro between an old kitchen tent and a barn): the company marched off and camped anew, the old kitchen tent is emptied and taken down.
+- `a_camp_kept_is_neither_drawn_on_nor_filled`: Nor is a camp left behind and kept, no other pitched, drawn on by the town (the owner's save, 2026-12-06): a day on, with a barn by it, it holds what it held.
 - `a_camp_tent_brought_down_is_pitched_again`: A camp's kitchen tent brought down is its camp's no more: a house put up after it, taking its number, is not the camp's kitchen, and the company pitches a kitchen tent again.
 - `a_camp_is_struck_before_the_company_moves`: A company in camp, moved, strikes its tents and puts out its fires before it leaves its post.
 - `a_tent_is_struck_from_beside_a_spot_that_cannot_be_stood_on`: A tent whose standing spot cannot be stepped onto - a post driven in there - is struck from beside it, and the company moves off. (Until 2026-11-24 a soldier sliding to and fro before such a spot, moving at every tick and no nearer, never began: the owner's bowmen were held at their camp for days by their last tent.)

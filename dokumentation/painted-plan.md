@@ -133,7 +133,7 @@ Screenshots in [painted/](painted/README.md).
   pictures' rows, which run across the screen whichever way the field lies, no longer show.
   (Till then the tiled pictures at every distance: `painted/field_plants.png`.) Where one
   farm's land meets the next's, and a farm's first crop its second, the line is still
-  straight: the game's rule, not the painting's (the backlog's item 38, step 2). A kitchen
+  straight: the game's rule, not the painting's (the backlog's item 40, step 2). A kitchen
   garden's beds (behind a cottage and in its corners) are dug earth, its plants drawn on it
   one by one (since 2026-12-06, the owner: "they are not in the world ... align them with the
   buildings rotation ... place the things individualy do lines of them, scale the cabbage
@@ -152,7 +152,18 @@ Screenshots in [painted/](painted/README.md).
   four, a maple. Which picture
   of its kind, and how it is turned, comes from where the tree stands, so a tree is the same
   tree every frame. By day each casts a soft shadow the way the frame's own shadows fall,
-  longer when the sun is low. A felled, burnt or cleared tree is gone at once, as in the frame.
+  longer when the sun is low. A burnt or cleared tree is gone at once, as in the frame. **A
+  felled tree** lies where it fell till it is chopped up, as the frame draws it (since
+  2026-12-06, the owner: "we need a picture for felled trees, still uses the old design"): its
+  trunk painted from the stump the way it fell (a broadleaf's grey-brown, a spruce's red-brown,
+  the sawn foot pale), as long as the tree was wide and a quarter as wide as long, and at the
+  far end its crown - the tree's own picture, in the season's look, turned as it stood - under
+  the standing trees and their shadows, casting none of its own. **The logs lying**, stacked
+  where a group camped (darkening as they rot) and felled at a building waiting to be fetched,
+  are a painted stack of four logs, as long as the frame's rows. All three pictures are in
+  `assets/painted/felled.png` (`tools/felled.py`: plans painted by `tools/paint_parts.py`,
+  seed 1, 70 to 95 generations each, about 195 in all); the frame's pixel trunks and stacks
+  are left out while painting (`life::clutter_pass`, `yards_pass`).
   **The seasons** (part 6): the oak, the birch and the maple green in spring and summer,
   turned in autumn (an oak rust and brown, a maple red, a birch golden), bare in winter; the
   spruce the same all year. Since 2026-12-05 (the owner: "maybe even fading +-(1/2) days

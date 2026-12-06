@@ -76,7 +76,9 @@ fn marks(kind: Kind, front: f32) -> Option<((f32, f32), (f32, f32), u32, &'stati
 
 /// Marks on the ground, woodpiles, carts standing at the stores, the
 /// stocks; the shells of burned buildings; bones and blood.
-pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
+/// (Painted, the felled trees and the logs lying are the painting's:
+/// `painted::Painted::draw`.)
+pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, painted: bool, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -239,7 +241,7 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
     }
     // Logs left lying where a group felled trees to camp: a stack, a row of
     // three for every three, greying as they rot.
-    for (k, l) in game.logs_lying.iter().enumerate() {
+    for (k, l) in game.logs_lying.iter().enumerate().filter(|_| !painted) {
         let Some((fx, fy)) = seen(cam, frame, l.x, l.y, 8) else { continue };
         let rot = (day - l.day) as f32 / crate::config::LOGS_DAYS as f32;
         let tint = |c: [u8; 3]| super::palette::mix(c, [96, 92, 84], rot.min(1.0) * 0.7);
@@ -254,7 +256,7 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
     // the trunk from its stump the way it fell, wider near the foot of a big
     // one, its broken crown at the far end - hidden under crowns standing.
     let w = &game.world;
-    for &c in &w.trunks {
+    for &c in w.trunks.iter().filter(|_| !painted) {
         let Some(t) = w.trunk(c as usize) else { continue };
         let len = (t.r() * 2.0).round() as i32;
         if seen(cam, frame, t.cx(), t.cy(), len + 4).is_none() {

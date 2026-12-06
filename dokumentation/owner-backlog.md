@@ -90,7 +90,16 @@ with your session's id while you work on it, and strike it through (with the PR)
 37. ~~**Checkbox border as the buttons'** (2026-12-06: "the white in the checkboxes feals wrong can you
     change the border to have the smae border color as the buttons"; chose bronze, gold on hover).~~
     (2026-12-06: the buttons' bronze rim, warm gold when pointed at; #356)
-38. **Painted fields plant by plant** (2026-12-06: "The farms are strange, they look like I-frame that
+38. ~~**A shadow with nothing to cast it**, painted, by night and day (2026-12-05: "se this shadoe at
+    the center of the picture"; 2026-12-06: "still some shadow artifact on the running game").~~
+    (2026-12-06: a puff of smoke in its last moment, blended at no alpha, lit the painting under it
+    by its grey; such a blend now changes nothing; this PR)
+39. **The painted world at 4K** (2026-12-06: "this is the frame rate on a high zoom right now" - 7 a
+    second at 1x on 3840 x 2070 - "continue with the improvments you can think of"). The land's
+    textures worked out faster and kept while the view stands still, STATS' PAINTING row (this PR);
+    next, by what PAINTING shows on the owner's PC: the land's shares and the light worked out by the
+    graphics card.
+40. **Painted fields plant by plant** (2026-12-06: "The farms are strange, they look like I-frame that
     the farm fields are not part of this world. can we go back to handle more like individual plants or
     how does the houses do it" - "none straight lines close to straight but it it is manual work not
     industry" - "same goes for hoses farms": the kitchen gardens). Step 1: each crop's plants drawn one

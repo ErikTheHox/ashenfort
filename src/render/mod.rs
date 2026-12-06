@@ -81,8 +81,13 @@ impl Frame {
     /// hollow, empty while not.
     pub fn clear_under(&mut self) {
         let n = if self.hollow && self.detail == 1 { self.w * self.h } else { 0 };
-        self.under.clear();
-        self.under.resize(n, [0; 4]);
+        if self.under.len() == n && n > 0 {
+            // (On every core: a frame one screen pixel to a pixel is big.)
+            self.under.par_chunks_mut(self.w).with_min_len(rows_at_once(self.w)).for_each(|row| row.fill([0; 4]));
+        } else {
+            self.under.clear();
+            self.under.resize(n, [0; 4]);
+        }
     }
 
     /// A clear layer to draw over another frame, `detail` finer pixels to a pixel.
@@ -170,6 +175,14 @@ impl Frame {
     /// Alpha blend, `a` in 0..=256.
     #[inline]
     pub fn blend(&mut self, x: i32, y: i32, c: Rgb, a: u32) {
+        // Blended at no alpha - a puff of smoke in its last moment - nothing
+        // changes. (On a hole of a hollow frame it laid the puff's grey as
+        // the light falling there, the hole left open: a puff-shaped shadow
+        // on the painting, held still while paused. The owner, 2026-12-06:
+        // "still some shadow artifact on the running game".)
+        if a == 0 {
+            return;
+        }
         // (Onto a hole of a hollow frame: the light there kept, `under`.)
         if !self.under.is_empty() {
             let (x0, y0, x1, y1) = self.clip;
@@ -467,7 +480,7 @@ impl Renderer {
         }
         world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, [&mut self.dirt, &mut self.woods, &mut self.land], &self.cut), frame);
         cracks_pass(&game.world, cam, frame);
-        life::clutter_pass(game, cam, &pal, frame);
+        life::clutter_pass(game, cam, &pal, self.painted, frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
         // (Painted, at the nearest view, the pens' and pastures' animals are
         // the painting's: `Painted::beasts`.)
@@ -484,7 +497,7 @@ impl Renderer {
             steed(frame, cam, beasts.as_deref_mut(), (x, y, heading), 9.0, k as u32);
         }
         sails_pass(game, cam, self.time, frame);
-        yards_pass(game, cam, frame);
+        yards_pass(game, cam, self.painted, frame);
         piles_pass(game, cam, frame);
         stacks_pass(game, cam, frame);
         ballistas_pass(game, cam, frame);
@@ -1596,7 +1609,7 @@ fn piles_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
 }
 
-fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+fn yards_pass(game: &Game, cam: &Camera, painted: bool, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -1624,7 +1637,8 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
     // Felled wood lying at a building, waiting to be fetched (or for its
     // builders): logs stacked beside the door, a row for every three.
-    for b in game.buildings.iter().flatten().filter(|b| b.felled > 0) {
+    // (Painted, the painting's.)
+    for b in game.buildings.iter().flatten().filter(|b| b.felled > 0 && !painted) {
         let rows = (b.felled as u32).div_ceil(3).min(6) as i32;
         let front = b.kind().front();
         for row in 0..rows {
@@ -3742,5 +3756,18 @@ mod tests {
         f.blend(0, 0, [120, 220, 120], 220);
         let p = f.px[0];
         assert!(p[3] >= 220 && p[1] > 210 && p[0] < 130, "the green over the faint puff, as good as whole: {p:?}");
+    }
+
+    /// A puff in its last moment, blended at no alpha, leaves a hole as it
+    /// was: open, with the light falling there - not the puff's grey, which
+    /// the painting under it would be lit by as a shadow.
+    #[test]
+    fn a_puff_at_no_alpha_leaves_a_hole_alone() {
+        let mut f = Frame::new(1, 1);
+        f.hollow = true;
+        f.clear_under();
+        f.px = vec![[200, 190, 180, 0]];
+        f.blend(0, 0, [206, 199, 193], 0);
+        assert_eq!((f.px[0], f.under[0][3]), ([200, 190, 180, 0], 0));
     }
 }
