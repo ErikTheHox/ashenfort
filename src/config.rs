@@ -1424,6 +1424,20 @@ pub const TRAIN_WOOD: u32 = 40;
 pub const TRAIN_STONE: u32 = 20;
 /// How often each garrison's training ground is looked for (`Game::find_grounds`).
 pub const TRAIN_LOOK_TICKS: u64 = 100;
+/// Fighting trains as drill does (the owner, 2026-12-06: "if any troop
+/// engages an enemy they get skill points automatically like the training
+/// yard, even staying close to combat gives training points ... a slow
+/// progress"; his answers: slow, and the same TRAIN_DAYS as the ground): a
+/// tick in a fight - having struck or shot at the dead within FIGHT_WITHIN
+/// ticks - is a tick of drill; one within NEAR_FIGHT px of the dead
+/// NEAR_TRAIN of one; each of the dead a soldier fells, by blade or arrow,
+/// KILL_TRAIN_TICKS of drill (an hour's). Looked at every FIGHT_LOOK ticks,
+/// for that many.
+pub const FIGHT_WITHIN: u16 = 60;
+pub const NEAR_FIGHT: f32 = 90.0;
+pub const NEAR_TRAIN: f32 = 0.5;
+pub const KILL_TRAIN_TICKS: u32 = DAY_TICKS / 24;
+pub const FIGHT_LOOK: u64 = 20;
 pub const SOLDIER_SPEED: f32 = NPC_SPEED;
 /// While any of the dead are within THREAT_RADIUS of the town hall, nobody
 /// drills. A company stands with its front line
@@ -1587,8 +1601,9 @@ pub const LAIR_SCATTER: f32 = 2.5;
 /// ROAM_MARGIN; they go for the living they see, all but newcomers on their
 /// way in, and never into the safe circle. Free bands besides, BANDS to
 /// 1024 x 1024 px of 1 to 3 skeletons, LAIR_APART from the lairs, always out,
-/// wandering within BAND_RANGE of where they began. A lair cleared, its
-/// wanderers are gone with it; none come anew.
+/// wandering within BAND_RANGE of where they began. A lair is cleared
+/// when none of it is left at home (it never sends its last one out): those
+/// of it still out wander on as a free band; none come anew.
 pub const SAFE_START: f32 = 700.0;
 pub const ROAM_DAY: f32 = 0.15;
 pub const ROAM_NIGHT: f32 = 0.4;
@@ -3209,6 +3224,12 @@ pub const ZOOMS: [i32; 6] = [1, 2, 4, 8, 16, 32];
 /// the frame has crowns, not each tree its own picture - each step out has
 /// four times as many trees in view, and a tree is a few screen pixels.
 pub const FOREST_ZOOM: i32 = 4;
+/// The painted world, from this many world pixels to a frame pixel out: a
+/// field is its crop's tiled picture (`FIELD_TILE`); nearer, every plant is
+/// drawn by itself, in rows along its farm (`painted::field_rows`; the
+/// owner, 2026-12-06: "can we go back to handle more like individual
+/// plants") - a plant is 4 to 6 world pixels.
+pub const FIELD_ZOOM: i32 = 4;
 /// The painted woods from afar repeat every this many world pixels (512
 /// painted pixels, two to a world pixel).
 pub const FOREST_TILE: f32 = 256.0;

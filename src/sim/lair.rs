@@ -34,6 +34,13 @@ pub struct Lair {
     pub band: bool,
 }
 
+impl Lair {
+    /// How many of it are at home: asleep, or awake and not out wandering.
+    fn home(&self) -> usize {
+        self.asleep.len() + self.awake.iter().filter(|id| !self.out.contains(id)).count()
+    }
+}
+
 fn apart(a: (f32, f32), b: (f32, f32)) -> f32 {
     ((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1)).sqrt()
 }
@@ -164,7 +171,10 @@ impl Game {
             l.to = self.roam_spot(l).unwrap_or(l.to);
         }
         let share = if self.debug.still_lairs || l.to == (0.0, 0.0) { 0.0 } else if l.band { 1.0 } else if night { ROAM_NIGHT } else { ROAM_DAY };
-        let want = ((l.asleep.len() + l.awake.len()) as f32 * share).ceil() as usize;
+        let all = l.asleep.len() + l.awake.len();
+        // (A lair never sends its last one out: it would leave its ground
+        // to nobody, and be cleared without a fight.)
+        let want = ((all as f32 * share).ceil() as usize).min(if l.band { all } else { all.saturating_sub(1) });
         while l.out.len() < want {
             let Some(k) = l.asleep.iter().position(|s| matches!(s.kind, DeadKind::Skeleton | DeadKind::Hound)) else { break };
             let s = l.asleep.remove(k);
@@ -213,9 +223,10 @@ impl Game {
     }
 
     /// Does a lair hold the ground at (x, y): nothing is built there, and no
-    /// newcomers camp.
+    /// newcomers camp. (A free band holds none: it is no lair to the
+    /// player, and nothing shows where it began.)
     pub fn held_by_lair(&self, x: f32, y: f32) -> bool {
-        self.lairs.iter().any(|l| apart(l.at, (x, y)) < LAIR_HOLDS)
+        self.lairs.iter().any(|l| !l.band && apart(l.at, (x, y)) < LAIR_HOLDS)
     }
 
     /// Does a walk from `a` on along `path` keep off the lairs: LAIR_SHY, or
@@ -230,7 +241,10 @@ impl Game {
 
     /// Lairs wake with soldiers near, all of one together; with none near,
     /// those with no one to go for sleep, once home or with no way there. One
-    /// with none left is gone, its goods left in a stack.
+    /// with none left at home is cleared, its goods left in a stack and its
+    /// ground free - those of it still out wandering a free band from then
+    /// on (the owner, 2026-12-06: a seam stayed held, nothing on it, by the
+    /// lair's one wanderer 380 px off).
     pub(super) fn keep_lairs(&mut self) {
         if self.lairs.is_empty() {
             return;
@@ -265,17 +279,27 @@ impl Game {
                 l.awake.retain(|&id| self.skeletons.iter().any(|s| s.id == id));
             }
             l.out.retain(|id| l.awake.contains(id));
-            self.send_out(l, night);
+            // (One with none at home is cleared below: nobody called in.)
+            if l.band || l.home() > 0 {
+                self.send_out(l, night);
+            }
         }
         self.lairs_out = lairs.iter().map(|l| l.awake.len()).sum();
-        let (held, cleared): (Vec<Lair>, Vec<Lair>) = lairs.into_iter().partition(|l| !l.asleep.is_empty() || !l.awake.is_empty());
-        self.lairs = held;
-        for l in cleared {
+        for mut l in lairs {
+            if l.home() > 0 || (l.band && !l.awake.is_empty()) {
+                self.lairs.push(l);
+                continue;
+            }
             let mut goods = [0; GOODS];
             for (c, n) in [Cargo::Food, Cargo::Wood, Cargo::Iron].into_iter().zip(l.loot) {
                 goods[c as usize] = n;
             }
             self.stack_at(l.at, &goods);
+            // (Its wanderers: a free band round where it lay.)
+            if !l.out.is_empty() {
+                (l.band, l.loot) = (true, [0; 3]);
+                self.lairs.push(l);
+            }
         }
     }
 }

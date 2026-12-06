@@ -89,7 +89,7 @@ with your session's id while you work on it, and strike it through (with the PR)
     light not drop-ins, `performance-plan.md`; #352)
 37. ~~**Checkbox border as the buttons'** (2026-12-06: "the white in the checkboxes feals wrong can you
     change the border to have the smae border color as the buttons"; chose bronze, gold on hover).~~
-    (2026-12-06: the buttons' bronze rim, warm gold when pointed at; this PR)
+    (2026-12-06: the buttons' bronze rim, warm gold when pointed at; #356)
 38. ~~**A shadow with nothing to cast it**, painted, by night and day (2026-12-05: "se this shadoe at
     the center of the picture"; 2026-12-06: "still some shadow artifact on the running game").~~
     (2026-12-06: a puff of smoke in its last moment, blended at no alpha, lit the painting under it
@@ -103,7 +103,17 @@ with your session's id while you work on it, and strike it through (with the PR)
     `painted-far-plan.md` - A, nothing worked out beyond the map's edge (this PR); B, the standing
     world kept on the graphics card in pieces; C, the light by the card; D, what moves; E, fields as
     single plants.
-40. **A faint band beyond the map's edge** (seen 2026-12-06 while measuring, not asked): the fog of
+40. **Painted fields plant by plant** (2026-12-06: "The farms are strange, they look like I-frame that
+    the farm fields are not part of this world. can we go back to handle more like individual plants or
+    how does the houses do it" - "none straight lines close to straight but it it is manual work not
+    industry" - "same goes for hoses farms": the kitchen gardens). ~~Step 1: each crop's plants drawn one
+    by one in rows along the farm that wander, the kitchen gardens' rows wandering too (painted look
+    only, plants cut from today's field pictures).~~ (2026-12-06: near, plants on tilled earth, stubble
+    strewn on reaped land; from 4 world pixels to a frame pixel out the tiled pictures blurred to their
+    colour, my own choice; `painted-plan.md`, `painted/field_plants*.png`; #368) Step 2, open: the
+    straight borders between two farms' land and between a farm's two crops bent (the game's rules,
+    both looks).
+41. **A faint band beyond the map's edge** (seen 2026-12-06 while measuring, not asked): the fog of
     war is taken from the nearest square of the map, so where the map's edge is explored the dark
     beyond it shows unfogged, a slightly lighter band out to the screen's edge from far out. Make
     all of it beyond the edge as dark as the unexplored.

@@ -424,7 +424,7 @@ other castle-building games; the rules are our own.
       enough for it). While another company's camp stands, the haulers carry what the old one
       holds to that camp's kitchen tent or wood pile first (to the stores if none wants it)
       and take the old pieces down once empty; after the 6 days it all goes to the stores, and
-      what it still holds when it has rotted is set down in the stores, over their room if need be (since 2026-11-24, gameplay.md "The count": before, what no store had room for was lost two days on). While it is kept it holds what it held: nothing is brought to it and the town's stores draw nothing from it (since 2026-12-06: before, a barn drew the meals out of an old kitchen tent and the haulers brought them straight back, to and fro for good).
+      what it still holds when it has rotted is set down in the stores, over their room if need be (since 2026-11-24, gameplay.md "The count": before, what no store had room for was lost two days on). While it is kept it holds what it held: nothing is brought to it and no barn or yard gathering a good draws it from there - an errand that takes from any store with some (a market's, a workshop's) may still fetch a load (since 2026-12-06: before, a barn drew the meals out of an old kitchen tent and the haulers brought them straight back, to and fro for good).
     - **A camp that stays grows**, only for the look (nobody is stopped by it): on its third day
       a fence of stakes round it, with a gap toward the company's post; on its fifth a little
       watchtower of four posts and a platform at each watch post, where the watch stands at
@@ -556,7 +556,7 @@ other castle-building games; the rules are our own.
     with a spark on them for `HURT_TICKS` (5) - red on a soldier, gold on one of the dead. A bar over a
     company picked or fighting (within the last 5 seconds) says how much of its full strength it has
     (`Game::company_strength`): the blows its soldiers can still take, those fallen and not replaced
-    counted in. It stays down after a fight till its wounds heal: a soldier fed at midnight and
+    counted in. It hangs over the middle of the company's body - those within 80 px of its middle soldier - whoever has gone off for a meal or arrows (since 2026-12-06: over the middle of them all before, it hung far off a company with a few away). It stays down after a fight till its wounds heal: a soldier fed at midnight and
     resting - in the garrison, or asleep in a camp tent; not on watch - loses a wound a night (since
     2026-12-05, [genre-comparison.md](genre-comparison.md), item 4; they never healed before).
   - In the field the front line of swords and shields holds; the bowmen stand behind it and
@@ -710,14 +710,20 @@ other castle-building games; the rules are our own.
     850 px and more from the start, always out, wandering within 300 px of where they began
     (`BAND_RANGE`). No lair to the player: not marked, no notice, nothing left when they fall
     (`Lair::band`).
-  - **None come anew:** a lair or band cleared, its wanderers are gone with it, so cleared land
-    stays clear (but for wanderers of a lair near it).
+  - **Cleared when none are left at home** (the owner, 2026-12-06: an iron seam stayed held,
+    nothing on it, by its lair's one wanderer 380 px off): a lair whose sleepers and those awake
+    on its ground have all fallen is cleared at once - its goods left in a stack, its ground free
+    to build on - and those of it still out wandering are a free band from then on, round where
+    it lay, till they fall. A lair never sends its last one out (one alone stays at home).
+  - **None come anew:** a lair or band cleared, no more come of it, so cleared land stays clear
+    (but for wanderers of a lair near it, and its own still out).
   - **Asleep** they stand still, are no war, and let villagers by. Towers and bows do not shoot at
     them. A soldier within 100 px of any of them wakes the whole lair. It goes for anyone within 300
     px of it, then home to sleep; it never comes on to the town. Its necromancer raises the fallen
     where they lie.
-  - **Nothing is built within 80 px** of one (THE DEAD HOLD THIS GROUND), by the player or the
-    villagers, and no newcomers camp there.
+  - **Nothing is built within 80 px** of a lair (THE DEAD HOLD THIS GROUND), by the player or the
+    villagers, and no newcomers camp there. A free band holds no ground (since 2026-12-06: till
+    then the 80 px round where one began were held, with nothing to show why).
   - **Hunters and foragers keep 120 px off** (`LAIR_SHY`, the owner, the same day), out and back: a
     spot in the woods whose way leads nearer is passed over. A hut that stands nearer itself works
     the woods no nearer than it stands. Other villagers walk by.

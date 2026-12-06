@@ -197,7 +197,7 @@ impl Game {
         let left = (d / ARROW_SPEED).ceil() as u16;
         let iron = n.iron_arrows > 0;
         // (Villagers, no soldiers: their ale is for their work.)
-        self.arrows_flying.push(Arrow { x: n.x, y: n.y, vx: (ax - n.x) / left as f32, vy: (ay - n.y) / left as f32, left, iron, bolt: false, more: 0.0, shell: false, thunder: false, from: super::building::NONE });
+        self.arrows_flying.push(Arrow { x: n.x, y: n.y, vx: (ax - n.x) / left as f32, vy: (ay - n.y) / left as f32, left, iron, bolt: false, more: 0.0, shell: false, thunder: false, from: super::building::NONE, by: None });
         self.hear(Noise::Bow, n.x, n.y);
         n.arrows -= 1;
         n.iron_arrows -= iron as u8;

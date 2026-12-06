@@ -3991,7 +3991,7 @@ fn the_armoured_dead_shrug_off_arrows() {
         d.hp = 200;
         game.skeletons.push(d);
         for _ in 0..60 {
-            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX });
+            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX, by: None });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -4018,7 +4018,7 @@ fn arrows_strike_a_hound_a_little_farther_off() {
         for _ in 0..20 {
             game.skeletons[0].step = (0.0, 0.0);
             (game.skeletons[0].x, game.skeletons[0].y) = (256.0, 256.0);
-            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX });
+            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX, by: None });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -16558,6 +16558,38 @@ fn painted_coal_and_iron_are_left_to_the_window() {
     };
     assert_eq!(draw(true), [(0, 21), (0, 1), (0, 22)], "painted");
     assert!(draw(false).iter().all(|&(alpha, _)| alpha != 0), "unpainted: {:?}", draw(false));
+}
+
+/// With the painting on (F3), near, a field's crop is tilled soil for the
+/// window to paint, whatever the crop and however grown (`Renderer::land`
+/// 9): its plants are the window's, one by one. From `FIELD_ZOOM` out it is
+/// its own tiled picture (ripe wheat 11, growing potatoes 14); stubble is
+/// 12 at every zoom.
+#[test]
+fn painted_crops_near_are_tilled_soil_for_the_window() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    let mut game = Game::with_world(World::blank(256), 1);
+    // (Each a patch larger than a far frame pixel.)
+    for (x0, cover) in [(96, WHEAT * 8 + 7), (120, POTATO * 8 + 4), (144, C_STUBBLE)] {
+        for y in 120..136 {
+            for x in x0..x0 + 16 {
+                game.world.set_field(x, y, cover);
+            }
+        }
+    }
+    let draw = |zoom: i32| {
+        let cam = Camera { x: 128.0, y: 128.0, zoom };
+        let mut r = Renderer::new();
+        r.painted = true;
+        let mut frame = Frame::new(96, 96);
+        r.render(&game, &cam, &mut frame, 0.0);
+        let (ox, oy) = cam.origin(96, 96);
+        let at = |x: i32| (((128 - oy) / zoom) * 96 + (x - ox) / zoom) as usize;
+        [104, 128, 152].map(|x| (frame.px[at(x)][3], r.land[at(x)]))
+    };
+    assert_eq!(draw(1), [(0, 9), (0, 9), (0, 12)], "near");
+    assert_eq!(draw(2), [(0, 9), (0, 9), (0, 12)], "a step out");
+    assert_eq!(draw(FIELD_ZOOM), [(0, 11), (0, 14), (0, 12)], "from afar");
 }
 
 /// With the painting on (F3), a site going up is its building's picture as
