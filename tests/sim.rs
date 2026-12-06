@@ -11253,6 +11253,11 @@ fn a_company_makes_camp_at_nightfall() {
 /// (900, 1024), facing east, by the afternoon; `ground` first makes the
 /// land (trees, say). The company's id.
 fn posted_company(seed: u64, ground: impl Fn(&mut World)) -> (Game, u32) {
+    posted_company_of(seed, 10, ground)
+}
+
+/// The same with a company of `n` soldiers.
+fn posted_company_of(seed: u64, n: u32, ground: impl Fn(&mut World)) -> (Game, u32) {
     let mut world = World::blank(2048);
     ground(&mut world);
     let mut game = Game::with_world(world, seed);
@@ -11263,13 +11268,13 @@ fn posted_company(seed: u64, ground: impl Fn(&mut World)) -> (Game, u32) {
         game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
     }
     let g = game.place_built(pose(Kind::Garrison, 680.0, 1024.0, -1.0, 0.0)).unwrap();
-    game.add_settlers(20);
+    game.add_settlers(n + 10);
     game.set_stock(Cargo::Food, 2_000);
     for c in [Cargo::Swords, Cargo::Shields] {
-        game.put(g, c, 20);
+        game.put(g, c, n.max(20));
     }
     game.apply(Command::Rally(g, Some((900.0, 1024.0)))).unwrap();
-    game.apply(Command::Hire(g, 10, Arm::Sword)).unwrap();
+    game.apply(Command::Hire(g, n as u8, Arm::Sword)).unwrap();
     run(&mut game, DAY_TICKS / 3);
     let id = game.companies[0].id;
     (game, id)
@@ -11520,11 +11525,13 @@ fn on_a_wall_the_camp_is_on_the_inside() {
 }
 
 /// A camp that stays grows: a fence on its third day, watchtowers on its
-/// fifth, and crates and barrels a couple a day, up to a dozen. Left behind,
-/// all that rots away over some days, and the camp is gone.
+/// fifth, and crates and barrels a couple a day, up to a dozen - a company of
+/// CAMP_SMALL (20) soldiers' or more. Left behind, all that rots away over
+/// some days, and the camp is gone.
 #[test]
 fn a_camp_that_stays_grows_and_rots_when_left() {
-    let (mut game, c) = posted_company(97, |_| {});
+    let (mut game, c) = posted_company_of(97, CAMP_SMALL as u32, |_| {});
+    assert_eq!(game.company(c).unwrap().members.len(), CAMP_SMALL, "a company of {CAMP_SMALL}");
     to_midnight(&mut game);
     let (day0, centre) = (game.war_camps[0].day, game.war_camps[0].centre);
     let until = |game: &mut Game, day: u32| {
@@ -11547,6 +11554,26 @@ fn a_camp_that_stays_grows_and_rots_when_left() {
     assert_eq!(old(&game), None, "rotted away and gone");
 }
 
+
+/// A company of fewer than CAMP_SMALL (20) soldiers camps in tents round a
+/// fire, with its kitchen tent and wood pile, and nothing grows round it (the
+/// owner, 2026-12-06: "if <20 soldiers then never build a perimitor just do
+/// tents and fire"): past its fifth day no fence, no watchtowers, no clutter.
+#[test]
+fn a_small_companys_camp_grows_nothing() {
+    let (mut game, c) = posted_company(97, |_| {});
+    assert!(game.company(c).unwrap().members.len() < CAMP_SMALL);
+    to_midnight(&mut game);
+    let day0 = game.war_camps[0].day;
+    while game.clock.day() < day0 + CAMP_TOWER_DAY + 1 {
+        game.tick();
+    }
+    let k = &game.war_camps[0];
+    for kind in [Kind::Tent, Kind::CampFire, Kind::FieldCamp, Kind::WoodPile] {
+        assert!(k.built(kind).next().is_some(), "its {kind:?}");
+    }
+    assert_eq!((k.fence, k.towers, k.clutter), (false, false, 0), "nothing grown round it");
+}
 
 /// A tower staffed from its panel raises a crew of TOWER_ARCHERS bowmen of
 /// its own (ten since 2026-11-25, four before), who stand up on it and shoot

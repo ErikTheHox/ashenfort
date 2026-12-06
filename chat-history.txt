@@ -5145,6 +5145,8 @@ Large yard and yard needs new texture for there edges, can just be plans place o
 The barns "chingles" they look bad redoe them, it looks now with the beams that it is a indor area we are watching, make it more like the foresters roof
 the foresters long roof or the small building give it also chingles have the roof nock along the long part
   (Asked: the edge wood - a raised rail on posts; the carpenter too, sharing the woodwright's plan - both; the roofs - in the plan and the painting; the yards - planks all round. The owner took the rail, the roofs and the planks as recommended, and the carpenter changed as well.)
+smaller troops like the spawn army should not be building large camps if <20 soldiers then never build a perimitor just do tents and fire
+  (Asked: the kitchen tent and wood pile - kept, as they feed the soldiers; under 20, nothing grows round the camp: no fence, no watchtowers, no crates and barrels. Both as recommended.)
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
@@ -6096,3 +6098,4 @@ lets make the game pixel perfect drop the pixel from the resolution setting.i st
 2026-12-06 08:53 UTC  PR #341: Newcomers light nothing on the way in, till they reach the town hall
 2026-12-06 09:38 UTC  PR #343: Pixel perfect - the pixel size setting gone; the zoom 8x, 4x, 2x, 1x, 0.5x, 0.25x, 0.125x screen pixels to a world pixel, a game opening at 1x, real pixels on any PC screen (wider than 2048 too) and never made coarser on a slow one; F8 opens on STATS (the zoom, frame, screen, frame times, threads, the town and the map); the sound hears 1x as close
 2026-12-06 09:55 UTC  PR #342: The yards edged with planks laid on their earth; the carpenter's and woodwright's work floor with a sawhorse, a box in its corner and its rail on posts; the barn under one shingled gable (no beams) and the forester's cutting line under a long shingled roof, both repainted; a save's standing ones drawn anew on loading
+2026-12-06 10:16 UTC  PR #344: A company of fewer than 20 soldiers camps in tents round its fire with its kitchen tent and wood pile: no fence, watchtowers or crates grow round it

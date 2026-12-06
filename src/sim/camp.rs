@@ -114,8 +114,8 @@ pub struct Camp {
     /// What has grown up round it while it stood (only for the look, drawn
     /// by `render::life::war_camp_pass`): a fence from its third day, a little
     /// watchtower at each watch post from its fifth, and crates and barrels
-    /// collecting, a couple a day. And how far that has rotted away since it
-    /// was left: 0 whole, 1 gone.
+    /// collecting, a couple a day - round a company of CAMP_SMALL or more.
+    /// And how far that has rotted away since it was left: 0 whole, 1 gone.
     pub fence: bool,
     pub towers: bool,
     pub clutter: u8,
@@ -652,10 +652,12 @@ impl Game {
                 }
                 continue;
             }
-            // What grows up round a camp that stays.
+            // What grows up round a camp that stays - a big company's
+            // (`CAMP_SMALL`, counted each day).
             let today = self.clock.day();
+            let big = self.company(id).is_some_and(|c| c.members.len() >= CAMP_SMALL);
             let k = &mut self.war_camps[ci];
-            if k.pitched() {
+            if k.pitched() && big {
                 let days = today.saturating_sub(k.day);
                 k.fence |= days >= CAMP_FENCE_DAY;
                 k.towers |= days >= CAMP_TOWER_DAY;

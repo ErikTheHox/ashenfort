@@ -429,7 +429,10 @@ other castle-building games; the rules are our own.
       a fence of stakes round it, with a gap toward the company's post; on its fifth a little
       watchtower of four posts and a platform at each watch post, where the watch stands at
       night; and two crates or barrels a day among the tents, up to 12. Left behind, these rot
-      away over 6 days, each piece in its own time, and then the camp is gone.
+      away over 6 days, each piece in its own time, and then the camp is gone. Only round a
+      company of 20 soldiers or more (since 2026-12-06, the owner's: "if <20 soldiers then never
+      build a perimitor just do tents and fire"; `CAMP_SMALL`, counted each day): a smaller one's
+      camp stays its tents round a fire, its kitchen tent and wood pile.
   - **Getting to their place:** soldiers coming out of their garrison walk to the company by the
     way the villagers would go. A soldier whose way to their place is blocked - a house, its
     garden, their own garrison, a wall, a river - finds a way round it, near or far (since
