@@ -4618,7 +4618,7 @@ fn tools_shots(args: &Args) {
     let away = Input { mx: 30, my: 200, world_mouse: Some((-1000, -1000)), ..Default::default() };
     // STATS, the tab it opens on: the window's figures as a 1920 x 1080
     // screen at 1x would give them.
-    tools.figures = crate::ui::tools::Figures { zoom: 1.0, frame: (1920, 1080), screen: (1920, 1080), dpi: 1.0, frame_ms: 16.7, ticked_ms: 2.1, drawn_ms: 6.3, speed: Some(1), at: (session.cam.x, session.cam.y) };
+    tools.figures = crate::ui::tools::Figures { zoom: 1.0, frame: (1920, 1080), screen: (1920, 1080), dpi: 1.0, frame_ms: 16.7, ticked_ms: 2.1, drawn_ms: 6.3, painting_ms: Some(4.2), speed: Some(1), at: (session.cam.x, session.cam.y) };
     go(&mut session, &mut tools, away.clone(), Some("tools_stats"));
     let input = press(&tools, ToolHit::Tab(Tab::Commands));
     go(&mut session, &mut tools, input, None);

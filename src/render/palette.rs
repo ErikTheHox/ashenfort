@@ -284,6 +284,19 @@ impl Pal {
         mat[M_PLANK as usize] = [150, 116, 74];
         mat[M_PLANK as usize + 1] = [134, 100, 62];
         mat[M_PLANK as usize + 2] = [82, 60, 40];
+        // A stone quarry's pit: its floor, its cut faces lit (fresh, pale)
+        // and in shade, its ledges and the worked ground round its lip; cut
+        // blocks, pale, with a shaded edge; the derrick's boom; dressed stone.
+        mat[M_QUARRY as usize] = [128, 122, 112];
+        mat[M_QUARRY as usize + 1] = [214, 206, 188];
+        mat[M_QUARRY as usize + 2] = [84, 80, 74];
+        mat[M_QUARRY as usize + 3] = [168, 162, 148];
+        mat[M_QUARRY as usize + 4] = [146, 140, 128];
+        mat[M_QUARRY as usize + 5] = [226, 218, 200];
+        mat[M_QUARRY as usize + 6] = [148, 140, 124];
+        mat[M_QUARRY as usize + 7] = [112, 80, 50];
+        mat[M_CUT_STONE as usize] = [226, 218, 200];
+        mat[M_CUT_STONE as usize + 1] = [148, 140, 124];
         // A stone bridge's flagstones, and their joints.
         mat[M_DECK_STONE as usize] = [150, 146, 136];
         mat[M_DECK_STONE as usize + 1] = [132, 128, 118];
