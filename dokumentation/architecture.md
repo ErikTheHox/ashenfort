@@ -2601,7 +2601,9 @@ The village's own (`found_bridge`) are laid by it too. `Pose::build_costs` and
 `Pose::build_work` are a kind's, but a bridge's by its length (`Pose::long`): everything with a
 building reads them, not `Kind`'s (which keep the shortest bridge's, for the menu).
 Its footprint is `BRIDGE_OUT` (2) wider each side than its deck and rails
-(`BRIDGE_HALF_WIDE`): `Pose::bridge_material` gives the deck `C_BRIDGE`, the rails `C_RAIL` with a
+(`BRIDGE_HALF_WIDE`, 8.5: 17 px; 12.5 for an afternoon - a save keeps the width its bridges were
+laid at, and loaded at another `save` takes up what lies past the footprint out to
+`BRIDGE_WIDEST` and lays each bridge anew): `Pose::bridge_material` gives the deck `C_BRIDGE`, the rails `C_RAIL` with a
 post (`M_STAKE`) every fourth pixel on their outer side, a tall post 4 by 3 at each corner with
 an `M_LANTERN` on it (`bridge_lanterns`, which `render::light` lights at night), a pier's head
 every `BRIDGE_PIERS` px beyond the rails - which `stamp` lays only on water - and `C_NONE`

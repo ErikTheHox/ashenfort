@@ -11,7 +11,7 @@ Asked, and answered (all as recommended):
 - **The drag:** press on one bank, drag across, release on the other. The deck runs straight
   between the two points; refused unless both ends are on dry land. Up to about 160 px of
   water. Its wood goes by its length.
-- **The look:** a 25 px deck (17 before), a railing on posts, timber piers in the water about
+- **The look:** a 25 px deck (17 before; 17 again that evening, *Thinner* below), a railing on posts, timber piers in the water about
   every 20 px, and a pair of tall posts with lanterns at each end. The stone one the same
   layout, as stone arches and parapets.
 - **Stone:** the wooden bridge walks at 1.7x grass, as now (`ROAD_PACE`); stone at 2.0x, as a
@@ -115,3 +115,21 @@ Each phase tested, documented and committed.
 - Tests: `a_bridge_upgraded_to_stone_is_walked_faster` (`tests/sim.rs`),
   `the_dead_walk_a_stone_bridge` (`src/sim/dead.rs`). `bridges` shoots two stone bridges close,
   and the first bridge's card: offered, under way, done. Screenshots: `grand-bridges/`.
+
+### Thinner (2026-12-06, evening)
+
+The owner: "I like the bridges, but make the thinner like 30% thinner". `BRIDGE_HALF_WIDE` 8.5:
+17 px across, deck and rails (32% thinner; a deck is a middle row and as many either side, so
+17 or 19, and 19 is 24%); the footprint 21 with `BRIDGE_OUT`. The rails, posts, lanterns,
+piers, the painted strip and `bridge_across` all go by it.
+
+- A save keeps the half-width its bridges were laid at (the body's `bridge`; none, 0, in one
+  from before, whose bridges may be 17 or 25 px). Loaded at another, on the map as saved: a
+  bridge with deck or rail pixels past its footprint, out to the widest a bridge has been
+  (`BRIDGE_WIDEST` 12.5, and `BRIDGE_OUT`), was laid wider, and every building or bridge pixel
+  there is taken up (`C_NONE`); one with none there keeps what stands beside it (another
+  building's, beside a bridge from before 2026-12-06). Then every bridge is laid anew (a site
+  at its progress) - after all are taken up, since one may cross another. Else the old rails
+  and posts would stand in the water beside the deck.
+- Tests: `a_dragged_bridge_lands_on_both_banks` checks 17 px; `a_saves_wider_bridge_is_laid_anew_at_its_width`
+  (`tests/save.rs`). Screenshots in `grand-bridges/` made again at 17 px.
