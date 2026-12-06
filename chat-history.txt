@@ -5270,6 +5270,10 @@ we need a picture for felled trees, still uses the old design
 Answered:
   Which: Lying trees + log stacks (Recommended)
   Art: Crown reused, trunk painted (Recommended)
+the start for "max effort" i mean the star, can we make it nice make it more stronger shading whatver make it stand out
+Answered:
+  Look: Bevelled gold, outlined (Recommended)
+  Where: The card's star + small stars (Recommended)
 
 == Session 57aa458b (2026-12-04) ==
 pull latest and build
