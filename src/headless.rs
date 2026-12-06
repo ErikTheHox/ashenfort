@@ -3316,6 +3316,10 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some((mx, my)) = session.target_spot(Cargo::Wood, 480, 270) {
         snap(&mut session, Input { mx, my, ..Default::default() }, "stats_target");
     }
+    // Its search field with the keys, two letters typed: the goods left.
+    session.finding = Some(0);
+    snap(&mut session, Input { mx: 400, my: 250, typed: vec!['O', 'O'], ..Default::default() }, "stats_search");
+    (session.finding, session.find) = (None, Default::default());
     // Pinned by the pin beside its X: the pin in gold (2026-11-24).
     if let Some(&(px, py, pw, ph)) = session.pin_spots().first() {
         snap(&mut session, Input { mx: px + pw / 2, my: py + ph / 2, left_pressed: true, left_down: true, ..Default::default() }, "stats_pinned");

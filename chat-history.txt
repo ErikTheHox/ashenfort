@@ -5274,6 +5274,10 @@ we need a picture for felled trees, still uses the old design
 Answered:
   Which: Lying trees + log stacks (Recommended)
   Art: Crown reused, trunk painted (Recommended)
+the start for "max effort" i mean the star, can we make it nice make it more stronger shading whatver make it stand out
+Answered:
+  Look: Bevelled gold, outlined (Recommended)
+  Where: The card's star + small stars (Recommended)
 
 == Session 57aa458b (2026-12-04) ==
 pull latest and build
@@ -5335,8 +5339,15 @@ still some shadow artifact on the running game [Image #3]. this is the frame rat
 
 == Session 25ce22bb (2026-12-06) ==
 right now i have people running back and forth between an old kitchen tent and to a barn in myu city center. they just move things back and forth, find out why and fix it
+We want a search field for the statistics/yard/barn anything with a large set of items need serch fields
+  Which lists: Statistics, Barn and yard lists
+  Behaviour: Filter rows (Recommended)
+  Focus: Click field or Ctrl+F (Recommended)
 I have an iron mine that i want to build on in my current save but "the dead holds this ground" but i killed them all, find out why, it is just by the coal mine the town has
   Lair held: Cleared when none at home (Recommended)
+build me a new version of the game we have
+whu can i still not build on my iron mine in my save?
+build a new version
 
 == What came of it: pull requests merged into main ==
 
@@ -6182,3 +6193,5 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-06 20:02 UTC  PR #360: A camp left behind is brought no meals and, while kept, holds what it held - no more haulers to and fro between an old kitchen tent and a barn
 2026-12-06 20:08 UTC  PR #359: Painted felled trees - the trunk lying from its stump the way it fell (a broadleaf's or a spruce's), its crown at the end the tree's own picture in the season's look; the log stacks at camps and at buildings painted too
 2026-12-06 20:28 UTC  PR #363: A lair with none left at home is cleared - its ground free to build on, its stack left, its wanderers a free band; a lair never sends its last one out; a free band holds no ground
+2026-12-06 20:39 UTC  PR #364: Search fields - the statistics and a barn's or yard's list show only the goods typed for (click the field or Ctrl+F; Enter leaves it, Escape clears it)
+2026-12-06 20:57 UTC  PR #367: The star stands out - a card's star nine pixels, outlined dark, lit and shaded in golds with a glint at its point (dark wood when off); the small star by a starred site's place in the order the same
