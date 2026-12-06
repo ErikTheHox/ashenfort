@@ -3419,7 +3419,14 @@ Per frame:
    shells, bones and blood. `pen_stakes_pass` (since 2026-11-23): on an animal farm's
    site, its fence line to come (the `C_FENCE` pixels of `Pose::yard`) on bare ground - a stake every fourth pixel in the building's own terms
    (`Pose::local`, so at any angle), pale twine blended between; zoomed out past 2, the twine
-   only. Render only: nothing is written into the world till the fence goes up. Then horses, carts,
+   only. Render only: nothing is written into the world till the fence goes up. `site_stakes_pass`
+   (since 2026-12-06) stakes out every site the same way: the outermost pixels of its footprint
+   grown by one (`Pose::pixels`, `Pose::contains`) as a pale cord, two pixels in three (by
+   `Pose::local`, so at any angle), on bare ground only, and a dark stake at every corner of the
+   outline - a rectangular part's corner no other part holds, eight round a disc or an octagon;
+   zoomed out past 2 the cord alone, unbroken. Not kinds laid in lengths, bridges, stacks or a
+   camp's pieces. Painted, the cord is blended onto the open frame and shows over the painting,
+   as smoke does. Then horses, carts,
    sails, the piles in the yards, the machines, boats and flags.
    Carts and horses are drawn with `sprite`, which turns every screen pixel back into the
    thing's own terms, so they are solid at any angle; `trail` places a cart along the way its

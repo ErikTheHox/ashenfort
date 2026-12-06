@@ -482,6 +482,7 @@ impl Renderer {
         cracks_pass(&game.world, cam, frame);
         life::clutter_pass(game, cam, &pal, self.painted, frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
+        life::site_stakes_pass(game, cam, &pal, frame);
         // (Painted, at the nearest view, the pens' and pastures' animals are
         // the painting's: `Painted::beasts`.)
         let mut beasts = (self.painted && cam.zoom == 1).then_some(&mut self.beasts);
