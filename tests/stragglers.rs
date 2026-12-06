@@ -77,3 +77,31 @@ fn wanderers_spare_newcomers() {
     }
     assert!(went, "it went for the villager");
 }
+
+/// Militia on guard in a new town stay on the line drawn for them while the
+/// lairs' dead wander outside the safe circle, within the guard's look but
+/// never coming (the owner, 2026-12-06: they went out to the town's edge,
+/// "i want them to stay on the line i drew").
+#[test]
+fn a_guard_in_town_stays_on_its_line_while_the_dead_wander() {
+    use ashenfort::sim::war::Arm;
+    use ashenfort::sim::Command;
+    let mut game = Game::start(&Setup { layout: Layout::Open, size: 4096, seed: 1, wave_later: 0 });
+    let start = game.world.start();
+    game.debug.instant_garrison = true;
+    let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: start.0 + 0.5, y: start.1 + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.apply(Command::Hire(hall, 10, Arm::Militia)).unwrap();
+    let c = game.companies[0].id;
+    game.apply(Command::Form(c, (start.0 + 60.0, start.1 + 60.0), (0.0, -1.0), 5)).unwrap();
+    let mut watched = false;
+    for t in 0..DAY_TICKS {
+        game.tick();
+        if t >= 1200 && t % 100 == 0 {
+            let co = game.company(c).unwrap();
+            let off = (co.anchor.0 - co.post.0).hypot(co.anchor.1 - co.post.1);
+            assert!(off < 20.0, "{off:.0} px off its line at tick {t}");
+            watched |= game.skeletons.iter().any(|s| (s.x - co.post.0).hypot(s.y - co.post.1) < GUARD_REACH + GUARD_LOOK);
+        }
+    }
+    assert!(watched, "none of the dead came within the guard's look: nothing tested");
+}
