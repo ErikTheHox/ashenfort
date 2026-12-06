@@ -89,7 +89,15 @@ with your session's id while you work on it, and strike it through (with the PR)
     light not drop-ins, `performance-plan.md`; #352)
 37. ~~**Checkbox border as the buttons'** (2026-12-06: "the white in the checkboxes feals wrong can you
     change the border to have the smae border color as the buttons"; chose bronze, gold on hover).~~
-    (2026-12-06: the buttons' bronze rim, warm gold when pointed at; this PR)
+    (2026-12-06: the buttons' bronze rim, warm gold when pointed at; #356)
+38. **Painted fields plant by plant** (2026-12-06: "The farms are strange, they look like I-frame that
+    the farm fields are not part of this world. can we go back to handle more like individual plants or
+    how does the houses do it" - "none straight lines close to straight but it it is manual work not
+    industry" - "same goes for hoses farms": the kitchen gardens). Step 1: each crop's plants drawn one
+    by one in rows along the farm that wander, the kitchen gardens' rows wandering too (painted look
+    only, plants cut from today's field pictures). Step 2: the straight borders between two farms'
+    land and between a farm's two crops bent (the game's rules, both looks).
+    Taken by dev-1a, branch `painted-field-plants`.
 
 The owner's choices for the interface (2026-11-20): the mock-up's screens (top bar, time
 controls, build tabs, left buttons, minimap) in one go; the left buttons open the town screen,

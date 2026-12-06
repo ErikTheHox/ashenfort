@@ -5298,6 +5298,14 @@ do toyr recomendations and continue
 continue
 the white in the checkboxes feals wrong can you change the border to have the smae border color as the buttons
   Checkbox: Bronze, gold on hover (Recommended)
+check out why the potato farm is farming 2 potatos every day during spring and summer?
+The farms are strange, they look like I-frame that the farm fields are not part of this world. can we go back to handle more like individual plants or how does the houses do it, this is starting to look good still the farm patches are a little to strict, we want the "flow" feal of things that the things are not linear rules.
+we want it to be dynamic, none straight lines close to straight but it it is manual work not industry
+same goes for hoses farms
+  Scope: Painted look only (Recommended)
+  Which farms: Houses' kitchen gardens (Recommended)
+  Borders: Yes, as a second step (Recommended)
+  Plant art: Cut from today's field pictures (Recommended)
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
