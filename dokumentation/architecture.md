@@ -3405,7 +3405,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      one by one (7 and 8) are not drawn there.
   5. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
      first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
-     behind it, and is the frame's to draw wherever it is), turned and mirrored; wet, darker
+     behind it, and is the frame's to draw wherever it is; a picture painted past its footprint
+     loses what lies out there - the town hall's north arm, painted 7 px longer than its
+     footprint, lost its stone end and looked cut off till 2026-12-06), turned and mirrored; wet, darker
      by as much as the frame's roofs (`0.3 + 0.7 * soak`). A site's, from the picture's top
      down to `Placed::built` of it (the source rectangle that far, turned about the whole
      picture's middle, `pivot`), and the next `SITE_AHEAD` (8%) of it at 35%.
