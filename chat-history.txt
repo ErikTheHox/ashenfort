@@ -6149,3 +6149,4 @@ still some shadow artifact on the running game [Image #3]. this is the frame rat
 2026-12-06 18:30 UTC  PR #353: The hay cutter in HARVEST, last (Z 5), back from RESOURCES now there is room; the sheep farm C 8
 2026-12-06 18:39 UTC  PR #356: Checkboxes rimmed in the buttons' bronze, warm gold when pointed at (the pale gold read as white)
 2026-12-06 19:10 UTC  PR #355: The stone road in cut setts - squared stones in rows offset as brickwork, tight dark joints - in the pixel art and a new painted texture (tools/paint_paving.py)
+2026-12-06 19:43 UTC  PR #361: The painted world at 4K: the land's textures worked out faster and kept while the view stands still, STATS' PAINTING row; no puff-shaped shadows from smoke in its last moment (a blend at no alpha laid its grey as the light on the painting)
