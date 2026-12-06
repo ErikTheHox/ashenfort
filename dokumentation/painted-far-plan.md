@@ -123,6 +123,61 @@ answers four figures before the rest is built: a full 4K screen made from nothin
 frame of kept pieces; pieces made again a second in a running town; the picture against
 today's at each step.
 
+#### Step 1, built: the trees (2026-12-06, `painted/woods.rs`)
+
+Every standing tree is kept on the card in pieces of the map, 256 texels across, one set to
+a step of the zoom ladder, painted by the card with the same pictures at every step
+(`architecture.md`, *Kept on the graphics card*; `--trees-each-frame` is the old way, to
+compare). What the prototype answered:
+
+- **A frame of kept pieces.** The trees' share of a frame on the processor, a painted
+  `--town 100` at 3840 x 2070, milliseconds, each frame's against kept (once painted; the
+  machine at load 10 to 27):
+
+  | map | | 1x | 1:2 | 1:4 | 1:8 |
+  |---|---|---|---|---|---|
+  | 16,384 | each frame | 33 (155,319 trees) | 140 (582,412) | 26 (the mask) | 17 |
+  | | kept | 1.9 | 1.5 | 1.3 | 1.1 |
+  | 4,096 | each frame | 28 (140,184) | 70 (299,990) | 11 | 11 |
+  | | kept | 2.5 | 2.2 | 2.0 | 2.0 |
+
+  What is left is nearly all the looking for changed trees (`WOODS_LOOKED` squares of the
+  tree map summed a frame); laying the pieces is 0.1 to 0.25 ms. At 1:2 on the large map a
+  whole frame's work went from 289 to 121 ms; the rest is the per-pixel passes (phase C)
+  and the frame's own upload (D).
+- **A screen from nothing.** Pieces in view with nothing to show are painted at once,
+  whatever it takes: a new game or a loaded one opens with a frame of 54,000 to 73,000
+  pictures at 1x and 430,000 at 1:2 on the large map (0.1 to 0.2 s here) - what the old way
+  took every frame. Forced straight to 1:8 on the large map it is the whole map's 4 million
+  trees, about a second, once; stepping out by the wheel it is not, the next level out
+  being painted ahead and the last level's pieces shown shrunk meanwhile.
+- **Pieces painted again in a running town:** 0.03 to 0.07 a frame (trees felled and grown),
+  71 to 5,280 pictures a frame; none at all in most 5-second windows.
+- **The shadows had to come out of the pieces.** Painted in, each step of the sun painted
+  every piece in view again: at 1:2 the full 24,000 pictures a frame without end. Now a
+  near piece keeps its trees' shapes by size (four sizes in a second texture's channels)
+  and the card casts them when the pieces are laid, the sun's angle and height two numbers.
+- **The season's turn** does paint pieces again: while the trees fade (one day in a
+  season's eight) every piece in view every 112 ticks (5.6 s at the game's own speed), at
+  most `WOODS_PICTURES` a frame. Found on the way: the first spring, which has no winter
+  before it, was repainting for nothing.
+- **The picture:** as before at 4, 2, 1 screen pixels to a world pixel and at 1:2 but for
+  the shadows' edges (a shadow up to 0.6 world pixels times the sun's lowness from where
+  it was). **From 1:4 out it changes:** the woods are the same trees grown small, not the
+  tiled picture of a wood - nothing swaps on the way out any more.
+- **Memory:** a 4K screen keeps about 190 pieces of its level and the next level out,
+  0.25 MB each and as much again for a near piece's shadows; `WOODS_KEPT` 1,024 at most.
+
+Still open in step 1: the looking for changed trees (2 ms a frame, one core) could be told
+by the game instead of found; a piece is painted whole when one tree in it changes (far
+out a piece is 2,048 world pixels: 67,000 trees for one felled).
+
+#### Step 2, next: the ground
+
+The land's kinds, the earth, the ore and the fields' tiled pictures in pieces of the map,
+so `world_pass` no longer fills the masks and the land's textures are not made each time
+the view moves; then the buildings' pictures and the snow.
+
 ### Phase C - the light by the card
 
 The slopes' shading and the heights kept with the pieces; the sun's shadows, the clouds, night

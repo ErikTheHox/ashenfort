@@ -159,9 +159,12 @@ struct Look {
 impl Look {
     fn now(clock: &Clock) -> Look {
         // (Every tree has turned half a day either side of the season's
-        // first moment: `fade`.)
+        // first moment, `fade`: 112 ticks a step while they turn, one day
+        // in a season's eight. And nothing turns between two looks the
+        // same - the first spring.)
         let (before, after, days) = super::turning(clock);
-        Look { turn: (before, after, (days.clamp(-0.6, 0.6) * 64.0).round() as i32), snow: (clock.snow() * 32.0).round() as u8 }
+        let step = if before == after { 0 } else { (days.clamp(-0.5, 0.5) * 64.0).round() as i32 };
+        Look { turn: (before, after, step), snow: (clock.snow() * 32.0).round() as u8 }
     }
 
     fn days(&self) -> f32 {
@@ -226,7 +229,7 @@ void main() {
 
 /// A piece's shadows laid: `Texture` its trees' shapes by size, `uv` over
 /// the piece and a shadow's reach round it (0 to 1 on the piece, the world
-/// the right way up - the texture holds it upside down), `cast` the way
+/// the right way up - the texture holds it upside down), `fall` the way
 /// the shadows fall times their length, in pieces to a world pixel of
 /// radius, `radii` the four sizes' radii. Each channel is read its
 /// shadow's length back toward the sun; one over the other they darken as
@@ -239,17 +242,17 @@ precision mediump float;
 #endif
 varying vec2 uv;
 uniform sampler2D Texture;
-uniform vec2 cast;
+uniform vec2 fall;
 uniform vec4 radii;
 float dark(vec2 q, vec4 size) {
     vec2 on = step(vec2(0.0), q) * step(q, vec2(1.0));
     return dot(texture2D(Texture, vec2(q.x, 1.0 - q.y)), size) * on.x * on.y;
 }
 void main() {
-    float light = (1.0 - dark(uv - cast * radii.x, vec4(1.0, 0.0, 0.0, 0.0)))
-        * (1.0 - dark(uv - cast * radii.y, vec4(0.0, 1.0, 0.0, 0.0)))
-        * (1.0 - dark(uv - cast * radii.z, vec4(0.0, 0.0, 1.0, 0.0)))
-        * (1.0 - dark(uv - cast * radii.w, vec4(0.0, 0.0, 0.0, 1.0)));
+    float light = (1.0 - dark(uv - fall * radii.x, vec4(1.0, 0.0, 0.0, 0.0)))
+        * (1.0 - dark(uv - fall * radii.y, vec4(0.0, 1.0, 0.0, 0.0)))
+        * (1.0 - dark(uv - fall * radii.z, vec4(0.0, 0.0, 1.0, 0.0)))
+        * (1.0 - dark(uv - fall * radii.w, vec4(0.0, 0.0, 0.0, 1.0)));
     gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0 - light);
 }";
 
@@ -285,7 +288,7 @@ impl Woods {
             // drawn in it, as black over black.
             shape: material(SHAPE, &[], Vec::new(), BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::OneMinusValue(BlendValue::SourceColor)), over(BlendFactor::One)),
             lay: material(super::OVER, &[], Vec::new(), over(BlendFactor::One), BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
-            shadow: material(SHADOW, &[], vec![UniformDesc::new("cast", UniformType::Float2), UniformDesc::new("radii", UniformType::Float4)], over(BlendFactor::One), BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
+            shadow: material(SHADOW, &[], vec![UniformDesc::new("fall", UniformType::Float2), UniformDesc::new("radii", UniformType::Float4)], over(BlendFactor::One), BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
             pieces: HashMap::new(),
             jobs: Vec::new(),
             frame: 0,
@@ -553,7 +556,7 @@ impl Woods {
             for key in Self::keys(view.level(), view.seen(), size, 0) {
                 let Some(shade) = self.pieces.get(&key).and_then(|p| p.shade.as_ref()) else { continue };
                 let (x, y, s) = key.rect();
-                self.shadow.set_uniform("cast", [a.sin() * length / s as f32, -a.cos() * length / s as f32]);
+                self.shadow.set_uniform("fall", [a.sin() * length / s as f32, -a.cos() * length / s as f32]);
                 // (The texture's own pixels and `REACH` world pixels' worth
                 // of nothing round them: the shader reads no further.)
                 let (t, round) = (key.texels() as f32, REACH as f32 * key.dots as f32 / key.zoom as f32);
