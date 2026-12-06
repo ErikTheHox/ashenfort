@@ -298,7 +298,9 @@ on it never reaches the game; the wheel over it does not zoom. (`dokumentation/d
   f8 button"), the tab it opens on: the zoom (screen pixels to a world pixel: `8X` to `0.125X`,
   `1X` real pixels), the world in view (world pixels), the frame (the world as drawn, in its
   pixels) and the screen (its pixels and DPI scale), the frames a second and a frame's
-  milliseconds on average, the last frame's ticks and drawing in milliseconds, the threads,
+  milliseconds on average, the last frame's ticks and drawing in milliseconds, the painted
+  world's (PAINTING, since 2026-12-06: working out what it lays and handing it to the graphics
+  card, OFF when the world is not painted), the threads,
   the game's speed, the time, the people, the dead on the map, the buildings standing and the
   sites, and the map's size and seed and where the view is.
 
