@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Draws the plans of the people's parts and the animals (two sheep, two pigs,
-two cows, two horses: 2026-12-06) for `paint_parts.py`: flat shapes on white, 128 px, seen
-from straight above, facing up the picture (north).
+two cows, two horses: 2026-12-06), the carts and a cart's load (2026-12-06,
+painted-carts-plan.md) for `paint_parts.py`: flat shapes on white, 128 px, seen
+from straight above, facing up the picture (north) - a cart's shafts up.
 
 Run: python3 tools/people_plans.py OUT_DIR
 """
@@ -178,11 +179,98 @@ def horse(hide, mane, blaze):
     return draw
 
 
+PLANK, PLANK_LIGHT, RIM, WHEEL = (138, 104, 66), (160, 124, 82), (104, 74, 46), (40, 30, 24)
+CANVAS, CANVAS_HOOP, FIRE_RED = (214, 204, 176), (180, 170, 146), (176, 52, 40)
+STAVE, HOOP, WATER = (98, 68, 40), (74, 76, 82), (70, 112, 152)
+
+
+def bed(d, x0, y0, x1, y1, rim, rim_c):
+    """A cart's bed: the rim, planks along it within."""
+    d.rectangle((x0, y0, x1, y1), fill=rim_c)
+    for k, x in enumerate(range(x0 + rim, x1 - rim + 1, 6)):
+        d.rectangle((x, y0 + rim, min(x + 5, x1 - rim), y1 - rim), fill=PLANK if k % 2 else PLANK_LIGHT)
+
+
+def barrel(d, x0, y0, x1, y1, hoops):
+    """A barrel or tank lying along a cart: staves, iron hoops across, the
+    water at the filling hole."""
+    d.rounded_rectangle((x0, y0, x1, y1), radius=(x1 - x0) // 3, fill=STAVE, outline=(60, 40, 24), width=2)
+    for x in range(x0 + 6, x1 - 3, 7):
+        d.line((x, y0 + 4, x, y1 - 4), fill=(80, 54, 32), width=1)
+    for y in hoops:
+        d.rectangle((x0 + 1, y - 2, x1 - 1, y + 2), fill=HOOP)
+    m = (x0 + x1) // 2
+    d.ellipse((m - 5, (y0 + y1) // 2 - 5, m + 5, (y0 + y1) // 2 + 5), fill=WATER, outline=HOOP, width=2)
+
+
+def wagon(top):
+    # A horse cart (render::wagon), 14 world px to the cell: the bed nine
+    # long and five wide, four wheels outside it, shafts ahead; `top` the
+    # bare planks, "canvas" over hoops, or the fire wagon's red rim and tank.
+    def draw():
+        im, d = canvas()
+        for y in (39, 89):
+            d.rectangle((34, y - 2, 94, y + 2), fill=WHEEL)
+            for x in (37, 91):
+                d.rounded_rectangle((x - 4, y - 15, x + 4, y + 15), radius=4, fill=WHEEL)
+                d.rectangle((x - 1, y - 12, x + 1, y + 12), fill=(70, 56, 44))
+        for x in (50, 78):
+            d.rectangle((x - 2, 4, x + 2, 26), fill=WOOD, outline=RIM)
+        d.rectangle((50, 8, 78, 11), fill=WOOD)
+        bed(d, 41, 23, 87, 105, 5, FIRE_RED if top == "fire" else RIM)
+        if top == "canvas":
+            d.rounded_rectangle((38, 31, 90, 97), radius=10, fill=CANVAS, outline=CANVAS_HOOP, width=2)
+            for y in range(40, 96, 13):
+                d.line((40, y, 88, y), fill=CANVAS_HOOP, width=3)
+        elif top == "fire":
+            barrel(d, 48, 29, 80, 99, (34, 52, 76, 94))
+        return im
+    return draw
+
+
+def hand_cart(water):
+    # A hand cart (render::hand_cart), 8 world px to the cell: the bed four
+    # by four, a wheel either side, the shafts ahead to the hauler's hands;
+    # the fire brigade's with a barrel lying along it.
+    def draw():
+        im, d = canvas()
+        d.rectangle((26, 62, 102, 66), fill=WHEEL)
+        for x in (104, 24):
+            d.rounded_rectangle((x - 6, 44, x + 6, 84), radius=6, fill=WHEEL)
+            d.rectangle((x - 1, 48, x + 1, 80), fill=(70, 56, 44))
+        for x in (40, 88):
+            d.rectangle((x - 3, 4, x + 3, 36), fill=WOOD, outline=RIM)
+            d.rectangle((x - 4, 4, x + 4, 12), fill=(96, 70, 46))
+        bed(d, 32, 32, 96, 96, 7, RIM)
+        if water:
+            barrel(d, 44, 36, 84, 92, (42, 52, 76, 86))
+        return im
+    return draw
+
+
+def heap():
+    # A cart's load (painted.rs tints it to the good's colour): sacks and
+    # crates heaped, pale, filling the cell as they fill a cart's bed.
+    im, d = canvas()
+    sack, crate, tie = (226, 216, 190), (214, 196, 160), (176, 164, 136)
+    d.rounded_rectangle((6, 6, 122, 122), radius=14, fill=(200, 190, 164))
+    for (x0, y0, x1, y1) in ((10, 10, 58, 54), (62, 70, 118, 118)):
+        d.rectangle((x0, y0, x1, y1), fill=crate, outline=tie, width=3)
+        d.line((x0, y0, x1, y1), fill=tie, width=3)
+        d.line((x0, y1, x1, y0), fill=tie, width=3)
+    for (x, y, rx, ry) in ((92, 30, 26, 22), (34, 92, 24, 26), (66, 58, 22, 20), (24, 66, 16, 12), (96, 62, 20, 12)):
+        d.ellipse((x - rx, y - ry, x + rx, y + ry), fill=sack, outline=tie, width=2)
+        d.line((x - 4, y - ry + 2, x + 4, y - ry + 2), fill=tie, width=3)
+    return im
+
+
 PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bones": bones, "skull": skull, "bony_hand": bony_hand, "blade": blade,
          "sheep_0": sheep(WOOL, DARK_FACE), "sheep_1": sheep(CREAM, TAN_FACE),
          "pig_0": pig(PINK, []), "pig_1": pig(PINK, [(52, 60, 9), (76, 88, 11), (60, 100, 6)]),
          "cow_0": cow(RED_BROWN, [(52, 56, 70, 74)], WHITE), "cow_1": cow(WHITE, [(40, 44, 66, 74), (70, 80, 90, 108), (44, 92, 60, 112)], BLACK),
-         "horse_0": horse(BAY, MANE, False), "horse_1": horse(CHESTNUT, MANE, True)}
+         "horse_0": horse(BAY, MANE, False), "horse_1": horse(CHESTNUT, MANE, True),
+         "wagon": wagon(None), "wagon_canvas": wagon("canvas"), "fire_wagon": wagon("fire"),
+         "hand_cart": hand_cart(False), "water_cart": hand_cart(True), "heap": heap}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."
