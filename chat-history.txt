@@ -5136,6 +5136,7 @@ is there new textures / animations for npcs?
 lets look into npcs, how can we do this! reserch what you think is the best option to handle these we ofcourse what better fidality
   (Asked: the view - straight above; the way - painted parts; the first step - a prototype first. The owner took all three as recommended.)
 when enemies disengage make the battle music stop lets fade it out over like 5s
+my paving yard is being built but when i click on it it gives the modal of the finished building, i am expecting the "under construction" modal giving me progress and need, it was 9% build when mouse hover the buidling. check this for all buildings under constructions, even add test
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
