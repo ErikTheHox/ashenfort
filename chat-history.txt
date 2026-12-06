@@ -5266,6 +5266,10 @@ Answered:
   Workers: Four fixed jobs (Recommended)
   Painted: Repaint it with PixelLab (Recommended)
   Footprint: Same size, same rules (Recommended)
+we need a picture for felled trees, still uses the old design
+Answered:
+  Which: Lying trees + log stacks (Recommended)
+  Art: Crown reused, trunk painted (Recommended)
 
 == Session 57aa458b (2026-12-04) ==
 pull latest and build
@@ -6161,3 +6165,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
   (Answers: sheep and pigs in the farms' pens and in fenced pastures, the sheep as a flock; every horse painted, those in a wagon's shafts too, the wagons left pixel art.)
 2026-12-06 19:33 UTC  PR #358: Sheep go about their pens and pastures as a flock and pigs wander one by one; every horse painted (a bay and a chestnut), those in a cart's shafts too
 2026-12-06 19:34 UTC  PR #354: The stone quarry is an open pit - squared and cut in two steps, pale fresh faces, blocks on the ledges, a derrick lifting a block out - its quarrymen each at a fixed place all day (two cutting, one at the windlass, one dressing); repainted
+2026-12-06 20:08 UTC  PR #359: Painted felled trees - the trunk lying from its stump the way it fell (a broadleaf's or a spruce's), its crown at the end the tree's own picture in the season's look; the log stacks at camps and at buildings painted too

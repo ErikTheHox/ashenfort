@@ -11,7 +11,7 @@
 //! shadows) and fogged as the frame is (`render::fog`). The frame is drawn
 //! over it as it always is.
 
-use ashenfort::config::{FIELD_TILE, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, ORE_FADE, ORE_TILE, PAINTED_CROWN, PAINTED_TILE, SEASON_DAYS, TREE_CELL, TREE_R_STEP};
+use ashenfort::config::{FIELD_TILE, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, LOGS_DAYS, ORE_FADE, ORE_TILE, PAINTED_CROWN, PAINTED_TILE, SEASON_DAYS, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
 use ashenfort::render::{palette, Camera, Frame, Renderer, Strip};
@@ -20,7 +20,7 @@ use ashenfort::sim::wall;
 use ashenfort::rng::{hash2, smoothstep};
 use ashenfort::time::Clock;
 use ashenfort::sim::Game;
-use ashenfort::world::{C_GARDEN, M_GARDEN};
+use ashenfort::world::{Tree, C_GARDEN, M_GARDEN};
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapFilterMode, TextureWrap};
 use macroquad::prelude::*;
 use rayon::prelude::*;
@@ -485,6 +485,9 @@ pub struct Painted {
     /// a row of `PLANT_CELL` pictures each for cabbages, berry bushes, greens
     /// and tomato bushes, `PLANT_VARIANTS` of each.
     plants: Texture2D,
+    /// The felled trees' trunks and the log stacks (`felled`,
+    /// `tools/felled.py`): `FELLED_TRUNKS`, `FELLED_STACK`.
+    felled: Texture2D,
     /// The light on the painting: the frame's holes' colours, each solid
     /// pixel of the frame given the colour of the nearest hole to its left
     /// (so the light shades smoothly up to it); its alpha how bare the
@@ -515,6 +518,12 @@ pub(crate) fn upload(slot: &mut Option<Texture2D>, w: usize, h: usize, bytes: &[
         }
     }
 }
+
+/// In the felled trees' atlas (`Painted::felled`): a broadleaf's trunk and
+/// a spruce's, each lying up its cell, its sawn foot at the bottom, a
+/// quarter as wide as it is long; and a stack of four logs across.
+const FELLED_TRUNKS: [Rect; 2] = [Rect { x: 0.0, y: 0.0, w: 64.0, h: 256.0 }, Rect { x: 64.0, y: 0.0, w: 64.0, h: 256.0 }];
+const FELLED_STACK: Rect = Rect { x: 128.0, y: 26.0, w: 256.0, h: 203.0 };
 
 /// The kitchen gardens' plant pictures (`Painted::plants`): each one's
 /// side in the atlas, and how many of each kind.
@@ -1052,6 +1061,10 @@ impl Painted {
                 let img = bled(png(file("garden_plants")));
                 smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
             },
+            felled: {
+                let img = bled(png(file("felled")));
+                smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
+            },
             light: None,
             bytes: Vec::new(),
             crowns: None,
@@ -1294,37 +1307,79 @@ impl Painted {
         let cell = |v: f32| ((v / TREE_CELL as f32).floor().max(0.0) as usize).min(cols - 1);
         let (cx0, cx1) = (cell(ox as f32 - reach), cell(ox as f32 + fw as f32 * z + reach));
         let (cy0, cy1) = (cell(oy as f32 - reach), cell(oy as f32 + fh as f32 * z + reach));
+        // A tree's picture, how it fades into the next season's, and how
+        // it is turned.
+        let look = |t: &Tree| {
+            let h = hash2(t.x as u32, t.y as u32, 4711);
+            // Conifers are spruces; of the two broadleaves the rarer a
+            // birch, the other an oak or, one in four, a maple.
+            let kind = match t.species {
+                2 => 3,
+                1 => 1,
+                _ if h % 4 == 0 => 2,
+                _ => 0,
+            };
+            let pick = (h >> 8) as usize % TREES[kind].len();
+            let turn = ((h >> 16) & 1023) as f32 / 1024.0 * std::f32::consts::TAU;
+            // Its look, or two while it fades from one to the other
+            // (`fade`): the barer drawn whole, the leafier over it as
+            // much as it shows - so the leaves fall from the branches,
+            // and come back on them.
+            let w = fade(days, (hash2(t.x as u32, t.y as u32, 4712) & 255) as f32 / 256.0);
+            let (from, to) = (cell_of(kind, before, pick), cell_of(kind, after, pick));
+            let (base, top) = if from == to || w >= 1.0 {
+                (to, None)
+            } else if w <= 0.0 {
+                (from, None)
+            } else if after == 2 {
+                (to, Some((from, 1.0 - w)))
+            } else {
+                (from, Some((to, w)))
+            };
+            (base, top, turn)
+        };
         let mut trees = Vec::new();
         for cy in (cy0..=cy1).filter(|_| !far) {
             for cx in cx0..=cx1 {
                 let Some(t) = w.standing(cy * cols + cx) else { continue };
-                let h = hash2(t.x as u32, t.y as u32, 4711);
-                // Conifers are spruces; of the two broadleaves the rarer a
-                // birch, the other an oak or, one in four, a maple.
-                let kind = match t.species {
-                    2 => 3,
-                    1 => 1,
-                    _ if h % 4 == 0 => 2,
-                    _ => 0,
-                };
-                let pick = (h >> 8) as usize % TREES[kind].len();
-                let turn = ((h >> 16) & 1023) as f32 / 1024.0 * std::f32::consts::TAU;
-                // Its look, or two while it fades from one to the other
-                // (`fade`): the barer drawn whole, the leafier over it as
-                // much as it shows - so the leaves fall from the branches,
-                // and come back on them.
-                let w = fade(days, (hash2(t.x as u32, t.y as u32, 4712) & 255) as f32 / 256.0);
-                let (from, to) = (cell_of(kind, before, pick), cell_of(kind, after, pick));
-                let (base, top) = if from == to || w >= 1.0 {
-                    (to, None)
-                } else if w <= 0.0 {
-                    (from, None)
-                } else if after == 2 {
-                    (to, Some((from, 1.0 - w)))
-                } else {
-                    (from, Some((to, w)))
-                };
+                let (base, top, turn) = look(&t);
                 trees.push((t.cx(), t.cy(), t.r(), base, top, turn));
+            }
+        }
+        // Felled trees lying where they fell till chopped up
+        // (`World::trunks`), as the frame draws them (`life`): the trunk
+        // from its stump the way it fell, its crown at the far end - the
+        // tree's own picture, in the season's look (the owner, 2026-12-06:
+        // "we need a picture for felled trees"). And the logs stacked where
+        // a group camped, greying as they rot, and the wood felled at a
+        // building waiting to be fetched. Each log or stack: where, how big
+        // (across, along), turned how, its picture and how grey.
+        let (vx0, vy0, vx1, vy1) = (ox as f32 - 30.0, oy as f32 - 30.0, ox as f32 + fw as f32 * z + 30.0, oy as f32 + fh as f32 * z + 30.0);
+        let in_view = |x: f32, y: f32| x > vx0 && x < vx1 && y > vy0 && y < vy1;
+        let (mut lying, mut logs) = (Vec::new(), Vec::new());
+        if !far {
+            for &c in &w.trunks {
+                let Some(t) = w.trunk(c as usize) else { continue };
+                let (r, foot) = (t.r(), (t.cx(), t.cy()));
+                if !in_view(foot.0, foot.1) {
+                    continue;
+                }
+                let len = (r * 2.0).round();
+                let (ux, uy) = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)][t.fall as usize & 3];
+                logs.push(((foot.0 + ux * len / 2.0, foot.1 + uy * len / 2.0), (len / 4.0, len), ux.atan2(-uy), FELLED_TRUNKS[(t.species == 2) as usize], 0.0));
+                let (base, top, turn) = look(&t);
+                lying.push((foot.0 + ux * (len + r * 0.4), foot.1 + uy * (len + r * 0.4), r, base, top, turn));
+            }
+            let day = game.clock.day();
+            for l in game.logs_lying.iter().filter(|l| in_view(l.x, l.y)) {
+                let rows = (l.count as u32).div_ceil(3).min(4) as f32;
+                let rot = (day - l.day) as f32 / LOGS_DAYS as f32;
+                logs.push(((l.x, l.y), (5.0, rows + 1.0), 0.0, FELLED_STACK, rot.min(1.0) * 0.35));
+            }
+            for b in game.buildings.iter().flatten().filter(|b| b.felled > 0 && in_view(b.pose.x, b.pose.y)) {
+                let rows = (b.felled as u32).div_ceil(3).min(6) as f32;
+                let at = b.pose.world(-7.5, b.kind().front() + 2.0 + rows / 2.0);
+                logs.push((at, (5.0, rows + 1.0), b.pose.dx.atan2(-b.pose.dy), FELLED_STACK, 0.0));
             }
         }
         let to_screen = |x: f32, y: f32| ((x - ox as f32) / z * px, (y - oy as f32) / z * px);
@@ -1361,6 +1416,12 @@ impl Painted {
                     }
                 }
             }
+        }
+        for &((x, y), (across, along), turn, source, grey) in &logs {
+            let (dw, dh) = (across / z * px, along / z * px);
+            let (sx, sy) = to_screen(x, y);
+            let colour = Color { r: roofs.r * (1.0 - grey), g: roofs.g * (1.0 - grey), b: roofs.b * (1.0 - grey), a: 1.0 };
+            draw_texture_ex(&self.felled, sx - dw / 2.0, sy - dh / 2.0, colour, DrawTextureParams { dest_size: Some(vec2(dw, dh)), source: Some(source), rotation: turn, ..Default::default() });
         }
         // The buildings in view that have pictures (`Renderer::placed`):
         // their own shadows are the frame's, on the ground round them. Wet,
@@ -1407,6 +1468,13 @@ impl Painted {
             let source = Rect::new(col as f32 * cell_px, row as f32 * cell_px, cell_px, cell_px);
             draw_texture_ex(&self.trees, sx - d / 2.0, sy - d / 2.0, colour, DrawTextureParams { dest_size: Some(vec2(d, d)), source: Some(source), rotation: turn, ..Default::default() });
         };
+        // (The felled crowns lie under the standing trees and their shadows.)
+        for &(x, y, r, base, top, turn) in &lying {
+            sprite(x, y, r, base, turn, WHITE);
+            if let Some((cell, k)) = top {
+                sprite(x, y, r, cell, turn, Color::new(1.0, 1.0, 1.0, k));
+            }
+        }
         // Their shadows, by day, the way the hour hand points (as the frame's,
         // `render::shadow_steps`) - longer when the sun is low.
         let (rise, set) = game.clock.sun();
