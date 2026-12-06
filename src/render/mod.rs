@@ -7,6 +7,7 @@ mod font_atlas;
 mod font_glyphs;
 mod bubbles;
 pub mod fog;
+mod herd;
 mod life;
 mod light;
 pub mod palette;
@@ -485,15 +486,15 @@ impl Renderer {
         // the painting's: `Painted::beasts`.)
         let mut beasts = (self.painted && cam.zoom == 1).then_some(&mut self.beasts);
         animals_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
-        horses_pass(game, cam, self.time, dt, &mut self.gin, beasts, frame);
+        horses_pass(game, cam, self.time, dt, &mut self.gin, beasts.as_deref_mut(), frame);
         camps_pass(game, cam, flicker, frame);
         life::war_camp_pass(game, cam, frame);
-        carts_pass(game, cam, frame);
+        carts_pass(game, cam, beasts.as_deref_mut(), frame);
         // (Before the light: lit as the rest.)
-        for &(x, y, heading, load) in &self.passing {
+        for (k, &(x, y, heading, load)) in self.passing.iter().enumerate() {
             let (wx, wy) = (x - heading.cos() * 11.0, y - heading.sin() * 11.0);
             sprite(frame, cam, wx, wy, heading, 6.0, |u, v| wagon(u, v, false, load));
-            horse(frame, cam, x, y, heading, 9.0);
+            steed(frame, cam, beasts.as_deref_mut(), (x, y, heading), 9.0, k as u32);
         }
         sails_pass(game, cam, self.time, frame);
         yards_pass(game, cam, frame);
@@ -578,21 +579,21 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     // (A mountain's faces are lit by its own height map, not the land's.)
     let mut peak = false;
     // Painted, a tree's crown, open ground and what stands up of a painted
-    // building (`cut`: its roofs and walls, not its beds or yards; but a
-    // door, a window or a rune lit at night, embers and where a fire has
-    // burnt it to ash), what stands finished of a wall, stakes, a moat's
-    // water or a bridge in view (`cut` 2, `strip_cover`), a field's crop or
-    // stubble, a kitchen garden and a work floor are holes in the frame,
-    // white but for the shading of the slopes and the shadows on them: the
-    // light that falls on the painting there. (Water drawn bright, `glint`,
-    // stays the frame's.)
+    // building (`cut`: its roofs and walls and a stone quarry's pit, not its
+    // beds or yards; but a door, a window or a rune lit at night, embers and
+    // where a fire has burnt it to ash), what stands finished of a wall,
+    // stakes, a moat's water or a bridge in view (`cut` 2, `strip_cover`), a
+    // field's crop or stubble, a kitchen garden and a work floor are holes in
+    // the frame, white but for the shading of the slopes and the shadows on
+    // them: the light that falls on the painting there. (Water drawn bright,
+    // `glint`, stays the frame's.)
     let cov = w.cover[i];
     let hollow = scene.painted
         && (can != 0
             || (cut == 2 && strip_cover(cov))
             || is_crop(cov)
             || matches!(cov, M_YARD | C_STUBBLE | C_GARDEN | M_GARDEN)
-            || (cut == 1 && stands_up(cov) && !floor(cov) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
+            || (cut == 1 && stands_up(cov) && (!floor(cov) || is_quarry(cov)) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
             || (cut == 3 && stands_up(cov) && !matches!(cov, M_EMBER | M_ASH))
             || (cov == C_NONE
                 && painted_ground(w.ground[i])
@@ -1609,7 +1610,8 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
     // A mine's track from the shaft door to the ore yard: two rails on
     // sleepers.
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().vein().is_some()) {
+    // (A stone quarry has none: its derrick lifts the blocks out.)
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().vein().is_some() && b.kind() != Kind::Mine) {
         let [a, z] = b.kind().track();
         let len = (z.0 - a.0).hypot(z.1 - a.1);
         let (tu, tv) = ((z.0 - a.0) / len, (z.1 - a.1) / len);
@@ -2676,7 +2678,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                     let act = match labour {
                         Labour::Hammer => Act::Hammer,
                         Labour::Pump => Act::Pump,
-                        Labour::Grind => Act::Crank,
+                        Labour::Grind | Labour::Winch => Act::Crank,
                         Labour::Saw => Act::Saw,
                         Labour::Stir => Act::Stir,
                         Labour::Scrape => Act::Scrape,
@@ -3139,7 +3141,9 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
     if cam.zoom > 2 {
         return;
     }
-    let horse = |frame: &mut Frame, x: f32, y: f32, a: f32| horse(frame, cam, x, y, a, 7.0);
+    let mut horse = |frame: &mut Frame, x: f32, y: f32, a: f32, h: u32| steed(frame, cam, beasts.as_deref_mut(), (x, y, a), 7.0, h);
+    // (Which picture a building's `k`th horse is.)
+    let id = |b: &crate::sim::building::Building, k: usize| hash2(b.pose.x as u32, b.pose.y as u32, k as u32);
     // Directions in a building's own frame, turned into the world's.
     let heading = |b: &crate::sim::building::Building, du: f32, dv: f32| (du * b.pose.dx + dv * b.pose.dy).atan2(-du * b.pose.dy + dv * b.pose.dx);
     let mut working = vec![false; game.buildings.len()];
@@ -3163,13 +3167,13 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             let pen = (gu - 2.0 + k as f32 * 4.0, gv + 17.0);
             if gin[i] >= 1.0 {
                 let (x, y) = b.pose.world(ring.0, ring.1);
-                horse(frame, x, y, heading(b, -a.sin(), a.cos()));
+                horse(frame, x, y, heading(b, -a.sin(), a.cos()), id(b, k));
             } else {
                 let t = gin[i];
                 let (u, v) = (pen.0 + (ring.0 - pen.0) * t, pen.1 + (ring.1 - pen.1) * t);
                 let (x, y) = b.pose.world(u, v);
                 let face = if t > 0.0 && t < 1.0 { heading(b, ring.0 - pen.0, ring.1 - pen.1) } else { heading(b, 0.0, -1.0) };
-                horse(frame, x, y, face);
+                horse(frame, x, y, face, id(b, k));
             }
         }
     }
@@ -3187,7 +3191,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             let (hx, hy) = b.pose.world(-1.0, b.kind().front() + 6.0);
             let along = (hy - cy).atan2(hx - cx);
             sprite(frame, cam, cx, cy, along, 6.0, fire_wagon);
-            horse(frame, hx, hy, along);
+            horse(frame, hx, hy, along, id(b, 0));
         } else {
             let (cx, cy) = b.pose.world(-14.5, b.kind().front() + 3.0);
             let (ax, ay) = b.pose.world(-15.5, b.kind().front() + 3.0);
@@ -3203,38 +3207,40 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         let (hx, hy) = b.pose.world(u + side, v);
         let along = (hy - cy).atan2(hx - cx);
         sprite(frame, cam, cx, cy, along, 6.0, |u, v| wagon(u, v, false, None));
-        horse(frame, hx, hy, along);
+        horse(frame, hx, hy, along, id(b, 0));
     }
     // A mason's horse carts in its yard, a row each, those that are home.
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Mason) {
-        for &v in crate::sim::building::MASON_CARTS.iter().take(b.horses as usize) {
+        for (k, &v) in crate::sim::building::MASON_CARTS.iter().take(b.horses as usize).enumerate() {
             let (cx, cy) = b.pose.world(crate::sim::building::MASON_YARD_U - 5.0, v);
             let (hx, hy) = b.pose.world(crate::sim::building::MASON_YARD_U + 6.0, v);
             let along = (hy - cy).atan2(hx - cx);
             sprite(frame, cam, cx, cy, along, 6.0, |u, v| wagon(u, v, false, None));
-            horse(frame, hx, hy, along);
+            horse(frame, hx, hy, along, id(b, k));
         }
     }
     // Horses on their way to where they are to be kept.
+    // (Each its picture by where it set out from, for the whole way.)
     for h in &game.led {
         let (tx, ty) = h.path.get(h.next).copied().unwrap_or((h.x + 1.0, h.y));
-        horse(frame, h.x, h.y, (ty - h.y).atan2(tx - h.x));
+        let (sx, sy) = h.path.first().copied().unwrap_or((0.0, 0.0));
+        horse(frame, h.x, h.y, (ty - h.y).atan2(tx - h.x), hash2(sx as u32, sy as u32, h.to as u32));
     }
     // A settler leads their horse, behind them.
     for n in game.npcs.iter().filter(|n| n.horse == 1 && n.visible() && n.state != State::Home) {
         let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
         let d = (tx - n.x).hypot(ty - n.y).max(0.001);
         let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
-        horse(frame, n.x - ux * 6.0, n.y - uy * 6.0, uy.atan2(ux));
+        horse(frame, n.x - ux * 6.0, n.y - uy * 6.0, uy.atan2(ux), n.id);
     }
     // Horses kept at a logistics center stand at its rail, nose to the hay,
     // eight at most (those out with a horse cart are drawn with it).
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Logistics) {
         let here = b.horses as u32;
         let tied = here.min(crate::sim::building::RAIL_SPOTS.len() as u32);
-        for &u in &crate::sim::building::RAIL_SPOTS[..tied as usize] {
+        for (k, &u) in crate::sim::building::RAIL_SPOTS[..tied as usize].iter().enumerate() {
             let (x, y) = b.pose.world(u + 0.5, b.kind().front() + crate::sim::building::RAIL_OUT);
-            horse(frame, x, y, heading(b, 0.0, -1.0));
+            horse(frame, x, y, heading(b, 0.0, -1.0), id(b, k));
         }
     }
     // Spare horses kept at a farm, in its pen by the barn.
@@ -3246,7 +3252,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         });
         for k in 0..b.horses as usize {
             let a = time * 0.03 + k as f32 * 2.6 + b.pose.x;
-            horse(frame, px + a.cos() * r * 0.4, py + a.sin() * r * 0.4, a + std::f32::consts::FRAC_PI_2);
+            horse(frame, px + a.cos() * r * 0.4, py + a.sin() * r * 0.4, a + std::f32::consts::FRAC_PI_2, id(b, k));
         }
     }
     // The spare horses at the horse farms, in pairs: from a grazing spot
@@ -3274,51 +3280,41 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             let a = if t < 1.0 { heading(b, to.0 - from.0, to.1 - from.1) } else { heading(b, 1.0, 0.3) };
             for k in 0..(share - pair * 2).min(2) {
                 let (x, y) = b.pose.world(u + k as f32 * 1.0, v + k as f32 * 3.0);
-                horse(frame, x, y, a);
+                horse(frame, x, y, a, id(b, (pair * 2 + k) as usize));
             }
         }
     }
-    // The sheep at the sheep farms, each grazing slowly round a spot of its
-    // own in the pen: white, the head dark at full zoom.
-    // Pigs, pink, rooting about their pen.
-    for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::PigFarm).enumerate() {
+    // The sheep at the sheep farms, a flock walking their pen together:
+    // white, the head dark at full zoom. Pigs, pink, wandering it one by
+    // one, rooting about (`herd`).
+    for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::PigFarm | Kind::SheepFarm)).enumerate() {
+        let spot = |h: u32, m: f32| {
+            let (u, v) = b.pose.pen_spot(h, m);
+            b.pose.world(u, v)
+        };
+        let sheep = b.kind() == Kind::SheepFarm;
         for k in 0..b.flock as u32 {
             let h = hash2(k, s as u32, 93);
-            let (pu, pv) = b.pose.pen_spot(h, 3.0);
-            let at = |t: f32| b.pose.world(pu + t.cos() * 1.0, pv + (t * 0.6).sin() * 1.0);
-            let t = time * 0.07 + (h >> 20) as f32;
-            let (x, y) = at(t);
-            if let Some(out) = beasts.as_deref_mut() {
-                out.push(beast((x, y), at(t + 0.05), 1, h));
-                continue;
-            }
-            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-            frame.put(fx, fy, [222, 150, 150]);
-            if cam.zoom == 1 {
-                let head = if t.cos() > 0.0 { 1 } else { -1 };
-                frame.put(fx - head, fy, [206, 136, 136]);
-                frame.put(fx + head, fy, [176, 102, 104]);
-            }
+            let at = if sheep { herd::sheep(hash2(s as u32, 91, 0), k, b.flock as u32, time, spot) } else { herd::pig(h, time, spot) };
+            let ([body, side, head], kind) = if sheep { ([[222, 216, 200], [206, 200, 184], [70, 64, 60]], 0) } else { ([[222, 150, 150], [206, 136, 136], [176, 102, 104]], 1) };
+            grazer(frame, cam, beasts.as_deref_mut(), &at, kind, h, [(0, body), (-1, side), (1, head)]);
         }
     }
-    for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::SheepFarm).enumerate() {
-        for k in 0..b.flock as u32 {
-            let h = hash2(k, s as u32, 91);
-            let (pu, pv) = b.pose.pen_spot(h, 3.5);
-            let at = |t: f32| b.pose.world(pu + t.cos() * 1.5, pv + (t * 0.7).sin() * 1.5);
-            let t = time * 0.1 + (h >> 20) as f32;
-            let (x, y) = at(t);
-            if let Some(out) = beasts.as_deref_mut() {
-                out.push(beast((x, y), at(t + 0.05), 0, h));
-                continue;
-            }
-            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-            frame.put(fx, fy, [222, 216, 200]);
-            if cam.zoom == 1 {
-                let head = if t.cos() > 0.0 { 1 } else { -1 };
-                frame.put(fx - head, fy, [206, 200, 184]);
-                frame.put(fx + head, fy, [70, 64, 60]);
-            }
+}
+
+/// A pen's or a pasture's animal, if not the painting's (`beasts`) then the
+/// frame's: a pixel and, at full zoom, `marks` along its heading's side
+/// (pixels ahead, the colour).
+fn grazer(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast>>, at: &herd::At, kind: u8, h: u32, marks: [(i32, Rgb); 3]) {
+    if let Some(out) = beasts {
+        out.push(figure::Beast { x: at.x, y: at.y, heading: at.heading, kind, pick: (h >> 3 & 1) as u8, scale: 1.0 });
+        return;
+    }
+    let (fx, fy) = cam.to_frame(frame.w, frame.h, at.x, at.y);
+    let ahead = if at.heading.cos() > 0.0 { 1 } else { -1 };
+    for (k, (dx, colour)) in marks.into_iter().enumerate() {
+        if k == 0 || cam.zoom == 1 {
+            frame.put(fx + dx * ahead, fy, colour);
         }
     }
 }
@@ -3376,6 +3372,16 @@ fn sprite(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, reach: 
     }
     for (px, py, colour) in marks {
         frame.put(px, py, colour);
+    }
+}
+
+/// A horse at (x, y) facing `heading`, `len` world pixels from nose to tail,
+/// the painting's at the nearest view with it on (`beasts`; `h` picks its
+/// picture), else the frame's (`horse`).
+fn steed(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast>>, (x, y, heading): (f32, f32, f32), len: f32, h: u32) {
+    match beasts {
+        Some(out) => out.push(figure::Beast { x, y, heading, kind: figure::HORSE, pick: (h >> 3 & 1) as u8, scale: len / 7.0 }),
+        None => horse(frame, cam, x, y, heading, len),
     }
 }
 
@@ -3559,7 +3565,7 @@ pub(crate) fn wagon(u: f32, v: f32, cloth: bool, load: Option<Cargo>) -> Option<
 /// cart or a settlers' wagon on four, its horse before it with the driver
 /// riding it (the horse drawn under them). What is carried lies in the cart;
 /// a wagon goes under canvas.
-fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+fn carts_pass(game: &Game, cam: &Camera, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -3579,7 +3585,7 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         } else {
             sprite(frame, cam, x, y, a, 6.0, |u, v| wagon(u, v, cloth, load));
         }
-        horse(frame, cam, hx, hy, ha, 9.0);
+        steed(frame, cam, beasts.as_deref_mut(), (hx, hy, ha), 9.0, n.id);
     }
     // A cart its hauler has taken home for the night stands parked in the
     // road before the house, along it - a horse cart with its horse.
@@ -3595,7 +3601,7 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
             let (x, y) = p.world(side * 7.0 - 5.0, p.front() + 8.0);
             sprite(frame, cam, x, y, along, 6.0, |u, v| wagon(u, v, false, None));
             let (hx, hy) = p.world(side * 7.0 + 6.0, p.front() + 8.0);
-            horse(frame, cam, hx, hy, along, 9.0);
+            steed(frame, cam, beasts.as_deref_mut(), (hx, hy, along), 9.0, n.id);
         }
     }
 }
@@ -3638,15 +3644,9 @@ fn camps_pass(game: &Game, cam: &Camera, flicker: u32, frame: &mut Frame) {
     }
 }
 
-/// A pen's or pasture's animal for the painting (`figure::Beast`): where it
-/// is and where it is a moment on (its heading), of `kind`, its picture by
-/// its own hash.
-fn beast((x, y): (f32, f32), (nx, ny): (f32, f32), kind: u8, h: u32) -> figure::Beast {
-    figure::Beast { x, y, heading: (ny - y).atan2(nx - x), kind, pick: (h >> 3 & 1) as u8 }
-}
-
-/// Cattle, sheep and pigs inside their fences. Purely for the eye: each animal
-/// ambles slowly around a spot of its own, inside the ring.
+/// Cattle, sheep and pigs inside their fences. Purely for the eye: each cow
+/// ambles slowly around a spot of its own, inside the ring; the sheep go
+/// about it as a flock and the pigs one by one (`herd`).
 fn animals_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
@@ -3662,24 +3662,29 @@ fn animals_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Ve
             SHEEP => ([222, 216, 200], [70, 64, 60]),
             _ => ([214, 150, 140], [170, 110, 104]),
         };
+        // A spot of the pasture `m` pixels inside the ring.
+        let place = |h: u32, m: f32| {
+            let (a, r) = ((h & 1023) as f32 / 1023.0 * std::f32::consts::TAU, (((h >> 10) & 255) as f32 / 255.0).sqrt() * (reach - m).max(0.0));
+            (cx + a.cos() * r, cy + a.sin() * r)
+        };
         for k in 0..sweep.herd as u32 {
             let h = hash2(i as u32, k, 71);
-            // A home spot in the pasture, and a slow circle around it.
-            let (a, r) = ((h & 1023) as f32 / 1023.0 * std::f32::consts::TAU, ((h >> 10) & 255) as f32 / 255.0 * (reach - 2.0));
-            let at = |t: f32| (cx + a.cos() * r + t.cos() * 1.5, cy + a.sin() * r + (t * 0.7).sin() * 1.5);
-            let t = time * 0.12 + (h >> 18) as f32;
-            let (x, y) = at(t);
-            if !b.pose.contains(x, y, 2.0) {
-                if let Some(out) = beasts.as_deref_mut() {
-                    out.push(beast((x, y), at(t + 0.05), match sweep.animals { SHEEP => 0, CATTLE => 2, _ => 1 }, h));
-                    continue;
+            // The cattle each round a home spot of its own; the sheep a flock
+            // and the pigs wandering (`herd`).
+            let at = match sweep.animals {
+                CATTLE => {
+                    let (hx, hy) = place(h, 2.0);
+                    let at = |t: f32| (hx + t.cos() * 1.5, hy + (t * 0.7).sin() * 1.5);
+                    let t = time * 0.12 + (h >> 18) as f32;
+                    let ((x, y), (nx, ny)) = (at(t), at(t + 0.05));
+                    herd::At { x, y, heading: (ny - y).atan2(nx - x) }
                 }
-                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-                frame.put(fx, fy, body);
-                if cam.zoom == 1 {
-                    frame.put(fx + 1, fy, if sweep.animals == SHEEP { body } else { spot });
-                    frame.put(fx + if t.cos() > 0.0 { 2 } else { -1 }, fy, spot);
-                }
+                SHEEP => herd::sheep(hash2(i as u32, 71, 0), k, sweep.herd as u32, time, place),
+                _ => herd::pig(h, time, place),
+            };
+            if !b.pose.contains(at.x, at.y, 2.0) {
+                let kind = match sweep.animals { SHEEP => 0, CATTLE => 2, _ => 1 };
+                grazer(frame, cam, beasts.as_deref_mut(), &at, kind, h, [(0, body), (1, if sweep.animals == SHEEP { body } else { spot }), (2, spot)]);
             }
         }
     }

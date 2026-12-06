@@ -4024,7 +4024,8 @@ impl Game {
 
     /// A worker's round of a work yard: each spot in turn, a share of the
     /// batch at each, drifting between them (a second worker half a round
-    /// behind, and at the anvil on the other side).
+    /// behind, and at the anvil on the other side). Where each keeps their
+    /// own place (`Kind::fixed_places`), the spot of their rank, all day.
     fn walk_spots(&mut self, n: &mut Npc, ticks: u32) {
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return };
         let pose = b.pose;
@@ -4033,9 +4034,10 @@ impl Game {
             return;
         }
         let round = ticks.max(WORK_ROUND_MIN);
-        let second = self.boat_of(n) % 2 == 1;
+        let fixed = pose.kind.fixed_places();
+        let second = !fixed && self.boat_of(n) % 2 == 1;
         let t = (n.work + if second { round / 2 } else { 0 }) % round;
-        let si = (t as usize * spots.len()) / round as usize;
+        let si = if fixed { self.boat_of(n) % spots.len() } else { (t as usize * spots.len()) / round as usize };
         let s = spots[si];
         let place = |s: &Spot| if second { s.striker.unwrap_or(s.stand) } else { s.stand };
         let stand = place(&s);
@@ -4053,7 +4055,8 @@ impl Game {
         let (x, y) = if self.clear_walk((n.x, n.y), (x, y)) {
             (x, y)
         } else {
-            let earlier: Vec<(f32, f32)> = spots[..si].iter().map(|s| pose.yard_point(place(s))).collect();
+            // (A fixed place has no round to go back along.)
+            let earlier: Vec<(f32, f32)> = spots[..if fixed { 0 } else { si }].iter().map(|s| pose.yard_point(place(s))).collect();
             pose.way_to((n.x, n.y), (x, y), &earlier, &|a, b| self.clear_walk(a, b))
         };
         (n.tx, n.ty) = (x, y);

@@ -291,7 +291,17 @@ pub const M_PLANK: u8 = 136;
 /// and the joints between them. Walked over (`floor`), a bridge's
 /// (`is_bridge`), at a stone road's pace (`World::pace_at`).
 pub const M_DECK_STONE: u8 = 139;
-pub const MATERIALS: usize = 142;
+/// A stone quarry's open pit (the owner, 2026-12-06: "a "quarry" open pit
+/// like design for stone"): its floor at the bottom, its cut faces lit and
+/// in shade, the ledges stepped down to it and the worked ground round the
+/// lip; a block lying where it was cut, lit and shaded; the derrick's boom
+/// overhead. A floor (`floor`): it throws no shadow, and its quarrymen walk
+/// all of it, round the blocks and under the boom.
+pub const M_QUARRY: u8 = 142;
+/// Dressed stone stacked in a stone quarry's yard and on its banker stones,
+/// and its shaded edge.
+pub const M_CUT_STONE: u8 = 150;
+pub const MATERIALS: usize = 152;
 
 /// A stone bridge's deck?
 #[inline]
@@ -311,6 +321,12 @@ pub fn is_pit(c: u8) -> bool {
     (M_PIT..M_PIT + 5).contains(&c) || (M_CRYSTAL_PIT..M_CRYSTAL_PIT + 5).contains(&c)
 }
 
+/// Part of a stone quarry's pit?
+#[inline]
+pub fn is_quarry(c: u8) -> bool {
+    (M_QUARRY..M_QUARRY + 8).contains(&c)
+}
+
 /// Part of a stone wall, which the dead cannot climb?
 #[inline]
 pub fn is_stone_wall(c: u8) -> bool {
@@ -323,11 +339,12 @@ pub fn is_wall(c: u8) -> bool {
     matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE) || is_stone_wall(c)
 }
 
-/// A yard's or work floor's trodden ground, or a yard's low rail, or a trap:
+/// A yard's or work floor's trodden ground, or a yard's low rail, or a trap,
+/// or a stone quarry's pit:
 /// stood on, but dear to walk across.
 #[inline]
 pub fn floor(c: u8) -> bool {
-    c == M_YARD || c == M_RAIL || (M_PLANK..M_PLANK + 3).contains(&c) || is_trap(c) || stone_deck(c)
+    c == M_YARD || c == M_RAIL || (M_PLANK..M_PLANK + 3).contains(&c) || is_trap(c) || stone_deck(c) || is_quarry(c)
 }
 
 /// Does this cover stand up from the ground - a building, not its garden,

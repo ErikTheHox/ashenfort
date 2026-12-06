@@ -850,6 +850,18 @@ the node, keeping its turn; `check_place` refuses one whose middle is off its pi
 and tool shed round it; `Kind::gin` and `Kind::track` give its gin and track their places
 (`SULPHUR_GIN`, `SULPHUR_TRACK`), and `SULPHUR_SPOTS` its miners' round.
 
+**A stone quarry's pit** (2026-12-06). The stone quarry keeps the mines' footprint (`MINE`,
+`MINE_UPGRADED`), its parts drawn its own way: part 0 the pit (`Pose::quarry`), part 2 the
+derrick's ground (`Pose::derrick`), the boom over both (`Pose::boom`, `DERRICK_MAST`,
+`DERRICK_TIP`, `DERRICK_LEGS`), all in the `M_QUARRY` materials but the mast and legs: no
+outline, a floor (`world::floor`, by way of `world::is_quarry`), so walked and without a
+shadow - and painted, unlike a floor (`render` `hollow`; `tests/painted_plans.rs` puts them in the
+plan). Its yard's dressed stone is `M_CUT_STONE`. It has no track (`yards_pass`). Its workers
+keep one spot each (`Kind::fixed_places`): `walk_spots` takes the spot of their rank
+(`QUARRY_SPOTS`, eight for the upgraded quarry's crew) instead of going round, with no round to
+fall back along when the walk there is blocked. It is not a `pit_quarry`: its gin, its node and
+the save's mined-stone check stay the mines'.
+
 **Towers on walls.** `Game::fit_tower` (the build ghost's) sets a tower near
 a wall onto its centre line, facing in. `can_place` lets a tower stand on wall pixels, and
 `place_with` cuts them away first (`wall_under`, `cut_wall` - shared with `cut_gate`, a stair
@@ -2202,6 +2214,9 @@ is what a horse farm breeds for. Mines and horse farms first clear the trees fro
 (`clearing_yard`, `Pose::tree_in_gin`, `Building::yard_clear`). Where they are and what they do -
 walking a mine's gin while its miners are at work, resting in its pen, going about a horse farm's pen in
 pairs between grazing spots and the bales - is only drawn (`horses_pass`), from the time.
+Every horse is drawn through `steed`: the painting's at the nearest view with it on, else the
+frame's. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
+2026-12-06): a pig from spot to spot of its fence, a flock walking together.
 
 ## Stores and carrying
 
