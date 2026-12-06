@@ -74,7 +74,11 @@ fn asked(args: &[String]) -> Result<Asked, String> {
         selftest: value("--selftest"),
         town,
         painted: flag("--painted"),
-        cpu_fog: flag("--cpu-fog"),
+        cpu_fog: {
+            // (The painted trees as before 2026-12-06, to compare.)
+            painted::EACH_FRAME.store(flag("--trees-each-frame"), std::sync::atomic::Ordering::Relaxed);
+            flag("--cpu-fog")
+        },
     })
 }
 

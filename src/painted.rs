@@ -25,6 +25,13 @@ use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapF
 use macroquad::prelude::*;
 use rayon::prelude::*;
 
+mod woods;
+
+/// `--trees-each-frame`: each tree drawn each frame and the woods a
+/// texture from afar, as before the trees were kept on the graphics card
+/// in pieces (`woods`, 2026-12-06) - to compare the two.
+pub static EACH_FRAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// The engine's quads, as its own shader takes them: the place on the
 /// texture and the colour they are drawn in.
 pub(crate) const VERTEX: &str = "#version 100
@@ -426,6 +433,37 @@ fn fade(days: f32, roll: f32) -> f32 {
     let at = (roll - 0.5) * 0.75;
     smoothstep(at - 0.125, at + 0.125, days)
 }
+/// A standing tree's picture: its cell of the atlas - or two while it
+/// fades from one season's look to the next (`fade`): the barer drawn
+/// whole, the leafier over it as much as it shows, so the leaves fall from
+/// the branches and come back on them - and how it is turned: the same
+/// picture, the same way round, every time.
+fn pictured(t: &ashenfort::world::Tree, before: usize, after: usize, days: f32) -> ((usize, usize), Option<((usize, usize), f32)>, f32) {
+    let h = hash2(t.x as u32, t.y as u32, 4711);
+    // Conifers are spruces; of the two broadleaves the rarer a birch, the
+    // other an oak or, one in four, a maple.
+    let kind = match t.species {
+        2 => 3,
+        1 => 1,
+        _ if h % 4 == 0 => 2,
+        _ => 0,
+    };
+    let pick = (h >> 8) as usize % TREES[kind].len();
+    let turn = ((h >> 16) & 1023) as f32 / 1024.0 * std::f32::consts::TAU;
+    let w = fade(days, (hash2(t.x as u32, t.y as u32, 4712) & 255) as f32 / 256.0);
+    let (from, to) = (cell_of(kind, before, pick), cell_of(kind, after, pick));
+    let (base, top) = if from == to || w >= 1.0 {
+        (to, None)
+    } else if w <= 0.0 {
+        (from, None)
+    } else if after == 2 {
+        (to, Some((from, 1.0 - w)))
+    } else {
+        (from, Some((to, w)))
+    };
+    (base, top, turn)
+}
+
 /// A cell of the trees' atlas, each picture `CELL - 2 * MARGIN` across in
 /// the middle of its cell, so that the smaller copies (the mipmaps) of one do
 /// not take in the next: `cell_of`.
@@ -504,6 +542,11 @@ pub struct Painted {
     /// What is painted, before the light and the fog (`SHADE`), the
     /// window's size.
     painting: Option<RenderTarget>,
+    /// The trees kept on the graphics card in pieces of the map (`woods`).
+    pieces: woods::Woods,
+    /// Each tree drawn each frame, and the woods a texture from afar, as
+    /// before the pieces (`EACH_FRAME`).
+    each_frame: bool,
 }
 
 /// A texture of the frame's size, made anew when the frame's size changes,
@@ -1129,6 +1172,8 @@ impl Painted {
             crown_bytes: Vec::new(),
             lands: Default::default(),
             land_bytes: Default::default(),
+            pieces: woods::Woods::new(),
+            each_frame: EACH_FRAME.load(std::sync::atomic::Ordering::Relaxed),
             veins: Veins::default(),
             made: Made::default(),
             painting: None,
@@ -1209,8 +1254,9 @@ impl Painted {
         let (hemp, snow) = (shown & (7 << 17) != 0, shown & (1 << 20) != 0);
         // From afar, the woods: each kind's share of the pixels round each,
         // softened as the bare ground is, and how lit their crowns are.
+        let kept = !self.each_frame;
         let far = cam.zoom >= FOREST_ZOOM;
-        if far {
+        if far && !kept {
             let woods = &renderer.woods;
             let at = |x: usize, y: usize| woods[y.min(fh - 1) * fw + x.min(fw - 1)] as u32;
             self.crown_bytes.resize(fw * fh * 4, 0);
@@ -1252,6 +1298,12 @@ impl Painted {
             let p = render_target(size.0, size.1);
             p.texture.set_filter(FilterMode::Nearest);
             self.painting = Some(p);
+        }
+        // The trees' pieces painted that this view needs (`woods`), before
+        // the painting itself is begun.
+        let view = woods::View { origin: (ox, oy), zoom: cam.zoom, size: (fw, fh), dots: ((px * dpi).round() as u32).max(1) };
+        if kept {
+            self.pieces.keep(game, &view, &self.trees, &self.tone);
         }
         let painting = self.painting.clone();
         set_camera(&Camera2D { render_target: painting.clone(), ..Camera2D::from_display_rect(Rect::new(0.0, 0.0, sw, sh)) });
@@ -1370,7 +1422,7 @@ impl Painted {
         // The season: the trees' look before and after the nearest
         // season's first moment, and how many days from it (`turning`).
         let (before, after, days) = turning(&game.clock);
-        if let Some(crowns) = self.crowns.as_ref().filter(|_| far) {
+        if let Some(crowns) = self.crowns.as_ref().filter(|_| far && !kept) {
             tiled(&self.forest, FOREST_TILE);
             for (name, wood) in ["oak", "birch", "spruce"].into_iter().zip(&self.woods) {
                 self.forest.set_texture(name, wood[before].clone());
@@ -1395,35 +1447,10 @@ impl Painted {
         let (cx0, cx1) = (cell(ox as f32 - reach), cell(ox as f32 + fw as f32 * z + reach));
         let (cy0, cy1) = (cell(oy as f32 - reach), cell(oy as f32 + fh as f32 * z + reach));
         let mut trees = Vec::new();
-        for cy in (cy0..=cy1).filter(|_| !far) {
+        for cy in (cy0..=cy1).filter(|_| !far && !kept) {
             for cx in cx0..=cx1 {
                 let Some(t) = w.standing(cy * cols + cx) else { continue };
-                let h = hash2(t.x as u32, t.y as u32, 4711);
-                // Conifers are spruces; of the two broadleaves the rarer a
-                // birch, the other an oak or, one in four, a maple.
-                let kind = match t.species {
-                    2 => 3,
-                    1 => 1,
-                    _ if h % 4 == 0 => 2,
-                    _ => 0,
-                };
-                let pick = (h >> 8) as usize % TREES[kind].len();
-                let turn = ((h >> 16) & 1023) as f32 / 1024.0 * std::f32::consts::TAU;
-                // Its look, or two while it fades from one to the other
-                // (`fade`): the barer drawn whole, the leafier over it as
-                // much as it shows - so the leaves fall from the branches,
-                // and come back on them.
-                let w = fade(days, (hash2(t.x as u32, t.y as u32, 4712) & 255) as f32 / 256.0);
-                let (from, to) = (cell_of(kind, before, pick), cell_of(kind, after, pick));
-                let (base, top) = if from == to || w >= 1.0 {
-                    (to, None)
-                } else if w <= 0.0 {
-                    (from, None)
-                } else if after == 2 {
-                    (to, Some((from, 1.0 - w)))
-                } else {
-                    (from, Some((to, w)))
-                };
+                let (base, top, turn) = pictured(&t, before, after, days);
                 trees.push((t.cx(), t.cy(), t.r(), base, top, turn));
             }
         }
@@ -1532,6 +1559,9 @@ impl Painted {
             if let Some((cell, k)) = top {
                 sprite(x, y, r, cell, turn, Color::new(1.0, 1.0, 1.0, k));
             }
+        }
+        if kept {
+            self.pieces.lay(&view, game.world.size, px);
         }
 
         // Onto the window, lit and fogged.
