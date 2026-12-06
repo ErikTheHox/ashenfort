@@ -5164,6 +5164,8 @@ then you will continue your taks, it is for me to learn spelling
 Make the stone texture to be more "cut stone" i mean the texture for the stone road, it feals of nboe so redo it with a slighly mroe cut stone instead.
   (Asked: which view - both, the painted texture and the pixel art, so they match; the cut - setts in rows, squared stones about twice as long as wide, each row offset like brickwork, the lengths a little uneven, tight joints. Both as recommended.)
 give me a artifact for it
+i want the pictures to be in the high end pixel version of the game, right of the bat the old texture looked better, can we try to get cobble stone that is tighter in the textyure,. less dirt,maybe even a lightly edgy
+  (Asked: the pictures - the painted view only; the pixel art - tight, slightly angular cobbles to match; the way - three painted candidates in the artifact to pick from. All as recommended.)
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
