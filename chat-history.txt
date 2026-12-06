@@ -5270,6 +5270,9 @@ when tabbing in the stats menu i want the next menu item to be selected. i mean 
   Tab sets: Set it, then move (Recommended)
   Direction: Both (Recommended)
 the smoke still have some artifact of shadow like properties before disaperaing
+tell me tegh wustion again
+do toyr recomendations and continue
+continue
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it

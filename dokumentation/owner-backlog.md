@@ -82,6 +82,9 @@ with your session's id while you work on it, and strike it through (with the PR)
 35. ~~**Smoke's tail still like a shadow** (2026-12-06: "the smoke still have some artifact of shadow like
     properties before disaperaing").~~ (2026-12-06: the tail fades to a pale grey, 206 not 140, a haze
     over the ground in both looks; this PR)
+36. **Faster far zooms: the fog of war on the graphics card** (2026-12-06: "reserch how we can do the render
+    better, how can we render the world faster" - "do toyr recomendations and continue"). Phase 1 of the
+    render research's option 1; clouds and light after. (taken: dev-1a, branch `gpu-fog`)
 
 The owner's choices for the interface (2026-11-20): the mock-up's screens (top bar, time
 controls, build tabs, left buttons, minimap) in one go; the left buttons open the town screen,

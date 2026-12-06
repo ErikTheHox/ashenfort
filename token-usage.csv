@@ -123,6 +123,13 @@ msg_011ChkP3emhVsrygxhg1pwmk,2026-12-06T11:19:01.335Z,claude-opus-5-5,-home-clau
 msg_011ChkP3o1JCeAZHSnxkA3Mq,2026-12-06T11:19:03.874Z,claude-opus-5-5,-home-claude-dev/f81eeb53-d847-4e8b-9c9b-c322c7d80bd8.jsonl,2,295,228820,265,78,dev-1a
 msg_011ChkP4C6NCA6yvTQCWiH3c,2026-12-06T11:19:12.143Z,claude-opus-5-5,-home-claude-dev/f81eeb53-d847-4e8b-9c9b-c322c7d80bd8.jsonl,2,280,229115,598,0,dev-1a
 msg_011ChkP51n2qxUHqRZGrGEkL,2026-12-06T11:19:22.210Z,claude-opus-5-5,-home-claude-dev/f81eeb53-d847-4e8b-9c9b-c322c7d80bd8.jsonl,2,686,229395,540,31,dev-1a
+msg_011ChkP6B1vx8kxRk8w3XKae,2026-12-06T11:19:35.970Z,claude-opus-5-5,-home-claude-dev/f81eeb53-d847-4e8b-9c9b-c322c7d80bd8.jsonl,2,641,230081,208,0,dev-1a
+msg_011ChkP6M9PQk6BF9PtnkBrX,2026-12-06T11:19:40.955Z,claude-opus-5-5,-home-claude-dev/f81eeb53-d847-4e8b-9c9b-c322c7d80bd8.jsonl,2,347,230722,463,0,dev-1a
+msg_011ChkSMXwYB4XZDaKapkkPN,2026-12-06T12:02:27.966Z,claude-opus-5-5,-home-claude-dev/f81eeb53-d847-4e8b-9c9b-c322c7d80bd8.jsonl,2,55,231532,428,103,dev-1a
+msg_011ChkSUhUTq4WX13CWkigew,2026-12-06T12:04:16.153Z,claude-opus-5-5,-home-claude-dev/f81eeb53-d847-4e8b-9c9b-c322c7d80bd8.jsonl,4,13,232015,1550,1379,dev-1a
+msg_011ChkSWoRD1DnVx9XkaYusE,2026-12-06T12:04:30.337Z,claude-opus-5-5,-home-claude-dev/f81eeb53-d847-4e8b-9c9b-c322c7d80bd8.jsonl,4,1666,232028,209,95,dev-1a
+msg_011ChkSWxmXc8TJV9o9uPFjW,2026-12-06T12:04:32.885Z,claude-opus-5-5,-home-claude-dev/f81eeb53-d847-4e8b-9c9b-c322c7d80bd8.jsonl,2,1130,233694,186,0,dev-1a
+msg_011ChkSX9TiT6aXbcM9NiM65,2026-12-06T12:07:04.841Z,claude-opus-5-5,-home-claude-dev/f81eeb53-d847-4e8b-9c9b-c322c7d80bd8.jsonl,4,6933,472942,3365,2591,dev-1a
 msg_011Ch4ddGmZCpPSSKoVywNAc,2026-11-15T11:26:35.790Z,claude-fable-5-2,-mnt-f-dev-final-defense/52ae4a4a-ef45-4f5a-b57b-129bbe9215b8.jsonl,2,17612,27724,938,285,main
 msg_011Ch4deDYcPnZGB3Cd8Vj76,2026-11-15T11:28:21.276Z,claude-fable-5-2,-mnt-f-dev-final-defense/52ae4a4a-ef45-4f5a-b57b-129bbe9215b8.jsonl,2,2267,45336,9059,8378,main
 msg_011Ch4dnRG3AkvrQMBsLNGWv,2026-11-15T11:30:05.341Z,claude-fable-5-2,-mnt-f-dev-final-defense/52ae4a4a-ef45-4f5a-b57b-129bbe9215b8.jsonl,2,10368,47603,8119,6964,main
