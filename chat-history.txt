@@ -5353,6 +5353,7 @@ rotating picutres of trees and crops, i want the 2d top down look we have now
 how to solve it i mean 3d games exist?
   (Answer to the plan, A nothing worked out beyond the map's edge, B the standing world kept on the graphics card in pieces, C the light by the card, D what moves, E fields as single plants: go, A then B.)
 go all out, you are quite good at this so do anything you feal is the right goal i pre approve it all
+how is it going?, can we build a test version?
 
 == Session 25ce22bb (2026-12-06) ==
 right now i have people running back and forth between an old kitchen tent and to a barn in myu city center. they just move things back and forth, find out why and fix it
@@ -6224,3 +6225,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-06 21:53 UTC  PR #373: The painted world far out - the plan (painted-far-plan.md: the standing world kept on the graphics card in pieces, far levels from the same pictures, the light by the card, fields as single plants) and its first phase: nothing worked out beyond the map's edge (on a 4,096 map a 4K screen is 87% dark at 1:4), the picture on the map the same byte for byte
 2026-12-06 21:58 UTC  PR #374: A site is staked out - a pale dashed cord round its footprint and a stake at every corner till it stands, in both looks
 2026-12-06 22:12 UTC  PR #375: The lines between farms' land wander - up to 9 px to either side of the straight line between two barns, over 40 px or so, and a wheat farm's potatoes meet its wheat the same way; the land still fits together, and the unsown lines down the middle between two farms are gone (both looks)
+2026-12-06 23:37 UTC  PR #376: The painted trees kept on the graphics card - the map in pieces painted by the card, a set to each step of the zoom, a tree drawn only when its piece changes (28 to 140 ms of a 4K frame to 2); the shadows cast by the card as the pieces are laid; from 1:4 out the woods are the same single trees grown small, not a tiled picture; --trees-each-frame the old way

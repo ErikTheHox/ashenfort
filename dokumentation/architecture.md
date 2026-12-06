@@ -3667,7 +3667,8 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      and the birch wood are the look before and after the nearest season's first moment
      (`turning`, `LOOK`: spring and summer one look, then autumn, winter), the one after mixed
      in by `turn` over the day round it. The trees
-     one by one (7 and 8) are not drawn there.
+     one by one (7 and 8) are not drawn there. (Since 2026-12-06 only with
+     `--trees-each-frame`: the woods from afar are the kept trees too, below.)
   5. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
      first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
      behind it, and is the frame's to draw wherever it is; a picture painted past its footprint
@@ -3692,6 +3693,44 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      moment (`turning`: not the first spring's, a new game's) it fades to the next over a
      quarter of a day at a moment from a second hash of its place (`fade`): both looks drawn,
      the barer whole and the leafier over it by its share, their shadows each by its share.
+     **Kept on the graphics card** (2026-12-06, `painted/woods.rs`, `painted-far-plan.md`
+     phase B; `--trees-each-frame` draws 7 and 8 a picture a tree each frame as before, and
+     4 from afar): the map in pieces of `WOODS_PIECE` (256) texels at the density of one step
+     of the zoom ladder (`Key`: 64 world pixels across at four screen pixels to a world
+     pixel, 256 at one, 2,048 at 1:8), each a render target the card painted with every tree
+     on it, as 8 draws them. A frame lays the pieces in view, a quad each (`Woods::lay`),
+     one to one; the processor draws a tree only when its piece is painted (`Woods::keep`):
+     - **when** it is missing (first in view), when its trees have changed - each piece in
+       view has its squares of the tree map summed again, `WOODS_LOOKED` squares a frame,
+       on from the piece the last frame stopped in (`in_turn`), and is painted again when
+       the sum differs (felled, grown, built over: nothing in the game or the saves tells
+       it) - and when its look has (`Look`: the season's turn in 64ths of a day while the
+       trees fade, one day in a season's eight - 32nds at 1:2, 16ths from 1:4 out; the snow
+       in 32 steps);
+     - **how much**: `WOODS_PICTURES` (24,000) tree pictures a frame over all pieces, a
+       piece over as many frames as it takes (`Job`), the old one shown meanwhile; first the
+       pieces in view with nothing to show, from the view's middle out (while there are
+       any, those only and `WOODS_BARE`, 240,000, a frame: a loaded game's woods fill in
+       over a few frames - all in one, the game stood still for seconds), then those with a
+       stand-in - another level's piece of the same ground, shrunk or stretched
+       (`stand_ins`: a step of the zoom) - then the stale, and with a quarter of the share
+       the pieces a piece round the view and the next level out (so a step out finds its
+       pieces painted). `WOODS_KEPT` pieces at most, the longest unseen dropped;
+     - **the shadows** turn with the hour and are not in the pieces (painted in, every piece
+       in view was painted again each time the sun moved: at 1:2 the painting never rested).
+       A piece nearer than `FOREST_ZOOM` has a second target, its trees' shapes as dark as
+       their shadows, the trees sorted by size into its four channels (`SIZES`, `SHAPE`);
+       laid before any crown, each piece a shadow's reach beyond its edge (`REACH`), the
+       shader (`SHADOW`) reads each channel its size's radius times the sun's lowness back
+       toward the sun and darkens by all four, as black pictures over each other did. A
+       shadow lies up to 0.6 world pixels times that lowness (0.35 to 0.95) from where a
+       tree of exactly its size cast it (16 sizes, four channels);
+     - **the picture**: at four, two and one screen pixel to a world pixel and at 1:2 as
+       before but for the shadows' edges (the owner's autosave at 3840 x 2070, kept against
+       each frame's: a mean of 0.02 to 0.15 levels of 255 apart, single pixels up to 64 at
+       crowns' and shadows' edges). From 1:4 out the woods are now the same single trees
+       grown small, not `forest_*.png`: no swap of one picture of the woods for another on
+       the way out.
      A spruce's is summer's all year. A crown is `r * PAINTED_CROWN` across.
      The trees are drawn with `TREE`, `OVER` whitened by `Clock::snow` where a picture is
      lit (its brightness, broken by `tone`), as the frame whitens its lit crowns most; a

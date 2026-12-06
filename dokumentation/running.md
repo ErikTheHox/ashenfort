@@ -455,6 +455,10 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`. With `--town HOU
 2026-12-05) it is the ready-made town instead, the view on its hall; with `--painted`, the
 painted world on (`F3`; any game started with `--painted` opens with it on).
 
+`--trees-each-frame` (since 2026-12-06): the painted trees drawn a picture a tree each frame
+and the woods from afar as a tiled texture, as before they were kept on the graphics card in
+pieces of the map (`architecture.md`, *Kept on the graphics card*). For comparing the two.
+
 `--cpu-fog` (since 2026-12-06): the fog of war drawn by the processor, as before, not by the
 graphics card (`architecture.md`, *Renderer*). For comparing the two:
 `ashenfort --town 100 --size 4096` and the same with `--cpu-fog`, the debug line's drawing time
@@ -1281,6 +1285,11 @@ Run by hand:
 - `drawn_after_the_fog_is_marked`: While the window fogs the frame (`Renderer::gpu_fog`), what is drawn after the fog - the war map, the bubbles, the interface's marks - is marked, so the window leaves it unfogged; nothing before it is. A blend after it lies over the ground fogged first, as on the processor, so out of sight it does not show the ground unfogged.
 - `smoke_on_a_hole_keeps_its_light_and_lets_green_show`: Painted (a hollow frame), smoke blended onto a hole keeps the light there (`Frame::under`), and a selected building's green blended over faint smoke still shows nearly whole (the owner, 2026-12-06).
 - `a_puff_at_no_alpha_leaves_a_hole_alone`: a blend at no alpha - a puff of smoke in its last moment - leaves a hole of a hollow frame open, with its light (2026-12-06: it laid its grey as the light, a puff-shaped shadow on the painting).
+- `a_views_pieces_cover_it_edge_to_edge_on_the_map` (the window's tests, `painted/woods.rs`): at every step of the zoom ladder a kept piece of the woods is a whole number of world pixels and of texels, a view's pieces cover all of it that is on the map once and none lies off it, and the step out shows as much more round the same middle as its level is coarser.
+- `the_hour_turns_the_shadows_not_a_pieces_look`: a kept piece's look is the same at midnight, noon and in the evening of a day in mid-season; shadows none by night, short and straight up the map at noon, longer later.
+- `a_pieces_look_steps_with_the_seasons_turn`: over the day round autumn's first moment a kept piece's look changes 64 times at one world pixel to a frame pixel, 32 at two, 16 from afar; not once two days later, nor in the first spring.
+- `every_piece_is_looked_over_in_turn`: 14 pieces of 44 rows at 120 rows a frame have all had their trees summed again within six frames (`in_turn`; from every seventh piece each frame, four of each seven never had).
+- `a_trees_shadow_is_cast_by_nearly_its_own_radius`: each of the 16 sizes of tree casts its shadow by a radius within 0.6 world pixels of its own, and no shadow falls further than the pieces' shadows are laid beyond their edges.
 - `the_dark_beyond_the_map_is_copied_as_it_would_be_lit`: `render::on_map` is the frame's pixels whose middle lies on the map; by night, the dark beyond the map's edge that the light copies in where nothing was drawn (`Beyond`) is the dark it makes pixel by pixel where something was (2026-12-06, `painted-far-plan.md`, phase A).
 
 ### `src/render/palette.rs` (1)

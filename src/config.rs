@@ -3241,6 +3241,34 @@ pub const FOREST_ZOOM: i32 = 4;
 /// owner, 2026-12-06: "can we go back to handle more like individual
 /// plants") - a plant is 4 to 6 world pixels.
 pub const FIELD_ZOOM: i32 = 4;
+/// The painted trees are kept on the graphics card in pieces of the map
+/// (`painted/woods.rs`, 2026-12-06; `dokumentation/painted-far-plan.md`,
+/// phase B), each a texture this many texels across at most (fewer where
+/// the screen's pixels to a world pixel do not divide it: a piece is a
+/// whole number of world pixels). Smaller: more pieces to lay a frame, but
+/// less to paint when one comes into view.
+pub const WOODS_PIECE: u32 = 256;
+/// The pieces kept at most (a quarter of a megabyte each on the card, and
+/// as much again for a near piece's shadows: 512 MB at the very most, a
+/// browser's 128); the longest unseen are dropped first. A 3840 x 2070
+/// screen shows about 135 of a level and wants some 190 with those round it.
+pub const WOODS_KEPT: usize = if IN_BROWSER { 256 } else { 1024 };
+/// The tree pictures drawn into pieces in a frame, about (0.2 to 0.3
+/// microseconds each on the processor, one core; up to 1 with the machine
+/// busy) - for pieces in view; a quarter of it for those painted ahead,
+/// round the view and a step of the zoom out.
+pub const WOODS_PICTURES: usize = 24_000;
+/// And in a frame with a piece in view that has nothing to show - not its
+/// own picture nor another level's of its ground: a game just loaded, a
+/// leap across the map. Those pieces only, from the view's middle out: the
+/// woods fill in over a few frames (a 4K screen of forest at 1:2 is 1.9
+/// million pictures: eight frames) rather than the game standing still for
+/// all of them (measured: 1.9 s there, 3.4 s for a 16,384 map straight to
+/// 1:8, the machine busy).
+pub const WOODS_BARE: usize = 240_000;
+/// The squares of the tree map looked over in a frame for trees felled,
+/// grown or built over since their piece was painted.
+pub const WOODS_LOOKED: usize = 120_000;
 /// The painted woods from afar repeat every this many world pixels (512
 /// painted pixels, two to a world pixel).
 pub const FOREST_TILE: f32 = 256.0;

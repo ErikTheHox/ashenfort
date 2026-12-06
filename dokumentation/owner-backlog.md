@@ -100,9 +100,10 @@ with your session's id while you work on it, and strike it through (with the PR)
     next, by what PAINTING shows on the owner's PC: the land's shares and the light worked out by the
     graphics card. **The plan** (2026-12-06: "i want the high resolution perfect pixel look for
     everything ... induvidual crops, same for trees ... "LOD" levels", "go all out"):
-    `painted-far-plan.md` - A, nothing worked out beyond the map's edge (this PR); B, the standing
-    world kept on the graphics card in pieces; C, the light by the card; D, what moves; E, fields as
-    single plants.
+    `painted-far-plan.md` - ~~A, nothing worked out beyond the map's edge~~ (#373); B, the standing
+    world kept on the graphics card in pieces - ~~the trees~~ (2026-12-06: 28 to 140 ms of a frame
+    to 2; the woods from afar now the same trees, the shadows cast by the card), the ground next;
+    C, the light by the card; D, what moves; E, fields as single plants.
 40. **Painted fields plant by plant** (2026-12-06: "The farms are strange, they look like I-frame that
     the farm fields are not part of this world. can we go back to handle more like individual plants or
     how does the houses do it" - "none straight lines close to straight but it it is manual work not
