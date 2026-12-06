@@ -25,6 +25,12 @@ The animals (2026-12-06, `../npc-fidelity-plan.md`, *The animals*):
 - `pigs_cattle.png` - above, a pig farm's pen of 12; below, a pasture's cattle (set on a test
   farm's field by the patch, so on rock); left pixel art, right painted.
 - `animals_1x.png` - the two pens at 1x (a screen pixel to a world pixel), four times enlarged.
+- `pens_moving.png` - a sheep farm's 16, a pig farm's 12 and a horse farm's 6 at 1x, five times
+  enlarged; above the frame's, below the painting's (2026-12-06): the sheep a flock
+  (`render/herd.rs`), the horses painted.
+- `horses.png` - the two horses' plans (above) and as PixelLab painted them (below), on grass.
+- `horse_sizes.png` - the two drawn as in the game, turned: 7 pixels long (a pen's), 9 (a
+  cart's), and both magnified; a cow at the end.
 
 Made with the selftest on a test town (`--selftest FILE --town 40 --painted`) and a patch,
 not kept, that put the camera on a woodcutter or set six skeletons by the hall; the animals'

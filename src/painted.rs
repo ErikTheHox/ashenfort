@@ -342,7 +342,7 @@ void main() {
 /// from straight above with its front up the picture. A villager's body,
 /// head, hand, axe and log bundle; a skeleton's shoulders, skull, hand and
 /// rusted blade; then the animals (2026-12-06), two pictures of each: a
-/// sheep, a pig and a cow (`BEAST`).
+/// sheep, a pig, a cow and a horse (`BEAST`).
 const PEOPLE: &str = "people";
 const PART: f32 = 128.0;
 const BODY: usize = 0;
@@ -365,10 +365,11 @@ const SKIN: [f32; 3] = [147.0, 113.0, 89.0];
 /// World pixels of a tool to a pixel of the frame figure's (`figure::swing`).
 const TOOL_PX: f32 = 1.5;
 /// The animals' first cell (`figure::Beast`: by kind, two pictures each),
-/// and how many world pixels each kind's cell is drawn across: a sheep or a
-/// pig some 5 from nose to tail, a cow 7 (a horse is 7 to 9).
+/// and how many world pixels each kind's cell is drawn across (times the
+/// beast's `scale`): a sheep or a pig some 5 from nose to tail, a cow 7, a
+/// horse 7 as the frame's in a pen (9 in a cart's shafts).
 const BEAST: usize = 9;
-const BEAST_SIDE: [f32; 3] = [5.9, 5.6, 7.5];
+const BEAST_SIDE: [f32; 4] = [5.9, 5.6, 7.5, 7.1];
 
 /// The trees' pictures (PixelLab, 2026-12-04): by kind - oak, birch, maple,
 /// spruce - each a few of its own; as in summer (and spring). Autumn's and
@@ -1489,7 +1490,7 @@ impl Painted {
         // the right, as a figure's, then the animal.
         for b in &renderer.beasts {
             let Some(light) = light_at(b.x, b.y) else { continue };
-            let side = BEAST_SIDE[b.kind as usize];
+            let side = BEAST_SIDE[b.kind as usize] * b.scale;
             let k = BEAST + b.kind as usize * 2 + b.pick as usize;
             part(cell(k), (b.x + 0.6, b.y + 0.6), (side, side), b.heading, Color::new(0.0, 0.0, 0.0, 0.3));
             part(cell(k), (b.x, b.y), (side, side), b.heading, Color::new(light[0], light[1], light[2], 1.0));

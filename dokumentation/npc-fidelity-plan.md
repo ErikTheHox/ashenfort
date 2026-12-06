@@ -197,6 +197,32 @@ Further out, and with the painting off, the frame draws them as before.
 Screenshots in [painted-people/](painted-people/README.md): `animals.png`, `sheep.png`,
 `pigs_cattle.png`, `animals_1x.png`.
 
+**On the move** (the owner, 2026-12-06: "lets make pigs and sheep move, sheep can stay close
+to eachother like a flock"; his answer: in the pens and in the pastures). `render/herd.rs`,
+from the time alone as the horse farms' pairs (nothing kept, nothing saved), the same for the
+frame's pixels and the painting's pictures:
+- **A pig** walks from one spot of its fence to another every 9 seconds, at some 5 pixels a
+  second, and stands rooting there, its head swinging.
+- **A flock** walks together every 22 seconds, at some 4 pixels a second: each sheep at its
+  own place on a spiral round the flock's middle, 2.7 pixels apart (`herd::SPACING`), so none
+  stands on another, those further out a little behind. Stopped, each turns its own way to
+  graze. The flock's middle is kept as far inside the fence as the flock reaches
+  (`herd::flock_reach`), so all of it stays inside.
+- Each turns to its new way over a second and a half; none jumps or turns at once
+  (`herd`'s test). Cattle still go round a spot of their own.
+
+**The horses** (the owner: "the horses also needs a rerender with the new system. we will
+need this for all scenarios with horses"; his answer: every horse, those in a wagon's
+shafts too, the wagons left pixel art). Two pictures, a bay and a chestnut with a white blaze
+(`tools/people_plans.py`, 30 generations), in the atlas's cells 15 and 16 (its fifth row).
+Every horse drawn goes through `render::steed`: at the mines' gins and pens, a horse farm's
+pairs, a farm's spare horses, a logistics center's rail, a mason's, a fire brigade's and a
+mine's horse carts at home, horses led to where they are kept, a settler's horse, a hauler's
+horse cart on the road and parked at home, and the carts passing through. At the nearest view
+with the painting on it is the painting's (`figure::Beast`, kind `HORSE`, `scale` its length
+over a pen horse's 7 pixels: 9 in a cart's shafts), else the frame's. Screenshots:
+`pens_moving.png`, `horses.png`, `horse_sizes.png`.
+
 ## Sources (looked up 2026-12-05)
 
 - PixelLab's API: https://api.pixellab.ai/v2/openapi.json and https://api.pixellab.ai/mcp/docs
