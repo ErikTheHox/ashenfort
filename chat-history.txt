@@ -6126,3 +6126,4 @@ build what you have pull latest
 2026-12-06 10:19 UTC  PR #346: Painted kitchen gardens - the plants drawn one by one, in rows along the cottage, the cabbages at half size
 2026-12-06 11:19 UTC  PR #349: Smoke fades to a pale grey, a haze over the ground rather than a shadow, in both looks
 2026-12-06 11:59 UTC  PR #350: A small frame drawn on a few threads; the cracks drawn coarser from afar
+2026-12-06 12:14 UTC  PR #348: Grand bridges - dragged bank to bank like a wall, ends snapped onto both banks, over rivers, lakes and streams; 25 px wide with railing posts, lantern posts lit at night and piers; walked as a road; upgraded on its card to stone (stone by length and 40 bricks), walked as a stone road
