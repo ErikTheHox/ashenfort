@@ -5264,6 +5264,11 @@ the houses are fine they are "under construction" how can we solve this?
 but there is a bug [Image #2] se this shadoe at the center of the picture
   Sites: Rises as it's built (Recommended)
   Shadow: I'll save when I see it
+pull latest and build
+lets make the game pixel perfect drop the pixel from the resolution setting.i still want 2x, 4x, 8x zoom so i can see in detail what is happening in detail when i zoom in but from 1x, 0.5x. i want real pixels, i mean from 1x that should be the golden standard. add the zoom level and other imprtant debug stats to f8 button
+  Far zoom: Keep 0.25x and 0.125x (Recommended)
+  Slow PC: Drop it on PC (Recommended)
+  F8 stats: New STATS tab (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -6084,3 +6089,4 @@ but there is a bug [Image #2] se this shadoe at the center of the picture
 2026-12-06 08:45 UTC  PR #339: Painted: the light under smoke kept, no shadow streaks under its fading tail; a selected building's green shows through smoke
 2026-12-06 08:57 UTC  PR #337: A building under construction opens its site's card - progress and what it needs - not its finished panel (a paving yard's and a town planner's site, their panel a tab away; a town hall's site its card, not the town plan)
 2026-12-06 08:53 UTC  PR #341: Newcomers light nothing on the way in, till they reach the town hall
+2026-12-06 09:38 UTC  PR #343: Pixel perfect - the pixel size setting gone; the zoom 8x, 4x, 2x, 1x, 0.5x, 0.25x, 0.125x screen pixels to a world pixel, a game opening at 1x, real pixels on any PC screen (wider than 2048 too) and never made coarser on a slow one; F8 opens on STATS (the zoom, frame, screen, frame times, threads, the town and the map); the sound hears 1x as close

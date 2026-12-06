@@ -72,7 +72,8 @@ const ORDER_DB: f32 = -14.0;
 /// How a sound noted at (x, y) is heard with the camera where it is: its
 /// loudness in decibels and its panning (-1 left to 1 right), or None off
 /// screen. `fw`, `fh`: the world frame's size; `view`: how far out the view
-/// is (`Session::view`, world pixels to a pixel of the setting's size).
+/// is (in the window world pixels to a screen pixel: 1 at 1x - and nearer,
+/// as `max(1.0)` takes it - 2 at 0.5x).
 pub fn heard_as(h: &Heard, cam: &Camera, fw: usize, fh: usize, view: f32) -> Option<(f32, f32)> {
     if h.everywhere {
         return Some((0.0, 0.0));

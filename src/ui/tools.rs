@@ -1,5 +1,8 @@
-//! The debug tools (the owner, 2026-11-29; F8): one window with three
-//! tabs. AUDIO is the sound list (`sounds`). COMMANDS has the switches -
+//! The debug tools (the owner, 2026-11-29; F8): one window with four
+//! tabs. STATS, the first (2026-12-06), is the figures: the zoom, the frame
+//! and the screen, the time a frame takes, the town and the map - what the
+//! game does not hold handed over by the window each frame (`Figures`).
+//! AUDIO is the sound list (`sounds`). COMMANDS has the switches -
 //! instant build, instant garrison, and whether the dead come on their own.
 //! ENEMIES spawns a wave: one of the default waves, listed with the day
 //! each is due and what it would bring to the town as it stands, or the
@@ -18,12 +21,42 @@ use crate::time::SEASON_NAMES;
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Tab {
     #[default]
+    Stats,
     Audio,
     Commands,
     Enemies,
 }
 
-const TABS: [(Tab, &str); 3] = [(Tab::Audio, "AUDIO"), (Tab::Commands, "COMMANDS"), (Tab::Enemies, "ENEMIES")];
+const TABS: [(Tab, &str); 4] = [(Tab::Stats, "STATS"), (Tab::Audio, "AUDIO"), (Tab::Commands, "COMMANDS"), (Tab::Enemies, "ENEMIES")];
+
+/// What STATS shows that the game does not hold: the window's figures,
+/// handed over each frame (`app.rs`).
+#[derive(Clone, Copy, Default)]
+pub struct Figures {
+    /// Screen pixels to a world pixel: the zoom's step, 8 down to 1/8
+    /// (`config::NEAREST`).
+    pub zoom: f32,
+    /// The frame - the world as drawn - and the screen, in their pixels;
+    /// the screen's DPI scale.
+    pub frame: (usize, usize),
+    pub screen: (u32, u32),
+    pub dpi: f32,
+    /// Milliseconds a frame, on average, and of the last frame the ticks'
+    /// and the world's drawing.
+    pub frame_ms: f32,
+    pub ticked_ms: f32,
+    pub drawn_ms: f32,
+    /// The game's speed (`SPEEDS`), or None paused.
+    pub speed: Option<u32>,
+    /// The view's middle, in world pixels.
+    pub at: (f32, f32),
+}
+
+/// STATS' rows, a figure apiece (`Tools::stats`).
+const STAT_ROWS: usize = 13;
+const STAT_NAMES: [&str; STAT_ROWS] = ["ZOOM", "IN VIEW", "FRAME", "SCREEN", "FRAME RATE", "A FRAME", "THREADS", "SPEED", "TIME", "PEOPLE", "THE DEAD", "BUILDINGS", "MAP"];
+/// How wide STATS' figures may be written.
+const STAT_W: i32 = 130;
 
 /// What is under the mouse on the window's own parts (the sound list's are
 /// `sounds::SoundHit`).
@@ -99,6 +132,8 @@ pub struct Tools {
     /// Where the window was dragged to, and where it is held while dragged.
     at: Option<(i32, i32)>,
     grab: Option<(i32, i32)>,
+    /// The window's figures for STATS.
+    pub figures: Figures,
 }
 
 impl Tools {
@@ -137,12 +172,46 @@ impl Tools {
         2 * PAD + STRIP + 13 + ROW + 5 + (FIELD_H + 2) + 14 + CHAR_H + 5
     }
 
-    /// The window (x, y, w, h) of COMMANDS or ENEMIES (AUDIO's is the sound list's).
+    /// STATS: each row's figure (`STAT_NAMES`; `Figures`, and the game).
+    fn stats(&self, game: &Game) -> [String; STAT_ROWS] {
+        let f = &self.figures;
+        let (built, sites) = game.buildings.iter().flatten().fold((0, 0), |(b, s), x| if x.built { (b + 1, s) } else { (b, s + 1) });
+        let minutes = (game.clock.day_frac() * 24.0 * 60.0) as u32;
+        let ms = |v: f32| format!("{v:.1} MS");
+        [
+            // (1X: a world pixel to a screen pixel - real pixels.)
+            format!("{}X", f.zoom),
+            format!("{} X {} WORLD PX", (f.screen.0 as f32 / f.zoom.max(0.01)) as u32, (f.screen.1 as f32 / f.zoom.max(0.01)) as u32),
+            format!("{} X {} PX", f.frame.0, f.frame.1),
+            format!("{} X {} PX, DPI {:.2}", f.screen.0, f.screen.1, f.dpi),
+            format!("{:.0} A SECOND, {}", 1000.0 / f.frame_ms.max(0.1), ms(f.frame_ms)),
+            format!("TICKS {}, DRAWING {}", ms(f.ticked_ms), ms(f.drawn_ms)),
+            rayon::current_num_threads().to_string(),
+            f.speed.map_or("PAUSED".to_string(), |x| format!("X{x}")),
+            format!("{} {:02}:{:02}", day_name(game.clock.day()), minutes / 60, minutes % 60),
+            game.npcs.len().to_string(),
+            game.skeletons.len().to_string(),
+            format!("{built}, {sites} SITES"),
+            format!("{0} X {0}, SEED {1}, AT {2:.0}, {3:.0}", game.world.size, game.world.seed, f.at.0, f.at.1),
+        ]
+    }
+
+    /// STATS' size; and how wide its names' column.
+    fn stats_size() -> (i32, i32) {
+        (2 * PAD + Self::stats_names() + STAT_W, 2 * PAD + STRIP + STAT_ROWS as i32 * ROW + 4)
+    }
+
+    fn stats_names() -> i32 {
+        STAT_NAMES.map(text_width).into_iter().max().unwrap_or(0) + 8
+    }
+
+    /// The window (x, y, w, h) of STATS, COMMANDS or ENEMIES (AUDIO's is the sound list's).
     fn panel(&self, fw: i32, fh: i32) -> Rect {
         if self.tab == Tab::Audio {
             return self.sounds.rect(fw, fh);
         }
         let (w, h) = match self.tab {
+            Tab::Stats => Self::stats_size(),
             Tab::Commands => Self::commands_size(),
             _ => {
                 let [wave, day, figure] = Self::columns();
@@ -153,8 +222,8 @@ impl Tools {
         (x, y, w, h)
     }
 
-    /// The three tabs.
-    fn tabs((x, y, ..): Rect) -> [Rect; 3] {
+    /// The tabs.
+    fn tabs((x, y, ..): Rect) -> [Rect; TABS.len()] {
         let mut tx = x + PAD;
         TABS.map(|(_, name)| {
             let w = text_width(name) + 10;
@@ -195,12 +264,13 @@ impl Tools {
     pub fn hit(&self, fw: i32, fh: i32, mx: i32, my: i32) -> Option<ToolHit> {
         let panel @ (x, y, w, _) = self.panel(fw, fh);
         let on = |r: Rect| within(r, mx, my);
-        if let Some(k) = (0..3).find(|&k| on(Self::tabs(panel)[k])) {
+        if let Some(k) = (0..TABS.len()).find(|&k| on(Self::tabs(panel)[k])) {
             return Some(ToolHit::Tab(TABS[k].0));
         }
         match self.tab {
             Tab::Audio => None,
             _ if on(close_spot(x, y, w)) => Some(ToolHit::Close),
+            Tab::Stats => None,
             Tab::Commands => (0..SWITCHES.len()).find(|&k| on(Self::switch(panel, k))).map(ToolHit::Switch),
             Tab::Enemies => {
                 let n = Self::rows(fh);
@@ -380,6 +450,14 @@ impl Tools {
         }
         match self.tab {
             Tab::Audio => {}
+            Tab::Stats => {
+                let names = x + PAD + Self::stats_names();
+                for (k, (name, figure)) in STAT_NAMES.into_iter().zip(self.stats(game)).enumerate() {
+                    let ry = y + PAD + STRIP + k as i32 * ROW + (ROW - CHAR_H) / 2;
+                    text(ui, x + PAD, ry, name, dim);
+                    text(ui, names, ry, &figure, ink);
+                }
+            }
             Tab::Commands => {
                 let set = [game.debug.instant_build, game.debug.instant_garrison, game.raids, !game.debug.no_fog];
                 for (k, (name, what)) in SWITCHES.into_iter().enumerate() {

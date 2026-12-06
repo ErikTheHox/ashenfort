@@ -6,7 +6,7 @@
 
 use crate::render::font::{text, text_width, CHAR_H, LINE};
 use crate::render::{art, Frame};
-use crate::config::{IN_BROWSER, MAP_SIZES, PIXEL_SCALES, WAVE_LATER};
+use crate::config::{IN_BROWSER, MAP_SIZES, WAVE_LATER};
 use crate::save::{Header, Slot};
 use crate::settings::{shown, Settings, SLOTS};
 use crate::ui::scroll::{self, Bar};
@@ -478,25 +478,23 @@ fn nth(n: usize) -> String {
     format!("{n}{th}")
 }
 
-/// The settings page's rows, by place.
-pub const PIXEL: usize = 0;
-pub const FULLSCREEN: usize = 1;
-pub const AUTOSAVE: usize = 2;
-pub const PAINTED: usize = 3;
-pub const MASTER: usize = 4;
-pub const EFFECTS: usize = 5;
-pub const AMBIENCE: usize = 6;
-pub const MUSIC: usize = 7;
-const SETTING_ROWS: usize = 8;
-const SETTING_NAMES: [&str; SETTING_ROWS] = ["PIXEL SIZE", "FULLSCREEN", "AUTOSAVE EACH MIDNIGHT", "PAINTED WORLD (TEST)", "MASTER VOLUME", "SOUND EFFECTS", "AMBIENCE", "MUSIC"];
+/// The settings page's rows, by place. (The pixel size, the first, gone
+/// since 2026-12-06: `config::NEAREST`.)
+pub const FULLSCREEN: usize = 0;
+pub const AUTOSAVE: usize = 1;
+pub const PAINTED: usize = 2;
+pub const MASTER: usize = 3;
+pub const EFFECTS: usize = 4;
+pub const AMBIENCE: usize = 5;
+pub const MUSIC: usize = 6;
+const SETTING_ROWS: usize = 7;
+const SETTING_NAMES: [&str; SETTING_ROWS] = ["FULLSCREEN", "AUTOSAVE EACH MIDNIGHT", "PAINTED WORLD (TEST)", "MASTER VOLUME", "SOUND EFFECTS", "AMBIENCE", "MUSIC"];
 
 /// What is under the mouse on the settings page: a row's widget (and, on a
-/// slider, the level 0 to 10 at the mouse), one of the pixel sizes in the
-/// open dropdown, or BACK.
+/// slider, the level 0 to 10 at the mouse), or a button.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum SetHit {
     Row(usize, u8),
-    Size(usize),
     /// Everything on the page as the game comes - not the keys (the owner,
     /// 2026-11-27).
     Defaults,
@@ -504,12 +502,11 @@ pub enum SetHit {
 }
 
 /// The settings, as the library's settings dialog: each row its name and a
-/// widget - the pixel size a dropdown, fullscreen a checkbox, the autosave
-/// a toggle, the volumes - all of them, then each - sliders - and BACK under them. `open`: the
-/// dropdown is open.
+/// widget - fullscreen a checkbox, the autosave and the painted world
+/// toggles, the volumes - all of them, then each - sliders - and DEFAULTS
+/// and BACK under them.
 pub struct SettingsPage<'a> {
     pub s: &'a Settings,
-    pub open: bool,
 }
 
 /// A settings row's height, and where its widget starts and how wide it is.
@@ -518,19 +515,11 @@ pub struct SettingsPage<'a> {
 const SET_ROW: i32 = 14;
 const SET_WIDGET_W: i32 = 90;
 
-/// The pixel sizes as the dropdown lists them, smallest first: their places
-/// in `PIXEL_SCALES`.
-fn sizes_in_order() -> Vec<usize> {
-    let mut order: Vec<usize> = (0..PIXEL_SCALES.len()).collect();
-    order.sort_by_key(|&k| PIXEL_SCALES[k]);
-    order
-}
-
 impl SettingsPage<'_> {
-    /// The panel, each row's widget box (x, y, w, h), the dropdown's list
-    /// (one box per size), and the DEFAULTS and BACK buttons side by side.
+    /// The panel, each row's widget box (x, y, w, h), and the DEFAULTS and
+    /// BACK buttons side by side.
     #[allow(clippy::type_complexity)]
-    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), Vec<(i32, i32, i32, i32)>, Vec<(i32, i32, i32, i32)>, [(i32, i32, i32, i32); 2]) {
+    fn layout(&self, w: i32, h: i32) -> ((i32, i32, i32, i32), Vec<(i32, i32, i32, i32)>, [(i32, i32, i32, i32); 2]) {
         let label_w = SETTING_NAMES.iter().map(|n| text_width(n)).max().unwrap_or(0) + 12;
         let pw = 2 * PAD + label_w + SET_WIDGET_W;
         let ph = 2 * PAD + 2 * LINE + GAP + SETTING_ROWS as i32 * SET_ROW + GAP + PLANK_H;
@@ -541,26 +530,20 @@ impl SettingsPage<'_> {
             .map(|k| {
                 let y = top + k * SET_ROW;
                 match k as usize {
-                    PIXEL => (wx, y + 1, 40, 13),
                     FULLSCREEN => (wx, y + 3, 10, 10),
                     AUTOSAVE | PAINTED => (wx, y + 3, 18, 9),
                     _ => (wx + 3, y + 2, SET_WIDGET_W - 22, 11),
                 }
             })
             .collect::<Vec<_>>();
-        let (dx, dy, dw, dh) = widgets[PIXEL];
-        let sizes = (0..PIXEL_SCALES.len() as i32).map(|k| (dx, dy + dh + k * 11, dw, 11)).collect();
         let (by, half) = (top + SETTING_ROWS as i32 * SET_ROW + GAP, (WIDE - GAP) / 2);
         let buttons = [((w - WIDE) / 2, by, half, PLANK_H), ((w - WIDE) / 2 + half + GAP, by, half, PLANK_H)];
-        ((px, py, pw, ph), widgets, sizes, buttons)
+        ((px, py, pw, ph), widgets, buttons)
     }
 
     pub fn hit(&self, frame: &Frame, mx: i32, my: i32) -> Option<SetHit> {
-        let (_, widgets, sizes, [defaults, back]) = self.layout(frame.w as i32, frame.h as i32);
+        let (_, widgets, [defaults, back]) = self.layout(frame.w as i32, frame.h as i32);
         let inside = |(x, y, w, h): (i32, i32, i32, i32), pad: i32| mx >= x - pad && my >= y - pad && mx < x + w + pad && my < y + h + pad;
-        if self.open {
-            return sizes.iter().position(|&b| inside(b, 0)).map(|k| SetHit::Size(sizes_in_order()[k]));
-        }
         if inside(back, 0) {
             return Some(SetHit::Back);
         }
@@ -574,7 +557,7 @@ impl SettingsPage<'_> {
     }
 
     pub fn draw(&self, frame: &mut Frame, over: Option<SetHit>) {
-        let ((px, py, pw, _), widgets, sizes, [defaults, back]) = self.layout(frame.w as i32, frame.h as i32);
+        let ((px, py, pw, _), widgets, [defaults, back]) = self.layout(frame.w as i32, frame.h as i32);
         art::panel_box(frame, px, py, pw, (back.1 + back.3 + PAD) - py);
         let title = "SETTINGS";
         text(frame, px + (pw - text_width(title)) / 2, py + PAD, title, TITLE);
@@ -583,13 +566,9 @@ impl SettingsPage<'_> {
         let s = self.s;
         for (k, &(x, y, w, h)) in widgets.iter().enumerate() {
             let lit = matches!(over, Some(SetHit::Row(r, _)) if r == k);
-            let row_y = y - (if k == PIXEL { 1 } else if k == FULLSCREEN || k == AUTOSAVE || k == PAINTED { 3 } else { 2 });
+            let row_y = y - (if k == FULLSCREEN || k == AUTOSAVE || k == PAINTED { 3 } else { 2 });
             text(frame, px + PAD, row_y + (SET_ROW - CHAR_H) / 2, SETTING_NAMES[k], WRITING);
             match k {
-                PIXEL => {
-                    art::dropdown(frame, x, y, w, h, lit || self.open);
-                    text(frame, x + 4, y + (h - CHAR_H) / 2, &PIXEL_SCALES[s.pixel].to_string(), WRITING);
-                }
                 FULLSCREEN => art::checkbox(frame, x, y, s.fullscreen, lit),
                 AUTOSAVE => art::toggle(frame, x, y, s.autosave, lit),
                 PAINTED => art::toggle(frame, x, y, s.painted, lit),
@@ -604,18 +583,6 @@ impl SettingsPage<'_> {
         for ((bx, by, bw, bh), (label, hit)) in [defaults, back].into_iter().zip([("DEFAULTS", SetHit::Defaults), ("BACK", SetHit::Back)]) {
             art::button_box(frame, bx, by, bw, bh, if over == Some(hit) { art::Tone::Lit } else { art::Tone::Plain });
             text(frame, bx + (bw - text_width(label)) / 2, by + (bh - CHAR_H) / 2, label, INK);
-        }
-        // The dropdown's list, over the rows under it.
-        // (One recess, the row pointed at in gold, the size set marked.)
-        if self.open && let (Some(&(x, y, w, _)), Some(&(_, ly, _, lh))) = (sizes.first(), sizes.last()) {
-            art::slot_box(frame, x, y, w, ly + lh - y, art::Tone::Lit);
-            for (&(x, y, w, h), k) in sizes.iter().zip(sizes_in_order()) {
-                if over == Some(SetHit::Size(k)) {
-                    frame.rect(x + 1, y, w - 2, h, art::pal::WOOD_LIGHT);
-                }
-                let colour = if k == s.pixel { art::pal::TRIM_LIGHT } else { WRITING };
-                text(frame, x + 4, y + (h - CHAR_H) / 2, &PIXEL_SCALES[k].to_string(), colour);
-            }
         }
     }
 }

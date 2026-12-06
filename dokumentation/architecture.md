@@ -82,8 +82,14 @@ its tabs, COMMANDS' switches, ENEMIES' list and fields - owned by the window loo
 sound list, which it holds as its AUDIO tab (`Tools::sounds`; the list leaves `strip` pixels at
 its top for the tabs, and the two share where the window stands). `Tools::take(input, game)`
 runs before `Session::frame` and gives back the input for the game: without the press that
-landed on the window, and without the keys while a figure is typed. What the tools do is the
-game's: `Game::debug` (`Debug`: `instant_build`, `instant_garrison`, `used`; kept in the save)
+landed on the window, and without the keys while a figure is typed. STATS, the tab it opens on
+(2026-12-06, the owner: "add the zoom level and other imprtant debug stats to f8 button"), shows
+figures only: what the window knows it hands over each frame before `Tools::draw`
+(`Tools::figures`, a `Figures`: the zoom as screen pixels to a world pixel, the frame's and the
+screen's pixels and DPI, milliseconds a frame on average and the last one's ticks and drawing,
+the speed, the view's middle); the rest - the time, the people, the dead, the buildings and
+sites, the map's size and seed, the threads - it reads from the game (`Tools::stats`). What the
+tools do is the game's: `Game::debug` (`Debug`: `instant_build`, `instant_garrison`, `used`; kept in the save)
 and, for the dead on their own, `Game::raids`.
 - *Instant build* is in `Game::apply`, the one door every player command comes through: for
   `Place`, `PlaceLine`, `Along`, `CutGate`, `Rampart` and `Upgrade` it notes the sites before, runs
@@ -261,9 +267,9 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
 - **Files:** none. `store` is off (no settings, scores or autosave kept; the save is the page's,
   above); QUIT is greyed in the menus (`ui/menu.rs`), and the new game page offers the small map only.
 - **Drawing** is most of a frame's work on one thread. The window takes the page's own pixels
-  (`high_dpi` off), opens at the smallest pixel size from the default up at which the frame has
-  no more than `BROWSER_FRAME_PX` pixels, and its frame gets no finer zoomed out till the
-  drawing proves quick (`coarse` begins at that pixel size).
+  (`high_dpi` off), takes for its nearest step the first of `BROWSER_PIXELS` (4, 5, 6 screen
+  pixels to a world pixel) at which the frame has no more than `BROWSER_FRAME_PX` pixels, and its
+  frame gets no finer zoomed out till the drawing proves quick (`coarse` begins at that step).
 - **The page** (`web/index.html`, `web/ashenfort.js`; miniquad's loader `gl.js`) starts the
   game and hands it its address as the command line (`browser.rs`: `play/?seed=7&map=fjord` is
   `--seed 7 --map fjord`; what cannot be read is left out). What goes wrong is written on the
@@ -288,9 +294,9 @@ another every `WHEEL_REPEAT` while it goes on, a pause of `WHEEL_QUIET` or a tur
 new burst. Desktop wheels send an event a notch and keep a step a frame.
 ## Settings and key bindings (`settings.rs`)
 
-`Settings`: the pixel size, fullscreen, the autosave, the painted world (a test, since 2026-12-05: *The painted world* under *Renderer*), the four volumes (master, effects, ambience,
+`Settings`: fullscreen, the autosave, the painted world (a test, since 2026-12-05: *The painted world* under *Renderer*), the four volumes (master, effects, ambience,
 music), the minimap's side, and every rebindable action (`Action`: a game `Key`, or one the window
-reads - pixel size, fullscreen, the debug tools, the status signs, moving the view, the zoom, turning) with the
+reads - fullscreen, the debug tools, the status signs, moving the view, the zoom, turning) with the
 names of its two keys, main and second (`SLOTS`; "" for none; "H", "F4", "SPACE", "PERIOD",
 "DELETE", "UP"). The window turns names into key codes (`app.rs` `KEY_NAMES`) and reads the
 input by them - either key of an action (`keys_of`); a name may begin with a key held (`HELD`:
@@ -3006,31 +3012,52 @@ line drawn out: `line_out`).
 
 ## Renderer
 
-The world's framebuffer is the window divided by the pixel size (`PIXEL_SCALES`, F2; default 4:
-480×270 at 1080p) - zoomed all the way in.
+The world's framebuffer is the window divided by the view's scale: zoomed all the way in (but
+for the magnified step) `config::NEAREST` (4) screen pixels to a world pixel, 480×270 at 1080p.
+
+**Pixel perfect** (2026-12-06, the owner: "lets make the game pixel perfect drop the pixel from
+the resolution setting. i still want 2x, 4x, 8x zoom ... i want real pixels, i mean from 1x that
+should be the golden standard"). The zoom's steps are 8x, 4x, 2x, 1x, 0.5x, 0.25x and 0.125x - screen
+pixels to a world pixel, in the screen's own pixels (`high_dpi`) - and a game opens at 1x, a
+world pixel to a screen pixel (the window sets `(scale, zoom)` to (1, 1) as it opens a game; a
+`Session` made elsewhere - the tests, the headless shots - starts at the nearest step as before).
+The pixel size setting (2 to 6, F2) is gone; an older `settings.txt`'s line for it, and its key's,
+are passed over. On a PC the frame may be `FRAME_MAX` (8192) across, so that 1x is real pixels on
+a screen wider than 2048 too (before, a 2560 or 3840 wide screen never went finer than two
+screen pixels to a world pixel); and nothing makes it coarser on a slow machine (below).
 
 **Zoomed out, finer** (2026-11-18, the owner: "when we zoom out i want to keep as much pixels as
 possible"). The wheel steps along `render::view_ladder(pixel, finest)`: six steps of (screen pixels
 to a frame pixel, world pixels to a frame pixel), each showing twice the world across, as
 `ZOOMS` did at the setting. The frame's pixels shrink first, then each stands for more of the
-world. At pixel size 4 the steps are (4, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1, 8).
+world. At `NEAREST` (4) the steps are (4, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1, 8); one more step
+in, past the first, is `Session::magnified` (8x: the world drawn at half the size and shown twice
+as large).
 - **State:** `Session::scale` is the frame's scale for the view and `Session::pixel` the
-  setting's. `finest` is the fewest screen pixels allowed: enough to keep the frame within 2048
-  across, or more on a slow machine (below). The window calls `Session::set_view` every frame, and
-  a change of setting or of `finest` keeps the step (`level`). The window sizes the frame by
-  `Session::scale`. The wheel keeps the world under the mouse in the new frame's pixels.
+  nearest step's (`NEAREST`, or in a browser 4, 5 or 6: `BROWSER_PIXELS`). `finest` is the
+  fewest screen pixels allowed: one on a PC (enough to keep the frame within `FRAME_MAX`); in a
+  browser no finer than its nearest step, or coarser when slow (below). The window calls
+  `Session::set_view` every frame, and a change of `finest` keeps the step (`level`). The window
+  sizes the frame by `Session::scale`. The wheel keeps the world under the mouse in the new
+  frame's pixels.
 - **`cam.zoom`** is still world pixels to a frame pixel, so the passes' detail (`z == 1`, and so
   on) shows at the finer steps too.
-- **`Session::view()`** is world pixels to a pixel of the setting's size. It is what a step
-  "looks like", and is used where the screen size matters: grab radii, drag thresholds, key
-  panning speed, the sound's distance (`audio::heard_as`) and where cattle are heard.
+- **`Session::view()`** is world pixels to a pixel of the nearest step's size. It is what a step
+  "looks like", and is used where the screen size matters: grab radii, drag thresholds and key
+  panning speed. The sound's distance (`audio::heard_as`, and where cattle are heard) takes
+  world pixels to a screen pixel instead, since 2026-12-06: 1x, the view a game opens at, is
+  close (1, as the nearest step was before), and each step out from it twice as far.
 - **`Session::mark`** draws an overlay pixel as a `fine()` x `fine()` block. Wall ends, wall
   markers, flags, a picked company's points, a woodcutter's trail and a watched carter's corners
   keep their size on screen.
-- **A slow machine:** while the view is at the finest, the window averages `Session::drawn_ms`
-  (the renderer's time, without the sim). Over `DRAW_SLOW_MS` (20 ms) the finest doubles; under a
-  fifth of that it halves again.
-- **Cost:** a 1080p frame at one screen pixel is 16 times the pixels. The light pass's last loop
+- **A slow machine:** in a browser only (since 2026-12-06; on a PC 1x is real pixels, however
+  long the drawing takes - the owner's "accuracy before frame rate"): while the view is at the
+  finest, the window averages `Session::drawn_ms` (the renderer's time, without the sim). Over
+  `DRAW_SLOW_MS` (20 ms) the finest doubles; under a fifth of that it halves again.
+- **Cost:** a 1080p frame at one screen pixel is 16 times the pixels. At 1x the window's
+  `--town 100` drew in 20 ms at 1920×1080, 26 ms at 2560×1440 and 56 ms at 3840×2160 on the VM
+  (2026-12-06, software OpenGL, the machine busy with other work): a 4K screen at 1x is about
+  2.7 times the drawing of the 2048-wide frame it had before. The light pass's last loop
   and the zoomed-out wear check are on all cores and in one pass, for it. Measured with
   `--scenario bench` on the VM's 4 threads: 4 ms at 480×270, 9 ms at 960×540, and 27-36 ms at
   1920×1080. The ground pass is most of it, and it scales with cores. Since 2026-11-24
@@ -3042,7 +3069,7 @@ world. At pixel size 4 the steps are (4, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1,
   pixel's three channels up in tables made once a frame (a pixel's light is one of 10 steps
   of firelight and 7 of the vignette), and adds up no firelight by day; the cloud pass leaves
   a pixel under too thin a cloud before its dither is drawn. The UI is drawn into a second, clear `Frame` laid over it (`Frame::layer`),
-always `UI_SCALE` (4) screen pixels to a pixel whatever F2 is, with `UI_DETAIL` (4) finer pixels to
+always `UI_SCALE` (4) screen pixels to a pixel whatever the zoom, with `UI_DETAIL` (4) finer pixels to
 each: the UI lays out in its pixels as before (`put`, `rect`, text and the painted pieces fill the
 whole block), and the goods icons draw into the finer ones (`Frame::paint_fine`), one icon pixel to a screen
 pixel, at the 64x64 they were painted at. `Session::frame` takes both; the window shows them as two
@@ -3501,8 +3528,9 @@ overlap), each card scrolled for itself (`Session::card_scroll`); an order goes 
 was clicked on (`order_card`); the garrison, planner and plan panels follow either card, the plan
 (not pinned itself) only while the hall is the only building open. Dragged panels (`Panel`: the
 town screen, the work order, the war panel, the town plan) keep where they were put in `town_at`,
-`orders_at`, `war_at` and `plan_at`. The settings page is `menu::SettingsPage` (its rows' widgets, the
-pixel size's dropdown open in `Page::Settings(true)`, a slider following the held mouse; eight rows of `SET_ROW`, 14 UI pixels since 2026-12-05, so the page, 177 high, fits a 1280 x 720 window's 180); the game
+`orders_at`, `war_at` and `plan_at`. The settings page is `menu::SettingsPage` (its rows' widgets, a slider following the held
+mouse; seven rows of `SET_ROW`, 14 UI pixels since 2026-12-05 - the pixel size's dropdown, the
+first row, gone since 2026-12-06 - so the page fits a 1280 x 720 window's 180); the game
 menu's two ways out ask first (`menu::Confirm`, `Page::Confirm`); the notices under the top bar
 are toasts (the card wood, a sign, the words, an X on a `button_box` at `ui::note_close`, halfway down the right side); badges are `art::badge_box` (the `ok_sign`, `danger_sign` and `info_sign`), `count_badge` (the
 dead on the map, beside the war button) and `sign_plate` (under each status overlay sign, ringed

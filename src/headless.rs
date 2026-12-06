@@ -538,7 +538,7 @@ pub fn run(args: &Args) {
             let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
             // (The sound list as the game shows it: the debug tools' AUDIO tab.)
             let mut tools = crate::ui::tools::Tools::new(list);
-            tools.open = true;
+            (tools.open, tools.tab) = (true, crate::ui::tools::Tab::Audio);
             tools.take(&still, &mut session.game, 480, 270, 200.0);
             ui.clear();
             tools.draw(&mut ui, &session.game, 0, 0, 200.0);
@@ -552,11 +552,10 @@ pub fn run(args: &Args) {
                 .map(|(days, map, seed, peak)| Score { days, peak, seed, map: map.to_string(), ..Score::default() })
                 .collect();
             let rank = crate::sim::score::rank(&mut table, fell.clone());
-            let pages: [(&str, &dyn Fn(&mut Frame)); 7] = [
+            let pages: [(&str, &dyn Fn(&mut Frame)); 6] = [
                 ("game_over", &|ui| crate::ui::menu::Board { score: &fell, table: &table, rank, hall: false }.draw(ui, Some(crate::ui::menu::OVER_WATCH))),
                 ("game_menu", &|ui| game_menu("SAVED: Y1 SPRING 1, 0 PEOPLE", &map_line(crate::world::Layout::Valley, 4096, 40417)).draw(ui, Some(SAVE))),
-                ("settings", &|ui| SettingsPage { s: &settings, open: false }.draw(ui, Some(SetHit::Row(MUSIC, 8)))),
-                ("settings_open", &|ui| SettingsPage { s: &settings, open: true }.draw(ui, Some(SetHit::Size(2)))),
+                ("settings", &|ui| SettingsPage { s: &settings }.draw(ui, Some(SetHit::Row(MUSIC, 8)))),
                 ("confirm", &|ui| Confirm { title: "CONFIRMATION", question: "QUIT TO THE TITLE?", line: "WHAT IS NOT SAVED IS LOST" }.draw(ui, Some(YES))),
                 ("saved", &|ui| Notice { title: "GAME SAVED", line: "SAVED: Y1 SPRING 1, 0 PEOPLE" }.draw(ui, false)),
                 ("keys", &|ui| KeyList::new(&settings, 0, Some((2, 1))).draw(ui, Some(KeyHit::Slot(13, 1)))),
@@ -4535,6 +4534,10 @@ fn tools_shots(args: &Args) {
         Input { mx, my, left_pressed: true, left_down: true, world_mouse: Some((-1000, -1000)), ..Default::default() }
     };
     let away = Input { mx: 30, my: 200, world_mouse: Some((-1000, -1000)), ..Default::default() };
+    // STATS, the tab it opens on: the window's figures as a 1920 x 1080
+    // screen at 1x would give them.
+    tools.figures = crate::ui::tools::Figures { zoom: 1.0, frame: (1920, 1080), screen: (1920, 1080), dpi: 1.0, frame_ms: 16.7, ticked_ms: 2.1, drawn_ms: 6.3, speed: Some(1), at: (session.cam.x, session.cam.y) };
+    go(&mut session, &mut tools, away.clone(), Some("tools_stats"));
     let input = press(&tools, ToolHit::Tab(Tab::Commands));
     go(&mut session, &mut tools, input, None);
     let input = press(&tools, ToolHit::Switch(0));
