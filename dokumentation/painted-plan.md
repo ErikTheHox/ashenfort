@@ -283,6 +283,13 @@ before the edit, for the new to match, and over the result after it). So were th
 shingled gable, its plan's cross beams gone; "warm dark brown ... both slopes the same tone",
 the first try, "grey-brown", came back pale on one slope) and the forester's cutting line (a
 long shingled roof, the cabin kept) repainted (the owner's, 2026-12-06; `yard-edges-roofs-plan.md`).
+The tower too, the same day: its first picture (2026-12-05) was 29% larger than its plan and without the three merlons between its corner turrets, so the trim
+to the footprint (`painted.rs` `trimmed`) cut 18% of it - its turrets' outer edges and its
+walls. Painted again over its plan with its old roof kept (KEEP: the old picture scaled by
+192/252 so its roof fills the plan's, world pixels 15 to 32), seed 3 of two (25 generations
+each); the new walls came back pale and were graded to the old walls' colours (each channel's
+mean and spread). Nothing of it is trimmed now (`painted/tower_whole.png`). A plain repaint
+over the plan, without the old roof, came back paler and flatter (two seeds, not used).
 
 ## The textures
 
