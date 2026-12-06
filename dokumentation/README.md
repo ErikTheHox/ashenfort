@@ -27,7 +27,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [military.md](military.md) | The military: arms, garrisons, soldiers, the dead (design and phases) |
 | [mushroom-farm/](mushroom-farm/README.md) | Screenshots of the mushroom farm (2026-12-02): its shed, the racks of mushroom logs, the log stack and the baskets of forage |
 | [bottom-bar/](bottom-bar/README.md) | Screenshots of the bottom bar (2026-12-04): the build menu's ten tabs, the food in two, and the minimap at 1920, 1600 and 1366 wide |
-| [smoke-tail/](smoke-tail/README.md) | Smoke in the painted world (2026-12-06): the shadow streaks under its fading tail, before and after |
+| [smoke-tail/](smoke-tail/README.md) | Smoke (2026-12-06): the shadow streaks under its fading tail in the painted world, before and after; its tail made paler, in both looks |
 | [rock-roads/](rock-roads/README.md) | Roads and paths over bare rock drawn darker (2026-12-05), before and after, in both looks |
 | [salvage/](salvage/README.md) | Screenshots of buildings pulled down (2026-12-01): the stacks they leave at their middles, and a site marked over one |
 | [disable-building/](disable-building/README.md) | Screenshots of a workplace disabled (2026-11-30): its switch beside the star, and its sign on the status overlay |

@@ -3305,7 +3305,10 @@ Per frame:
 4. **Cloud shadows** (`clouds_pass`): two octaves of the tiling noise, both shifted by the same
    `CLOUD_DRIFT` per tick so the pattern glides as one piece (a cloud keeps its shape),
    darken the picture where they pass, more the more cloud there is; none at night or in rain.
-5. **Smoke and flecks** — puffs from fires and chimneys on a wandering wind, and dust behind carts
+5. **Smoke and flecks** — puffs from fires and chimneys on a wandering wind (dark grey, 56, where
+   they leave the fire, paler as they thin, to 56 + `SMOKE_PALE`: since 2026-12-06 206, not 140,
+   so a fading tail lies over sunlit ground as a haze rather than darkening it as a shadow; the
+   owner: "the smoke still have some artifact of shadow like properties before disaperaing"), and dust behind carts
    on dry roads; ash; snowfall; rain streaks and splashes; a lightning bolt in the first bright
    ticks of a strike. The rain's heavy bands are `render::rain_gust(noise, gust, x, y)` (0..1):
    two layers of the tile noise at 0.6 and 0.2 per world pixel, the fine one offset by `gust`
