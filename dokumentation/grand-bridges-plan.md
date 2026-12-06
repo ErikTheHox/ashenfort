@@ -1,0 +1,40 @@
+# Grand bridges: dragged bank to bank, wood then stone
+
+**Status: being worked on (2026-12-06).**
+
+The owner, 2026-12-06: "The brigdes needs rework. lets make a drag feature instead where i drag
+from on side to the other. i also want it to be grand and big, first bridge will be wood, i mean
+grand design is nice. then it shall be upgradeable for stone for a faster walk speed"
+
+Asked, and answered (all as recommended):
+
+- **The drag:** press on one bank, drag across, release on the other. The deck runs straight
+  between the two points; refused unless both ends are on dry land. Up to about 160 px of
+  water. Its wood goes by its length.
+- **The look:** a 25 px deck (17 before), a railing on posts, timber piers in the water about
+  every 20 px, and a pair of tall posts with lanterns at each end. The stone one the same
+  layout, as stone arches and parapets.
+- **Stone:** the wooden bridge walks at 1.7x grass, as now (`ROAD_PACE`); stone at 2.0x, as a
+  stone road (`PAVED_PACE`). Upgraded from its card as a mine is: stone by its length brought
+  to it, builders work it in, the bridge open meanwhile.
+- **The town's own bridges** (`settle::found_bridge`): it lays the new wooden ones; stone is
+  only ever the player's.
+
+## What there is
+
+`Kind::Bridge`: one rectangle (`BRIDGE`, `BRIDGES`), 17 px wide, its half-length `Pose::span`
+from 8 to 30 (16 to 60 px). Clicked down; `Game::fit_bridge` sizes it to the water under the
+click. Planks (`C_BRIDGE`) with a rail each side (`C_RAIL`); walked at `ROAD_PACE`; a cell of
+it costs `COST_BRIDGE` to the flow fields, so people take one only to cross. 50 wood. Painted,
+a strip over its pixels (`render::Strip::Bridge`).
+
+## Phases
+
+1. **Dragged and big.** The bridge tool drags bank to bank; the bridge 25 px wide, up to about
+   160 px of water; wood by length; the town's own fitted the same.
+2. **Grand.** Piers in the water, the railing on posts, the end posts with lanterns lit at
+   night; the painted view's strip.
+3. **Stone.** The upgrade from the card, stone by length, worked in by builders; a stone deck,
+   parapets and arches, walked at `PAVED_PACE`.
+
+Each phase tested, documented and committed.
