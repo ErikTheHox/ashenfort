@@ -710,14 +710,20 @@ other castle-building games; the rules are our own.
     850 px and more from the start, always out, wandering within 300 px of where they began
     (`BAND_RANGE`). No lair to the player: not marked, no notice, nothing left when they fall
     (`Lair::band`).
-  - **None come anew:** a lair or band cleared, its wanderers are gone with it, so cleared land
-    stays clear (but for wanderers of a lair near it).
+  - **Cleared when none are left at home** (the owner, 2026-12-06: an iron seam stayed held,
+    nothing on it, by its lair's one wanderer 380 px off): a lair whose sleepers and those awake
+    on its ground have all fallen is cleared at once - its goods left in a stack, its ground free
+    to build on - and those of it still out wandering are a free band from then on, round where
+    it lay, till they fall. A lair never sends its last one out (one alone stays at home).
+  - **None come anew:** a lair or band cleared, no more come of it, so cleared land stays clear
+    (but for wanderers of a lair near it, and its own still out).
   - **Asleep** they stand still, are no war, and let villagers by. Towers and bows do not shoot at
     them. A soldier within 100 px of any of them wakes the whole lair. It goes for anyone within 300
     px of it, then home to sleep; it never comes on to the town. Its necromancer raises the fallen
     where they lie.
-  - **Nothing is built within 80 px** of one (THE DEAD HOLD THIS GROUND), by the player or the
-    villagers, and no newcomers camp there.
+  - **Nothing is built within 80 px** of a lair (THE DEAD HOLD THIS GROUND), by the player or the
+    villagers, and no newcomers camp there. A free band holds no ground (since 2026-12-06: till
+    then the 80 px round where one began were held, with nothing to show why).
   - **Hunters and foragers keep 120 px off** (`LAIR_SHY`, the owner, the same day), out and back: a
     spot in the woods whose way leads nearer is passed over. A hut that stands nearer itself works
     the woods no nearer than it stands. Other villagers walk by.

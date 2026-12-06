@@ -1045,10 +1045,11 @@ Run by hand:
 - `a_guard_cuts_off_the_dead_passing_by`: A company posted on the near bank 290 px to the side of the dead's way - they make for a house by the river where they cross, nearer them than the company's camp - goes to stand on that way before they get there, and meets them as they come out of the river, before the house; it does not go round by the bridge after them. (A company's camp is the town's ground to the dead, as a house is: with nothing nearer, they make for it, and so for the company - which then waits for them where it is.)
 - `guard_cost` (run by hand): What guarding costs (not in the suite: `cargo test --release --test guard -- --ignored --nocapture`): eight companies on guard along the near bank, a thousand skeletons over the river coming on, the tick's mean over 3,000 ticks.
 
-### `tests/lairs.rs` (5)
+### `tests/lairs.rs` (6)
 
 - `lairs_lie_out_by_the_edge_and_off_the_roads`: On every layout and the two smaller sizes: the home hills' sulphur and crystal guarded, their stone, coal and iron free (the iron since 2026-12-05); the rest off the roads and away from the start, the ore's guards and the camps in the band along the edge, small groups of skeletons anywhere; and no war for any of them
 - `ten_militia_clear_the_home_lair`: Asleep, a lair neither moves nor counts as war, and holds its ground; ten militia sent to it clear one of eight, and it leaves a stack and lets the ground go.
+- `a_lair_with_none_at_home_is_cleared`: A lair with none left at home is cleared, whoever of it still wanders (the owner, 2026-12-06): the stack left, the ground let go, the wanderers a free band from then on, which holds no ground. And a lair never sends its last one out.
 - `a_woken_lair_goes_home_and_sleeps`: Woken and the soldiers gone off again, the lair goes home and sleeps: none of it comes on to the town.
 - `a_lair_drawn_off_fights_on`: Fighting soldiers off from its ground, none of a lair drops asleep beside them.
 - `hunters_and_foragers_keep_off_a_lair`: Hunters and foragers with a lair in their woods work the rest of them: out and back they keep LAIR_SHY off it - one whose hut stands nearer, as far off as the hut.
