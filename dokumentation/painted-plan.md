@@ -135,8 +135,10 @@ Screenshots in [painted/](painted/README.md).
   meet, repeating every 64 world pixels - but blurred, so a field is its crop's colour: the
   pictures' rows, which run across the screen whichever way the field lies, no longer show.
   (Till then the tiled pictures at every distance: `painted/field_plants.png`.) Where one
-  farm's land meets the next's, and a farm's first crop its second, the line is still
-  straight: the game's rule, not the painting's (the backlog's item 40, step 2). A kitchen
+  farm's land meets the next's, and a farm's first crop its second, the line wanders: the
+  game's rule, in both looks (`land::bent`, `farm-borders/README.md`; straight till then).
+  A farm's rows bear whatever crop stands on its land - a neighbour's too, on a strip that
+  came to it when the line moved - in the rows of its first crop. A kitchen
   garden's beds (behind a cottage and in its corners) are dug earth, its plants drawn on it
   one by one (since 2026-12-06, the owner: "they are not in the world ... align them with the
   buildings rotation ... place the things individualy do lines of them, scale the cabbage

@@ -5,6 +5,7 @@
 use super::building::*;
 use super::Game;
 use crate::config::*;
+use crate::rng::vnoise;
 use crate::world::*;
 
 /// What a pixel is worth to a farm.
@@ -257,9 +258,42 @@ impl Game {
     }
 }
 
+/// (px, py) as the land's borders take it: moved up to BORDER_BEND along
+/// each axis by a slow noise, the same whoever asks - so a line drawn by
+/// where a point lies wanders as one ploughed by hand, and the land on
+/// either side of it still fits together.
+pub fn bent(px: f32, py: f32) -> (f32, f32) {
+    let shift = |seed: u32| (vnoise(px / BORDER_WAVE, py / BORDER_WAVE, seed) - 0.5) * 2.0 * BORDER_BEND;
+    (px + shift(0xB0D1), py + shift(0xB0D2))
+}
+
 /// Is (px, py) nearer the barn at (x, y) than any of the others? A farm's
-/// land is what lies nearest its own barn; where two are as near, neither's.
+/// land is what lies nearest its own barn - the point taken as `bent`, so
+/// the line between two farms' land is no ruler's; where two are as near,
+/// neither's. (Further from every such line than the bend can move a point
+/// - BORDER_FAR nearer one barn than another - the answer is the plain one,
+/// and no noise is asked: `open_room` and a sweep ask for every pixel.)
 pub fn owns(x: f32, y: f32, others: &[(f32, f32)], px: f32, py: f32) -> bool {
+    let d = ((px - x).powi(2) + (py - y).powi(2)).sqrt();
+    let mut close = false;
+    for o in others {
+        let other = ((px - o.0).powi(2) + (py - o.1).powi(2)).sqrt();
+        if other < d - BORDER_FAR {
+            return false;
+        }
+        close |= other <= d + BORDER_FAR;
+    }
+    !close || owns_bent(x, y, others, px, py)
+}
+
+/// `owns`, asked the long way: the point bent, then the nearest barn.
+pub fn owns_bent(x: f32, y: f32, others: &[(f32, f32)], px: f32, py: f32) -> bool {
+    let (px, py) = bent(px, py);
     let d = (px - x).powi(2) + (py - y).powi(2);
     others.iter().all(|o| (px - o.0).powi(2) + (py - o.1).powi(2) > d)
 }
+
+/// A point is moved less than BORDER_BEND along each axis (`bent`), so less
+/// than 1.42 of it in all, and its distances to two barns change by less
+/// than twice that between them: three bends is past it.
+const BORDER_FAR: f32 = 3.0 * BORDER_BEND;

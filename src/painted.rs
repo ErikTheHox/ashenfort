@@ -703,7 +703,9 @@ impl Farm {
 /// faces - as its sowers go (`Sweep::plan_field`) - one set for each crop it
 /// grows, a plant at every step along a row wherever that crop stands on
 /// the farm's own land (`land::owns`), as young, growing or ripe as the
-/// pixel under it; and where the land is reaped, a tuft of stubble. No row
+/// pixel under it (a crop it does not grow itself, left on its land by a
+/// neighbour, in the rows of its first); and where the land is reaped, a
+/// tuft of stubble. No row
 /// is a ruler's line: each wanders with its neighbours and a little by
 /// itself, the whole field's rows bow one way, the gaps between rows and
 /// between plants are uneven, each plant turned and flipped its own way.
@@ -718,8 +720,9 @@ fn field_rows(w: &ashenfort::world::World, farm: &Farm) -> (Vec<Sprite>, usize) 
     let bow = (unit(seed, 0) - 0.5) * 2.0 * ROW_BOW;
     let (sx, sy) = (unit(seed, 8) * 64.0, unit(seed, 16) * 64.0);
     let (mut furrows, mut plants) = (Vec::new(), Vec::new());
-    for crop in [Some(main), second.filter(|&c| c != main)].into_iter().flatten().filter(|&c| (c as usize) < CROPS) {
-        let (gap, step, sides) = CROPS_LAID[crop as usize];
+    let second = second.filter(|&c| c != main);
+    for crop in [Some(main), second].into_iter().flatten().filter(|&c| (c as usize) < CROPS) {
+        let (gap, step, _) = CROPS_LAID[crop as usize];
         let rows = (reach / gap).ceil() as i32;
         for k in -rows..=rows {
             let hk = hash2(k as u32, crop as u32, seed);
@@ -741,13 +744,17 @@ fn field_rows(w: &ashenfort::world::World, farm: &Farm) -> (Vec<Sprite>, usize) 
                     continue;
                 }
                 let c = w.cover[w.idx(x as usize, y as usize)];
-                let (row, side) = if is_crop(c) && crop_of(c) == crop {
+                // (Its first crop's rows bear whatever else stands on its
+                // land too - a neighbour's crop on a strip that came to it
+                // when the land was split anew - as what it is.)
+                let grown = Some(crop_of(c)).filter(|&g| is_crop(c) && (g as usize) < CROPS && (g == crop || (crop == main && Some(g) != second)));
+                let (row, side) = if let Some(grown) = grown {
                     let stage = match c & 7 {
                         1 | 2 => 0,
                         3..=5 => 1,
                         _ => 2,
                     };
-                    (crop * 3 + stage, sides[stage as usize])
+                    (grown * 3 + stage, CROPS_LAID[grown as usize].2[stage as usize])
                 } else if c == C_STUBBLE && crop == main {
                     (STUBBLE_ROW, STUBBLE_SIDE)
                 } else {
@@ -2165,20 +2172,27 @@ mod tests {
             assert!(sprites[..furrows].iter().all(|s| s.cell.1 == FURROW_ROW) && sprites[furrows..].iter().all(|s| s.cell.1 != FURROW_ROW));
             sprites[furrows..].iter().map(|s| ((s.at.0 as i32, s.at.1 as i32), s.cell.1)).collect()
         };
+        // (Potatoes it does not grow itself stand on its land too - a
+        // neighbour's, on a strip that came to it: shown as what they are.)
         let alone = plants(&farm(None, Vec::new()));
         assert!(alone.len() > 400, "a field of plants: {}", alone.len());
         for &((x, y), row) in &alone {
             assert!((70..190).contains(&x) && (100..180).contains(&y), "a plant off the field at {x}, {y}");
-            assert_eq!(row, if x < 110 { 2 } else { STUBBLE_ROW }, "at {x}, {y}");
-            assert!(x < 150, "potatoes on a farm that grows none, at {x}, {y}");
+            assert_eq!(row, if x < 110 { 2 } else if x < 150 { STUBBLE_ROW } else { POTATO * 3 + 1 }, "at {x}, {y}");
         }
+        assert!(alone.iter().any(|&((x, _), _)| x >= 150), "the neighbour's potatoes on its land, shown");
         assert_eq!(alone, plants(&farm(None, Vec::new())), "the same every time");
-        // With potatoes its second crop, those too, growing.
+        // With potatoes its second crop, those in rows of their own.
         let both = plants(&farm(Some(POTATO), Vec::new()));
         assert!(both.iter().any(|&((x, _), row)| x >= 150 && row == POTATO * 3 + 1));
-        // A neighbour's barn to the left: nothing on the land nearer it.
-        let shared = plants(&farm(None, vec![(68.5, 140.5)]));
-        assert!(!shared.is_empty() && shared.iter().all(|&((x, _), _)| x >= 98), "plants on a neighbour's land");
+        assert!(both.iter().all(|&((x, _), row)| (x >= 150) == (row == POTATO * 3 + 1)));
+        // A neighbour's barn to the left: nothing on the land that is its
+        // (`land::owns`: nearer its barn, by a line that wanders up to
+        // BORDER_BEND either way).
+        let (others, bend) = (vec![(68.5, 140.5)], ashenfort::config::BORDER_BEND as i32 + 1);
+        let shared = plants(&farm(None, others.clone()));
+        assert!(!shared.is_empty() && shared.iter().all(|&((x, _), _)| x >= 98 - bend), "plants on a neighbour's land");
+        assert!(shared.iter().any(|&((x, _), _)| x < 110), "and plants up to the line");
     }
 
     #[test]

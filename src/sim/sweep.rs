@@ -13,7 +13,7 @@
 //! sow next year.
 
 use super::building::Pose;
-use super::land::owns;
+use super::land::{bent, owns};
 use crate::config::*;
 use crate::rng::{hash01, hash2, vnoise};
 use crate::time::{AUTUMN, SPRING, SUMMER};
@@ -559,8 +559,13 @@ impl Sweep {
                 world.touch(x as usize, y as usize);
                 continue;
             }
-            let crop = match self.second {
-                Some((other, dx, dy)) if (x as f32 - cx) * dx + (y as f32 - cy) * dy > 0.0 => other,
+            // (The line between its two crops wanders as its land's does.)
+            let across = self.second.filter(|&(_, dx, dy)| {
+                let (bx, by) = bent(x as f32, y as f32);
+                (bx - cx) * dx + (by - cy) * dy > 0.0
+            });
+            let crop = match across {
+                Some((other, ..)) => other,
                 // Round a pasture, potatoes.
                 _ if self.crop >= CATTLE => POTATO,
                 _ => self.crop,

@@ -421,7 +421,7 @@ to the other side, mirrored), and pressing and dragging aims the door (a drag of
 more from where the mouse went down; a click that slips, or the view moving, turns nothing).
 Nothing is turned for you but a house beside others, which settles into their row (`J` turns that off,
 Shift while it is held), and a tower set on a wall. Villagers build it in stages, using up wood as they
-go; with no wood the work stops. Trees felled to clear a site count toward its timber. Building takes
+go; with no wood the work stops. **A site is staked out** from the moment it is marked till it stands (the owner, 2026-12-06: a building going up had no edge to see, least of all painted): a pale dashed cord round its footprint and a stake at every corner, in both looks; from far off the cord alone. Trees felled to clear a site count toward its timber. Building takes
 time: a house is under half a day's work for three people, and the trades' buildings, stores and bridges
 take two to four times as long.
 
@@ -1713,6 +1713,15 @@ Farms can stand side by side. Each works only its own land - the ground nearer i
 any other farm's - so neighbours split the ground between them, and a farm with neighbours close
 by (within 79 px; 72 till 2026-11-27) reaches further out for a full field: up to twice as far. The farm aura shows
 the ground that would be a neighbour's in orange. A farm chooses what to grow once a year.
+
+The line between two farms' land is no ruler's (since 2026-12-06, the owner: "none straight lines
+close to straight but it it is manual work not industry"): it wanders about 9 px to either side
+of the straight line halfway between the barns, over a stretch of 40 px or so, and so does the
+line where a wheat farm's potatoes meet its wheat. The land still fits together - no ground is
+two farms', and where two barns stand in line a whole number of pixels apart, the line of pixels
+as near one as the other, which lay unsown down the middle, is gone. Fields sown before keep their crops: where the line has moved,
+the farm whose land it is now reaps what stands there, as the crop it is
+(`farm-borders/README.md`).
 
 A crop farm sows as soon as it stands, if it is the sowing season (spring and the first part of
 summer) - a farm finished in the middle of spring sows that spring.
