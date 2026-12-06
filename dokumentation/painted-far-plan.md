@@ -70,11 +70,27 @@ card shows smaller pieces made from the same pictures (the LOD levels); the ligh
 
 ### Phase A - nothing worked out beyond the map's edge (small, first)
 
-Every per-pixel pass and `Painted::draw`'s own loops bounded to the map's rectangle in the
-frame (`world_pass` has it: `on_map`); the dark beyond it filled once, not worked out. No
-change in the picture (checked byte for byte, as PR #361). Gains only where the map does not
-fill the screen - on the owner's 4,096 map at 4K from 1:2 out, where it should about halve the
-pixel work at 1:2 and leave a small part of it at 1:4 and 1:8; nothing on a 16,384 map.
+**Built** (2026-12-06). The frame's pixels on the map are `render::on_map`; beyond them
+`world_pass` copies the dark in (`Beyond`: its grain of four near-blacks, the same every 256
+pixels, no longer a hash a pixel), the clouds' shadows are not worked out, the light copies the
+lit grain in wherever nothing was drawn on the dark and no lamp reaches (pixel by pixel
+elsewhere, to the same values), and `Painted::draw` fills the light's bytes and the woods' mask
+there without working them out.
+
+- **The picture:** on the map the same byte for byte (the owner's autosave at 3840 x 2070,
+  1x, 1:2, 1:4 and 1:8, night and day, old against new). Beyond the edge the dark has no
+  clouds' shadow and no darker corners, and its grain repeats: at most 5 levels of 255 apart
+  from before, on near-black.
+- **The gain,** a painted `--town 100 --size 4096` at 3840 x 2070, old and new in turn, the
+  machine at load 18 to 27: nothing to tell at 1:2 (the dark is 47% of the screen, the runs
+  differ more than that); at 1:4 the drawing 36-38 to 29-30 ms, the light's bytes 9 to 6, the
+  woods' mask 26-28 to 14-15; at 1:8 the drawing 29 to 24-26, the mask 28 to 13. Less than
+  hoped: what is left there is no longer worked out but still filled and sent - 32 MB each for
+  the frame, the light and the mask, whatever is on them. Phase B takes the mask away, C the
+  light's bytes, D the frame's. Nothing on a 16,384 map, which fills the screen to 1:4.
+- **Seen on the way:** the fog of war lets the dark beyond the map's edge show wherever the
+  edge itself is explored, as a faint band out to the screen's edge (before this too;
+  `owner-backlog.md`).
 
 ### Phase B - the standing world kept on the card (a prototype first)
 
