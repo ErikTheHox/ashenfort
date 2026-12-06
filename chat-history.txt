@@ -5255,6 +5255,11 @@ but lakes is not fordable, or passable
 MNake rods on stone visible by making it darker
 Smoke has some artifacts in the end of it , it goes into shadow like looking
 i see it on selected buildings as well, that the green overlay disapears where there is smoke
+reserch how we can do the render better, how can we render the world faster, do we need the graphic card, if it is not used?
+it is the higher out world zooms i think on, tell me if you need a graphic card i can run on another machine
+when tabbing in the stats menu i want the next menu item to be selected. i mean next number input benth it. lets make this for all inputs in the game like yards, barns, producing buildings
+  Tab sets: Set it, then move (Recommended)
+  Direction: Both (Recommended)
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
