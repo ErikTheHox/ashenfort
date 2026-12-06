@@ -60,3 +60,32 @@ fn the_fog_leaves_the_painted_worlds_holes() {
     fog_pass(&game, &Camera { x: 1600.0, y: C, zoom: 1 }, &mut frame);
     assert!(frame.px[0] != [200, 120, 40, 255] && frame.px[1] == [200, 120, 40, 0], "{:?}", frame.px);
 }
+
+/// A newcomer on the way in lights nothing round them, nor opens the map,
+/// till they reach the town hall and are of the village (the owner,
+/// 2026-12-06).
+#[test]
+fn newcomers_light_nothing_till_they_reach_the_town_hall() {
+    let mut game = Game::with_world(World::blank(2048), 1);
+    (game.autonomy, game.locks_off) = (false, true);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 600.5, y: C + 0.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.explored = vec![0; 2048usize.div_ceil(SIGHT_CELL).pow(2)];
+    game.spawn_immigrant(1800.0, C);
+    let id = game.npcs.last().expect("a newcomer").id;
+    let mut lit_on_the_way = false;
+    for _ in 0..20_000 {
+        game.tick();
+        let n = game.npcs.iter().find(|n| n.id == id).expect("still there");
+        if !n.on_the_way() {
+            break;
+        }
+        let (x, y) = (n.x, n.y);
+        game.look_out();
+        let far = (x - 600.0).hypot(y - C) > SIGHT[2] + SIGHT[0];
+        lit_on_the_way |= far && (game.sees(x, y) || game.known(x, y));
+    }
+    let n = game.npcs.iter().find(|n| n.id == id).unwrap();
+    assert!(!n.on_the_way(), "arrived");
+    assert!(!lit_on_the_way, "lit the dark on the way in");
+    assert_eq!(game.arrived, 1, "of the village once at the town hall");
+}

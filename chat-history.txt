@@ -5210,6 +5210,9 @@ cabages in the backhouse garden look shit, the leaks or onion thing with a white
 Answered:
   Cabbages: Repaint with PixelLab
   Leeks: Splayed: replace them (Recommended)
+imigrants will not have "reveal" anti shadow untill they reached town, if they need to tuch town center that would be perfect, they touch "town hall" and bam they are now a citisen of the vilage
+Answered:
+  In the dark: Hidden in the dark (Recommended)
 
 == Session 26336154 (2026-12-04) ==
 lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games
@@ -6080,3 +6083,4 @@ but there is a bug [Image #2] se this shadoe at the center of the picture
 2026-12-06 08:45 UTC  PR #336: A guard waits only for raids, not for the lairs' wanderers that never come - militia on guard in town stay on their line
 2026-12-06 08:45 UTC  PR #339: Painted: the light under smoke kept, no shadow streaks under its fading tail; a selected building's green shows through smoke
 2026-12-06 08:57 UTC  PR #337: A building under construction opens its site's card - progress and what it needs - not its finished panel (a paving yard's and a town planner's site, their panel a tab away; a town hall's site its card, not the town plan)
+2026-12-06 08:53 UTC  PR #341: Newcomers light nothing on the way in, till they reach the town hall
