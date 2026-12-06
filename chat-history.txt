@@ -5327,8 +5327,6 @@ still some shadow artifact on the running game [Image #3]. this is the frame rat
 
 == Session 25ce22bb (2026-12-06) ==
 right now i have people running back and forth between an old kitchen tent and to a barn in myu city center. they just move things back and forth, find out why and fix it
-
-== Session 25ce22bb (2026-12-06) ==
 I have an iron mine that i want to build on in my current save but "the dead holds this ground" but i killed them all, find out why, it is just by the coal mine the town has
   Lair held: Cleared when none at home (Recommended)
 
