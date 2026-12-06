@@ -966,7 +966,8 @@ camp is remembered while `rot < 1`; `plan_camps` asks `camp_to_reuse` (no compan
 company: unbuilt pieces' `done` cleared to be pitched again, the standing ones' policies back
 to `Auto`, `rot` back to 0. What grows round a camp that stays - its fence,
 watchtowers and clutter - is only drawn: `keep_camps` sets `Camp::fence`, `towers` and `clutter`
-by the days since it was pitched, and once it is left raises `rot` from 0 to 1 over
+by the days since it was pitched, while its company has `CAMP_SMALL` soldiers or more (since
+2026-12-06; a smaller company's camp grows nothing), and once it is left raises `rot` from 0 to 1 over
 `CAMP_ROT_DAYS`; `render::life::war_camp_pass` draws them round `Camp::centre` at `ring` (a gap
 toward `gap`), each piece gone once `rot` passes its own hash. Nothing of it is in the world's
 layers, so it stops nobody. `Game::camping` turns it all off for tests of other things.
@@ -2536,7 +2537,13 @@ many loads as the cart carries.
 
 **A carpenter's order** (2026-11-21). `Building::orders` holds how many more of each of
 `sim::CARPENTRY` (barrels, carts, horse carts) the player ordered (`Command::MakeOrder`, from the
-card's `Row::Order`; a typed figure is `Session::typing` with kind `ui::ORDER_TYPING`; `-` and `+` step
+card's `Row::Order`; a typed figure is `Session::typing` with kind `ui::ORDER_TYPING`. Tab in a typed
+figure (`Input::typed` carries it as '\t', since 2026-12-06) sets it as Enter does and types the
+next field of its kind, Shift and Tab the one before, round: `Session::fields` lists them in that
+order (the statistics' `Card::fields`, a store's list down its left column, then its right; a
+workshop's orders; the cap alone), taken before the figure is set, as a good set to nothing may
+leave the statistics. `Session::reveal` then scrolls the card or the statistics to it
+(`Card::typing_span`, `into_view`). The debug tools' wave figures (F8) go along their row; `-` and `+` step
 one, ten with Shift, a hundred with Ctrl, all the way with both: `Session::step` - a company's hire size
 5, 10, 25 or all, a card's workers one or all).
 `Game::carpentry_at` gives what a carpenter's makes next: the first ordered good after

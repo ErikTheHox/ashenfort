@@ -154,6 +154,10 @@ fn read_input(scale: f32, s: &Settings, burst: &mut ashenfort::ui::WheelBurst) -
             if is_key_pressed(KeyCode::Backspace) {
                 typed.push('\u{8}');
             }
+            // (Tab, to the next figure: with Shift, the one before.)
+            if is_key_pressed(KeyCode::Tab) {
+                typed.push('\t');
+            }
             typed
         },
     }
