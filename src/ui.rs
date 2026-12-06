@@ -3393,11 +3393,18 @@ impl Session {
         }
         self.make_links(wfw, wfh, m as f32);
         if m == 2 {
-            // Every world pixel shown as a block of four.
+            // Every world pixel shown as a block of four, and the light kept
+            // under it (`Frame::under`, read by the painting).
+            world.under.clear();
+            world.under.resize(if zoomed.under.is_empty() { 0 } else { vw * vh }, [0; 4]);
             for y in 0..vh {
                 let row = (y / 2).min(wfh - 1) * wfw;
                 for x in 0..vw {
-                    world.px[y * vw + x] = zoomed.px[row + (x / 2).min(wfw - 1)];
+                    let i = row + (x / 2).min(wfw - 1);
+                    world.px[y * vw + x] = zoomed.px[i];
+                    if let Some(&u) = zoomed.under.get(i) {
+                        world.under[y * vw + x] = u;
+                    }
                 }
             }
         }
@@ -6969,6 +6976,21 @@ mod tests {
             s.frame(&Input { mx: x + 30, my: y + 40, wheel: -1, ..Default::default() }, 0.0, &mut world, &mut ui);
         }
         assert_eq!((s.stats_first, s.cam.zoom), (bar.last(), zoom), "scrolled to the end, the map not zoomed");
+    }
+
+    #[test]
+    fn magnified_and_painted_the_window_frame_keeps_the_light_under() {
+        // (Magnified, the world is drawn into a frame of half the size and
+        // copied up: the painting reads the light under it from the window's
+        // frame, `Frame::under` - empty there, it panicked on its first row.)
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        (s.painted, s.magnified) = (true, true);
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        s.frame(&Input::default(), 0.0, &mut world, &mut ui);
+        assert_eq!(world.under.len(), w * h);
     }
 
     /// Tab in a typed figure (the owner, 2026-12-06): sets it and types the

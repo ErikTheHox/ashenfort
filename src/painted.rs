@@ -341,7 +341,8 @@ void main() {
 /// `tools/paint_parts.py`): 128-pixel cells, four to a row, each part seen
 /// from straight above with its front up the picture. A villager's body,
 /// head, hand, axe and log bundle; a skeleton's shoulders, skull, hand and
-/// rusted blade.
+/// rusted blade; then the animals (2026-12-06), two pictures of each: a
+/// sheep, a pig and a cow (`BEAST`).
 const PEOPLE: &str = "people";
 const PART: f32 = 128.0;
 const BODY: usize = 0;
@@ -363,6 +364,11 @@ const HAIR: [f32; 3] = [62.0, 44.0, 30.0];
 const SKIN: [f32; 3] = [147.0, 113.0, 89.0];
 /// World pixels of a tool to a pixel of the frame figure's (`figure::swing`).
 const TOOL_PX: f32 = 1.5;
+/// The animals' first cell (`figure::Beast`: by kind, two pictures each),
+/// and how many world pixels each kind's cell is drawn across: a sheep or a
+/// pig some 5 from nose to tail, a cow 7 (a horse is 7 to 9).
+const BEAST: usize = 9;
+const BEAST_SIDE: [f32; 3] = [5.9, 5.6, 7.5];
 
 /// The trees' pictures (PixelLab, 2026-12-04): by kind - oak, birch, maple,
 /// spruce - each a few of its own; as in summer (and spring). Autumn's and
@@ -1078,7 +1084,7 @@ impl Painted {
         let at = |x: usize, y: usize| dirt[y.min(fh - 1) * fw + x.min(fw - 1)] as u32;
         self.bytes.par_chunks_mut(fw * 4).enumerate().for_each(|(y, out)| {
             let row = &frame.px[y * m * frame.w..][..frame.w];
-            let under = frame.under.get(y * m * frame.w..).map(|u| &u[..frame.w]);
+            let under = frame.under.get(y * m * frame.w..).and_then(|u| u.get(..frame.w));
             let mut last = fill;
             for x in 0..fw {
                 let p = row[x * m];
@@ -1441,8 +1447,10 @@ impl Painted {
         gl_use_default_material();
     }
 
-    /// The villagers and plain skeletons at the nearest view
-    /// (`Renderer::figures`), over the frame: each put together of its
+    /// The pens' and pastures' animals (`Renderer::beasts`) and the
+    /// villagers and plain skeletons (`Renderer::figures`) at the nearest
+    /// view, over the frame - an animal one picture turned to where it goes;
+    /// a figure put together of its
     /// parts, turned to its heading, its arms swinging as it walks and its
     /// tool swung by the frame figure's tables (`figure::swing`), eased from
     /// one frame into the next; lit by the light where it stands, as the
@@ -1472,13 +1480,26 @@ impl Painted {
             let params = DrawTextureParams { dest_size: Some(vec2(w, h)), source: Some(source), rotation: toward + FRAC_PI_2, ..Default::default() };
             draw_texture_ex(&self.people, sx - w / 2.0, sy - h / 2.0, colour, params);
         };
-        for p in &renderer.figures {
-            let (lx, ly) = (((p.x - ox) / z) as i32, ((p.y - oy) / z) as i32);
+        // The light where (x, y) stands; none well off the view.
+        let light_at = |x: f32, y: f32| {
+            let (lx, ly) = (((x - ox) / z) as i32, ((y - oy) / z) as i32);
             if lx < -8 || ly < -8 || lx > fw as i32 + 8 || ly > fh as i32 + 8 {
-                continue;
+                return None;
             }
             let i = (ly.clamp(0, fh as i32 - 1) as usize * fw + lx.clamp(0, fw as i32 - 1) as usize) * 4;
-            let light = [0, 1, 2].map(|k| self.bytes[i + k] as f32 / 255.0);
+            Some([0, 1, 2].map(|k| self.bytes[i + k] as f32 / 255.0))
+        };
+        // The animals first, under anyone among them: a shadow down and to
+        // the right, as a figure's, then the animal.
+        for b in &renderer.beasts {
+            let Some(light) = light_at(b.x, b.y) else { continue };
+            let side = BEAST_SIDE[b.kind as usize];
+            let k = BEAST + b.kind as usize * 2 + b.pick as usize;
+            part(cell(k), (b.x + 0.6, b.y + 0.6), (side, side), b.heading, Color::new(0.0, 0.0, 0.0, 0.3));
+            part(cell(k), (b.x, b.y), (side, side), b.heading, Color::new(light[0], light[1], light[2], 1.0));
+        }
+        for p in &renderer.figures {
+            let Some(light) = light_at(p.x, p.y) else { continue };
             let lit = |c: [f32; 3]| Color::new(c[0] * light[0], c[1] * light[1], c[2] * light[2], 1.0);
             let f = &p.fig;
             // In the figure's own terms: to its right, ahead.

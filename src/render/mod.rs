@@ -376,6 +376,8 @@ pub struct Renderer {
     /// for the window to draw over the frame as painted parts
     /// (`Painted::people`); the frame leaves them out.
     pub figures: Vec<figure::Painted>,
+    /// The pens' and pastures' animals the same way (`figure::Beast`).
+    pub beasts: Vec<figure::Beast>,
     cut: Vec<u8>,
 }
 
@@ -389,7 +391,7 @@ pub enum Strip {
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), cut: Vec::new() }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), beasts: Vec::new(), cut: Vec::new() }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -411,6 +413,7 @@ impl Renderer {
         self.placed.clear();
         self.strips.clear();
         self.figures.clear();
+        self.beasts.clear();
         if self.painted {
             painted_buildings(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.placed);
             painted_strips(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.strips);
@@ -419,8 +422,11 @@ impl Renderer {
         cracks_pass(&game.world, cam, frame);
         life::clutter_pass(game, cam, &pal, frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
-        animals_pass(game, cam, self.time, frame);
-        horses_pass(game, cam, self.time, dt, &mut self.gin, frame);
+        // (Painted, at the nearest view, the pens' and pastures' animals are
+        // the painting's: `Painted::beasts`.)
+        let mut beasts = (self.painted && cam.zoom == 1).then_some(&mut self.beasts);
+        animals_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
+        horses_pass(game, cam, self.time, dt, &mut self.gin, beasts, frame);
         camps_pass(game, cam, flicker, frame);
         life::war_camp_pass(game, cam, frame);
         carts_pass(game, cam, frame);
@@ -3059,7 +3065,7 @@ fn upturned(frame: &mut Frame, cam: &Camera, x: f32, y: f32, a: f32) {
 
 /// Horses: the spare ones in their paddock, and one walking the capstan
 /// beside each horse-powered mine.
-fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>, frame: &mut Frame) {
+fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     use crate::sim::building::{BALES, STABLE_PEN};
     use std::f32::consts::PI;
     if cam.zoom > 2 {
@@ -3211,8 +3217,13 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         for k in 0..b.flock as u32 {
             let h = hash2(k, s as u32, 93);
             let (pu, pv) = b.pose.pen_spot(h, 3.0);
+            let at = |t: f32| b.pose.world(pu + t.cos() * 1.0, pv + (t * 0.6).sin() * 1.0);
             let t = time * 0.07 + (h >> 20) as f32;
-            let (x, y) = b.pose.world(pu + t.cos() * 1.0, pv + (t * 0.6).sin() * 1.0);
+            let (x, y) = at(t);
+            if let Some(out) = beasts.as_deref_mut() {
+                out.push(beast((x, y), at(t + 0.05), 1, h));
+                continue;
+            }
             let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
             frame.put(fx, fy, [222, 150, 150]);
             if cam.zoom == 1 {
@@ -3226,8 +3237,13 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         for k in 0..b.flock as u32 {
             let h = hash2(k, s as u32, 91);
             let (pu, pv) = b.pose.pen_spot(h, 3.5);
+            let at = |t: f32| b.pose.world(pu + t.cos() * 1.5, pv + (t * 0.7).sin() * 1.5);
             let t = time * 0.1 + (h >> 20) as f32;
-            let (x, y) = b.pose.world(pu + t.cos() * 1.5, pv + (t * 0.7).sin() * 1.5);
+            let (x, y) = at(t);
+            if let Some(out) = beasts.as_deref_mut() {
+                out.push(beast((x, y), at(t + 0.05), 0, h));
+                continue;
+            }
             let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
             frame.put(fx, fy, [222, 216, 200]);
             if cam.zoom == 1 {
@@ -3554,9 +3570,16 @@ fn camps_pass(game: &Game, cam: &Camera, flicker: u32, frame: &mut Frame) {
     }
 }
 
+/// A pen's or pasture's animal for the painting (`figure::Beast`): where it
+/// is and where it is a moment on (its heading), of `kind`, its picture by
+/// its own hash.
+fn beast((x, y): (f32, f32), (nx, ny): (f32, f32), kind: u8, h: u32) -> figure::Beast {
+    figure::Beast { x, y, heading: (ny - y).atan2(nx - x), kind, pick: (h >> 3 & 1) as u8 }
+}
+
 /// Cattle, sheep and pigs inside their fences. Purely for the eye: each animal
 /// ambles slowly around a spot of its own, inside the ring.
-fn animals_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+fn animals_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -3575,9 +3598,14 @@ fn animals_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let h = hash2(i as u32, k, 71);
             // A home spot in the pasture, and a slow circle around it.
             let (a, r) = ((h & 1023) as f32 / 1023.0 * std::f32::consts::TAU, ((h >> 10) & 255) as f32 / 255.0 * (reach - 2.0));
+            let at = |t: f32| (cx + a.cos() * r + t.cos() * 1.5, cy + a.sin() * r + (t * 0.7).sin() * 1.5);
             let t = time * 0.12 + (h >> 18) as f32;
-            let (x, y) = (cx + a.cos() * r + t.cos() * 1.5, cy + a.sin() * r + (t * 0.7).sin() * 1.5);
+            let (x, y) = at(t);
             if !b.pose.contains(x, y, 2.0) {
+                if let Some(out) = beasts.as_deref_mut() {
+                    out.push(beast((x, y), at(t + 0.05), match sweep.animals { SHEEP => 0, CATTLE => 2, _ => 1 }, h));
+                    continue;
+                }
                 let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
                 frame.put(fx, fy, body);
                 if cam.zoom == 1 {

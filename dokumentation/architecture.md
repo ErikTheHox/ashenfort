@@ -3344,7 +3344,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   multiply it as they do any pixel. `Frame::blend` onto an open pixel of a hollow frame sets the
   colour and the alpha it is blended at, so tufts, flowers and smoke stay as they were drawn,
   and keeps the light that was there in `Frame::under` (since 2026-12-06; emptied each frame by
-  `clear_under`). The light pass lights that kept light as it lights an open pixel, and the
+  `clear_under`; magnified, the world is drawn into a frame of half the size and its `under`
+  copied up with its pixels, block by block - till the same day it was not, and the painting
+  panicked on the window frame's empty one). The light pass lights that kept light as it lights an open pixel, and the
   window's light (`Painted::light`) takes it under a see-through pixel. Before, it took the light
   of the open pixel to its left on the row, often a building's shadow, so a fading puff left a
   streak of shadow on the painting (the owner: "Smoke has some artifacts in the end of it , it

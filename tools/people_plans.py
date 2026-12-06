@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Draws the plans of the people's parts for `paint_parts.py`: flat shapes on
-white, 128 px, seen from straight above, facing up the picture (north).
+"""Draws the plans of the people's parts and the animals (two sheep, two pigs,
+two cows: 2026-12-06) for `paint_parts.py`: flat shapes on white, 128 px, seen
+from straight above, facing up the picture (north).
 
 Run: python3 tools/people_plans.py OUT_DIR
 """
+import math
 import os
 import sys
 
@@ -100,7 +102,65 @@ def blade():
     return im
 
 
-PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bones": bones, "skull": skull, "bony_hand": bony_hand, "blade": blade}
+WOOL, WOOL_EDGE, CREAM = (236, 232, 220), (170, 164, 150), (226, 210, 176)
+DARK_FACE, TAN_FACE = (40, 36, 34), (150, 110, 76)
+PINK, PINK_EDGE, SNOUT, SPOT = (232, 170, 160), (176, 112, 106), (214, 136, 136), (60, 48, 46)
+RED_BROWN, WHITE, BLACK, HORN = (140, 82, 50), (240, 236, 226), (34, 32, 32), (210, 196, 160)
+
+
+def sheep(fleece, face):
+    # Head up the picture: the face and ears ahead of a body of lumpy wool.
+    def draw():
+        im, d = canvas()
+        d.ellipse((38, 26, 90, 116), fill=fleece, outline=WOOL_EDGE, width=2)
+        for k in range(18):
+            a = k / 18 * 2 * math.pi
+            x, y = 64 + 25 * math.cos(a), 71 + 44 * math.sin(a)
+            d.ellipse((x - 7, y - 7, x + 7, y + 7), fill=fleece, outline=WOOL_EDGE, width=1)
+        d.ellipse((52, 8, 76, 36), fill=face)
+        d.ellipse((40, 18, 54, 26), fill=face)
+        d.ellipse((74, 18, 88, 26), fill=face)
+        return im
+    return draw
+
+
+def pig(skin, spots):
+    # Head up the picture: the snout's disc, two ears forward, a curly tail.
+    def draw():
+        im, d = canvas()
+        d.ellipse((36, 22, 92, 116), fill=skin, outline=PINK_EDGE, width=2)
+        d.ellipse((46, 8, 82, 40), fill=skin, outline=PINK_EDGE, width=2)
+        d.ellipse((56, 2, 72, 14), fill=SNOUT, outline=PINK_EDGE, width=2)
+        d.polygon([(46, 22), (36, 30), (50, 34)], fill=SNOUT)
+        d.polygon([(82, 22), (92, 30), (78, 34)], fill=SNOUT)
+        d.arc((58, 108, 70, 122), 0, 300, fill=PINK_EDGE, width=3)
+        for (x, y, r) in spots:
+            d.ellipse((x - r, y - r, x + r, y + r), fill=SPOT)
+        return im
+    return draw
+
+
+def cow(hide, patches, face):
+    # Head up the picture: horns and ears, the long back, the tail.
+    def draw():
+        im, d = canvas()
+        d.rounded_rectangle((36, 30, 92, 118), radius=22, fill=hide, outline=(110, 100, 90), width=2)
+        for (x0, y0, x1, y1) in patches:
+            d.ellipse((x0, y0, x1, y1), fill=BLACK if hide == WHITE else WHITE)
+        d.rounded_rectangle((50, 6, 78, 38), radius=10, fill=face)
+        d.line((50, 12, 40, 6), fill=HORN, width=4)
+        d.line((78, 12, 88, 6), fill=HORN, width=4)
+        d.ellipse((38, 16, 50, 24), fill=hide)
+        d.ellipse((78, 16, 90, 24), fill=hide)
+        d.line((64, 118, 64, 126), fill=BLACK, width=3)
+        return im
+    return draw
+
+
+PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bones": bones, "skull": skull, "bony_hand": bony_hand, "blade": blade,
+         "sheep_0": sheep(WOOL, DARK_FACE), "sheep_1": sheep(CREAM, TAN_FACE),
+         "pig_0": pig(PINK, []), "pig_1": pig(PINK, [(52, 60, 9), (76, 88, 11), (60, 100, 6)]),
+         "cow_0": cow(RED_BROWN, [(52, 56, 70, 74)], WHITE), "cow_1": cow(WHITE, [(40, 44, 66, 74), (70, 80, 90, 108), (44, 92, 60, 112)], BLACK)}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."

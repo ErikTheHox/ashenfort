@@ -160,6 +160,20 @@ pub struct Painted {
     pub fig: Figure,
 }
 
+/// A sheep, pig or cow of a pen or pasture handed to the painting at the
+/// nearest view (`Painted::beasts`, the owner, 2026-12-06) instead of the
+/// frame's few pixels: at world (x, y), turned to `heading` (radians, 0
+/// east, y down); `kind` 0 a sheep, 1 a pig, 2 a cow; `pick` which of its
+/// two pictures.
+#[derive(Clone, Copy)]
+pub struct Beast {
+    pub x: f32,
+    pub y: f32,
+    pub heading: f32,
+    pub kind: u8,
+    pub pick: u8,
+}
+
 /// The heading (radians, 0 east, y down) of a facing.
 pub fn heading(face: u8) -> f32 {
     let (x, y) = forward(face);

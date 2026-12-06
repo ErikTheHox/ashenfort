@@ -2,7 +2,9 @@
 """Lays the people's painted parts (`paint_parts.py`) into one atlas for the
 game, `assets/painted/people.png`: 512 px, 128-pixel cells four to a row, in
 `painted.rs`'s order. Prints the average colour of the body, head and hand,
-for `painted.rs`'s LINEN, HAIR and SKIN.
+for `painted.rs`'s LINEN, HAIR and SKIN. A part not in PAINTED_DIR keeps its cell
+from OUT.png as it is (the people's own painted parts are not kept here: the
+animals were laid in beside them so, 2026-12-06).
 
 Run: python3 tools/people_atlas.py PAINTED_DIR OUT.png
 """
@@ -11,7 +13,8 @@ import sys
 
 from PIL import Image
 
-ORDER = ["body", "head", "hand", "axe", "logs", "bones", "skull", "bony_hand", "blade"]
+ORDER = ["body", "head", "hand", "axe", "logs", "bones", "skull", "bony_hand", "blade",
+         "sheep_0", "sheep_1", "pig_0", "pig_1", "cow_0", "cow_1"]
 CELL = 128
 
 
@@ -23,9 +26,17 @@ def average(im):
 def main():
     src, out = sys.argv[1], sys.argv[2]
     atlas = Image.new("RGBA", (4 * CELL, 4 * CELL), (0, 0, 0, 0))
+    old = Image.open(out).convert("RGBA") if os.path.exists(out) else None
     for i, name in enumerate(ORDER):
-        im = Image.open(os.path.join(src, name + ".png")).convert("RGBA").resize((CELL, CELL), Image.LANCZOS)
-        atlas.alpha_composite(im, ((i % 4) * CELL, (i // 4) * CELL))
+        at = (i % 4) * CELL, (i // 4) * CELL
+        path = os.path.join(src, name + ".png")
+        if not os.path.exists(path):
+            if old is None:
+                sys.exit(f"no {path}, and no atlas to keep it from")
+            atlas.alpha_composite(old.crop((at[0], at[1], at[0] + CELL, at[1] + CELL)), at)
+            continue
+        im = Image.open(path).convert("RGBA").resize((CELL, CELL), Image.LANCZOS)
+        atlas.alpha_composite(im, at)
         if name in ("body", "head", "hand"):
             print(name, average(im))
     atlas.save(out, optimize=True)

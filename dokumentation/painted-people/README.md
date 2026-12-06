@@ -16,5 +16,17 @@ Magnified (8 screen pixels to a world pixel), from the window under Xvfb.
 - `town_hall.png` - the whole window round the town hall, as `skeletons.png` was taken: the six
   painted skeletons left of the hall's door, among the frame's pixel art.
 
+The animals (2026-12-06, `../npc-fidelity-plan.md`, *The animals*):
+
+- `animals.png` - the six pictures: above, the plans (`tools/people_plans.py`); below, as
+  PixelLab painted them. Two sheep, two pigs, two cows.
+- `sheep.png` - a sheep farm's pen of 14, magnified: left, the frame's pixel sheep; right, the
+  painted ones, each turned the way it wanders.
+- `pigs_cattle.png` - above, a pig farm's pen of 12; below, a pasture's cattle (set on a test
+  farm's field by the patch, so on rock); left pixel art, right painted.
+- `animals_1x.png` - the two pens at 1x (a screen pixel to a world pixel), four times enlarged.
+
 Made with the selftest on a test town (`--selftest FILE --town 40 --painted`) and a patch,
-not kept, that put the camera on a woodcutter or set six skeletons by the hall.
+not kept, that put the camera on a woodcutter or set six skeletons by the hall; the animals'
+on a town of 2 houses (`--town 2 --size 3072 --seed 3`), the patch placing a sheep farm and a
+pig farm with full pens and a farm whose field was made a fenced pasture of 8 cattle.

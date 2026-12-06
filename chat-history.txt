@@ -5092,6 +5092,10 @@ shift + right click creates a new paths, under no circumstandes do we want to lo
 why does militia when placed in town on day 2 go out to the edge of town, like they hit the farm or they hit the forest limit. i want them to stay on the line i drew if they are in service, if there is a reason tell me
 its when they are on "guard"
 Town halls northen edge look strange. i is like it is cut, would be nice with stone on that side as well
+sheeps and pigs in the game needs a better texture
+Answered:
+  Look: Painted, like the people (Recommended)
+  Animals: Sheep, pigs and cattle (Recommended)
 
 == Session dbbd04f4 (2026-12-03) ==
 Lets rework the storage yard and barn. i want the inventory menu to be like the "statistics", but we can have 2 columns instead of one. I think a cechkbox  left of the icon (this is if the building recives the resource). in the top we want a button "check all" and "clear". like statistics we have a number field with +- on the side. 0 is no target. but if you set 100, haulers will want to fill up to that number of that resource. if a building does not accept a resource and there is it haulers will remove it, if there is space. We are gonna remove the flag we hade before if the building is taking or sending out. everything above target is free to move to any other building for any reason. if a hauler can pick resources to that exist above limit in one storage it shold prefer it, but it is still gonna be a weighted decision so he does not travvel across the world just to pick 5 leather. If material is targeting a producing building, then there is no restiction on where to pick the resource(target value is ignored). so workers/haulers can pick resources from closes storage to fill a building to produce new items. Haulers if they dont have "priority" work or any other real work (we still want a minimum of like 10% of all work trip to be moving goods to fill yards with targets if there is posibility to move from one storage that has more resources than they have targeted.
@@ -6104,6 +6108,7 @@ lets make the game pixel perfect drop the pixel from the resolution setting.i st
 2026-12-06 08:45 UTC  PR #339: Painted: the light under smoke kept, no shadow streaks under its fading tail; a selected building's green shows through smoke
 2026-12-06 08:57 UTC  PR #337: A building under construction opens its site's card - progress and what it needs - not its finished panel (a paving yard's and a town planner's site, their panel a tab away; a town hall's site its card, not the town plan)
 2026-12-06 08:53 UTC  PR #341: Newcomers light nothing on the way in, till they reach the town hall
+2026-12-06 08:53 UTC  PR #340: The town hall's north arm ends in stone, no longer cut off by the trim to its footprint
 2026-12-06 09:38 UTC  PR #343: Pixel perfect - the pixel size setting gone; the zoom 8x, 4x, 2x, 1x, 0.5x, 0.25x, 0.125x screen pixels to a world pixel, a game opening at 1x, real pixels on any PC screen (wider than 2048 too) and never made coarser on a slow one; F8 opens on STATS (the zoom, frame, screen, frame times, threads, the town and the map); the sound hears 1x as close
 2026-12-06 09:55 UTC  PR #342: The yards edged with planks laid on their earth; the carpenter's and woodwright's work floor with a sawhorse, a box in its corner and its rail on posts; the barn under one shingled gable (no beams) and the forester's cutting line under a long shingled roof, both repainted; a save's standing ones drawn anew on loading
 2026-12-06 10:16 UTC  PR #344: A company of fewer than 20 soldiers camps in tents round its fire with its kitchen tent and wood pile: no fence, watchtowers or crates grow round it
