@@ -1018,8 +1018,10 @@ Run by hand:
 - `the_fog_leaves_the_painted_worlds_holes`: Out of sight the frame is fogged, but not its holes onto the painted world: that is fogged as it is painted.
 - `the_fog_hides_the_dead_but_marks_the_main_army`: The dead are seen only near the town's own; the main army is marked, a raiding party is not; a lair once seen stays known; and the debug tools' switch shows it all
 
-### `tests/fight.rs` (9)
+### `tests/fight.rs` (11)
 
+- `soldiers_learn_by_fighting`: Fighting trains, slowly: a company on HOLD that beats 40 of the dead has every swordsman learnt something - those who struck more than the rows behind, who stood near - and none a whole day's drill.
+- `a_bowmans_kill_trains_them`: A bowman's arrow that fells one of the dead is a kill to them: an hour's drill (`KILL_TRAIN_TICKS`).
 - `a_patrol_goes_round_its_stops`: PATROL turns the way a company is sent on into a round, back by where it stood: it passes its first stop again, and any other order ends it.
 - `shift_with_the_right_button_adds_stops_to_the_way`: Shift with the right click adds stops to the picked company's way - a sloppy click too, the mouse moved and Shift let go first: it passes each in turn, and any other order drops them.
 - `ctrl_with_the_right_button_sends_a_company_fighting`: Ctrl with the right click, or with the line drawn, sends the picked company on fighting; without it, on past the dead.

@@ -187,6 +187,7 @@ pub(super) fn draw_marks(frame: &mut Frame, x: i32, y: i32, marks: &[MarkItem]) 
             Mark::Good(c) => art::goods_icon_small(frame, c as usize, x, y),
             // (A child stands on the line, as a grown-up's mark does.)
             Mark::Child => art::glyph(frame, &CHILD, x, y + 3, tint),
+            Mark::Rank => draw_star(frame, &RANK_MARK, x, y, true),
             m => {
                 let glyph = mark_glyph(m);
                 art::glyph(frame, glyph, x, y + (7 - glyph.len() as i32).max(0) / 2, tint)
@@ -220,7 +221,30 @@ const ALLOW_MARK: [&str; 7] = [".###.", "#...#", "#...#", "#####", "##.##", "##.
 const ROOF_MARK: [&str; 7] = ["...#...", "..###..", ".#####.", "#######", ".#...#.", ".#...#.", ".#####."];
 /// The roofs' colours: thatch, shingles, tiles.
 const ROOF_COLOURS: [[u8; 3]; 3] = [[0xD8, 0xB0, 0x5A], [0x9A, 0x66, 0x38], [0xC0, 0x48, 0x30]];
-const RANK_MARK: [&str; 7] = ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "##...##"];
+/// A starred site's place in the order: the card's star, seven pixels high
+/// (`draw_star`).
+const RANK_MARK: [&str; 7] = ["...#...", "..#*#..", "###Oo##", "#OOooa#", ".#ooa#.", ".#o#a#.", "##...##"];
+
+/// Draws a star (`STAR`, `RANK_MARK`) from its top left: gold when on,
+/// dark wood when off - outlined, lit and shaded either way.
+fn draw_star(frame: &mut Frame, glyph: &[&str], x: i32, y: i32, on: bool) {
+    for (r, row) in glyph.iter().enumerate() {
+        for (c, ch) in row.chars().enumerate() {
+            let colour = match (ch, on) {
+                ('#', _) => art::pal::EDGE,
+                ('*', true) => [0xFF, 0xFA, 0xDC],
+                ('O', true) => [0xFF, 0xE2, 0x8A],
+                ('o', true) => art::pal::TRIM_LIGHT,
+                ('a', true) => [0xC0, 0x84, 0x34],
+                ('*' | 'O', false) => [0x9B, 0x63, 0x45],
+                ('o', false) => art::pal::WOOD_LIGHT,
+                ('a', false) => [0x6E, 0x3C, 0x28],
+                _ => continue,
+            };
+            frame.put(x + c as i32, y + r as i32, colour);
+        }
+    }
+}
 /// A child, smaller than a grown-up's `PERSON`.
 const CHILD: [&str; 4] = [".#.", "###", ".#.", "#.#"];
 /// A hammer, for a site's `Row::Built`.
@@ -472,8 +496,11 @@ fn draw_stock(frame: &mut Frame, s: &Stock, x: i32, y: i32, input: bool, full: b
     text(frame, x + art::ICON + 2 + text_width(&per) + CHAR_W, ty, &format!("{}/{}", s.have, s.most), colour);
 }
 
-/// A site's star, seven pixels square.
-const STAR: [&str; 7] = ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "#.....#"];
+/// A site's star, nine pixels square (the owner, 2026-12-06: "make it
+/// stand out"): outlined dark (`#`), lit from the top left - its bright
+/// faces (`O`), its middle (`o`), its faces in shade (`a`) - and a glint at
+/// its top point (`*`). Drawn by `draw_star`.
+const STAR: [&str; 9] = ["....#....", "...#*#...", "...#O#...", "####Oo###", "#OOOoooa#", ".#Oooaa#.", "..#oaa#..", ".#oa#aa#.", "##.....##"];
 /// A workplace's switch beside the star, as large: a power sign, the ring
 /// broken at the top for its bar.
 const POWER: [&str; 7] = ["...#...", ".#.#.#.", "#..#..#", "#..#..#", "#.....#", ".#...#.", "..###.."];
@@ -570,7 +597,9 @@ impl Card {
     /// Where the star is drawn, for a card drawn at (x, y): its top left -
     /// left of the title, clear of the close X at the right.
     fn star_spot(&self, x: i32, y: i32) -> (i32, i32) {
-        (x + self.pad(), y + self.pad())
+        // (A pixel up: nine pixels high, it would touch the rule under the
+        // title.)
+        (x + self.pad(), y + self.pad() - 1)
     }
 
     /// Where the switch is drawn: right of the star.
@@ -1640,17 +1669,10 @@ impl Session {
         // The name, centred, and a rule under it.
         text(frame, px + (inner - text_width(&card.title)) / 2, py, &card.title, art::pal::ACCENT);
         py += LINE;
-        // A site's star: gold when starred, faded when not.
+        // A site's star: gold when starred, dark wood when not.
         if let Some(on) = card.star {
             let (sx, sy) = card.star_spot(x, y);
-            let colour = if on { art::pal::TRIM_LIGHT } else { art::pal::WOOD_LIGHT };
-            for (r, row) in STAR.iter().enumerate() {
-                for (c, ch) in row.chars().enumerate() {
-                    if ch == '#' {
-                        frame.put(sx + c as i32, sy + r as i32, colour);
-                    }
-                }
-            }
+            draw_star(frame, &STAR, sx, sy, on);
         }
         // The switch: pale while it works, red switched off.
         if let Some(off) = card.off {
