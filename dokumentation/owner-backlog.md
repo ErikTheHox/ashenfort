@@ -74,6 +74,11 @@ with your session's id while you work on it, and strike it through (with the PR)
     goes into shadow like looking"; "i see it on selected buildings as well, that the green overlay
     disapears where there is smoke").~~ (2026-12-06: painted, the light under smoke kept, see-through
     blends stacked; this PR)
+34. ~~**Tab to the next number field** (2026-12-06: "when tabbing in the stats menu i want the next menu
+    item to be selected. i mean next number input benth it. lets make this for all inputs in the game like
+    yards, barns, producing buildings").~~ (2026-12-06: Tab sets the figure and types the one below,
+    Shift and Tab the one above, round; the statistics, stores' targets, workshops' orders, the debug
+    tools' wave; this PR)
 
 The owner's choices for the interface (2026-11-20): the mock-up's screens (top bar, time
 controls, build tabs, left buttons, minimap) in one go; the left buttons open the town screen,
