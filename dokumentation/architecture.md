@@ -2564,6 +2564,15 @@ ordered good (skipping one without its metal, leather or rune stone, `metal_for`
 `carpentry_at` (else `armament_of`). `Game::plan_places` gives a workshop with an order it can make all
 its places.
 
+A search field is `card::Row::Find` (2026-12-06): the statistics' first row and the last row above
+a pinned barn's or yard's list, its text `Session::find` (0 the statistics', 1 the list's), the
+one with the keys `Session::finding` - set by a click on it (`Card::find_at`) or Ctrl+F, which
+`app.rs` passes as `'\u{6}'` in `Input::typed` beside the letters typed (none with Ctrl held).
+`stats_card` and `store_card` leave out the goods `card::found` does not pass, so `Card::fields`
+(Tab) and the hits follow by themselves; the row carries the width its card keeps. While
+`finding` is set, `Session::frame` reads an input without pan, turn, zoom and status, and clears
+the frame's keys.
+
 **Stores against what they serve, lodges in hamlets** (`settle.rs`, 2026-12-01,
 [town-layout-study.md](town-layout-study.md)). `best_scored` builds a storage yard tight too
 (`snug`; it was left loose); `found_warehouse` snugs each spot it looks at. In both a store's

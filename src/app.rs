@@ -150,7 +150,13 @@ fn read_input(scale: f32, s: &Settings, burst: &mut ashenfort::ui::WheelBurst) -
         keys,
         middle: s.keys.iter().filter_map(|(a, names)| if let Action::Game(k) = *a { names.iter().any(|n| n == "MIDDLE").then_some(k) } else { None }).collect(),
         typed: {
-            let mut typed: Vec<char> = std::iter::from_fn(macroquad::input::get_char_pressed).filter(|c| c.is_ascii_digit()).collect();
+            // (Letters too, for a search field: none with Ctrl held, when
+            // they are commands - Ctrl+F, the search itself, as '\u{6}'.)
+            let ctrl = held(KeyCode::LeftControl, KeyCode::RightControl);
+            let mut typed: Vec<char> = std::iter::from_fn(macroquad::input::get_char_pressed).filter(|c| c.is_ascii_digit() || (!ctrl && (c.is_ascii_alphabetic() || *c == ' '))).map(|c| c.to_ascii_uppercase()).collect();
+            if ctrl && is_key_pressed(KeyCode::F) {
+                typed.push('\u{6}');
+            }
             if is_key_pressed(KeyCode::Backspace) {
                 typed.push('\u{8}');
             }

@@ -5,6 +5,8 @@ mod army;
 mod badge;
 mod card;
 
+/// The most letters a search field takes (`Session::find`).
+const FIND_MOST: usize = 14;
 /// `Session::typing`'s kind for a carpenter's order figure (0-2 are the trader's),
 /// for the population lock's cap on the town screen, and for a good's
 /// minimum target on the statistics (its index the good).
@@ -1338,6 +1340,11 @@ pub struct Session {
     /// A figure being typed: which (`ORDER_TYPING`, `CAP_TYPING`), of
     /// which good, and the digits so far.
     pub typing: Option<(u8, u8, String)>,
+    /// What is typed in the search fields (`card::Row::Find`): the
+    /// statistics' (0) and a barn's or yard's list's (1), in capitals.
+    pub find: [String; 2],
+    /// The search field that has the keys, if one does: clicked, or Ctrl+F.
+    pub finding: Option<usize>,
     /// Tab has moved `typing` to another field: its card is scrolled to it.
     reveal: bool,
     /// The notices showing (`Note`), and the raids already told of.
@@ -1603,6 +1610,8 @@ impl Session {
             dead_turn: 0,
             top_arrows_x: Default::default(),
             typing: None,
+            find: Default::default(),
+            finding: None,
             reveal: false,
             notes: Vec::new(),
             stats: false,
@@ -2011,6 +2020,14 @@ impl Session {
     /// a clear layer laid over it (F2 sizes only the world's pixels).
 
     pub fn frame(&mut self, input: &Input, dt: f32, world: &mut Frame, ui: &mut Frame) {
+        // (A search field has the keys: the letters typed move no view.)
+        let quiet;
+        let input = if self.finding.is_some() {
+            quiet = Input { pan: (0.0, 0.0), rotate: 0.0, zoom: 0, status: false, ..input.clone() };
+            &quiet
+        } else {
+            input
+        };
         ui.clear();
         self.game.look_out();
         let (fw, fh) = (ui.w, ui.h);
@@ -2063,7 +2080,35 @@ impl Session {
         if self.drag.is_some() && !self.dragged && !self.right_was_down && !input.right_down && !input.middle_down {
             keys.extend(&input.middle);
         }
-        let typed_figure = self.typing.is_some();
+        // A search field (the owner, 2026-12-06): Ctrl+F gives the keys to
+        // the pinned barn's or yard's, else the open statistics'; letters
+        // and Backspace are its text, Enter leaves it, Escape clears and
+        // leaves it - and nothing else reacts to them.
+        let listed = self.pinned.and_then(|i| self.game.buildings[i as usize].as_ref()).is_some_and(|b| b.built && b.kind().has_targets());
+        if input.typed.contains(&'\u{6}') && (listed || self.stats) {
+            (self.finding, self.typing) = (Some(if listed { 1 } else { 0 }), None);
+            keys.clear();
+        }
+        if self.typing.is_some() || self.finding.is_some_and(|k| if k == 0 { !self.stats } else { !listed }) {
+            self.finding = None;
+        }
+        if let Some(k) = self.finding {
+            for &ch in &input.typed {
+                if ch == '\u{8}' {
+                    self.find[k].pop();
+                } else if (ch.is_ascii_alphabetic() || ch == ' ') && self.find[k].len() < FIND_MOST {
+                    self.find[k].push(ch.to_ascii_uppercase());
+                }
+            }
+            if keys.contains(&Key::Cancel) {
+                self.find[k].clear();
+            }
+            if keys.contains(&Key::Cancel) || keys.contains(&Key::Confirm) {
+                self.finding = None;
+            }
+            keys.clear();
+        }
+        let typed_figure = self.typing.is_some() || self.finding.is_some() || input.typed.contains(&'\u{6}');
         if let Some((kind, idx, mut digits)) = self.typing.take() {
             for &ch in &input.typed {
                 if ch == '\u{8}' {
@@ -2323,6 +2368,16 @@ impl Session {
             let (_, (x, y, card)) = &slots[k];
             (*x, *y - bars[k].map_or(0, |b| b.first as i32), card)
         });
+        // A search field clicked takes the keys; a click anywhere else
+        // gives them back.
+        if input.left_pressed {
+            let on_stats_find = on_stats && stats.as_ref().is_some_and(|(x, y, card, bar)| card.find_at(*x, *y - bar.map_or(0, |b| b.first as i32), input.mx, input.my));
+            let on_list_find = card_i.is_some() && card_i == self.pinned && pinned.as_ref().is_some_and(|(x, y, card)| card.find_at(*x, *y, cmx, cmy));
+            self.finding = if on_stats_find { Some(0) } else if on_list_find { Some(1) } else { None };
+            if self.finding.is_some() {
+                self.typing = None;
+            }
+        }
         // (A list's line is not a good of a grid: `card_line`.)
         let card_cell = pinned.as_ref().and_then(|(x, y, card)| card.cell_hit(*x, *y, cmx, cmy));
         let card_over = card_cell.map(|(cell, _)| cell.cargo);
@@ -4882,13 +4937,14 @@ impl Session {
                 m.1 += b.made_days.iter().sum::<u32>();
             }
         }
-        let mut rows = vec![card::Row::Heading("STORE - 7 DAYS - PAST YEAR - MIN TARGET".to_string())];
+        let mut rows = vec![card::Row::Find { text: self.find[0].clone(), on: self.finding == Some(0), w: card::tally_w() }, card::Row::Heading("STORE - 7 DAYS - PAST YEAR - MIN TARGET".to_string())];
         let typing = |c: Cargo| self.typing.as_ref().filter(|t| (t.0, t.1) == (TARGET_TYPING, c as u8)).map(|t| t.2.clone());
         rows.extend(
             Cargo::ALL
                 .iter()
                 .map(|&c| (c, g.count(c), made[c as usize], g.min_target[c as usize]))
                 .filter(|&(_, have, (days, year), target)| have > 0 || year > 0 || target > 0 || days.iter().any(|&d| d > 0))
+                .filter(|&(c, ..)| card::found(c.name(), &self.find[0]))
                 .map(|(cargo, held, (days, year), target)| card::Row::Tally { cargo, held, days, year, target, typing: typing(cargo) }),
         );
         card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
@@ -7167,6 +7223,50 @@ mod tests {
         assert!(list.len() > 4, "a list of goods");
         s.typing = Some((STORE_TYPING, list[0], String::new()));
         assert_eq!(tab(&mut s, &[], false, &mut world, &mut ui), Some((STORE_TYPING, list[2], String::new())), "the good beneath, not beside");
+    }
+
+    /// The search fields (the owner, 2026-12-06): Ctrl+F gives the
+    /// statistics' the keys, the letters typed leave only the goods whose
+    /// name holds them - and move no view, pick nothing; Enter leaves the
+    /// field with the list still searched, Escape clears it. A pinned
+    /// barn's list has its own, and Ctrl+F goes to it first.
+    #[test]
+    fn the_long_lists_are_searched() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let barn = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Warehouse, x: 256.0, y: 340.0, dx: 0.0, dy: -1.0 }).unwrap();
+        for c in [Cargo::Wood, Cargo::Stone, Cargo::Food] {
+            game.set_stock(c, 5);
+        }
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.stats = true;
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let away = Input { mx: 240, my: 200, ..Default::default() };
+        let tallies = |s: &Session| s.stats_card().rows.iter().filter_map(|r| if let card::Row::Tally { cargo, .. } = r { Some(*cargo) } else { None }).collect::<Vec<_>>();
+        assert!(tallies(&s).len() >= 3);
+        let cam = (s.cam.x, s.cam.y, s.speed);
+        s.frame(&Input { typed: vec!['\u{6}'], ctrl: true, ..away.clone() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.finding, Some(0), "Ctrl+F: the statistics' field");
+        s.frame(&Input { typed: vec!['W', 'O', 'X', '\u{8}'], pan: (1.0, 0.0), keys: vec![Key::Speed(2)], ..away.clone() }, 0.5, &mut world, &mut ui);
+        assert_eq!((s.find[0].as_str(), tallies(&s)), ("WO", vec![Cargo::Wood]), "only the wood");
+        assert_eq!((s.cam.x, s.cam.y, s.speed), cam, "the letters move no view, the keys set no speed");
+        s.frame(&Input { keys: vec![Key::Confirm], ..away.clone() }, 0.0, &mut world, &mut ui);
+        assert_eq!((s.finding, tallies(&s)), (None, vec![Cargo::Wood]), "Enter leaves it, searched still");
+        s.frame(&Input { typed: vec!['\u{6}'], ctrl: true, ..away.clone() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { keys: vec![Key::Cancel], ..away.clone() }, 0.0, &mut world, &mut ui);
+        assert!(s.finding.is_none() && s.find[0].is_empty() && tallies(&s).len() >= 3 && s.stats, "Escape clears it, the panel open still");
+        // A pinned barn's list.
+        s.pinned = Some(barn);
+        let b = s.game.buildings[barn as usize].as_ref().unwrap();
+        let (all, name) = (s.store_card(b, barn, true).cells.len(), s.store_card(b, barn, true).cells[0].cargo.name());
+        s.frame(&Input { typed: vec!['\u{6}'], ctrl: true, ..away.clone() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { typed: name.chars().collect(), ..away.clone() }, 0.0, &mut world, &mut ui);
+        let b = s.game.buildings[barn as usize].as_ref().unwrap();
+        let left: Vec<Cargo> = s.store_card(b, barn, true).cells.iter().map(|c| c.cargo).collect();
+        assert!(s.finding == Some(1) && all > 5 && !left.is_empty() && left.len() < all && left.iter().all(|c| c.name().contains(name)), "the barn's or yard's own: {left:?} of {all}");
     }
 
     /// A good's minimum target on the statistics (the owner, 2026-12-01):
