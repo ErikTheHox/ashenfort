@@ -27,6 +27,11 @@ use rayon::prelude::*;
 
 /// Alpha value marking a pixel that glows on its own and ignores darkness.
 pub(crate) const EMISSIVE: u8 = 254;
+/// A pixel drawn after the fog of war while the window fogs the frame
+/// (`Renderer::gpu_fog`, `Frame::after`): the window's shader leaves it as
+/// it is. The light pass has turned every `EMISSIVE` to 255 by then, so the
+/// same value marks nothing else.
+pub const AFTER_FOG: u8 = 254;
 
 pub struct Frame {
     /// Size in the pixels drawing counts in.
@@ -54,11 +59,21 @@ pub struct Frame {
     /// fading puff left a streak of shadow (the owner: "Smoke has some
     /// artifacts in the end of it , it goes into shadow like looking").
     pub under: Vec<[u8; 4]>,
+    /// The fog of war is the window's to draw (`Renderer::gpu_fog`), and
+    /// what is drawn now comes after it - the war map, the speech bubbles,
+    /// the interface's marks on the world: a solid pixel drawn is marked
+    /// `AFTER_FOG`, so the window does not fog it. What is blended over a
+    /// pixel not marked yet is laid over it fogged here first (`fog`).
+    pub after: bool,
+    /// The sight squares over the view while the window fogs the frame
+    /// (`fog::FogAt`): a pixel blended onto after the fog is fogged first,
+    /// as `fog::fog_pass` would have.
+    pub fog: Option<Box<fog::FogAt>>,
 }
 
 impl Frame {
     pub fn new(w: usize, h: usize) -> Frame {
-        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new() }
+        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None }
     }
 
     /// No light kept under any pixel (`under`): sized to the frame while
@@ -71,7 +86,7 @@ impl Frame {
 
     /// A clear layer to draw over another frame, `detail` finer pixels to a pixel.
     pub fn layer(w: usize, h: usize, detail: usize) -> Frame {
-        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new() }
+        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None }
     }
 
     pub fn resize(&mut self, w: usize, h: usize) {
@@ -117,7 +132,19 @@ impl Frame {
         if x >= x0 && y >= y0 && x < x1 && y < y1 {
             let d = self.detail;
             if d == 1 {
-                f(&mut self.px[y as usize * self.w + x as usize]);
+                let p = &mut self.px[y as usize * self.w + x as usize];
+                if self.after && p[3] == 255 {
+                    // (Fogged as `fog_pass` would have, before it is drawn over.)
+                    if let Some(fog) = &self.fog {
+                        fog.fog(x, y, p);
+                    }
+                    f(p);
+                    if p[3] == 255 {
+                        p[3] = AFTER_FOG;
+                    }
+                } else {
+                    f(p);
+                }
                 return;
             }
             let pw = self.w * d;
@@ -163,8 +190,15 @@ impl Frame {
                     }
                     p[3] = cover.min(EMISSIVE as u32 - 1) as u8;
                 } else {
+                    let after = self.after && p[3] == 255;
+                    if let (true, Some(fog)) = (after, &self.fog) {
+                        fog.fog(x, y, p);
+                    }
                     for k in 0..3 {
                         p[k] = ((p[k] as u32 * (256 - a) + c[k] as u32 * a) >> 8) as u8;
+                    }
+                    if after {
+                        p[3] = AFTER_FOG;
                     }
                 }
             }
@@ -359,6 +393,11 @@ pub struct Renderer {
     /// ground and the trees' crowns are left as holes in the frame
     /// (`Frame::hollow`), for the window to paint under it.
     pub painted: bool,
+    /// The fog of war is drawn by the window's graphics card (`fog_shade.rs`,
+    /// since 2026-12-06), not by `fog::fog_pass`: the frame is left
+    /// unfogged, and what is drawn after the fog is marked (`Frame::after`).
+    /// Off for the headless pictures and the tests, which have no window.
+    pub gpu_fog: bool,
     /// Painted, how worn each frame pixel's ground is, 0 grass to 255 bare
     /// earth (`dirt_of`): where the window paints a road. A row of the frame
     /// to a row.
@@ -397,7 +436,7 @@ pub enum Strip {
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), beasts: Vec::new(), cut: Vec::new() }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), beasts: Vec::new(), cut: Vec::new(), gpu_fog: false }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -411,6 +450,7 @@ impl Renderer {
         self.gust = ((self.gust.0 + wx * dt * GUST_SPEED).rem_euclid(GUST_WRAP), (self.gust.1 + wy * dt * GUST_SPEED).rem_euclid(GUST_WRAP));
         let gust = self.gust;
         frame.hollow = self.painted;
+        frame.after = false;
         frame.clear_under();
         self.dirt.resize(frame.w * frame.h, 0);
         self.woods.resize(frame.w * frame.h, 0);
@@ -467,7 +507,13 @@ impl Renderer {
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, &self.noise, gust, self.fine.max(1), frame);
         light::light_pass(game, cam, &pal, flicker, frame);
-        fog::fog_pass(game, cam, frame);
+        // (Or the window's, by the graphics card: what is drawn from here
+        // on is marked, not to be fogged there.)
+        if !self.gpu_fog {
+            fog::fog_pass(game, cam, frame);
+        }
+        frame.after = self.gpu_fog;
+        frame.fog = if self.gpu_fog { fog::FogAt::of(game, cam, frame.w, frame.h).map(Box::new) } else { None };
         if self.war_map {
             war_map_pass(game, cam, frame);
             return;
@@ -3637,6 +3683,27 @@ fn animals_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Ve
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// While the window fogs the frame (`Renderer::gpu_fog`), what is drawn
+    /// after the fog - the war map, the bubbles, the interface's marks - is
+    /// marked, so the window leaves it unfogged; nothing before it is. A
+    /// blend after it lies over the ground fogged first, as on the
+    /// processor, so out of sight it does not show the ground unfogged.
+    #[test]
+    fn drawn_after_the_fog_is_marked() {
+        let mut f = Frame::new(3, 1);
+        f.put(0, 0, [100, 100, 100]);
+        assert_eq!(f.px[0][3], 255, "before the fog: not marked");
+        f.after = true;
+        // (All of it out of sight, explored.)
+        f.fog = Some(Box::new(fog::FogAt { x0: 0, y0: 0, w: 1, h: 1, shown: vec![0], lit: vec![255], origin: (0.0, 0.0), z: 1.0 }));
+        f.put(1, 0, [10, 20, 30]);
+        f.blend(0, 0, [200, 0, 0], 128);
+        let ground = fog::fogged([100, 100, 100], 0);
+        let mixed: [u8; 3] = std::array::from_fn(|k| ((ground[k] as u32 * 128 + [200, 0, 0][k] * 128) >> 8) as u8);
+        assert_eq!(f.px[1], [10, 20, 30, AFTER_FOG], "a put after it: marked, as drawn");
+        assert_eq!(f.px[0], [mixed[0], mixed[1], mixed[2], AFTER_FOG], "a blend after it: over the ground fogged, marked");
+    }
 
     /// Painted (a hollow frame), smoke blended onto a hole keeps the light
     /// there (`Frame::under`), and a selected building's green blended over

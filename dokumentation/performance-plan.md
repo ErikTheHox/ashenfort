@@ -529,3 +529,40 @@ its old one the villagers, by the new draws, marked a site in the street between
 and a cart goes on to the next of them only by a clear way. Of 12 seeds tried the dead were
 buried on all 12 and carted more than one at a time on 9 (12 without the wait).
 
+
+## The render on the graphics card (2026-12-06)
+
+The owner: "reserch how we can do the render better, how can we render the world faster, do we
+need the graphic card, if it is not used?" - "it is the higher out world zooms i think on".
+
+**Where it stands.** The pixel look is drawn whole by the processor; the graphics card only
+takes the finished frame (and the interface's layer), 8 MB each at 1920 x 1080, and stretches it
+on the screen - any card, a built-in one too, does that. The painted look (F3) is the card's
+work, and on the VM's software rendering it halves the frame rate. From two steps out the frame
+is 1920 x 1080 (16 times the nearest's pixels), every pixel worked out anew each frame.
+
+**Measured** (the VM's 4 cores, `--scenario frames`, `AF_TOWN=100` on a 4,096 map, before PR
+#343's zoom steps): the drawing at the nearest view 1.9 ms, three steps out (1:2) 19.2 ms, of it
+the ground pass 12.4, the fog of war 2.5, the clouds' shadows 2.2, the light 1.4 (on one core
+43.0, 8.5, 7.4 and 4.8 of 64.6).
+
+**Ways on**, as given to the owner:
+1. The fog, the clouds and the light by the graphics card: each only darkens or tints what is
+   drawn. **Chosen** ("do toyr recomendations and continue"); the fog first, built - see
+   `architecture.md`, *Renderer*. On current main (after #343), 4 cores, the drawing with the fog
+   on the processor and without: two steps out 13.7 to 12.2 ms, three 17.9 to 15.4, four 14.4 to
+   12.1. On the owner's 24 threads the fog is perhaps half a millisecond; the card's share is not
+   measured (no card here) and is two texture reads a screen pixel.
+2. The ground kept from frame to frame, drawn only where the view moved or the world changed: the
+   most on the processor, but a lie that can show (rain, ember flicker, the sun's shadows).
+3. The ground itself by the graphics card: the world's layers as textures, a shader for
+   `world_pixel` - the most of all, and a rewrite, with the headless pictures needing the
+   processor's copy kept beside it.
+4. Fewer pixels far out: against the owner's ruling, and since #343 never made coarser.
+
+**The clouds and the light are not drop-ins** (left for later, each its own decision): both feed
+the painted look through the frame's holes (the light the painting is lit by), so `SHADE` would
+need them too; the clouds are drawn before the smoke, rain, snow and light, and on the card would
+shade those as well; their dither is `hash2`, which a WebGL 1 shader (no integer bits) cannot
+repeat; the light has its lamps row by row, its bands with a Bayer dither, `EMISSIVE` and
+`Frame::under`. Moving them changes the picture a little: to be shown to the owner first.

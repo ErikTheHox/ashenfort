@@ -452,6 +452,11 @@ display, run it under `xvfb-run -a -s "-screen 0 1280x720x24"`. With `--town HOU
 2026-12-05) it is the ready-made town instead, the view on its hall; with `--painted`, the
 painted world on (`F3`; any game started with `--painted` opens with it on).
 
+`--cpu-fog` (since 2026-12-06): the fog of war drawn by the processor, as before, not by the
+graphics card (`architecture.md`, *Renderer*). For comparing the two:
+`ashenfort --town 100 --size 4096` and the same with `--cpu-fog`, the debug line's drawing time
+at each step out.
+
 ### The peaceful town (since 2026-11-29, the owner's)
 
 A town left to itself for two years with no raids, to try defences and waves on with the debug
@@ -490,7 +495,9 @@ makes the `settle` scenario write its town as a save at the end.
 window's own loop on a save (the file in `AF_SAVE`, or the save slot) for N frames (1,200 by
 default), a 60th of a second apart, as on a 1920 x 1080 screen at the pixel size 4 with the
 mouse over the world. `AF_VIEW=k` sets how far out the view is (0, the nearest, by default: the
-steps of the mouse wheel) and `AF_SPEED=k` the speed (3, x8, by default). It prints how long the
+steps of the mouse wheel) and `AF_SPEED=k` the speed (3, x8, by default). As the window, it
+leaves the fog of war to the graphics card, here undrawn (since 2026-12-06; `AF_CPU_FOG=1`
+draws it, as `--cpu-fog`). It prints how long the
 frames took (mean, median, the slowest in a hundred, the slowest), how much of that was the
 ticks, the drawing of the world and the rest (the interface), how many frames ran over a 60th
 of a second, and the ten slowest with the tick they began at; then how long a save takes and
@@ -1251,6 +1258,7 @@ Run by hand:
 
 ### `src/render/mod.rs` (1)
 
+- `drawn_after_the_fog_is_marked`: While the window fogs the frame (`Renderer::gpu_fog`), what is drawn after the fog - the war map, the bubbles, the interface's marks - is marked, so the window leaves it unfogged; nothing before it is. A blend after it lies over the ground fogged first, as on the processor, so out of sight it does not show the ground unfogged.
 - `smoke_on_a_hole_keeps_its_light_and_lets_green_show`: Painted (a hollow frame), smoke blended onto a hole keeps the light there (`Frame::under`), and a selected building's green blended over faint smoke still shows nearly whole (the owner, 2026-12-06).
 
 ### `src/render/palette.rs` (1)

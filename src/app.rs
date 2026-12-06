@@ -46,7 +46,7 @@ pub fn fresh_seed() -> u64 {
 /// the game is a town of so many houses ready made on `setup`'s map
 /// (`headless::ready_town`), and every few seconds how long its frames take
 /// is printed - in a browser, to the page's console.
-pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, painted: bool) {
+pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, painted: bool, cpu_fog: bool) {
     let conf = Conf {
         window_title: "Ashenfort".to_string(),
         window_width: 1280,
@@ -56,7 +56,7 @@ pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32
         high_dpi: !IN_BROWSER,
         ..Default::default()
     };
-    macroquad::Window::from_config(conf, main_loop(setup, fixed, selftest, town, painted));
+    macroquad::Window::from_config(conf, main_loop(setup, fixed, selftest, town, painted, cpu_fog));
 }
 
 /// The keys that can be bound, by the names `settings.txt` uses. (Esc is
@@ -426,7 +426,7 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
     }
 }
 
-async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, painted: bool) {
+async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, painted: bool, cpu_fog: bool) {
     // A selftest leaves the player's settings and saves alone - and so does
     // a ready-made town; a page has nowhere to keep them.
     let store = selftest.is_none() && town.is_none() && !IN_BROWSER;
@@ -434,6 +434,8 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     settings.painted |= painted;
     // The painted world's textures and shaders, made the first time it shows.
     let mut painter: Option<crate::painted::Painted> = None;
+    // (The fog of war's sight squares and shader, made the first time they are wanted.)
+    let mut fog_shade: Option<crate::fog_shade::FogShade> = None;
     // In a browser its pictures are fetched first (`painted::fetch`), the
     // first time it is switched on; till they have come the frame draws all.
     let mut fetching = false;
@@ -674,6 +676,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 let now = get_time();
                 let input = tools.take(&input, &mut session.game, ui.w as i32, ui.h as i32, now);
                 session.painted = settings.painted && crate::painted::ready();
+                session.renderer.gpu_fog = !cpu_fog;
                 session.frame(&input, get_frame_time().min(0.1), &mut frame, &mut ui);
                 // The minimap's corner let go at a new size: kept.
                 if session.map_drag.is_none() && session.map_side != settings.minimap {
@@ -760,6 +763,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 // The game drawn, still, under the menu (no input reaches it).
                 let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
                 session.painted = settings.painted && crate::painted::ready();
+                session.renderer.gpu_fog = !cpu_fog;
                 session.frame(&still, 0.0, &mut frame, &mut ui);
                 session.game.sounds.clear();
                 dim(&mut ui);
@@ -869,16 +873,32 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         });
         tex.update_from_bytes(fw as u32, fh as u32, frame.bytes());
         clear_background(BLACK);
+        // The sight squares over the view, for the fog of war: the painting's,
+        // and the frame's when the graphics card draws it (`--cpu-fog` not).
+        let fog = match &screen {
+            Screen::Playing { session, .. } if session.renderer.painted || session.renderer.gpu_fog => {
+                let fog = fog_shade.get_or_insert_with(crate::fog_shade::FogShade::new);
+                let m = if session.magnified { 2 } else { 1 };
+                let (vw, vh) = (frame.w / m, frame.h / m);
+                let z = session.cam.zoom as f32;
+                fog.look_out(&session.game, session.cam.origin(vw, vh), (vw as f32 * z, vh as f32 * z));
+                Some(&*fog)
+            }
+            _ => None,
+        };
         // The painted world under the frame, where it left holes for it.
-        if let Screen::Playing { session, .. } = &screen
+        if let (Screen::Playing { session, .. }, Some(fog)) = (&screen, fog)
             && session.renderer.painted
         {
             let painter = painter.get_or_insert_with(crate::painted::Painted::new);
-            painter.draw(&session.game, &session.cam, &frame, &session.renderer, scale / dpi, if session.magnified { 2 } else { 1 });
+            painter.draw(&session.game, &session.cam, &frame, &session.renderer, scale / dpi, if session.magnified { 2 } else { 1 }, fog);
             painter.over();
         }
         let dest = vec2(fw as f32 * scale / dpi, fh as f32 * scale / dpi);
-        draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() });
+        match fog {
+            Some(fog) if matches!(&screen, Screen::Playing { session, .. } if session.renderer.gpu_fog) => fog.draw(tex, dest),
+            _ => draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() }),
+        }
         gl_use_default_material();
         // The people, painted, over the frame where it left them out.
         if let Screen::Playing { session, .. } = &screen
