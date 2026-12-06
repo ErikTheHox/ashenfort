@@ -40,7 +40,7 @@ impl Session {
             (fx * pw / fw.max(1) as i32, fy * ph / fh.max(1) as i32)
         };
         if let Some(b) = site.and_then(|i| self.game.buildings[i as usize].as_ref()).filter(|b| !b.built) {
-            let built = b.progress as f32 / b.kind().build_work().max(1) as f32;
+            let built = b.progress as f32 / b.pose.build_work().max(1) as f32;
             badge(ui, at(b.pose.x, b.pose.y), built, Icon::Hammer, [120, 220, 120]);
         }
     }

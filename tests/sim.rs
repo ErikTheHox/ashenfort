@@ -3,7 +3,7 @@
 
 use ashenfort::config::*;
 use ashenfort::headless::build_village;
-use ashenfort::sim::building::{Flow, Kind, Pose, FARM_LAYOUT, NONE};
+use ashenfort::sim::building::{Flow, Kind, Pose, BRIDGE_HALF_WIDE, FARM_LAYOUT, NONE};
 use ashenfort::sim::land::{owns, Soil};
 use ashenfort::sim::npc::{Cargo, State};
 use ashenfort::sim::nav::build_field;
@@ -978,20 +978,119 @@ fn a_spinner_spins_wool_then_hemp_and_the_farmers_no_more() {
     assert_eq!((spun(&game, at), game.hemp), (0, 40), "no yarn from the farm");
 }
 
-/// A bridge fitted over a river reaches BRIDGE_ONTO_LAND (6) px onto
-/// each bank (3 until 2026-11-27, the owner's).
+/// A bridge dragged across a river (the owner, 2026-12-06) lies from bank
+/// to bank, BRIDGE_ONTO_LAND (6) px onto each past the water (3 until
+/// 2026-11-27), both corners of each end on the land: the same bridge
+/// wherever the drag is let go along the line - far up a bank, or in the
+/// water - and square across or askew. 25 px wide; its wood by its length.
 #[test]
-fn a_bridge_reaches_six_pixels_onto_each_bank() {
+fn a_dragged_bridge_lands_on_both_banks() {
     let mut world = World::blank(512);
     for y in 0..512 {
         for x in 246..266 {
             world.ground[y * 512 + x] = G_WATER;
         }
     }
-    let game = Game::with_world(world, 2);
-    let p = game.fit_bridge(pose(Kind::Bridge, 256.5, 256.5, 1.0, 0.0));
-    // (From the middle, 10 px of water each way, then the land.)
-    assert_eq!(p.span, 10 + BRIDGE_ONTO_LAND, "half its length: the water and {BRIDGE_ONTO_LAND} px of land");
+    let mut game = Game::with_world(world, 2);
+    game.locks_off = true;
+    game.place_built(pose(Kind::TownHall, 120.0, 400.0, 1.0, 0.0)).unwrap();
+    let across = |a: (f32, f32), b: (f32, f32)| game.bridge_across(a, b).map_err(|(_, why)| why).expect("a bridge");
+    let p = across((200.0, 256.5), (300.0, 256.5));
+    // (20 px of water, then the land.)
+    assert_eq!((p.span, p.long()), (10 + BRIDGE_ONTO_LAND, 2 * (10 + BRIDGE_ONTO_LAND) as u32), "half its length: the water and {BRIDGE_ONTO_LAND} px of land");
+    for (a, b) in [((150.0, 256.5), (380.0, 256.5)), ((256.0, 256.5), (300.0, 256.5)), ((256.0, 256.5), (250.0, 256.5)), ((300.0, 256.5), (200.0, 256.5))] {
+        let q = across(a, b);
+        assert_eq!((q.x, q.y, q.span, q.dx.abs()), (p.x, p.y, p.span, 1.0), "let go at {a:?} and {b:?}");
+    }
+    // Askew, its corners on the banks too.
+    let q = across((200.0, 230.0), (310.0, 280.0));
+    for (u, v) in [(-BRIDGE_HALF_WIDE + 0.5, q.front() - 0.5), (BRIDGE_HALF_WIDE - 0.5, q.front() - 0.5), (-BRIDGE_HALF_WIDE + 0.5, 0.5 - q.front()), (BRIDGE_HALF_WIDE - 0.5, 0.5 - q.front())] {
+        let (x, y) = q.world(u, v);
+        assert!(!is_water(game.world.ground[y as usize * 512 + x as usize]), "a corner in the water at {:?}", (x, y));
+    }
+    game.check_place(&q).expect("it can be built");
+    // It takes a wood a pixel of its length; built, its deck and rails are
+    // 25 px wide, a lantern at each corner.
+    assert_eq!(p.build_costs()[0], (Cargo::Wood, p.long() * BRIDGE_WOOD_A_PX));
+    game.place_built(p).unwrap();
+    // (Across it 2 px from its middle: between its rails' posts, off its pier.)
+    let x = (p.x + 2.0 * p.dx) as usize;
+    let wide = (230..290).filter(|&y| is_bridge(game.world.cover[y * 512 + x])).count();
+    assert_eq!(wide, 25, "its width");
+    let lit = |&(x, y): &(f32, f32)| game.world.cover[y as usize * 512 + x as usize] == M_LANTERN;
+    assert!(p.bridge_lanterns().iter().all(lit), "its lanterns");
+    // Piers beside it, in the water.
+    let beside = |&(x, y): &(usize, usize)| {
+        let (u, v) = p.local(x as f32 + 0.5, y as f32 + 0.5);
+        u.abs() > BRIDGE_HALF_WIDE && v.abs() < p.front() - 3.0 && game.world.cover[y * 512 + x] == M_STAKE
+    };
+    let piers: Vec<(usize, usize)> = (200..320).flat_map(|x| (220..300).map(move |y| (x, y))).filter(beside).collect();
+    assert!(!piers.is_empty() && piers.iter().all(|&(x, y)| is_water(game.world.ground[y * 512 + x])), "piers in the water: {piers:?}");
+    // No water on the line, no bridge.
+    assert!(game.bridge_across((100.0, 100.5), (200.0, 100.5)).is_err());
+}
+
+/// A bridge may cross a stream (the owner, 2026-12-06), and it counts as a
+/// road: cheaper to cross than wading the stream beside it.
+#[test]
+fn a_bridge_crosses_a_stream_and_is_walked() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 255..258 {
+            world.ground[y * 512 + x] = G_DITCH;
+        }
+    }
+    let mut game = Game::with_world(world, 2);
+    game.locks_off = true;
+    game.place_built(pose(Kind::TownHall, 120.0, 400.0, 1.0, 0.0)).unwrap();
+    let p = game.bridge_across((230.0, 256.5), (280.0, 256.5)).map_err(|(_, why)| why).expect("a bridge over the stream");
+    game.place_built(p).unwrap();
+    let (on, beside) = (game.nav.cost_at(256 / CELL as i32, 256 / CELL as i32), game.nav.cost_at(256 / CELL as i32, 300 / CELL as i32));
+    assert_eq!(on as u32, COST_BRIDGE, "on the bridge");
+    assert!(on < beside, "the bridge {on} cheaper than wading {beside}");
+}
+
+/// A wooden bridge upgraded to stone (the owner, 2026-12-06): its stone by
+/// length and the bricks carried to it, worked in by the builders while it
+/// stays open; then its deck is flagstones, walked at a stone road's pace,
+/// and the search still knows it for a bridge.
+#[test]
+fn a_bridge_upgraded_to_stone_is_walked_faster() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 240..270 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.locks_off = true;
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [180.0, 210.0, 300.0, 330.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let p = game.bridge_across((220.0, 256.5), (300.0, 256.5)).map_err(|(_, why)| why).expect("a bridge over the river");
+    let i = game.place_built(p).unwrap();
+    let mid = 256 * 512 + p.x as usize;
+    let wood = game.world.pace_at(mid);
+    assert_eq!(p.upgrade_cost(), vec![(Cargo::Stone, p.long() * BRIDGE_STONE_A_PX), (Cargo::RoofTiles, UPGRADE_BRICKS)]);
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 1_000);
+    game.add_settlers(8);
+    game.set_stock(Cargo::Stone, 200);
+    game.set_stock(Cargo::RoofTiles, 100);
+    game.apply(Command::Upgrade(i)).unwrap();
+    let mut days = 0;
+    while !game.buildings[i as usize].as_ref().unwrap().upgraded {
+        assert!(days < 6, "upgraded within six days: {:?}", game.buildings[i as usize].as_ref().map(|b| (b.up_goods, b.up_work, b.builders)));
+        assert!(is_bridge(game.world.cover[mid]), "open while it is upgraded");
+        run(&mut game, DAY_TICKS);
+        days += 1;
+    }
+    assert!(game.stock(Cargo::Stone) <= 200 - p.long() && game.stock(Cargo::RoofTiles) <= 100 - UPGRADE_BRICKS, "its stone and bricks used");
+    assert!(stone_deck(game.world.cover[mid]), "a stone deck: {}", game.world.cover[mid]);
+    let stone = game.world.pace_at(mid);
+    assert!(stone > wood, "walked faster: {stone} to the wood's {wood}");
+    assert_eq!(game.nav.cost_at(p.x as i32 / CELL as i32, 256 / CELL as i32) as u32, COST_BRIDGE, "still a bridge to the search");
 }
 
 /// A river can only be crossed where there is a bridge - and once one is
@@ -14854,7 +14953,7 @@ fn a_site_whose_tree_cannot_be_walked_to_is_built() {
     assert!(site.trees && site.door.0 < 240, "a tree on the site, the door on the near bank: {:?}", site.door);
     run(&mut game, 8 * DAY_TICKS);
     let b = game.buildings[second as usize].as_ref().unwrap();
-    assert!(b.built, "the second bridge is built: {} of {} after eight days", b.progress, Kind::Bridge.build_work());
+    assert!(b.built, "the second bridge is built: {} of {} after eight days", b.progress, b.pose.build_work());
 }
 
 /// A hound in the town with nobody in sight does not stand at one

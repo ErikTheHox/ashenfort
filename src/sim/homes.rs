@@ -105,7 +105,7 @@ impl Game {
             .flatten()
             .map(|b| {
                 let wanted = if !b.built {
-                    let (cost, work) = (of(&b.kind().build_costs()), b.kind().build_work().max(1));
+                    let (cost, work) = (of(&b.pose.build_costs()), b.pose.build_work().max(1));
                     cost - b.progress.min(work) * cost / work
                 } else if b.roofing && b.kind().is_home() {
                     of(&roof_needs(b))
@@ -277,7 +277,7 @@ impl Game {
         }
         (h.pose, h.door, h.residents) = (pose, door, h.residents + residents);
         // (Whole: a cottage's work is half a town house's, and it stood damaged.)
-        h.progress = h.kind().build_work();
+        h.progress = h.pose.build_work();
         pose.clear_ground(&mut self.world, door);
         self.buildings[a as usize] = Some(h);
         self.clear_rest(a);
