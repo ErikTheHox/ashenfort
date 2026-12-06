@@ -5269,6 +5269,7 @@ it is the higher out world zooms i think on, tell me if you need a graphic card 
 when tabbing in the stats menu i want the next menu item to be selected. i mean next number input benth it. lets make this for all inputs in the game like yards, barns, producing buildings
   Tab sets: Set it, then move (Recommended)
   Direction: Both (Recommended)
+the smoke still have some artifact of shadow like properties before disaperaing
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
