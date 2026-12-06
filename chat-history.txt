@@ -5353,6 +5353,7 @@ rotating picutres of trees and crops, i want the 2d top down look we have now
 how to solve it i mean 3d games exist?
   (Answer to the plan, A nothing worked out beyond the map's edge, B the standing world kept on the graphics card in pieces, C the light by the card, D what moves, E fields as single plants: go, A then B.)
 go all out, you are quite good at this so do anything you feal is the right goal i pre approve it all
+how is it going?, can we build a test version?
 
 == Session 25ce22bb (2026-12-06) ==
 right now i have people running back and forth between an old kitchen tent and to a barn in myu city center. they just move things back and forth, find out why and fix it
