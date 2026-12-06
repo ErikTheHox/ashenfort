@@ -86,7 +86,10 @@ with your session's id while you work on it, and strike it through (with the PR)
     better, how can we render the world faster" - "do toyr recomendations and continue"). Phase 1 of the
     render research's option 1; clouds and light after.~~ (2026-12-06: the fog drawn by the window's
     shader, `--cpu-fog` to compare; 1.5 to 2.5 ms off the processor far out on 4 cores; clouds and
-    light not drop-ins, `performance-plan.md`; this PR)
+    light not drop-ins, `performance-plan.md`; #352)
+37. **Checkbox border as the buttons'** (2026-12-06: "the white in the checkboxes feals wrong can you
+    change the border to have the smae border color as the buttons"; chose bronze, gold on hover).
+    Taken by dev-1a, branch `checkbox-rim`.
 
 The owner's choices for the interface (2026-11-20): the mock-up's screens (top bar, time
 controls, build tabs, left buttons, minimap) in one go; the left buttons open the town screen,
