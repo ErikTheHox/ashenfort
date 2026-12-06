@@ -3485,8 +3485,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   snow 20; a coal seam 21 and an iron vein 22). A crop, stubble, a garden and a work floor (`M_YARD`) are open too; a work floor
   and a kitchen garden's beds are bare earth there (`dirt` 255), the garden's plants drawn
   over it one by one before the buildings' pictures (`PLANTS`, `Painted::plants`, from
-  `garden_plants.png`: rows along each built cottage in view, those on a bed's pixels, each
-  row bent by a noise along it, `GARDEN_BEND`). Nearer than `config::FIELD_ZOOM` a crop is
+  `garden_plants.png`: rows along each built cottage in view, those on a bed's pixels, the
+  rows bent by a noise over the garden, `GARDEN_BEND`, their gaps uneven by `GARDEN_SLACK`,
+  each plant's size by `GARDEN_SIZES`). Nearer than `config::FIELD_ZOOM` a crop is
   marked as tilled earth (`dirt` as the ground under it, `land` 9, whatever the crop and its
   stage) and stubble as 12: the window lays the earth's picture there, tinted `SOIL` and
   `STRAW` (the wheat pass's four textures all the earth's), and over it each farm's plants
@@ -3498,9 +3499,14 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   first crop's grid, stubble (a tuft), and the land is the farm's (`sim::land::owns`, as the
   game splits it); a piece of furrow half a row on. A farm's list is kept (`Painted::rows`)
   and made again when the game's tick has moved, one farm in `ROWS_EVERY` a frame, on every
-  core; drawn as meshes of up to 800 quads, the furrows first, tinted as the roofs are by the
-  light (14 farms in view, 8,445 plants and furrows: 0.2 ms a frame on this VM). None with
-  snow on the ground. From `FIELD_ZOOM` out the fields are their tiled pictures (below),
+  core; drawn as meshes of up to 800 quads, the furrows first (none from zoom 2 out), tinted
+  as the roofs are by the light. Stubble's tufts are left out while snow lies (`Clock::snow`
+  from 0.5): the frame snows stubble over and leaves a standing crop bare, so a crop keeps
+  its plants. Measured on this VM (4 cores, no graphics card, 1280 x 720, the 100-house town
+  with 14 farms and some 8,500 plants and furrows, the game running): this part 0.2 ms a
+  frame, 0.8 at worst; the whole painting 11.4 ms at 1 world pixel to a frame pixel against
+  10.8 with the tiled pictures, 3.5 against 3.2 magnified, the same at 2 (23.5) and at 4
+  (10). From `FIELD_ZOOM` out the fields are their tiled pictures (below),
   `LAND`'s `blur` taking them `FIELD_BLUR` mip steps coarser. **Snow** (part 6): `world_pixel` also says whether the
   frame would have drawn snow on an open pixel - open ground where `snow_lies` unworn (a
   stone road in its joints only, `cobble`, from `Pal::snow_road`, as the frame's), stubble

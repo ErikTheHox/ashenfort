@@ -126,8 +126,11 @@ Screenshots in [painted/](painted/README.md).
   to, so a field half sown, half grown or half reaped shows it plant by plant; between two
   rows lie pieces of furrow (none from 2 world pixels to a frame pixel out, where one would
   be thinner than a screen pixel). The earth under a crop is the painted earth, darker than
-  a path; reaped land and mown grass the same earth paler and yellower, a field's with
-  tufts of stubble in its rows. No plants under the snow. **From `FIELD_ZOOM` out** the
+  a path; reaped land and mown grass the same earth paler and yellower, a field's strewn
+  along its rows with stubble (patches of the stubble picture's straws and cut stalks, one
+  over the next). The snow lies on reaped land and not on a standing crop, as in the frame:
+  a crop left out keeps its plants all winter, the stubble goes under the snow. **From
+  `FIELD_ZOOM` out** the
   tiled pictures as before - each pixel's own look, softened into one another where two
   meet, repeating every 64 world pixels - but blurred, so a field is its crop's colour: the
   pictures' rows, which run across the screen whichever way the field lies, no longer show.
@@ -140,9 +143,11 @@ Screenshots in [painted/](painted/README.md).
   down 50%"): rows along the cottage as it stands, 3.4 world pixels apart, from its back
   cabbages (2.5 px, half the old picture's), red berry bushes, leafy greens and tomato bushes
   (3.6 px), again and again; each plant a little off its place, turned a little and one of
-  four pictures, every plant whose middle lies on a bed, so they spill past its edge; a row
-  wanders up to a pixel to either side as it goes (later that day, the owner on the fields'
-  rows: "same goes for hoses farms"). None
+  four pictures, every plant whose middle lies on a bed, so they spill past its edge; and
+  planted by hand (later that day, the owner on the fields' rows: "same goes for hoses
+  farms"): a bed's rows wander up to a pixel and a half to either side as they go, together,
+  the gaps between them uneven, no two plants the same size (`painted/field_plants_gardens.png`:
+  on beds this small it shows as less ruled, not as a curve). None
   under the snow. (Till then a tiled picture of rows, clipped to the beds and running across
   the screen; its leek rows were covered by berry and greens rows the same morning, the
   owner: "the leaks or onion thing ... has to much angle".) A work floor or a yard is bare painted earth, as the frame draws it as
