@@ -112,17 +112,37 @@ Screenshots in [painted/](painted/README.md).
   stairs stay pixel art.
 - **Fields, gardens and yards** (part 5): each crop - wheat, potatoes, hemp - is painted in
   three looks as it grows: just sown, its shoots in the furrows (the frame's stages 1 and
-  2), growing (3 to 5) and ripe (6 and 7); stubble once reaped. A field sown or reaped across
-  shows each pixel's own look, the two softened into one another where they meet. These
-  repeat every 64 world pixels, a row every 8 or so (the frame's every 2 or 3), the rows
-  running across the screen whichever way the field lies, as the frame's do. A kitchen
+  2), growing (3 to 5) and ripe (6 and 7); stubble once reaped. **Near** (closer than
+  `FIELD_ZOOM`, 4 world pixels to a frame pixel) a field is its plants, one by one, on tilled
+  earth (since 2026-12-06, the owner: "they look like I-frame that the farm fields are not
+  part of this world ... handle more like individual plants or how does the houses do it ...
+  none straight lines close to straight but it it is manual work not industry"): rows along
+  the farm as it stands, the way its hands work the field, 4 to 5 world pixels apart, a
+  plant every 2.6 (wheat) or 3.4. A row wanders up to some 3 px to either side over 40 or
+  so, together with the rows beside it, a little more by itself, and a field's rows bow a
+  little from end to end; the gaps between rows are uneven; each plant stands a little off
+  its place, larger or smaller than the next, turned a little, one of four pictures. A plant
+  stands where the pixel under its middle bears its crop, in the look that pixel has come
+  to, so a field half sown, half grown or half reaped shows it plant by plant; between two
+  rows lie pieces of furrow (none from 2 world pixels to a frame pixel out, where one would
+  be thinner than a screen pixel). The earth under a crop is the painted earth, darker than
+  a path; reaped land and mown grass the same earth paler and yellower, a field's with
+  tufts of stubble in its rows. No plants under the snow. **From `FIELD_ZOOM` out** the
+  tiled pictures as before - each pixel's own look, softened into one another where two
+  meet, repeating every 64 world pixels - but blurred, so a field is its crop's colour: the
+  pictures' rows, which run across the screen whichever way the field lies, no longer show.
+  (Till then the tiled pictures at every distance: `painted/field_plants.png`.) Where one
+  farm's land meets the next's, and a farm's first crop its second, the line is still
+  straight: the game's rule, not the painting's (the backlog's item 38, step 2). A kitchen
   garden's beds (behind a cottage and in its corners) are dug earth, its plants drawn on it
   one by one (since 2026-12-06, the owner: "they are not in the world ... align them with the
   buildings rotation ... place the things individualy do lines of them, scale the cabbage
   down 50%"): rows along the cottage as it stands, 3.4 world pixels apart, from its back
   cabbages (2.5 px, half the old picture's), red berry bushes, leafy greens and tomato bushes
   (3.6 px), again and again; each plant a little off its place, turned a little and one of
-  four pictures, every plant whose middle lies on a bed, so they spill past its edge. None
+  four pictures, every plant whose middle lies on a bed, so they spill past its edge; a row
+  wanders up to a pixel to either side as it goes (later that day, the owner on the fields'
+  rows: "same goes for hoses farms"). None
   under the snow. (Till then a tiled picture of rows, clipped to the beds and running across
   the screen; its leek rows were covered by berry and greens rows the same morning, the
   owner: "the leaks or onion thing ... has to much angle".) A work floor or a yard is bare painted earth, as the frame draws it as
@@ -340,7 +360,11 @@ merlons the embrasures' dark, a joint drawn across the cut. The fields (part 5):
 `young`, `growing` and `ripe` (`wheat_*`, `potato_*`, `hemp_*`), `stubble` and the garden
 (now `tools/garden_rows.png`, whose plants `tools/garden_plants.py` cuts into
 `garden_plants.png`: each cabbage the disk round its own head, each bush a clump of its
-hedge, the soil see-through), from PixelLab's text-to-image with the grass as its style (`fields/make.py`; a yard's
+hedge, the soil see-through; and, since 2026-12-06, `field_plants.png`, 128 x 352, which
+`tools/field_plants.py` cuts from the crops' pictures and the stubble's: four clumps of
+each crop young, growing and ripe, four tufts of stubble, four pieces of furrow, the soil
+round each see-through and given the clump's mean colour - run it again when those pictures
+change), from PixelLab's text-to-image with the grass as its style (`fields/make.py`; a yard's
 picture was made too and not used: the earth serves), made seamless by `fields/prep.py`:
 cut at the height whose rows best match its first rows, so the wrap joins like rows, and
 joined across over a copy rolled half across along a wavy line down it, so the rows run on;

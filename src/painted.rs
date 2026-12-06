@@ -132,7 +132,9 @@ void main() {
 /// stubble or a garden), the edge made ragged as the earth's is. `keep`
 /// says which of the four this pass lays (hemp's pass leaves the snow,
 /// which shares its texture, to a pass of its own); `tint_a` to `tint_d`
-/// turn each to the season and the wet (`palette::turned`, `soak`).
+/// turn each to the season and the wet (`palette::turned`, `soak`). `blur`
+/// takes the pictures that many steps coarser than the view asks (a
+/// field's from afar: its colour, none of its picture's rows).
 const LAND: &str = "#version 100
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -149,6 +151,7 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform float blur;
 uniform vec4 keep;
 uniform vec3 tint_a;
 uniform vec3 tint_b;
@@ -158,8 +161,8 @@ void main() {
     vec2 w = origin + uv * span;
     vec4 k = texture2D(Texture, uv) * keep;
     float cover = k.r + k.g + k.b + k.a;
-    vec3 f = texture2D(a, w / tile).rgb * tint_a * k.r + texture2D(b, (w + vec2(53.0, 29.0)) / tile).rgb * tint_b * k.g
-        + texture2D(c, (w + vec2(19.0, 83.0)) / tile).rgb * tint_c * k.b + texture2D(d, (w + vec2(71.0, 7.0)) / tile).rgb * tint_d * k.a;
+    vec3 f = texture2D(a, w / tile, blur).rgb * tint_a * k.r + texture2D(b, (w + vec2(53.0, 29.0)) / tile, blur).rgb * tint_b * k.g
+        + texture2D(c, (w + vec2(19.0, 83.0)) / tile, blur).rgb * tint_c * k.b + texture2D(d, (w + vec2(71.0, 7.0)) / tile, blur).rgb * tint_d * k.a;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
     gl_FragColor = vec4(f / max(cover, 0.004), clamp((cover - 0.5 + (fine - 0.5) * 0.5) * 3.0 + 0.5, 0.0, 1.0));
 }";
@@ -564,12 +567,13 @@ const CROPS_LAID: [(f32, f32, [f32; 3]); CROPS] = [(4.0, 2.6, [6.0, 5.6, 6.2]), 
 /// the rows show as rows, a thin line of earth between two.
 const CROP_SQUASH: f32 = 0.82;
 /// A tuft of stubble's side.
-const STUBBLE_SIDE: f32 = 5.5;
+const STUBBLE_SIDE: f32 = 7.0;
 /// Near, the earth's picture is a field's ground, in these tints: tilled
-/// soil under a crop, darker and richer than a trodden path; pale and
-/// straw-strewn where the crop is reaped or the grass mown.
-const SOIL: [f32; 3] = [0.72, 0.66, 0.62];
-const STRAW: [f32; 3] = [1.12, 1.08, 0.86];
+/// soil under a crop, darker than a trodden path (the just-sown fields'
+/// pictures' mean colour over the earth's); paler and yellower where the
+/// crop is reaped or the grass mown (the stubble picture's).
+const SOIL: [f32; 3] = [0.67, 0.72, 0.65];
+const STRAW: [f32; 3] = [0.89, 1.01, 0.94];
 /// Rows ploughed by hand (the owner, 2026-12-06: "none straight lines close
 /// to straight but it it is manual work not industry"): how far a row
 /// wanders to either side with the rows next to it (world pixels), over how
@@ -581,6 +585,9 @@ const ROW_WAVE: f32 = 42.0;
 const ROW_WOBBLE: f32 = 0.9;
 const ROW_BOW: f32 = 5.0;
 const ROW_SLACK: f32 = 0.3;
+/// From `FIELD_ZOOM` out a field's tiled picture is drawn this many steps
+/// coarser than the view asks (`LAND`'s `blur`): two leave no rows.
+const FIELD_BLUR: f32 = 2.0;
 /// A farm's field is looked over again every this many frames (while the
 /// game runs): what has grown, been reaped or sown since.
 const ROWS_EVERY: u32 = 24;
@@ -596,10 +603,11 @@ struct Sprite {
 }
 
 /// A farm's field as plants: the game's tick it was looked over at, and its
-/// pieces of furrow, then its plants.
+/// pieces of furrow (so many), then its plants.
 struct Rows {
     tick: u64,
     sprites: Vec<Sprite>,
+    furrows: usize,
 }
 
 /// What `field_rows` goes by: a farm's barn, its crop (round a pasture,
@@ -634,7 +642,7 @@ impl Farm {
 /// between plants are uneven, each plant turned and flipped its own way.
 /// Between the rows of what leaves earth bare, a furrow. The same every
 /// time for the same farm.
-fn field_rows(w: &ashenfort::world::World, farm: &Farm) -> Vec<Sprite> {
+fn field_rows(w: &ashenfort::world::World, farm: &Farm) -> (Vec<Sprite>, usize) {
     let Farm { pose: p, main, second, ref others, reach } = *farm;
     let seed = hash2(p.x as u32, p.y as u32, 0xF1E1D);
     let unit = |h: u32, shift: u32| ((h >> shift) & 255) as f32 / 255.0;
@@ -698,8 +706,9 @@ fn field_rows(w: &ashenfort::world::World, farm: &Farm) -> Vec<Sprite> {
             }
         }
     }
+    let n = furrows.len();
     furrows.append(&mut plants);
-    furrows
+    (furrows, n)
 }
 
 /// A piece of furrow along a row (`field_rows`), half as long as `along`.
@@ -1082,7 +1091,7 @@ impl Painted {
         let kept = || Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One));
         let land = [(); 5].map(|_| {
             let tints = ["tint_a", "tint_b", "tint_c", "tint_d"].map(|n| UniformDesc::new(n, UniformType::Float3));
-            material(VERTEX, LAND, &["a", "b", "c", "d", "tone"], [tiled(), vec![UniformDesc::new("keep", UniformType::Float4)], tints.to_vec()].concat(), laid(), kept())
+            material(VERTEX, LAND, &["a", "b", "c", "d", "tone"], [tiled(), vec![UniformDesc::new("keep", UniformType::Float4), UniformDesc::new("blur", UniformType::Float1)], tints.to_vec()].concat(), laid(), kept())
         });
         let water = material(
             VERTEX,
@@ -1379,6 +1388,10 @@ impl Painted {
                     land.set_texture(name, texture.clone());
                 }
                 land.set_uniform("keep", if t == 4 { vec4(1.0, 1.0, 1.0, 0.0) } else { Vec4::ONE });
+                // (From afar a field is its crop's colour: its picture's
+                // rows, which run across the screen whichever way the farm
+                // lies, blurred away.)
+                land.set_uniform("blur", if t >= 2 && !near { FIELD_BLUR } else { 0.0f32 });
                 // (Rock, sand and gravel, painted in spring's colours, turn
                 // with the season; they and the paving darken when wet. A
                 // crop keeps its look.)
@@ -1540,9 +1553,9 @@ impl Painted {
             let (tick, turn) = (game.clock.tick, self.turn);
             let due: Vec<u16> = farms.iter().copied().filter(|&i| self.rows.get(&i).is_none_or(|r| r.tick != tick && (turn.wrapping_add(i as u32)).is_multiple_of(ROWS_EVERY))).collect();
             let due: Vec<(u16, Farm)> = due.into_iter().filter_map(|i| Farm::of(game, i).map(|f| (i, f))).collect();
-            let made: Vec<(u16, Vec<Sprite>)> = due.par_iter().map(|(i, farm)| (*i, field_rows(w, farm))).collect();
-            for (i, sprites) in made {
-                self.rows.insert(i, Rows { tick, sprites });
+            let made: Vec<(u16, (Vec<Sprite>, usize))> = due.par_iter().map(|(i, farm)| (*i, field_rows(w, farm))).collect();
+            for (i, (sprites, furrows)) in made {
+                self.rows.insert(i, Rows { tick, sprites, furrows });
             }
             let (cell_w, cell_h) = (1.0 / CROP_VARIANTS as f32, 1.0 / CROP_ROWS);
             // (A texel in from a cell's edge: nothing of the next cell's.)
@@ -1552,7 +1565,9 @@ impl Painted {
             let far = 8.0;
             for i in &farms {
                 let Some(rows) = self.rows.get(i) else { continue };
-                for s in rows.sprites.iter().filter(|s| s.at.0 > x0 - far && s.at.0 < x1 + far && s.at.1 > y0 - far && s.at.1 < y1 + far) {
+                // (A step out, a furrow is thinner than a screen pixel: none.)
+                let first = if cam.zoom > 1 { rows.furrows } else { 0 };
+                for s in rows.sprites[first..].iter().filter(|s| s.at.0 > x0 - far && s.at.0 < x1 + far && s.at.1 > y0 - far && s.at.1 < y1 + far) {
                     let (u, v) = (s.cell.0 as f32 * cell_w, s.cell.1 as f32 * cell_h);
                     let a = mesh.vertices.len() as u16;
                     for (du, dv) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
@@ -1643,6 +1658,7 @@ impl Painted {
                 land.set_texture(name, self.snow.clone());
             }
             land.set_uniform("keep", vec4(0.0, 0.0, 0.0, 1.0));
+            land.set_uniform("blur", 0.0f32);
             land.set_uniform("tint_d", Vec3::ONE);
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
@@ -1843,6 +1859,46 @@ mod tests {
         let clock = Clock { tick: (day * DAY_TICKS as f32) as u64 };
         let (before, after, days) = turning(&clock);
         (before, after, (0..=8).map(|k| fade(days, k as f32 / 8.0)).collect())
+    }
+
+    /// A field's plants (`field_rows`) stand where their crop does, as
+    /// grown as the pixel under each - ripe wheat on ripe wheat, a tuft of
+    /// stubble on the reaped part, potatoes only if the farm grows them -
+    /// none on bare ground, none on the land nearer a neighbour's barn; and
+    /// the same field gives the same plants every time.
+    #[test]
+    fn a_fields_plants_stand_on_their_own_crop() {
+        use ashenfort::world::{World, WHEAT};
+        let mut w = World::blank(256);
+        // Ripe wheat to the left, stubble in the middle, growing potatoes
+        // to the right; nothing above row 100.
+        for y in 100..180 {
+            for x in 70..190 {
+                w.set_field(x, y, if x < 110 { WHEAT * 8 + 7 } else if x < 150 { C_STUBBLE } else { POTATO * 8 + 4 });
+            }
+        }
+        let pose = Pose { kind: Kind::Farm, span: 0, x: 128.5, y: 140.5, dx: 1.0, dy: 0.0, mirror: false };
+        let farm = |second: Option<u8>, others: Vec<(f32, f32)>| Farm { pose, main: WHEAT, second, others, reach: 79.0 };
+        // (Its furrows first, so many; then its plants.)
+        let plants = |f: &Farm| -> Vec<((i32, i32), u8)> {
+            let (sprites, furrows) = field_rows(&w, f);
+            assert!(sprites[..furrows].iter().all(|s| s.cell.1 == FURROW_ROW) && sprites[furrows..].iter().all(|s| s.cell.1 != FURROW_ROW));
+            sprites[furrows..].iter().map(|s| ((s.at.0 as i32, s.at.1 as i32), s.cell.1)).collect()
+        };
+        let alone = plants(&farm(None, Vec::new()));
+        assert!(alone.len() > 400, "a field of plants: {}", alone.len());
+        for &((x, y), row) in &alone {
+            assert!((70..190).contains(&x) && (100..180).contains(&y), "a plant off the field at {x}, {y}");
+            assert_eq!(row, if x < 110 { 2 } else { STUBBLE_ROW }, "at {x}, {y}");
+            assert!(x < 150, "potatoes on a farm that grows none, at {x}, {y}");
+        }
+        assert_eq!(alone, plants(&farm(None, Vec::new())), "the same every time");
+        // With potatoes its second crop, those too, growing.
+        let both = plants(&farm(Some(POTATO), Vec::new()));
+        assert!(both.iter().any(|&((x, _), row)| x >= 150 && row == POTATO * 3 + 1));
+        // A neighbour's barn to the left: nothing on the land nearer it.
+        let shared = plants(&farm(None, vec![(68.5, 140.5)]));
+        assert!(!shared.is_empty() && shared.iter().all(|&((x, _), _)| x >= 98), "plants on a neighbour's land");
     }
 
     #[test]

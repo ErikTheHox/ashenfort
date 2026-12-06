@@ -16504,6 +16504,38 @@ fn painted_coal_and_iron_are_left_to_the_window() {
     assert!(draw(false).iter().all(|&(alpha, _)| alpha != 0), "unpainted: {:?}", draw(false));
 }
 
+/// With the painting on (F3), near, a field's crop is tilled soil for the
+/// window to paint, whatever the crop and however grown (`Renderer::land`
+/// 9): its plants are the window's, one by one. From `FIELD_ZOOM` out it is
+/// its own tiled picture (ripe wheat 11, growing potatoes 14); stubble is
+/// 12 at every zoom.
+#[test]
+fn painted_crops_near_are_tilled_soil_for_the_window() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    let mut game = Game::with_world(World::blank(256), 1);
+    // (Each a patch larger than a far frame pixel.)
+    for (x0, cover) in [(96, WHEAT * 8 + 7), (120, POTATO * 8 + 4), (144, C_STUBBLE)] {
+        for y in 120..136 {
+            for x in x0..x0 + 16 {
+                game.world.set_field(x, y, cover);
+            }
+        }
+    }
+    let draw = |zoom: i32| {
+        let cam = Camera { x: 128.0, y: 128.0, zoom };
+        let mut r = Renderer::new();
+        r.painted = true;
+        let mut frame = Frame::new(96, 96);
+        r.render(&game, &cam, &mut frame, 0.0);
+        let (ox, oy) = cam.origin(96, 96);
+        let at = |x: i32| (((128 - oy) / zoom) * 96 + (x - ox) / zoom) as usize;
+        [104, 128, 152].map(|x| (frame.px[at(x)][3], r.land[at(x)]))
+    };
+    assert_eq!(draw(1), [(0, 9), (0, 9), (0, 12)], "near");
+    assert_eq!(draw(2), [(0, 9), (0, 9), (0, 12)], "a step out");
+    assert_eq!(draw(FIELD_ZOOM), [(0, 11), (0, 14), (0, 12)], "from afar");
+}
+
 /// With the painting on (F3), a site going up is its building's picture as
 /// far as the work has come (`Placed::built`), over bare earth: the frame
 /// leaves the whole site open and marks it bare. Finished, it is the whole

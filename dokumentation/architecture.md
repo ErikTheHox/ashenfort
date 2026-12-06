@@ -3466,7 +3466,23 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   snow 20; a coal seam 21 and an iron vein 22). A crop, stubble, a garden and a work floor (`M_YARD`) are open too; a work floor
   and a kitchen garden's beds are bare earth there (`dirt` 255), the garden's plants drawn
   over it one by one before the buildings' pictures (`PLANTS`, `Painted::plants`, from
-  `garden_plants.png`: rows along each built cottage in view, those on a bed's pixels). **Snow** (part 6): `world_pixel` also says whether the
+  `garden_plants.png`: rows along each built cottage in view, those on a bed's pixels, each
+  row bent by a noise along it, `GARDEN_BEND`). Nearer than `config::FIELD_ZOOM` a crop is
+  marked as tilled earth (`dirt` as the ground under it, `land` 9, whatever the crop and its
+  stage) and stubble as 12: the window lays the earth's picture there, tinted `SOIL` and
+  `STRAW` (the wheat pass's four textures all the earth's), and over it each farm's plants
+  (`field_rows`, from `field_plants.png`, cut by `tools/field_plants.py`): for each crop the
+  farm grows a grid of rows along its `Pose` (`dx`, `dy`), `CROPS_LAID` apart, every place
+  moved across its row by a slow noise shared with the rows beside it (`ROW_BEND` over
+  `ROW_WAVE`), one of its own row (`ROW_WOBBLE`) and a bow over the field (`ROW_BOW`); a
+  plant where the cover under the moved place is that crop (its stage's picture) or, on the
+  first crop's grid, stubble (a tuft), and the land is the farm's (`sim::land::owns`, as the
+  game splits it); a piece of furrow half a row on. A farm's list is kept (`Painted::rows`)
+  and made again when the game's tick has moved, one farm in `ROWS_EVERY` a frame, on every
+  core; drawn as meshes of up to 800 quads, the furrows first, tinted as the roofs are by the
+  light (14 farms in view, 8,445 plants and furrows: 0.2 ms a frame on this VM). None with
+  snow on the ground. From `FIELD_ZOOM` out the fields are their tiled pictures (below),
+  `LAND`'s `blur` taking them `FIELD_BLUR` mip steps coarser. **Snow** (part 6): `world_pixel` also says whether the
   frame would have drawn snow on an open pixel - open ground where `snow_lies` unworn (a
   stone road in its joints only, `cobble`, from `Pal::snow_road`, as the frame's), stubble
   and a garden as the frame whitens them, a cold roof (`takes_snow`, its warmth in the wear
