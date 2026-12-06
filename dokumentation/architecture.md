@@ -2974,12 +2974,16 @@ windows, each closed by its own X, and before that the panel stood beside the ca
 `Session::tabs(i)` names the two tabs of a building with a panel of its own - ARMY for a built
 garrison, CREW for a built tower or machine (ballista, cannon tower, mage tower, thunder mortar), PLAN
 for a town planner, ROADS for a paving yard; then the card's: SITE, STORE or WORK - or none. Such a
-building shows its panel unless it is in `Session::store_tab`, then its card (`card_shown`); the three
-panel builders leave out a `store_tab` building. The card carries the tabs as its first row (`Row::Tabs`,
-hit by `Card::tab_at`: the panel's tab takes it out of `store_tab`, and that press goes no
-further, so it does not land on the panel now drawn in the same place); the panel as two planks
-under its name (`tab_planks`, `ArmyAct::Tab` puts it in). `store_tab` forgets a building once
-it is neither pinned nor held, so it opens on its panel's tab each time. Either window's X lets
+building opens on its panel, a site on its card (`Session::on_card`; since 2026-12-06, the
+owner's: "my paving yard is being built but when i click on it it gives the modal of the
+finished building" - a planner's or a paving yard's site has its panel, to be set before it is
+built, and opened on it till then); in `Session::store_tab`, turned to the other tab
+(`card_shown`); the three panel builders leave out one on its card. The card carries the tabs as
+its first row (`Row::Tabs`, hit by `Card::tab_at`: the panel's tab turns it, `turn_tab`, and that
+press goes no further, so it does not land on the panel now drawn in the same place); the panel
+as two planks under its name (`tab_planks`, `ArmyAct::Tab` turns it). `store_tab` forgets a
+building once it is neither pinned nor held, so it opens on its first tab each time. A town
+hall's site has its card too, not the town plan (`card_shown`, `plan_panel`). Either window's X lets
 the building go (`Close::Pinned`/`PinnedPanel` alike; `Held`/`HeldPanel` alike).
 
 The interface for it is `ui/army.rs`: a garrison's panel (`garrison_panel`, shown while a

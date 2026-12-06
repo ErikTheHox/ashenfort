@@ -2284,8 +2284,8 @@ impl Session {
         // A building's panel tab pressed on its card: the panel shown in its
         // place (and the press goes no further: not onto that panel).
         let tabbed = input.left_pressed && card_i.is_some() && pinned.as_ref().and_then(|(x, y, card)| card.tab_at(*x, *y, cmx, cmy)) == Some(0);
-        if tabbed && let Some(i) = card_i {
-            self.store_tab.retain(|&s| s != i);
+        if tabbed && let Some(i) = card_i && self.on_card(i) {
+            self.turn_tab(i);
         }
         // A mine's or a hauler's upgrade pressed (`Command::Upgrade`).
         if input.left_pressed
@@ -6261,6 +6261,74 @@ mod tests {
         assert_eq!((item_digit(9), item_digit(10)), ("0".to_string(), String::new()), "the tenth 0, an eleventh none");
     }
 
+    /// A building under construction opens its site's card - its progress
+    /// and what it still needs - not its finished panel (the owner,
+    /// 2026-12-06: "my paving yard is being built but when i click on it it
+    /// gives the modal of the finished building"). A paving yard's site
+    /// made every kind the build menu offers in turn, each clicked: its
+    /// site's card alone. The paving yard's ROADS a tab away; built, it
+    /// opens on its ROADS again. A town hall's site its card, not the plan.
+    #[test]
+    fn a_site_opens_its_sites_card() {
+        use crate::sim::building::Pose;
+        use card::Row;
+        let pose = |kind: Kind, x: f32, y: f32| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy: 1.0 };
+        let (w, h) = (640, 360);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let idle = Input { mx: 0, my: 100, ..Default::default() };
+        let x_of = |s: &Session, c: Close| s.closers.borrow().iter().find(|r| r.1 == c).map(|r| (r.0.0 + r.0.2 / 2, r.0.1 + r.0.3 / 2));
+        // (Its card, its own panel, the town plan.)
+        let shown = |s: &Session| (x_of(s, Close::Pinned).is_some(), x_of(s, Close::PinnedPanel).is_some(), x_of(s, Close::Plan).is_some());
+        let site_card = |s: &Session, i: u16| s.card(i, true).is_some_and(|c| c.rows.iter().any(|r| matches!(r, Row::Built(_))));
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 256.0, 256.0)).unwrap();
+        let yard = game.place(pose(Kind::PavingYard, 256.0, 400.0)).unwrap();
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        let kinds: Vec<Kind> = (0..MENU.len()).flat_map(menu_tools).filter_map(|t| match t {
+            Tool::Build(k) if !k.laid() => Some(k),
+            _ => None,
+        }).collect();
+        assert!(kinds.len() > 40, "the build menu's kinds: {}", kinds.len());
+        for &kind in kinds.iter().chain([Kind::PavingYard].iter()) {
+            s.game.buildings[yard as usize].as_mut().unwrap().pose.kind = kind;
+            s.pinned = Some(yard);
+            s.frame(&idle, 0.0, &mut world, &mut ui);
+            assert!(site_card(&s, yard), "{kind:?}: no site's card");
+            assert_eq!(shown(&s), (true, false, false), "{kind:?}: its site's card alone");
+            s.pinned = None;
+            s.frame(&idle, 0.0, &mut world, &mut ui);
+        }
+        // The yard's ROADS a tab away; let go and clicked anew, on its card again.
+        s.pinned = Some(yard);
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        s.turn_tab(yard);
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        assert_eq!(shown(&s), (false, true, false), "ROADS: the panel alone");
+        s.pinned = None;
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        s.pinned = Some(yard);
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        assert_eq!(shown(&s), (true, false, false), "clicked anew: the site's card");
+        // Built: its ROADS first.
+        s.pinned = None;
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        s.game.finish(yard);
+        s.pinned = Some(yard);
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        assert_eq!(shown(&s), (false, true, false), "built: its ROADS");
+        // A town hall's site: its card, not the town plan.
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let hall = game.place(pose(Kind::TownHall, 256.0, 256.0)).unwrap();
+        assert_eq!(game.hall, Some(hall));
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.pinned = Some(hall);
+        s.frame(&idle, 0.0, &mut world, &mut ui);
+        assert!(site_card(&s, hall), "the hall: no site's card");
+        assert_eq!(shown(&s), (true, false, false), "the hall's site: its card alone");
+    }
+
     #[test]
     fn a_garrison_opens_one_window_with_tabs() {
         use crate::sim::building::Pose;
@@ -6935,7 +7003,8 @@ mod tests {
 
     /// A town planner's site has its panel too: its build area set before
     /// it is built, the villagers building there only once it is (the
-    /// owner, 2026-11-25).
+    /// owner, 2026-11-25) - a tab away, the site opening on its card (the
+    /// owner, 2026-12-06; `a_site_opens_its_sites_card`).
     #[test]
     fn a_planners_site_can_be_set_before_it_is_built() {
         use crate::sim::building::Pose;
@@ -6947,7 +7016,9 @@ mod tests {
         let site = game.place(Pose { mirror: false, span: 0, kind: Kind::TownPlanner, x: 1500.0, y: 1500.0, dx: 0.0, dy: 1.0 }).expect("a planner's site");
         let mut s = Session::with_game(game, Camera { x: 1500.0, y: 1500.0, zoom: 2 });
         s.pinned = Some(site);
-        assert!(s.planner_panel().is_some(), "a site's panel");
+        assert!(s.planner_panel().is_none(), "a site opens on its card");
+        s.turn_tab(site);
+        assert!(s.planner_panel().is_some(), "a site's panel, a tab away");
         s.game.apply(Command::Zone(site, 0, 40)).unwrap();
         assert_eq!(s.game.buildings[site as usize].as_ref().unwrap().zone[0], 40);
         assert_eq!(s.game.planner_at(1500.0, 1500.0), None, "not yet built: the villagers build nothing there");

@@ -1519,13 +1519,39 @@ impl Session {
     /// stores are the barn's and the yard's beside it, each with a card of
     /// its own).
     pub(super) fn card_shown(&self, i: u16) -> bool {
-        (self.tabs(i).is_none() || self.store_tab.contains(&i)) && Some(i) != self.game.hall
+        // (The hall's site its card too: the town plan is the built hall's.)
+        (self.tabs(i).is_none() || self.on_card(i)) && (Some(i) != self.game.hall || self.site(i))
+    }
+
+    /// Whether building `i` is a site, not yet built.
+    pub(super) fn site(&self, i: u16) -> bool {
+        self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| !b.built)
+    }
+
+    /// Whether building `i`, one with `tabs`, shows its card, not its panel:
+    /// a site its card first - its progress and what it still needs (the
+    /// owner, 2026-12-06: a paving yard's site opened on its roads) - any
+    /// other its panel; the other tab pressed turns it (`turn_tab`).
+    pub(super) fn on_card(&self, i: u16) -> bool {
+        self.store_tab.contains(&i) != self.site(i)
+    }
+
+    /// Building `i` turned to its other tab (`store_tab`: those turned
+    /// from their first; forgotten when it is let go).
+    pub(super) fn turn_tab(&mut self, i: u16) {
+        match self.store_tab.iter().position(|&s| s == i) {
+            Some(k) => {
+                self.store_tab.remove(k);
+            }
+            None => self.store_tab.push(i),
+        }
     }
 
     /// The tabs of a building with a panel of its own - its panel's, then
     /// its card's - or none (the owner, 2026-11-30: "no building should
     /// ever launch 2 windows"). One of the two is shown at a time, the
-    /// panel's when it is clicked; each has both tabs on top.
+    /// panel's when it is clicked - a site's card (`on_card`); each has both
+    /// tabs on top.
     pub(super) fn tabs(&self, i: u16) -> Option<[&'static str; 2]> {
         let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let card = if !b.built { "SITE" } else if b.kind().is_store() { "STORE" } else { "WORK" };
