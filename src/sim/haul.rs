@@ -564,7 +564,10 @@ impl Game {
         // town's stores hold most of - from any store with some, urgently
         // once it has none. (By kind alone, a store had to hold three loads
         // of one before it gave any, and companies starved beside full
-        // stores.)
+        // stores.) Only of a meal it gathers: a camp left behind (its
+        // kitchen tent keeping or emptying, `keep_camps`) is brought none -
+        // till 2026-12-06 the meals carried out of one to take it down were
+        // brought straight back, to and fro between it and a barn for good.
         for &(t, tb) in stores.iter().filter(|(_, b)| matches!(b.kind(), Kind::Garrison | Kind::FieldCamp)) {
             let room = tb.room(Cargo::Food as usize);
             let due: u32 = super::npc::MEALS.iter().map(|&c| tb.goods[c as usize] + coming(t, c)).sum();
@@ -575,7 +578,7 @@ impl Game {
                 .iter()
                 .filter(|&&(s, b)| s != t && !matches!(b.kind(), Kind::Garrison | Kind::FieldCamp))
                 .flat_map(|&(s, b)| super::npc::MEALS.iter().map(move |&c| (free(s, b, c), s, c)))
-                .filter(|&(amount, ..)| amount > 0)
+                .filter(|&(amount, _, c)| amount > 0 && tb.flow[c as usize] == Flow::Pull)
                 .max_by(|a, b| a.0.cmp(&b.0).then_with(|| apart(stores.iter().find(|x| x.0 == b.1).unwrap().1, tb).total_cmp(&apart(stores.iter().find(|x| x.0 == a.1).unwrap().1, tb))));
             if let Some((amount, s, c)) = most {
                 let loads = ((room / 2 - due).div_ceil(load)).min(amount.div_ceil(load)).clamp(1, HAUL_LOADS);

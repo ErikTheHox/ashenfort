@@ -5306,6 +5306,9 @@ high zoom of the game has still horrible performance, reserch test, how this can
 build what you have pull latest
 build what you have pull latest
 
+== Session 25ce22bb (2026-12-06) ==
+right now i have people running back and forth between an old kitchen tent and to a barn in myu city center. they just move things back and forth, find out why and fix it
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
