@@ -2799,6 +2799,15 @@ takes them from where they are (`Duty::Line`). `Soldier::drill` is `TRAIN_MOST` 
 `trained / TRAIN_DAYS` (to 1): `fights_harder` adds it to what they hit for, and `dead.rs`
 `strike` turns a blow aside with a chance of drill / (1 + drill).
 
+Fighting trains too (since 2026-12-06): `Game::drill_tick` is a tick of drill as training, and
+`Soldier::train_for(ticks, drill_tick)` adds that many ticks' worth, to `TRAIN_DAYS`. In
+`step_soldiers`, every `FIGHT_LOOK` ticks (staggered by id), a soldier who is `visible` and not
+`trained_up` gets `FIGHT_LOOK` ticks' worth if they struck or shot within `FIGHT_WITHIN` ticks
+(`Soldier::fought`), else `NEAR_TRAIN` of it if `dead_near` within `NEAR_FIGHT`. A kill adds
+`KILL_TRAIN_TICKS`: `strike_dead` says whether the blow felled; a blade's in `fight`, an arrow's
+in `fly_arrows` to the soldier in `Arrow::by` (set in `loose`; None for tower villagers and
+guards, ballistas, cannon and mortar shells, and villagers' arrows; a save's arrows read None).
+
 Soldiers (`war::Soldier`, in `Game::soldiers`) are no longer villagers. Each belongs to a
 `war::Company` (`Soldier::company`, the company's id; `NO_COMPANY` for one going home to be let
 go) and to a garrison building (`Soldier::garrison`: where they live, eat and draw arrows and
