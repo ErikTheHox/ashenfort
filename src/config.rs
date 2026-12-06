@@ -3243,10 +3243,16 @@ pub const WOODS_PIECE: u32 = 256;
 /// screen shows about 135 of a level and wants some 190 with those round it.
 pub const WOODS_KEPT: usize = if IN_BROWSER { 256 } else { 1024 };
 /// The tree pictures drawn into pieces in a frame, about (0.2 to 0.3
-/// microseconds each on the processor): the pieces a frame cannot do without
-/// - in view, nothing kept of another level to show in their place - are
-/// painted whatever they take.
+/// microseconds each on the processor).
 pub const WOODS_PICTURES: usize = 24_000;
+/// And in a frame with a piece in view that has nothing to show - not its
+/// own picture nor another level's of its ground: a game just loaded, a
+/// leap across the map. Those pieces only, from the view's middle out: the
+/// woods fill in over a few frames (a 4K screen of forest at 1:2 is 1.9
+/// million pictures: eight frames) rather than the game standing still for
+/// all of them (measured: 1.9 s there, 3.4 s for a 16,384 map straight to
+/// 1:8, the machine busy).
+pub const WOODS_BARE: usize = 240_000;
 /// The squares of the tree map looked over in a frame for trees felled,
 /// grown or built over since their piece was painted.
 pub const WOODS_LOOKED: usize = 120_000;

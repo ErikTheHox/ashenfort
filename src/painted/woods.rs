@@ -21,7 +21,7 @@
 //! cast it.
 
 use super::{pictured, CELL, MARGIN, TREE, VERTEX};
-use ashenfort::config::{FOREST_ZOOM, PAINTED_CROWN, TREE_CELL, TREE_R_STEP, WOODS_KEPT, WOODS_LOOKED, WOODS_PICTURES, WOODS_PIECE, ZOOMS};
+use ashenfort::config::{FOREST_ZOOM, PAINTED_CROWN, TREE_CELL, TREE_R_STEP, WOODS_BARE, WOODS_KEPT, WOODS_LOOKED, WOODS_PICTURES, WOODS_PIECE, ZOOMS};
 use ashenfort::time::Clock;
 use ashenfort::sim::Game;
 use ashenfort::world::World;
@@ -157,13 +157,17 @@ struct Look {
 }
 
 impl Look {
-    fn now(clock: &Clock) -> Look {
+    /// The look now for a level `zoom` world pixels to a frame pixel.
+    fn now(clock: &Clock, zoom: i32) -> Look {
         // (Every tree has turned half a day either side of the season's
         // first moment, `fade`: 112 ticks a step while they turn, one day
-        // in a season's eight. And nothing turns between two looks the
-        // same - the first spring.)
+        // in a season's eight - a step in two at two world pixels to a
+        // frame pixel and in four from four out, where a tree is ever
+        // fewer pixels and a screen ever more trees. And nothing turns
+        // between two looks the same - the first spring.)
         let (before, after, days) = super::turning(clock);
-        let step = if before == after { 0 } else { (days.clamp(-0.5, 0.5) * 64.0).round() as i32 };
+        let coarse = zoom.clamp(1, 4);
+        let step = if before == after { 0 } else { (days.clamp(-0.5, 0.5) * 64.0 / coarse as f32).round() as i32 * coarse };
         Look { turn: (before, after, step), snow: (clock.snow() * 32.0).round() as u8 }
     }
 
@@ -197,7 +201,9 @@ struct Piece {
 /// tree map after another.
 struct Job {
     key: Key,
-    target: RenderTarget,
+    /// Made when the painting begins (a screen of pieces queued at once is
+    /// hundreds of targets).
+    target: Option<RenderTarget>,
     shade: Option<RenderTarget>,
     look: Look,
     pass: u8,
@@ -210,6 +216,19 @@ struct Job {
 /// piece's trees are summed from.
 fn packed(w: &World, cell: usize) -> u16 {
     if w.standing(cell).is_some() { w.trees[cell] } else { 0 }
+}
+
+/// Each of `n` things in turn, on from `next`, until one is not done with
+/// (`one` false: out of time) - the next call goes on with that one - or
+/// all have had their turn.
+fn in_turn(n: usize, next: &mut usize, mut one: impl FnMut(usize) -> bool) {
+    for i in (0..n).cycle().skip(*next % n.max(1)).take(n) {
+        if !one(i) {
+            *next = i;
+            return;
+        }
+        *next = i + 1;
+    }
 }
 
 fn sum(h: u64, v: u16) -> u64 {
@@ -264,6 +283,8 @@ pub struct Woods {
     pieces: HashMap<Key, Piece>,
     jobs: Vec<Job>,
     frame: u64,
+    /// The piece in view whose trees are looked over next (`in_turn`).
+    next: usize,
     /// The game the pieces are of: its seed, its map's size and its tick.
     game: (u64, usize, u64),
     /// This frame: pictures drawn into pieces, pieces done, and pieces
@@ -292,6 +313,7 @@ impl Woods {
             pieces: HashMap::new(),
             jobs: Vec::new(),
             frame: 0,
+            next: 0,
             game: (0, 0, 0),
             painted: [0; 5],
         }
@@ -345,12 +367,17 @@ impl Woods {
         let cols = w.size.div_ceil(TREE_CELL);
         let onto = |target: &RenderTarget| set_camera(&Camera2D { render_target: Some(target.clone()), ..Camera2D::from_display_rect(Rect::new(x as f32, y as f32, s as f32, s as f32)) });
         if !job.begun {
-            for target in job.shade.iter().chain([&job.target]) {
-                onto(target);
+            let target = || {
+                let target = render_target(job.key.texels(), job.key.texels());
+                target.texture.set_filter(FilterMode::Linear);
+                onto(&target);
                 clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-            }
+                target
+            };
+            (job.shade, job.target) = (job.key.shaded().then(target), Some(target()));
             (job.begun, job.pass, job.row) = (true, if job.shade.is_some() { 0 } else { 1 }, cy0);
         }
+        let Some(into) = job.target.clone() else { return false };
         let (before, after, _) = job.look.turn;
         let cell_px = CELL as f32;
         let drawn = std::cell::Cell::new(0i64);
@@ -368,7 +395,7 @@ impl Woods {
                     gl_use_material(&self.shape);
                 }
                 _ => {
-                    onto(&job.target);
+                    onto(&into);
                     gl_use_material(&self.paint);
                     self.paint.set_texture("tone", tone.clone());
                     self.paint.set_uniform("snow", job.look.snow());
@@ -432,7 +459,7 @@ impl Woods {
         self.game = (game.world.seed as u64, w.size, game.clock.tick);
         self.frame += 1;
         self.painted = [0; 5];
-        let look = Look::now(&game.clock);
+        let look = Look::now(&game.clock, view.zoom);
         let shown: Vec<Key> = Self::keys(view.level(), view.seen(), w.size, 0).collect();
         // Wanted besides: the pieces a step of the view to any side will
         // show, and those of the level a step of the zoom out - painted
@@ -441,13 +468,13 @@ impl Woods {
         near.extend(view.out().into_iter().flat_map(|(level, world)| Self::keys(level, world, w.size, 0)));
 
         // The trees of the pieces in view summed again, a share of them a
-        // frame, from where the last frame left off.
+        // frame, on from the piece the last frame stopped in.
         let mut looked = WOODS_LOOKED as i64;
-        let from = (self.frame as usize * 7) % shown.len().max(1);
-        for key in shown.iter().cycle().skip(from).take(shown.len()) {
-            let Some(p) = self.pieces.get_mut(key).filter(|p| !p.stale) else { continue };
-            let ((cx0, cx1), (cy0, cy1)) = key.cells(w);
-            let cols = w.size.div_ceil(TREE_CELL);
+        let cols = w.size.div_ceil(TREE_CELL);
+        let pieces = &mut self.pieces;
+        in_turn(shown.len(), &mut self.next, |i| {
+            let Some(p) = pieces.get_mut(&shown[i]).filter(|p| !p.stale) else { return true };
+            let ((cx0, cx1), (cy0, cy1)) = shown[i].cells(w);
             let (mut row, mut h) = p.looked;
             row = row.max(cy0);
             while row <= cy1 && looked > 0 {
@@ -457,16 +484,13 @@ impl Woods {
                 looked -= (cx1 - cx0 + 1) as i64;
                 row += 1;
             }
-            if row > cy1 {
+            let all = row > cy1;
+            if all {
                 p.stale = h != p.trees;
-                p.looked = (cy0, 0);
-            } else {
-                p.looked = (row, h);
             }
-            if looked <= 0 {
-                break;
-            }
-        }
+            p.looked = if all { (cy0, 0) } else { (row, h) };
+            all
+        });
 
         // What is to be painted: jobs for no piece wanted any more are
         // dropped; a wanted piece missing, stale or of another look gets one.
@@ -485,12 +509,7 @@ impl Woods {
                 None => Some(2),
             };
             if let Some(why) = why.filter(|_| !self.jobs.iter().any(|j| j.key == *key)) {
-                let target = || {
-                    let target = render_target(key.texels(), key.texels());
-                    target.texture.set_filter(FilterMode::Linear);
-                    target
-                };
-                self.jobs.push(Job { key: *key, target: target(), shade: key.shaded().then(target), look, pass: 0, row: 0, trees: 0, begun: false });
+                self.jobs.push(Job { key: *key, target: None, shade: None, look: Look::now(&game.clock, key.zoom), pass: 0, row: 0, trees: 0, begun: false });
                 self.painted[why] += 1;
             }
         }
@@ -505,23 +524,31 @@ impl Woods {
             (false, _) if (key.dots, key.zoom) == view.level() => 3,
             (false, _) => 4,
         };
-        let mut order: Vec<(u8, usize)> = jobs.iter().enumerate().map(|(i, j)| (rank(&j.key), i)).collect();
+        // (Of one rank, from the view's middle out.)
+        let (vx, vy, vw, vh) = view.world();
+        let off = |key: &Key| {
+            let (x, y, s) = key.rect();
+            (x + s / 2 - vx - vw / 2).abs().max((y + s / 2 - vy - vh / 2).abs())
+        };
+        let mut order: Vec<(u8, i32, usize)> = jobs.iter().enumerate().map(|(i, j)| (rank(&j.key), off(&j.key), i)).collect();
         order.sort();
-        let mut left = WOODS_PICTURES as i64;
+        // A frame's share - or, while a piece in view has nothing to show,
+        // the larger share of a frame that cannot do without it.
+        let bare = order.first().is_some_and(|&(rank, ..)| rank == 0);
+        let mut left = if bare { WOODS_BARE } else { WOODS_PICTURES } as i64;
         let mut done = vec![false; jobs.len()];
-        for (rank, i) in order {
-            if rank > 0 && left <= 0 {
+        for (rank, _, i) in order {
+            if left <= 0 || (bare && rank > 0) {
                 break;
             }
             let job = &mut jobs[i];
-            let (before, mut all) = (left, i64::MAX);
-            done[i] = self.paint(job, w, atlas, tone, if rank == 0 { &mut all } else { &mut left });
-            left -= i64::MAX - all;
+            let before = left;
+            done[i] = self.paint(job, w, atlas, tone, &mut left);
             self.painted[0] += (before - left) as usize;
-            if done[i] {
+            if let Some(target) = job.target.clone().filter(|_| done[i]) {
                 self.painted[1] += 1;
                 let (_, (cy0, _)) = job.key.cells(w);
-                self.pieces.insert(job.key, Piece { target: job.target.clone(), shade: job.shade.clone(), look: job.look, trees: job.trees, used: self.frame, looked: (cy0, 0), stale: false });
+                self.pieces.insert(job.key, Piece { target, shade: job.shade.clone(), look: job.look, trees: job.trees, used: self.frame, looked: (cy0, 0), stale: false });
             }
         }
         let mut at = 0;
@@ -530,6 +557,9 @@ impl Woods {
             !done[at - 1]
         });
         self.jobs = jobs;
+        if self.painted[0] > 0 {
+            gl_use_default_material();
+        }
 
         // No more kept than `WOODS_KEPT`: the longest unseen go.
         if self.pieces.len() > WOODS_KEPT {
@@ -647,7 +677,7 @@ mod tests {
         }).expect("a day of no turning");
         let mut at = |part: u64| {
             clock.tick = start + day * part / 24;
-            (Look::now(&clock), sun(&clock))
+            (Look::now(&clock, 1), sun(&clock))
         };
         let (night, noon, evening) = (at(0), at(12), at(17));
         assert_eq!(night.0, noon.0);
@@ -656,6 +686,57 @@ mod tests {
         let ((a, short), (_, long)) = (noon.1.expect("shadows at noon"), evening.1.expect("and in the evening"));
         assert!(short < 0.4 && a.sin().abs() < 0.1 && a.cos() > 0.9, "short and straight up the map at noon: {a} {short}");
         assert!(long > short && long <= LONGEST);
+    }
+
+    /// While the trees turn a near piece's look changes 64 times a day,
+    /// one a step out 32 times, from afar 16 times; the first spring, with
+    /// no winter before it, not at all.
+    #[test]
+    fn a_pieces_look_steps_with_the_seasons_turn() {
+        use ashenfort::config::{DAY_TICKS, SEASON_DAYS};
+        let mut clock = Game::with_world(World::blank(256), 1).clock;
+        let day = DAY_TICKS as u64;
+        let mut looks = |from: u64, zoom: i32| {
+            let mut seen = Vec::new();
+            for tick in (from..from + day).step_by(10) {
+                clock.tick = tick;
+                let look = Look::now(&clock, zoom);
+                if seen.last() != Some(&look) {
+                    seen.push(look);
+                }
+            }
+            seen.len()
+        };
+        // (Half a day either side of autumn's first moment, the third season's.)
+        let autumn = 2 * SEASON_DAYS as u64 * day - day / 2;
+        assert_eq!(looks(autumn, 1), 65);
+        assert_eq!(looks(autumn, 2), 33);
+        assert_eq!(looks(autumn, 8), 17);
+        assert_eq!(looks(autumn + 2 * day, 1), 1, "none once turned");
+        assert_eq!(looks(0, 1), 1, "none in the first spring's first half day");
+    }
+
+    /// The pieces' trees are looked over in turn whatever their number: 14
+    /// pieces of 44 rows at 120 rows a frame all done in six frames (from
+    /// every seventh piece each frame, 2026-12-06, the four after the
+    /// first three of each seven never were: felled woods left standing).
+    #[test]
+    fn every_piece_is_looked_over_in_turn() {
+        let (mut left, mut done, mut next) = ([44i64; 14], [0; 14], 0);
+        for _ in 0..6 {
+            let mut time = 120;
+            in_turn(14, &mut next, |i| {
+                let take = left[i].min(time);
+                (left[i], time) = (left[i] - take, time - take);
+                if left[i] > 0 {
+                    return false;
+                }
+                (left[i], done[i]) = (44, done[i] + 1);
+                true
+            });
+        }
+        assert!(done.iter().all(|&d| d >= 1), "{done:?}");
+        in_turn(0, &mut next, |_| panic!("nothing to look over"));
     }
 
     /// Every size of tree casts its shadow by a radius within 0.6 world
