@@ -5279,6 +5279,8 @@ the smoke still have some artifact of shadow like properties before disaperaing
 tell me tegh wustion again
 do toyr recomendations and continue
 continue
+the white in the checkboxes feals wrong can you change the border to have the smae border color as the buttons
+  Checkbox: Bronze, gold on hover (Recommended)
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
