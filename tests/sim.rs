@@ -1938,6 +1938,39 @@ fn a_yard_barred_from_a_good_sends_it_away() {
     assert!(game.apply(Command::Bar(yard, Some(Cargo::Bread), true)).is_err(), "a yard does not keep bread");
 }
 
+/// A yard's edge is planks laid on its earth (the owner, 2026-12-06: "can
+/// just be plans place on the dirt marking of the yard area"), two pixels
+/// deep and all round, the gate too: walked over as its earth is, so every
+/// pixel of a yard, large or small, square or turned, is floor.
+#[test]
+fn a_yards_edge_is_planks_walked_over() {
+    for kind in [Kind::StorageYard, Kind::Yard] {
+        for (dx, dy) in [(0.0, 1.0), (0.6, 0.8)] {
+            let mut game = bare_game(5);
+            game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+            game.place_built(pose(kind, 300.5, 300.5, dx, dy)).unwrap();
+            let w = &game.world;
+            let at = |x: usize, y: usize| w.cover[w.idx(x, y)];
+            let (mut planks, mut earth) = (0, 0);
+            for y in 260..340 {
+                for x in 260..340 {
+                    let c = at(x, y);
+                    if c < C_BUILDING {
+                        continue;
+                    }
+                    assert!(floor(c), "{kind:?} turned {dx}: {c} at {x},{y} is not walked over");
+                    let plank = (M_PLANK..M_PLANK + 3).contains(&c);
+                    (planks, earth) = (planks + plank as u32, earth + (c == M_YARD) as u32);
+                    // (Its outer pixels planks, all round.)
+                    let edge = [(0, 1), (1, 0), (0, -1), (-1, 0)].iter().any(|&(i, j)| at((x as i32 + i) as usize, (y as i32 + j) as usize) < C_BUILDING);
+                    assert!(!edge || plank, "{kind:?} turned {dx}: its edge at {x},{y} is {c}, not a plank");
+                }
+            }
+            assert!(planks > 100 && earth > planks / 3, "{kind:?} turned {dx}: {planks} planks round {earth} of earth");
+        }
+    }
+}
+
 /// Two yards with 8 settlers and a hall: (game, the hall's yard, the other).
 fn two_yards() -> (Game, u16, u16) {
     let mut game = bare_game(20);
@@ -9980,8 +10013,8 @@ fn the_wheel_zooms_and_f_flips() {
 /// Zooming out keeps as many pixels as the screen has: the frame's pixels
 /// shrink first - 4, 2, then 1 screen pixel - and only then does each stand
 /// for more of the world; each step shows twice the world across, the spot
-/// under the mouse stays under it, and a change of the pixel-size setting
-/// or of the finest allowed keeps the step.
+/// under the mouse stays under it, and a change of the finest allowed keeps
+/// the step.
 #[test]
 fn zooming_out_keeps_the_pixels() {
     use ashenfort::render::{view_ladder, Frame};

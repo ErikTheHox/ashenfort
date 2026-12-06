@@ -281,6 +281,9 @@ impl Pal {
         mat[M_SPIKE as usize] = [176, 138, 88];
         mat[M_CHURNED as usize] = [84, 66, 48];
         mat[M_LID as usize] = [58, 46, 40];
+        mat[M_PLANK as usize] = [150, 116, 74];
+        mat[M_PLANK as usize + 1] = [134, 100, 62];
+        mat[M_PLANK as usize + 2] = [82, 60, 40];
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
         mat[M_WINDOW as usize] = if day < 0.5 { [250, 186, 96] } else { [62, 74, 84] };

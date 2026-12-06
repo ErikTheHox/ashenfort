@@ -111,6 +111,33 @@ fn entry<'a>(v: &'a mut ciborium::Value, key: &str) -> &'a mut ciborium::Value {
     &mut m.iter_mut().find(|(k, _)| k.as_text() == Some(key)).unwrap_or_else(|| panic!("no {key}")).1
 }
 
+/// A save made before a look changed (the owner, 2026-12-06: a yard's edge
+/// in planks, a low rail till then) loads with the look of now: a large
+/// yard standing in it, its edge the old rail, is drawn anew with planks.
+#[test]
+fn a_saves_yard_is_drawn_anew_with_planks() {
+    use ashenfort::sim::building::{Kind, Pose};
+    use ashenfort::world::{M_PLANK, M_RAIL, M_YARD};
+    let mut s = Session::new(1024, 3);
+    build_village(&mut s.game, 512.0, 512.0);
+    let pose = Pose { mirror: false, span: 0, kind: Kind::StorageYard, x: 700.5, y: 400.5, dx: 0.0, dy: 1.0 };
+    let i = s.game.place_built(pose).expect("a large yard");
+    let mut edge = Vec::new();
+    s.game.buildings[i as usize].as_ref().unwrap().pose.pixels(0.0, |x, y, _, _| edge.push((x as usize, y as usize)));
+    let w = &mut s.game.world;
+    let plank = |c: u8| (M_PLANK..M_PLANK + 3).contains(&c);
+    edge.retain(|&(x, y)| plank(w.cover[w.idx(x, y)]));
+    // (As a save from before has it: the edge a rail, the planks' inner row earth.)
+    for &(x, y) in &edge {
+        let k = w.idx(x, y);
+        w.cover[k] = M_RAIL;
+    }
+    let loaded = save::decode(&save::encode(&s)).expect("loads");
+    let w = &loaded.game.world;
+    assert!(!edge.is_empty() && edge.iter().all(|&(x, y)| plank(w.cover[w.idx(x, y)])), "its edge planks again");
+    assert!(w.cover[w.idx(700, 400)] == M_YARD, "its earth as it was");
+}
+
 /// A save as another build of the game would have written it - a field it
 /// had not got yet, fields it had that this one has not, a building of a
 /// kind this one has not (spearmen's garrisons, taken out 2026-11-23), a good

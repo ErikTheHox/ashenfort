@@ -5,14 +5,13 @@
 //! mouse button. Esc cannot be bound: it puts the tool away, closes what is
 //! open, and then opens the game menu (`Settings::fixed_keys`).
 
-use crate::config::{MINIMAP, MINIMAP_MAX, MINIMAP_MIN, PIXEL_SCALES, SPEEDS};
+use crate::config::{MINIMAP, MINIMAP_MAX, MINIMAP_MIN, SPEEDS};
 use crate::ui::{Key, Tool};
 
 /// Something a key does: a key the game reads, or one the window reads.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Game(Key),
-    PixelSize,
     Fullscreen,
     /// The debug tools' window on or off (`ui::tools`; the sound list is
     /// its first tab, and all of it till 2026-11-29).
@@ -50,7 +49,6 @@ impl Action {
             Action::Game(Key::Category(c)) => format!("BUILD MENU: {}", crate::ui::category_name(c)),
             Action::Game(Key::NextSpeed) => "GAME SPEED: NEXT".into(),
             Action::Game(_) => "?".into(),
-            Action::PixelSize => "PIXEL SIZE".into(),
             Action::Fullscreen => "FULLSCREEN".into(),
             Action::Sounds => "DEBUG TOOLS".into(),
             Action::Painted => "PAINTED WORLD (TEST)".into(),
@@ -114,7 +112,6 @@ pub fn default_keys() -> Vec<(Action, [String; SLOTS])> {
         (Action::Game(Key::Group(3)), "8"),
         (Action::Game(Key::Group(4)), "9"),
         (Action::Game(Key::Debug), "APOSTROPHE"),
-        (Action::PixelSize, "F2"),
         (Action::Painted, "F3"),
         (Action::Fullscreen, "F11"),
         (Action::Sounds, "F8"),
@@ -180,8 +177,8 @@ pub fn shown(name: &str) -> String {
 
 #[derive(Clone, PartialEq)]
 pub struct Settings {
-    /// Which of `PIXEL_SCALES` the world is drawn at.
-    pub pixel: usize,
+    // (No pixel size since 2026-12-06: `config::NEAREST`. A `pixel size`
+    // line, and its key's, in an older `settings.txt` are passed over.)
     pub fullscreen: bool,
     pub autosave: bool,
     /// The volume of everything, 0 (off) to 10, over the three below (the
@@ -205,7 +202,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { pixel: 0, fullscreen: false, autosave: true, master: 10, effects: 8, ambience: 8, music: 8, keys: default_keys(), minimap: MINIMAP, painted: false }
+        Settings { fullscreen: false, autosave: true, master: 10, effects: 8, ambience: 8, music: 8, keys: default_keys(), minimap: MINIMAP, painted: false }
     }
 }
 
@@ -276,7 +273,7 @@ impl Settings {
     /// As `settings.txt` keeps them: one `name = value` a line.
     pub fn to_text(&self) -> String {
         let on = |b: bool| if b { "on" } else { "off" };
-        let mut out = format!("pixel size = {}\nfullscreen = {}\nautosave = {}\nmaster volume = {}\neffects volume = {}\nambience volume = {}\nmusic volume = {}\nminimap size = {}\npainted world = {}\nkey layout = {KEY_LAYOUT}\n", PIXEL_SCALES[self.pixel], on(self.fullscreen), on(self.autosave), self.master, self.effects, self.ambience, self.music, self.minimap, on(self.painted));
+        let mut out = format!("fullscreen = {}\nautosave = {}\nmaster volume = {}\neffects volume = {}\nambience volume = {}\nmusic volume = {}\nminimap size = {}\npainted world = {}\nkey layout = {KEY_LAYOUT}\n", on(self.fullscreen), on(self.autosave), self.master, self.effects, self.ambience, self.music, self.minimap, on(self.painted));
         // Each action's keys, main first; NONE for a slot left empty. (A
         // second left empty is written out where the game has one, which a
         // line with one key keeps.)
@@ -300,7 +297,6 @@ impl Settings {
         for line in text.lines() {
             let Some((name, value)) = line.split_once('=').map(|(n, v)| (n.trim(), v.trim())) else { continue };
             match name {
-                "pixel size" => s.pixel = PIXEL_SCALES.iter().position(|p| p.to_string() == value).unwrap_or(s.pixel),
                 "fullscreen" => s.fullscreen = value == "on",
                 "autosave" => s.autosave = value != "off",
                 "master volume" => s.master = value.parse::<u8>().map_or(s.master, |v| v.min(10)),

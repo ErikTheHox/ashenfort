@@ -275,6 +275,15 @@ roof empty. The scripts are kept with the textures outside the repository
 (`~/ashenfort-hd/batch2` to `batch4`: `paint.py`, the list `jobs.txt`, `run.sh`; the
 plan-and-mask tests `zz_guides2.rs.txt` to `zz_guides4.rs.txt`).
 
+Since 2026-12-06 the same is in the repository: `tests/painted_plans.rs` draws a picture's plan
+and mask (`PLAN_FILE=barn PLAN_OUT=DIR cargo test --release --test painted_plans -- --ignored`,
+the plan in the materials' flat colours), and `tools/paint_building.py` paints it (steps 2 to 4,
+`edit_with_text` on white; with KEEP and KEEP_MASK a part of the old picture goes into the plan
+before the edit, for the new to match, and over the result after it). So were the barn (one
+shingled gable, its plan's cross beams gone; "warm dark brown ... both slopes the same tone",
+the first try, "grey-brown", came back pale on one slope) and the forester's cutting line (a
+long shingled roof, the cabin kept) repainted (the owner's, 2026-12-06; `yard-edges-roofs-plan.md`).
+
 ## The textures
 
 `assets/painted/`, made with PixelLab (2026-12-04; `ASSETS.md`): `grass.png` and `dirt.png`,
