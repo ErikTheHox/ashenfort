@@ -1005,9 +1005,12 @@ pub fn toggle(frame: &mut Frame, x: i32, y: i32, on: bool, lit: bool) {
     }
 }
 
-/// A checkbox, 10 x 10: a recess, a green check in it when ticked.
+/// A checkbox, 10 x 10: a recess rimmed in the buttons' bronze (warm gold
+/// when pointed at, not the fields' pale gold: the owner, 2026-12-06), a
+/// green check in it when ticked.
 pub fn checkbox(frame: &mut Frame, x: i32, y: i32, on: bool, lit: bool) {
-    slot_box(frame, x, y, 10, 10, if lit { Tone::Lit } else { Tone::Plain });
+    slot_box(frame, x, y, 10, 10, Tone::Plain);
+    frame.outline(x, y, 10, 10, if lit { pal::TRIM } else { [0x9A, 0x66, 0x38] });
     if on {
         glyph(frame, &CHECK, x + 2, y + 2, pal::SUCCESS);
     }

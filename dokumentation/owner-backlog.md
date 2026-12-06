@@ -86,12 +86,15 @@ with your session's id while you work on it, and strike it through (with the PR)
     better, how can we render the world faster" - "do toyr recomendations and continue"). Phase 1 of the
     render research's option 1; clouds and light after.~~ (2026-12-06: the fog drawn by the window's
     shader, `--cpu-fog` to compare; 1.5 to 2.5 ms off the processor far out on 4 cores; clouds and
-    light not drop-ins, `performance-plan.md`; this PR)
-37. ~~**A shadow with nothing to cast it**, painted, by night and day (2026-12-05: "se this shadoe at
+    light not drop-ins, `performance-plan.md`; #352)
+37. ~~**Checkbox border as the buttons'** (2026-12-06: "the white in the checkboxes feals wrong can you
+    change the border to have the smae border color as the buttons"; chose bronze, gold on hover).~~
+    (2026-12-06: the buttons' bronze rim, warm gold when pointed at; this PR)
+38. ~~**A shadow with nothing to cast it**, painted, by night and day (2026-12-05: "se this shadoe at
     the center of the picture"; 2026-12-06: "still some shadow artifact on the running game").~~
     (2026-12-06: a puff of smoke in its last moment, blended at no alpha, lit the painting under it
     by its grey; such a blend now changes nothing; this PR)
-38. **The painted world at 4K** (2026-12-06: "this is the frame rate on a high zoom right now" - 7 a
+39. **The painted world at 4K** (2026-12-06: "this is the frame rate on a high zoom right now" - 7 a
     second at 1x on 3840 x 2070 - "continue with the improvments you can think of"). The land's
     textures worked out faster and kept while the view stands still, STATS' PAINTING row (this PR);
     next, by what PAINTING shows on the owner's PC: the land's shares and the light worked out by the

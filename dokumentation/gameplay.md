@@ -319,7 +319,7 @@ corners of each end rest on the bank. Wherever an end is let go - in the water, 
 land - it lands so. Its ends are square markers, dragged to move them; its window says how long
 it is and its wood, BUILD (Enter) lays it, DROP (Esc) drops it. It may cross a river, a lake or
 a stream (since 2026-12-06; a stream was only waded before), over at most 160 px of water
-(`BRIDGE_WATER_MOST`; 60 px of bridge before). 25 px wide (17 before) - its deck between rails
+(`BRIDGE_WATER_MOST`; 60 px of bridge before). 17 px wide (25 for the afternoon of 2026-12-06, then the owner's "30% thinner"; a save's wider bridges are laid anew at 17) - its deck between rails
 on a post every fourth pixel, a tall post either side at each end with a lantern on it, lit at
 night, and piers' heads in the water beside it every 20 px (the owner's "grand", 2026-12-06) -
 it takes a wood and 160
@@ -884,7 +884,7 @@ tests have stone roads as before. With no site to build and no load to carry, a
 free hand paves before any other odd job - and up to two free hands, one more for every 50 people, pave before any errand at all, building and carrying included, while the day's road stone lasts (since 2026-11-24: before, a growing town always had a site or a load for every free hand, and nothing was paved after the first days); stone carried back unlaid counts again for the next paver; and beside each pixel laid, any packed pixel with stone on two sides is laid too, so a road goes down whole, not in strands with dirt between: at a store with stone it takes a load (up to 5, no more
 than is left of the day's road stone) and walks to the busiest worn path in reach - the nearest
 pixel worn to 200 of 255 (240 until 2026-11-23, when the owner saw few stone roads by day 8) - then follows the road from there as far as it
-is worn to packed road, a stone for every 13 pixels (since 2026-11-30, the owner's: 30% more a stone; 10 until then, 4 until 2026-11-23), laid in gray cobbles (round stones of uneven lie, the same whichever way the road runs: since 2026-11-24, the owner - before, squares in rows; `dokumentation/roads/`); lightly walked paths are not paved (the
+is worn to packed road, a stone for every 13 pixels (since 2026-11-30, the owner's: 30% more a stone; 10 until then, 4 until 2026-11-23), laid in cut gray setts in rows, offset row by row as brickwork (since 2026-12-06, the owner's: "more cut stone"; round cobbles of uneven lie from 2026-11-24, the same whichever way the road ran; squares in rows before that; `dokumentation/roads/`); lightly walked paths are not paved (the
 owner's, 2026-11-22); with no stone where they stand they walk to the nearest store that has
 some. A stone road is walked at twice the pace of grass (faster than any worn path, 1.7x, or old
 road, 1.6x), counts as a road for everything else, and never wears away. Buildings may still go
