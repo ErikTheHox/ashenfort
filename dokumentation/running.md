@@ -532,7 +532,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (429)
+### `tests/sim.rs` (431)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -964,6 +964,8 @@ Run by hand:
 - `painted_crops_near_are_tilled_soil_for_the_window`: With the painting on (F3), nearer than `FIELD_ZOOM` a crop is marked as tilled earth whatever it is and stubble as stubble, for the window to paint the earth and each plant on it (`painted::field_rows`); from `FIELD_ZOOM` out each crop is marked as its own tiled picture, as before.
 - `painted_coal_and_iron_are_left_to_the_window`: With the painting on (F3), a coal seam and an iron vein are holes in the frame as the rock beside them is, marked for the window to paint as the rock with its veins through it.
 - `the_battle_is_its_blows`: The war as the music hears it (`Game::battle`; the owner, 2026-12-05): the dead close to the hall striking no one are a threat; a blow struck makes it a battle; BATTLE_LULL after the last blow, a threat again.
+- `the_line_between_two_farms_land_wanders_and_still_splits_it`: The line between two farms' land is no ruler's (the owner, 2026-12-06): it wanders, up to the bend either way - and still splits the land: no pixel two farms', each farm's land in one piece, and the same asked the short way (`owns`) as the long (`owns_bent`).
+- `a_farms_two_crops_meet_along_a_line_that_wanders`: A wheat farm's potatoes are sown on one side of its barn, and the line where its two crops meet wanders as the line between two farms' land does (`land::bent`): no ruler's, and never further from it than the bend.
 
 ### `tests/audit.rs` (1)
 

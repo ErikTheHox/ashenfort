@@ -2744,11 +2744,13 @@ pub const FIELD_RADIUS_MAX: i32 = 158;
 /// a ruler's (the owner, 2026-12-06: "none straight lines close to straight
 /// but it it is manual work not industry"): it wanders up to BORDER_BEND
 /// world pixels to either side over a stretch of BORDER_WAVE or so
-/// (`land::bent`). Three bends must stay under a wave, or the land folds
-/// and a farm gets an island in its neighbour's.
+/// (`land::bent`). Four and a quarter bends must stay under a wave, or the
+/// land could fold and a farm get an island in its neighbour's: the noise
+/// climbs at most 1.5 a wave, so along any way a point is moved back less
+/// than 3 x 1.42 bends a wave walked - less than it has walked.
 pub const BORDER_BEND: f32 = 9.0;
 pub const BORDER_WAVE: f32 = 40.0;
-const _: () = assert!(3.0 * BORDER_BEND < BORDER_WAVE);
+const _: () = assert!(4.25 * BORDER_BEND < BORDER_WAVE);
 /// Hay for the horses: a farm mows the grass on its land in summer while the
 /// stores hold less than HAY_DAYS of it per horse, at most MOW_DAY_PX pixels
 /// a day, MOW_PX_PER_HAY of them making a unit; and every second unit of
