@@ -5288,6 +5288,10 @@ lets make the game pixel perfect drop the pixel from the resolution setting.i st
   Far zoom: Keep 0.25x and 0.125x (Recommended)
   Slow PC: Drop it on PC (Recommended)
   F8 stats: New STATS tab (Recommended)
+pull the latest and build it
+high zoom of the game has still horrible performance, reserch test, how this can be imnproved. can we use the graphic card for it?
+build what you have pull latest
+build what you have pull latest
 
 == What came of it: pull requests merged into main ==
 
