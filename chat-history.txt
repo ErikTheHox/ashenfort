@@ -6079,3 +6079,4 @@ but there is a bug [Image #2] se this shadoe at the center of the picture
 2026-12-06 08:36 UTC  PR #338: The painted kitchen garden's leek rows replaced by berry and greens rows
 2026-12-06 08:45 UTC  PR #336: A guard waits only for raids, not for the lairs' wanderers that never come - militia on guard in town stay on their line
 2026-12-06 08:45 UTC  PR #339: Painted: the light under smoke kept, no shadow streaks under its fading tail; a selected building's green shows through smoke
+2026-12-06 08:57 UTC  PR #337: A building under construction opens its site's card - progress and what it needs - not its finished panel (a paving yard's and a town planner's site, their panel a tab away; a town hall's site its card, not the town plan)
