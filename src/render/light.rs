@@ -5,7 +5,7 @@
 
 use super::palette::Pal;
 use rayon::prelude::*;
-use super::{Camera, Frame, EMISSIVE};
+use super::{rows_at_once, Camera, Frame, EMISSIVE};
 use crate::rng::hash2;
 use crate::sim::building::Kind;
 use crate::sim::npc::{night_of, night_shift};
@@ -270,8 +270,8 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
     // - none by day: a frame one screen pixel to a pixel is big.)
     let new_light = || vec![0.0f32; if lit { fw } else { 0 }];
     if frame.under.is_empty() {
-        frame.px.par_chunks_mut(fw).enumerate().for_each_init(new_light, |light, (y, px)| row(y, px, None, light));
+        frame.px.par_chunks_mut(fw).enumerate().with_min_len(rows_at_once(fw)).for_each_init(new_light, |light, (y, px)| row(y, px, None, light));
     } else {
-        frame.px.par_chunks_mut(fw).zip(frame.under.par_chunks_mut(fw)).enumerate().for_each_init(new_light, |light, (y, (px, under))| row(y, px, Some(under), light));
+        frame.px.par_chunks_mut(fw).zip(frame.under.par_chunks_mut(fw)).enumerate().with_min_len(rows_at_once(fw)).for_each_init(new_light, |light, (y, (px, under))| row(y, px, Some(under), light));
     }
 }

@@ -3101,6 +3101,16 @@ as large).
   long the drawing takes - the owner's "accuracy before frame rate"): while the view is at the
   finest, the window averages `Session::drawn_ms` (the renderer's time, without the sim). Over
   `DRAW_SLOW_MS` (20 ms) the finest doubles; under a fifth of that it halves again.
+- **Threads for a small frame** (2026-12-06, the owner: "high zoom of the game has still
+  horrible performance"): the passes over every pixel - the ground, the clouds, the light and
+  the fog - hand a thread at least `PASS_SHARE` (16,384) pixels' worth of rows at a time
+  (`render::rows_at_once`, rayon's `with_min_len`). At 8x and 4x the frame is small (240×135 and
+  480×270 at 1080p) and was spread over every core, each pass then waiting for its slowest
+  thread: on the owner's PC, busy with other work, some 2.5 ms a pass whatever the frame's size.
+  Measured there with `--town 100` at 1080p: 8x went from 27 to 45 frames a second (drawing
+  11.3 to 2.8 ms, and the ticks 9 to 5.3 ms - the threads left spinning took from them too),
+  4x from 28 to 36 (drawing 10.7 to 5.4 ms). A larger share (65,536) was slower at 4x. A frame
+  at 1x is spread as before.
 - **Cost:** a 1080p frame at one screen pixel is 16 times the pixels. At 1x the window's
   `--town 100` drew in 20 ms at 1920×1080, 26 ms at 2560×1440 and 56 ms at 3840×2160 on the VM
   (2026-12-06, software OpenGL, the machine busy with other work): a 4K screen at 1x is about
@@ -3142,7 +3152,10 @@ Per frame:
    own (`world_pixel`'s `hill` and `slope`).
    Straight after it `cracks_pass` (`render/mod.rs`, since 2026-11-29) draws each node in view
    (`World::nodes`) as cracks: fissures walked out from the node pixel by pixel, their turns and
-   forks hashed from its place, blended only on a pixel with no cover, no crown and no water. It
+   forks hashed from its place, blended only on a pixel with no cover, no crown and no water.
+   Zoomed out (`cam.zoom` z > 1) a fissure is marked every z-th step, each mark as dark as z laid
+   over each other, and a pit is looked at every z-th world pixel: a mark to a frame pixel, as
+   before about the same picture (since 2026-12-06: at 0.125x it took 15 ms a frame, now 6). It
    is drawn, not stamped into the map: a save's map and its chunk hashes are as they were, and a
    save from before shows them too. (`World::find_nodes` passes over a spot of any ore within
    `START_OPENING` of the start or `NODE_EDGE` of the map's edge - on a generated map; a blank

@@ -5294,6 +5294,10 @@ lets make the game pixel perfect drop the pixel from the resolution setting.i st
   Far zoom: Keep 0.25x and 0.125x (Recommended)
   Slow PC: Drop it on PC (Recommended)
   F8 stats: New STATS tab (Recommended)
+pull the latest and build it
+high zoom of the game has still horrible performance, reserch test, how this can be imnproved. can we use the graphic card for it?
+build what you have pull latest
+build what you have pull latest
 
 == What came of it: pull requests merged into main ==
 
@@ -6121,3 +6125,4 @@ lets make the game pixel perfect drop the pixel from the resolution setting.i st
 2026-12-06 10:20 UTC  PR #347: Tab in a typed figure sets it and types the next field below (Shift+Tab the one above, round): the statistics' min targets, barns' and yards' targets, workshops' orders, the debug tools' wave
 2026-12-06 10:19 UTC  PR #346: Painted kitchen gardens - the plants drawn one by one, in rows along the cottage, the cabbages at half size
 2026-12-06 11:19 UTC  PR #349: Smoke fades to a pale grey, a haze over the ground rather than a shadow, in both looks
+2026-12-06 11:59 UTC  PR #350: A small frame drawn on a few threads; the cracks drawn coarser from afar
