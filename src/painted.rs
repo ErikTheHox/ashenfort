@@ -20,6 +20,7 @@ use ashenfort::sim::wall;
 use ashenfort::rng::{hash2, smoothstep};
 use ashenfort::time::Clock;
 use ashenfort::sim::Game;
+use ashenfort::world::{C_GARDEN, M_GARDEN};
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapFilterMode, TextureWrap};
 use macroquad::prelude::*;
 use rayon::prelude::*;
@@ -468,8 +469,8 @@ pub struct Painted {
     /// The rock of a coal seam and of an iron vein (`veined`).
     ores: [Texture2D; 2],
     snow: Texture2D,
-    /// Each crop young, growing and ripe, with stubble (wheat's), a garden
-    /// (potatoes') or nothing more (hemp's): `LANDS` 2 to 4.
+    /// Each crop young, growing and ripe, with stubble (wheat's) or nothing
+    /// more (potatoes' and hemp's): `LANDS` 2 to 4.
     fields: [[Texture2D; 4]; 3],
     /// A stone wall's, stakes' and a bridge's strip (`STRIP_REPEAT`).
     strips: [Texture2D; 3],
@@ -479,6 +480,10 @@ pub struct Painted {
     buildings: Vec<Texture2D>,
     /// The people's parts (`PEOPLE`).
     people: Texture2D,
+    /// The kitchen gardens' plants (`garden_plants`, `tools/garden_plants.py`):
+    /// a row of `PLANT_CELL` pictures each for cabbages, berry bushes, greens
+    /// and tomato bushes, `PLANT_VARIANTS` of each.
+    plants: Texture2D,
     /// The light on the painting: the frame's holes' colours, each solid
     /// pixel of the frame given the colour of the nearest hole to its left
     /// (so the light shades smoothly up to it); its alpha how bare the
@@ -513,10 +518,26 @@ fn upload(slot: &mut Option<Texture2D>, w: usize, h: usize, bytes: &[u8]) {
     }
 }
 
+/// The kitchen gardens' plant pictures (`Painted::plants`): each one's
+/// side in the atlas, and how many of each kind.
+const PLANT_CELL: usize = 20;
+const PLANT_VARIANTS: usize = 4;
+/// Each row of plants from a cottage's back to its front, again and again:
+/// its row in the atlas and its side in world pixels (a cabbage half the
+/// old tiled picture's, which had 4 of its pixels to a world pixel; a bush
+/// a little smaller than there, so the rows show the earth between).
+const PLANTS: [(f32, f32); 4] = [(0.0, 2.5), (1.0, 3.6), (2.0, 3.6), (3.0, 3.6)];
+/// World pixels from one row to the next; along a row, from one plant to
+/// the next, as a share of its side; and how far from a cottage's middle
+/// its beds reach.
+const PLANT_ROW: f32 = 3.4;
+const PLANT_STEP: f32 = 0.8;
+const GARDEN_REACH: f32 = 24.0;
+
 /// The textures of `Renderer::land`'s codes, four codes to a texture
 /// (`shares`): the land (1 to 4); the water (5, 6) and the strips' mask
-/// (7); the fields: wheat and stubble (9 to 12), potatoes and gardens (13
-/// to 16), hemp (17 to 19); and the snow (20); coal and iron (21, 22: `ORE`).
+/// (7); the fields: wheat and stubble (9 to 12), potatoes (13 to 15), hemp
+/// (17 to 19); and the snow (20); coal and iron (21, 22: `ORE`).
 const LANDS: usize = 6;
 /// `Renderer::land`'s codes for coal and iron, and their texture.
 const COAL: u8 = 21;
@@ -991,11 +1012,10 @@ impl Painted {
                     file("hemp_growing"),
                     file("hemp_ripe"),
                     file("stubble"),
-                    file("garden"),
                 ]
                 .map(|bytes| smooth(texture(bytes), true));
                 let set = |a: usize, b: usize, c: usize, d: usize| [f[a].clone(), f[b].clone(), f[c].clone(), f[d].clone()];
-                [set(0, 1, 2, 9), set(3, 4, 5, 10), set(6, 7, 8, 8)]
+                [set(0, 1, 2, 9), set(3, 4, 5, 5), set(6, 7, 8, 8)]
             },
             strips: [
                 file("wall"),
@@ -1028,6 +1048,10 @@ impl Painted {
                 .collect(),
             people: {
                 let img = png(file(PEOPLE));
+                smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
+            },
+            plants: {
+                let img = bled(png(file("garden_plants")));
                 smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
             },
             light: None,
@@ -1306,10 +1330,43 @@ impl Painted {
             }
         }
         let to_screen = |x: f32, y: f32| ((x - ox as f32) / z * px, (y - oy as f32) / z * px);
+        let roofs = Color::new(0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 1.0);
+        // The kitchen gardens' plants, one by one, in rows along each
+        // cottage as it stands - over its beds' bare earth and a little past
+        // it - and none under the snow (the owner, 2026-12-06: "place the
+        // things individualy do lines of them, scale the cabbage down 50%").
+        if game.clock.snow() < 0.5 {
+            let (x0, y0, x1, y1) = (ox as f32 - 30.0, oy as f32 - 30.0, ox as f32 + fw as f32 * z + 30.0, oy as f32 + fh as f32 * z + 30.0);
+            for b in game.buildings.iter().flatten().filter(|b| b.built && b.pose.kind == Kind::House) {
+                let p = b.pose;
+                if p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1 {
+                    continue;
+                }
+                let turn = p.dx.atan2(-p.dy);
+                for k in 0..(2.0 * GARDEN_REACH / PLANT_ROW) as i32 {
+                    let v = -GARDEN_REACH + (k as f32 + 0.5) * PLANT_ROW;
+                    let (row, size) = PLANTS[k as usize % PLANTS.len()];
+                    let step = size * PLANT_STEP;
+                    for i in 0..(2.0 * GARDEN_REACH / step) as i32 {
+                        let h = hash2(p.x as u32 ^ (k as u32) << 20, p.y as u32 ^ (i as u32) << 20, 0x6A7D);
+                        let jitter = |shift: u32| ((h >> shift) & 255) as f32 / 255.0 - 0.5;
+                        let (x, y) = p.world(-GARDEN_REACH + (i as f32 + 0.5) * step + jitter(0) * 0.4, v + jitter(8) * 0.3);
+                        if !w.inside(x as i32, y as i32) || !matches!(w.cover[w.idx(x as usize, y as usize)], C_GARDEN | M_GARDEN) {
+                            continue;
+                        }
+                        let d = size / z * px;
+                        let (sx, sy) = to_screen(x, y);
+                        let cell = PLANT_CELL as f32;
+                        let source = Rect::new(((h >> 16) as usize % PLANT_VARIANTS) as f32 * cell, row * cell, cell, cell);
+                        let params = DrawTextureParams { dest_size: Some(vec2(d, d)), source: Some(source), rotation: turn + jitter(24) * 0.3, flip_x: h & 1 << 31 != 0, ..Default::default() };
+                        draw_texture_ex(&self.plants, sx - d / 2.0, sy - d / 2.0, roofs, params);
+                    }
+                }
+            }
+        }
         // The buildings in view that have pictures (`Renderer::placed`):
         // their own shadows are the frame's, on the ground round them. Wet,
         // they darken as the frame's roofs do.
-        let roofs = Color::new(0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 1.0);
         // A site's picture rises with the work done (`Placed::built`), down
         // from its top, a faint band of what comes next ahead of it, over
         // the bare earth the frame leaves open (turned about the whole

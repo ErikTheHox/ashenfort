@@ -5224,6 +5224,9 @@ Answered:
 imigrants will not have "reveal" anti shadow untill they reached town, if they need to tuch town center that would be perfect, they touch "town hall" and bam they are now a citisen of the vilage
 Answered:
   In the dark: Hidden in the dark (Recommended)
+the issue cabages and other plants, is they are not "in the world" the are litterly in what looks like an "I-frame" make the how garden placed in the world, make the overflow the build area, align them with the buildings rotation now it is a perfect 90deg from world axel. place the things individualy do lines of them, scale the cabbage down 50%
+Answered:
+  Plants: Cut from the current picture (Recommended)
 
 == Session 26336154 (2026-12-04) ==
 lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games
@@ -6110,3 +6113,4 @@ lets make the game pixel perfect drop the pixel from the resolution setting.i st
 2026-12-06 09:55 UTC  PR #342: The yards edged with planks laid on their earth; the carpenter's and woodwright's work floor with a sawhorse, a box in its corner and its rail on posts; the barn under one shingled gable (no beams) and the forester's cutting line under a long shingled roof, both repainted; a save's standing ones drawn anew on loading
 2026-12-06 10:16 UTC  PR #344: A company of fewer than 20 soldiers camps in tents round its fire with its kitchen tent and wood pile: no fence, watchtowers or crates grow round it
 2026-12-06 10:20 UTC  PR #347: Tab in a typed figure sets it and types the next field below (Shift+Tab the one above, round): the statistics' min targets, barns' and yards' targets, workshops' orders, the debug tools' wave
+2026-12-06 10:19 UTC  PR #346: Painted kitchen gardens - the plants drawn one by one, in rows along the cottage, the cabbages at half size
