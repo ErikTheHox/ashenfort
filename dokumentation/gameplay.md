@@ -2419,7 +2419,8 @@ food and stone the town wants already in store.
 A hand cart or a horse cart its hauler still has at nightfall stands parked in the road before the house till morning. The build menu is a row of
 categories along the bottom; clicking one opens a list rising from it, a row to each building:
 its picture, its name and its key. The food is two of them (since 2026-12-02, the owner's):
-HARVEST, what is gathered with nothing brought in - farm, forager, hunter's lodge, fishery - and
+HARVEST, what is gathered with nothing brought in - farm, forager, hunter's lodge, fishery and,
+since 2026-12-06, the hay cutter (in RESOURCES from 2026-12-01, when HARVEST was full) - and
 KITCHENS, what turns something brought into more food - mushroom farm, pig farm, mill, bakery,
 brewery. The row stands left of the minimap; where it does not fit there (a screen
 narrower than 1920 x 1080, or the minimap made larger) it takes the whole width and the minimap

@@ -290,8 +290,8 @@ const MENU: [(&str, &[Tool]); 10] = [
     ),
     // The food in two tabs since 2026-12-02 (the owner's; FOOD till then):
     // what is taken from the land and the water with nothing brought, and
-    // what turns something brought into more food. (The hay cutter in
-    // RESOURCES since 2026-12-01, the sheep farm since 2026-12-02.)
+    // what turns something brought into more food. (The sheep farm in
+    // RESOURCES since 2026-12-02.)
     (
         "HARVEST",
         &[
@@ -299,6 +299,9 @@ const MENU: [(&str, &[Tool]); 10] = [
             Tool::Build(Kind::Forager),
             Tool::Build(Kind::Hunter),
             Tool::Build(Kind::Dock),
+            // (Back from RESOURCES, 2026-12-06, the owner's: "now there is
+            // space there"; last, so the others keep their digits.)
+            Tool::Build(Kind::HayCutter),
         ],
     ),
     (
@@ -322,9 +325,6 @@ const MENU: [(&str, &[Tool]); 10] = [
             Tool::Build(Kind::SulphurMine),
             // (Magic: `config::MAGIC`.)
             Tool::Build(Kind::CrystalMine),
-            // (From FOOD, 2026-12-01, the owner's: the brewery was the
-            // eleventh there, with no digit of its own.)
-            Tool::Build(Kind::HayCutter),
             // (From FOOD, 2026-12-02, for the mushroom farm: wool is what
             // it is for.)
             Tool::Build(Kind::SheepFarm),
