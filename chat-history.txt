@@ -5281,6 +5281,8 @@ the smoke still have some artifact of shadow like properties before disaperaing
 tell me tegh wustion again
 do toyr recomendations and continue
 continue
+the white in the checkboxes feals wrong can you change the border to have the smae border color as the buttons
+  Checkbox: Bronze, gold on hover (Recommended)
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
@@ -6137,3 +6139,4 @@ build what you have pull latest
 2026-12-06 12:29 UTC  PR #351: The tower's painted picture whole within its footprint, its corner turrets and three middle merlons no longer cut off: painted again over its plan, its old roof kept
 2026-12-06 12:54 UTC  PR #352: The fog of war drawn by the graphics card (the window's shader; what is drawn after it unfogged, blends over fogged ground; --cpu-fog to compare): 1.5 to 2.5 ms off the processor far out on 4 cores
 2026-12-06 18:30 UTC  PR #353: The hay cutter in HARVEST, last (Z 5), back from RESOURCES now there is room; the sheep farm C 8
+2026-12-06 18:39 UTC  PR #356: Checkboxes rimmed in the buttons' bronze, warm gold when pointed at (the pale gold read as white)
