@@ -386,6 +386,8 @@ impl Game {
     ///   with room, or failing that to a keeping store nearer the middle of
     ///   the village.
     /// - A keeping store nearly full sends a load to the nearest with room to spare.
+    /// - A camp left behind and kept (`camp::keep_camps`) is left as it is:
+    ///   nothing brought to it, nothing drawn from it till it empties.
     /// - A store among houses that has run low on food altogether is brought
     ///   whichever kind another store has most of.
     /// - A market with a stall minded is brought the water or food it wants.
@@ -472,9 +474,15 @@ impl Game {
                 // supply are there to give, and a garrison to a camp's
                 // kitchen tent: its soldiers' kit carried into the field.)
                 let own_kit = |k: Kind| k.is_military() && !matches!(k, Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage);
+                // (Nor is a camp's - in use, or left behind and kept for a
+                // company to move into - drawn off by the town's stores: a
+                // barn drew the meals from a kept kitchen tent, 2026-12-06.
+                // Emptying, it gives.)
+                let camp = |b: &Building| matches!(b.kind(), Kind::FieldCamp | Kind::WoodPile);
                 let spares = |&s: &usize| {
                     let n = gives(&left, s, tb.kind());
                     s != t
+                        && !(camp(stores[s].1) && !camp(tb) && stores[s].1.flow[g] != Flow::Empty)
                         && !(military && own_kit(stores[s].1.kind()) && tb.kind() != Kind::FieldCamp)
                         && match stores[s].1.flow[g] {
                             Flow::Empty => n > 0,
@@ -504,7 +512,9 @@ impl Game {
                 }
                 // (Not to one with a target, which is filled by that alone.)
                 let nearest = |flow: Flow| {
-                    let takes = |&t: &usize| t != s && stores[t].1.targets[g] == 0 && stores[t].1.flow[g] == flow && due[t] + load <= stores[t].1.room(g) && (flow == Flow::Pull || out(stores[t].1) < out(sb));
+                    // (Nor to a camp left behind and kept: it holds what it held.)
+                    let kept = |b: &Building| flow == Flow::Keep && matches!(b.kind(), Kind::FieldCamp | Kind::WoodPile);
+                    let takes = |&t: &usize| t != s && stores[t].1.targets[g] == 0 && stores[t].1.flow[g] == flow && !kept(stores[t].1) && due[t] + load <= stores[t].1.room(g) && (flow == Flow::Pull || out(stores[t].1) < out(sb));
                     (0..stores.len()).filter(takes).min_by(|&a, &b| apart(stores[a].1, sb).total_cmp(&apart(stores[b].1, sb)))
                 };
                 // (A camp left behind sends what it held to another camp's
@@ -536,7 +546,9 @@ impl Game {
                 if sb.flow[g] != Flow::Keep || camp || gives(&left, s, Kind::StorageYard) < load || sb.goods[g] * 10 < sb.room(g) * 9 {
                     continue;
                 }
-                let spare = |&t: &usize| t != s && stores[t].1.flow[g] != Flow::Empty && (due[t] + load) * 10 <= stores[t].1.room(g) * 8;
+                // (Not to a camp left behind and kept.)
+                let kept = |b: &Building| b.flow[g] == Flow::Keep && matches!(b.kind(), Kind::FieldCamp | Kind::WoodPile);
+                let spare = |&t: &usize| t != s && stores[t].1.flow[g] != Flow::Empty && !kept(stores[t].1) && (due[t] + load) * 10 <= stores[t].1.room(g) * 8;
                 if let Some(t) = (0..stores.len()).filter(spare).min_by(|&a, &b| apart(stores[a].1, sb).total_cmp(&apart(stores[b].1, sb))) {
                     due[t] += load;
                     hauls.push(Haul { from: si, to: stores[t].0, cargo: c, loads: 1, urgent: false, amount: load, asked: false });

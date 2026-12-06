@@ -962,9 +962,11 @@ glow), and handles camps left behind (`leave_camp`: their stores' policies set t
 another company's camp has a kitchen tent or after `CAMP_ROT_DAYS`, and the emptying in
 `plan_hauls` sends a camp store's goods to the nearest pulling camp store first - to the last
 unit - taking the pieces down when empty or once it has rotted, `CAMP_ROT_DAYS`: what they still hold then is set down in the stores, `pull_down`; the soldiers' meal top-up in
-`plan_hauls` brings a meal only where the store's flow for it is `Pull`, so a camp left behind
-is brought none - till 2026-12-06 it was, and haulers ran to and fro between an old kitchen
-tent and a barn for good). A left
+`plan_hauls` brings a meal only where the store's flow for it is `Pull`, a pulling town store
+draws on a camp's stores only once they empty, and neither an emptying store nor a nearly full
+keeping one sends to a camp store that keeps - so a camp left behind and kept holds what it
+held; till 2026-12-06 a barn drew the meals from an old kitchen tent and the top-up brought
+them back, to and fro for good). A left
 camp is remembered while `rot < 1`; `plan_camps` asks `camp_to_reuse` (no company, within
 `CAMP_REACH` of the post, tents enough) before `plan_camp`, and `reuse_camp` gives it to the
 company: unbuilt pieces' `done` cleared to be pitched again, the standing ones' policies back
