@@ -606,13 +606,17 @@ const BREWERY: [Part; 4] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -3.0, 6.0), d
 // Or three vats in a row on a longer floor (the floor last: `Pose::floor_part`).
 const BREWERY_3: [Part; 5] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -5.0, 4.5), disc(19.0, 4.5, 4.5), disc(19.0, 13.5, 4.0), rect(21.0, 6.0, 9.5, 15.0)];
 // A deck of planks, its length along v: from bank to bank, the door at one
-// end. BRIDGE_HALF_WIDE either side of its middle (8.5 till 2026-12-06: the
-// owner's "grand and big").
-pub const BRIDGE_HALF_WIDE: f32 = 12.5;
+// end. BRIDGE_HALF_WIDE either side of its middle: 17 px across (25 for
+// the afternoon of 2026-12-06, the owner's "grand and big"; then "make the
+// thinner like 30% thinner", 17 the nearest - a deck is a middle row and as
+// many either side). A save's bridges laid wider are laid anew (`save`).
+pub const BRIDGE_HALF_WIDE: f32 = 8.5;
+/// The most BRIDGE_HALF_WIDE has been (2026-12-06), for a save's bridges.
+pub const BRIDGE_WIDEST: f32 = 12.5;
 /// Beyond its rails, BRIDGE_OUT more each side: its piers' heads in the
 /// water beside it, every BRIDGE_PIERS px along, and at its ends a tall post
 /// either side with a lantern (the owner's "grand", 2026-12-06).
-const BRIDGE_OUT: f32 = 2.0;
+pub const BRIDGE_OUT: f32 = 2.0;
 const BRIDGE_PIERS: f32 = 20.0;
 /// A lantern's place on a bridge's end post: how far out from its middle,
 /// how far in from its end.

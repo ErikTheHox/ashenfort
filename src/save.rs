@@ -20,8 +20,8 @@ use crate::sim::nav::Nav;
 use crate::sim::Game;
 use crate::time::SEASON_NAMES;
 use crate::ui::Session;
-use crate::sim::building::Kind;
-use crate::world::{World, MAP_KINDS, M_ASH};
+use crate::sim::building::{Building, Kind, BRIDGE_HALF_WIDE, BRIDGE_OUT, BRIDGE_WIDEST};
+use crate::world::{is_bridge, World, C_BUILDING, C_NONE, MAP_KINDS, M_ASH};
 use flate2::{read::DeflateDecoder, write::DeflateEncoder, Compression};
 use std::io::{Read, Write};
 use std::path::PathBuf;
@@ -284,6 +284,8 @@ struct BodyOut<'a> {
     cam: (f32, f32, i32),
     chunks: Vec<Chunk>,
     game: &'a Game,
+    /// The bridges' half-width it was written with (`BRIDGE_HALF_WIDE`).
+    bridge: f32,
 }
 
 /// What follows the header, as read.
@@ -293,6 +295,8 @@ struct BodyIn {
     cam: (f32, f32, i32),
     chunks: Vec<Chunk>,
     game: Game,
+    /// 0 in a save from before 2026-12-06's evening.
+    bridge: f32,
 }
 
 /// A session's save taken, not yet packed: the magic and the header, and
@@ -328,7 +332,7 @@ pub fn take(session: &Session) -> Taken {
         build: env!("CARGO_PKG_VERSION").to_string(),
         old: false,
     };
-    let body = BodyOut { kind, cam: (session.cam.x, session.cam.y, session.cam.zoom), chunks, game };
+    let body = BodyOut { kind, cam: (session.cam.x, session.cam.y, session.cam.zoom), chunks, game, bridge: BRIDGE_HALF_WIDE };
     let mut out = MAGIC.to_vec();
     let mut head = Vec::new();
     ciborium::into_writer(&header, &mut head).unwrap();
@@ -453,6 +457,48 @@ pub fn decode(bytes: &[u8]) -> Result<Session, String> {
         b.pose.pixels(0.0, |x, y, _, _| keep |= !world.inside(x, y) || world.cover[world.idx(x as usize, y as usize)] == M_ASH);
         if !keep {
             b.restamp(world);
+        }
+    }
+    // Bridges laid wider than now (`BRIDGE_HALF_WIDE`; a save that does not
+    // say at what width holds them at 17 px, from before 2026-12-06, or 25):
+    // one with its deck or rails past its footprint has what lies there, out
+    // to the widest a bridge has been, taken up, and all are laid anew - else
+    // its old rails and posts would stand beside the deck. (Not one laid
+    // narrower: what stands beside it is another building's.)
+    if body.bridge != BRIDGE_HALF_WIDE && !map_changed {
+        let bridges: Vec<&Building> = game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Bridge).collect();
+        let out = body.bridge.max(BRIDGE_WIDEST) + BRIDGE_OUT;
+        for p in bridges.iter().map(|b| b.pose) {
+            let reach = p.front() + out + 1.0;
+            let (x0, y0) = ((p.x - reach).floor().max(0.0) as i32, (p.y - reach).floor().max(0.0) as i32);
+            let mut band = Vec::new();
+            for y in y0..(p.y + reach).ceil() as i32 {
+                for x in x0..(p.x + reach).ceil() as i32 {
+                    let (u, v) = p.local(x as f32 + 0.5, y as f32 + 0.5);
+                    if world.inside(x, y) && u.abs() <= out && v.abs() <= p.front() && !p.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0) {
+                        band.push((x as usize, y as usize));
+                    }
+                }
+            }
+            if !band.iter().any(|&(x, y)| is_bridge(world.cover[world.idx(x, y)])) {
+                continue;
+            }
+            for (x, y) in band {
+                let i = world.idx(x, y);
+                if world.cover[i] >= C_BUILDING || is_bridge(world.cover[i]) {
+                    world.cover[i] = C_NONE;
+                    world.touch(x, y);
+                }
+            }
+        }
+        // (All after: one may cross another.)
+        for b in bridges {
+            if b.built {
+                b.restamp(world);
+            } else {
+                let work = b.pose.build_work().max(1);
+                b.pose.stamp(world, b.style, b.progress.min(work) as f32 / work as f32, 0);
+            }
         }
     }
     world.recount_stones();
