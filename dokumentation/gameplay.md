@@ -80,6 +80,14 @@ DAYS - PAST YEAR - MIN TARGET (since 2026-12-01, the owner's; AVAILABLE - THE LA
 YEAR before), the last a field for the player's minimum target of the good (see *The town
 plan*).
 
+**Search fields** (the owner, 2026-12-06: "anything with a large set of items need search
+fields"): the statistics and a pinned barn's or yard's list of goods each have a SEARCH field
+above the list. Click it, or press Ctrl+F (an open barn's or yard's first, else the open
+statistics'), and type: only the goods whose name holds the letters are listed, and Tab between
+the figures goes through those. Enter leaves the field with the list still searched, Escape
+clears it and leaves; a click elsewhere leaves it too. While it has the keys the letters are
+its own - no view moves, no shortcut answers.
+
 Before a town has an armory or a garrison, arms go to the storage yards, which keep them (the
 hall keeps none). They were never uncounted there; what the player missed were those on the
 smith's shelf, those in a hauler's hands, and those the villagers had taken as their own bows.

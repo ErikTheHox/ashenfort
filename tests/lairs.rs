@@ -108,6 +108,43 @@ fn ten_militia_clear_the_home_lair() {
     assert!(game.check_place(&house) != Err("THE DEAD HOLD THIS GROUND"));
 }
 
+/// A lair with none left at home is cleared, whoever of it still wanders
+/// (the owner, 2026-12-06: an iron seam stayed held, nothing on it, by the
+/// lair's one wanderer 380 px off): the stack left, the ground let go, the
+/// wanderers a free band from then on - which holds no ground. And a lair
+/// never sends its last one out, to be cleared with no fight.
+#[test]
+fn a_lair_with_none_at_home_is_cleared() {
+    let (mut game, _) = town(1, RaidMix { skeletons: 8, ..Default::default() });
+    game.debug.still_lairs = false;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        if !game.lairs[0].out.is_empty() {
+            break;
+        }
+    }
+    let out = game.lairs[0].out.clone();
+    assert!(!out.is_empty() && !game.lairs[0].asleep.is_empty(), "some out wandering, some at home");
+    let house = pose(Kind::House, 1200.0, 1060.0, 0.0, 1.0);
+    assert_eq!(game.check_place(&house), Err("THE DEAD HOLD THIS GROUND"));
+    // Those at home fall.
+    game.lairs[0].asleep.clear();
+    for _ in 0..100 {
+        game.tick();
+    }
+    assert!(game.check_place(&house) != Err("THE DEAD HOLD THIS GROUND"), "the ground let go");
+    assert!(game.buildings.iter().flatten().any(|b| b.kind() == Kind::Stack && b.goods[Cargo::Wood as usize] > 0), "a stack left");
+    let band = game.lairs.first().expect("the wanderers, a band");
+    assert!(band.band && band.loot == [0; 3] && band.awake == out && out.iter().all(|id| game.skeletons.iter().any(|s| s.id == *id)), "still out, a free band");
+    // One alone stays at home, by day and by night.
+    let (mut game, _) = town(1, RaidMix { skeletons: 1, ..Default::default() });
+    game.debug.still_lairs = false;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        assert!(game.lairs.len() == 1 && game.lairs[0].asleep.len() == 1 && game.skeletons.is_empty(), "at home, asleep");
+    }
+}
+
 /// Woken and the soldiers gone off again, the lair goes home and sleeps:
 /// none of it comes on to the town.
 #[test]

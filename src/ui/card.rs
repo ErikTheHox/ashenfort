@@ -116,6 +116,10 @@ pub(super) enum Row {
     /// the past year, and the player's minimum target in a field (clicked:
     /// typed in; `typing`: the digits so far).
     Tally { cargo: Cargo, held: u32, days: [u32; 7], year: u32, target: u32, typing: Option<String> },
+    /// A search field over a long list of goods (the owner, 2026-12-06):
+    /// what is typed so far, whether it has the keys (`Session::finding`),
+    /// and the width it keeps for its card whatever is left of the list.
+    Find { text: String, on: bool, w: i32 },
     /// A whole split in parts: a bar, each part its length and colour and
     /// the words for its tip (who is building, carrying, idle).
     Stack(Vec<(u32, [u8; 3], String)>),
@@ -338,6 +342,7 @@ impl Row {
             Row::Pips(..) => LINE,
             Row::Built(_) | Row::Stack(_) => LINE + 3,
             Row::Tally { .. } => LINE + 1,
+            Row::Find { .. } => LINE + 4,
             _ => LINE,
         }
     }
@@ -368,7 +373,8 @@ impl Row {
             Row::Table(_) => TABLE_COLS * (art::TOP_ICON + 2 + text_width("99999") + CHAR_W),
             Row::Pips(groups, _) => groups.iter().map(|&(_, _, most)| most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W).sum(),
             Row::Built(_) | Row::Stack(_) => 20 * CHAR_W,
-            Row::Tally { .. } => art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999") + CHAR_W + target_w(),
+            Row::Tally { .. } => tally_w(),
+            Row::Find { w, .. } => *w,
             Row::Cap { .. } => lock_button_w() + 2 * CHAR_W + 2 * STEP + cap_figure_w() + 6,
             Row::Order { cargo, .. } => art::ICON + 3 + text_width("HORSE CARTS").max(text_width(cargo.name())) + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
@@ -409,6 +415,15 @@ const CELL_H: i32 = art::ICON + 3;
 const LIST_ROW_H: i32 = LINE + 2;
 const LIST_BOX: i32 = 7;
 const LIST_HELD_X: i32 = LIST_BOX + 2 + art::TOP_ICON + 2;
+/// A statistics line's width (`Row::Tally`).
+pub(super) fn tally_w() -> i32 {
+    art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999") + CHAR_W + target_w()
+}
+/// Does a good named `name` pass a search for `find` (in capitals, as the
+/// names are; nothing typed passes all)?
+pub(super) fn found(name: &str, find: &str) -> bool {
+    name.contains(find.trim())
+}
 fn list_w() -> i32 {
     LIST_HELD_X + TALLY_HELD + target_w()
 }
@@ -700,6 +715,12 @@ impl Card {
             ry += row.height();
         }
         None
+    }
+
+    /// Is (mx, my) on its search field (`Row::Find`), for a card drawn at (x, y)?
+    pub fn find_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
+        let Some((ry, _)) = self.row_top(y, |r| matches!(r, Row::Find { .. })) else { return false };
+        (ry..ry + LINE + 2).contains(&my) && (x + self.pad()..x + self.size().0 - self.pad()).contains(&mx)
     }
 
     /// The good whose minimum target (`Row::Tally`) is at (mx, my), for a
@@ -1013,6 +1034,9 @@ impl Session {
             let barred = cells.iter().filter(|c| c.barred()).count();
             let on = if barred == 0 { 0 } else if barred == cells.len() { 1 } else { 2 };
             rows.push(Row::Choice(["CHECK ALL", "CLEAR"], on));
+            // The list searched: only the goods whose name holds what is typed.
+            rows.push(Row::Find { text: self.find[1].clone(), on: self.finding == Some(1), w: 2 * (list_w() + 2 * CHAR_W) });
+            cells.retain(|c| found(c.cargo.name(), &self.find[1]));
         }
         // (A garrison's pinned card leaves room at the left for its panel.)
         let per_row = if list { 2 } else if !pinned { 5 } else if crate::sim::war::is_garrison(b.kind()) { 4 } else { 6 };
@@ -1650,6 +1674,17 @@ impl Session {
                 }
                 Row::Line(t, colour) => text(frame, px, py, t, *colour),
                 Row::Heading(t) => text(frame, px, py, t, DIM),
+                Row::Find { text: typed, on, .. } => {
+                    art::slot_box(frame, px, py, inner, LINE + 2, if *on { art::Tone::Lit } else { art::Tone::Plain });
+                    if typed.is_empty() && !*on {
+                        text(frame, px + 3, py + 2, "SEARCH (CTRL+F)", DIM);
+                    } else {
+                        text(frame, px + 3, py + 2, typed, INK);
+                        if *on {
+                            text(frame, px + 3 + text_width(typed), py + 2, "_", GOLD);
+                        }
+                    }
+                }
                 Row::Rule => frame.rect(px, py + 2, inner, 1, art::pal::WOOD_LIGHT),
                 Row::Recipe { from, to, work, progress } => {
                     // In > out, in a dark band, the inputs one above the

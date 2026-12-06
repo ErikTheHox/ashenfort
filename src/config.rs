@@ -1587,8 +1587,9 @@ pub const LAIR_SCATTER: f32 = 2.5;
 /// ROAM_MARGIN; they go for the living they see, all but newcomers on their
 /// way in, and never into the safe circle. Free bands besides, BANDS to
 /// 1024 x 1024 px of 1 to 3 skeletons, LAIR_APART from the lairs, always out,
-/// wandering within BAND_RANGE of where they began. A lair cleared, its
-/// wanderers are gone with it; none come anew.
+/// wandering within BAND_RANGE of where they began. A lair is cleared
+/// when none of it is left at home (it never sends its last one out): those
+/// of it still out wander on as a free band; none come anew.
 pub const SAFE_START: f32 = 700.0;
 pub const ROAM_DAY: f32 = 0.15;
 pub const ROAM_NIGHT: f32 = 0.4;
