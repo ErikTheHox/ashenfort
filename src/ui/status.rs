@@ -31,8 +31,8 @@ impl Session {
         }
         // (Torn at by the dead, or clubbed: what is left of it - its sign
         // over the town hall too, which has no card. siege-plan.md, B.)
-        if b.built && b.progress < kind.build_work() {
-            return sign(Sign::Damaged, &format!("DAMAGED: {}% LEFT", b.progress * 100 / kind.build_work().max(1)));
+        if b.built && b.progress < b.pose.build_work() {
+            return sign(Sign::Damaged, &format!("DAMAGED: {}% LEFT", b.progress * 100 / b.pose.build_work().max(1)));
         }
         // (A site over a stack waits for it to be carried off: `Kind::Stack`.)
         if !b.built && g.stacked(i) {

@@ -4,7 +4,7 @@
 //! copy of the one kept before 2026-11-25 (a hash map of the cells reached),
 //! so a faster search never finds another way.
 
-use ashenfort::config::{COST_BRIDGE, COST_GRASS};
+use ashenfort::config::COST_GRASS;
 use ashenfort::sim::nav::{Nav, Search, DIRS};
 use ashenfort::world::World;
 use std::time::Instant;
@@ -34,10 +34,7 @@ fn nav() -> Nav {
 
 /// What a way costs, as the search counts it.
 fn way_cost(nav: &Nav, from: (i32, i32), way: &[(i32, i32)]) -> u32 {
-    let cost = |(x, y): (i32, i32)| match nav.cost_at(x, y) as u32 {
-        COST_BRIDGE => COST_GRASS,
-        c => c,
-    };
+    let cost = |(x, y): (i32, i32)| nav.cost_at(x, y) as u32;
     let mut at = from;
     let mut total = 0;
     for &c in way {
@@ -54,10 +51,7 @@ fn reference(nav: &Nav, from: (i32, i32), to: (i32, i32), cap: usize, out: &mut 
     use std::collections::{BinaryHeap, HashMap};
     out.clear();
     let n = nav.n as i32;
-    let cost = |x: i32, y: i32| match nav.cost_at(x, y) as u32 {
-        COST_BRIDGE => COST_GRASS,
-        c => c,
-    };
+    let cost = |x: i32, y: i32| nav.cost_at(x, y) as u32;
     if cost(from.0, from.1) == 0 || cost(to.0, to.1) == 0 {
         return Search::Nowhere;
     }

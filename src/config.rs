@@ -185,9 +185,12 @@ pub const FENCE_BERTH: f32 = 10.0;
 /// A road is five times cheaper to walk than grass (the owner, 2026-11-20):
 /// people keep to the roads unless the way round is five times as long.
 pub const COST_ROAD: u32 = 4;
-/// A bridge costs ten times ordinary ground to cross, so people take one
-/// only when they must cross the water.
-pub const COST_BRIDGE: u32 = 200;
+/// A bridge costs as a road to cross (the owner, 2026-12-06: people take one
+/// as gladly as any road, a stream's too - at ten times ordinary ground till
+/// then, 200, crossed only where the water had to be, and never where a
+/// stream could be waded). One more than a road's: a bridge's cell is told
+/// by its cost (`nav`).
+pub const COST_BRIDGE: u32 = 5;
 /// Across a storage yard: only to fetch or stack there, never on the way through.
 pub const COST_YARD: u32 = 160;
 /// The dead climb a wall's timber (its stairs, a tower on it) at
@@ -1043,6 +1046,21 @@ pub const BRIDGE_SEARCH: f32 = 800.0;
 /// How far a bridge reaches onto each bank past the water, along its axis
 /// (3 until 2026-11-27, the owner: "2-3 px more into the land").
 pub const BRIDGE_ONTO_LAND: u8 = 6;
+/// A bridge is dragged from bank to bank (the owner, 2026-12-06,
+/// `Game::bridge_across`), over at most BRIDGE_WATER_MOST px of water. It
+/// takes BRIDGE_WOOD_A_PX wood and BRIDGE_WORK_A_PX work a pixel of its
+/// length (50 wood and 9,600 work, whatever its length, before: a bridge
+/// 60 px long takes as much work as it did).
+pub const BRIDGE_WATER_MOST: f32 = 160.0;
+pub const BRIDGE_WOOD_A_PX: u32 = 1;
+pub const BRIDGE_WORK_A_PX: u32 = 160;
+/// A wooden bridge is upgraded to stone (the owner, 2026-12-06: "upgradeable
+/// for stone for a faster walk speed") for BRIDGE_STONE_A_PX stone and
+/// BRIDGE_STONE_WORK_A_PX work a pixel of its length, and UPGRADE_BRICKS
+/// bricks as every upgrade, brought to it and worked in as a mine's
+/// upgrade is; then it is walked at PAVED_PACE.
+pub const BRIDGE_STONE_A_PX: u32 = 1;
+pub const BRIDGE_STONE_WORK_A_PX: u32 = 80;
 
 // --- The mason ----------------------------------------------------------------
 /// The mason's (the owner, 2026-12-03): MASONS masons who mend what is

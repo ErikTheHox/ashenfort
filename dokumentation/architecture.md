@@ -459,7 +459,8 @@ measures keep it from degenerating into grid staircases or a star of separate li
   close together merge into one - a cell's own wear counting in full beside it.
 - Worn ground is at most five times as cheap as grass: people go round by road unless the way
   round is five times as long.
-- A bridge costs ten times ordinary ground, so people cross one only when they must.
+- A bridge costs as a road (`COST_BRIDGE`, since 2026-12-06; ten times ordinary ground before,
+  so people crossed one only when they must).
 - Grid paths are replaced by straight chords wherever the chord costs at most 5% more (string pulling),
   and each walker strays up to three pixels (`STRAY`, passed to `Nav::route`), so busy roads
   widen to some ten pixels instead of becoming a thin line. A hauler with a cart strays one
@@ -849,7 +850,7 @@ the node, keeping its turn; `check_place` refuses one whose middle is off its pi
 and tool shed round it; `Kind::gin` and `Kind::track` give its gin and track their places
 (`SULPHUR_GIN`, `SULPHUR_TRACK`), and `SULPHUR_SPOTS` its miners' round.
 
-**Towers on walls.** `Game::fit_tower` (the build ghost's, like `fit_bridge`) sets a tower near
+**Towers on walls.** `Game::fit_tower` (the build ghost's) sets a tower near
 a wall onto its centre line, facing in. `can_place` lets a tower stand on wall pixels, and
 `place_with` cuts them away first (`wall_under`, `cut_wall` - shared with `cut_gate`, a stair
 reaching under it going too) and records the tower in `Line::towers`; `walkway::on_wall` counts a
@@ -2582,8 +2583,42 @@ needed.
 
 Fences and bridges are cover values below `C_BUILDING`. A cell with any fence pixel is blocked
 (`nav::scan_cell`); since the pathfinder never cuts corners, a one-pixel fence seals what it
-encloses. A cell with any bridge pixel costs `COST_BRIDGE`, ten times grass, whatever water lies beneath:
-a bridge is taken only where the water must be crossed.
+encloses. A cell with any bridge pixel costs `COST_BRIDGE`, whatever water lies beneath: as a
+road, one more than `COST_ROAD`, since a bridge's cell is told by its cost (`cell_cost` takes no
+wear off it; a const assert keeps it apart from every other ground's). Ten times grass until
+2026-12-06: a bridge was taken only where the water had to be crossed, and never over a stream,
+whose wading cost less.
+
+**Bridges** (since 2026-12-06, `dokumentation/grand-bridges-plan.md`): dragged, a bridge is a
+`Draft` as a wall is (`ui.rs`, `Tool::Build(Kind::Bridge)`): two points, its end markers, laid
+by `Game::bridge_across(a, b)` - from `a`'s pixel's middle along the line to `b`'s, the first
+and the last `t` where water (`is_water`, or a stream's `G_DITCH`) lies anywhere across the
+deck's width, on past an end in the water to its bank, then `BRIDGE_ONTO_LAND` onto each bank;
+its door at `a`'s end unless only `b`'s is reached (`Game::far`). Let go, the markers move onto
+the ends it snapped to (`bridge_ends`, a pixel in from each, so drawn again from them it lies
+the same). `lay` places it (`Command::Place`); the window is the wall's (`wall_sum`, no stone).
+The village's own (`found_bridge`) are laid by it too. `Pose::build_costs` and
+`Pose::build_work` are a kind's, but a bridge's by its length (`Pose::long`): everything with a
+building reads them, not `Kind`'s (which keep the shortest bridge's, for the menu).
+Its footprint is `BRIDGE_OUT` (2) wider each side than its deck and rails
+(`BRIDGE_HALF_WIDE`): `Pose::bridge_material` gives the deck `C_BRIDGE`, the rails `C_RAIL` with a
+post (`M_STAKE`) every fourth pixel on their outer side, a tall post 4 by 3 at each corner with
+an `M_LANTERN` on it (`bridge_lanterns`, which `render::light` lights at night), a pier's head
+every `BRIDGE_PIERS` px beyond the rails - which `stamp` lays only on water - and `C_NONE`
+elsewhere beyond them, the water left as it is. The posts and piers are building pixels: they
+stand up and cast shadows, and the nav counts them as such (never enough in a cell to shut it).
+Painted, the bridge's strip is laid over its deck and rails, `2 * BRIDGE_HALF_WIDE` across (17
+till 2026-12-06), and the posts, piers and lanterns show through it as the frame's.
+A bridge is upgradable (`Kind::upgradable`): `Pose::upgrade_cost` and `Pose::upgrade_work` are
+its kind's (`Kind::upgrade_cost`, `UPGRADE_WORK`), but a bridge's by its length, and every
+reader of an upgrade goes through the pose. `apply_upgrade` sets its style to `STONE_BRIDGE`
+and stamps it anew: `bridge_material` then gives the deck flagstones (`M_DECK_STONE` and its
+two shades after, `world::stone_deck`), the rails, end posts and piers `M_STONE` and
+`M_MORTAR`. A stone deck is a building material but a floor (`floor`) and a bridge's
+(`is_bridge`): the nav counts it as bridge, `World::pace_at` gives it `PAVED_PACE`, and the
+dead's `walled` lets them over it. Painted, a stone bridge has no strip: it is the frame's.
+A bridge may be placed over another: `can_place_over` takes the pixels of another bridge's
+footprint as nothing in the way, its posts, piers and stone included.
 
 Snow on open ground is decided per pixel in the renderer (`snow_lies`): three thresholds from
 the palette - open land, beside a worn road, against a wall - blended by the heaviest wear and
@@ -2933,7 +2968,7 @@ Moving a soldier is `Game::go_to`: along their path while they have one (a way o
 door to the company, or a detour), else a step straight (`step_to`); stuck - no nearer for the
 step - a detour (`Game::detour`, every five ticks, near or far). Since 2026-11-22 (the owner's:
 soldiers stood for good by rivers and in towns) a detour is an A* search over the nav grid
-(`Nav::search`: the flow fields' steps and costs, a bridge as dear as grass, guessed as grass all
+(`Nav::search`: the flow fields' steps and costs - a bridge as dear as grass until 2026-12-06, at its own cost since - guessed as grass all
 the way so it heads for the goal; at most `SOLDIER_SEARCH_CELLS` cells looked at; it says whether
 it found a way, found there is none, or gave up), from their cell - a shut one, the nearest open
 cell - to the place's (likewise), the cells' middles then drawn straight wherever the pixels
@@ -3510,7 +3545,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
      behind it, and is the frame's to draw wherever it is; a picture painted past its footprint
      loses what lies out there - the town hall's north arm, painted 7 px longer than its
-     footprint, lost its stone end and looked cut off till 2026-12-06), turned and mirrored; wet, darker
+     footprint, lost its stone end and looked cut off till 2026-12-06; the tower's, painted 29% larger than its
+     footprint and without its three middle merlons, lost 18% of itself, its turrets and walls cut, till it was
+     painted again over its plan the same day), turned and mirrored; wet, darker
      by as much as the frame's roofs (`0.3 + 0.7 * soak`). A site's, from the picture's top
      down to `Placed::built` of it (the source rectangle that far, turned about the whole
      picture's middle, `pivot`), and the next `SITE_AHEAD` (8%) of it at 35%.

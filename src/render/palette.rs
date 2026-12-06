@@ -284,6 +284,10 @@ impl Pal {
         mat[M_PLANK as usize] = [150, 116, 74];
         mat[M_PLANK as usize + 1] = [134, 100, 62];
         mat[M_PLANK as usize + 2] = [82, 60, 40];
+        // A stone bridge's flagstones, and their joints.
+        mat[M_DECK_STONE as usize] = [150, 146, 136];
+        mat[M_DECK_STONE as usize + 1] = [132, 128, 118];
+        mat[M_DECK_STONE as usize + 2] = [84, 80, 74];
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
         mat[M_WINDOW as usize] = if day < 0.5 { [250, 186, 96] } else { [62, 74, 84] };

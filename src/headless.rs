@@ -815,6 +815,84 @@ pub fn run(args: &Args) {
             renderer.render(&game, &Camera { x: 260.0, y: 320.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("dock_winter.png"), 6);
         }
+        "bridges" => {
+            // Bridges as the player drags them (the owner, 2026-12-06): over
+            // a river square across and askew, over a stream, one still a
+            // site, and two of stone; each from bank to bank
+            // (`Game::bridge_across`).
+            let mut world = World::blank(512);
+            for y in 0..512usize {
+                // (A river bending a little, 36 px across; a stream 3 px.)
+                let bend = (y as f32 / 40.0).sin() * 6.0;
+                for x in 0..512usize {
+                    let (xf, i) = (x as f32, y * 512 + x);
+                    if (xf - 200.0 - bend).abs() < 18.0 {
+                        world.ground[i] = crate::world::G_WATER;
+                    } else if (355..358).contains(&x) {
+                        world.ground[i] = crate::world::G_DITCH;
+                    }
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
+            (game.autonomy, game.locks_off) = (false, true);
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 300.5, y: 440.5, dx: 0.0, dy: 1.0 });
+            // (The last two of stone: upgraded at once.)
+            for (k, (a, b, built)) in [((150.0, 200.0), (250.0, 200.0), true), ((150.0, 250.0), (250.0, 300.0), true), ((330.0, 230.0), (380.0, 230.0), true), ((150.0, 120.0), (250.0, 120.0), false), ((150.0, 40.0), (250.0, 40.0), true), ((150.0, 340.0), (250.0, 400.0), true)].into_iter().enumerate() {
+                match game.bridge_across(a, b) {
+                    Ok(p) => match if built { game.place_built(p) } else { game.place(p) } {
+                        Ok(i) if k >= 4 => {
+                            let _ = game.upgraded(i);
+                        }
+                        Ok(_) => {}
+                        Err(e) => println!("  could not place a bridge: {e}"),
+                    },
+                    Err((_, why)) => println!("  no bridge from {a:?} to {b:?}: {why}"),
+                }
+            }
+            // (Noon in summer.)
+            game.clock.tick = 12 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+            shot(&game, &mut renderer, 256.0, 210.0, 1, "bridges", &args.out);
+            // Close: each, 160 world px across, at noon and at night.
+            let mut frame = Frame::new(160, 90);
+            for (name, x, y) in [("bridge_river", 195.0, 200.0), ("bridge_askew", 200.0, 275.0), ("bridge_stream", 356.0, 230.0), ("bridge_site", 195.0, 120.0), ("bridge_stone", 195.0, 40.0), ("bridge_stone_askew", 200.0, 370.0)] {
+                for (when, tick) in [("", 12 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2), ("_night", 12 * DAY_TICKS as u64 + DAY_TICKS as u64 / 20)] {
+                    if name == "bridge_site" && !when.is_empty() {
+                        continue;
+                    }
+                    game.clock.tick = tick;
+                    let cam = Camera { x, y, zoom: 1 };
+                    renderer.warm_up(&game, &cam, &frame);
+                    renderer.render(&game, &cam, &mut frame, 1.0 / 30.0);
+                    save_png(&frame, &Path::new(&args.out).join(format!("{name}{when}.png")), 6);
+                }
+            }
+            // The first bridge's card, pinned: its upgrade to stone offered,
+            // under way (half its stone brought, a third worked in), done.
+            game.clock.tick = 12 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+            let first = game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind() == Kind::Bridge)).map(|i| i as u16);
+            let mut session = Session::new(64, args.seed);
+            session.game = game;
+            session.game.debug.no_fog = true;
+            (session.cam.x, session.cam.y) = (195.0, 200.0);
+            session.pinned = first;
+            let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+            let mut snap = |session: &mut Session, name: &str| {
+                session.frame(&Input { mx: 60, my: 60, ..Default::default() }, 0.0, &mut frame, &mut ui);
+                save_png(&under(&frame, &ui), &Path::new(&args.out).join(format!("{name}.png")), 1);
+            };
+            if let Some(i) = first {
+                snap(&mut session, "bridge_card");
+                if session.game.apply(crate::sim::Command::Upgrade(i)).is_ok() {
+                    if let Some(b) = session.game.buildings[i as usize].as_mut() {
+                        b.up_goods[0] = (b.pose.upgrade_cost()[0].1 / 2) as u16;
+                        b.up_work = b.pose.upgrade_work() / 3;
+                    }
+                    snap(&mut session, "bridge_card_upgrading");
+                    let _ = session.game.upgraded(i);
+                    snap(&mut session, "bridge_card_stone");
+                }
+            }
+        }
         "workfloors" => {
             // The later work floors at work: the brewery's vats, the
             // arrowsmith's lean-to and bench, the mill's sack bay (the miller
@@ -1728,7 +1806,7 @@ pub fn run(args: &Args) {
             game.skeletons.clear();
             for _ in 0..2 * DAY_TICKS {
                 game.tick();
-                if game.buildings.iter().flatten().any(|b| b.broken && b.progress * 2 > b.kind().build_work()) {
+                if game.buildings.iter().flatten().any(|b| b.broken && b.progress * 2 > b.pose.build_work()) {
                     break;
                 }
             }
@@ -3528,7 +3606,7 @@ fn ui_shots(game: Game, args: &Args) {
     // A mine's card with its upgrade, and the mine upgraded (centred on it:
     // its two more sheds) - a stone quarry put on the nearest node if the
     // village has none.
-    let mine = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind().upgradable())).map(|i| i as u16).or_else(|| {
+    let mine = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind().upgradable() && b.kind() != Kind::Bridge)).map(|i| i as u16).or_else(|| {
         let mut nodes: Vec<(f32, f32, u8)> = session.game.world.nodes.iter().copied().filter(|n| n.2 == crate::world::G_ROCK).collect();
         nodes.sort_by(|a, b| (a.0 - c).hypot(a.1 - c).total_cmp(&(b.0 - c).hypot(b.1 - c)));
         nodes.iter().find_map(|&(x, y, _)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Mine, x, y, dx: 0.0, dy: 1.0 }).ok())
@@ -3549,10 +3627,10 @@ fn ui_shots(game: Game, args: &Args) {
         match session.game.apply(crate::sim::Command::Upgrade(i)) {
             Ok(()) => {
                 if let Some(b) = session.game.buildings[i as usize].as_mut() {
-                    for (k, &(_, n)) in b.kind().upgrade_cost().iter().enumerate() {
+                    for (k, &(_, n)) in b.pose.upgrade_cost().iter().enumerate() {
                         b.up_goods[k] = (n / 2) as u16;
                     }
-                    b.up_work = crate::config::UPGRADE_WORK / 3;
+                    b.up_work = b.pose.upgrade_work() / 3;
                 }
                 snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine_upgrading");
                 let _ = session.game.upgraded(i);
