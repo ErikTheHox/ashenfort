@@ -1224,6 +1224,10 @@ Run by hand:
 
 - `sentence_case_keeps_keys_and_figures`: The UI's font: PixelLab's bold 12-pixel font (`font_atlas`, cut from `assets/ui/font/a_bold12.png` by `tools/font_atlas.py`), each letter its own width, drawn in the UI layer's finer pixels at two screen pixels a font pixel.
 
+### `src/render/mod.rs` (1)
+
+- `smoke_on_a_hole_keeps_its_light_and_lets_green_show`: Painted (a hollow frame), smoke blended onto a hole keeps the light there (`Frame::under`), and a selected building's green blended over faint smoke still shows nearly whole (the owner, 2026-12-06).
+
 ### `src/render/palette.rs` (1)
 
 - `the_grass_keeps_its_colour_but_in_winter`: The painted grass keeps its colours in summer and spring, and in winter much less of them, as the frame's grass is near grey then.

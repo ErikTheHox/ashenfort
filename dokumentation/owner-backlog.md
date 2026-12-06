@@ -70,8 +70,10 @@ with your session's id while you work on it, and strike it through (with the PR)
     river at the dead's pace, a company on guard keeps its own bank, lakes stop everyone; this PR)
 32. ~~**Roads on stone darker**, so they show (asked 2026-12-05: "MNake rods on stone visible by making it
     darker").~~ (2026-12-05: worn rock up to 35% darker at a packed road, in both looks; this PR)
-33. **Smoke's tail** looks like a shadow (2026-12-06: "Smoke has some artifacts in the end of it , it
-    goes into shadow like looking"). Under way: session dev-1a, branch `smoke-tail`.
+33. ~~**Smoke's tail** looks like a shadow (2026-12-06: "Smoke has some artifacts in the end of it , it
+    goes into shadow like looking"; "i see it on selected buildings as well, that the green overlay
+    disapears where there is smoke").~~ (2026-12-06: painted, the light under smoke kept, see-through
+    blends stacked; this PR)
 
 The owner's choices for the interface (2026-11-20): the mock-up's screens (top bar, time
 controls, build tabs, left buttons, minimap) in one go; the left buttons open the town screen,

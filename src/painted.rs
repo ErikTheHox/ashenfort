@@ -1054,11 +1054,16 @@ impl Painted {
         let at = |x: usize, y: usize| dirt[y.min(fh - 1) * fw + x.min(fw - 1)] as u32;
         self.bytes.par_chunks_mut(fw * 4).enumerate().for_each(|(y, out)| {
             let row = &frame.px[y * m * frame.w..][..frame.w];
+            let under = frame.under.get(y * m * frame.w..).map(|u| &u[..frame.w]);
             let mut last = fill;
             for x in 0..fw {
                 let p = row[x * m];
+                // (Under smoke on a hole, the light kept there: `Frame::under`.)
+                let q = under.map(|u| u[x * m]).filter(|q| q[3] != 0 && p[3] != 255);
                 if p[3] == 0 {
                     last = [p[0], p[1], p[2]];
+                } else if let Some(q) = q {
+                    last = [q[0], q[1], q[2]];
                 }
                 out[x * 4..x * 4 + 3].copy_from_slice(&last);
                 let (l, u) = (x.saturating_sub(1), y.saturating_sub(1));

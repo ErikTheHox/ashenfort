@@ -5237,6 +5237,8 @@ now what is leftr to work on this texture refacoring
 lets make rivers fordable for soldiers like the enmy can
 but lakes is not fordable, or passable
 MNake rods on stone visible by making it darker
+Smoke has some artifacts in the end of it , it goes into shadow like looking
+i see it on selected buildings as well, that the green overlay disapears where there is smoke
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
