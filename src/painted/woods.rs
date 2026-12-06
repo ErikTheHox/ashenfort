@@ -538,7 +538,10 @@ impl Woods {
         let mut left = if bare { WOODS_BARE } else { WOODS_PICTURES } as i64;
         let mut done = vec![false; jobs.len()];
         for (rank, _, i) in order {
-            if left <= 0 || (bare && rank > 0) {
+            // (What is not in view yet - round it, the next level out - only
+            // with a quarter of the share: no frame is the slower for it.)
+            let ahead = rank >= 3 && left <= (WOODS_PICTURES - WOODS_PICTURES / 4) as i64;
+            if left <= 0 || (bare && rank > 0) || ahead {
                 break;
             }
             let job = &mut jobs[i];

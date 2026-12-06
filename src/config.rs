@@ -3243,7 +3243,9 @@ pub const WOODS_PIECE: u32 = 256;
 /// screen shows about 135 of a level and wants some 190 with those round it.
 pub const WOODS_KEPT: usize = if IN_BROWSER { 256 } else { 1024 };
 /// The tree pictures drawn into pieces in a frame, about (0.2 to 0.3
-/// microseconds each on the processor).
+/// microseconds each on the processor, one core; up to 1 with the machine
+/// busy) - for pieces in view; a quarter of it for those painted ahead,
+/// round the view and a step of the zoom out.
 pub const WOODS_PICTURES: usize = 24_000;
 /// And in a frame with a piece in view that has nothing to show - not its
 /// own picture nor another level's of its ground: a game just loaded, a

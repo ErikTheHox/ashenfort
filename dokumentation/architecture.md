@@ -3679,17 +3679,20 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      on it, as 8 draws them. A frame lays the pieces in view, a quad each (`Woods::lay`),
      one to one; the processor draws a tree only when its piece is painted (`Woods::keep`):
      - **when** it is missing (first in view), when its trees have changed - each piece in
-       view has its squares of the tree map summed again, `WOODS_LOOKED` squares a frame in
-       turn, and is painted again when the sum differs (felled, grown, built over: nothing
-       in the game or the saves tells it) - and when its look has (`Look`: the season's turn
-       in 64ths of a day while the trees fade, one day in a season's eight; the snow in 32
-       steps);
+       view has its squares of the tree map summed again, `WOODS_LOOKED` squares a frame,
+       on from the piece the last frame stopped in (`in_turn`), and is painted again when
+       the sum differs (felled, grown, built over: nothing in the game or the saves tells
+       it) - and when its look has (`Look`: the season's turn in 64ths of a day while the
+       trees fade, one day in a season's eight - 32nds at 1:2, 16ths from 1:4 out; the snow
+       in 32 steps);
      - **how much**: `WOODS_PICTURES` (24,000) tree pictures a frame over all pieces, a
        piece over as many frames as it takes (`Job`), the old one shown meanwhile; first the
-       pieces in view with nothing to show (those are painted whatever they take: a new
-       game's first frame), then those with a stand-in - another level's piece of the same
-       ground, shrunk or stretched (`stand_ins`: a step of the zoom) - then the stale, the
-       pieces a piece round the view, and the next level out (so a step out finds its
+       pieces in view with nothing to show, from the view's middle out (while there are
+       any, those only and `WOODS_BARE`, 240,000, a frame: a loaded game's woods fill in
+       over a few frames - all in one, the game stood still for seconds), then those with a
+       stand-in - another level's piece of the same ground, shrunk or stretched
+       (`stand_ins`: a step of the zoom) - then the stale, and with a quarter of the share
+       the pieces a piece round the view and the next level out (so a step out finds its
        pieces painted). `WOODS_KEPT` pieces at most, the longest unseen dropped;
      - **the shadows** turn with the hour and are not in the pieces (painted in, every piece
        in view was painted again each time the sun moved: at 1:2 the painting never rested).

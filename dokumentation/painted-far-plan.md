@@ -145,12 +145,15 @@ compare). What the prototype answered:
   tree map summed a frame); laying the pieces is 0.1 to 0.25 ms. At 1:2 on the large map a
   whole frame's work went from 289 to 121 ms; the rest is the per-pixel passes (phase C)
   and the frame's own upload (D).
-- **A screen from nothing.** Pieces in view with nothing to show are painted at once,
-  whatever it takes: a new game or a loaded one opens with a frame of 54,000 to 73,000
-  pictures at 1x and 430,000 at 1:2 on the large map (0.1 to 0.2 s here) - what the old way
-  took every frame. Forced straight to 1:8 on the large map it is the whole map's 4 million
-  trees, about a second, once; stepping out by the wheel it is not, the next level out
-  being painted ahead and the last level's pieces shown shrunk meanwhile.
+- **A screen from nothing.** Painted all in one frame it stood still: `Woods::keep` took
+  1.9 s for a 4K screen of forest at 1:2 and 3.4 s for the large map straight to 1:8 (the
+  machine at load 26 to 55). So a frame with a bare piece in view paints `WOODS_BARE`
+  (240,000) pictures of those pieces, from the view's middle out, and the woods fill in over
+  a few frames: the longest `keep` then 0.2 to 0.35 s (load 15 to 18; the first frame makes
+  the textures too), 12 to 24 ms a frame after. Stepping out by the wheel shows none of it:
+  the next level out is painted ahead (a quarter of a frame's share) and the last level's
+  pieces are shown shrunk meanwhile - the frame after a step from 1x to 1:2 or 1:2 to 1:4
+  was the settled picture, a step in showed the coarser pieces stretched for a few frames.
 - **Pieces painted again in a running town:** 0.03 to 0.07 a frame (trees felled and grown),
   71 to 5,280 pictures a frame; none at all in most 5-second windows.
 - **The shadows had to come out of the pieces.** Painted in, each step of the sun painted
@@ -159,8 +162,17 @@ compare). What the prototype answered:
   and the card casts them when the pieces are laid, the sun's angle and height two numbers.
 - **The season's turn** does paint pieces again: while the trees fade (one day in a
   season's eight) every piece in view every 112 ticks (5.6 s at the game's own speed), at
-  most `WOODS_PICTURES` a frame. Found on the way: the first spring, which has no winter
-  before it, was repainting for nothing.
+  most `WOODS_PICTURES` a frame - at 1:2 on the large map that was every frame of the turn
+  at the hidden screen's 3 to 6 frames a second (at 60 it is computed, not measured, at a
+  quarter of them). So further out the steps are coarser: every 224 ticks at 1:2, 448 from
+  1:4 out, where a tree is a pixel or two. Mid-fade in autumn, at the leaves' fall and
+  under snow the kept picture is the old one (the owner's save moved to days 16, 24 and
+  26: a mean of 0.07 to 0.41 levels of 255 apart at 4x, 1x and 1:4). Found on the way: the
+  first spring, which has no winter before it, was repainting for nothing.
+- **A bug the review found:** the pieces' trees were summed again starting from every
+  seventh piece each frame; with 7 or 14 pieces across (and far out a frame's share covers
+  fewer than seven) some were never reached - felled woods would have stood from afar.
+  Now on from the piece the last frame stopped in (`in_turn`, with a test).
 - **The picture:** as before at 4, 2, 1 screen pixels to a world pixel and at 1:2 but for
   the shadows' edges (a shadow up to 0.6 world pixels times the sun's lowness from where
   it was). **From 1:4 out it changes:** the woods are the same trees grown small, not the
