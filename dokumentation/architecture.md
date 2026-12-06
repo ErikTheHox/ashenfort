@@ -3507,8 +3507,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   plant where the cover under the moved place is that crop (its stage's picture) or, on the
   first crop's grid, stubble (a tuft), and the land is the farm's (`sim::land::owns`, as the
   game splits it); a piece of furrow half a row on. A farm's list is kept (`Painted::rows`)
-  and made again when the game's tick has moved, one farm in `ROWS_EVERY` a frame, on every
-  core; drawn as meshes of up to 800 quads, the furrows first (none from zoom 2 out), tinted
+  and made again every `ROWS_EVERY` frames, each farm on a frame of its own, on every core
+  (paused too: a site or a wall laid over a field while the game stands still takes its
+  plants within that many frames); drawn as meshes of up to 800 quads, the furrows first (none from zoom 2 out), tinted
   as the roofs are by the light. Stubble's tufts are left out while snow lies (`Clock::snow`
   from 0.5): the frame snows stubble over and leaves a standing crop bare, so a crop keeps
   its plants. Measured on this VM (4 cores, no graphics card, 1280 x 720, the 100-house town

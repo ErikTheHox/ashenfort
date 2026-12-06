@@ -604,8 +604,8 @@ const ROW_SLACK: f32 = 0.3;
 /// From `FIELD_ZOOM` out a field's tiled picture is drawn this many steps
 /// coarser than the view asks (`LAND`'s `blur`): two leave no rows.
 const FIELD_BLUR: f32 = 2.0;
-/// A farm's field is looked over again every this many frames (while the
-/// game runs): what has grown, been reaped or sown since.
+/// A farm's field is looked over again every this many frames: what has
+/// grown, been reaped, sown or built over since.
 const ROWS_EVERY: u32 = 24;
 
 /// A plant of a field, or a piece of furrow, as it lies in the world: its
@@ -618,10 +618,9 @@ struct Sprite {
     cell: (u8, u8),
 }
 
-/// A farm's field as plants: the game's tick it was looked over at, and its
-/// pieces of furrow (so many), then its plants.
+/// A farm's field as plants: its pieces of furrow (so many), then its
+/// plants.
 struct Rows {
-    tick: u64,
     sprites: Vec<Sprite>,
     furrows: usize,
 }
@@ -1673,8 +1672,8 @@ impl Painted {
         let roofs = Color::new(0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 1.0);
         // The fields' plants, one by one (`field_rows`), near: each farm in
         // view's field looked over as it comes into view, and again every
-        // `ROWS_EVERY` frames while the game runs - each farm on its own
-        // frame - and forgotten once out of view. Wet, they darken as the
+        // `ROWS_EVERY` frames - each farm on its own frame - and forgotten
+        // once out of view. Wet, they darken as the
         // roofs do.
         self.turn = self.turn.wrapping_add(1);
         if cam.zoom < FIELD_ZOOM {
@@ -1693,12 +1692,14 @@ impl Painted {
                 .map(|(i, _)| i)
                 .collect();
             self.rows.retain(|i, _| farms.contains(i));
-            let (tick, turn) = (game.clock.tick, self.turn);
-            let due: Vec<u16> = farms.iter().copied().filter(|&i| self.rows.get(&i).is_none_or(|r| r.tick != tick && (turn.wrapping_add(i as u32)).is_multiple_of(ROWS_EVERY))).collect();
+            // (Paused too: a site or a wall laid over a field while the
+            // game stands still takes its plants.)
+            let turn = self.turn;
+            let due: Vec<u16> = farms.iter().copied().filter(|&i| !self.rows.contains_key(&i) || turn.wrapping_add(i as u32).is_multiple_of(ROWS_EVERY)).collect();
             let due: Vec<(u16, Farm)> = due.into_iter().filter_map(|i| Farm::of(game, i).map(|f| (i, f))).collect();
             let made: Vec<(u16, (Vec<Sprite>, usize))> = due.par_iter().map(|(i, farm)| (*i, field_rows(w, farm))).collect();
             for (i, (sprites, furrows)) in made {
-                self.rows.insert(i, Rows { tick, sprites, furrows });
+                self.rows.insert(i, Rows { sprites, furrows });
             }
             let (cell_w, cell_h) = (1.0 / CROP_VARIANTS as f32, 1.0 / CROP_ROWS);
             // (A texel in from a cell's edge: nothing of the next cell's.)
