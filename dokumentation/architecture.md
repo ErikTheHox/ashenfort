@@ -2198,6 +2198,9 @@ is what a horse farm breeds for. Mines and horse farms first clear the trees fro
 (`clearing_yard`, `Pose::tree_in_gin`, `Building::yard_clear`). Where they are and what they do -
 walking a mine's gin while its miners are at work, resting in its pen, going about a horse farm's pen in
 pairs between grazing spots and the bales - is only drawn (`horses_pass`), from the time.
+Every horse is drawn through `steed`: the painting's at the nearest view with it on, else the
+frame's. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
+2026-12-06): a pig from spot to spot of its fence, a flock walking together.
 
 ## Stores and carrying
 

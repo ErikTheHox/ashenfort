@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Draws the plans of the people's parts and the animals (two sheep, two pigs,
-two cows: 2026-12-06) for `paint_parts.py`: flat shapes on white, 128 px, seen
+two cows, two horses: 2026-12-06) for `paint_parts.py`: flat shapes on white, 128 px, seen
 from straight above, facing up the picture (north).
 
 Run: python3 tools/people_plans.py OUT_DIR
@@ -157,10 +157,32 @@ def cow(hide, patches, face):
     return draw
 
 
+BAY, CHESTNUT, MANE, BLAZE = (128, 84, 52), (150, 92, 54), (40, 30, 26), (236, 230, 216)
+
+
+def horse(hide, mane, blaze):
+    # Head up the picture: the long head and ears, the mane down the neck,
+    # the barrel of the body, the tail.
+    def draw():
+        im, d = canvas()
+        d.ellipse((44, 40, 84, 112), fill=hide, outline=(80, 56, 38), width=2)
+        d.polygon([(56, 46), (72, 46), (68, 22), (60, 22)], fill=hide)
+        d.rounded_rectangle((56, 2, 72, 30), radius=7, fill=hide, outline=(80, 56, 38), width=2)
+        if blaze:
+            d.line((64, 6, 64, 24), fill=BLAZE, width=4)
+        d.polygon([(57, 6), (53, 0), (60, 3)], fill=hide)
+        d.polygon([(71, 6), (75, 0), (68, 3)], fill=hide)
+        d.line((64, 26, 64, 52), fill=mane, width=6)
+        d.line((64, 108, 64, 127), fill=mane, width=7)
+        return im
+    return draw
+
+
 PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bones": bones, "skull": skull, "bony_hand": bony_hand, "blade": blade,
          "sheep_0": sheep(WOOL, DARK_FACE), "sheep_1": sheep(CREAM, TAN_FACE),
          "pig_0": pig(PINK, []), "pig_1": pig(PINK, [(52, 60, 9), (76, 88, 11), (60, 100, 6)]),
-         "cow_0": cow(RED_BROWN, [(52, 56, 70, 74)], WHITE), "cow_1": cow(WHITE, [(40, 44, 66, 74), (70, 80, 90, 108), (44, 92, 60, 112)], BLACK)}
+         "cow_0": cow(RED_BROWN, [(52, 56, 70, 74)], WHITE), "cow_1": cow(WHITE, [(40, 44, 66, 74), (70, 80, 90, 108), (44, 92, 60, 112)], BLACK),
+         "horse_0": horse(BAY, MANE, False), "horse_1": horse(CHESTNUT, MANE, True)}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."
