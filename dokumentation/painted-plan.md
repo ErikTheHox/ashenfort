@@ -380,7 +380,9 @@ hedge, the soil see-through; and, since 2026-12-06, `field_plants.png`, 128 x 35
 `tools/field_plants.py` cuts from the crops' pictures and the stubble's: four clumps of
 each crop young, growing and ripe, four tufts of stubble, four pieces of furrow, the soil
 round each see-through and given the clump's mean colour - run it again when those pictures
-change), from PixelLab's text-to-image with the grass as its style (`fields/make.py`; a yard's
+change, and set `painted.rs`'s `SOIL` and `STRAW` again, which are the just-sown pictures'
+and the stubble's mean colour over the earth's (`dirt.png`): today 112, 93, 61 and 149, 129,
+88 over 168, 128, 94), from PixelLab's text-to-image with the grass as its style (`fields/make.py`; a yard's
 picture was made too and not used: the earth serves), made seamless by `fields/prep.py`:
 cut at the height whose rows best match its first rows, so the wrap joins like rows, and
 joined across over a copy rolled half across along a wavy line down it, so the rows run on;
