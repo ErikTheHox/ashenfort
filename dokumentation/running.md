@@ -1276,6 +1276,8 @@ Run by hand:
 - `a_stone_road_is_laid_in_setts`: A stone road's setts (the owner, 2026-12-06: "more cut stone"): a joint row every SETT_ROW pixels, and along every row stones 4 to 8 px long between one-pixel joints.
 - `drawn_after_the_fog_is_marked`: While the window fogs the frame (`Renderer::gpu_fog`), what is drawn after the fog - the war map, the bubbles, the interface's marks - is marked, so the window leaves it unfogged; nothing before it is. A blend after it lies over the ground fogged first, as on the processor, so out of sight it does not show the ground unfogged.
 - `smoke_on_a_hole_keeps_its_light_and_lets_green_show`: Painted (a hollow frame), smoke blended onto a hole keeps the light there (`Frame::under`), and a selected building's green blended over faint smoke still shows nearly whole (the owner, 2026-12-06).
+- `a_puff_at_no_alpha_leaves_a_hole_alone`: a blend at no alpha - a puff of smoke in its last moment - leaves a hole of a hollow frame open, with its light (2026-12-06: it laid its grey as the light, a puff-shaped shadow on the painting).
+- `the_dark_beyond_the_map_is_copied_as_it_would_be_lit`: `render::on_map` is the frame's pixels whose middle lies on the map; by night, the dark beyond the map's edge that the light copies in where nothing was drawn (`Beyond`) is the dark it makes pixel by pixel where something was (2026-12-06, `painted-far-plan.md`, phase A).
 
 ### `src/render/palette.rs` (1)
 

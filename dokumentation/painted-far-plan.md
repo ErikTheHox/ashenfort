@@ -138,6 +138,11 @@ drawn as pictures by the card. By what STATS shows is left after C.
 
 ### Phase E - fields as single plants (after draft #319)
 
+(2026-12-06, later: another session built the near part the same day, PR #368 - each crop's
+plants one by one in wandering rows, cut from the field pictures, kept as meshes a farm and
+drawn from them each frame; from `FIELD_ZOOM` out the tiled picture blurred. What is left of
+this phase: the far levels from the same plants, and the plants kept on the card as the trees.)
+
 Each plant its own picture, turned, at a place fixed by a hash of where it stands; its crop
 and how grown it is read from the field's own pixels, so sowing and reaping still sweep across
 the field. Only the drawing: no rule of the game and no save changes. Kept on the card as the
