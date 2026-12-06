@@ -6073,3 +6073,4 @@ but there is a bug [Image #2] se this shadoe at the center of the picture
 2026-12-05 19:53 UTC  PR #331: The painted coal and iron - a seam is the painted rock with veins through it: coal in near-black, roughly parallel bands (about half of it deep in a seam), iron in rust-red veins staining the rock; the veins thin out toward a seam's edge (the frame's flat black and rust before)
 2026-12-05 20:10 UTC  PR #335: The painted sites - a house going up is bare earth with its picture rising over it as the work goes on, a faint band of what comes next; finished, the whole picture (the pixel art filling in before)
 2026-12-06 08:36 UTC  PR #338: The painted kitchen garden's leek rows replaced by berry and greens rows
+2026-12-06 08:53 UTC  PR #341: Newcomers light nothing on the way in, till they reach the town hall
