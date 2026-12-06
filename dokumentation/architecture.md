@@ -3039,8 +3039,10 @@ as large).
 - **`cam.zoom`** is still world pixels to a frame pixel, so the passes' detail (`z == 1`, and so
   on) shows at the finer steps too.
 - **`Session::view()`** is world pixels to a pixel of the nearest step's size. It is what a step
-  "looks like", and is used where the screen size matters: grab radii, drag thresholds, key
-  panning speed, the sound's distance (`audio::heard_as`) and where cattle are heard.
+  "looks like", and is used where the screen size matters: grab radii, drag thresholds and key
+  panning speed. The sound's distance (`audio::heard_as`, and where cattle are heard) takes
+  world pixels to a screen pixel instead, since 2026-12-06: 1x, the view a game opens at, is
+  close (1, as the nearest step was before), and each step out from it twice as far.
 - **`Session::mark`** draws an overlay pixel as a `fine()` x `fine()` block. Wall ends, wall
   markers, flags, a picked company's points, a woodcutter's trail and a watched carter's corners
   keep their size on screen.

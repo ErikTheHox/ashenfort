@@ -2,8 +2,8 @@
 //! mouse into an `Input` by the player's key bindings (`settings`), lets the
 //! `Session` draw the world into a small framebuffer and the UI into a layer
 //! over it, and shows both enlarged with hard pixel edges: the world by the
-//! pixel size the settings pick, the UI always by UI_SCALE, with twice the
-//! detail. It also runs the menus: the title menu, the loading screen, and
+//! zoom's step (a screen pixel to a world pixel at 1x, `config::NEAREST`),
+//! the UI always by UI_SCALE, with twice the detail. It also runs the menus: the title menu, the loading screen, and
 //! the game menu Esc opens when it has nothing else to close.
 
 use crate::audio::Audio;
@@ -641,9 +641,13 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                         }
                         session.keys = settings.game_keys();
                         session.map_side = settings.minimap;
-                        // The view opens at 1x: a screen pixel to a world pixel
-                        // (`config::NEAREST`; in a browser as near it as it goes).
-                        (session.scale, session.cam.zoom) = (1, 1);
+                        // On a PC the view opens at 1x: a screen pixel to a world
+                        // pixel (`config::NEAREST`). (In a browser at its nearest
+                        // step, as ever: its frame is no finer, so 1x there would
+                        // be the world drawn coarser.)
+                        if !IN_BROWSER {
+                            (session.scale, session.cam.zoom) = (1, 1);
+                        }
                         // The war map on from the start (the owner, 2026-11-26): T,
                         // or its button under the gear, turns it off.
                         session.renderer.war_map = true;
@@ -686,7 +690,10 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                         (coarse, slow) = (coarse / 2, slow * 4.0);
                     }
                 }
-                let view = session.view();
+                // How far out the view is, to the ear: world pixels to a screen
+                // pixel - 1x, the view a game opens at, and nearer heard as
+                // close (since 2026-12-06; the nearest step, 4x, was before).
+                let view = session.cam.zoom as f32 / session.scale as f32;
                 audio.hear(&mut session.game.sounds, &session.cam, frame.w, frame.h, view);
                 audio.life(&session.game, &session.renderer.beats, &session.cam, frame.w, frame.h, view, get_frame_time().min(0.1), None);
                 // The sound list: what was started, what goes on, and what it asks to hear.
