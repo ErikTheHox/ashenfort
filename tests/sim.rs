@@ -8604,6 +8604,74 @@ fn a_mines_ring_comes_round_as_it_digs() {
     assert!(batches >= 2, "the miner dug {batches} batches");
 }
 
+/// A stone quarry's quarrymen keep their own places (the owner, 2026-12-06:
+/// "have npc work on fixed sites"): each at the spot of their place among
+/// their workmates all day - two at the faces, one at the windlass, one at
+/// the banker - whichever way the quarry is turned or mirrored, and an
+/// upgraded quarry's crew too, its eight places all open; and it digs.
+#[test]
+fn quarrymen_keep_their_own_places() {
+    use ashenfort::sim::building::QUARRY_SPOTS;
+    for (k, (dx, dy, mirror, upgraded)) in [(-1.0, 0.0, false, false), (0.6, 0.8, true, false), (0.0, 1.0, false, true)].into_iter().enumerate() {
+        let mut world = World::blank(512);
+        for y in 200..320 {
+            for x in 330..450 {
+                world.ground[y * 512 + x] = G_ROCK;
+            }
+        }
+        let mut game = Game::with_world(world, 16 + k as u64);
+        game.autonomy = false;
+        game.world.nodes = vec![(390.5, 260.5, G_ROCK)];
+        game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+        for y in [150.0, 180.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+        }
+        let mine = game.place_built(Pose { mirror, ..pose(Kind::Mine, 390.5, 260.5, dx, dy) }).unwrap();
+        if upgraded {
+            game.apply(Command::Upgrade(mine)).unwrap();
+            game.upgraded(mine).unwrap();
+        }
+        let crew = if upgraded { 8 } else { 4 };
+        game.apply(Command::Staff(mine, Some(crew as u8))).unwrap();
+        game.add_settlers(2 * crew as u32);
+        game.set_stock(Cargo::Food, 100_000);
+        let p = game.buildings[mine as usize].as_ref().unwrap().pose;
+        let places: Vec<(f32, f32)> = QUARRY_SPOTS[..crew].iter().map(|s| p.yard_point(s.stand)).collect();
+        // Every place stood on: open ground, or the pit's or the derrick's.
+        for &(x, y) in &places {
+            let c = game.world.cover[game.world.idx(x as usize, y as usize)];
+            assert!(c < C_BUILDING || floor(c), "a place to stand at ({x}, {y}): {c} (case {k})");
+        }
+        // Which place each quarryman has been found at (by id), and the
+        // most found at their own places at once. (Afresh as the crew
+        // grows: a place goes by their place among their workmates, which a
+        // newcomer may shift.)
+        let mut kept: std::collections::HashMap<u32, usize> = Default::default();
+        let (mut most, mut hired) = (0, 0);
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            let now = game.npcs.iter().filter(|n| n.job == mine).count();
+            if now != hired {
+                (hired, most) = (now, 0);
+                kept.clear();
+            }
+            let mut at = vec![];
+            for n in game.npcs.iter().filter(|n| n.job == mine && n.state == State::Work) {
+                if let Some(s) = places.iter().position(|&(x, y)| (n.tx - x).hypot(n.ty - y) < 1.5 && (n.x - x).hypot(n.y - y) < 1.5) {
+                    assert_eq!(*kept.entry(n.id).or_insert(s), s, "a quarryman keeps to one place (case {k})");
+                    at.push(s);
+                }
+            }
+            at.sort_unstable();
+            at.dedup();
+            most = most.max(at.len());
+        }
+        assert!(hired >= 4, "a crew hired: {hired} (case {k})");
+        assert_eq!(most, hired, "all at their own places at once (case {k})");
+        assert!(game.buildings[mine as usize].as_ref().unwrap().made[0] > 0, "and the quarry digs");
+    }
+}
+
 /// A bakery's ring with three bakers (the owner, 2026-11-25, of a smithy:
 /// "after it is 100% does it sometimes start 80% then 20%" - each worker
 /// had a batch of their own, and the ring showed the furthest): one batch
@@ -10576,9 +10644,10 @@ fn work_yard_spots_and_legs_are_open() {
                 let b = game.buildings[i as usize].as_ref().unwrap();
                 let p = b.pose;
                 let w = &game.world;
+                // (A stone quarry's places stand on its pit and derrick ground.)
                 let open = |(x, y): (f32, f32)| {
                     let c = w.cover[w.idx(x as usize, y as usize)];
-                    c < C_BUILDING || c == M_YARD
+                    c < C_BUILDING || c == M_YARD || is_quarry(c)
                 };
                 let walk = |a: (f32, f32), b: (f32, f32)| w.clear_line(a, b);
                 let spots = p.work_spots();
@@ -10609,6 +10678,13 @@ fn work_yard_spots_and_legs_are_open() {
                     }
                     false
                 };
+                // (Fixed places: no round, only the way there from the door.)
+                if kind.fixed_places() {
+                    for (i, &at) in round.iter().enumerate() {
+                        assert!(reach(b.door_px(), at, &[]), "{} {span}: from the door to place {i} {at:?} (mirror {mirror}, {dx},{dy})", kind.name());
+                    }
+                    continue;
+                }
                 for r in [&round, &second] {
                     for i in 0..r.len() {
                         assert!(reach(b.door_px(), r[i], &r[..i]), "{} {span}: from the door to spot {i} {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i]);

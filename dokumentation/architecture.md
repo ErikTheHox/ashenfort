@@ -850,6 +850,18 @@ the node, keeping its turn; `check_place` refuses one whose middle is off its pi
 and tool shed round it; `Kind::gin` and `Kind::track` give its gin and track their places
 (`SULPHUR_GIN`, `SULPHUR_TRACK`), and `SULPHUR_SPOTS` its miners' round.
 
+**A stone quarry's pit** (2026-12-06). The stone quarry keeps the mines' footprint (`MINE`,
+`MINE_UPGRADED`), its parts drawn its own way: part 0 the pit (`Pose::quarry`), part 2 the
+derrick's ground (`Pose::derrick`), the boom over both (`Pose::boom`, `DERRICK_MAST`,
+`DERRICK_TIP`, `DERRICK_LEGS`), all in the `M_QUARRY` materials but the mast and legs: no
+outline, a floor (`world::floor`, by way of `world::is_quarry`), so walked and without a
+shadow - and painted, unlike a floor (`render` `hollow`; `tests/painted_plans.rs` puts them in the
+plan). Its yard's dressed stone is `M_CUT_STONE`. It has no track (`yards_pass`). Its workers
+keep one spot each (`Kind::fixed_places`): `walk_spots` takes the spot of their rank
+(`QUARRY_SPOTS`, eight for the upgraded quarry's crew) instead of going round, with no round to
+fall back along when the walk there is blocked. It is not a `pit_quarry`: its gin, its node and
+the save's mined-stone check stay the mines'.
+
 **Towers on walls.** `Game::fit_tower` (the build ghost's) sets a tower near
 a wall onto its centre line, facing in. `can_place` lets a tower stand on wall pixels, and
 `place_with` cuts them away first (`wall_under`, `cut_wall` - shared with `cut_gate`, a stair
@@ -2148,13 +2160,17 @@ under `C_BUILDING`.
 
 ## Stone roads
 
-A stone road is drawn in cobbles (`render::cobble`, since 2026-11-24): the stones are the
-cells about points laid as a honeycomb - rows `COBBLE` (4 px) apart, every other row set over
-by half a stone - each strayed up to `COBBLE_STRAY` of that from its place; a pixel is its
-nearest stone's, or the joint where the next stone is less than `COBBLE_JOINT` further. Each
-stone has its own shade of the paved ground's, lighter on its north-west side and darker on
-the other; snow lies in the joints. Nothing in it goes by the road's direction (until then:
-cobbles of 2 x 2 in rows along the map's axes).
+A stone road is drawn in cut setts (`render::cobble`, since 2026-12-06, the owner's: "more
+cut stone"): rows `SETT_ROW` (4 px) apart across the map, the last pixel of each the joint;
+each row set over by half a stone from the last (`SETT_LONG / 2`, and a pixel more or not, by
+the row), and the joint at each stone's start (`SETT_LONG`, 7 px, apart) a pixel out of its
+place or not, so a stone is 4 to 8 px long and 3 high - all integer, from the pixel's own
+place. Each stone has its own shade of the paved ground's, lit along its top and left edges
+(the light is from the north-west) and darker along its bottom and right; snow lies in the
+joints. The rows go by the map's axes, not the road's (from 2026-11-24 till then: round
+cobbles in a honeycomb, each strayed from its place, the same whichever way a road ran;
+before that, cobbles of 2 x 2 in rows along the map's axes). Painted, the road is
+`assets/painted/paving.png`, setts in rows of the same size, made by `tools/paint_paving.py`.
 
 A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground layer; `is_laid`
 (an old road or a stone road) stands where an old road used to be checked by name, and
@@ -2203,6 +2219,9 @@ is what a horse farm breeds for. Mines and horse farms first clear the trees fro
 (`clearing_yard`, `Pose::tree_in_gin`, `Building::yard_clear`). Where they are and what they do -
 walking a mine's gin while its miners are at work, resting in its pen, going about a horse farm's pen in
 pairs between grazing spots and the bales - is only drawn (`horses_pass`), from the time.
+Every horse is drawn through `steed`: the painting's at the nearest view with it on, else the
+frame's. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
+2026-12-06): a pig from spot to spot of its fence, a flock walking together.
 
 ## Stores and carrying
 
@@ -3148,6 +3167,16 @@ as large).
   11.3 to 2.8 ms, and the ticks 9 to 5.3 ms - the threads left spinning took from them too),
   4x from 28 to 36 (drawing 10.7 to 5.4 ms). A larger share (65,536) was slower at 4x. A frame
   at 1x is spread as before.
+- **The painted world at 4K** (2026-12-06, the owner's F8 at 1x on a 3840×2070 window, paused:
+  7 frames a second, 145 ms a frame, the drawing 42 ms): most of the rest, outside the drawing's
+  figure, was `Painted::draw` - the land's textures (`shares`, `spread`) and the light's bytes,
+  worked out on the processor every frame. Measured at 3840×2070 in WSL with the machine
+  busy (load 19-29): `shares` with coal and iron all over the frame 105 → 40 ms; a
+  `--town 100` painted, `Painted::draw` and the people 192 and 385 → 110 and 129 ms a frame
+  (two runs each, noisy); a view standing still makes the land's textures no more. The
+  painting is the same, byte for byte (the owner's autosave at 1x night and day, 8x, 0.25x).
+  `Frame::clear_under` (32 MB at 4K) is cleared on every core. STATS' PAINTING row shows
+  `Painted::draw`'s time in the window, its uploads to the graphics card with it.
 - **Cost:** a 1080p frame at one screen pixel is 16 times the pixels. At 1x the window's
   `--town 100` drew in 20 ms at 1920×1080, 26 ms at 2560×1440 and 56 ms at 3840×2160 on the VM
   (2026-12-06, software OpenGL, the machine busy with other work): a 4K screen at 1x is about
@@ -3429,7 +3458,11 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   embers, ash where a fire has charred it and, at night, a lit door, window or rune. An open pixel's colour is not a colour but
   the light on it: white, shaded by the slope and the frame's shadows; the light pass multiplies
   it by the ambient and the glow, smoothly (no bands, no dither) and with the vignette; clouds and fog
-  multiply it as they do any pixel. `Frame::blend` onto an open pixel of a hollow frame sets the
+  multiply it as they do any pixel. `Frame::blend` at no alpha changes nothing (since 2026-12-06:
+  a puff in its last moment, `(1 - t)^1.3 x 150` under 1, laid its grey 206 on an open pixel and
+  left it open, so the painting there was lit by the grey - a puff-shaped shadow some 20% dark,
+  held still while paused; the owner: "still some shadow artifact on the running game").
+  `Frame::blend` onto an open pixel of a hollow frame sets the
   colour and the alpha it is blended at, so tufts, flowers and smoke stay as they were drawn,
   and keeps the light that was there in `Frame::under` (since 2026-12-06; emptied each frame by
   `clear_under`; magnified, the world is drawn into a frame of half the size and its `under`
@@ -3502,13 +3535,18 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      noise). `WATER` takes each water texture twice, at `PAINTED_TILE` and 1.25 times it,
      drifting apart by `Renderer::time` (the world's own: still while paused), wrapped to
      whole lots. `shares` fills `LANDS` (6) textures, four codes each - only those of the codes
-     in view, and a pixel whose 3 x 3 is one code at once (2026-12-05) - and says which codes
-     are in view: each pass is drawn only then. **Coal and iron** (since 2026-12-05, the
+     in view, and a pixel whose 3 x 3 is one code at once (2026-12-05; its bytes worked out
+     once a code since 2026-12-06) - and says which codes are in view: each pass is drawn only
+     then. They are made again only when `Renderer::land`, the frame's size or the veins'
+     reach has changed since (`Painted::made`, since 2026-12-06): a view standing still keeps
+     them, and their upload. **Coal and iron** (since 2026-12-05, the
      owner: "make it half rock and make coal part of it, more like veins") count as rock in
      the rock's channel, so the rock lies under them with no seam between; their own texture
      (`ORES`, the sixth) holds the coal's and the iron's share spread over the square
      `ORE_FADE` world pixels round each pixel (`spread`, a box blur across and down, the
-     frame's edge pixels taken again past it) and the rock's share. The `ORE` pass, after
+     frame's edge pixels taken again past it; since 2026-12-06 a window sliding down each
+     column as across each row, a band of `SPREAD_BAND` rows to a core, a band with none of the
+     code near left at none, its rows kept from frame to frame in `Veins`) and the rock's share. The `ORE` pass, after
      the land's, lays `Painted::ores` over the rock: each the rock's picture twice across and
      down (`ORE_TILE`, twice `PAINTED_TILE`, so it matches the rock texel for texel), veins
      drawn through it when the painted world is made (`veined`, from a noise that repeats
