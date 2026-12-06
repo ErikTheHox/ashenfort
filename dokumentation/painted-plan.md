@@ -98,7 +98,7 @@ Screenshots in [painted/](painted/README.md).
   ground, rock, sand and gravel as it comes, in patches, to the open land first and to the
   roads and walls last; on stubble and kitchen gardens; on a cold roof in patches (a heated
   one stays clear, as in the frame); on the ground in a wood; on a stone road where the
-  frame has it in the joints, there lying among the cobbles. Trodden snow is greyer; a road
+  frame has it in the joints, there lying among the setts. Trodden snow is greyer; a road
   worn to earth stays earth. The trees take snow on their lit parts, the spruces' needles
   white-tipped and the bare broadleaves whitened, as much as the frame whitens its crowns;
   from afar the woods whiten the same way. Stone walls take none, as in the frame.
@@ -283,6 +283,15 @@ before the edit, for the new to match, and over the result after it). So were th
 shingled gable, its plan's cross beams gone; "warm dark brown ... both slopes the same tone",
 the first try, "grey-brown", came back pale on one slope) and the forester's cutting line (a
 long shingled roof, the cabin kept) repainted (the owner's, 2026-12-06; `yard-edges-roofs-plan.md`).
+The stone quarry too (the owner's, 2026-12-06: an open pit with a derrick in place of its shaft
+house and headframe): over its new plan - the pit and the derrick's ground are painted, though
+walked (`world::is_quarry`) - its old tool shed kept (KEEP_MASK: the plan's mask in the shed's
+box), seed 1, the first try (25 generations). The words: "Repaint this as a top-down view of a
+medieval stone quarry, keeping its outline, every shape where it is and the same size, filling
+the picture as it does", then the pit (two square steps cut in pale limestone, block joints,
+blocks on the ledge and floor), the derrick (mast, two legs, boom over the pit to a hanging
+block), the shed and the yard, "a smooth painting with fine detail, not pixel art, on a plain
+white background".
 The tower too, the same day: its first picture (2026-12-05) was 29% larger than its plan and without the three merlons between its corner turrets, so the trim
 to the footprint (`painted.rs` `trimmed`) cut 18% of it - its turrets' outer edges and its
 walls. Painted again over its plan with its old roof kept (KEEP: the old picture scaled by
@@ -314,6 +323,11 @@ text-to-image (`ground/make.py` in `~/ashenfort-hd`, the grass as its style; the
 without it, as the grass put tufts in it), made seamless over a copy of themselves rolled
 half their size and joined along a wavy line (a wide cross-fade doubled the rock's cracks),
 graded to 1.15 times the pixel art's spring colours, the cobbles halved (`ground/prep.py`).
+The paving was made anew on 2026-12-06 as cut setts in rows (the owner's: "more cut stone";
+`cut-stone-road-plan.md`) by `tools/paint_paving.py`: a guide of setts as the pixel art lays
+them, rows 4 world px apart, seamless over 64, in its colours times 1.15; four of it painted
+by PixelLab's edit by text; the middle period cut out, its edges joined to what the painting
+runs on into past them, and laid 2 by 2.
 The deep water is the lake's at half its ripples. The strips (part 5): `wall`, `stakes` and
 `bridge`, 512 px along by 128 across, each painted by PixelLab's edit by text over a guide
 of the game's own pattern drawn straight (`strips/guides.py`: the wall's merlons, walkway

@@ -529,7 +529,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (425)
+### `tests/sim.rs` (426)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -553,7 +553,7 @@ Run by hand:
 - `two_cottages_in_a_row_are_joined_into_a_town_house`: Two cottages side by side in a row are joined into a town house of five households once the town is big enough (the owner, 2026-11-21): the second's people move in with the first's; a cottage on its own stays.
 - `the_end_pair_of_a_row_is_joined_into_a_town_house_turned_across_it`: The pair of cottages at the end of a row is joined into a town house turned across the row's end, its door out of the block (the owner, 2026-11-29: "3x2 with a corner building rotated 90 deg ish (close enough, slightly off)"): on the end cottage's plot, a quarter turn and two to five degrees; the row's other pair is joined as it stands - one turned to a block.
 - `a_spinner_spins_wool_then_hemp_and_the_farmers_no_more`: The spinner spins yarn in summer as in winter - wool first, then hemp - and the farmers spin no more in winter (the owner, 2026-11-29).
-- `a_dragged_bridge_lands_on_both_banks`: A bridge dragged across a river (the owner, 2026-12-06) lies from bank to bank, BRIDGE_ONTO_LAND (6) px onto each past the water, both corners of each end on the land: the same bridge wherever the drag is let go along the line - far up a bank, or in the water - and square across or askew. 25 px wide; its wood by its length; built, a lantern at each corner and piers in the water.
+- `a_dragged_bridge_lands_on_both_banks`: A bridge dragged across a river (the owner, 2026-12-06) lies from bank to bank, BRIDGE_ONTO_LAND (6) px onto each past the water, both corners of each end on the land: the same bridge wherever the drag is let go along the line - far up a bank, or in the water - and square across or askew. 17 px wide (25 for an afternoon); its wood by its length; built, a lantern at each corner and piers in the water.
 - `a_bridge_crosses_a_stream_and_is_walked`: A bridge may cross a stream (the owner, 2026-12-06), and it counts as a road: cheaper to cross than wading the stream beside it.
 - `a_bridge_upgraded_to_stone_is_walked_faster`: A wooden bridge upgraded to stone (the owner, 2026-12-06): its stone by length and the bricks carried to it, worked in by the builders while it stays open; then its deck is flagstones, walked at a stone road's pace, and the search still knows it for a bridge.
 - `a_bridge_opens_the_way_across`: A river can only be crossed where there is a bridge - and once one is built, the way is open.
@@ -750,6 +750,7 @@ Run by hand:
 - `a_tannery_tans_hides_with_wood_into_leather`: A tannery tans hides into leather, three at a batch, a unit of wood (its bark) carried to it for each; with no wood it makes none.
 - `a_charcoal_kiln_with_coal_left_is_emptied_and_lit_again`: A kiln with less than a load of coal left is emptied all the same and lit again.
 - `a_charcoal_kiln_burns_wood_into_coal`: A charcoal burner fells wood and stacks it in the kiln; full, the kiln burns for days on its own - the burner free for other work - and leaves coal for the carts.
+- `quarrymen_keep_their_own_places`: A stone quarry's quarrymen keep their own places (the owner, 2026-12-06: "have npc work on fixed sites"): each at the spot of their place among their workmates all day - two at the faces, one at the windlass, one at the banker - whichever way the quarry is turned or mirrored, and an upgraded quarry's crew too, its eight places all open; and it digs.
 - `a_mines_ring_comes_round_as_it_digs`: A mine's card ring tells the truth: with one miner, it comes round to full just as a batch (MINE_BATCH units) comes up, and starts again (`Game::batch`); nothing comes up between batches.
 - `a_workshops_ring_is_one_batch_for_all_its_workers`: A bakery's ring with three bakers (the owner, 2026-11-25, of a smithy: "after it is 100% does it sometimes start 80% then 20%" - each worker had a batch of their own, and the ring showed the furthest): one batch for them all, which never goes back but, as bread is made, from full to empty.
 - `a_bakery_bakes_only_with_coal_and_a_mill_grinds_five_at_a_time`: The bakery's oven takes coal (the owner, 2026-12-01: "make bakery take flour + coal to make bread"): with flour and no coal its bakers bake nothing; once coal comes, a unit to each batch of three loaves.
@@ -802,7 +803,7 @@ Run by hand:
 - `smoke_rises_from_the_chimney`: Smoke rises from a building's own chimney: on a cottage of any shape, mirrored or not, the point it rises from is a chimney pixel.
 - `a_miner_drives_the_mines_own_horse_cart`: A mine keeps its own horse cart and a third horse: once a load waits, its first miner drives it to the nearest store with room and brings the cart back to the mine, its horse to the pen - and haulers leave it alone while its yard has room (`a_full_mine_is_fetched_from_by_the_haulers`).
 - `a_full_mine_is_fetched_from_by_the_haulers`: A full mine is fetched from (2026-11-24): its own horse cart out and its yard full, the carriers - the haulers, or free hands - take its stone away; before, it stood full till the cart came back and a miner happened to be at work to drive it, its crew carrying a load or two by hand.
-- `work_yard_spots_and_legs_are_open`: A workshop's work yard (smithy, weaponsmith, smelter, carpenter, leatherworker): every work spot stands on open ground of the yard, and every leg of the round - and from the door to the first spot - is a straight walk on open ground, mirrored or not, at every turn.
+- `work_yard_spots_and_legs_are_open`: A workshop's work yard (smithy, weaponsmith, smelter, carpenter, leatherworker): every work spot stands on open ground of the yard, and every leg of the round - and from the door to the first spot - is a straight walk on open ground, mirrored or not, at every turn. A stone quarry's fixed places (since 2026-12-06) stand on open ground or its pit, each reached from the door, with no round between them.
 - `smiths_walk_their_round_of_the_work_yard`: Two smiths at a smithy walk their round of the work yard - each to at least three spots, never jumping, never at the same spot at once - and the tools are made as before.
 - `companies_are_hired_and_ordered_from_their_panels`: The army's interface, driven as a player would: a click on a swordsmen's garrison opens its panel; `-` and `+` set the size five at a time, never under five nor over what it houses; `HIRE` raises the company and picks it out.
 - `companies_are_boxed_moved_and_drawn_out_together`: Companies picked by a box drawn round them with the left button, Shift adding and Ctrl dropping one by a click (the owner, 2026-11-26); a right click moves them as they stand, a right drag draws them out along one line, shared out by their sizes, each on the stretch nearest it - and each soldier stands where the line drawn out showed it would.
@@ -1118,7 +1119,7 @@ Run by hand:
 
 ### `tests/painted_plans.rs` (1)
 
-- `a_pictures_plan` (run by hand): A building's plan for its painted picture, at its first pose in a square its picture's side across: what stands up of it in the materials' colours and its mask, 512 px, and the whole of it a world pixel to a pixel (`PLAN_FILE=barn PLAN_OUT=DIR cargo test --release --test painted_plans -- --ignored`; `painted-plan.md`, *Making a picture*).
+- `a_pictures_plan` (run by hand): A building's plan for its painted picture, at its first pose in a square its picture's side across (a mine or a quarry on a node of its own): what stands up of it in the materials' colours (a stone quarry's pit too) and its mask, 512 px, and the whole of it a world pixel to a pixel (`PLAN_FILE=barn PLAN_OUT=DIR cargo test --release --test painted_plans -- --ignored`; `painted-plan.md`, *Making a picture*).
 
 ### `tests/old_saves.rs` (2)
 
@@ -1165,8 +1166,9 @@ Run by hand:
 
 - `the_first_stone_roads_are_laid_by_midsummer`: Stone roads in a town of the villagers' own (the owner, 2026-11-24: the first by midsummer).
 
-### `tests/save.rs` (6)
+### `tests/save.rs` (7)
 
+- `a_saves_wider_bridge_is_laid_anew_at_its_width`: A save from when bridges were 25 px wide (the afternoon of 2026-12-06) loads with them 17 px wide, the owner's "30% thinner": the old rails and posts past the footprint taken up, the bridge as it is laid now, the rest of the map as it was.
 - `a_saves_yard_is_drawn_anew_with_planks`: A save made before a look changed (the owner, 2026-12-06: a yard's edge in planks, a low rail till then) loads with the look of now: a large yard standing in it, its edge the old rail, is drawn anew with planks.
 - `a_saved_game_loads_as_it_was`: A village a day old, saved and loaded: everything a save keeps comes back the same (saving it again gives the same bytes), the map's changed chunks are laid back on the map made again from its seed, and the navigation grid is made again as it was.
 - `a_mined_stone_stays_gone`: The stone map (since 2026-11-26): made from the seed - some stones under the trees - and a stone mined is still gone once saved and loaded, the others all there.
@@ -1256,8 +1258,13 @@ Run by hand:
 
 - `sentence_case_keeps_keys_and_figures`: The UI's font: PixelLab's bold 12-pixel font (`font_atlas`, cut from `assets/ui/font/a_bold12.png` by `tools/font_atlas.py`), each letter its own width, drawn in the UI layer's finer pixels at two screen pixels a font pixel.
 
-### `src/render/mod.rs` (1)
+### `src/render/herd.rs` (1)
 
+- `sheep_flock_and_pigs_wander_inside_the_pen_smoothly`: A pen's flock and pigs stay inside its fence, none of them jumps or turns at once from one frame to the next, walking or grazing, and the flock does go about the pen.
+
+### `src/render/mod.rs` (3)
+
+- `a_stone_road_is_laid_in_setts`: A stone road's setts (the owner, 2026-12-06: "more cut stone"): a joint row every SETT_ROW pixels, and along every row stones 4 to 8 px long between one-pixel joints.
 - `drawn_after_the_fog_is_marked`: While the window fogs the frame (`Renderer::gpu_fog`), what is drawn after the fog - the war map, the bubbles, the interface's marks - is marked, so the window leaves it unfogged; nothing before it is. A blend after it lies over the ground fogged first, as on the processor, so out of sight it does not show the ground unfogged.
 - `smoke_on_a_hole_keeps_its_light_and_lets_green_show`: Painted (a hollow frame), smoke blended onto a hole keeps the light there (`Frame::under`), and a selected building's green blended over faint smoke still shows nearly whole (the owner, 2026-12-06).
 

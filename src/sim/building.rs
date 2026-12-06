@@ -388,6 +388,8 @@ pub enum Labour {
     Tip,
     /// Breaking stone with a pick.
     Pick,
+    /// Winding a derrick's windlass.
+    Winch,
 }
 
 /// A work spot: where to stand and where to look, in the work yard's own
@@ -460,6 +462,30 @@ pub const MINE_SPOTS: [Spot; 4] = [
     spot((0.0, 10.5), (0.0, 8.0), Labour::Inside),
     spot((8.0, 14.5), (7.5, 12.0), Labour::Pick),
 ];
+/// A stone quarry's (the owner, 2026-12-06: "have npc work on fixed
+/// sites"): each quarryman keeps one place all day (`Kind::fixed_places`),
+/// by their place among their workmates. Two cut at the faces - on the pit's
+/// floor and on its ledge - one winds the derrick's windlass, one dresses
+/// blocks at the banker stone by the yard; upgraded, two more cut, a second
+/// dresses and one stands at the lip by the derrick.
+pub const QUARRY_SPOTS: [Spot; 8] = [
+    spot((-1.5, -1.5), (-1.5, -4.0), Labour::Pick),
+    spot((14.0, 7.5), (14.0, 5.5), Labour::Winch),
+    spot((-4.5, 12.5), (-6.5, 12.5), Labour::Hammer),
+    spot((5.5, -3.0), (7.5, -3.0), Labour::Pick),
+    spot((-5.5, 2.0), (-7.5, 2.0), Labour::Pick),
+    spot((-4.5, 15.5), (-6.5, 15.5), Labour::Hammer),
+    spot((1.0, 1.5), (1.0, 4.0), Labour::Pick),
+    spot((10.5, -1.0), (6.0, -1.0), Labour::Fetch),
+];
+/// A stone quarry's derrick: its mast at the pit's side, its boom out over
+/// the pit to where a block hangs, two timber legs back from the mast, and
+/// the windlass beside it.
+pub const DERRICK_MAST: (f32, f32) = (12.0, 2.0);
+pub const DERRICK_TIP: (f32, f32) = (2.5, -0.5);
+pub const DERRICK_LEGS: [(f32, f32); 2] = [(19.0, -2.5), (19.0, 6.5)];
+/// The banker stones the dressers work at, before the yard.
+pub const BANKERS: [(f32, f32); 2] = [(-7.0, 12.0), (-7.0, 15.0)];
 /// A sulphur quarrier's: down into the pit at the hoist (out of sight), a
 /// load tipped into the yard, down again, and a turn with the pick at the
 /// spoil heap.
@@ -606,13 +632,17 @@ const BREWERY: [Part; 4] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -3.0, 6.0), d
 // Or three vats in a row on a longer floor (the floor last: `Pose::floor_part`).
 const BREWERY_3: [Part; 5] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -5.0, 4.5), disc(19.0, 4.5, 4.5), disc(19.0, 13.5, 4.0), rect(21.0, 6.0, 9.5, 15.0)];
 // A deck of planks, its length along v: from bank to bank, the door at one
-// end. BRIDGE_HALF_WIDE either side of its middle (8.5 till 2026-12-06: the
-// owner's "grand and big").
-pub const BRIDGE_HALF_WIDE: f32 = 12.5;
+// end. BRIDGE_HALF_WIDE either side of its middle: 17 px across (25 for
+// the afternoon of 2026-12-06, the owner's "grand and big"; then "make the
+// thinner like 30% thinner", 17 the nearest - a deck is a middle row and as
+// many either side). A save's bridges laid wider are laid anew (`save`).
+pub const BRIDGE_HALF_WIDE: f32 = 8.5;
+/// The most BRIDGE_HALF_WIDE has been (2026-12-06), for a save's bridges.
+pub const BRIDGE_WIDEST: f32 = 12.5;
 /// Beyond its rails, BRIDGE_OUT more each side: its piers' heads in the
 /// water beside it, every BRIDGE_PIERS px along, and at its ends a tall post
 /// either side with a lantern (the owner's "grand", 2026-12-06).
-const BRIDGE_OUT: f32 = 2.0;
+pub const BRIDGE_OUT: f32 = 2.0;
 const BRIDGE_PIERS: f32 = 20.0;
 /// A lantern's place on a bridge's end post: how far out from its middle,
 /// how far in from its end.
@@ -1499,6 +1529,13 @@ impl Kind {
         matches!(self, Kind::SulphurMine | Kind::CrystalMine)
     }
 
+    /// Does each of its workers keep one work spot all day, by their place
+    /// among their workmates, rather than going round them all? A stone
+    /// quarry's (`QUARRY_SPOTS`).
+    pub fn fixed_places(self) -> bool {
+        self == Kind::Mine
+    }
+
     /// What it takes to build one, good by good: wood, stone, bricks, iron
     /// ingots, cannons, rune stones, crystals, black powder (BUILD_GOODS of them).
     pub fn build_costs(self) -> [(Cargo, u32); BUILD_GOODS] {
@@ -2178,7 +2215,8 @@ impl Pose {
             (Kind::Stable, _) => &STABLE_SPOTS,
             (Kind::SulphurMine | Kind::CrystalMine, _) => &SULPHUR_SPOTS,
             (Kind::StoneCircle, _) => &CIRCLE_SPOTS,
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => &MINE_SPOTS,
+            (Kind::Mine, _) => &QUARRY_SPOTS,
+            (Kind::CoalMine | Kind::IronMine, _) => &MINE_SPOTS,
             _ => &[],
         }
     }
@@ -2381,6 +2419,86 @@ impl Pose {
         }
     }
 
+    /// A stone quarry's pit (the owner, 2026-12-06), squared and cut in
+    /// steps: the worked ground round the lip, a face down to a ledge, a
+    /// face down to the floor. A face is fresh pale stone where it is turned
+    /// to the light, in shade where it is not, with the joints of the blocks
+    /// cut out of it; cut blocks lie on the ledge and the floor; the
+    /// derrick's boom reaches out over it, a block hanging from its tip.
+    fn quarry(&self, u: f32, v: f32) -> u8 {
+        if let Some(m) = self.boom(u, v) {
+            return m;
+        }
+        let ring = u.abs().max(v.abs());
+        // (The face on the side the point lies, turned in: lit where it
+        // lies on the far side from the light, as a sulphur pit's wall.)
+        let (fu, fv) = if u.abs() > v.abs() { (u.signum(), 0.0) } else { (0.0, v.signum()) };
+        let fu = if self.mirror { -fu } else { fu };
+        let lit = (-fu * self.dy + fv * self.dx) + (fu * self.dx + fv * self.dy) > 0.0;
+        let along = if u.abs() > v.abs() { v } else { u };
+        let joint = (along.floor() as i32).rem_euclid(3) == 0;
+        let face = if !lit { M_QUARRY + 2 } else if joint { M_QUARRY + 3 } else { M_QUARRY + 1 };
+        let grain = hash2((self.x + u * 7.0) as u32, (self.y + v * 7.0) as u32, 73) % 8;
+        // A block lying where it was cut: two by two, on a cell of its own.
+        let (cu, cv) = ((u + 9.0).div_euclid(3.0) as u32, (v + 9.0).div_euclid(3.0) as u32);
+        let in_cell = (u + 9.0).rem_euclid(3.0) < 2.0 && (v + 9.0).rem_euclid(3.0) < 2.0;
+        let block = in_cell && hash2(cu + self.x as u32, cv + self.y as u32, 74) % 5 == 0;
+        let shade_edge = (u + 9.0).rem_euclid(3.0) >= 1.0 && (v + 9.0).rem_euclid(3.0) >= 1.0;
+        if ring > 7.5 {
+            if grain == 0 { M_QUARRY + 3 } else { M_QUARRY + 4 }
+        } else if ring > 6.5 || (3.5..=4.5).contains(&ring) {
+            face
+        } else if block && ring < 6.0 && !(4.0..=5.0).contains(&ring) {
+            M_QUARRY + 5 + shade_edge as u8
+        } else if ring > 4.5 {
+            if grain < 2 { M_QUARRY + 4 } else { M_QUARRY + 3 }
+        } else if grain == 0 {
+            M_QUARRY + 2
+        } else {
+            M_QUARRY
+        }
+    }
+
+    /// A stone quarry's derrick boom, from its mast out over the pit, and
+    /// the block hanging at its tip (walked under, `M_QUARRY`); and its
+    /// mast and two legs back from it.
+    fn boom(&self, u: f32, v: f32) -> Option<u8> {
+        let near = |(au, av): (f32, f32), (bu, bv): (f32, f32)| {
+            let (du, dv) = (bu - au, bv - av);
+            let t = (((u - au) * du + (v - av) * dv) / (du * du + dv * dv)).clamp(0.0, 1.0);
+            (u - au - du * t).hypot(v - av - dv * t) < 0.6
+        };
+        let (tu, tv) = DERRICK_TIP;
+        if (u - tu).abs() < 1.0 && (v - tv).abs() < 1.0 {
+            return Some(M_QUARRY + 5 + (u > tu && v > tv) as u8);
+        }
+        if (u - DERRICK_MAST.0).abs() < 1.0 && (v - DERRICK_MAST.1).abs() < 1.0 {
+            return Some(M_RIDGE);
+        }
+        if DERRICK_LEGS.iter().any(|&l| near(DERRICK_MAST, l)) {
+            return Some(M_FRAME);
+        }
+        near(DERRICK_MAST, DERRICK_TIP).then_some(M_QUARRY + 7)
+    }
+
+    /// A stone quarry's derrick ground: worked stone, the mast and boom and
+    /// legs, the windlass's drum beside the mast, two blocks lifted out.
+    fn derrick(&self, u: f32, v: f32) -> u8 {
+        if let Some(m) = self.boom(u, v) {
+            return m;
+        }
+        if (13.0..16.0).contains(&u) && (5.0..6.0).contains(&v) {
+            return if u < 14.0 || u >= 15.0 { M_FRAME } else { M_LOGS };
+        }
+        for (bu, bv) in [(16.5, 2.5), (9.5, 4.0)] {
+            if (bu..bu + 2.0).contains(&u) && (bv..bv + 2.0).contains(&v) {
+                return M_QUARRY + 5 + (u >= bu + 1.0 && v >= bv + 1.0) as u8;
+            }
+        }
+        let grain = hash2((self.x + u * 7.0) as u32, (self.y + v * 7.0) as u32, 75) % 8;
+        if grain == 0 { M_QUARRY + 3 } else { M_QUARRY + 4 }
+    }
+
     fn material(&self, style: u8, slots: u8, u: f32, v: f32) -> u8 {
         use std::f32::consts::FRAC_1_SQRT_2;
         const L: (f32, f32) = (-FRAC_1_SQRT_2, -FRAC_1_SQRT_2);
@@ -2452,6 +2570,13 @@ impl Pose {
         // A sulphur quarry's pit, rim and all, under its hoist.
         if self.kind.pit_quarry() && parts[0].holds(u, v, 0.0) {
             return self.pit(u, v);
+        }
+        // A stone quarry's pit and its derrick, no outline.
+        if self.kind == Kind::Mine && parts[0].holds(u, v, 0.0) {
+            return self.quarry(u, v);
+        }
+        if self.kind == Kind::Mine && parts[2].holds(u, v, 0.0) {
+            return self.derrick(u, v);
         }
         // A stone circle, rim and all: no outline.
         if self.kind == Kind::StoneCircle {
@@ -2732,7 +2857,7 @@ impl Pose {
                     M_SITE
                 } else {
                     match self.kind {
-                        Kind::Mine => M_SPOIL + !middle as u8,
+                        Kind::Mine => M_CUT_STONE + !middle as u8,
                         Kind::IronMine => M_RUST + !middle as u8,
                         Kind::SulphurMine => M_SULPHUR + !middle as u8,
                         Kind::CrystalMine => M_CRYSTAL + !middle as u8,
@@ -4104,18 +4229,26 @@ impl Pose {
             }
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => {
                 // The spoil heap before the shaft house (the pit), broken up
-                // with picks; pit props behind the shed (the pit).
+                // with picks - a stone quarry's out past its derrick, clear of
+                // the way to the windlass; pit props behind the shed (the pit).
+                let spoil = if self.kind == Kind::Mine { (16.0, front + 3.0) } else { (6.0, front + 2.0) };
                 for du in 0..4 {
                     for dv in 0..2 {
-                        put(6.0 + du as f32, front + 2.0 + dv as f32, M_SPOIL);
+                        put(spoil.0 + du as f32, spoil.1 + dv as f32, M_SPOIL);
                     }
                 }
                 let props = if self.kind.pit_quarry() { (-1.0, -19.0) } else { (-18.0, -11.0) };
                 for k in 0..12 {
                     put(props.0 + (k % 3) as f32, props.1 + (k / 3) as f32, M_LOGS);
                 }
+                // A stone quarry's banker stones, where its dressers work.
+                for (bu, bv) in BANKERS.into_iter().filter(|_| self.kind == Kind::Mine) {
+                    for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+                        put(bu + du, bv + dv, M_CUT_STONE + (du + dv > 1.0) as u8);
+                    }
+                }
                 // Crates of stone by the shaft house.
-                for v in [-6.0, -2.0].into_iter().filter(|_| !self.kind.pit_quarry()) {
+                for v in [-6.0, -2.0].into_iter().filter(|_| !self.kind.pit_quarry() && self.kind != Kind::Mine) {
                     for (du, dv, m) in CRATE {
                         put(19.0 + du, v + dv, if m == M_BARREL { M_STONE } else { m });
                     }

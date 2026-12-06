@@ -245,3 +245,61 @@ fn every_kind_of_tower_loads_as_itself() {
         assert_eq!(of(&loaded.game, kind), 2, "two {kind:?}s, no more, no fewer");
     }
 }
+
+/// A save from when bridges were wider (25 px, the afternoon of 2026-12-06;
+/// the owner, that evening: "make the thinner like 30% thinner") loads with
+/// its bridges at today's width: the old rails and posts past the footprint
+/// taken up, the bridge itself as it is laid now. One that was no wider
+/// keeps what stands beside it.
+#[test]
+fn a_saves_wider_bridge_is_laid_anew_at_its_width() {
+    use ashenfort::sim::building::{Kind, BRIDGE_OUT, BRIDGE_WIDEST};
+    use ashenfort::world::{is_bridge, C_BUILDING, C_RAIL, G_WATER};
+    let mut s = Session::new(1024, 3);
+    build_village(&mut s.game, 512.0, 512.0);
+    // (A river across, east of the village.)
+    for y in 380..420 {
+        for x in 780..900 {
+            let i = s.game.world.idx(x, y);
+            (s.game.world.ground[i], s.game.world.cover[i], s.game.world.canopy[i]) = (G_WATER, 0, 0);
+        }
+    }
+    let pose = s.game.bridge_across((840.5, 370.5), (840.5, 430.5)).unwrap_or_else(|(_, e)| panic!("no bridge: {e}"));
+    assert_eq!(pose.kind, Kind::Bridge);
+    let i = s.game.place_built(pose).expect("built");
+    let laid = s.game.world.cover.clone();
+    // (As a save from then has it: rails and posts past today's footprint.)
+    let band: Vec<usize> = {
+        let w = &s.game.world;
+        let p = s.game.buildings[i as usize].as_ref().unwrap().pose;
+        (0..w.size * w.size)
+            .filter(|&k| {
+                let (x, y) = ((k % w.size) as f32 + 0.5, (k / w.size) as f32 + 0.5);
+                let (u, v) = p.local(x, y);
+                u.abs() <= BRIDGE_WIDEST + BRIDGE_OUT && v.abs() <= p.front() && !p.contains(x, y, 0.0)
+            })
+            .collect()
+    };
+    assert!(!band.is_empty());
+    for &k in &band {
+        s.game.world.cover[k] = C_RAIL;
+    }
+    let (head, mut body) = unpack(&save::encode(&s));
+    let ciborium::Value::Map(m) = &mut body else { panic!("a map") };
+    m.retain(|(k, _)| k.as_text() != Some("bridge"));
+    let loaded = save::decode(&pack(&head, &body)).expect("loads");
+    let w = &loaded.game.world;
+    assert!(band.iter().all(|&k| !is_bridge(w.cover[k]) && w.cover[k] < C_BUILDING), "nothing of the old width left");
+    assert!(w.cover == laid, "the bridge as it is laid now, the rest as it was");
+    // (One laid no wider, from before the width was kept: what stands
+    // beside it is another building's, and stays.)
+    for &k in &band {
+        s.game.world.cover[k] = laid[k];
+    }
+    s.game.world.cover[band[0]] = C_BUILDING;
+    let (head, mut body) = unpack(&save::encode(&s));
+    let ciborium::Value::Map(m) = &mut body else { panic!("a map") };
+    m.retain(|(k, _)| k.as_text() != Some("bridge"));
+    let loaded = save::decode(&pack(&head, &body)).expect("loads");
+    assert_eq!(loaded.game.world.cover[band[0]], C_BUILDING, "a building's pixel beside a bridge no wider");
+}

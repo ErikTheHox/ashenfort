@@ -163,8 +163,9 @@ pub struct Painted {
 /// A sheep, pig or cow of a pen or pasture handed to the painting at the
 /// nearest view (`Painted::beasts`, the owner, 2026-12-06) instead of the
 /// frame's few pixels: at world (x, y), turned to `heading` (radians, 0
-/// east, y down); `kind` 0 a sheep, 1 a pig, 2 a cow; `pick` which of its
-/// two pictures.
+/// east, y down); `kind` 0 a sheep, 1 a pig, 2 a cow, 3 a horse (`HORSE`);
+/// `pick` which of its two pictures; `scale` its size over its kind's (a
+/// horse in a cart's shafts is larger than one in a pen, as the frame's).
 #[derive(Clone, Copy)]
 pub struct Beast {
     pub x: f32,
@@ -172,7 +173,11 @@ pub struct Beast {
     pub heading: f32,
     pub kind: u8,
     pub pick: u8,
+    pub scale: f32,
 }
+
+/// `Beast::kind`: a horse.
+pub const HORSE: u8 = 3;
 
 /// The heading (radians, 0 east, y down) of a facing.
 pub fn heading(face: u8) -> f32 {
