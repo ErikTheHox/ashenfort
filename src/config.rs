@@ -3145,6 +3145,13 @@ pub const TRAIL_LENGTH: usize = 40;
 /// (On a PC never since 2026-12-06: a world pixel at 1x is one screen
 /// pixel, however long it takes - `NEAREST`.)
 pub const DRAW_SLOW_MS: f32 = 20.0;
+/// The fewest frame pixels a drawing pass hands one thread at a time
+/// (`render::rows_at_once`). A small frame - the nearest views, 4x and 8x -
+/// is drawn on a few threads, not spread over every core: there each
+/// thread woken and waited for cost more than its share of the work (on
+/// the owner's busy PC, 2026-12-06, some 2.5 ms a pass at 8x, the frame
+/// 240 x 135).
+pub const PASS_SHARE: usize = 16_384;
 /// Screen pixels to a world pixel at the view's nearest step (`view_ladder`),
 /// before the one magnified past it, twice that: the zoom's steps are 8, 4,
 /// 2, 1, 1/2, 1/4 and 1/8 screen pixels to a world pixel, and a game opens

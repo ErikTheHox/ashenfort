@@ -14,7 +14,7 @@ mod particles;
 pub mod pictures;
 
 use crate::peaks;
-use crate::config::{ZOOMS, HORSES_PER_MINE, NODE_REACH, SULPHUR_PIT, OLD_RUT, RUT_SHOW, ROCK_WORN_DARK, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
+use crate::config::{ZOOMS, PASS_SHARE, HORSES_PER_MINE, NODE_REACH, SULPHUR_PIT, OLD_RUT, RUT_SHOW, ROCK_WORN_DARK, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
 use crate::rng::{hash01, hash2, smoothstep, tile_noise};
 use crate::sim::building::{Kind, Labour, NONE};
 use crate::sim::npc::{Cargo, State};
@@ -320,6 +320,12 @@ pub fn view_ladder(pixel: u32, finest: u32) -> [(u32, i32); ZOOMS.len()] {
         }
         (scale, zoom)
     })
+}
+
+/// Rows of a frame `fw` pixels across that a drawing pass hands one thread
+/// at a time: PASS_SHARE pixels' worth, so a small frame wakes few threads.
+pub fn rows_at_once(fw: usize) -> usize {
+    (PASS_SHARE / fw.max(1)).max(1)
 }
 
 /// Edge of the tiling noise texture; a power of two.
@@ -1021,7 +1027,7 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
     };
     let (xs, ys) = (on_map(ox, fw), on_map(oy, frame.h));
     // (Each thread its own three rows of heights: here, and to either side for the slope.)
-    frame.px.par_chunks_mut(fw).zip(dirt.par_chunks_mut(fw)).zip(woods.par_chunks_mut(fw)).zip(land.par_chunks_mut(fw)).zip(cut.par_chunks(fw)).enumerate().for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, ((((row, dirt), woods), land), cut))| {
+    frame.px.par_chunks_mut(fw).zip(dirt.par_chunks_mut(fw)).zip(woods.par_chunks_mut(fw)).zip(land.par_chunks_mut(fw)).zip(cut.par_chunks(fw)).enumerate().with_min_len(rows_at_once(fw)).for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, ((((row, dirt), woods), land), cut))| {
         let wy = oy + fy as i32 * z;
         if ys.contains(&fy) {
             let (x, y) = (ox + xs.start as i32 * z + z / 2, wy + z / 2);
@@ -1269,6 +1275,10 @@ fn cracks_pass(w: &World, cam: &Camera, frame: &mut Frame) {
     const WIDE: f32 = 0.45;
     let (fw, fh) = (frame.w, frame.h);
     let margin = (LONGEST / cam.zoom as f32).ceil() as i32 + 1;
+    // Zoomed out, a frame pixel to every `z` world pixels across: a pit
+    // looked at there, a fissure marked every `z`th step, its dark as deep
+    // as `z` marks laid over each other (2026-12-06: 15 ms a frame at 1:8).
+    let z = cam.zoom.max(1);
     let open_ground = |x: i32, y: i32| {
         w.inside(x, y) && {
             let i = w.idx(x as usize, y as usize);
@@ -1294,8 +1304,8 @@ fn cracks_pass(w: &World, cam: &Camera, frame: &mut Frame) {
             let wall: [Rgb; 2] = if crystal { [[104, 102, 108], [70, 70, 78]] } else { [[92, 64, 34], [62, 43, 24]] };
             let crust: [Rgb; 3] = if crystal { [[176, 226, 255], [112, 178, 240], [64, 110, 196]] } else { [[236, 212, 76], [208, 178, 52], [168, 132, 44]] };
             let reach = SULPHUR_PIT as i32 + 4;
-            for dy in -reach..=reach {
-                for dx in -reach..=reach {
+            for dy in (-reach..=reach).step_by(z as usize) {
+                for dx in (-reach..=reach).step_by(z as usize) {
                     let (px, py) = (x.floor() as i32 + dx, y.floor() as i32 + dy);
                     if !open_ground(px, py) {
                         continue;
@@ -1347,7 +1357,13 @@ fn cracks_pass(w: &World, cam: &Camera, frame: &mut Frame) {
                 }
                 px += heading.cos();
                 py += heading.sin();
-                let alpha = (dark * (236.0 - 96.0 * step as f32 / long)) as u32;
+                if step % z as u32 != 0 {
+                    continue;
+                }
+                let mut alpha = (dark * (236.0 - 96.0 * step as f32 / long)) as u32;
+                if z > 1 {
+                    alpha = (255.0 * (1.0 - (1.0 - alpha as f32 / 255.0).powi(z))) as u32;
+                }
                 marks.push((px.floor() as i32, py.floor() as i32, alpha));
                 if main && (step as f32) < long * WIDE {
                     marks.push(((px - heading.sin()).floor() as i32, (py + heading.cos()).floor() as i32, alpha));
@@ -1410,7 +1426,7 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
     let fw = frame.w;
     // (The noise's place for a coordinate: it tiles, NOISE across.)
     let cell = |v: f32| (v as i32 & (NOISE as i32 - 1)) as usize;
-    frame.px.par_chunks_mut(fw).enumerate().for_each(|(fy, row)| {
+    frame.px.par_chunks_mut(fw).enumerate().with_min_len(rows_at_once(fw)).for_each(|(fy, row)| {
         let wy = oy as f32 + (fy as f32 + 0.5) * z;
         // (The two rows of the noise this row of the frame runs along.)
         let cy = wy - drift_y;

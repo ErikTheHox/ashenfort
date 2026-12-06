@@ -1,7 +1,7 @@
 //! The fog of war (`sim::sight`): land out of sight grey and dim, land not
 //! explored black.
 
-use super::{Camera, Frame};
+use super::{rows_at_once, Camera, Frame};
 use crate::config::*;
 use crate::sim::Game;
 use rayon::prelude::*;
@@ -33,7 +33,7 @@ pub fn fog_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     let (w, hollow) = (frame.w, frame.hollow);
     let columns: Vec<(usize, usize, f32)> = (0..w).map(|fx| between(ox as f32 + (fx as f32 + 0.5) * z)).collect();
     let starts: Vec<usize> = (0..w).filter(|&fx| fx == 0 || columns[fx].0 != columns[fx - 1].0).chain([w]).collect();
-    frame.px.par_chunks_mut(w).enumerate().for_each(|(fy, row)| {
+    frame.px.par_chunks_mut(w).enumerate().with_min_len(rows_at_once(w)).for_each(|(fy, row)| {
         let (y0, y1, ty) = between(oy as f32 + (fy as f32 + 0.5) * z);
         let at = |v: &[u8], x: usize| if v.is_empty() { 255.0 } else { v[y0 * n + x] as f32 * (1.0 - ty) + v[y1 * n + x] as f32 * ty };
         for span in starts.windows(2) {
