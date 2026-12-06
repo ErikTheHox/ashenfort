@@ -2235,7 +2235,12 @@ is what a horse farm breeds for. Mines and horse farms first clear the trees fro
 walking a mine's gin while its miners are at work, resting in its pen, going about a horse farm's pen in
 pairs between grazing spots and the bales - is only drawn (`horses_pass`), from the time.
 Every horse is drawn through `steed`: the painting's at the nearest view with it on, else the
-frame's. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
+frame's. So is every cart, through `cart` (since 2026-12-06, `painted-carts-plan.md`): a horse
+cart, the settlers' covered wagon, the fire wagon, a hand cart and the water cart - on the road,
+parked at home, at their buildings and stores, at the mines and passing through - handed to the
+painting as a `figure::Beast` of its kind (`figure::WAGON` on) with what it carries: logs
+(`figure::WOOD_LOAD`), or the load's colour as a whole (`load_tone`), which tints a heap of sacks
+and crates (a horse cart's two). `Painted::people` draws it before its horse. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
 2026-12-06): a pig from spot to spot of its fence, a flock walking together.
 
 ## Stores and carrying

@@ -5278,6 +5278,8 @@ the start for "max effort" i mean the star, can we make it nice make it more str
 Answered:
   Look: Bevelled gold, outlined (Recommended)
   Where: The card's star + small stars (Recommended)
+remove the entrence from yard it is not needed as you can enter from every angle! but we want it on the walls, the ramparts need an entrence
+give a soft outline line the alehouse has. but to it for the "hauler"
 
 == Session 57aa458b (2026-12-04) ==
 pull latest and build
@@ -5356,6 +5358,11 @@ I have an iron mine that i want to build on in my current save but "the dead hol
 build me a new version of the game we have
 whu can i still not build on my iron mine in my save?
 build a new version
+the new game has issue rendring buildings under construction, we need outlined borders makrkers thnink what is the best way to mark a building
+  Site marker: Stakes and cord (Recommended)
+  Which looks: Both looks (Recommended)
+  The issue: Hard to see only
+the helth marker of the soldiers are way wayt way of [Image #1]
 
 == What came of it: pull requests merged into main ==
 
@@ -6204,3 +6211,6 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-06 20:39 UTC  PR #364: Search fields - the statistics and a barn's or yard's list show only the goods typed for (click the field or Ctrl+F; Enter leaves it, Escape clears it)
 2026-12-06 20:57 UTC  PR #367: The star stands out - a card's star nine pixels, outlined dark, lit and shaded in golds with a glint at its point (dark wood when off); the small star by a starred site's place in the order the same
 2026-12-06 20:57 UTC  PR #368: Painted fields plant by plant - near, each farm's crop is its plants in rows along the barn that wander, on tilled earth, stubble strewn where it is reaped; from afar the tiled pictures blurred to their colour; the kitchen gardens' rows hand-planted; a standing crop keeps its plants in the snow
+2026-12-06 21:25 UTC  PR #370: A company's strength bar hangs over its body - those within 80 px of its middle soldier - not toward the few gone off
+2026-12-06 21:31 UTC  PR #366: Every cart painted - the horse carts, the settlers' covered wagon, the fire wagon, the hand carts and the water cart, at the nearest view with the painting on; a load in the bed as logs or a heap of sacks and crates in the good's colour
+2026-12-06 21:38 UTC  PR #371: Placing outlines - a yard's without a door stub, walked into from any side (ramparts keep theirs at their stair's foot); a hauler's cart yard dotted, as an alehouse's drinking yard

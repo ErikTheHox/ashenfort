@@ -532,7 +532,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (431)
+### `tests/sim.rs` (432)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -959,6 +959,7 @@ Run by hand:
 - `the_head_count_tells_free_hands_from_idle_workers`: The head count of the top bar and the people's card (the owner, 2026-12-03): grown-ups in the town, the soldiers among them - no child, and nobody still on the road; the free hands with a hauler's temporary ones; and those whose workplace has nothing for them to do.
 
 - `painted_people_are_left_to_the_window`: With the painting on (F3), a villager and a plain skeleton at the nearest view are left for the window to paint (`Renderer::figures`, `Painted::people`).
+- `painted_carts_are_left_to_the_window`: With the painting on (F3), a hauler's horse cart and hand cart at the nearest view are left for the window to paint (`Renderer::beasts`, `render::cart`), each with its load - logs, or a heap in the good's colour - and the horse cart's horse.
 - `a_yards_edge_is_planks_walked_over`: A yard's edge is planks laid on its earth (the owner, 2026-12-06), two pixels deep and all round, the gate too: walked over as its earth is, so every pixel of a yard, large or small, square or turned, is floor.
 - `a_painted_site_rises_with_its_work`: With the painting on (F3), a site going up is its building's picture as far as the work has come (`Placed::built`), over bare earth: the frame leaves the whole site open and marks it bare.
 - `painted_crops_near_are_tilled_soil_for_the_window`: With the painting on (F3), nearer than `FIELD_ZOOM` a crop is marked as tilled earth whatever it is and stubble as stubble, for the window to paint the earth and each plant on it (`painted::field_rows`); from `FIELD_ZOOM` out each crop is marked as its own tiled picture, as before.
@@ -1386,8 +1387,9 @@ Run by hand:
 - `a_burst_of_wheel_events_is_a_step`: The wheel in a browser comes as a burst of events, and a burst is a step (the owner, 2026-11-30: "The scroll in the web version of the game is to sensetive ... cant zoom one step"): one event, one step; a second of events a frame - a trackpad flicked, momentum and all - a step and one each WHEEL_REPEAT after, not sixty; after a pause, or turned the other way, a step at once.
 - `a_zoom_key_steps_about_the_middle`: A zoom key (numpad + and -, Page Up and Down: the owner, 2026-11-30) steps the view one step out or in about its middle, wherever the mouse is.
 
-### `src/ui/army.rs` (6)
+### `src/ui/army.rs` (7)
 
+- `a_companys_place_is_its_bodys`: A company's place is its body's (the owner, 2026-12-06: its strength bar hung far off it): eight together and two 600 px off toward the town, the middle of the eight.
 - `a_groups_key_keeps_and_picks_companies`: Ctrl and a group's key keeps the companies picked in it (out of it those no longer picked), the key alone picks them, and again takes the view to them.
 - `the_hire_figure_is_what_is_set`: The garrison's panel shows the company's size as set, up to sixty, whatever the garrison has out already (the owner, 2026-11-24: it showed the room left, 49, while + raised a figure behind it to 60, so - took steps to show); + at sixty stays at sixty, and the first - is seen at once.
 - `shift_and_ctrl_step_further`: - and + step one, Shift ten, Ctrl a hundred, both all the way - no further than there is; a company's size five, ten, twenty-five, all.

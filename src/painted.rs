@@ -374,6 +374,15 @@ const TOOL_PX: f32 = 1.5;
 /// horse 7 as the frame's in a pen (9 in a cart's shafts).
 const BEAST: usize = 9;
 const BEAST_SIDE: [f32; 4] = [5.9, 5.6, 7.5, 7.1];
+/// The carts' first cell (`figure::WAGON` on, in its order), and how many
+/// world pixels each cart's cell is drawn across: a horse cart's 14 (its bed
+/// nine long, its shafts ahead to 6.5), a hand cart's 8 (`render::wagon`,
+/// `hand_cart`). Then the load heap's cell, and its own colour, which a
+/// load's tints (`tools/people_atlas.py`).
+const CART: usize = 17;
+const CART_SIDE: [f32; 5] = [14.0, 14.0, 14.0, 8.0, 8.0];
+const HEAP: usize = 22;
+const HEAP_OWN: [f32; 3] = [176.0, 163.0, 142.0];
 
 /// The trees' pictures (PixelLab, 2026-12-04): by kind - oak, birch, maple,
 /// spruce - each a few of its own; as in summer (and spring). Autumn's and
@@ -1876,7 +1885,8 @@ impl Painted {
         gl_use_default_material();
     }
 
-    /// The pens' and pastures' animals (`Renderer::beasts`) and the
+    /// The pens' and pastures' animals, the horses and the carts
+    /// (`Renderer::beasts`) and the
     /// villagers and plain skeletons (`Renderer::figures`) at the nearest
     /// view, over the frame - an animal one picture turned to where it goes;
     /// a figure put together of its
@@ -1918,10 +1928,32 @@ impl Painted {
             let i = (ly.clamp(0, fh as i32 - 1) as usize * fw + lx.clamp(0, fw as i32 - 1) as usize) * 4;
             Some([0, 1, 2].map(|k| self.bytes[i + k] as f32 / 255.0))
         };
-        // The animals first, under anyone among them: a shadow down and to
-        // the right, as a figure's, then the animal.
+        // The animals and the carts first, under anyone among them: a
+        // shadow down and to the right, as a figure's, then the animal.
         for b in &renderer.beasts {
             let Some(light) = light_at(b.x, b.y) else { continue };
+            if b.kind >= figure::WAGON {
+                // A cart, then what lies in its bed: logs, or a heap tinted to
+                // the good - a horse cart's two, one ahead of the other.
+                let (k, lit) = ((b.kind - figure::WAGON) as usize, Color::new(light[0], light[1], light[2], 1.0));
+                let side = CART_SIDE[k];
+                part(cell(CART + k), (b.x + 0.6, b.y + 0.6), (side, side), b.heading, Color::new(0.0, 0.0, 0.0, 0.3));
+                part(cell(CART + k), (b.x, b.y), (side, side), b.heading, lit);
+                let Some(c) = b.load else { continue };
+                let horse_cart = b.kind == figure::WAGON;
+                if c == figure::WOOD_LOAD {
+                    part(cell(LOGS), (b.x, b.y), if horse_cart { (7.0, 9.9) } else { (5.4, 4.3) }, b.heading, lit);
+                    continue;
+                }
+                let t = tint(c, HEAP_OWN);
+                let colour = Color::new(t[0] * light[0], t[1] * light[1], t[2] * light[2], 1.0);
+                let (ax, ay) = (b.heading.cos(), b.heading.sin());
+                let (heaps, side): (&[(f32, f32)], f32) = if horse_cart { (&[(1.95, 0.0), (-1.95, PI)], 4.2) } else { (&[(0.0, 0.0)], 3.1) };
+                for &(a, turn) in heaps {
+                    part(cell(HEAP), (b.x + a * ax, b.y + a * ay), (side, side), b.heading + turn, colour);
+                }
+                continue;
+            }
             let side = BEAST_SIDE[b.kind as usize] * b.scale;
             let k = BEAST + b.kind as usize * 2 + b.pick as usize;
             part(cell(k), (b.x + 0.6, b.y + 0.6), (side, side), b.heading, Color::new(0.0, 0.0, 0.0, 0.3));
