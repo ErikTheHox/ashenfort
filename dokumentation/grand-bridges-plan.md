@@ -90,3 +90,24 @@ Each phase tested, documented and committed.
   drew none); the posts, piers and lanterns show through it.
 - `a_dragged_bridge_lands_on_both_banks` checks the built width, the lanterns and the piers.
   `bridges` shoots each bridge close, by day and by night.
+
+### Phase 3: stone (2026-12-06)
+
+- A finished bridge has a card (`card.rs`: none before), its upgrade on it as a mine's:
+  UPGRADE: STONE, WALKED AS A STONE ROAD, with what it takes. `Kind::upgradable` takes the
+  bridge.
+- `Pose::upgrade_cost`: a bridge's `BRIDGE_STONE_A_PX` (1) stone a pixel of its length - and
+  40 bricks (`UPGRADE_BRICKS`): the owner's rule of 2026-11-27, "all upgrades require at least
+  40 bricks", stands. `Pose::upgrade_work`: `BRIDGE_STONE_WORK_A_PX` (80) a pixel of length
+  (a 48 px bridge 3,840; any other upgrade `UPGRADE_WORK`, 2,400). Haulers carry it, builders
+  work it in, the bridge open all the while.
+- Done (`apply_upgrade`): style `STONE_BRIDGE`, stamped anew. The deck flagstones in courses
+  4 px along, their joints staggered (`M_DECK_STONE`, three shades); the rails a parapet of
+  blocks (`M_STONE`, `M_MORTAR` every fifth); the end posts stone pillars, the lanterns kept;
+  the piers pointed cutwaters. (No arches: seen from above, the cutwaters stand for them.)
+- Walked at `PAVED_PACE` (`World::pace_at`). The nav counts the deck as bridge, and the dead
+  walk it (`dead::walled`: it is a building material, and they took it for a building).
+- Painted: a stone bridge has no strip; the frame's pixels show (no stone texture made).
+- Tests: `a_bridge_upgraded_to_stone_is_walked_faster` (`tests/sim.rs`),
+  `the_dead_walk_a_stone_bridge` (`src/sim/dead.rs`). `bridges` shoots two stone bridges close,
+  and the first bridge's card: offered, under way, done. Screenshots: `grand-bridges/`.

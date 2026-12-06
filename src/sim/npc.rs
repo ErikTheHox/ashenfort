@@ -2068,9 +2068,9 @@ impl Game {
             && n.carry > 0
             && let Some(Some(b)) = self.buildings.get_mut(n.at as usize)
             && b.upgrading
-            && let Some(k) = b.kind().upgrade_cost().iter().position(|&(c, _)| c == n.cargo)
+            && let Some(k) = b.pose.upgrade_cost().iter().position(|&(c, _)| c == n.cargo)
         {
-            let put = (n.carry as u32).min(b.kind().upgrade_cost()[k].1.saturating_sub(b.up_goods[k] as u32));
+            let put = (n.carry as u32).min(b.pose.upgrade_cost()[k].1.saturating_sub(b.up_goods[k] as u32));
             b.up_goods[k] += put as u16;
             n.carry -= put as u8;
             n.drop = NONE;
@@ -2815,7 +2815,7 @@ impl Game {
         // being upgraded: the haulers' list is made anew each round.)
         if loads && best == NONE {
             let for_upgrade = |h: &Haul| {
-                h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| b.upgrading && b.kind().upgrade_cost().iter().any(|&(c, _)| c == h.cargo))
+                h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| b.upgrading && b.pose.upgrade_cost().iter().any(|&(c, _)| c == h.cargo))
             };
             if let Some((k, h)) = self.hauls.iter().enumerate().filter(|(_, h)| for_upgrade(h)).max_by(|a, b| worth(a.1).total_cmp(&worth(b.1))) {
                 (best, best_d, haul, why) = (h.from, -2.0, Some(k), super::explain::Errand::UpgradeLoad);
@@ -2901,7 +2901,7 @@ impl Game {
         // UPGRADE_BUILDERS at it (since 2026-11-26).
         for &u in self.upgrades.iter().filter(|_| haul.is_none() && !dedicated) {
             let Some(b) = self.buildings.get(u as usize).and_then(|b| b.as_ref()) else { continue };
-            let there = b.kind().upgrade_cost().iter().zip(b.up_goods).all(|(&(_, k), have)| have as u32 >= k);
+            let there = b.pose.upgrade_cost().iter().zip(b.up_goods).all(|(&(_, k), have)| have as u32 >= k);
             if b.upgrading && b.builders < UPGRADE_BUILDERS && there && dist2(b) < best_d {
                 (best, best_d, why) = (u, dist2(b), super::explain::Errand::Upgrade);
             }
@@ -4284,7 +4284,8 @@ impl Game {
     }
 
     /// One tick of a builder working in a building's upgrade (as a roofer
-    /// works a roof): UPGRADE_WORK ticks of work in all, by however many are
+    /// works a roof): UPGRADE_WORK ticks of work in all (a bridge's by its
+    /// length, `Pose::upgrade_work`), by however many are
     /// at it; done, the building is upgraded (`Game::upgraded`).
     fn upgrade_work(&mut self, n: &mut Npc, phase: Phase, day: u32, my_turn: bool) {
         if my_turn && (phase != Phase::Day || self.has_work(n.job)) {
@@ -4302,7 +4303,7 @@ impl Game {
             return;
         }
         b.up_work += 1;
-        if b.up_work >= UPGRADE_WORK {
+        if b.up_work >= b.pose.upgrade_work() {
             let _ = self.upgraded(site);
             self.leave_errand(n);
             (n.state, n.timer) = (State::Wait, 0);

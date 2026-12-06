@@ -565,7 +565,8 @@ impl Lay<'_> {
             // and a trickle got in where the bank's pixels left a gap. The
             // owner, 2026-11-29: "make sure that moat works, that they can
             // traverse them".)
-            stands_up(c) && !(is_wall(c) && c != M_GATE && !is_stone_wall(c)) && c != M_MOAT && c != M_TRENCH && !(c == M_SITE && self.world.moat_bank(x, y))
+            // (Nor a stone bridge's deck: walked over as the wooden one's.)
+            stands_up(c) && !(is_wall(c) && c != M_GATE && !is_stone_wall(c)) && c != M_MOAT && c != M_TRENCH && !(c == M_SITE && self.world.moat_bank(x, y)) && !stone_deck(c)
         }
     }
 
@@ -3990,6 +3991,26 @@ mod tests {
     const SIZE: usize = 4096;
     const MID: f32 = SIZE as f32 / 2.0;
     const HALF: f32 = 320.0;
+
+    /// A bridge is walked by the dead, of wood or upgraded to stone (whose
+    /// deck stands as a building's floor: the owner, 2026-12-06).
+    #[test]
+    fn the_dead_walk_a_stone_bridge() {
+        let mut world = World::blank(512);
+        for y in 0..512 {
+            for x in 240..270 {
+                world.ground[y * 512 + x] = G_WATER;
+            }
+        }
+        let mut game = Game::with_world(world, 1);
+        game.locks_off = true;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 150.5, y: 256.5, dx: 1.0, dy: 0.0 }).unwrap();
+        let p = game.bridge_across((220.0, 256.5), (300.0, 256.5)).ok().expect("a bridge");
+        let i = game.place_built(p).unwrap();
+        assert!(!game.walled(p.x, 256.5), "the wooden deck");
+        game.upgraded(i).unwrap();
+        assert!(!game.walled(p.x, 256.5), "the stone deck");
+    }
 
     /// Rock on a blank map, x and y in the ranges given.
     fn rock(world: &mut World, xs: std::ops::Range<f32>, ys: std::ops::Range<f32>) {

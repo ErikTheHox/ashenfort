@@ -287,7 +287,17 @@ pub const M_LID: u8 = 135;
 /// two shades, and the joints between them. Walked over as the floor it
 /// edges (`floor`), and lying flat, it throws no shadow.
 pub const M_PLANK: u8 = 136;
-pub const MATERIALS: usize = 139;
+/// A stone bridge's deck (the owner, 2026-12-06): flagstones in two shades,
+/// and the joints between them. Walked over (`floor`), a bridge's
+/// (`is_bridge`), at a stone road's pace (`World::pace_at`).
+pub const M_DECK_STONE: u8 = 139;
+pub const MATERIALS: usize = 142;
+
+/// A stone bridge's deck?
+#[inline]
+pub fn stone_deck(c: u8) -> bool {
+    (M_DECK_STONE..M_DECK_STONE + 3).contains(&c)
+}
 
 /// Part of a trap: stakes, or a powder mine?
 #[inline]
@@ -317,7 +327,7 @@ pub fn is_wall(c: u8) -> bool {
 /// stood on, but dear to walk across.
 #[inline]
 pub fn floor(c: u8) -> bool {
-    c == M_YARD || c == M_RAIL || (M_PLANK..M_PLANK + 3).contains(&c) || is_trap(c)
+    c == M_YARD || c == M_RAIL || (M_PLANK..M_PLANK + 3).contains(&c) || is_trap(c) || stone_deck(c)
 }
 
 /// Does this cover stand up from the ground - a building, not its garden,
@@ -352,7 +362,7 @@ pub fn crop_of(c: u8) -> u8 {
 
 #[inline]
 pub fn is_bridge(c: u8) -> bool {
-    c == C_BRIDGE || c == C_RAIL
+    c == C_BRIDGE || c == C_RAIL || stone_deck(c)
 }
 
 #[inline]
@@ -2674,6 +2684,9 @@ impl World {
             // Wading a moat (since 2026-11-30, the owner's), a cart too; and
             // picking a way through stakes.
             MOAT_WADE_PACE
+        } else if stone_deck(self.cover[i]) {
+            // (A stone bridge as a stone road: the owner, 2026-12-06.)
+            PAVED_PACE
         } else if is_bridge(self.cover[i]) {
             ROAD_PACE
         } else if self.ground[i] == G_PAVED {

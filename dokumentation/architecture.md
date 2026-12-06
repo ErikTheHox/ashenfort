@@ -2609,6 +2609,14 @@ elsewhere beyond them, the water left as it is. The posts and piers are building
 stand up and cast shadows, and the nav counts them as such (never enough in a cell to shut it).
 Painted, the bridge's strip is laid over its deck and rails, `2 * BRIDGE_HALF_WIDE` across (17
 till 2026-12-06), and the posts, piers and lanterns show through it as the frame's.
+A bridge is upgradable (`Kind::upgradable`): `Pose::upgrade_cost` and `Pose::upgrade_work` are
+its kind's (`Kind::upgrade_cost`, `UPGRADE_WORK`), but a bridge's by its length, and every
+reader of an upgrade goes through the pose. `apply_upgrade` sets its style to `STONE_BRIDGE`
+and stamps it anew: `bridge_material` then gives the deck flagstones (`M_DECK_STONE` and its
+two shades after, `world::stone_deck`), the rails, end posts and piers `M_STONE` and
+`M_MORTAR`. A stone deck is a building material but a floor (`floor`) and a bridge's
+(`is_bridge`): the nav counts it as bridge, `World::pace_at` gives it `PAVED_PACE`, and the
+dead's `walled` lets them over it. Painted, a stone bridge has no strip: it is the frame's.
 
 Snow on open ground is decided per pixel in the renderer (`snow_lies`): three thresholds from
 the palette - open land, beside a worn road, against a wall - blended by the heaviest wear and

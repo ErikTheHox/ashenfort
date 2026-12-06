@@ -171,8 +171,13 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 trap += 1;
                 continue;
             }
+            // (A stone bridge's deck is a floor, but a bridge's.)
             if floor(c) {
-                yard += 1;
+                if is_bridge(c) {
+                    bridge += 1;
+                } else {
+                    yard += 1;
+                }
                 continue;
             }
             if c >= C_BUILDING {

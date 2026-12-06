@@ -2336,7 +2336,7 @@ impl Session {
         if tabbed && let Some(i) = card_i && self.on_card(i) {
             self.turn_tab(i);
         }
-        // A mine's or a hauler's upgrade pressed (`Command::Upgrade`).
+        // A mine's, a hauler's or a bridge's upgrade pressed (`Command::Upgrade`).
         if input.left_pressed
             && let Some(i) = card_i
             && pinned.as_ref().is_some_and(|(x, y, card)| card.button_at(*x, *y, cmx, cmy))

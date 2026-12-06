@@ -1142,7 +1142,8 @@ fn painted_strips(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut
         }
     }
     for (i, b) in game.buildings.iter().enumerate() {
-        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Bridge) else { continue };
+        // (A stone bridge is the frame's: the strip is a wooden one's planks.)
+        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Bridge && b.style != crate::sim::building::STONE_BRIDGE) else { continue };
         let reach = b.pose.radius();
         if b.pose.x + reach < x0 || b.pose.x - reach > x1 || b.pose.y + reach < y0 || b.pose.y - reach > y1 {
             continue;

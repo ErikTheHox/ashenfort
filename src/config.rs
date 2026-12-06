@@ -1054,6 +1054,13 @@ pub const BRIDGE_ONTO_LAND: u8 = 6;
 pub const BRIDGE_WATER_MOST: f32 = 160.0;
 pub const BRIDGE_WOOD_A_PX: u32 = 1;
 pub const BRIDGE_WORK_A_PX: u32 = 160;
+/// A wooden bridge is upgraded to stone (the owner, 2026-12-06: "upgradeable
+/// for stone for a faster walk speed") for BRIDGE_STONE_A_PX stone and
+/// BRIDGE_STONE_WORK_A_PX work a pixel of its length, and UPGRADE_BRICKS
+/// bricks as every upgrade, brought to it and worked in as a mine's
+/// upgrade is; then it is walked at PAVED_PACE.
+pub const BRIDGE_STONE_A_PX: u32 = 1;
+pub const BRIDGE_STONE_WORK_A_PX: u32 = 80;
 
 // --- The mason ----------------------------------------------------------------
 /// The mason's (the owner, 2026-12-03): MASONS masons who mend what is

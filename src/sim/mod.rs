@@ -2748,14 +2748,14 @@ impl Game {
     }
 
     /// Why this building cannot go here, if it cannot.
-    /// Orders a built mine's or logistics center's upgrade (`Command::Upgrade`):
+    /// Orders a built mine's, logistics center's or bridge's upgrade (`Command::Upgrade`):
     /// its materials (`Kind::upgrade_cost`) are brought to it and builders
     /// work it in (`npc::upgrade_work`); done, `upgraded` (since 2026-11-26,
     /// the owner; for gold, at once, before).
     pub fn upgrade(&mut self, i: u16) -> Result<(), &'static str> {
         let b = self.buildings.get(i as usize).and_then(|b| b.as_ref()).ok_or("NO SUCH BUILDING")?;
         if !b.kind().upgradable() {
-            return Err("ONLY A MINE OR A HAULER CAN BE UPGRADED");
+            return Err("ONLY A MINE, A HAULER OR A BRIDGE CAN BE UPGRADED");
         }
         if !b.built {
             return Err("BUILD IT FIRST");
@@ -2783,7 +2783,7 @@ impl Game {
     fn apply_upgrade(&mut self, i: u16) -> Result<(), &'static str> {
         let b = self.buildings.get(i as usize).and_then(|b| b.as_ref()).ok_or("NO SUCH BUILDING")?;
         if !b.kind().upgradable() {
-            return Err("ONLY A MINE OR A HAULER CAN BE UPGRADED");
+            return Err("ONLY A MINE, A HAULER OR A BRIDGE CAN BE UPGRADED");
         }
         if !b.built {
             return Err("BUILD IT FIRST");
@@ -2794,6 +2794,16 @@ impl Game {
         // A logistics center: its haulers' places doubled, nothing built.
         if b.kind() == Kind::Logistics {
             self.buildings[i as usize].as_mut().unwrap().upgraded = true;
+            return Ok(());
+        }
+        // A bridge: of stone, laid anew (the owner, 2026-12-06), walked at a
+        // stone road's pace (`World::pace_at`).
+        if b.kind() == Kind::Bridge {
+            let b = self.buildings[i as usize].as_mut().unwrap();
+            (b.upgraded, b.style) = (true, building::STONE_BRIDGE);
+            let pose = b.pose;
+            self.buildings[i as usize].as_ref().unwrap().restamp(&mut self.world);
+            self.rebuild_nav_around(&pose);
             return Ok(());
         }
         let mut b = self.buildings[i as usize].take().unwrap();
@@ -3549,7 +3559,7 @@ impl Game {
         }
         goods[Cargo::Wood as usize] += b.felled as u32;
         goods[Cargo::Stone as usize] += b.stone_pile as u32;
-        for (&(c, _), &n) in b.kind().upgrade_cost().iter().zip(b.up_goods.iter()).filter(|_| b.kind().upgradable()) {
+        for (&(c, _), &n) in b.pose.upgrade_cost().iter().zip(b.up_goods.iter()).filter(|_| b.kind().upgradable()) {
             goods[c as usize] += n as u32;
         }
         // (Where it lay: its middle, on dry ground - else by its door.)

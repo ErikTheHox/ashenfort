@@ -617,6 +617,9 @@ const BRIDGE_PIERS: f32 = 20.0;
 /// A lantern's place on a bridge's end post: how far out from its middle,
 /// how far in from its end.
 const BRIDGE_LANTERN: (f32, f32) = (BRIDGE_HALF_WIDE + 0.5, 1.0);
+/// A bridge's style once it is of stone (`Game::upgraded`; a wooden one's is
+/// 0 or 1, as any building's, and goes by nothing).
+pub const STONE_BRIDGE: u8 = 7;
 const BRIDGE: [Part; 1] = [rect(0.0, 0.0, BRIDGE_HALF_WIDE + BRIDGE_OUT, 30.0)];
 /// Bridges come in every half-length from BRIDGE_SHORTEST to BRIDGE_LONGEST
 /// (30 till 2026-12-06: BRIDGE_WATER_MOST of water and onto both banks).
@@ -1714,7 +1717,7 @@ impl Kind {
     /// Can it be upgraded (`Game::upgrade`): a mine to twice the
     /// miners, a logistics center to twice the haulers (owner, 2026-11-21).
     pub fn upgradable(self) -> bool {
-        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::Logistics)
+        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::Logistics | Kind::Bridge)
     }
 
     /// What an upgrade of one takes, brought to it (`Game::upgrade`).
@@ -2043,21 +2046,43 @@ impl Pose {
     /// `bridge_lanterns`); beyond the rails a pier's head every BRIDGE_PIERS
     /// px from its middle, 3 px along, more than 10 px from either end (and
     /// stamped only on water, `stamp`); nothing else (`C_NONE`: the water).
-    fn bridge_material(&self, u: f32, v: f32) -> u8 {
+    /// Of stone (`STONE_BRIDGE`): the deck flagstones (`M_DECK_STONE`) in
+    /// courses 4 px along, the joints across them staggered course by
+    /// course; the rails a parapet of blocks (`M_STONE`, `M_MORTAR`); the end
+    /// posts stone pillars; the piers' heads pointed cutwaters.
+    fn bridge_material(&self, style: u8, u: f32, v: f32) -> u8 {
         let (au, av, end) = (u.abs(), v.abs(), self.front());
         let rail = BRIDGE_HALF_WIDE - 2.0;
+        let stone = style == STONE_BRIDGE;
+        let timber = if stone { M_STONE } else { M_STAKE };
         if au > rail && av > end - 3.0 {
             let (lu, lv) = BRIDGE_LANTERN;
-            return if (au - lu).abs() < 0.6 && (av - (end - lv)).abs() < 0.6 { M_LANTERN } else { M_STAKE };
+            return if (au - lu).abs() < 0.6 && (av - (end - lv)).abs() < 0.6 { M_LANTERN } else { timber };
         }
         if au > BRIDGE_HALF_WIDE {
             let pier = (v / BRIDGE_PIERS).round() * BRIDGE_PIERS;
-            return if (v - pier).abs() < 1.5 && pier.abs() <= end - 10.0 { M_STAKE } else { C_NONE };
+            // (Stone, its point out into the stream.)
+            let along = if stone && au > BRIDGE_HALF_WIDE + 1.0 { 0.5 } else { 1.5 };
+            return if (v - pier).abs() < along && pier.abs() <= end - 10.0 { timber } else { C_NONE };
         }
+        let (cu, cv) = (u.round() as i32, v.round() as i32);
         if au > rail {
-            return if au > rail + 1.0 && (v.round() as i32).rem_euclid(4) == 0 { M_STAKE } else { C_RAIL };
+            return match (stone, au > rail + 1.0) {
+                (true, _) => if cv.rem_euclid(5) == 0 { M_MORTAR } else { M_STONE },
+                (false, true) if cv.rem_euclid(4) == 0 => M_STAKE,
+                (false, _) => C_RAIL,
+            };
         }
-        C_BRIDGE
+        if !stone {
+            return C_BRIDGE;
+        }
+        let course = cv.div_euclid(4);
+        let across = cu + course * 3;
+        if cv.rem_euclid(4) == 0 || across.rem_euclid(6) == 0 {
+            M_DECK_STONE + 2
+        } else {
+            M_DECK_STONE + (hash2(course as u32, across.div_euclid(6) as u32, 61) & 1) as u8
+        }
     }
 
     /// A bridge's four lanterns, on its tall posts at its ends, in the world.
@@ -2081,6 +2106,22 @@ impl Pose {
     /// its length.
     pub fn build_work(&self) -> u32 {
         if self.kind == Kind::Bridge { self.long() * BRIDGE_WORK_A_PX } else { self.kind.build_work() }
+    }
+
+    /// What its upgrade takes, brought to it (`Game::upgrade`): its kind's
+    /// (`Kind::upgrade_cost`), but a bridge's stone by its length - and
+    /// UPGRADE_BRICKS bricks, as every upgrade.
+    pub fn upgrade_cost(&self) -> Vec<(Cargo, u32)> {
+        if self.kind == Kind::Bridge {
+            vec![(Cargo::Stone, self.long() * BRIDGE_STONE_A_PX), (Cargo::RoofTiles, UPGRADE_BRICKS)]
+        } else {
+            self.kind.upgrade_cost().to_vec()
+        }
+    }
+
+    /// The work its upgrade takes: UPGRADE_WORK, but a bridge's by its length.
+    pub fn upgrade_work(&self) -> u32 {
+        if self.kind == Kind::Bridge { self.long() * BRIDGE_STONE_WORK_A_PX } else { UPGRADE_WORK }
     }
 
     /// A bridge's length, end to end, in pixels.
@@ -2352,7 +2393,7 @@ impl Pose {
         // A bridge is not built up but walked on: planks, with a rail each
         // side - and grand (`bridge_material`).
         if self.kind == Kind::Bridge {
-            return self.bridge_material(u, v);
+            return self.bridge_material(style, u, v);
         }
 
         // (A wall's and a moat's sections draw themselves from their lines.)
@@ -3681,7 +3722,8 @@ impl Pose {
                 // (A bridge's piers stand in the water only.)
                 let m = self.material(style, slots, u, v);
                 let dry = |g: u8| !is_water(g) && g != G_DITCH;
-                if self.kind == Kind::Bridge && m == M_STAKE && u.abs() > BRIDGE_HALF_WIDE && v.abs() <= self.front() - 3.0 && dry(world.ground[i]) { C_NONE } else { m }
+                let pier = matches!(m, M_STAKE | M_STONE) && u.abs() > BRIDGE_HALF_WIDE && v.abs() <= self.front() - 3.0;
+                if self.kind == Kind::Bridge && pier && dry(world.ground[i]) { C_NONE } else { m }
             } else if self.kind.laid() {
                 // A wall going up: a trench dug along its line, the stakes
                 // set in it one by one - no frame round it. A gatehouse's

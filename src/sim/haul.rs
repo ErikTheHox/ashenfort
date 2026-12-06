@@ -679,7 +679,7 @@ impl Game {
         // and they are not stock), from the nearest other store.
         for &u in &self.upgrades {
             let Some(b) = self.buildings.get(u as usize).and_then(|b| b.as_ref()).filter(|b| b.upgrading) else { continue };
-            for (k, &(c, need)) in b.kind().upgrade_cost().iter().enumerate() {
+            for (k, &(c, need)) in b.pose.upgrade_cost().iter().enumerate() {
                 let have = b.up_goods[k] as u32 + coming(u, c);
                 if have >= need {
                     continue;

@@ -891,11 +891,9 @@ impl Session {
     pub(super) fn card(&self, i: u16, pinned: bool) -> Option<Card> {
         let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let kind = b.kind();
-        // (A bridge being built has its site's card - to star it, the owner's
-        // ask, 2026-11-20; a finished one, none.)
-        if kind == Kind::Bridge && b.built {
-            return None;
-        }
+        // (A bridge has a card as any building: a site's, to star it - the
+        // owner's ask, 2026-11-20; finished, since 2026-12-06, its upgrade
+        // to stone - none before.)
         if kind.laid() {
             let card = self.line_card(self.game.line_with(i)?, pinned);
             return Some(if pinned { card } else { card.glance() });
@@ -1035,7 +1033,7 @@ impl Session {
             return vec![Row::Pair("WORKERS".to_string(), format!("{}/{most}", b.workers), INK)];
         }
         let mut rows = vec![Row::Heading("WORK".to_string()), Row::Workers { have: b.workers, most, set: b.staff.is_some() }];
-        rows.extend(upgrade_rows(b, "HAULERS"));
+        rows.extend(upgrade_rows(b, "TWICE THE HAULERS"));
         rows.push(Row::Rule);
         rows.push(Row::Heading("HAULING IN THE TOWN".to_string()));
         let (loads, urgent) = g.hauls.iter().fold((0u32, 0u32), |(l, u), h| (l + h.loads as u32, u + if h.urgent { h.loads as u32 } else { 0 }));
@@ -1249,9 +1247,9 @@ impl Session {
         if pinned && kind == Kind::Woodcutter && b.built {
             rows.push(Row::Choice(["CUT & PLANT", "CLEAR CUT"], b.clear_cut as usize));
         }
-        // A mine, pinned: its upgrade - twice the miners.
+        // A mine, pinned: its upgrade - twice the miners; a bridge's, to stone.
         if pinned && kind.upgradable() && b.built {
-            rows.extend(upgrade_rows(b, "MINERS"));
+            rows.extend(upgrade_rows(b, if kind == Kind::Bridge { "STONE, WALKED AS A STONE ROAD" } else { "TWICE THE MINERS" }));
         }
         // An animal farm's pen: how many it holds, of the most it keeps.
         let pen = match kind {
@@ -1459,7 +1457,8 @@ impl Session {
                 made.push(c);
             }
         }
-        let mut out = vec![Row::Heading("WORK".to_string())];
+        // (A bridge has no work: its upgrade and health alone.)
+        let mut out = if kind == Kind::Bridge { Vec::new() } else { vec![Row::Heading("WORK".to_string())] };
         out.extend(rows);
         if places > 0 {
             let plan = if b.wanted == u8::MAX { places } else { b.wanted.min(places) };
@@ -2151,20 +2150,20 @@ pub(super) fn products(kind: Kind) -> &'static [Cargo] {
 }
 
 
-/// A mine's or a logistics center's upgrade on its card (since 2026-11-26,
-/// for materials brought and built in; for gold before): done; under way -
-/// its work as a bar, and what is still to be brought; or the button, with
-/// what it takes.
-fn upgrade_rows(b: &Building, who: &str) -> Vec<Row> {
-    let cost = b.kind().upgrade_cost();
+/// A mine's, a logistics center's or a bridge's upgrade on its card (since
+/// 2026-11-26, for materials brought and built in; for gold before), `what`
+/// it brings: done; under way - its work as a bar, and what is still to be
+/// brought; or the button, with what it takes.
+fn upgrade_rows(b: &Building, what: &str) -> Vec<Row> {
+    let cost = b.pose.upgrade_cost();
     let list = |f: &dyn Fn(Cargo, u32) -> String| cost.iter().map(|&(c, n)| f(c, n)).collect::<Vec<_>>().join(", ");
     if b.upgraded {
-        return vec![Row::Line(format!("UPGRADED: TWICE THE {who}"), DIM)];
+        return vec![Row::Line(format!("UPGRADED: {what}"), DIM)];
     }
     if !b.upgrading {
-        return vec![Row::Button(format!("UPGRADE: TWICE THE {who} - {}", list(&|c, n| format!("{n} {}", c.name()))), true)];
+        return vec![Row::Button(format!("UPGRADE: {what} - {}", list(&|c, n| format!("{n} {}", c.name()))), true)];
     }
-    let mut rows = vec![Row::Bar(format!("UPGRADING: TWICE THE {who}"), b.up_work, crate::config::UPGRADE_WORK)];
+    let mut rows = vec![Row::Bar(format!("UPGRADING: {what}"), b.up_work, b.pose.upgrade_work())];
     let have = |c: Cargo| cost.iter().position(|&(d, _)| d == c).map_or(0, |k| b.up_goods[k] as u32);
     if cost.iter().any(|&(c, n)| have(c) < n) {
         rows.push(Row::Line(format!("BRINGING {}", list(&|c, n| format!("{}/{n} {}", have(c), c.name()))), WARN));

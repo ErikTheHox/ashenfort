@@ -1050,6 +1050,49 @@ fn a_bridge_crosses_a_stream_and_is_walked() {
     assert!(on < beside, "the bridge {on} cheaper than wading {beside}");
 }
 
+/// A wooden bridge upgraded to stone (the owner, 2026-12-06): its stone by
+/// length and the bricks carried to it, worked in by the builders while it
+/// stays open; then its deck is flagstones, walked at a stone road's pace,
+/// and the search still knows it for a bridge.
+#[test]
+fn a_bridge_upgraded_to_stone_is_walked_faster() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 240..270 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.locks_off = true;
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [180.0, 210.0, 300.0, 330.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let p = game.bridge_across((220.0, 256.5), (300.0, 256.5)).map_err(|(_, why)| why).expect("a bridge over the river");
+    let i = game.place_built(p).unwrap();
+    let mid = 256 * 512 + p.x as usize;
+    let wood = game.world.pace_at(mid);
+    assert_eq!(p.upgrade_cost(), vec![(Cargo::Stone, p.long() * BRIDGE_STONE_A_PX), (Cargo::RoofTiles, UPGRADE_BRICKS)]);
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 1_000);
+    game.add_settlers(8);
+    game.set_stock(Cargo::Stone, 200);
+    game.set_stock(Cargo::RoofTiles, 100);
+    game.apply(Command::Upgrade(i)).unwrap();
+    let mut days = 0;
+    while !game.buildings[i as usize].as_ref().unwrap().upgraded {
+        assert!(days < 6, "upgraded within six days: {:?}", game.buildings[i as usize].as_ref().map(|b| (b.up_goods, b.up_work, b.builders)));
+        assert!(is_bridge(game.world.cover[mid]), "open while it is upgraded");
+        run(&mut game, DAY_TICKS);
+        days += 1;
+    }
+    assert!(game.stock(Cargo::Stone) <= 200 - p.long() && game.stock(Cargo::RoofTiles) <= 100 - UPGRADE_BRICKS, "its stone and bricks used");
+    assert!(stone_deck(game.world.cover[mid]), "a stone deck: {}", game.world.cover[mid]);
+    let stone = game.world.pace_at(mid);
+    assert!(stone > wood, "walked faster: {stone} to the wood's {wood}");
+    assert_eq!(game.nav.cost_at(p.x as i32 / CELL as i32, 256 / CELL as i32) as u32, COST_BRIDGE, "still a bridge to the search");
+}
+
 /// A river can only be crossed where there is a bridge - and once one is
 /// built, the way is open.
 #[test]
