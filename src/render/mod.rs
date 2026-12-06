@@ -567,12 +567,12 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     // Painted, a tree's crown, open ground and what stands up of a painted
     // building (`cut`: its roofs and walls and a stone quarry's pit, not its
     // beds or yards; but a door, a window or a rune lit at night, embers and
-    // where a fire has burnt it to ash), what stands finished of a wall, stakes, a moat's
-    // water or a bridge in view (`cut` 2, `strip_cover`), a field's crop or
-    // stubble, a kitchen garden and a work floor are holes in the frame,
-    // white but for the shading of the slopes and the shadows on them: the
-    // light that falls on the painting there. (Water drawn bright, `glint`,
-    // stays the frame's.)
+    // where a fire has burnt it to ash), what stands finished of a wall,
+    // stakes, a moat's water or a bridge in view (`cut` 2, `strip_cover`), a
+    // field's crop or stubble, a kitchen garden and a work floor are holes in
+    // the frame, white but for the shading of the slopes and the shadows on
+    // them: the light that falls on the painting there. (Water drawn bright,
+    // `glint`, stays the frame's.)
     let cov = w.cover[i];
     let hollow = scene.painted
         && (can != 0

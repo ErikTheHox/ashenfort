@@ -295,8 +295,8 @@ pub const M_DECK_STONE: u8 = 139;
 /// like design for stone"): its floor at the bottom, its cut faces lit and
 /// in shade, the ledges stepped down to it and the worked ground round the
 /// lip; a block lying where it was cut, lit and shaded; the derrick's boom
-/// overhead. Sunk, it throws no shadow, and its quarrymen walk all of it
-/// (`floor`): round the blocks and under the boom.
+/// overhead. A floor (`floor`): it throws no shadow, and its quarrymen walk
+/// all of it, round the blocks and under the boom.
 pub const M_QUARRY: u8 = 142;
 /// Dressed stone stacked in a stone quarry's yard and on its banker stones,
 /// and its shaded edge.
@@ -315,11 +315,10 @@ pub fn is_trap(c: u8) -> bool {
     (M_SPIKE..=M_LID).contains(&c)
 }
 
-/// Part of a quarry's pit: a sulphur quarry's, a crystal mine's or a stone
-/// quarry's?
+/// Part of a quarry's pit, a sulphur quarry's or a crystal mine's?
 #[inline]
 pub fn is_pit(c: u8) -> bool {
-    (M_PIT..M_PIT + 5).contains(&c) || (M_CRYSTAL_PIT..M_CRYSTAL_PIT + 5).contains(&c) || is_quarry(c)
+    (M_PIT..M_PIT + 5).contains(&c) || (M_CRYSTAL_PIT..M_CRYSTAL_PIT + 5).contains(&c)
 }
 
 /// Part of a stone quarry's pit?

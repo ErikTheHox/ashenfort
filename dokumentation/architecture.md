@@ -854,8 +854,8 @@ and tool shed round it; `Kind::gin` and `Kind::track` give its gin and track the
 `MINE_UPGRADED`), its parts drawn its own way: part 0 the pit (`Pose::quarry`), part 2 the
 derrick's ground (`Pose::derrick`), the boom over both (`Pose::boom`, `DERRICK_MAST`,
 `DERRICK_TIP`, `DERRICK_LEGS`), all in the `M_QUARRY` materials but the mast and legs: no
-outline, no shadow (`world::is_pit`), walked (`world::floor`, by way of `world::is_quarry`) -
-and painted, unlike a floor (`render` `hollow`; `tests/painted_plans.rs` puts them in the
+outline, a floor (`world::floor`, by way of `world::is_quarry`), so walked and without a
+shadow - and painted, unlike a floor (`render` `hollow`; `tests/painted_plans.rs` puts them in the
 plan). Its yard's dressed stone is `M_CUT_STONE`. It has no track (`yards_pass`). Its workers
 keep one spot each (`Kind::fixed_places`): `walk_spots` takes the spot of their rank
 (`QUARRY_SPOTS`, eight for the upgraded quarry's crew) instead of going round, with no round to
