@@ -47,16 +47,31 @@ pub struct Frame {
     /// see-through as it was blended (smoke over the painted ground), not
     /// mixed into that light.
     pub hollow: bool,
+    /// Hollow, the light under each pixel blended onto a hole (`blend`),
+    /// its alpha 1 where there is one (`clear_under` empties it): what the
+    /// painting under smoke is lit by. Before 2026-12-06 the window took
+    /// the light of the hole to its left - often a building's shadow, so a
+    /// fading puff left a streak of shadow (the owner: "Smoke has some
+    /// artifacts in the end of it , it goes into shadow like looking").
+    pub under: Vec<[u8; 4]>,
 }
 
 impl Frame {
     pub fn new(w: usize, h: usize) -> Frame {
-        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false }
+        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new() }
+    }
+
+    /// No light kept under any pixel (`under`): sized to the frame while
+    /// hollow, empty while not.
+    pub fn clear_under(&mut self) {
+        let n = if self.hollow && self.detail == 1 { self.w * self.h } else { 0 };
+        self.under.clear();
+        self.under.resize(n, [0; 4]);
     }
 
     /// A clear layer to draw over another frame, `detail` finer pixels to a pixel.
     pub fn layer(w: usize, h: usize, detail: usize) -> Frame {
-        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false }
+        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new() }
     }
 
     pub fn resize(&mut self, w: usize, h: usize) {
@@ -127,6 +142,34 @@ impl Frame {
     /// Alpha blend, `a` in 0..=256.
     #[inline]
     pub fn blend(&mut self, x: i32, y: i32, c: Rgb, a: u32) {
+        // (Onto a hole of a hollow frame: the light there kept, `under`.)
+        if !self.under.is_empty() {
+            let (x0, y0, x1, y1) = self.clip;
+            if x >= x0 && y >= y0 && x < x1 && y < y1 {
+                let i = y as usize * self.w + x as usize;
+                let p = &mut self.px[i];
+                if p[3] == 0 {
+                    self.under[i] = [p[0], p[1], p[2], 1];
+                    *p = [c[0], c[1], c[2], a.min(255) as u8];
+                } else if p[3] < EMISSIVE {
+                    // Over something already see-through there (smoke): the
+                    // two stacked, each covering its share of what shows -
+                    // so a selected building's green is not lost in a faint
+                    // puff's alpha (the owner, 2026-12-06).
+                    let (top, low) = (a.min(256), p[3] as u32 * (256 - a.min(256)) / 256);
+                    let cover = (top + low).max(1);
+                    for k in 0..3 {
+                        p[k] = ((c[k] as u32 * top + p[k] as u32 * low) / cover) as u8;
+                    }
+                    p[3] = cover.min(EMISSIVE as u32 - 1) as u8;
+                } else {
+                    for k in 0..3 {
+                        p[k] = ((p[k] as u32 * (256 - a) + c[k] as u32 * a) >> 8) as u8;
+                    }
+                }
+            }
+            return;
+        }
         let hollow = self.hollow;
         self.each(x, y, |p| {
             if hollow && p[3] == 0 {
@@ -360,6 +403,7 @@ impl Renderer {
         self.gust = ((self.gust.0 + wx * dt * GUST_SPEED).rem_euclid(GUST_WRAP), (self.gust.1 + wy * dt * GUST_SPEED).rem_euclid(GUST_WRAP));
         let gust = self.gust;
         frame.hollow = self.painted;
+        frame.clear_under();
         self.dirt.resize(frame.w * frame.h, 0);
         self.woods.resize(frame.w * frame.h, 0);
         self.land.resize(frame.w * frame.h, 0);
@@ -3539,5 +3583,30 @@ fn animals_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Painted (a hollow frame), smoke blended onto a hole keeps the light
+    /// there (`Frame::under`), and a selected building's green blended over
+    /// faint smoke still shows nearly whole (the owner, 2026-12-06: "it goes
+    /// into shadow like looking", "the green overlay disapears where there
+    /// is smoke").
+    #[test]
+    fn smoke_on_a_hole_keeps_its_light_and_lets_green_show() {
+        let mut f = Frame::new(2, 1);
+        f.hollow = true;
+        f.clear_under();
+        f.px = vec![[200, 190, 180, 0], [200, 190, 180, 0]];
+        f.blend(0, 0, [140, 136, 132], 20);
+        assert_eq!(f.under[0], [200, 190, 180, 1], "the light under the puff kept");
+        assert_eq!(f.px[0], [140, 136, 132, 20], "the puff laid as see-through as it was blended");
+        assert_eq!(f.under[1][3], 0, "nothing kept where nothing was blended");
+        f.blend(0, 0, [120, 220, 120], 220);
+        let p = f.px[0];
+        assert!(p[3] >= 220 && p[1] > 210 && p[0] < 130, "the green over the faint puff, as good as whole: {p:?}");
     }
 }

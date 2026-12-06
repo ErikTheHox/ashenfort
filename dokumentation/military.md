@@ -194,7 +194,11 @@ other castle-building games; the rules are our own.
     our soldiers will reach them"). Each of the dead coming is followed ahead along the way the
     dead go, timed at its pace (slower wading); the company goes to the point of that way inside
     its ground, on dry land, nearest its post, that it reaches before they do, and waits there
-    facing them. **A company of bowmen alone keeps its ground its own way** (since 2026-11-30, the
+    facing them. **The lairs' dead out wandering, and the free bands, are not waited for** (since
+    2026-12-06, the owner's: militia on guard in a new town went out to its edge, to the fields
+    and the forest, after wanderers 800 px off that never come - "i want them to stay on the line
+    i drew"): they keep to their own ground, never along the raids' way, so a guard meets one only
+    where it is, inside its ground. **A company of bowmen alone keeps its ground its own way** (since 2026-11-30, the
     owner: "If bowmen garison is on gueard behind our wall, they will not path threw the gate ...
     they can move inside the wall, but should not move if it is not realy needed, if the enemy is
     pathing into there range then just hold where they stand"): its ground stops at the

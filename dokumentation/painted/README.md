@@ -52,3 +52,4 @@ everything else pixel art as before. A two-house town on map seed 5 at 3,072 px,
 | `iron_vein.png` | The iron vein nearest the start: rust-red veins through the rock, staining it round them |
 | `sites_old.png` | Sites, 2026-12-05: the owner's town (Y1 spring, day 2, moved to noon) as the game has always drawn it: the houses going up south of the hall, each filling in pixel by pixel |
 | `sites_painted.png` | The same painted: each site bare earth, its house's picture risen over it as far as its work has come, a faint band of what comes next; finished, the whole picture |
+| `hall_north.png` | The town hall's arm whose end was cut (the picture's north, west in this town), before and after 2026-12-06: the roof running out to a faded edge where the trim to the footprint took its stone end; now the stone end at the footprint's edge, as on the other ends |
