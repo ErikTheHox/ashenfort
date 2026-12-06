@@ -532,7 +532,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (428)
+### `tests/sim.rs` (429)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -961,6 +961,7 @@ Run by hand:
 - `painted_people_are_left_to_the_window`: With the painting on (F3), a villager and a plain skeleton at the nearest view are left for the window to paint (`Renderer::figures`, `Painted::people`).
 - `a_yards_edge_is_planks_walked_over`: A yard's edge is planks laid on its earth (the owner, 2026-12-06), two pixels deep and all round, the gate too: walked over as its earth is, so every pixel of a yard, large or small, square or turned, is floor.
 - `a_painted_site_rises_with_its_work`: With the painting on (F3), a site going up is its building's picture as far as the work has come (`Placed::built`), over bare earth: the frame leaves the whole site open and marks it bare.
+- `painted_crops_near_are_tilled_soil_for_the_window`: With the painting on (F3), nearer than `FIELD_ZOOM` a crop is marked as tilled earth whatever it is and stubble as stubble, for the window to paint the earth and each plant on it (`painted::field_rows`); from `FIELD_ZOOM` out each crop is marked as its own tiled picture, as before.
 - `painted_coal_and_iron_are_left_to_the_window`: With the painting on (F3), a coal seam and an iron vein are holes in the frame as the rock beside them is, marked for the window to paint as the rock with its veins through it.
 - `the_battle_is_its_blows`: The war as the music hears it (`Game::battle`; the owner, 2026-12-05): the dead close to the hall striking no one are a threat; a blow struck makes it a battle; BATTLE_LULL after the last blow, a threat again.
 

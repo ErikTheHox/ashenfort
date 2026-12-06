@@ -5310,6 +5310,14 @@ do toyr recomendations and continue
 continue
 the white in the checkboxes feals wrong can you change the border to have the smae border color as the buttons
   Checkbox: Bronze, gold on hover (Recommended)
+check out why the potato farm is farming 2 potatos every day during spring and summer?
+The farms are strange, they look like I-frame that the farm fields are not part of this world. can we go back to handle more like individual plants or how does the houses do it, this is starting to look good still the farm patches are a little to strict, we want the "flow" feal of things that the things are not linear rules.
+we want it to be dynamic, none straight lines close to straight but it it is manual work not industry
+same goes for hoses farms
+  Scope: Painted look only (Recommended)
+  Which farms: Houses' kitchen gardens (Recommended)
+  Borders: Yes, as a second step (Recommended)
+  Plant art: Cut from today's field pictures (Recommended)
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
@@ -6195,3 +6203,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-06 20:28 UTC  PR #363: A lair with none left at home is cleared - its ground free to build on, its stack left, its wanderers a free band; a lair never sends its last one out; a free band holds no ground
 2026-12-06 20:39 UTC  PR #364: Search fields - the statistics and a barn's or yard's list show only the goods typed for (click the field or Ctrl+F; Enter leaves it, Escape clears it)
 2026-12-06 20:57 UTC  PR #367: The star stands out - a card's star nine pixels, outlined dark, lit and shaded in golds with a glint at its point (dark wood when off); the small star by a starred site's place in the order the same
+2026-12-06 20:57 UTC  PR #368: Painted fields plant by plant - near, each farm's crop is its plants in rows along the barn that wander, on tilled earth, stubble strewn where it is reaped; from afar the tiled pictures blurred to their colour; the kitchen gardens' rows hand-planted; a standing crop keeps its plants in the snow
