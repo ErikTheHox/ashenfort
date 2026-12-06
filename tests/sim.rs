@@ -10644,9 +10644,10 @@ fn work_yard_spots_and_legs_are_open() {
                 let b = game.buildings[i as usize].as_ref().unwrap();
                 let p = b.pose;
                 let w = &game.world;
+                // (A stone quarry's places stand on its pit and derrick ground.)
                 let open = |(x, y): (f32, f32)| {
                     let c = w.cover[w.idx(x as usize, y as usize)];
-                    c < C_BUILDING || c == M_YARD
+                    c < C_BUILDING || c == M_YARD || is_quarry(c)
                 };
                 let walk = |a: (f32, f32), b: (f32, f32)| w.clear_line(a, b);
                 let spots = p.work_spots();
@@ -10677,6 +10678,13 @@ fn work_yard_spots_and_legs_are_open() {
                     }
                     false
                 };
+                // (Fixed places: no round, only the way there from the door.)
+                if kind.fixed_places() {
+                    for (i, &at) in round.iter().enumerate() {
+                        assert!(reach(b.door_px(), at, &[]), "{} {span}: from the door to place {i} {at:?} (mirror {mirror}, {dx},{dy})", kind.name());
+                    }
+                    continue;
+                }
                 for r in [&round, &second] {
                     for i in 0..r.len() {
                         assert!(reach(b.door_px(), r[i], &r[..i]), "{} {span}: from the door to spot {i} {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i]);

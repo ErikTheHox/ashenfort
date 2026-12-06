@@ -4225,10 +4225,12 @@ impl Pose {
             }
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => {
                 // The spoil heap before the shaft house (the pit), broken up
-                // with picks; pit props behind the shed (the pit).
+                // with picks - a stone quarry's out past its derrick, clear of
+                // the way to the windlass; pit props behind the shed (the pit).
+                let spoil = if self.kind == Kind::Mine { (16.0, front + 3.0) } else { (6.0, front + 2.0) };
                 for du in 0..4 {
                     for dv in 0..2 {
-                        put(6.0 + du as f32, front + 2.0 + dv as f32, M_SPOIL);
+                        put(spoil.0 + du as f32, spoil.1 + dv as f32, M_SPOIL);
                     }
                 }
                 let props = if self.kind.pit_quarry() { (-1.0, -19.0) } else { (-18.0, -11.0) };
