@@ -3614,7 +3614,8 @@ tick to in `process` at their own pace, `shop_ticks` over their mood, the batch 
 emptied at 1; since 2026-11-25, each worker's own `work` counter before), a mine's over its batch,
 the units dug toward it (`Building::dug`) and the work into the next (`dig`), MINE_BATCH a ring),
 and the widgets: `slider`, `toggle`,
-`checkbox`, `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
+`checkbox` (rimmed in the buttons' bronze, warm gold `TRIM` when pointed at; a field's pale
+`TRIM_LIGHT` read as white there: the owner, 2026-12-06), `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
 `warning` and `ok_sign` signs, and `green_button` (the wall window's BUILD). A panel's X is
 `Session::close_x`: drawn at `close_spot` in the panel's top right corner, it keeps its box and
 what it closes (`Close`) in `Session::closers`; the next frame's press on one closes that panel and
