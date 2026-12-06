@@ -21,9 +21,10 @@ goes where. Here the processor works out every pixel of the screen every frame -
 painting, to say where it shows and how it is lit - and hands the card finished bytes: at
 3840 x 2070 a frame is 32 MB, the light another 32, the woods' mask another 32.
 
-A painted `--town 100` (560 people, a 4,096 map, wooded) at 3840 x 2070, the game running,
-milliseconds a frame on the processor, per step of the zoom ladder (`render::view_ladder`; at 4K
-it ends at 1:8 - 1:16 and 1:32 are never shown there):
+A painted `--town 100` (560 people, wooded, on the default 16,384 map: the map fills the screen
+to 1:4 and half of it at 1:8) at 3840 x 2070, the game running, milliseconds a frame on the
+processor, per step of the zoom ladder (`render::view_ladder`; at 4K it ends at 1:8 - 1:16 and
+1:32 are never shown there):
 
 | | 1x | 1:2 | 1:4 | 1:8 | what it is |
 |---|---|---|---|---|---|
@@ -45,10 +46,11 @@ passes on all: on his 24 threads the single-core work weighs more than here. The
 
 **Three things follow.**
 1. **Everything that costs is the processor's**, per pixel or per tree. Nothing is the card's.
-2. **From 1:2 out most of a 4K screen is the dark beyond a 4,096 map's edge** (the map fills 53%
-   of it at 1:2, 13% at 1:4, 3% at 1:8), and every pass but the cracks still works all of it.
+2. **On the owner's 4,096 map, from 1:2 out most of a 4K screen is the dark beyond the map's
+   edge** (the map fills 53% of it at 1:2, 13% at 1:4, 3% at 1:8), and every pass but the cracks
+   worked all of it (phase A).
 3. **Single pictures cost by their number**: 0.2 to 0.3 microseconds each through macroquad's
-   `draw_texture_ex`, twice by day (the shadow) - 120 ms for a map's 411,601 trees. Single
+   `draw_texture_ex`, twice by day (the shadow) - 120 ms for the 411,601 trees in view at 1:2. Single
    crops the same way would be worse: so the pictures must be handed to the card once and kept
    there, not each frame.
 
