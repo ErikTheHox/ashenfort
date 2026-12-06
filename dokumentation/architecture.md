@@ -3036,14 +3036,22 @@ The painted world's `SHADE` reads the same texture. What is drawn after the fog 
 the speech bubbles, and the interface's marks on the world (selection, wall plans, ghosts) - is
 marked: from the fog on, `render` sets `Frame::after`, and a solid pixel drawn while it is set
 gets alpha `AFTER_FOG` (254; the light pass has turned every `EMISSIVE` 254 to 255 by then), which
-`FRAME` lays unfogged and whole. (A see-through blend onto a painted hole stays see-through and
-is fogged with the painting under it; on the processor it was not. Only seen out of sight in the
-painted look.) The magnified view's copy keeps the mark (`world.after = zoomed.after`).
+`FRAME` lays unfogged and whole. A see-through blend after the fog (a wall's plan, a ghost, the
+dead's route) is laid over the ground fogged first on the processor (`Frame::fog`, a
+`fog::FogAt`: the sight squares over the view, made by `render` while `gpu_fog` is on, read as
+`fog_pass` reads them), so out of sight it shows no unfogged ground - else it would show the land
+unexplored. (A see-through blend onto a painted hole stays see-through and is fogged with the
+painting under it: up to 23 of 255 darker out of sight than on the processor, and gone on land not
+explored. Only in the painted look, a test.) The magnified view's copy keeps the mark and the
+squares (`world.after`, `world.fog`: `FogAt::finer`).
 `--cpu-fog` draws it on the processor as before, to compare; the headless pictures and the
 tests always do (no window), but for `--scenario frames`, which times the window's loop and
 leaves it out as the window does (`AF_CPU_FOG=1` puts it back). Checked 2026-12-06 with paused
-`--selftest` frames, both ways, in both looks, near, far, magnified and at the edge of sight:
-the same to within 2 of 255 in every channel. Not measured on a real graphics card: under the
+`--selftest` frames, both ways, in both looks, near, far, magnified and at the edge of sight,
+and with a see-through band blended after the fog over land out of sight: the same to within 2
+of 255 in every channel (but the painted holes under the band, above). The browser build runs
+it (headless Chromium, WebGL by SwiftShader: a ready-made town at 60 frames a second, no
+errors), its fog not on screen there. Not measured on a real graphics card: under the
 VM's software rendering the card's work is the processor's too.
 
 The world's framebuffer is the window divided by the view's scale: zoomed all the way in (but

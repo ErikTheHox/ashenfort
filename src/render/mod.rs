@@ -62,13 +62,18 @@ pub struct Frame {
     /// The fog of war is the window's to draw (`Renderer::gpu_fog`), and
     /// what is drawn now comes after it - the war map, the speech bubbles,
     /// the interface's marks on the world: a solid pixel drawn is marked
-    /// `AFTER_FOG`, so the window does not fog it.
+    /// `AFTER_FOG`, so the window does not fog it. What is blended over a
+    /// pixel not marked yet is laid over it fogged here first (`fog`).
     pub after: bool,
+    /// The sight squares over the view while the window fogs the frame
+    /// (`fog::FogAt`): a pixel blended onto after the fog is fogged first,
+    /// as `fog::fog_pass` would have.
+    pub fog: Option<Box<fog::FogAt>>,
 }
 
 impl Frame {
     pub fn new(w: usize, h: usize) -> Frame {
-        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false }
+        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None }
     }
 
     /// No light kept under any pixel (`under`): sized to the frame while
@@ -81,7 +86,7 @@ impl Frame {
 
     /// A clear layer to draw over another frame, `detail` finer pixels to a pixel.
     pub fn layer(w: usize, h: usize, detail: usize) -> Frame {
-        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false }
+        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None }
     }
 
     pub fn resize(&mut self, w: usize, h: usize) {
@@ -128,9 +133,17 @@ impl Frame {
             let d = self.detail;
             if d == 1 {
                 let p = &mut self.px[y as usize * self.w + x as usize];
-                f(p);
                 if self.after && p[3] == 255 {
-                    p[3] = AFTER_FOG;
+                    // (Fogged as `fog_pass` would have, before it is drawn over.)
+                    if let Some(fog) = &self.fog {
+                        fog.fog(x, y, p);
+                    }
+                    f(p);
+                    if p[3] == 255 {
+                        p[3] = AFTER_FOG;
+                    }
+                } else {
+                    f(p);
                 }
                 return;
             }
@@ -177,10 +190,14 @@ impl Frame {
                     }
                     p[3] = cover.min(EMISSIVE as u32 - 1) as u8;
                 } else {
+                    let after = self.after && p[3] == 255;
+                    if let (true, Some(fog)) = (after, &self.fog) {
+                        fog.fog(x, y, p);
+                    }
                     for k in 0..3 {
                         p[k] = ((p[k] as u32 * (256 - a) + c[k] as u32 * a) >> 8) as u8;
                     }
-                    if self.after && p[3] == 255 {
+                    if after {
                         p[3] = AFTER_FOG;
                     }
                 }
@@ -496,6 +513,7 @@ impl Renderer {
             fog::fog_pass(game, cam, frame);
         }
         frame.after = self.gpu_fog;
+        frame.fog = if self.gpu_fog { fog::FogAt::of(game, cam, frame.w, frame.h).map(Box::new) } else { None };
         if self.war_map {
             war_map_pass(game, cam, frame);
             return;
@@ -3667,16 +3685,23 @@ mod tests {
 
     /// While the window fogs the frame (`Renderer::gpu_fog`), what is drawn
     /// after the fog - the war map, the bubbles, the interface's marks - is
-    /// marked, so the window leaves it unfogged; nothing before it is.
+    /// marked, so the window leaves it unfogged; nothing before it is. A
+    /// blend after it lies over the ground fogged first, as on the
+    /// processor, so out of sight it does not show the ground unfogged.
     #[test]
     fn drawn_after_the_fog_is_marked() {
         let mut f = Frame::new(3, 1);
-        f.put(0, 0, [1, 2, 3]);
+        f.put(0, 0, [100, 100, 100]);
         assert_eq!(f.px[0][3], 255, "before the fog: not marked");
         f.after = true;
+        // (All of it out of sight, explored.)
+        f.fog = Some(Box::new(fog::FogAt { x0: 0, y0: 0, w: 1, h: 1, shown: vec![0], lit: vec![255], origin: (0.0, 0.0), z: 1.0 }));
         f.put(1, 0, [10, 20, 30]);
         f.blend(0, 0, [200, 0, 0], 128);
-        assert_eq!((f.px[1], f.px[0][3]), ([10, 20, 30, AFTER_FOG], AFTER_FOG), "a put and a blend after it: marked");
+        let ground = fog::fogged([100, 100, 100], 0);
+        let mixed: [u8; 3] = std::array::from_fn(|k| ((ground[k] as u32 * 128 + [200, 0, 0][k] * 128) >> 8) as u8);
+        assert_eq!(f.px[1], [10, 20, 30, AFTER_FOG], "a put after it: marked, as drawn");
+        assert_eq!(f.px[0], [mixed[0], mixed[1], mixed[2], AFTER_FOG], "a blend after it: over the ground fogged, marked");
     }
 
     /// Painted (a hollow frame), smoke blended onto a hole keeps the light
