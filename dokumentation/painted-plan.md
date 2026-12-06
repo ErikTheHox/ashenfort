@@ -113,12 +113,19 @@ Screenshots in [painted/](painted/README.md).
 - **Fields, gardens and yards** (part 5): each crop - wheat, potatoes, hemp - is painted in
   three looks as it grows: just sown, its shoots in the furrows (the frame's stages 1 and
   2), growing (3 to 5) and ripe (6 and 7); stubble once reaped. A field sown or reaped across
-  shows each pixel's own look, the two softened into one another where they meet. A kitchen
-  garden is rows of vegetables: cabbages, leafy greens, tomato and red berry bushes (the two
-  leek rows covered on 2026-12-06 by a berry and a greens row of its own, the owner: "the leaks
-  or onion thing ... has to much angle"). These repeat every 64 world pixels, a row every 8 or so (the
-  frame's every 2 or 3), the rows running across the screen whichever way the field lies,
-  as the frame's do. A work floor or a yard is bare painted earth, as the frame draws it as
+  shows each pixel's own look, the two softened into one another where they meet. These
+  repeat every 64 world pixels, a row every 8 or so (the frame's every 2 or 3), the rows
+  running across the screen whichever way the field lies, as the frame's do. A kitchen
+  garden's beds (behind a cottage and in its corners) are dug earth, its plants drawn on it
+  one by one (since 2026-12-06, the owner: "they are not in the world ... align them with the
+  buildings rotation ... place the things individualy do lines of them, scale the cabbage
+  down 50%"): rows along the cottage as it stands, 3.4 world pixels apart, from its back
+  cabbages (2.5 px, half the old picture's), red berry bushes, leafy greens and tomato bushes
+  (3.6 px), again and again; each plant a little off its place, turned a little and one of
+  four pictures, every plant whose middle lies on a bed, so they spill past its edge. None
+  under the snow. (Till then a tiled picture of rows, clipped to the beds and running across
+  the screen; its leek rows were covered by berry and greens rows the same morning, the
+  owner: "the leaks or onion thing ... has to much angle".) A work floor or a yard is bare painted earth, as the frame draws it as
   well-worn ground. Where snow shows on stubble or a garden, the frame's snow stays.
 - **The trees:** every standing tree's crown is a painted tree: a conifer a spruce; of the
   map's two broadleaf kinds the rarer (two trees in five) a birch, the other an oak or, one in
@@ -300,8 +307,10 @@ guide's band, their last 8 world pixels folded into their first, the white betwe
 bridge's planks darkened; the wall (`strips/wall.py`) cut to all it painted (its merlons
 stood out of the band) between two merlon gaps five merlons apart, the white round the
 merlons the embrasures' dark, a joint drawn across the cut. The fields (part 5): each crop
-`young`, `growing` and `ripe` (`wheat_*`, `potato_*`, `hemp_*`), `stubble` and `garden`,
-from PixelLab's text-to-image with the grass as its style (`fields/make.py`; a yard's
+`young`, `growing` and `ripe` (`wheat_*`, `potato_*`, `hemp_*`), `stubble` and the garden
+(now `tools/garden_rows.png`, whose plants `tools/garden_plants.py` cuts into
+`garden_plants.png`: each cabbage the disk round its own head, each bush a clump of its
+hedge, the soil see-through), from PixelLab's text-to-image with the grass as its style (`fields/make.py`; a yard's
 picture was made too and not used: the earth serves), made seamless by `fields/prep.py`:
 cut at the height whose rows best match its first rows, so the wrap joins like rows, and
 joined across over a copy rolled half across along a wavy line down it, so the rows run on;

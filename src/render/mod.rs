@@ -1062,6 +1062,8 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
                     // (A site, all of it, bare earth under its picture.)
                     _ if cut[fx] == 3 => (255, 0),
                     M_YARD => (255, 0),
+                    // (A kitchen garden's beds dug earth, its plants drawn on it.)
+                    C_GARDEN | M_GARDEN => (255, if snowed { 20 } else { 0 }),
                     c if cut[fx] == 2 && strip_cover(c) => (0, if c == M_MOAT { 8 } else { 7 }),
                     c => (dirt_of(w.ground[i], wear), if snowed { 20 } else { field_of(c).unwrap_or_else(|| land_of(w.ground[i])) }),
                 };
@@ -1182,17 +1184,17 @@ fn land_of(g: u8) -> u8 {
     }
 }
 
-/// Painted, which of the window's field textures lies on a field's, a
-/// garden's cover (`Renderer::land`): each crop young (sown, its shoots:
+/// Painted, which of the window's field textures lies on a field's
+/// cover (`Renderer::land`): each crop young (sown, its shoots:
 /// stages 1 and 2), growing (3 to 5) and ripe (6 and 7) - wheat 9 to 11,
-/// potatoes 13 to 15, hemp 17 to 19 - stubble 12 and a kitchen garden 16.
+/// potatoes 13 to 15, hemp 17 to 19 - and stubble 12. (A kitchen garden is
+/// dug earth: its plants are the painted world's own.)
 fn field_of(c: u8) -> Option<u8> {
     if is_crop(c) {
         Some(9 + crop_of(c) * 4 + match c & 7 { 1 | 2 => 0, 3..=5 => 1, _ => 2 })
     } else {
         match c {
             C_STUBBLE => Some(12),
-            C_GARDEN | M_GARDEN => Some(16),
             _ => None,
         }
     }

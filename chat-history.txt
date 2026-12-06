@@ -5213,6 +5213,9 @@ Answered:
 imigrants will not have "reveal" anti shadow untill they reached town, if they need to tuch town center that would be perfect, they touch "town hall" and bam they are now a citisen of the vilage
 Answered:
   In the dark: Hidden in the dark (Recommended)
+the issue cabages and other plants, is they are not "in the world" the are litterly in what looks like an "I-frame" make the how garden placed in the world, make the overflow the build area, align them with the buildings rotation now it is a perfect 90deg from world axel. place the things individualy do lines of them, scale the cabbage down 50%
+Answered:
+  Plants: Cut from the current picture (Recommended)
 
 == Session 26336154 (2026-12-04) ==
 lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games
