@@ -5339,6 +5339,7 @@ I have an iron mine that i want to build on in my current save but "the dead hol
   Lair held: Cleared when none at home (Recommended)
 build me a new version of the game we have
 whu can i still not build on my iron mine in my save?
+build a new version
 
 == What came of it: pull requests merged into main ==
 
@@ -6183,3 +6184,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-06 20:02 UTC  PR #360: A camp left behind is brought no meals and, while kept, holds what it held - no more haulers to and fro between an old kitchen tent and a barn
 2026-12-06 20:08 UTC  PR #359: Painted felled trees - the trunk lying from its stump the way it fell (a broadleaf's or a spruce's), its crown at the end the tree's own picture in the season's look; the log stacks at camps and at buildings painted too
 2026-12-06 20:28 UTC  PR #363: A lair with none left at home is cleared - its ground free to build on, its stack left, its wanderers a free band; a lair never sends its last one out; a free band holds no ground
+2026-12-06 20:39 UTC  PR #364: Search fields - the statistics and a barn's or yard's list show only the goods typed for (click the field or Ctrl+F; Enter leaves it, Escape clears it)

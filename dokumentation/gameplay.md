@@ -82,7 +82,7 @@ plan*).
 
 **Search fields** (the owner, 2026-12-06: "anything with a large set of items need search
 fields"): the statistics and a pinned barn's or yard's list of goods each have a SEARCH field
-above the list. Click it, or press Ctrl+F (the pinned barn's or yard's first, else the open
+above the list. Click it, or press Ctrl+F (an open barn's or yard's first, else the open
 statistics'), and type: only the goods whose name holds the letters are listed, and Tab between
 the figures goes through those. Enter leaves the field with the list still searched, Escape
 clears it and leaves; a click elsewhere leaves it too. While it has the keys the letters are

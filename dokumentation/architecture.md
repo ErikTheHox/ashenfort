@@ -2589,9 +2589,9 @@ a pinned barn's or yard's list, its text `Session::find` (0 the statistics', 1 t
 one with the keys `Session::finding` - set by a click on it (`Card::find_at`) or Ctrl+F, which
 `app.rs` passes as `'\u{6}'` in `Input::typed` beside the letters typed (none with Ctrl held).
 `stats_card` and `store_card` leave out the goods `card::found` does not pass, so `Card::fields`
-(Tab) and the hits follow by themselves; the row carries the width its card keeps. While
-`finding` is set, `Session::frame` reads an input without pan, turn, zoom and status, and clears
-the frame's keys.
+(Tab) and the hits follow by themselves; the row carries the width its card keeps. The keys are
+taken at the top of `Session::frame`: while `finding` is set the text is typed there and the
+rest of the frame reads an input without keys, typed characters, pan, turn, zoom and status.
 
 **Stores against what they serve, lodges in hamlets** (`settle.rs`, 2026-12-01,
 [town-layout-study.md](town-layout-study.md)). `best_scored` builds a storage yard tight too

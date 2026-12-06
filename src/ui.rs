@@ -2020,10 +2020,34 @@ impl Session {
     /// a clear layer laid over it (F2 sizes only the world's pixels).
 
     pub fn frame(&mut self, input: &Input, dt: f32, world: &mut Frame, ui: &mut Frame) {
-        // (A search field has the keys: the letters typed move no view.)
+        // A search field (the owner, 2026-12-06): Ctrl+F gives the keys to
+        // a barn's or yard's open list, else the open statistics'; letters
+        // and Backspace are its text, Enter leaves it, Escape clears and
+        // leaves it - and nothing else reacts to the keys: the rest of the
+        // frame reads an input without them.
+        let listed = [self.held, self.pinned].into_iter().flatten().any(|i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.kind().has_targets()));
+        if input.typed.contains(&'\u{6}') && (listed || self.stats) {
+            (self.finding, self.typing) = (Some(if listed { 1 } else { 0 }), None);
+        }
+        if self.typing.is_some() || self.finding.is_some_and(|k| if k == 0 { !self.stats } else { !listed }) {
+            self.finding = None;
+        }
         let quiet;
-        let input = if self.finding.is_some() {
-            quiet = Input { pan: (0.0, 0.0), rotate: 0.0, zoom: 0, status: false, ..input.clone() };
+        let input = if let Some(k) = self.finding {
+            for &ch in &input.typed {
+                if ch == '\u{8}' {
+                    self.find[k].pop();
+                } else if (ch.is_ascii_alphabetic() || ch == ' ') && self.find[k].len() < FIND_MOST {
+                    self.find[k].push(ch.to_ascii_uppercase());
+                }
+            }
+            if input.keys.contains(&Key::Cancel) {
+                self.find[k].clear();
+            }
+            if input.keys.contains(&Key::Cancel) || input.keys.contains(&Key::Confirm) {
+                self.finding = None;
+            }
+            quiet = Input { pan: (0.0, 0.0), rotate: 0.0, zoom: 0, status: false, keys: Vec::new(), middle: Vec::new(), typed: Vec::new(), ..input.clone() };
             &quiet
         } else {
             input
@@ -2080,35 +2104,7 @@ impl Session {
         if self.drag.is_some() && !self.dragged && !self.right_was_down && !input.right_down && !input.middle_down {
             keys.extend(&input.middle);
         }
-        // A search field (the owner, 2026-12-06): Ctrl+F gives the keys to
-        // the pinned barn's or yard's, else the open statistics'; letters
-        // and Backspace are its text, Enter leaves it, Escape clears and
-        // leaves it - and nothing else reacts to them.
-        let listed = self.pinned.and_then(|i| self.game.buildings[i as usize].as_ref()).is_some_and(|b| b.built && b.kind().has_targets());
-        if input.typed.contains(&'\u{6}') && (listed || self.stats) {
-            (self.finding, self.typing) = (Some(if listed { 1 } else { 0 }), None);
-            keys.clear();
-        }
-        if self.typing.is_some() || self.finding.is_some_and(|k| if k == 0 { !self.stats } else { !listed }) {
-            self.finding = None;
-        }
-        if let Some(k) = self.finding {
-            for &ch in &input.typed {
-                if ch == '\u{8}' {
-                    self.find[k].pop();
-                } else if (ch.is_ascii_alphabetic() || ch == ' ') && self.find[k].len() < FIND_MOST {
-                    self.find[k].push(ch.to_ascii_uppercase());
-                }
-            }
-            if keys.contains(&Key::Cancel) {
-                self.find[k].clear();
-            }
-            if keys.contains(&Key::Cancel) || keys.contains(&Key::Confirm) {
-                self.finding = None;
-            }
-            keys.clear();
-        }
-        let typed_figure = self.typing.is_some() || self.finding.is_some() || input.typed.contains(&'\u{6}');
+        let typed_figure = self.typing.is_some();
         if let Some((kind, idx, mut digits)) = self.typing.take() {
             for &ch in &input.typed {
                 if ch == '\u{8}' {
@@ -2372,7 +2368,7 @@ impl Session {
         // gives them back.
         if input.left_pressed {
             let on_stats_find = on_stats && stats.as_ref().is_some_and(|(x, y, card, bar)| card.find_at(*x, *y - bar.map_or(0, |b| b.first as i32), input.mx, input.my));
-            let on_list_find = card_i.is_some() && card_i == self.pinned && pinned.as_ref().is_some_and(|(x, y, card)| card.find_at(*x, *y, cmx, cmy));
+            let on_list_find = card_i.is_some() && pinned.as_ref().is_some_and(|(x, y, card)| card.find_at(*x, *y, cmx, cmy));
             self.finding = if on_stats_find { Some(0) } else if on_list_find { Some(1) } else { None };
             if self.finding.is_some() {
                 self.typing = None;
@@ -7267,6 +7263,21 @@ mod tests {
         let b = s.game.buildings[barn as usize].as_ref().unwrap();
         let left: Vec<Cargo> = s.store_card(b, barn, true).cells.iter().map(|c| c.cargo).collect();
         assert!(s.finding == Some(1) && all > 5 && !left.is_empty() && left.len() < all && left.iter().all(|c| c.name().contains(name)), "the barn's or yard's own: {left:?} of {all}");
+        // A click elsewhere gives the keys back; one on a field takes them.
+        let spot = |x: i32, y: i32, card: &card::Card| {
+            let (cw, ch) = card.size();
+            (y..y + ch).flat_map(|my| (x..x + cw).map(move |mx| (mx, my))).find(|&(mx, my)| card.find_at(x, y, mx, my)).expect("a search field")
+        };
+        let click = |s: &mut Session, (mx, my): (i32, i32), world: &mut Frame, ui: &mut Frame| s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+        click(&mut s, (240, 200), &mut world, &mut ui);
+        assert_eq!(s.finding, None, "a click on the land");
+        let (x, y, card, _) = s.stats_panel(w as i32, h as i32).expect("the statistics");
+        click(&mut s, spot(x, y, &card), &mut world, &mut ui);
+        assert_eq!(s.finding, Some(0), "the statistics' field clicked");
+        s.stats = false;
+        let (x, y, card) = s.pinned_card(w as i32).expect("the barn's card");
+        click(&mut s, spot(x, y, &card), &mut world, &mut ui);
+        assert_eq!((s.finding, s.pinned), (Some(1), Some(barn)), "the barn's field clicked");
     }
 
     /// A good's minimum target on the statistics (the owner, 2026-12-01):
