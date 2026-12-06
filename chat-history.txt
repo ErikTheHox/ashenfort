@@ -5331,6 +5331,8 @@ still some shadow artifact on the running game [Image #3]. this is the frame rat
 
 == Session 25ce22bb (2026-12-06) ==
 right now i have people running back and forth between an old kitchen tent and to a barn in myu city center. they just move things back and forth, find out why and fix it
+I have an iron mine that i want to build on in my current save but "the dead holds this ground" but i killed them all, find out why, it is just by the coal mine the town has
+  Lair held: Cleared when none at home (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -6174,3 +6176,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-06 19:43 UTC  PR #361: The painted world at 4K: the land's textures worked out faster and kept while the view stands still, STATS' PAINTING row; no puff-shaped shadows from smoke in its last moment (a blend at no alpha laid its grey as the light on the painting)
 2026-12-06 20:02 UTC  PR #360: A camp left behind is brought no meals and, while kept, holds what it held - no more haulers to and fro between an old kitchen tent and a barn
 2026-12-06 20:08 UTC  PR #359: Painted felled trees - the trunk lying from its stump the way it fell (a broadleaf's or a spruce's), its crown at the end the tree's own picture in the season's look; the log stacks at camps and at buildings painted too
+2026-12-06 20:28 UTC  PR #363: A lair with none left at home is cleared - its ground free to build on, its stack left, its wanderers a free band; a lair never sends its last one out; a free band holds no ground
