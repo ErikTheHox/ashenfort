@@ -6,7 +6,8 @@
 //! `PLAN_OUT`:
 //!
 //! - `NAME_plan.png`, 512 px: what stands up of it (`world::stands_up`, not a
-//!   floor), in the materials' colours, white round it;
+//!   floor - but a stone quarry's pit, which is painted), in the materials'
+//!   colours, white round it;
 //! - `NAME_mask.png`, 512 px: those pixels white, the rest black;
 //! - `NAME_px.png`: the whole of it, floors too, a world pixel to a pixel.
 //!
@@ -16,7 +17,7 @@ use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
 use ashenfort::sim::building::{Kind, Pose};
 use ashenfort::sim::Game;
-use ashenfort::world::{floor, stands_up, World};
+use ashenfort::world::{floor, is_quarry, stands_up, World, G_ROCK, ORE_SULPHUR};
 
 #[test]
 #[ignore]
@@ -26,6 +27,17 @@ fn a_pictures_plan() {
     let q = PICTURES.iter().find(|q| q.file == format!("buildings/{name}")).expect("no such picture");
     let mut game = Game::with_world(World::blank(512), 1);
     game.locks_off = true;
+    // (A mine or a quarry stands on its node, on its ground: rock under a
+    // sulphur or a crystal mine, whose pit has none of its own.)
+    if let Some(ore) = q.kind.vein() {
+        let ground = if ore >= ORE_SULPHUR { G_ROCK } else { ore };
+        for y in 180..332 {
+            for x in 180..332 {
+                game.world.ground[y * 512 + x] = ground;
+            }
+        }
+        game.world.nodes = vec![(256.0, 256.0, ore)];
+    }
     // (A town hall first, well away.)
     game.place_built(Pose { kind: Kind::TownHall, span: 0, x: 430.0, y: 430.0, dx: 0.0, dy: 1.0, mirror: false }).expect("the hall");
     // (In its layout; a cottage's `span` is its garden's side, not its shape.)
@@ -50,7 +62,7 @@ fn a_pictures_plan() {
         for i in 0..n {
             let (sx, sy) = (off(i), off(j));
             let c = at((256.0 + sx).round() as i32, (256.0 + sy).round() as i32);
-            let up = first.contains(256.0 + sx, 256.0 + sy, 0.0) && stands_up(c) && !floor(c);
+            let up = first.contains(256.0 + sx, 256.0 + sy, 0.0) && stands_up(c) && (!floor(c) || is_quarry(c));
             plan.put_pixel(i, j, image::Rgb(if up { pal.mat[c as usize] } else { [255; 3] }));
             mask.put_pixel(i, j, image::Luma([if up { 255 } else { 0 }]));
         }
