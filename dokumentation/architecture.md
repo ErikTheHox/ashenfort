@@ -1927,7 +1927,7 @@ which keeps each farm's land in one piece. Further than `BORDER_FAR` (three bend
 `owns` gives the plain answer without the noise - it is asked for every pixel of a farm's reach
 (`open_room`, a sweep's `push`, `farm_potential`, the placing overlay): measured, a reach of 316 px
 square with four neighbours 0.19 ms the plain way, 0.61 ms now, 1.7 ms without the shortcut, and no
-difference in a tick (twelve farms 110 px apart, a year: mean 0.10 ms either way). `owns_bent` is
+difference in a tick (twelve farms 110 px apart, six tenths of a year: mean 0.10 ms either way). `owns_bent` is
 the long way, for the test that the two agree. The sowing splits a wheat farm's two crops by the
 same bent point (`Sweep::step`, `second`), and `farm_wanting_room` (whose land a felled tree stood
 on) asks by it too. Nothing of it is saved: an older save's fields stay as sown, and a strip that is

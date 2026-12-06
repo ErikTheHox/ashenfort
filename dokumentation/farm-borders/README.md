@@ -20,7 +20,11 @@ Three farms 40 px apart on open grass at the end of the sowing (`--headless --sc
   between the first farm's potatoes and the second farm's does not show: the same crop on both
   sides.)
 
-In the painted look, a wheat farm in a town of twenty houses (seed 3), its potatoes on the left:
+Both looks, the same ground (left the pixel art, right painted, F3): three farms 44 px apart,
+potatoes, hemp and wheat, half grown. The painted plants keep to the same lines, each farm's rows
+its own. (A test scene, not a played one: the farms set down south of a town of twenty houses
+on map seed 3, and their fields laid at one stage by a local rig - over the game's own rule,
+`land::owns`. The dark round them is the fog of war.)
 
 ![](painted.png)
 
