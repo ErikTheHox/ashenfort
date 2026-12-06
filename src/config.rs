@@ -3209,6 +3209,12 @@ pub const ZOOMS: [i32; 6] = [1, 2, 4, 8, 16, 32];
 /// the frame has crowns, not each tree its own picture - each step out has
 /// four times as many trees in view, and a tree is a few screen pixels.
 pub const FOREST_ZOOM: i32 = 4;
+/// The painted world, from this many world pixels to a frame pixel out: a
+/// field is its crop's tiled picture (`FIELD_TILE`); nearer, every plant is
+/// drawn by itself, in rows along its farm (`painted::field_rows`; the
+/// owner, 2026-12-06: "can we go back to handle more like individual
+/// plants") - a plant is 4 to 6 world pixels.
+pub const FIELD_ZOOM: i32 = 4;
 /// The painted woods from afar repeat every this many world pixels (512
 /// painted pixels, two to a world pixel).
 pub const FOREST_TILE: f32 = 256.0;

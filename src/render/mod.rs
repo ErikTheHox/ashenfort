@@ -1116,6 +1116,11 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
                     M_YARD => (255, 0),
                     // (A kitchen garden's beds dug earth, its plants drawn on it.)
                     C_GARDEN | M_GARDEN => (255, if snowed { 20 } else { 0 }),
+                    // (Near, a field's crop of any kind and age is tilled
+                    // soil, 9, its plants drawn on it one by one; stubble
+                    // 12 as ever. From `FIELD_ZOOM` out, each its tiled
+                    // picture: `field_of`.)
+                    c if z < crate::config::FIELD_ZOOM && is_crop(c) => (dirt_of(w.ground[i], wear), if snowed { 20 } else { 9 }),
                     c if cut[fx] == 2 && strip_cover(c) => (0, if c == M_MOAT { 8 } else { 7 }),
                     c => (dirt_of(w.ground[i], wear), if snowed { 20 } else { field_of(c).unwrap_or_else(|| land_of(w.ground[i])) }),
                 };
