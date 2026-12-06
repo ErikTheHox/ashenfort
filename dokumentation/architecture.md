@@ -3358,9 +3358,11 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   pixel is open, else 0; and `Renderer::land`, the window's texture for its ground there
   (`land_of`: 0 grass and earth, 1 to 4 rock, sand, gravel, paving, 5 and 6 shallow and deep
   water, 8 the sea; a moat's water 8, a strip 7; `field_of`: each crop young, growing and
-  ripe - wheat 9 to 11, potatoes 13 to 15, hemp 17 to 19 - stubble 12, a kitchen garden 16;
+  ripe - wheat 9 to 11, potatoes 13 to 15, hemp 17 to 19 - stubble 12;
   snow 20; a coal seam 21 and an iron vein 22). A crop, stubble, a garden and a work floor (`M_YARD`) are open too; a work floor
-  is bare earth there (`dirt` 255). **Snow** (part 6): `world_pixel` also says whether the
+  and a kitchen garden's beds are bare earth there (`dirt` 255), the garden's plants drawn
+  over it one by one before the buildings' pictures (`PLANTS`, `Painted::plants`, from
+  `garden_plants.png`: rows along each built cottage in view, those on a bed's pixels). **Snow** (part 6): `world_pixel` also says whether the
   frame would have drawn snow on an open pixel - open ground where `snow_lies` unworn (a
   stone road in its joints only, `cobble`, from `Pal::snow_road`, as the frame's), stubble
   and a garden as the frame whitens them, a cold roof (`takes_snow`, its warmth in the wear
@@ -3428,7 +3430,7 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      `ORE` shows a texel where alpha plus the seam's spread share passes 1, sharply, so toward
      a seam's edge its veins thin out, the finest first, and the broadest run a little into the
      rock round it - never past the rock (its share). Tinted as the rock. The fields are three more `LAND` passes, a
-     crop's looks each (`assets/painted/wheat_*` and stubble, `potato_*` and the garden,
+     crop's looks each (`assets/painted/wheat_*` and stubble, `potato_*`,
      `hemp_*`), repeating every `FIELD_TILE`; each pass its own material, as macroquad keeps a
      material's textures with it, not with each draw (one material drawn twice draws both
      with the last textures given it). `LAND`'s `keep` picks which of a texture's four
