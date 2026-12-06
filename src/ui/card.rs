@@ -578,6 +578,30 @@ impl Card {
         self.star.is_some() && (sx - 2..sx + n + 1).contains(&mx) && (sy - 2..sy + n + 2).contains(&my)
     }
 
+    /// The goods' figures that can be typed in, in the order Tab goes
+    /// through them: the statistics' minimum targets down the card, then a
+    /// store's targets down the list's left column and on down its right.
+    pub fn fields(&self) -> Vec<u8> {
+        let tallies = self.rows.iter().filter_map(|r| if let Row::Tally { cargo, .. } = r { Some(*cargo as u8) } else { None });
+        let (n, per) = (self.cells.len(), self.per_row.max(1));
+        let down = (0..per).flat_map(|col| (col..n).step_by(per)).filter(|&k| self.cells[k].kept.is_some()).map(|k| self.cells[k].cargo as u8);
+        tallies.chain(down).collect()
+    }
+
+    /// The field being typed into, if it is on this card: its top, down
+    /// from the card's own top, and its height.
+    pub fn typing_span(&self) -> Option<(i32, i32)> {
+        let mut ry = self.pad() + LINE + 5;
+        for row in &self.rows {
+            if let Row::Tally { typing: Some(_), .. } | Row::Order { typing: Some(_), .. } | Row::Cap { typing: Some(_), .. } = row {
+                return Some((ry, row.height()));
+            }
+            ry += row.height();
+        }
+        let k = self.cells.iter().position(|c| c.kept.as_ref().is_some_and(|k| k.typing.is_some()))?;
+        Some((self.pad() + self.cells_top() + self.cell_spots().0[k].1, self.cell_size().1))
+    }
+
     /// Which row (its index) is at height my, for a card drawn at y.
     pub fn row_at(&self, y: i32, my: i32) -> Option<usize> {
         let mut ry = y + self.pad() + LINE + 5;
@@ -934,7 +958,7 @@ impl Session {
     /// every good it has room for, to set what it gathers and sends - with
     /// targets, which it takes and how much of each it is to hold.
     /// Pointed at: what it holds or gathers, and whether it is nearly full.
-    fn store_card(&self, b: &Building, i: u16, pinned: bool) -> Card {
+    pub(super) fn store_card(&self, b: &Building, i: u16, pinned: bool) -> Card {
         // One with targets, pinned: its goods as lines, two side by side,
         // each with its box to bar it (the owner, 2026-12-02) and its target
         // (2026-12-03, in place of what it gathers and sends away).

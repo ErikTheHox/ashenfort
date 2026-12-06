@@ -5257,6 +5257,11 @@ but lakes is not fordable, or passable
 MNake rods on stone visible by making it darker
 Smoke has some artifacts in the end of it , it goes into shadow like looking
 i see it on selected buildings as well, that the green overlay disapears where there is smoke
+reserch how we can do the render better, how can we render the world faster, do we need the graphic card, if it is not used?
+it is the higher out world zooms i think on, tell me if you need a graphic card i can run on another machine
+when tabbing in the stats menu i want the next menu item to be selected. i mean next number input benth it. lets make this for all inputs in the game like yards, barns, producing buildings
+  Tab sets: Set it, then move (Recommended)
+  Direction: Both (Recommended)
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
@@ -6099,3 +6104,4 @@ lets make the game pixel perfect drop the pixel from the resolution setting.i st
 2026-12-06 09:38 UTC  PR #343: Pixel perfect - the pixel size setting gone; the zoom 8x, 4x, 2x, 1x, 0.5x, 0.25x, 0.125x screen pixels to a world pixel, a game opening at 1x, real pixels on any PC screen (wider than 2048 too) and never made coarser on a slow one; F8 opens on STATS (the zoom, frame, screen, frame times, threads, the town and the map); the sound hears 1x as close
 2026-12-06 09:55 UTC  PR #342: The yards edged with planks laid on their earth; the carpenter's and woodwright's work floor with a sawhorse, a box in its corner and its rail on posts; the barn under one shingled gable (no beams) and the forester's cutting line under a long shingled roof, both repainted; a save's standing ones drawn anew on loading
 2026-12-06 10:16 UTC  PR #344: A company of fewer than 20 soldiers camps in tents round its fire with its kitchen tent and wood pile: no fence, watchtowers or crates grow round it
+2026-12-06 10:20 UTC  PR #347: Tab in a typed figure sets it and types the next field below (Shift+Tab the one above, round): the statistics' min targets, barns' and yards' targets, workshops' orders, the debug tools' wave
