@@ -2143,13 +2143,17 @@ under `C_BUILDING`.
 
 ## Stone roads
 
-A stone road is drawn in cobbles (`render::cobble`, since 2026-11-24): the stones are the
-cells about points laid as a honeycomb - rows `COBBLE` (4 px) apart, every other row set over
-by half a stone - each strayed up to `COBBLE_STRAY` of that from its place; a pixel is its
-nearest stone's, or the joint where the next stone is less than `COBBLE_JOINT` further. Each
-stone has its own shade of the paved ground's, lighter on its north-west side and darker on
-the other; snow lies in the joints. Nothing in it goes by the road's direction (until then:
-cobbles of 2 x 2 in rows along the map's axes).
+A stone road is drawn in cut setts (`render::cobble`, since 2026-12-06, the owner's: "more
+cut stone"): rows `SETT_ROW` (4 px) apart across the map, the last pixel of each the joint;
+each row set over by half a stone from the last (`SETT_LONG / 2`, and a pixel more or not, by
+the row), and the joint at each stone's start (`SETT_LONG`, 7 px, apart) a pixel out of its
+place or not, so a stone is 4 to 8 px long and 3 high - all integer, from the pixel's own
+place. Each stone has its own shade of the paved ground's, lit along its top and left edges
+(the light is from the north-west) and darker along its bottom and right; snow lies in the
+joints. The rows go by the map's axes, not the road's (from 2026-11-24 till then: round
+cobbles in a honeycomb, each strayed from its place, the same whichever way a road ran;
+before that, cobbles of 2 x 2 in rows along the map's axes). Painted, the road is
+`assets/painted/paving.png`, setts in rows of the same size, made by `tools/paint_paving.py`.
 
 A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground layer; `is_laid`
 (an old road or a stone road) stands where an old road used to be checked by name, and

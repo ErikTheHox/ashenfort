@@ -1261,8 +1261,9 @@ Run by hand:
 
 - `sheep_flock_and_pigs_wander_inside_the_pen_smoothly`: A pen's flock and pigs stay inside its fence, none of them jumps or turns at once from one frame to the next, walking or grazing, and the flock does go about the pen.
 
-### `src/render/mod.rs` (1)
+### `src/render/mod.rs` (3)
 
+- `a_stone_road_is_laid_in_setts`: A stone road's setts (the owner, 2026-12-06: "more cut stone"): a joint row every SETT_ROW pixels, and along every row stones 4 to 8 px long between one-pixel joints.
 - `drawn_after_the_fog_is_marked`: While the window fogs the frame (`Renderer::gpu_fog`), what is drawn after the fog - the war map, the bubbles, the interface's marks - is marked, so the window leaves it unfogged; nothing before it is. A blend after it lies over the ground fogged first, as on the processor, so out of sight it does not show the ground unfogged.
 - `smoke_on_a_hole_keeps_its_light_and_lets_green_show`: Painted (a hollow frame), smoke blended onto a hole keeps the light there (`Frame::under`), and a selected building's green blended over faint smoke still shows nearly whole (the owner, 2026-12-06).
 
