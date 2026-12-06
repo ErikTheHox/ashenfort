@@ -5202,6 +5202,10 @@ Answered:
 but not harm the input people
 the imigrants should stay safe
 add some free floating enemies in between areas as well. we want enemies in the average world but not in the players safe ciirckle
+cabages in the backhouse garden look shit, the leaks or onion thing with a white bottom stem green top has to much angle tomato bushes are nice or the red berry bushes are realy nice
+Answered:
+  Cabbages: Repaint with PixelLab
+  Leeks: Splayed: replace them (Recommended)
 
 == Session 26336154 (2026-12-04) ==
 lets looktino where our combat system falls short, how can we make the interactions with the armies feal better, what are we missing compare to other games
