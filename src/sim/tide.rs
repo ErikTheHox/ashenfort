@@ -432,7 +432,7 @@ impl Game {
     /// goes on from there by itself, `step_skeleton`.)
     fn tide_mark(&self) -> u64 {
         self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).fold(0xcbf2_9ce4_8422_2325u64, |h, (i, b)| {
-            let up = if b.kind().laid() { (b.progress as u64 * 4 / b.kind().build_work().max(1) as u64).min(4) } else { 0 };
+            let up = if b.kind().laid() { (b.progress as u64 * 4 / b.pose.build_work().max(1) as u64).min(4) } else { 0 };
             let bits = (i as u64) ^ (b.kind() as u64) << 20 ^ (b.built as u64) << 28 ^ (b.broken as u64) << 29 ^ up << 30 ^ (b.pose.x.to_bits() as u64) << 33 ^ (b.pose.y.to_bits() as u64).rotate_left(11);
             (h ^ bits).wrapping_mul(0x100_0000_01B3)
         })

@@ -15,7 +15,7 @@ use ashenfort::config::{FIELD_TILE, FOG_LIGHT, FOREST_TILE, FOREST_ZOOM, IN_BROW
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
 use ashenfort::render::{palette, Camera, Frame, Renderer, Strip};
-use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::sim::building::{Kind, Pose, BRIDGE_HALF_WIDE};
 use ashenfort::sim::wall;
 use ashenfort::rng::{hash2, smoothstep};
 use ashenfort::time::Clock;
@@ -1249,8 +1249,9 @@ impl Painted {
                     Strip::Bridge(i) => {
                         let Some(b) = game.buildings.get(i as usize).and_then(|b| b.as_ref()) else { continue };
                         let p = b.pose;
-                        let (span, n) = (p.span as f32, (p.dy, -p.dx));
-                        (vec![(p.x - p.dx * span, p.y - p.dy * span, n.0, n.1, 0.0), (p.x + p.dx * span, p.y + p.dy * span, n.0, n.1, 2.0 * span)], 2, 17.0, 1.0)
+                        // (Its deck and rails: 17 px across till 2026-12-06.)
+                        let (span, n) = (p.front(), (p.dy, -p.dx));
+                        (vec![(p.x - p.dx * span, p.y - p.dy * span, n.0, n.1, 0.0), (p.x + p.dx * span, p.y + p.dy * span, n.0, n.1, 2.0 * span)], 2, 2.0 * BRIDGE_HALF_WIDE, 1.0)
                     }
                 };
                 // Its outer side (toward the dead) at the top of the picture.

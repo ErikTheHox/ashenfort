@@ -565,7 +565,8 @@ impl Lay<'_> {
             // and a trickle got in where the bank's pixels left a gap. The
             // owner, 2026-11-29: "make sure that moat works, that they can
             // traverse them".)
-            stands_up(c) && !(is_wall(c) && c != M_GATE && !is_stone_wall(c)) && c != M_MOAT && c != M_TRENCH && !(c == M_SITE && self.world.moat_bank(x, y))
+            // (Nor a stone bridge's deck: walked over as the wooden one's.)
+            stands_up(c) && !(is_wall(c) && c != M_GATE && !is_stone_wall(c)) && c != M_MOAT && c != M_TRENCH && !(c == M_SITE && self.world.moat_bank(x, y)) && !stone_deck(c)
         }
     }
 
@@ -3141,7 +3142,7 @@ impl Game {
                 continue;
             }
             if let Some(b) = self.buildings[i as usize].as_mut() {
-                let work = b.kind().build_work();
+                let work = b.pose.build_work();
                 b.progress = (b.progress + work.div_ceil(hours)).min(work);
                 // (Whole: what is left of its mending materials is used up.)
                 b.mend = b.mend.min(work - b.progress);
@@ -3155,7 +3156,7 @@ impl Game {
     /// (`breach`); anything else falls to a ruin.
     pub fn batter(&mut self, b: u16, blow: f32) {
         let Some(Some(bd)) = self.buildings.get(b as usize) else { return };
-        let work = bd.kind().build_work();
+        let work = bd.pose.build_work();
         let mut taken = ((work as f32 * blow) as u32).max(1);
         if bd.kind() == Kind::TownHall {
             // The town hall falls no sooner than HALL_FALL_TICKS after the
@@ -3218,7 +3219,7 @@ impl Game {
     /// stand built till now?
     pub(super) fn breach(&mut self, b: u16) -> bool {
         let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return false };
-        let work = bd.kind().build_work();
+        let work = bd.pose.build_work();
         let fell = bd.built;
         (bd.built, bd.broken) = (false, true);
         let (pose, style, progress, piece) = (bd.pose, bd.style, bd.progress as f32 / work as f32, bd.line.clone());
@@ -3990,6 +3991,26 @@ mod tests {
     const SIZE: usize = 4096;
     const MID: f32 = SIZE as f32 / 2.0;
     const HALF: f32 = 320.0;
+
+    /// A bridge is walked by the dead, of wood or upgraded to stone (whose
+    /// deck stands as a building's floor: the owner, 2026-12-06).
+    #[test]
+    fn the_dead_walk_a_stone_bridge() {
+        let mut world = World::blank(512);
+        for y in 0..512 {
+            for x in 240..270 {
+                world.ground[y * 512 + x] = G_WATER;
+            }
+        }
+        let mut game = Game::with_world(world, 1);
+        game.locks_off = true;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 150.5, y: 256.5, dx: 1.0, dy: 0.0 }).unwrap();
+        let p = game.bridge_across((220.0, 256.5), (300.0, 256.5)).ok().expect("a bridge");
+        let i = game.place_built(p).unwrap();
+        assert!(!game.walled(p.x, 256.5), "the wooden deck");
+        game.upgraded(i).unwrap();
+        assert!(!game.walled(p.x, 256.5), "the stone deck");
+    }
 
     /// Rock on a blank map, x and y in the ranges given.
     fn rock(world: &mut World, xs: std::ops::Range<f32>, ys: std::ops::Range<f32>) {

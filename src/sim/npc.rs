@@ -2068,9 +2068,9 @@ impl Game {
             && n.carry > 0
             && let Some(Some(b)) = self.buildings.get_mut(n.at as usize)
             && b.upgrading
-            && let Some(k) = b.kind().upgrade_cost().iter().position(|&(c, _)| c == n.cargo)
+            && let Some(k) = b.pose.upgrade_cost().iter().position(|&(c, _)| c == n.cargo)
         {
-            let put = (n.carry as u32).min(b.kind().upgrade_cost()[k].1.saturating_sub(b.up_goods[k] as u32));
+            let put = (n.carry as u32).min(b.pose.upgrade_cost()[k].1.saturating_sub(b.up_goods[k] as u32));
             b.up_goods[k] += put as u16;
             n.carry -= put as u8;
             n.drop = NONE;
@@ -2815,7 +2815,7 @@ impl Game {
         // being upgraded: the haulers' list is made anew each round.)
         if loads && best == NONE {
             let for_upgrade = |h: &Haul| {
-                h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| b.upgrading && b.kind().upgrade_cost().iter().any(|&(c, _)| c == h.cargo))
+                h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| b.upgrading && b.pose.upgrade_cost().iter().any(|&(c, _)| c == h.cargo))
             };
             if let Some((k, h)) = self.hauls.iter().enumerate().filter(|(_, h)| for_upgrade(h)).max_by(|a, b| worth(a.1).total_cmp(&worth(b.1))) {
                 (best, best_d, haul, why) = (h.from, -2.0, Some(k), super::explain::Errand::UpgradeLoad);
@@ -2901,7 +2901,7 @@ impl Game {
         // UPGRADE_BUILDERS at it (since 2026-11-26).
         for &u in self.upgrades.iter().filter(|_| haul.is_none() && !dedicated) {
             let Some(b) = self.buildings.get(u as usize).and_then(|b| b.as_ref()) else { continue };
-            let there = b.kind().upgrade_cost().iter().zip(b.up_goods).all(|(&(_, k), have)| have as u32 >= k);
+            let there = b.pose.upgrade_cost().iter().zip(b.up_goods).all(|(&(_, k), have)| have as u32 >= k);
             if b.upgrading && b.builders < UPGRADE_BUILDERS && there && dist2(b) < best_d {
                 (best, best_d, why) = (u, dist2(b), super::explain::Errand::Upgrade);
             }
@@ -4284,7 +4284,8 @@ impl Game {
     }
 
     /// One tick of a builder working in a building's upgrade (as a roofer
-    /// works a roof): UPGRADE_WORK ticks of work in all, by however many are
+    /// works a roof): UPGRADE_WORK ticks of work in all (a bridge's by its
+    /// length, `Pose::upgrade_work`), by however many are
     /// at it; done, the building is upgraded (`Game::upgraded`).
     fn upgrade_work(&mut self, n: &mut Npc, phase: Phase, day: u32, my_turn: bool) {
         if my_turn && (phase != Phase::Day || self.has_work(n.job)) {
@@ -4302,7 +4303,7 @@ impl Game {
             return;
         }
         b.up_work += 1;
-        if b.up_work >= UPGRADE_WORK {
+        if b.up_work >= b.pose.upgrade_work() {
             let _ = self.upgraded(site);
             self.leave_errand(n);
             (n.state, n.timer) = (State::Wait, 0);
@@ -4321,7 +4322,7 @@ impl Game {
         self.drift(n, 0.6);
         let pace = self.build_pace(n);
         let Some(Some(b)) = self.buildings.get_mut(n.site as usize) else { return };
-        let work = b.kind().build_work();
+        let work = b.pose.build_work();
         let free = b.kind().mended_with().is_none();
         let done = if free { pace } else { pace.min(b.mend) };
         b.progress = (b.progress + done).min(work);
@@ -5010,9 +5011,9 @@ impl Game {
         // Building uses up wood and stone as it goes: the trees felled on the
         // site first, then what has been carried to it (`haul::supplies`) -
         // or, for the town hall, what it holds. With none there the work waits.
-        let work = b.kind().build_work();
+        let work = b.pose.build_work();
         let due = due_next(b);
-        let costs = b.kind().build_costs();
+        let costs = b.pose.build_costs();
         let site = n.site;
         if !self.can_build(site) {
             return;
@@ -5193,7 +5194,7 @@ impl Game {
             return false;
         }
         let here = |c: Cargo| if self.keeps_stock(site) { self.held_at(site, c) } else { b.goods[c as usize] };
-        b.kind().build_costs().into_iter().zip(due_next(b)).all(|((c, _), due)| !due || here(c) > 0 || (c == Cargo::Wood && b.felled > 0))
+        b.pose.build_costs().into_iter().zip(due_next(b)).all(|((c, _), due)| !due || here(c) > 0 || (c == Cargo::Wood && b.felled > 0))
     }
 
     /// Like `drift`, but round the workplace rather than into it: when the
@@ -5643,8 +5644,8 @@ impl Game {
 /// Whether the next step of work on a site uses up a unit of each of its
 /// building goods (`Kind::build_costs`).
 pub(super) fn due_next(b: &Building) -> [bool; super::building::BUILD_GOODS] {
-    let work = b.kind().build_work();
-    b.kind().build_costs().map(|(_, cost)| (b.progress + 1) * cost / work > b.progress * cost / work)
+    let work = b.pose.build_work();
+    b.pose.build_costs().map(|(_, cost)| (b.progress + 1) * cost / work > b.progress * cost / work)
 }
 
 /// A cannon maker between casts (none begun: `dig` 0): its founders fill

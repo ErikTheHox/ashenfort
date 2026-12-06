@@ -115,7 +115,7 @@ impl Game {
             pending[b.kind() as usize] += !b.built as usize;
             // Wood already spoken for by sites under way.
             if !b.built {
-                let (cost, work) = (b.kind().wood_cost(), b.kind().build_work());
+                let (cost, work) = (b.pose.build_costs()[0].1, b.pose.build_work());
                 promised += cost - b.progress * cost / work;
             }
             match b.kind() {
@@ -1659,8 +1659,7 @@ impl Game {
             // Centred on the channel, a few pixels onto each bank, its door
             // on the bank the village can reach.
             let (mx, my) = (x + ux * (ahead - behind) / 2.0, y + uy * (ahead - behind) / 2.0);
-            let half = ((span / 2.0).ceil() as u8 + BRIDGE_ONTO_LAND).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
-            let end = half as f32 + 1.0;
+            let end = (span / 2.0).ceil() + BRIDGE_ONTO_LAND as f32 + 1.0;
             let (dx, dy) = match (far.reaches(mx + ux * end, my + uy * end), far.reaches(mx - ux * end, my - uy * end)) {
                 (true, false) => (ux, uy),
                 (false, true) => (-ux, -uy),
@@ -1674,7 +1673,9 @@ impl Game {
             if self.nav.cost_at(fx as i32 / CELL as i32, fy as i32 / CELL as i32) == 0 {
                 continue;
             }
-            let pose = Pose { mirror: false, span: half, kind: Kind::Bridge, x: mx.floor() + 0.5, y: my.floor() + 0.5, dx, dy };
+            // (Laid as the player's are: its corners on the banks, its door
+            // on the near one.)
+            let Ok(pose) = self.bridge_across((mx + dx * end, my + dy * end), (fx, fy)) else { continue };
             if self.zoned(&pose) && self.check_place(&pose).is_ok() {
                 best = Some((score, pose));
             }
@@ -1692,20 +1693,58 @@ impl Game {
         })
     }
 
-    /// A bridge fitted to the water under it: just long enough to reach
-    /// BRIDGE_ONTO_LAND pixels onto each bank along its axis.
-    pub fn fit_bridge(&self, mut pose: Pose) -> Pose {
+    /// A bridge across the water between `a` and `b`, as the player drags
+    /// one (the owner, 2026-12-06): along the line from one to the other,
+    /// from the first water on it to the last - on past an end let go in
+    /// the water, to its bank - and BRIDGE_ONTO_LAND onto each bank past
+    /// where the deck's whole width is out of the water, so both corners of
+    /// each end rest on the bank. Wherever an end is let go, in the water
+    /// or far up the land, it lands there. Water is a river's, a lake's or
+    /// a stream's. Its door is at `a`'s end, unless only `b`'s is reached
+    /// by the village. Err: the line from `a` to `b` as a bridge, to show,
+    /// and why it cannot be.
+    pub fn bridge_across(&self, a: (f32, f32), b: (f32, f32)) -> Result<Pose, (Pose, &'static str)> {
         let w = &self.world;
-        let wet = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_water(w.ground[w.idx(x as usize, y as usize)]);
-        let longest = 2 * BRIDGE_LONGEST as i32;
-        let run = |s: f32| (1..=longest).take_while(|&k| wet(pose.x + pose.dx * s * k as f32, pose.y + pose.dy * s * k as f32)).count() as f32;
-        // Only over water: on dry land (or chained from another bridge) it keeps its full length.
-        if wet(pose.x, pose.y) {
-            let (ahead, behind) = (run(1.0), run(-1.0));
-            let half = (ahead.max(behind) as u8 + BRIDGE_ONTO_LAND).clamp(BRIDGE_SHORTEST, BRIDGE_LONGEST);
-            pose.span = half;
+        // (From the pixels' middles: the same bridge wherever in them.)
+        let (a, b) = ((a.0.floor() + 0.5, a.1.floor() + 0.5), (b.0.floor() + 0.5, b.1.floor() + 0.5));
+        let (lx, ly) = (b.0 - a.0, b.1 - a.1);
+        let len = (lx * lx + ly * ly).sqrt();
+        let (ux, uy) = if len > 0.0 { (lx / len, ly / len) } else { (0.0, 1.0) };
+        // The bridge from `from` to `to` along the line, its door at `a`'s end
+        // unless only `b`'s is reached.
+        let laid = |from: f32, to: f32| {
+            let mid = (from + to) / 2.0;
+            let half = ((to - from) / 2.0).ceil().clamp(BRIDGE_SHORTEST as f32, BRIDGE_LONGEST as f32);
+            let (x, y) = ((a.0 + ux * mid).floor() + 0.5, (a.1 + uy * mid).floor() + 0.5);
+            let reached = |t: f32| self.far.as_ref().is_some_and(|f| f.reaches(x + ux * (t - mid), y + uy * (t - mid)));
+            let back = reached(to + 1.0) && !reached(from - 1.0);
+            let (dx, dy) = if back { (ux, uy) } else { (-ux, -uy) };
+            Pose { mirror: false, span: half as u8, kind: Kind::Bridge, x, y, dx, dy }
+        };
+        let wet_px = |x: f32, y: f32| {
+            w.inside(x as i32, y as i32) && {
+                let g = w.ground[w.idx(x as usize, y as usize)];
+                is_water(g) || g == G_DITCH
+            }
+        };
+        // Water anywhere across the deck's width, `t` along the line from `a`.
+        let side = BRIDGE_HALF_WIDE as i32;
+        let wet = |t: i32| {
+            let (cx, cy) = (a.0 + ux * t as f32, a.1 + uy * t as f32);
+            (-side..=side).any(|k| wet_px(cx - uy * k as f32, cy + ux * k as f32))
+        };
+        let (end, most) = (len as i32, BRIDGE_WATER_MOST as i32 + 2);
+        let Some(first) = (0..=end).find(|&t| wet(t)) else { return Err((laid(0.0, len), "A BRIDGE MUST CROSS WATER")) };
+        let last = (first..=end).rev().find(|&t| wet(t)).unwrap_or(first);
+        // (An end let go in the water: on to its bank.)
+        let first = if first == 0 { (1..=most).map(|k| -k).take_while(|&t| wet(t)).last().unwrap_or(0) } else { first };
+        let last = if last == end { (end + 1..=end + most).take_while(|&t| wet(t)).last().unwrap_or(end) } else { last };
+        let onto = BRIDGE_ONTO_LAND as f32;
+        let pose = laid(first as f32 - onto, last as f32 + onto);
+        if (last - first + 1) as f32 > BRIDGE_WATER_MOST {
+            return Err((pose, "TOO WIDE: AT MOST 160 PX OF WATER"));
         }
-        pose
+        Ok(pose)
     }
 
     /// A fire pit near a home that has none within reach - while the
