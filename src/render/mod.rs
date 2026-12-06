@@ -544,6 +544,7 @@ impl Renderer {
         let mut beasts = (self.painted && cam.zoom == 1).then_some(&mut self.beasts);
         life::clutter_pass(game, cam, &pal, self.painted, beasts.as_deref_mut(), frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
+        life::site_stakes_pass(game, cam, &pal, frame);
         animals_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
         horses_pass(game, cam, self.time, dt, &mut self.gin, beasts.as_deref_mut(), frame);
         camps_pass(game, cam, flicker, frame);

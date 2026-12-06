@@ -16653,3 +16653,48 @@ fn a_painted_site_rises_with_its_work() {
     game.buildings[id].as_mut().unwrap().progress = work;
     assert_eq!(draw(&game).0, Some(1.0), "finished");
 }
+
+/// A site is staked out (the owner, 2026-12-06: a building going up had no
+/// edge to see): a dashed cord round its footprint, a pixel outside it, in
+/// both looks - painted, the cord's own pixels over the painting - and none
+/// once it stands.
+#[test]
+fn a_site_is_staked_out_till_it_stands() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    let mut game = Game::with_world(World::blank(256), 1);
+    (game.autonomy, game.locks_off) = (false, true);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 60.5, y: 60.5, dx: 0.0, dy: 1.0 }).unwrap();
+    let pose = Pose { mirror: false, span: 0, kind: Kind::Warehouse, x: 128.5, y: 128.5, dx: 0.0, dy: 1.0 };
+    let id = game.place(pose).unwrap() as usize;
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        frame
+    };
+    // The ring a pixel outside the footprint, as the frame has it.
+    let ring = |f: &Frame| {
+        let mut px = Vec::new();
+        pose.pixels(1.0, |x, y, _, _| {
+            if !pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0) {
+                px.push(f.px[((y - 80) * 96 + x - 80) as usize]);
+            }
+        });
+        px
+    };
+    // Painted, the cord lies on the open frame, see-through: two pixels
+    // in three of the ring.
+    let cord = |f: &Frame| ring(f).iter().filter(|p| p[3] == 200).count();
+    let (painted, all) = (draw(&game, true), ring(&draw(&game, true)).len());
+    let n = cord(&painted);
+    assert!(n * 2 >= all && n < all, "a dashed cord round the site, painted: {n} of {all} pixels");
+    // The pixel look: the same pixels changed, against the frame with it built.
+    let site = draw(&game, false);
+    game.buildings[id].as_mut().unwrap().built = true;
+    assert_eq!(cord(&draw(&game, true)), 0, "none once it stands");
+    let built = draw(&game, false);
+    let changed = ring(&site).iter().zip(ring(&built)).filter(|(a, b)| **a != *b).count();
+    assert!(changed * 2 >= all, "a cord round the site in the pixel look: {changed} of {all} pixels of the ring differ");
+}
