@@ -3397,6 +3397,8 @@ impl Session {
             // under it (`Frame::under`, read by the painting).
             world.under.clear();
             world.under.resize(if zoomed.under.is_empty() { 0 } else { vw * vh }, [0; 4]);
+            // (And what is drawn on it from here on comes after the fog too.)
+            world.after = zoomed.after;
             for y in 0..vh {
                 let row = (y / 2).min(wfh - 1) * wfw;
                 for x in 0..vw {

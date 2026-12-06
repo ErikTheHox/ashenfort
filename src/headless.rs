@@ -5156,6 +5156,9 @@ fn frames(args: &Args) {
     }
     // (As in the window: no tick waits for the fields, the unseen stepped less often.)
     (session.game.never_wait, session.game.lod) = (true, true);
+    // (And as in the window, the fog of war left to the graphics card -
+    // `AF_CPU_FOG` as `--cpu-fog`, drawn here.)
+    session.renderer.gpu_fog = std::env::var("AF_CPU_FOG").is_err();
     let mut frame = Frame::new(1920 / scale as usize, 1080 / scale as usize);
     let mut ui = Frame::layer(1920 / UI_SCALE as usize, 1080 / UI_SCALE as usize, UI_DETAIL);
     let input = Input { mx: ui.w as i32 / 2, my: ui.h as i32 / 2, ..Default::default() };

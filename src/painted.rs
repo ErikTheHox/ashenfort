@@ -11,7 +11,7 @@
 //! shadows) and fogged as the frame is (`render::fog`). The frame is drawn
 //! over it as it always is.
 
-use ashenfort::config::{FIELD_TILE, FOG_LIGHT, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, ORE_FADE, ORE_TILE, PAINTED_CROWN, PAINTED_TILE, SEASON_DAYS, SIGHT_CELL, TREE_CELL, TREE_R_STEP};
+use ashenfort::config::{FIELD_TILE, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, ORE_FADE, ORE_TILE, PAINTED_CROWN, PAINTED_TILE, SEASON_DAYS, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
 use ashenfort::render::{palette, Camera, Frame, Renderer, Strip};
@@ -27,7 +27,7 @@ use rayon::prelude::*;
 
 /// The engine's quads, as its own shader takes them: the place on the
 /// texture and the colour they are drawn in.
-const VERTEX: &str = "#version 100
+pub(crate) const VERTEX: &str = "#version 100
 attribute vec3 position;
 attribute vec2 texcoord;
 attribute vec4 color0;
@@ -500,14 +500,11 @@ pub struct Painted {
     /// What is painted, before the light and the fog (`SHADE`), the
     /// window's size.
     painting: Option<RenderTarget>,
-    /// The sight squares in view (`SHADE`'s `fog`).
-    fog: Option<Texture2D>,
-    fog_bytes: Vec<u8>,
 }
 
 /// A texture of the frame's size, made anew when the frame's size changes,
 /// else written over; smoothed between its pixels.
-fn upload(slot: &mut Option<Texture2D>, w: usize, h: usize, bytes: &[u8]) {
+pub(crate) fn upload(slot: &mut Option<Texture2D>, w: usize, h: usize, bytes: &[u8]) {
     match slot {
         Some(t) if t.width() as usize == w && t.height() as usize == h => t.update_from_bytes(w as u32, h as u32, bytes),
         _ => {
@@ -1061,15 +1058,15 @@ impl Painted {
             lands: Default::default(),
             land_bytes: Default::default(),
             painting: None,
-            fog: None,
-            fog_bytes: Vec::new(),
         }
     }
 
     /// Paints the world under `frame` (as the window lays it, `px` screen
     /// units to a frame pixel): the frame is drawn over it after. Magnified
-    /// (`m` 2), the frame shows each pixel of the world's as m x m.
-    pub fn draw(&mut self, game: &Game, cam: &Camera, frame: &Frame, renderer: &Renderer, px: f32, m: usize) {
+    /// (`m` 2), the frame shows each pixel of the world's as m x m. Fogged
+    /// by `fog`'s sight squares (`FogShade::look_out`, made for the view
+    /// first).
+    pub fn draw(&mut self, game: &Game, cam: &Camera, frame: &Frame, renderer: &Renderer, px: f32, m: usize, fog: &crate::fog_shade::FogShade) {
         let (fw, fh, px) = (frame.w / m, frame.h / m, px * m as f32);
         let dirt = &renderer.dirt;
         if dirt.len() != fw * fh {
@@ -1144,7 +1141,6 @@ impl Painted {
         }
         let (ox, oy) = cam.origin(fw, fh);
         let z = cam.zoom as f32;
-        self.look_out(game, (ox, oy), (fw as f32 * z, fh as f32 * z));
         let Some(light) = &self.light else { return };
         let whole = DrawTextureParams { dest_size: Some(vec2(fw as f32 * px, fh as f32 * px)), ..Default::default() };
         // All of it drawn to the painting, to be lit and fogged at the end.
@@ -1438,11 +1434,10 @@ impl Painted {
 
         // Onto the window, lit and fogged.
         set_default_camera();
-        let (Some(painting), Some(fog)) = (painting, &self.fog) else { return };
+        let (Some(painting), Some(_)) = (painting, fog.texture()) else { return };
         gl_use_material(&self.shade);
         self.shade.set_texture("painting", painting.texture);
-        self.shade.set_texture("fog", fog.clone());
-        self.shade.set_uniform("fog_light", FOG_LIGHT as f32 / 512.0);
+        fog.set_on(&self.shade);
         draw_texture_ex(light, 0.0, 0.0, WHITE, whole);
         gl_use_default_material();
     }
@@ -1576,31 +1571,6 @@ impl Painted {
             }
         }
         gl_use_default_material();
-    }
-
-    /// The sight squares over the view from `origin`, `span` world pixels
-    /// across, into `fog`: how well each is seen and whether it is
-    /// explored (`Sight::shown`, `Sight::lit`), and where on it the view
-    /// lies (`SHADE`). Their middles are its pixels', so it is smoothed
-    /// between them as `render::fog` smooths.
-    fn look_out(&mut self, game: &Game, origin: (i32, i32), span: (f32, f32)) {
-        let (n, shown, lit) = (game.sight.n.max(1), &game.sight.shown, &game.sight.lit);
-        let cell = SIGHT_CELL as f32;
-        let first = |o: i32| ((o as f32 / cell - 0.5).floor().max(0.0) as usize).min(n - 1);
-        let last = |o: i32, s: f32| ((((o as f32 + s) / cell) - 0.5).ceil().max(0.0) as usize).min(n - 1);
-        let (x0, y0) = (first(origin.0), first(origin.1));
-        let (w, h) = (last(origin.0, span.0) - x0 + 1, last(origin.1, span.1) - y0 + 1);
-        self.fog_bytes.clear();
-        for y in y0..y0 + h {
-            for x in x0..x0 + w {
-                let at = |v: &[u8]| v.get(y * n + x).copied().unwrap_or(255);
-                self.fog_bytes.extend([at(shown), at(lit), 0, 255]);
-            }
-        }
-        upload(&mut self.fog, w, h, &self.fog_bytes);
-        let (w, h) = (w as f32, h as f32);
-        self.shade.set_uniform("fog_at", vec2((origin.0 as f32 / cell - x0 as f32) / w, (origin.1 as f32 / cell - y0 as f32) / h));
-        self.shade.set_uniform("fog_span", vec2(span.0 / cell / w, span.1 / cell / h));
     }
 
     /// What is drawn next goes over the painting with its alpha left whole

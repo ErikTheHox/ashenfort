@@ -3024,6 +3024,28 @@ line drawn out: `line_out`).
 
 ## Renderer
 
+**The fog of war by the graphics card** (since 2026-12-06; the owner: "reserch how we can do the
+render better, how can we render the world faster" - the first of the passes over every pixel
+moved off the processor, [performance-plan.md](performance-plan.md), *The render on the graphics
+card*). In the window `Renderer::gpu_fog` is on: `render` leaves out `fog::fog_pass`, and the
+window lays the frame with `FogShade::draw` (`src/fog_shade.rs`), whose shader `FRAME` fogs each
+screen pixel as `fog::fogged` does, from the sight squares over the view (`FogShade::look_out`:
+a texture of them, `Sight::shown` red and `Sight::lit` green, smoothed by the card between their
+middles; 255 where there are none, so no fog before the hall is marked out or with `no_fog`).
+The painted world's `SHADE` reads the same texture. What is drawn after the fog - the war map,
+the speech bubbles, and the interface's marks on the world (selection, wall plans, ghosts) - is
+marked: from the fog on, `render` sets `Frame::after`, and a solid pixel drawn while it is set
+gets alpha `AFTER_FOG` (254; the light pass has turned every `EMISSIVE` 254 to 255 by then), which
+`FRAME` lays unfogged and whole. (A see-through blend onto a painted hole stays see-through and
+is fogged with the painting under it; on the processor it was not. Only seen out of sight in the
+painted look.) The magnified view's copy keeps the mark (`world.after = zoomed.after`).
+`--cpu-fog` draws it on the processor as before, to compare; the headless pictures and the
+tests always do (no window), but for `--scenario frames`, which times the window's loop and
+leaves it out as the window does (`AF_CPU_FOG=1` puts it back). Checked 2026-12-06 with paused
+`--selftest` frames, both ways, in both looks, near, far, magnified and at the edge of sight:
+the same to within 2 of 255 in every channel. Not measured on a real graphics card: under the
+VM's software rendering the card's work is the processor's too.
+
 The world's framebuffer is the window divided by the view's scale: zoomed all the way in (but
 for the magnified step) `config::NEAREST` (4) screen pixels to a world pixel, 480×270 at 1080p.
 
@@ -3506,7 +3528,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   9. The light and the fog (`SHADE`): all of the above is drawn to `Painted::painting`, a
      render target of the window's size, cleared black; `SHADE` lays it on the window
      multiplied by the light texture and fogged as `render::fog::fogged` fogs the frame, by
-     `Painted::fog` - the sight squares over the view, how well each is seen (red) and
+     `FogShade`'s texture (`src/fog_shade.rs`, made once a frame by the window for the
+     painting and the frame alike; `Painted::fog` till 2026-12-06) - the sight squares over
+     the view, how well each is seen (red) and
      whether it is explored (green), smoothed between their middles as `fog_pass` does.
      `fog_pass` leaves a hollow frame's open pixels alone (since 2026-12-05: before, the
      light was fogged, which dimmed the painting but left its colour).
