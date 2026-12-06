@@ -10013,8 +10013,8 @@ fn the_wheel_zooms_and_f_flips() {
 /// Zooming out keeps as many pixels as the screen has: the frame's pixels
 /// shrink first - 4, 2, then 1 screen pixel - and only then does each stand
 /// for more of the world; each step shows twice the world across, the spot
-/// under the mouse stays under it, and a change of the pixel-size setting
-/// or of the finest allowed keeps the step.
+/// under the mouse stays under it, and a change of the finest allowed keeps
+/// the step.
 #[test]
 fn zooming_out_keeps_the_pixels() {
     use ashenfort::render::{view_ladder, Frame};

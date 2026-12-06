@@ -3134,12 +3134,27 @@ pub const PEOPLE_PER_HUNTER: usize = 8;
 pub const TRAIL_LENGTH: usize = 40;
 
 // --- Rendering -------------------------------------------------------------
-/// If drawing the world at the finest pixels the screen allows takes more
-/// than DRAW_SLOW_MS a frame (on average), the window doubles its pixels;
-/// once it takes less than a fifth of that, it halves them again.
+/// In a browser, if drawing the world at the finest pixels the window
+/// allows takes more than DRAW_SLOW_MS a frame (on average), it doubles its
+/// pixels; once it takes less than a fifth of that, it halves them again.
+/// (On a PC never since 2026-12-06: a world pixel at 1x is one screen
+/// pixel, however long it takes - `NEAREST`.)
 pub const DRAW_SLOW_MS: f32 = 20.0;
-/// Screen pixels per world framebuffer pixel (F2 cycles).
-pub const PIXEL_SCALES: [u32; 5] = [4, 5, 6, 2, 3];
+/// Screen pixels to a world pixel at the view's nearest step (`view_ladder`),
+/// before the one magnified past it, twice that: the zoom's steps are 8, 4,
+/// 2, 1, 1/2, 1/4 and 1/8 screen pixels to a world pixel, and a game opens
+/// at 1 - real pixels (the owner, 2026-12-06: "lets make the game pixel
+/// perfect drop the pixel from the resolution setting ... from 1x that
+/// should be the golden standard"; the pixel size setting, 2 to 6, is gone).
+pub const NEAREST: u32 = 4;
+/// In a browser the nearest step is the first of these at which the frame
+/// has no more pixels than BROWSER_FRAME_PX.
+pub const BROWSER_PIXELS: [u32; 3] = [4, 5, 6];
+/// The widest and highest the frame (the world as drawn, a pixel to each of
+/// its pixels at 1x) may be: on a PC more than a screen has, so that 1x is
+/// real pixels on a 4K one too (2048 till 2026-12-06: on a screen wider
+/// than that, a world pixel was never less than two screen pixels across).
+pub const FRAME_MAX: usize = if IN_BROWSER { 2048 } else { 8192 };
 /// The most of the title's town a window shows, in its pixels (the owner,
 /// 2026-11-27: "support 4k screens"): the town is laid out to fill this,
 /// and a finer pixel size than fits it is made coarser on the title - a

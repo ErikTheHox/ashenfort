@@ -583,7 +583,8 @@ impl Npc {
         self.worn_out > day as i32
     }
 
-    /// A newcomer on the way in, or a guest: spared by the lairs' dead.
+    /// A newcomer on the way in, or a guest: spared by the lairs' dead, and
+    /// none of the town's sight (`seen_now`).
     pub fn newcomer(&self) -> bool {
         self.guest || self.on_the_way()
     }

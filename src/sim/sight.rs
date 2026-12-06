@@ -36,7 +36,7 @@ impl Game {
             self.sight.army = self.army_bodies();
             self.sight.n = self.world.size.div_ceil(SIGHT_CELL);
             (self.sight.made, self.sight.hall) = (tick, self.hall);
-            self.sight.seen = if self.debug.no_fog { Vec::new() } else { self.seen_now(false) };
+            self.sight.seen = if self.debug.no_fog { Vec::new() } else { self.seen_now() };
             for k in 0..self.lairs.len() {
                 self.lairs[k].found |= !self.debug.no_fog && !self.lairs[k].band && self.lairs[k].asleep.iter().any(|s| self.sees(s.x, s.y));
             }
@@ -63,7 +63,7 @@ impl Game {
 
     /// Adds what the town's own see to the land explored.
     pub(super) fn explore(&mut self) {
-        let seen = self.seen_now(true);
+        let seen = self.seen_now();
         self.explored.iter_mut().zip(seen).for_each(|(e, v)| *e = (*e).max(v));
     }
 
@@ -104,9 +104,11 @@ impl Game {
         self.musters.iter().filter_map(middle).collect()
     }
 
-    /// How well each square is seen - `exploring`, not by newcomers and guests
-    /// on the roads (they would open the map by themselves).
-    fn seen_now(&self, exploring: bool) -> Vec<u8> {
+    /// How well each square is seen - not by newcomers and guests on the
+    /// roads: they would open the map by themselves, and light the dark
+    /// round them on the way in (the owner, 2026-12-06: none till they reach
+    /// the town hall).
+    fn seen_now(&self) -> Vec<u8> {
         let n = self.world.size.div_ceil(SIGHT_CELL);
         // Who looks out from each square, by how far they see.
         let mut from = [vec![false; n * n], vec![false; n * n], vec![false; n * n]];
@@ -123,7 +125,7 @@ impl Game {
                 _ => look(0, b.pose.x, b.pose.y),
             }
         }
-        self.npcs.iter().filter(|p| p.visible() && !(exploring && (p.guest || p.on_the_way()))).for_each(|p| look(0, p.x, p.y));
+        self.npcs.iter().filter(|p| p.visible() && !p.newcomer()).for_each(|p| look(0, p.x, p.y));
         self.soldiers.iter().filter(|p| p.visible()).for_each(|p| look(1, p.x, p.y));
         let mut seen = vec![0u8; n * n];
         for (from, far) in from.iter().zip(SIGHT) {

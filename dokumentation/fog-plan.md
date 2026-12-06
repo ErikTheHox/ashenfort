@@ -9,7 +9,10 @@ the debug menu".
 
 - **Land:** black till one of the town's own has seen it (the owner, 2026-12-04: "exploration will be
   needed"; all of it seen from the start till then), on the map and the minimap. Once seen it stays known:
-  grey and dim where none of them are near. Newcomers and guests on the roads explore nothing.
+  grey and dim where none of them are near. Newcomers and guests on the roads explore nothing,
+  and since 2026-12-06 see nothing either: no light round them on the way in, so in the dark they are
+  dark too (the owner: "imigrants will not have reveal anti shadow untill they reached town"). At the
+  town hall's door they are of the village and see as the rest.
 - **Building:** only on explored land, for you and the villagers (NOT EXPLORED YET); the villagers open
   mines only on ore that has been found.
 - **Saves from before** know the whole map.

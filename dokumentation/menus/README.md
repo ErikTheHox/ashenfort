@@ -10,14 +10,14 @@ Shots from the `menus` headless scenario (`--scenario menus`).
 | `load.png` | The list LOAD opens: the save, with its day and people; the autosave, from before saves carried over (2026-11-24), greyed: TOO OLD TO LOAD; and, its file in the save folder, the peaceful town (2026-11-29). |
 | `new_game.png` | The new game page as it opens (2026-11-23; the dead's difficulty the third row till 2026-11-25, the first wave's day since 2026-11-28): the map, its size and the first wave, each a row of three with the one picked rimmed in gold - a valley, normal, DEFAULT - what is picked in four lines, and START (the mouse on it) and BACK. |
 | `new_game_later.png` | The same with +12 DAYS picked, the mouse on +6 DAYS (2026-11-28), and map 40417 typed in MAP NO. (2026-12-05). |
-| `sound_list.png` | The sound list (F8, 2026-11-23; since 2026-11-29 the AUDIO tab of the debug tools, their three tabs over its own): HEARD, with two sounds locked at the top, a bed and the tune going on, and the sounds started below, the newest still sounding. |
+| `sound_list.png` | The sound list (F8, 2026-11-23; since 2026-11-29 the AUDIO tab of the debug tools, their tabs over its own - four since 2026-12-06, STATS first): HEARD, with two sounds locked at the top, a bed and the tune going on, and the sounds started below, the newest still sounding. |
 | `loading.png` | The loading screen while a world is made: the stage in hand and a bar as full as the work done. |
 | `game_menu.png` | The game menu Esc opens, just after SAVE, the game dimmed and paused behind it; under QUIT the map the game is on (2026-12-05). |
 | `saved.png` | The box after SAVE: "GAME SAVED", the day and the people, and OK (since 2026-11-21). |
-| `settings.png` | The settings: pixel size, fullscreen, the autosave. |
-| `keys.png` | The key list at 480 x 270 UI pixels, 19 of its 52 rows, the scrollbar at their right; one row waiting for a key, the mouse over another. |
+| `settings.png` | The settings (2026-12-06, the pixel size gone): fullscreen, the autosave, the painted world, the four volumes, DEFAULTS and BACK; the mouse on the music's slider. |
+| `keys.png` | The key list at 480 x 270 UI pixels, 19 of its 53 rows, the scrollbar at their right; one row waiting for a key, the mouse over another. |
 | `card_scroll.png` | A storage yard's pinned card in the window as it opens (from `--scenario ui`, `ui_card_store_window.png`, 2026-11-23): too tall for the room, it shows a band in its frame, two notches of the wheel down, the X at the band's top and the scrollbar in its right margin, its thumb pointed at. |
-| `keys_window.png` | The key list in the window as it opens (1280 x 720): the last 9 of 52 rows, the keys that cannot be changed dim (2026-12-04), the scrollbar's thumb pointed at. |
+| `keys_window.png` | The key list in the window as it opens (1280 x 720): the last 9 of 53 rows, the keys that cannot be changed dim (2026-12-04), the scrollbar's thumb pointed at. |
 | `game_over.png` | The game over page (2026-11-19): a town fallen after 2 years and 5 days, its record, and the longest-held towns on this machine with it third, in red - each with its layout, the first wave's days late when not DEFAULT (since 2026-11-28) and the map's number; the mouse on KEEP WATCHING. |
 | `status_counts.png` | The status overlay (R held, 2026-11-20): the strip of trouble counts at the top left (two sites short of wood, one short of hay, one of bread) over the dimmed town and its signs. |
 | `status_hauling.png` | The status overlay's hauling layer (Tab with R held, 2026-11-20): a line for every load waiting from the store to where it is wanted, red for urgent ones; a fill bar over every store; the layer's name and the next at the top right. |
