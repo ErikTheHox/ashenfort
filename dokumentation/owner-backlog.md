@@ -110,9 +110,10 @@ with your session's id while you work on it, and strike it through (with the PR)
     by one in rows along the farm that wander, the kitchen gardens' rows wandering too (painted look
     only, plants cut from today's field pictures).~~ (2026-12-06: near, plants on tilled earth, stubble
     strewn on reaped land; from 4 world pixels to a frame pixel out the tiled pictures blurred to their
-    colour, my own choice; `painted-plan.md`, `painted/field_plants*.png`; #368) Step 2, open: the
+    colour, my own choice; `painted-plan.md`, `painted/field_plants*.png`; #368) ~~Step 2: the
     straight borders between two farms' land and between a farm's two crops bent (the game's rules,
-    both looks).
+    both looks).~~ (2026-12-06: the line wanders up to 9 px either way over 40 px or so, my own
+    figures; `farm-borders/README.md`)
 41. **A faint band beyond the map's edge** (seen 2026-12-06 while measuring, not asked): the fog of
     war is taken from the nearest square of the map, so where the map's edge is explored the dark
     beyond it shows unfogged, a slightly lighter band out to the screen's edge from far out. Make

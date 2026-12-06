@@ -1917,7 +1917,22 @@ sow it (`open_room`, counted once a day). In its down time (`Sweep::idle`: no ot
 within `TIDY_REACH` in six of the eight ways - for its own hands only (`open_places` adds none), giving
 way to sowing, reaping and mowing; in winter `clearing` counts it as the farm's work. A sweep keeps to
 the farm's own land: the pixels nearer its barn than any other farm's (`land::owns`), so farms side by
-side split the ground between them and no pixel is flooded twice. With neighbours within `FIELD_RADIUS`
+side split the ground between them and no pixel is flooded twice. The line between them is bent
+(since 2026-12-06): `owns` asks for the nearest barn not from the pixel but from `land::bent` of it,
+the pixel moved up to `BORDER_BEND` (9 px) along each axis by two value noises (`rng::vnoise`, plain
+arithmetic, the same on every machine) of wave `BORDER_WAVE` (40 px). Every asker bends the same
+point, so the land still partitions; and since the noise climbs at most 1.5 a cell, two points never
+change places while 3 × √2 bends are under a wave (asserted in `config.rs` as four and a quarter),
+which keeps each farm's land in one piece. Further than `BORDER_FAR` (three bends) from being as near two barns,
+`owns` gives the plain answer without the noise - it is asked for every pixel of a farm's reach
+(`open_room`, a sweep's `push`, `farm_potential`, the placing overlay): measured, a reach of 316 px
+square with four neighbours 0.19 ms the plain way, 0.61 ms now, 1.7 ms without the shortcut, and no
+difference in a tick (twelve farms 110 px apart, six tenths of a year: mean 0.10 ms either way). `owns_bent` is
+the long way, for the test that the two agree. The sowing splits a wheat farm's two crops by the
+same bent point (`Sweep::step`, `second`), and `farm_wanting_room` (whose land a felled tree stood
+on) asks by it too. Nothing of it is saved: an older save's fields stay as sown, and a strip that is
+now the neighbour's is reaped by the neighbour as the crop it is (`Step::Reaped` carries the crop
+of the pixel). With neighbours within `FIELD_RADIUS`
 (79 px) a farm's land reaches further, 79 × √(1 + neighbours) up to 158 (`Game::farm_land`); the
 neighbours and the reach are taken anew whenever a sweep begins. Woodcutters, foragers and hunters go
 out into the wild (`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game and
