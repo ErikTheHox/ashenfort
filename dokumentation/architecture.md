@@ -966,7 +966,8 @@ camp is remembered while `rot < 1`; `plan_camps` asks `camp_to_reuse` (no compan
 company: unbuilt pieces' `done` cleared to be pitched again, the standing ones' policies back
 to `Auto`, `rot` back to 0. What grows round a camp that stays - its fence,
 watchtowers and clutter - is only drawn: `keep_camps` sets `Camp::fence`, `towers` and `clutter`
-by the days since it was pitched, and once it is left raises `rot` from 0 to 1 over
+by the days since it was pitched, while its company has `CAMP_SMALL` soldiers or more (since
+2026-12-06; a smaller company's camp grows nothing), and once it is left raises `rot` from 0 to 1 over
 `CAMP_ROT_DAYS`; `render::life::war_camp_pass` draws them round `Camp::centre` at `ring` (a gap
 toward `gap`), each piece gone once `rot` passes its own hash. Nothing of it is in the world's
 layers, so it stops nobody. `Game::camping` turns it all off for tests of other things.

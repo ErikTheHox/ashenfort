@@ -1372,6 +1372,11 @@ pub const WATCH_SMALL: usize = 2;
 /// barrels a day, up to CAMP_CLUTTER_MOST. Left behind, they rot away over
 /// CAMP_ROT_DAYS.
 pub const CAMP_FENCE_DAY: u32 = 2;
+/// A company of fewer than CAMP_SMALL soldiers grows nothing round its camp:
+/// tents round a fire, its kitchen tent and wood pile, no fence, watchtowers
+/// or clutter (the owner, 2026-12-06: "if <20 soldiers then never build a
+/// perimitor just do tents and fire").
+pub const CAMP_SMALL: usize = 20;
 pub const CAMP_TOWER_DAY: u32 = 4;
 pub const CAMP_CLUTTER_A_DAY: u32 = 2;
 pub const CAMP_CLUTTER_MOST: u32 = 12;
