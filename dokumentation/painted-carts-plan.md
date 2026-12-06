@@ -32,3 +32,29 @@ already go through `render::steed`: painted at the nearest view with the paintin
    painted figures (`figure::Beast`, new kinds) instead of the frame, everywhere a cart is
    drawn; the load tinted to its good.
 3. Shots in the window, painted; docs; merged.
+
+## Built (2026-12-06)
+
+**The pictures.** Six, each 128 pixels, plans in `tools/people_plans.py` drawn to the frame's
+own measures (a horse cart's cell 14 world pixels across, a hand cart's 8), painted by
+`tools/paint_parts.py` ("..., seen from directly overhead, a smooth painting with fine detail,
+not pixel art, plain white background, no horse, no shadow"), 10 generations each, 60 in all,
+each good at the first seed: a horse cart (planks, four spoked wheels, shafts), the settlers'
+covered wagon (canvas over hoops), the fire wagon (red sides, a water tank in iron hoops), a hand
+cart, the water cart (a barrel along it), and a pale heap of sacks and crates. In the atlas's
+cells 17 to 22 (`tools/people_atlas.py`; `people.png` now six rows).
+
+**Where they are drawn.** Every place a cart was drawn calls `render::cart` (kind, load), which
+at the nearest view with the painting on hands it to the painting as a `figure::Beast` of a cart
+kind, else draws the frame's sprite as before: a hauler's on the road (`carts_pass`), one parked
+at home for the night, the carts passing through, the stores' and the logistics center's
+(`life::clutter_pass`), the forester's hand cart, the fire brigade's fire wagon or water cart, a
+mine's and a mason's horse carts (`horses_pass`), and a mine's ore hand cart (`people_pass`).
+`Painted::people` draws the cart with a shadow, lit where it stands, then its load: logs (the
+villagers' log bundle along the bed), or the heap tinted to the good's colour as a whole
+(`render::load_tone`, `load_colour` averaged over a bed) - a horse cart two heaps, one turned
+round, a hand cart one. Under canvas, and in the fire carts, nothing shows. The horse after it,
+the hauler over both.
+
+Test: `painted_carts_are_left_to_the_window`. Screenshots: `painted-people/carts.png`,
+`carts_window.png`.

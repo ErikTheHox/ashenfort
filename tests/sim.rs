@@ -16534,6 +16534,39 @@ fn painted_people_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
 
+/// With the painting on (F3), a hauler's horse cart and hand cart at the
+/// nearest view are left for the window to paint (`Renderer::beasts`,
+/// `render::cart`; the owner, 2026-12-06), each with what it carries - logs,
+/// or a heap in the good's colour - and the horse cart's horse: the frame is
+/// as it is without them. With it off, the frame draws them.
+#[test]
+fn painted_carts_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    use ashenfort::sim::npc::{Cargo, Npc};
+    let empty = Game::with_world(World::blank(256), 1);
+    let mut game = Game::with_world(World::blank(256), 1);
+    for (id, y, cart, cargo) in [(1, 120.0, 2, Cargo::Wood), (2, 136.0, 1, Cargo::Food)] {
+        let mut n = Npc::new(id, 140.0, y, -(CHILD_DAYS as i32) - 1, 1_000_000);
+        (n.cart, n.cargo, n.carry) = (cart, cargo, 4);
+        game.npcs.push(n);
+    }
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        (frame.px, r.beasts.iter().map(|b| (b.kind, b.load)).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&game, false));
+    assert!(differ(&bare, &drawn) >= 60 && none.is_empty(), "unpainted, the frame drew {} pixels of them and left {none:?} to the window", differ(&bare, &drawn));
+    let ((bare, _), (left, beasts)) = (draw(&empty, true), draw(&game, true));
+    assert!(beasts.contains(&(figure::WAGON, Some(figure::WOOD_LOAD))) && beasts.contains(&(figure::HORSE, None)), "painted, the window was given {beasts:?}");
+    assert!(beasts.iter().any(|&(k, load)| k == figure::HAND_CART && load.is_some_and(|c| c != figure::WOOD_LOAD)), "painted, the window was given {beasts:?}");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
+}
+
 /// With the painting on (F3), a coal seam and an iron vein are holes in the
 /// frame as the rock beside them is, marked for the window to paint as the
 /// rock with its veins through it (`Renderer::land` 21 and 22, the rock 1).
