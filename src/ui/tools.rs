@@ -46,6 +46,9 @@ pub struct Figures {
     pub frame_ms: f32,
     pub ticked_ms: f32,
     pub drawn_ms: f32,
+    /// The painted world's last frame on the processor - working out what
+    /// it lays and handing it to the graphics card - or None, not painted.
+    pub painting_ms: Option<f32>,
     /// The game's speed (`SPEEDS`), or None paused.
     pub speed: Option<u32>,
     /// The view's middle, in world pixels.
@@ -53,8 +56,8 @@ pub struct Figures {
 }
 
 /// STATS' rows, a figure apiece (`Tools::stats`).
-const STAT_ROWS: usize = 13;
-const STAT_NAMES: [&str; STAT_ROWS] = ["ZOOM", "IN VIEW", "FRAME", "SCREEN", "FRAME RATE", "A FRAME", "THREADS", "SPEED", "TIME", "PEOPLE", "THE DEAD", "BUILDINGS", "MAP"];
+const STAT_ROWS: usize = 14;
+const STAT_NAMES: [&str; STAT_ROWS] = ["ZOOM", "IN VIEW", "FRAME", "SCREEN", "FRAME RATE", "A FRAME", "PAINTING", "THREADS", "SPEED", "TIME", "PEOPLE", "THE DEAD", "BUILDINGS", "MAP"];
 /// How wide STATS' figures may be written.
 const STAT_W: i32 = 130;
 
@@ -186,6 +189,7 @@ impl Tools {
             format!("{} X {} PX, DPI {:.2}", f.screen.0, f.screen.1, f.dpi),
             format!("{:.0} A SECOND, {}", 1000.0 / f.frame_ms.max(0.1), ms(f.frame_ms)),
             format!("TICKS {}, DRAWING {}", ms(f.ticked_ms), ms(f.drawn_ms)),
+            f.painting_ms.map_or("OFF".to_string(), ms),
             rayon::current_num_threads().to_string(),
             f.speed.map_or("PAUSED".to_string(), |x| format!("X{x}")),
             format!("{} {:02}:{:02}", day_name(game.clock.day()), minutes / 60, minutes % 60),

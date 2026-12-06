@@ -5303,6 +5303,9 @@ pull the latest and build it
 high zoom of the game has still horrible performance, reserch test, how this can be imnproved. can we use the graphic card for it?
 build what you have pull latest
 build what you have pull latest
+build me the latest version of ashenfort
+also check your shell it is stuck i think
+still some shadow artifact on the running game [Image #3]. this is the frame rate on a high zoom right now [Image #4] continue with the improvments you can think of
 
 == What came of it: pull requests merged into main ==
 

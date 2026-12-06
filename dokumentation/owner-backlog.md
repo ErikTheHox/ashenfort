@@ -87,6 +87,15 @@ with your session's id while you work on it, and strike it through (with the PR)
     render research's option 1; clouds and light after.~~ (2026-12-06: the fog drawn by the window's
     shader, `--cpu-fog` to compare; 1.5 to 2.5 ms off the processor far out on 4 cores; clouds and
     light not drop-ins, `performance-plan.md`; this PR)
+37. ~~**A shadow with nothing to cast it**, painted, by night and day (2026-12-05: "se this shadoe at
+    the center of the picture"; 2026-12-06: "still some shadow artifact on the running game").~~
+    (2026-12-06: a puff of smoke in its last moment, blended at no alpha, lit the painting under it
+    by its grey; such a blend now changes nothing; this PR)
+38. **The painted world at 4K** (2026-12-06: "this is the frame rate on a high zoom right now" - 7 a
+    second at 1x on 3840 x 2070 - "continue with the improvments you can think of"). The land's
+    textures worked out faster and kept while the view stands still, STATS' PAINTING row (this PR);
+    next, by what PAINTING shows on the owner's PC: the land's shares and the light worked out by the
+    graphics card.
 
 The owner's choices for the interface (2026-11-20): the mock-up's screens (top bar, time
 controls, build tabs, left buttons, minimap) in one go; the left buttons open the town screen,

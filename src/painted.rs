@@ -14,7 +14,7 @@
 use ashenfort::config::{FIELD_TILE, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, ORE_FADE, ORE_TILE, PAINTED_CROWN, PAINTED_TILE, SEASON_DAYS, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
-use ashenfort::render::{palette, Camera, Frame, Renderer, Strip};
+use ashenfort::render::{palette, rows_at_once, Camera, Frame, Renderer, Strip};
 use ashenfort::sim::building::{Kind, Pose, BRIDGE_HALF_WIDE};
 use ashenfort::sim::wall;
 use ashenfort::rng::{hash2, smoothstep};
@@ -497,6 +497,9 @@ pub struct Painted {
     /// (`LAND`'s, `WATER`'s and `STRIP`'s `mask`): `LANDS`.
     lands: [Option<Texture2D>; LANDS],
     land_bytes: [Vec<u8>; LANDS],
+    veins: Veins,
+    /// What `lands` were last made from.
+    made: Made,
     /// What is painted, before the light and the fog (`SHADE`), the
     /// window's size.
     painting: Option<RenderTarget>,
@@ -546,13 +549,14 @@ const ORES: usize = 5;
 /// each code of `codes` (`Renderer::land`, 1 to 20): code c in texture
 /// (c - 1) / 4's channel (c - 1) % 4. Coal and iron count as rock as well,
 /// which lies under their veins, and their own texture is `ORE`'s (`ORES`,
-/// spread over `fade` frame pixels). Only the textures of the codes in the
-/// frame are written (bit 1 + t of the second answer) - most frames bear one
-/// or two of the six, and each is 4 bytes a pixel - and a pixel whose 3 x 3
-/// is all one code at once. And which codes the frame bears (bit c).
-fn shares(codes: &[u8], fw: usize, fh: usize, fade: usize, out: &mut [Vec<u8>; LANDS]) -> u32 {
+/// spread over `fade` frame pixels, in `veins`). Only the textures of the
+/// codes in the frame are written (bit 1 + t of the second answer) - most
+/// frames bear one or two of the six, and each is 4 bytes a pixel - and a
+/// pixel whose 3 x 3 is all one code at once. And which codes the frame
+/// bears (bit c).
+fn shares(codes: &[u8], fw: usize, fh: usize, fade: usize, out: &mut [Vec<u8>; LANDS], veins: &mut Veins) -> u32 {
     let mut shown = codes.par_chunks(fw).map(|row| row.iter().fold(0u32, |a, &c| a | 1 << c)).reduce(|| 0, |p, q| p | q) & !1;
-    let ore = |c: u8| c == COAL || c == IRON;
+    let ore = |c: usize| c == COAL as usize || c == IRON as usize;
     if shown & (1 << COAL | 1 << IRON) != 0 {
         shown |= 1 << 1;
     }
@@ -563,6 +567,17 @@ fn shares(codes: &[u8], fw: usize, fh: usize, fade: usize, out: &mut [Vec<u8>; L
     for t in out.iter_mut() {
         t.resize(fw * fh * 4, 0);
     }
+    // (What a pixel whose 3 x 3 is all one code is in each texture, worked
+    // out once a code.)
+    let mut whole = [[[0u8; 4]; LANDS]; LANDS * 4 + 1];
+    for (c, bytes) in whole.iter_mut().enumerate() {
+        let mut sum = [0u32; LANDS * 4 + 1];
+        sum[c] = 16;
+        sum[1] += 16 * ore(c) as u32;
+        for (t, b) in bytes.iter_mut().enumerate() {
+            *b = std::array::from_fn(|ch| (sum[1 + t * 4 + ch] * 255 / 16) as u8);
+        }
+    }
     let [a, b, c, d, e, f] = out;
     let row = fw * 4;
     a.par_chunks_mut(row)
@@ -571,62 +586,118 @@ fn shares(codes: &[u8], fw: usize, fh: usize, fade: usize, out: &mut [Vec<u8>; L
         .zip(d.par_chunks_mut(row))
         .zip(e.par_chunks_mut(row))
         .enumerate()
+        .with_min_len(rows_at_once(fw))
         .for_each(|(y, ((((ra, rb), rc), rd), re))| {
             let mut rows = [ra, rb, rc, rd, re];
             let line = |y: usize| &codes[y * fw..][..fw];
             let (up, mid, down) = (line(y.saturating_sub(1)), line(y), line((y + 1).min(fh - 1)));
             for x in 0..fw {
                 let (l, r) = (x.saturating_sub(1), (x + 1).min(fw - 1));
-                let round = [(mid[x], 4), (mid[l], 2), (mid[r], 2), (up[x], 2), (down[x], 2), (up[l], 1), (up[r], 1), (down[l], 1), (down[r], 1)];
-                let mut share = [0u32; LANDS * 4 + 1];
-                if round.iter().all(|&(c, _)| c == mid[x]) {
-                    share[mid[x] as usize] = 16;
-                    share[1] += 16 * ore(mid[x]) as u32;
-                } else {
-                    for (c, k) in round {
-                        share[c as usize] += k;
-                        share[1] += k * ore(c) as u32;
+                let m = mid[x];
+                if [mid[l], mid[r], up[l], up[x], up[r], down[l], down[x], down[r]].iter().all(|&c| c == m) {
+                    for (t, out) in rows.iter_mut().enumerate().filter(|(t, _)| used & 1 << t != 0) {
+                        out[x * 4..x * 4 + 4].copy_from_slice(&whole[m as usize][t]);
                     }
+                    continue;
+                }
+                let mut sum = [0u32; LANDS * 4 + 1];
+                for (c, k) in [(m, 4), (mid[l], 2), (mid[r], 2), (up[x], 2), (down[x], 2), (up[l], 1), (up[r], 1), (down[l], 1), (down[r], 1)] {
+                    sum[c as usize] += k;
+                    sum[1] += k * ore(c as usize) as u32;
                 }
                 for (t, out) in rows.iter_mut().enumerate().filter(|(t, _)| used & 1 << t != 0) {
-                    for c in 0..4 {
-                        out[x * 4 + c] = (share[1 + t * 4 + c] * 255 / 16) as u8;
+                    for ch in 0..4 {
+                        out[x * 4 + ch] = (sum[1 + t * 4 + ch] * 255 / 16) as u8;
                     }
                 }
             }
         });
     if used & 1 << ORES != 0 {
-        let (coal, iron) = (spread(codes, fw, fh, fade, COAL), spread(codes, fw, fh, fade, IRON));
-        f.par_chunks_mut(4).zip(a.par_chunks(4)).enumerate().for_each(|(i, (out, rock))| {
-            out.copy_from_slice(&[coal[i], iron[i], rock[0], 255]);
+        spread(codes, fw, fh, fade, COAL, &mut veins.across, &mut veins.coal);
+        spread(codes, fw, fh, fade, IRON, &mut veins.across, &mut veins.iron);
+        let (coal, iron) = (&veins.coal, &veins.iron);
+        f.par_chunks_mut(row).zip(a.par_chunks(row)).enumerate().with_min_len(rows_at_once(fw)).for_each(|(y, (out, rock))| {
+            for x in 0..fw {
+                out[x * 4..x * 4 + 4].copy_from_slice(&[coal[y * fw + x], iron[y * fw + x], rock[x * 4], 255]);
+            }
         });
     }
     shown
 }
 
+/// What the land's textures were last made from (`shares`): the frame's
+/// codes, its size and the veins' reach, and which codes it bore. The same
+/// again - the view and the land in it unchanged, as while it stands still -
+/// they are not made again.
+#[derive(Default)]
+struct Made {
+    codes: Vec<u8>,
+    size: (usize, usize),
+    reach: usize,
+    shown: u32,
+}
+
+/// `shares`' coal and iron (`spread`), and the sums across they are made
+/// from: kept from frame to frame, not made anew each.
+#[derive(Default)]
+pub struct Veins {
+    across: Vec<u16>,
+    coal: Vec<u8>,
+    iron: Vec<u8>,
+}
+
+/// Rows of the frame `spread` sums down at a time, each band on a core of
+/// its own.
+const SPREAD_BAND: usize = 32;
+
 /// Each frame pixel's share, 0 to 255, of the square `2 r + 1` a side round
 /// it bearing `code` (past the frame's edge, its edge pixels again, so a
-/// seam does not thin out at the window's edge).
-fn spread(codes: &[u8], fw: usize, fh: usize, r: usize, code: u8) -> Vec<u8> {
+/// seam does not thin out at the window's edge), into `out`. Summed across
+/// each row (into `across`), then down each column, both as a window that
+/// slides: the pixel coming in added, the one going out taken off. (A band
+/// of rows with none of it near: none.)
+fn spread(codes: &[u8], fw: usize, fh: usize, r: usize, code: u8, across: &mut Vec<u16>, out: &mut Vec<u8>) {
     let (fw_i, r_i) = (fw as isize, r as isize);
-    let mut across = vec![0u16; fw * fh];
-    across.par_chunks_mut(fw).zip(codes.par_chunks(fw)).for_each(|(out, line)| {
-        let at = |x: isize| (line[x.clamp(0, fw_i - 1) as usize] == code) as u16;
-        let mut sum: u16 = (-r_i..=r_i).map(at).sum();
-        for (x, o) in out.iter_mut().enumerate() {
-            *o = sum;
-            sum = sum + at(x as isize + r_i + 1) - at(x as isize - r_i);
-        }
-    });
+    across.resize(fw * fh, 0);
+    let bears: Vec<bool> = across
+        .par_chunks_mut(fw)
+        .zip(codes.par_chunks(fw))
+        .with_min_len(rows_at_once(fw))
+        .map(|(out, line)| {
+            if !line.contains(&code) {
+                out.fill(0);
+                return false;
+            }
+            let at = |x: isize| (line[x.clamp(0, fw_i - 1) as usize] == code) as u16;
+            let mut sum: u16 = (-r_i..=r_i).map(at).sum();
+            for (x, o) in out.iter_mut().enumerate() {
+                *o = sum;
+                sum = sum + at(x as isize + r_i + 1) - at(x as isize - r_i);
+            }
+            true
+        })
+        .collect();
     let whole = ((2 * r + 1) * (2 * r + 1)) as u32;
-    let mut out = vec![0u8; fw * fh];
-    out.par_chunks_mut(fw).enumerate().for_each(|(y, row)| {
-        for (x, o) in row.iter_mut().enumerate() {
-            let sum: u32 = (y as isize - r_i..=y as isize + r_i).map(|yy| across[yy.clamp(0, fh as isize - 1) as usize * fw + x] as u32).sum();
-            *o = (sum * 255 / whole) as u8;
+    let share: Vec<u8> = (0..=whole).map(|n| (n * 255 / whole) as u8).collect();
+    let (across, clamp) = (&*across, |y: isize| y.clamp(0, fh as isize - 1) as usize);
+    let line = |y: isize| &across[clamp(y) * fw..][..fw];
+    out.resize(fw * fh, 0);
+    out.par_chunks_mut(fw * SPREAD_BAND).enumerate().for_each_init(|| vec![0u32; fw], |sum, (band, rows)| {
+        let y0 = (band * SPREAD_BAND) as isize;
+        if !bears[clamp(y0 - r_i)..=clamp(y0 + (rows.len() / fw) as isize - 1 + r_i)].contains(&true) {
+            rows.fill(0);
+            return;
+        }
+        sum.fill(0);
+        for y in y0 - r_i..=y0 + r_i {
+            sum.iter_mut().zip(line(y)).for_each(|(s, &v)| *s += v as u32);
+        }
+        for (k, row) in rows.chunks_mut(fw).enumerate() {
+            let y = y0 + k as isize;
+            row.iter_mut().zip(sum.iter()).for_each(|(o, &s)| *o = share[s as usize]);
+            sum.iter_mut().zip(line(y + r_i + 1)).zip(line(y - r_i)).for_each(|((s, &come), &go)| *s = *s + come as u32 - go as u32);
         }
     });
-    out
 }
 
 /// A texture smoothed when drawn smaller (its mipmaps), and repeating when asked.
@@ -1057,6 +1128,8 @@ impl Painted {
             crown_bytes: Vec::new(),
             lands: Default::default(),
             land_bytes: Default::default(),
+            veins: Veins::default(),
+            made: Made::default(),
             painting: None,
         }
     }
@@ -1078,8 +1151,9 @@ impl Painted {
         self.bytes.resize(fw * fh * 4, 0);
         // (How bare the ground is, softened over the pixels round each, so
         // a road's edge wanders smoothly rather than in the frame's steps.)
-        let at = |x: usize, y: usize| dirt[y.min(fh - 1) * fw + x.min(fw - 1)] as u32;
-        self.bytes.par_chunks_mut(fw * 4).enumerate().for_each(|(y, out)| {
+        let line = |y: usize| &dirt[y.min(fh - 1) * fw..][..fw];
+        self.bytes.par_chunks_mut(fw * 4).enumerate().with_min_len(rows_at_once(fw)).for_each(|(y, out)| {
+            let (up, mid, down) = (line(y.saturating_sub(1)), line(y), line(y + 1));
             let row = &frame.px[y * m * frame.w..][..frame.w];
             let under = frame.under.get(y * m * frame.w..).and_then(|u| u.get(..frame.w));
             let mut last = fill;
@@ -1093,8 +1167,9 @@ impl Painted {
                     last = [q[0], q[1], q[2]];
                 }
                 out[x * 4..x * 4 + 3].copy_from_slice(&last);
-                let (l, u) = (x.saturating_sub(1), y.saturating_sub(1));
-                let soft = 4 * at(x, y) + 2 * (at(l, y) + at(x + 1, y) + at(x, u) + at(x, y + 1)) + at(l, u) + at(x + 1, u) + at(l, y + 1) + at(x + 1, y + 1);
+                let (l, r) = (x.saturating_sub(1), (x + 1).min(fw - 1));
+                let at = |row: &[u8], x: usize| row[x] as u32;
+                let soft = 4 * at(mid, x) + 2 * (at(mid, l) + at(mid, r) + at(up, x) + at(down, x)) + at(up, l) + at(up, r) + at(down, l) + at(down, r);
                 out[x * 4 + 3] = (soft / 16) as u8;
             }
         });
@@ -1102,11 +1177,17 @@ impl Painted {
         // The land and the water besides the grass and the earth.
         // (Coal and iron's veins thin out over ORE_FADE world pixels.)
         let reach = (ORE_FADE / cam.zoom as f32).ceil().max(1.0) as usize;
-        let shown = shares(&renderer.land, fw, fh, reach, &mut self.land_bytes);
-        let has = |t: usize| (shown >> (1 + 4 * t)) & 15 != 0;
-        for t in (0..LANDS).filter(|&t| has(t)) {
-            upload(&mut self.lands[t], fw, fh, &self.land_bytes[t]);
+        let made = &mut self.made;
+        if made.codes != renderer.land || (made.size, made.reach) != ((fw, fh), reach) {
+            made.shown = shares(&renderer.land, fw, fh, reach, &mut self.land_bytes, &mut self.veins);
+            for t in (0..LANDS).filter(|&t| (made.shown >> (1 + 4 * t)) & 15 != 0) {
+                upload(&mut self.lands[t], fw, fh, &self.land_bytes[t]);
+            }
+            made.codes.clone_from(&renderer.land);
+            (made.size, made.reach) = ((fw, fh), reach);
         }
+        let shown = made.shown;
+        let has = |t: usize| (shown >> (1 + 4 * t)) & 15 != 0;
         // (Water 5, 6 and 8, the strips 7; hemp 17 to 19, the snow 20.)
         let (water, strips) = (shown & (0b1011 << 5) != 0, shown & (1 << 7) != 0);
         let (hemp, snow) = (shown & (7 << 17) != 0, shown & (1 << 20) != 0);
@@ -1584,6 +1665,49 @@ impl Painted {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The land's shares and the veins as they were first worked out - each
+    /// pixel's 3 x 3, each pixel's whole square - and as `shares` and
+    /// `spread` work them out now, byte for byte the same.
+    #[test]
+    fn shares_and_veins_are_as_summed_pixel_by_pixel() {
+        let (fw, fh) = (97, 61);
+        // (Patches of one code, some pixels of others in them.)
+        let pick = [0u8, 1, 2, 5, 7, 9, 14, 20, COAL, IRON];
+        let codes: Vec<u8> = (0..fw * fh)
+            .map(|i| {
+                let (x, y) = ((i % fw) as u32, (i / fw) as u32);
+                let h = hash2(x, y, 5);
+                pick[if h % 7 == 0 { h as usize >> 8 } else { hash2(x / 13, y / 9, 6) as usize } % pick.len()]
+            })
+            .collect();
+        for fade in [1, 3, 12] {
+            let (mut out, mut veins) = (Default::default(), Veins::default());
+            let shown = shares(&codes, fw, fh, fade, &mut out, &mut veins);
+            let at = |x: isize, y: isize| codes[y.clamp(0, fh as isize - 1) as usize * fw + x.clamp(0, fw as isize - 1) as usize];
+            for y in 0..fh as isize {
+                for x in 0..fw as isize {
+                    let mut sum = [0u32; LANDS * 4 + 1];
+                    for (dx, dy, k) in [(0, 0, 4), (-1, 0, 2), (1, 0, 2), (0, -1, 2), (0, 1, 2), (-1, -1, 1), (1, -1, 1), (-1, 1, 1), (1, 1, 1)] {
+                        let c = at(x + dx, y + dy);
+                        sum[c as usize] += k;
+                        sum[1] += k * (c == COAL || c == IRON) as u32;
+                    }
+                    let i = (y as usize * fw + x as usize) * 4;
+                    for t in (0..ORES).filter(|t| (shown >> (1 + 4 * t)) & 15 != 0) {
+                        let want: Vec<u8> = (0..4).map(|ch| (sum[1 + t * 4 + ch] * 255 / 16) as u8).collect();
+                        assert_eq!(out[t][i..i + 4], want[..], "texture {t} at {x}, {y}");
+                    }
+                    let r = fade as isize;
+                    let vein = |code: u8| {
+                        let n: u32 = (-r..=r).flat_map(|dy| (-r..=r).map(move |dx| (dx, dy))).map(|(dx, dy)| (at(x + dx, y + dy) == code) as u32).sum();
+                        (n * 255 / ((2 * r + 1) * (2 * r + 1)) as u32) as u8
+                    };
+                    assert_eq!(out[ORES][i..i + 4], [vein(COAL), vein(IRON), out[0][i], 255], "veins at {x}, {y}, reach {fade}");
+                }
+            }
+        }
+    }
     use ashenfort::config::{DAY_TICKS, YEAR_DAYS};
 
     /// The trees' looks at a day of the game (and a share of it): before,
