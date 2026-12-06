@@ -619,8 +619,8 @@ static BRIDGES: [[Part; 1]; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize] = {
     }
     all
 };
-// A cabin, and beside it the cutting line: logs laid end to end along a
-// row of poles, where the trees are cut to length.
+// A cabin, and beside it the cutting line, where the trees are cut to
+// length, under a long roof.
 const WOODCUTTER: [Part; 2] = [rect(0.0, 0.0, 8.5, 6.5), rect(-15.0, 0.0, 3.5, 11.5)];
 // A round hut, with a tent pitched beside it.
 const FORAGER: [Part; 2] = [disc(0.0, 0.0, 9.0), rect(14.0, 1.0, 4.5, 6.5)];
@@ -1960,6 +1960,21 @@ impl Pose {
 
     /// Is its work yard turned a quarter round (a smithy's yard beyond its
     /// forge)? Then the yard's own terms (a, b) are (-v, u) of the part.
+    /// A yard's edge, two pixels deep (the owner, 2026-12-06: "can just be
+    /// plans place on the dirt marking of the yard area"): planks laid along
+    /// it, four pixels long, each in one of two shades, a dark joint between
+    /// them - along its long sides by `u`, along its ends by `v`.
+    fn yard_plank(&self, u: f32, v: f32) -> u8 {
+        let Shape::Rect(_, hd) = self.parts()[0].shape else { return M_PLANK };
+        let (along, side) = if v.abs() > hd - 2.0 { (u, 1 + (v > 0.0) as u32) } else { (v, 3 + (u > 0.0) as u32) };
+        let a = along.round() as i32;
+        if a.rem_euclid(5) == 0 {
+            M_PLANK + 2
+        } else {
+            M_PLANK + (hash2(a.div_euclid(5) as u32 * 5 + side, hash2(self.x as u32, self.y as u32, 67), 68) % 2) as u8
+        }
+    }
+
     pub fn yard_turned(&self) -> bool {
         self.kind == Kind::Smithy && self.layout() == 1
     }
@@ -2339,8 +2354,7 @@ impl Pose {
             return if matches!(self.kind, Kind::FirePit) {
                 M_STONE
             } else if self.kind.is_yard() {
-                // A low rail all round, open at the gate in front.
-                if v > 0.0 && u.abs() < 3.0 { M_YARD } else { M_RAIL }
+                self.yard_plank(u, v)
             } else if self.kind == Kind::TrainingGround {
                 // A low rail on posts all round, open at the gate in front.
                 if v > 0.0 && u.abs() < 3.0 {
@@ -2358,8 +2372,15 @@ impl Pose {
                 let (yu, yv) = if self.yard_turned() { (-yv, yu) } else { (yu, yv) };
                 let toward_door = if self.yard_turned() { yu } else { yu * parts[f].u.signum() };
                 let railed = matches!(self.kind, Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker);
+                // (A carpenter's and a woodwright's rail stands on a post
+                // every fourth pixel from the far corner, raised off the
+                // ground - the owner, 2026-12-06.)
+                let along = if toward_door > 5.5 { 5.5 - yv } else { 6.5 - toward_door };
+                let posted = matches!(self.kind, Kind::Carpenter | Kind::Woodwright) && (along.round() as i32).rem_euclid(4) == 0;
                 if !railed || toward_door < -5.5 || yv < -4.5 {
                     M_YARD
+                } else if posted {
+                    M_STAKE
                 } else if toward_door > 5.5 && yv > 4.5 {
                     M_LOGS
                 } else {
@@ -2532,18 +2553,11 @@ impl Pose {
                     M_SILO + !lit as u8
                 }
             }
-            // The cabin under shingles, and the cutting line: logs end to end
-            // down the middle, poles either side, trodden earth between.
+            // The cabin under shingles, and the cutting line under a long
+            // shingled roof, its ridge along it (the owner, 2026-12-06; logs
+            // end to end between poles till then).
             (Kind::Woodcutter, 0) => gable_u(1),
-            (Kind::Woodcutter, _) => {
-                if pu.abs() < 1.5 {
-                    if (pv.round() as i32).rem_euclid(7) == 0 { M_BARREL + 1 } else { M_LOGS }
-                } else if pu.abs() > 2.5 && (pv.round() as i32).rem_euclid(4) == 0 {
-                    M_FRAME
-                } else {
-                    M_PADDOCK
-                }
-            }
+            (Kind::Woodcutter, _) => gable_v(1),
             // The round hut under a cone of thatch, and the tent of hides sewn in strips.
             (Kind::Forager, 0) => {
                 let d = (pu * pu + pv * pv).sqrt();
@@ -2712,13 +2726,22 @@ impl Pose {
                 (4..=5, 2..=3) => M_SPOIL,
                 _ => M_YARD,
             },
-            // The carpenter's: a log on the sawhorse at the back, a bench, and
-            // a cart's frame being built.
+            // The carpenter's and the woodwright's: at the back a log on the
+            // sawhorse (the owner, 2026-12-06: a "såg bock"), its cut ends
+            // pale, each trestle's legs a bar across under it; a box in the
+            // corner between the workshop and the store, its lid in two
+            // boards; the bench; and a cart's frame being built, open.
+            // (Square to the world, set on a pixel's corner its pixels lie
+            // half way between whole `pu` and `pv`, which round past 0; on
+            // a pixel's middle, on them. The box, three by three either
+            // way, is by where they lie.)
             (Kind::Carpenter | Kind::Woodwright, 2) => match (pu.round() as i32, pv.round() as i32) {
-                (-4..=2, -3) => M_LOGS,
-                (-3 | 1, -4..=-2) => M_FRAME,
+                _ if pu > 2.5 && pv < -1.5 => if (pv + 3.25).abs() < 0.5 { M_BARREL } else { M_BARREL + 1 },
+                (-5 | 2, -3) => M_BARREL + 1,
+                (-4..=1, -3) => M_LOGS,
+                (-4 | 1, -4 | -2) => M_STAKE,
                 (-5..=-3, 3..=4) => M_FRAME,
-                (3..=4, 3) => M_BARREL,
+                (3..=4, 3) => M_YARD,
                 (2..=5, 2..=4) => M_FRAME,
                 _ => M_YARD,
             },
@@ -2832,8 +2855,11 @@ impl Pose {
                     masonry
                 }
             }
-            // Trodden earth; what is stored there is drawn over it.
-            (Kind::StorageYard | Kind::Yard, _) => M_YARD,
+            // Trodden earth inside its planks; what is stored there is
+            // drawn over it.
+            (Kind::StorageYard | Kind::Yard, _) => {
+                if parts[0].holds(u, v, -2.0) { M_YARD } else { self.yard_plank(u, v) }
+            }
             // The training ground: trodden earth; a row of pells across its
             // back, bound in straw, a rack of spears behind them and a butt
             // of straw in each back corner; a banner by the gate.
@@ -3265,13 +3291,10 @@ impl Pose {
             // fishers go out along them to their boats.
             (Kind::Dock, _) => C_BRIDGE,
             // A long shed: a plank roof crossed by beams.
-            (Kind::Warehouse, _) => {
-                if (pu.round() as i32).rem_euclid(8) < 2 {
-                    M_RIDGE
-                } else {
-                    gable_u(3)
-                }
-            }
+            // The barn: one gable of shingles along its length, as the
+            // forester's cabin (the owner, 2026-12-06: its plank roof's
+            // cross beams read as an indoor floor seen from above).
+            (Kind::Warehouse, _) => gable_u(1),
             // A cross: the wing with the entrance, and the long hall across it,
             // tiled within walls of coursed stone; a chimney on the hall and
             // its windows along the front.

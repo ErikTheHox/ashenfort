@@ -735,14 +735,15 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     // Whatever stands up from the ground throws a shadow the way the clock's
     // hour hand points: the pixels toward the light, a step or a few away,
     // are the ones that can shade this one. Trees cast only a short one.
-    if can == 0 && (!stands_up(w.cover[i]) || w.cover[i] == M_YARD) && w.ground[i] != G_MOUNTAIN {
+    if can == 0 && (!stands_up(w.cover[i]) || floor(w.cover[i])) && w.ground[i] != G_MOUNTAIN {
         let shaded = shadow.iter().take_while(|s| s.0 != 0 || s.1 != 0).enumerate().any(|(k, &(dx, dy))| {
             let (sx, sy) = (x as i32 + dx, y as i32 + dy);
             w.inside(sx, sy) && {
                 let j = sy as usize * w.size + sx as usize;
-                // (A site's bare earth lies flat, and so does a work floor;
-                // a low rail, like a tree, casts only a short shadow.)
-                (stands_up(w.cover[j]) && !matches!(w.cover[j], M_SITE | M_TRENCH | M_MOAT | M_YARD | M_RAIL) && !is_pit(w.cover[j])) || w.ground[j] == G_MOUNTAIN || (k == 0 && (w.canopy[j] != 0 || w.cover[j] == M_RAIL))
+                // (A site's bare earth lies flat, and so does a work floor
+                // and a yard's planks; a low rail, like a tree, casts only
+                // a short shadow.)
+                (stands_up(w.cover[j]) && !matches!(w.cover[j], M_SITE | M_TRENCH | M_MOAT) && !floor(w.cover[j]) && !is_pit(w.cover[j])) || w.ground[j] == G_MOUNTAIN || (k == 0 && (w.canopy[j] != 0 || w.cover[j] == M_RAIL))
             }
         });
         if shaded {

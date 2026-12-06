@@ -1,6 +1,6 @@
 # Yard edges, the woodwright's floor, the barn's and forester's roofs
 
-**Status: being worked on (2026-12-06).**
+**Status: built (2026-12-06).**
 
 The owner, 2026-12-06:
 
@@ -31,16 +31,34 @@ planks all round.
 - **The forester** (`Kind::Woodcutter`): a shingled cabin, and beside it the cutting line, logs
   along a row of poles (part 1), painted as a stack of logs (`forester.png`).
 
-## To do
+## Built
 
-1. The yards: a border of planks laid flat, two pixels wide, all round (a new floor material,
-   `M_PLANK` and its joint): walked over as the rail was, no shadow of its own.
-2. The work floor (carpenter and woodwright): a raised rail on posts along its outer sides,
-   with its shadow; a sawhorse (sågbock) with a log on it; a box in one corner. The workers'
-   spots (`CARPENTER_SPOTS`) kept where they saw and hammer.
-3. The barn: one shingled gable along its length, like the forester's cabin, no cross bands;
-   repainted.
-4. The forester's cutting line: a shingled roof, its ridge along its length; repainted.
-5. Look at each, plain and painted (selftest under Xvfb); docs (`gameplay.md`'s building table,
-   `painted-plan.md`, `ASSETS.md`); a test only where there is a rule to keep (the planks walked
-   over).
+1. **The yards**: a border of planks laid flat, two pixels deep, all round, the gate too
+   (`M_PLANK`: two shades of board, one per board at random, and a dark joint every fifth
+   pixel; `Building::yard_plank`). They are `world::floor` - walked over as the earth is - and
+   lie flat: they take shadows and cast none. Painted, they are the frame's, over the painted
+   earth.
+2. **The work floor** (carpenter and woodwright, one plan): its rail on its outer sides stands
+   on a post every fourth pixel from the far corner (`M_STAKE`), casting its shadow on the
+   floor; at the back a log on the sawhorse, its cut ends pale, each trestle a bar across under
+   it; a box in the corner between the workshop and the store, its lid in two boards; the bench;
+   the cart's frame open. The work spots are where they were (`work_yard_spots_and_legs_are_open`
+   passes). Square to the world, set on a pixel's corner, a floor's pixels lie half way between
+   whole `pu`, `pv` and round past 0; on a pixel's middle, on them: the things read on both
+   grids, the box laid by where they lie, three by three either way. Turned, the small things
+   blur, as every work floor's do.
+3. **The barn**: one shingled gable along its length (`gable_u(1)`, the forester's cabin's);
+   repainted - the first try's lit slope came back pale grey, the second, asked for "warm dark
+   brown ... both slopes the same tone", matches the forester.
+4. **The forester's cutting line**: a shingled roof, its ridge along it (`gable_v(1)`); repainted
+   with the old picture's cabin in the plan and laid back over the result, so the cabin is as it
+   was and the new roof matches it.
+5. The tools are in the repository now (`painted-plan.md`, *Making a picture*):
+   `tests/painted_plans.rs` (run by hand) and `tools/paint_building.py`. 75 PixelLab
+   generations (three edits).
+6. A save's yards, work floors, barns and foresters standing are drawn anew as it is loaded
+   (`save.rs`, `restamp`), as a save keeps the pixels it was made with; but one charred by
+   fire, which keeps its ash.
+7. Test `a_yards_edge_is_planks_walked_over` (`tests/sim.rs`): every pixel of a yard, large or
+   small, square or turned, is floor, its outer pixels planks; it fails with the planks left
+   out of `world::floor`.
