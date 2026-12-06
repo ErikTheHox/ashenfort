@@ -5099,6 +5099,10 @@ Answered:
 continue
 move "hay cutter" from "Resources" to "harvest" now there is space there
 I like the bridges, but make the thinner like 30% thinner
+I want the armies to get "skill" when they kill. if any tropp enggeas an enmy they get skill point automatically like the trainging yard, even stayin close to combat gives training points so the close comant or swordsmane get exp even not playing i want this to be a slowe progress
+Answered:
+  Pace: Slow (Recommended)
+  Cap: Shared cap (Recommended)
 
 == Session dbbd04f4 (2026-12-03) ==
 Lets rework the storage yard and barn. i want the inventory menu to be like the "statistics", but we can have 2 columns instead of one. I think a cechkbox  left of the icon (this is if the building recives the resource). in the top we want a button "check all" and "clear". like statistics we have a number field with +- on the side. 0 is no target. but if you set 100, haulers will want to fill up to that number of that resource. if a building does not accept a resource and there is it haulers will remove it, if there is space. We are gonna remove the flag we hade before if the building is taking or sending out. everything above target is free to move to any other building for any reason. if a hauler can pick resources to that exist above limit in one storage it shold prefer it, but it is still gonna be a weighted decision so he does not travvel across the world just to pick 5 leather. If material is targeting a producing building, then there is no restiction on where to pick the resource(target value is ignored). so workers/haulers can pick resources from closes storage to fill a building to produce new items. Haulers if they dont have "priority" work or any other real work (we still want a minimum of like 10% of all work trip to be moving goods to fill yards with targets if there is posibility to move from one storage that has more resources than they have targeted.
@@ -5266,6 +5270,16 @@ Answered:
   Workers: Four fixed jobs (Recommended)
   Painted: Repaint it with PixelLab (Recommended)
   Footprint: Same size, same rules (Recommended)
+we need a picture for felled trees, still uses the old design
+Answered:
+  Which: Lying trees + log stacks (Recommended)
+  Art: Crown reused, trunk painted (Recommended)
+the start for "max effort" i mean the star, can we make it nice make it more stronger shading whatver make it stand out
+Answered:
+  Look: Bevelled gold, outlined (Recommended)
+  Where: The card's star + small stars (Recommended)
+remove the entrence from yard it is not needed as you can enter from every angle! but we want it on the walls, the ramparts need an entrence
+give a soft outline line the alehouse has. but to it for the "hauler"
 
 == Session 57aa458b (2026-12-04) ==
 pull latest and build
@@ -5298,6 +5312,14 @@ do toyr recomendations and continue
 continue
 the white in the checkboxes feals wrong can you change the border to have the smae border color as the buttons
   Checkbox: Bronze, gold on hover (Recommended)
+check out why the potato farm is farming 2 potatos every day during spring and summer?
+The farms are strange, they look like I-frame that the farm fields are not part of this world. can we go back to handle more like individual plants or how does the houses do it, this is starting to look good still the farm patches are a little to strict, we want the "flow" feal of things that the things are not linear rules.
+we want it to be dynamic, none straight lines close to straight but it it is manual work not industry
+same goes for hoses farms
+  Scope: Painted look only (Recommended)
+  Which farms: Houses' kitchen gardens (Recommended)
+  Borders: Yes, as a second step (Recommended)
+  Plant art: Cut from today's field pictures (Recommended)
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
@@ -5334,6 +5356,20 @@ go all out, you are quite good at this so do anything you feal is the right goal
 
 == Session 25ce22bb (2026-12-06) ==
 right now i have people running back and forth between an old kitchen tent and to a barn in myu city center. they just move things back and forth, find out why and fix it
+We want a search field for the statistics/yard/barn anything with a large set of items need serch fields
+  Which lists: Statistics, Barn and yard lists
+  Behaviour: Filter rows (Recommended)
+  Focus: Click field or Ctrl+F (Recommended)
+I have an iron mine that i want to build on in my current save but "the dead holds this ground" but i killed them all, find out why, it is just by the coal mine the town has
+  Lair held: Cleared when none at home (Recommended)
+build me a new version of the game we have
+whu can i still not build on my iron mine in my save?
+build a new version
+the new game has issue rendring buildings under construction, we need outlined borders makrkers thnink what is the best way to mark a building
+  Site marker: Stakes and cord (Recommended)
+  Which looks: Both looks (Recommended)
+  The issue: Hard to see only
+the helth marker of the soldiers are way wayt way of [Image #1]
 
 == What came of it: pull requests merged into main ==
 
@@ -6168,6 +6204,7 @@ right now i have people running back and forth between an old kitchen tent and t
 2026-12-06 12:54 UTC  PR #352: The fog of war drawn by the graphics card (the window's shader; what is drawn after it unfogged, blends over fogged ground; --cpu-fog to compare): 1.5 to 2.5 ms off the processor far out on 4 cores
 2026-12-06 18:30 UTC  PR #353: The hay cutter in HARVEST, last (Z 5), back from RESOURCES now there is room; the sheep farm C 8
 2026-12-06 18:39 UTC  PR #356: Checkboxes rimmed in the buttons' bronze, warm gold when pointed at (the pale gold read as white)
+2026-12-06 19:01 UTC  PR #357: Bridges 30% thinner - 17 px wide (25 for an afternoon), rails, lanterns and piers with them; a save's wider bridges laid anew at 17, no old rails left beside them
 2026-12-06 19:10 UTC  PR #355: The stone road in cut setts - squared stones in rows offset as brickwork, tight dark joints - in the pixel art and a new painted texture (tools/paint_paving.py)
 tell me do you have anything left
 lets make pigs and sheep move, sheep can stay close to eachother like a flock the horses also needs a rerender with the new system. we will need this for all scenarios with horses
@@ -6176,3 +6213,12 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-06 19:34 UTC  PR #354: The stone quarry is an open pit - squared and cut in two steps, pale fresh faces, blocks on the ledges, a derrick lifting a block out - its quarrymen each at a fixed place all day (two cutting, one at the windlass, one dressing); repainted
 2026-12-06 19:43 UTC  PR #361: The painted world at 4K: the land's textures worked out faster and kept while the view stands still, STATS' PAINTING row; no puff-shaped shadows from smoke in its last moment (a blend at no alpha laid its grey as the light on the painting)
 2026-12-06 20:02 UTC  PR #360: A camp left behind is brought no meals and, while kept, holds what it held - no more haulers to and fro between an old kitchen tent and a barn
+2026-12-06 20:08 UTC  PR #359: Painted felled trees - the trunk lying from its stump the way it fell (a broadleaf's or a spruce's), its crown at the end the tree's own picture in the season's look; the log stacks at camps and at buildings painted too
+2026-12-06 20:28 UTC  PR #363: A lair with none left at home is cleared - its ground free to build on, its stack left, its wanderers a free band; a lair never sends its last one out; a free band holds no ground
+2026-12-06 20:39 UTC  PR #364: Search fields - the statistics and a barn's or yard's list show only the goods typed for (click the field or Ctrl+F; Enter leaves it, Escape clears it)
+2026-12-06 20:57 UTC  PR #367: The star stands out - a card's star nine pixels, outlined dark, lit and shaded in golds with a glint at its point (dark wood when off); the small star by a starred site's place in the order the same
+2026-12-06 20:57 UTC  PR #368: Painted fields plant by plant - near, each farm's crop is its plants in rows along the barn that wander, on tilled earth, stubble strewn where it is reaped; from afar the tiled pictures blurred to their colour; the kitchen gardens' rows hand-planted; a standing crop keeps its plants in the snow
+2026-12-06 21:25 UTC  PR #370: A company's strength bar hangs over its body - those within 80 px of its middle soldier - not toward the few gone off
+2026-12-06 21:31 UTC  PR #366: Every cart painted - the horse carts, the settlers' covered wagon, the fire wagon, the hand carts and the water cart, at the nearest view with the painting on; a load in the bed as logs or a heap of sacks and crates in the good's colour
+2026-12-06 21:38 UTC  PR #371: Placing outlines - a yard's without a door stub, walked into from any side (ramparts keep theirs at their stair's foot); a hauler's cart yard dotted, as an alehouse's drinking yard
+2026-12-06 21:53 UTC  PR #373: The painted world far out - the plan (painted-far-plan.md: the standing world kept on the graphics card in pieces, far levels from the same pictures, the light by the card, fields as single plants) and its first phase: nothing worked out beyond the map's edge (on a 4,096 map a 4K screen is 87% dark at 1:4), the picture on the map the same byte for byte

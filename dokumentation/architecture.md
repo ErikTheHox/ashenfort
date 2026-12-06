@@ -2220,7 +2220,12 @@ is what a horse farm breeds for. Mines and horse farms first clear the trees fro
 walking a mine's gin while its miners are at work, resting in its pen, going about a horse farm's pen in
 pairs between grazing spots and the bales - is only drawn (`horses_pass`), from the time.
 Every horse is drawn through `steed`: the painting's at the nearest view with it on, else the
-frame's. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
+frame's. So is every cart, through `cart` (since 2026-12-06, `painted-carts-plan.md`): a horse
+cart, the settlers' covered wagon, the fire wagon, a hand cart and the water cart - on the road,
+parked at home, at their buildings and stores, at the mines and passing through - handed to the
+painting as a `figure::Beast` of its kind (`figure::WAGON` on) with what it carries: logs
+(`figure::WOOD_LOAD`), or the load's colour as a whole (`load_tone`), which tints a heap of sacks
+and crates (a horse cart's two). `Painted::people` draws it before its horse. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
 2026-12-06): a pig from spot to spot of its fence, a flock walking together.
 
 ## Stores and carrying
@@ -2584,6 +2589,15 @@ ordered good (skipping one without its metal, leather or rune stone, `metal_for`
 `carpentry_at` (else `armament_of`). `Game::plan_places` gives a workshop with an order it can make all
 its places.
 
+A search field is `card::Row::Find` (2026-12-06): the statistics' first row and the last row above
+a pinned barn's or yard's list, its text `Session::find` (0 the statistics', 1 the list's), the
+one with the keys `Session::finding` - set by a click on it (`Card::find_at`) or Ctrl+F, which
+`app.rs` passes as `'\u{6}'` in `Input::typed` beside the letters typed (none with Ctrl held).
+`stats_card` and `store_card` leave out the goods `card::found` does not pass, so `Card::fields`
+(Tab) and the hits follow by themselves; the row carries the width its card keeps. The keys are
+taken at the top of `Session::frame`: while `finding` is set the text is typed there and the
+rest of the frame reads an input without keys, typed characters, pan, turn, zoom and status.
+
 **Stores against what they serve, lodges in hamlets** (`settle.rs`, 2026-12-01,
 [town-layout-study.md](town-layout-study.md)). `best_scored` builds a storage yard tight too
 (`snug`; it was left loose); `found_warehouse` snugs each spot it looks at. In both a store's
@@ -2789,6 +2803,15 @@ the yard's drill places - drawn drilling (`drilling`), and add `1 / (drill day's
 takes them from where they are (`Duty::Line`). `Soldier::drill` is `TRAIN_MOST` x
 `trained / TRAIN_DAYS` (to 1): `fights_harder` adds it to what they hit for, and `dead.rs`
 `strike` turns a blow aside with a chance of drill / (1 + drill).
+
+Fighting trains too (since 2026-12-06): `Game::drill_tick` is a tick of drill as training, and
+`Soldier::train_for(ticks, drill_tick)` adds that many ticks' worth, to `TRAIN_DAYS`. In
+`step_soldiers`, every `FIGHT_LOOK` ticks (staggered by id), a soldier who is `visible` and not
+`trained_up` gets `FIGHT_LOOK` ticks' worth if they struck or shot within `FIGHT_WITHIN` ticks
+(`Soldier::fought`), else `NEAR_TRAIN` of it if `dead_near` within `NEAR_FIGHT`. A kill adds
+`KILL_TRAIN_TICKS`: `strike_dead` says whether the blow felled; a blade's in `fight`, an arrow's
+in `fly_arrows` to the soldier in `Arrow::by` (set in `loose`; None for tower villagers and
+guards, ballistas, cannon and mortar shells, and villagers' arrows; a save's arrows read None).
 
 Soldiers (`war::Soldier`, in `Game::soldiers`) are no longer villagers. Each belongs to a
 `war::Company` (`Soldier::company`, the company's id; `NO_COMPANY` for one going home to be let
@@ -3177,6 +3200,20 @@ as large).
   painting is the same, byte for byte (the owner's autosave at 1x night and day, 8x, 0.25x).
   `Frame::clear_under` (32 MB at 4K) is cleared on every core. STATS' PAINTING row shows
   `Painted::draw`'s time in the window, its uploads to the graphics card with it.
+- **Beyond the map's edge** (2026-12-06, `painted-far-plan.md`, phase A): from far out most
+  of a frame is the dark beyond the map (on a 4,096 map at 3840 x 2070: 47% at 1:2, 87% at
+  1:4, 97% at 1:8), and it is not worked out pixel by pixel. `render::on_map` gives the
+  frame's columns and rows that lie on the map; `world_pass` copies the dark in beyond them
+  (`Beyond`: a grain of four near-blacks, the same every `BEYOND` = 256 pixels across and
+  down) and zeroes its masks there; `clouds_pass` shades the map's pixels only; `light_pass`
+  compares each run of the dark with the grain and, where nothing was drawn on it and no lamp
+  reaches, copies the lit grain in (`Beyond::lit`) - where something was, it lights pixel by
+  pixel, to the same values (no corner's murk beyond the edge either way; the test
+  `the_dark_beyond_the_map_is_copied_as_it_would_be_lit`); `Painted::draw` works out the
+  light's bytes and the woods' mask on the map and a pixel round it. On the map the picture
+  is the same byte for byte. A `--town 100 --size 4096` painted at 3840 x 2070: the drawing
+  36-38 to 29-30 ms at 1:4, 29 to 24-26 at 1:8 (the machine busy); the rest there is the
+  filling and sending of whole-screen buffers.
 - **Cost:** a 1080p frame at one screen pixel is 16 times the pixels. At 1x the window's
   `--town 100` drew in 20 ms at 1920×1080, 26 ms at 2560×1440 and 56 ms at 3840×2160 on the VM
   (2026-12-06, software OpenGL, the machine busy with other work): a 4K screen at 1x is about
@@ -3485,7 +3522,30 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   snow 20; a coal seam 21 and an iron vein 22). A crop, stubble, a garden and a work floor (`M_YARD`) are open too; a work floor
   and a kitchen garden's beds are bare earth there (`dirt` 255), the garden's plants drawn
   over it one by one before the buildings' pictures (`PLANTS`, `Painted::plants`, from
-  `garden_plants.png`: rows along each built cottage in view, those on a bed's pixels). **Snow** (part 6): `world_pixel` also says whether the
+  `garden_plants.png`: rows along each built cottage in view, those on a bed's pixels, the
+  rows bent by a noise over the garden, `GARDEN_BEND`, their gaps uneven by `GARDEN_SLACK`,
+  each plant's size by `GARDEN_SIZES`). Nearer than `config::FIELD_ZOOM` a crop is
+  marked as tilled earth (`dirt` as the ground under it, `land` 9, whatever the crop and its
+  stage) and stubble as 12: the window lays the earth's picture there, tinted `SOIL` and
+  `STRAW` (the wheat pass's four textures all the earth's), and over it each farm's plants
+  (`field_rows`, from `field_plants.png`, cut by `tools/field_plants.py`): for each crop the
+  farm grows a grid of rows along its `Pose` (`dx`, `dy`), `CROPS_LAID` apart, every place
+  moved across its row by a slow noise shared with the rows beside it (`ROW_BEND` over
+  `ROW_WAVE`), one of its own row (`ROW_WOBBLE`) and a bow over the field (`ROW_BOW`); a
+  plant where the cover under the moved place is that crop (its stage's picture) or, on the
+  first crop's grid, stubble (a tuft), and the land is the farm's (`sim::land::owns`, as the
+  game splits it); a piece of furrow half a row on. A farm's list is kept (`Painted::rows`)
+  and made again every `ROWS_EVERY` frames, each farm on a frame of its own, on every core
+  (paused too: a site or a wall laid over a field while the game stands still takes its
+  plants within that many frames); drawn as meshes of up to 800 quads, the furrows first (none from zoom 2 out), tinted
+  as the roofs are by the light. Stubble's tufts are left out while snow lies (`Clock::snow`
+  from 0.5): the frame snows stubble over and leaves a standing crop bare, so a crop keeps
+  its plants. Measured on this VM (4 cores, no graphics card, 1280 x 720, the 100-house town
+  with 14 farms and some 8,500 plants and furrows, the game running): this part 0.2 ms a
+  frame, 0.8 at worst; the whole painting 11.4 ms at 1 world pixel to a frame pixel against
+  10.8 with the tiled pictures, 3.5 against 3.2 magnified, the same at 2 (23.5) and at 4
+  (10). From `FIELD_ZOOM` out the fields are their tiled pictures (below),
+  `LAND`'s `blur` taking them `FIELD_BLUR` mip steps coarser. **Snow** (part 6): `world_pixel` also says whether the
   frame would have drawn snow on an open pixel - open ground where `snow_lies` unworn (a
   stone road in its joints only, `cobble`, from `Pal::snow_road`, as the frame's), stubble
   and a garden as the frame whitens them, a cold roof (`takes_snow`, its warmth in the wear

@@ -1,39 +1,33 @@
 //! The trees kept on the graphics card (`dokumentation/painted-far-plan.md`,
 //! phase B): the map in pieces, each a texture the card painted itself with
-//! every tree that stands on it - its picture, turned, and by day its
-//! shadow under the crowns - at the density of one step of the zoom ladder.
-//! A frame lays the pieces in view, a quad each; the processor draws a
-//! tree only when its piece is painted: when it first comes into view, and
-//! again when its trees, the sun, the season or the snow have changed - a
-//! few pieces a frame, the stale ones shown meanwhile. So a tree is the
-//! same picture at every step out, and what a frame costs does not grow
-//! with the trees in view (single pictures each frame: 186,848 at 1x on a
-//! 4K screen, 411,601 a step out, 0.2 to 0.3 microseconds each).
+//! every tree that stands on it - its picture, turned - at the density of
+//! one step of the zoom ladder. A frame lays the pieces in view, a quad
+//! each; the processor draws a tree only when its piece is painted: when
+//! it first comes into view, and again when its trees, the season or the
+//! snow have changed - a few pieces a frame, the stale ones shown
+//! meanwhile. So a tree is the same picture at every step out, and what a
+//! frame costs does not grow with the trees in view (single pictures each
+//! frame: 186,848 at 1x on a 4K screen, 411,601 a step out, 0.2 to 0.3
+//! microseconds each).
+//!
+//! **The shadows** turn with the hour, so they are not painted into the
+//! pieces (all in view would be painted again each time the sun moved: at
+//! 1:2 it never rested). A near piece has a second texture, its trees'
+//! shapes as dark as their shadows are, the trees sorted by size into its
+//! four channels (`SIZES`); laid, each channel is read a tree's shadow's
+//! length back toward the sun (`SHADOW`) - a tree's shadow lies its own
+//! radius times the sun's lowness away. A shadow is then up to 0.6 world
+//! pixels times that lowness off where a tree of exactly its size would
+//! cast it.
 
 use super::{pictured, CELL, MARGIN, TREE, VERTEX};
-use ashenfort::config::{DAY_TICKS, FOREST_ZOOM, IN_BROWSER, PAINTED_CROWN, TREE_CELL, TREE_R_STEP};
+use ashenfort::config::{FOREST_ZOOM, PAINTED_CROWN, TREE_CELL, TREE_R_STEP, WOODS_KEPT, WOODS_LOOKED, WOODS_PICTURES, WOODS_PIECE, ZOOMS};
+use ashenfort::time::Clock;
 use ashenfort::sim::Game;
 use ashenfort::world::World;
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation};
 use macroquad::prelude::*;
 use std::collections::HashMap;
-
-/// A piece's texels across, at most (fewer where the screen's pixels to a
-/// world pixel do not divide it: a piece is a whole number of world pixels).
-const PIECE: u32 = 256;
-/// The pieces kept at most (a quarter of a megabyte each on the card); the
-/// longest unseen are dropped first.
-const KEPT: usize = if IN_BROWSER { 256 } else { 1024 };
-/// The pictures drawn into pieces in a frame, about: the pieces a frame
-/// cannot do without are painted whatever they take.
-const PICTURES: usize = 24_000;
-/// The squares of the tree map looked over in a frame for trees felled,
-/// grown or built over since their piece was painted.
-const LOOKED: usize = 120_000;
-/// A tree's shadow turns with the hour: a piece's is painted again when its
-/// tip has moved about half a screen pixel - every this many ticks at one
-/// screen pixel to a world pixel, sooner nearer in.
-const SUN_TICKS: f32 = 43.0;
 
 /// The view a frame shows: the world under its first pixel, world pixels
 /// to a frame pixel, the frame's size, and how many of the screen's own
@@ -44,6 +38,37 @@ pub struct View {
     pub zoom: i32,
     pub size: (usize, usize),
     pub dots: u32,
+}
+
+impl View {
+    fn level(&self) -> (u32, i32) {
+        (self.dots, self.zoom)
+    }
+
+    /// The world it shows: from x, y, so wide and high.
+    fn world(&self) -> (i32, i32, i32, i32) {
+        (self.origin.0, self.origin.1, self.size.0 as i32 * self.zoom, self.size.1 as i32 * self.zoom)
+    }
+
+    /// The world whose pieces it shows: its own and as far round it as a
+    /// tree's shadow falls.
+    fn seen(&self) -> (i32, i32, i32, i32) {
+        let (x, y, w, h) = self.world();
+        (x - REACH, y - REACH, w + 2 * REACH, h + 2 * REACH)
+    }
+
+    /// The level a step of the zoom out and the world shown from there,
+    /// as much more each way round the same middle as the level is coarser
+    /// (`render::view_ladder`: the frame's pixels shrink first, then stand
+    /// for more of the world) - none beyond the furthest step.
+    fn out(&self) -> Option<((u32, i32), (i32, i32, i32, i32))> {
+        let level = if self.dots >= 2 { (self.dots / 2, self.zoom) } else { (1, self.zoom * 2) };
+        let (x, y, w, h) = self.world();
+        // (Twice, but from three screen pixels to one: three times.)
+        let (more, by) = ((self.dots as i32 * level.1), (level.0 as i32 * self.zoom));
+        let (ow, oh) = (w * more / by, h * more / by);
+        (level.1 <= ZOOMS[ZOOMS.len() - 1]).then_some((level, (x + w / 2 - ow / 2, y + h / 2 - oh / 2, ow, oh)))
+    }
 }
 
 /// A piece: its level - `dots` screen pixels to `zoom` world pixels - and
@@ -59,11 +84,11 @@ struct Key {
 impl Key {
     /// World pixels across a piece of this level.
     fn span(&self) -> i32 {
-        (PIECE / self.dots).max(1) as i32 * self.zoom
+        (WOODS_PIECE / self.dots).max(1) as i32 * self.zoom
     }
 
     fn texels(&self) -> u32 {
-        (PIECE / self.dots).max(1) * self.dots
+        (WOODS_PIECE / self.dots).max(1) * self.dots
     }
 
     /// The world it covers: x, y, and its span.
@@ -72,59 +97,86 @@ impl Key {
         (self.x * s, self.y * s, s)
     }
 
-    /// The tree map's squares whose tree may reach into it, by its picture
-    /// or its shadow: columns and rows, first and last.
+    /// Near enough for shadows (`Painted::draw` drew none from
+    /// `FOREST_ZOOM` out either): its pieces keep their trees' shapes too.
+    fn shaded(&self) -> bool {
+        self.zoom < FOREST_ZOOM
+    }
+
+    /// The tree map's squares whose tree may reach into it by its picture:
+    /// columns and rows, first and last.
     fn cells(&self, w: &World) -> ((usize, usize), (usize, usize)) {
         let cols = w.size.div_ceil(TREE_CELL);
-        let reach = (1.0 + 15.0 * TREE_R_STEP) * (PAINTED_CROWN * CELL as f32 / (CELL - 2 * MARGIN) as f32 / 2.0 + 0.95) + 1.0;
+        let reach = (1.0 + 15.0 * TREE_R_STEP) * PAINTED_CROWN * CELL as f32 / (CELL - 2 * MARGIN) as f32 / 2.0 + 1.0;
         let cell = |v: f32| ((v / TREE_CELL as f32).floor().max(0.0) as usize).min(cols - 1);
         let (x, y, s) = self.rect();
         ((cell(x as f32 - reach), cell((x + s) as f32 + reach)), (cell(y as f32 - reach), cell((y + s) as f32 + reach)))
     }
 }
 
-/// What a piece was painted for, besides its trees: the sun's step (-1:
-/// no shadows - night, or from afar), the season's turn (the looks before
-/// and after and the 64th of a day from its first moment) and the snow.
+/// A tree's shadow at its longest, in its own radii (the sun at the
+/// skyline: `sun`), and so how far beyond a piece's edge the largest
+/// tree's falls, in world pixels.
+const LONGEST: f32 = 0.95;
+const REACH: i32 = 7;
+/// The shadows' sizes: a tree's shape goes into the channel of its size
+/// (`Tree::step`, 16 of them: four to a channel), and a channel's shadows
+/// are cast as from a tree of its middle size.
+const SIZES: usize = 4;
+
+fn size_of(step: u8) -> usize {
+    (step as usize * SIZES / 16).min(SIZES - 1)
+}
+
+/// The radius a channel's shadows are cast by: the middle of its sizes'.
+fn radius_of(size: usize) -> f32 {
+    let per = 16 / SIZES;
+    1.0 + ((size * per) as f32 + (per - 1) as f32 / 2.0) * TREE_R_STEP
+}
+
+/// The shadows by day: the way they point (the way the hour hand does, as
+/// the frame's: `render::shadow_steps`) and how long they are in their
+/// tree's radii - longer when the sun is low. None by night.
+pub fn sun(clock: &Clock) -> Option<(f32, f32)> {
+    let t = clock.day_frac();
+    let (rise, set) = clock.sun();
+    (t > rise && t < set).then(|| {
+        let a = (t * 24.0) % 12.0 / 12.0 * std::f32::consts::TAU;
+        let height = ((t - rise) / (set - rise) * std::f32::consts::PI).sin();
+        (a, LONGEST - 0.6 + 0.6 * (1.0 - height))
+    })
+}
+
+/// What a piece was painted for, besides its trees: the season's turn (the
+/// looks before and after and the 64th of a day from its first moment) and
+/// the snow, in 32 steps.
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Look {
-    sun: i64,
     turn: (usize, usize, i32),
     snow: u8,
 }
 
-/// A look for a level now, and what to paint it by: the way and length of
-/// the shadows, the days from the season's turn, the snow.
-struct Now {
-    look: Look,
-    shadow: Option<(f32, f32)>,
-    days: f32,
-    snow: f32,
-}
+impl Look {
+    fn now(clock: &Clock) -> Look {
+        // (Every tree has turned half a day either side of the season's
+        // first moment: `fade`.)
+        let (before, after, days) = super::turning(clock);
+        Look { turn: (before, after, (days.clamp(-0.6, 0.6) * 64.0).round() as i32), snow: (clock.snow() * 32.0).round() as u8 }
+    }
 
-fn now(game: &Game, dots: u32, zoom: i32) -> Now {
-    let clock = &game.clock;
-    // The sun, at the last step of its turning for this level.
-    let step = ((SUN_TICKS * zoom as f32 / dots as f32) as u64).max(1);
-    let t = clock.day_frac() - (clock.tick % step) as f32 / DAY_TICKS as f32;
-    let (rise, set) = clock.sun();
-    // (As `Painted::draw` drew them each frame: the way the hour hand
-    // points, longer when the sun is low; none from `FOREST_ZOOM` out.)
-    let shadow = (zoom < FOREST_ZOOM && t > rise && t < set).then(|| {
-        let a = (t * 24.0) % 12.0 / 12.0 * std::f32::consts::TAU;
-        let height = ((t - rise) / (set - rise) * std::f32::consts::PI).sin();
-        (a, 0.35 + 0.6 * (1.0 - height))
-    });
-    // (Every tree has turned half a day either side of the season's first
-    // moment: `fade`.)
-    let (before, after, days) = super::turning(clock);
-    let days = (days.clamp(-0.6, 0.6) * 64.0).round() as i32;
-    let snow = (clock.snow() * 32.0).round() as u8;
-    Now { look: Look { sun: if shadow.is_some() { (clock.tick / step) as i64 } else { -1 }, turn: (before, after, days), snow }, shadow, days: days as f32 / 64.0, snow: snow as f32 / 32.0 }
+    fn days(&self) -> f32 {
+        self.turn.2 as f32 / 64.0
+    }
+
+    fn snow(&self) -> f32 {
+        self.snow as f32 / 32.0
+    }
 }
 
 struct Piece {
     target: RenderTarget,
+    /// Its trees' shapes for their shadows, a near piece's (`Key::shaded`).
+    shade: Option<RenderTarget>,
     look: Look,
     /// Its trees when it was painted, summed (`sum`).
     trees: u64,
@@ -137,13 +189,14 @@ struct Piece {
     stale: bool,
 }
 
-/// A piece being painted, over as many frames as it takes: the shadows of
-/// all its trees first (`pass` 0), then the trees, a row of the tree map
-/// after another.
+/// A piece being painted, over as many frames as it takes: its trees'
+/// shapes first (`pass` 0, a near piece's), then the trees, a row of the
+/// tree map after another.
 struct Job {
     key: Key,
     target: RenderTarget,
-    now: Now,
+    shade: Option<RenderTarget>,
+    look: Look,
     pass: u8,
     row: usize,
     trees: u64,
@@ -160,16 +213,59 @@ fn sum(h: u64, v: u16) -> u64 {
     (h ^ v as u64).wrapping_mul(0x100_0000_01b3)
 }
 
+/// A tree's shape into a piece's shadows: its picture's alpha, as dark as
+/// its shadow is, in the channel of its size (the colour it is drawn in).
+const SHAPE: &str = "#version 100
+precision mediump float;
+varying vec2 uv;
+varying vec4 color;
+uniform sampler2D Texture;
+void main() {
+    gl_FragColor = color * texture2D(Texture, uv).a;
+}";
+
+/// A piece's shadows laid: `Texture` its trees' shapes by size, `uv` over
+/// the piece and a shadow's reach round it (0 to 1 on the piece, the world
+/// the right way up - the texture holds it upside down), `cast` the way
+/// the shadows fall times their length, in pieces to a world pixel of
+/// radius, `radii` the four sizes' radii. Each channel is read its
+/// shadow's length back toward the sun; one over the other they darken as
+/// black pictures drawn one over the other did.
+const SHADOW: &str = "#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 uv;
+uniform sampler2D Texture;
+uniform vec2 cast;
+uniform vec4 radii;
+float dark(vec2 q, vec4 size) {
+    vec2 on = step(vec2(0.0), q) * step(q, vec2(1.0));
+    return dot(texture2D(Texture, vec2(q.x, 1.0 - q.y)), size) * on.x * on.y;
+}
+void main() {
+    float light = (1.0 - dark(uv - cast * radii.x, vec4(1.0, 0.0, 0.0, 0.0)))
+        * (1.0 - dark(uv - cast * radii.y, vec4(0.0, 1.0, 0.0, 0.0)))
+        * (1.0 - dark(uv - cast * radii.z, vec4(0.0, 0.0, 1.0, 0.0)))
+        * (1.0 - dark(uv - cast * radii.w, vec4(0.0, 0.0, 0.0, 1.0)));
+    gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0 - light);
+}";
+
 pub struct Woods {
     paint: Material,
+    shape: Material,
     lay: Material,
+    shadow: Material,
     pieces: HashMap<Key, Piece>,
     jobs: Vec<Job>,
     frame: u64,
     /// The game the pieces are of: its seed, its map's size and its tick.
     game: (u64, usize, u64),
-    /// Painted this frame and drawn into pieces: for `Painted::figures`.
-    pub painted: (usize, usize),
+    /// This frame: pictures drawn into pieces, pieces done, and pieces
+    /// begun because missing, of another look, or with other trees.
+    pub painted: [usize; 5],
 }
 
 impl Woods {
@@ -185,23 +281,28 @@ impl Woods {
             // own alpha added up as it is covered (its colours then hold
             // their alpha: laid as such).
             paint: material(TREE, &["tone"], vec![UniformDesc::new("snow", UniformType::Float1)], over(BlendFactor::Value(BlendValue::SourceAlpha)), over(BlendFactor::One)),
+            // Into a piece's shadows: each channel darkened by what is
+            // drawn in it, as black over black.
+            shape: material(SHAPE, &[], Vec::new(), BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::OneMinusValue(BlendValue::SourceColor)), over(BlendFactor::One)),
             lay: material(super::OVER, &[], Vec::new(), over(BlendFactor::One), BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
+            shadow: material(SHADOW, &[], vec![UniformDesc::new("cast", UniformType::Float2), UniformDesc::new("radii", UniformType::Float4)], over(BlendFactor::One), BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
             pieces: HashMap::new(),
             jobs: Vec::new(),
             frame: 0,
             game: (0, 0, 0),
-            painted: (0, 0),
+            painted: [0; 5],
         }
     }
 
-    /// The pieces a view shows (`ring` 0) or, a piece further out all
-    /// round, those a step of the view will show: on the map only.
-    fn keys(view: &View, size: usize, ring: i32) -> impl Iterator<Item = Key> {
-        let key = Key { dots: view.dots, zoom: view.zoom, x: 0, y: 0 };
+    /// The pieces of a level over a stretch of the world (from `x`, `y`,
+    /// `w` by `h`) - and, with `ring`, so many pieces further out all
+    /// round: on the map only.
+    fn keys(level: (u32, i32), (x, y, w, h): (i32, i32, i32, i32), size: usize, ring: i32) -> impl Iterator<Item = Key> {
+        let key = Key { dots: level.0, zoom: level.1, x: 0, y: 0 };
         let s = key.span();
         let last = (size as i32 - 1) / s;
-        let along = |o: i32, n: usize| ((o.div_euclid(s) - ring).max(0), ((o + n as i32 * view.zoom - 1).div_euclid(s) + ring).min(last));
-        let ((x0, x1), (y0, y1)) = (along(view.origin.0, view.size.0), along(view.origin.1, view.size.1));
+        let along = |o: i32, n: i32| ((o.div_euclid(s) - ring).max(0), ((o + n - 1).div_euclid(s) + ring).min(last));
+        let ((x0, x1), (y0, y1)) = (along(x, w), along(y, h));
         (y0..=y1).flat_map(move |y| (x0..=x1).map(move |x| Key { x, y, ..key }))
     }
 
@@ -239,63 +340,79 @@ impl Woods {
         let (x, y, s) = job.key.rect();
         let ((cx0, cx1), (cy0, cy1)) = job.key.cells(w);
         let cols = w.size.div_ceil(TREE_CELL);
-        set_camera(&Camera2D { render_target: Some(job.target.clone()), ..Camera2D::from_display_rect(Rect::new(x as f32, y as f32, s as f32, s as f32)) });
+        let onto = |target: &RenderTarget| set_camera(&Camera2D { render_target: Some(target.clone()), ..Camera2D::from_display_rect(Rect::new(x as f32, y as f32, s as f32, s as f32)) });
         if !job.begun {
-            clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-            (job.begun, job.pass, job.row) = (true, if job.now.shadow.is_some() { 0 } else { 1 }, cy0);
+            for target in job.shade.iter().chain([&job.target]) {
+                onto(target);
+                clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
+            }
+            (job.begun, job.pass, job.row) = (true, if job.shade.is_some() { 0 } else { 1 }, cy0);
         }
-        gl_use_material(&self.paint);
-        self.paint.set_texture("tone", tone.clone());
-        self.paint.set_uniform("snow", job.now.snow);
-        let (before, after, _) = job.now.look.turn;
+        let (before, after, _) = job.look.turn;
         let cell_px = CELL as f32;
         let drawn = std::cell::Cell::new(0i64);
-        let picture = |x: f32, y: f32, r: f32, (col, row): (usize, usize), turn: f32, colour: Color| {
+        let picture = |t: &ashenfort::world::Tree, (col, row): (usize, usize), turn: f32, colour: Color| {
             // (The cell's margin drawn too: the picture is the crown's size.)
-            let d = r * PAINTED_CROWN * CELL as f32 / (CELL - 2 * MARGIN) as f32;
+            let d = t.r() * PAINTED_CROWN * CELL as f32 / (CELL - 2 * MARGIN) as f32;
             let source = Rect::new(col as f32 * cell_px, row as f32 * cell_px, cell_px, cell_px);
-            draw_texture_ex(atlas, x - d / 2.0, y - d / 2.0, colour, DrawTextureParams { dest_size: Some(vec2(d, d)), source: Some(source), rotation: turn, ..Default::default() });
+            draw_texture_ex(atlas, t.cx() - d / 2.0, t.cy() - d / 2.0, colour, DrawTextureParams { dest_size: Some(vec2(d, d)), source: Some(source), rotation: turn, ..Default::default() });
             drawn.set(drawn.get() + 1);
         };
-        let mut done = false;
-        while !done && *left > 0 {
-            let before_row = drawn.get();
-            for cx in cx0..=cx1 {
-                let cell = job.row * cols + cx;
-                let Some(t) = w.standing(cell) else {
-                    if job.pass == 1 {
-                        job.trees = sum(job.trees, 0);
-                    }
-                    continue;
-                };
-                let (base, top, turn) = pictured(&t, before, after, job.now.days);
-                let k = top.map_or(0.0, |(_, k)| k);
-                match (job.pass, job.now.shadow) {
-                    // Its shadow: black, as deep as each look shows.
-                    (0, Some((a, long))) => {
-                        let (sx, sy) = (t.cx() + a.sin() * t.r() * long, t.cy() - a.cos() * t.r() * long);
-                        picture(sx, sy, t.r(), base, turn, Color::new(0.0, 0.0, 0.0, 0.38 * (1.0 - k)));
-                        if let Some((cell, k)) = top {
-                            picture(sx, sy, t.r(), cell, turn, Color::new(0.0, 0.0, 0.0, 0.38 * k));
+        while job.pass <= 1 && *left > 0 {
+            match (job.pass, &job.shade) {
+                (0, Some(shade)) => {
+                    onto(shade);
+                    gl_use_material(&self.shape);
+                }
+                _ => {
+                    onto(&job.target);
+                    gl_use_material(&self.paint);
+                    self.paint.set_texture("tone", tone.clone());
+                    self.paint.set_uniform("snow", job.look.snow());
+                }
+            }
+            let pass = job.pass;
+            while job.pass == pass && *left > 0 {
+                let before_row = drawn.get();
+                for cx in cx0..=cx1 {
+                    let cell = job.row * cols + cx;
+                    let Some(t) = w.standing(cell) else {
+                        if pass == 1 {
+                            job.trees = sum(job.trees, 0);
                         }
-                    }
-                    _ => {
-                        job.trees = sum(job.trees, w.trees[cell]);
-                        picture(t.cx(), t.cy(), t.r(), base, turn, WHITE);
+                        continue;
+                    };
+                    let (base, top, turn) = pictured(&t, before, after, job.look.days());
+                    let k = top.map_or(0.0, |(_, k)| k);
+                    if pass == 0 {
+                        // Its shape, as dark as its shadow (while it fades,
+                        // each look's as much as it shows), in its size's
+                        // channel.
+                        let dark = |k: f32| {
+                            let mut c = [0.0; SIZES];
+                            c[size_of(t.step)] = 0.38 * k;
+                            Color::new(c[0], c[1], c[2], c[3])
+                        };
+                        picture(&t, base, turn, dark(1.0 - k));
                         if let Some((cell, k)) = top {
-                            picture(t.cx(), t.cy(), t.r(), cell, turn, Color::new(1.0, 1.0, 1.0, k));
+                            picture(&t, cell, turn, dark(k));
+                        }
+                    } else {
+                        job.trees = sum(job.trees, w.trees[cell]);
+                        picture(&t, base, turn, WHITE);
+                        if let Some((cell, k)) = top {
+                            picture(&t, cell, turn, Color::new(1.0, 1.0, 1.0, k));
                         }
                     }
                 }
-            }
-            *left -= drawn.get() - before_row;
-            job.row += 1;
-            if job.row > cy1 {
-                (job.pass, job.row) = (job.pass + 1, cy0);
-                done = job.pass > 1;
+                *left -= drawn.get() - before_row;
+                job.row += 1;
+                if job.row > cy1 {
+                    (job.pass, job.row) = (job.pass + 1, cy0);
+                }
             }
         }
-        done
+        job.pass > 1
     }
 
     /// Before the painting is drawn: the pieces `view` needs painted that
@@ -311,14 +428,18 @@ impl Woods {
         }
         self.game = (game.world.seed as u64, w.size, game.clock.tick);
         self.frame += 1;
-        self.painted = (0, 0);
-        let now_look = now(game, view.dots, view.zoom).look;
-        let shown: Vec<Key> = Self::keys(view, w.size, 0).collect();
-        let near: Vec<Key> = Self::keys(view, w.size, 1).collect();
+        self.painted = [0; 5];
+        let look = Look::now(&game.clock);
+        let shown: Vec<Key> = Self::keys(view.level(), view.seen(), w.size, 0).collect();
+        // Wanted besides: the pieces a step of the view to any side will
+        // show, and those of the level a step of the zoom out - painted
+        // when there is nothing else to paint, so that neither step waits.
+        let mut near: Vec<Key> = Self::keys(view.level(), view.seen(), w.size, 1).collect();
+        near.extend(view.out().into_iter().flat_map(|(level, world)| Self::keys(level, world, w.size, 0)));
 
         // The trees of the pieces in view summed again, a share of them a
         // frame, from where the last frame left off.
-        let mut looked = LOOKED as i64;
+        let mut looked = WOODS_LOOKED as i64;
         let from = (self.frame as usize * 7) % shown.len().max(1);
         for key in shown.iter().cycle().skip(from).take(shown.len()) {
             let Some(p) = self.pieces.get_mut(key).filter(|p| !p.stale) else { continue };
@@ -349,32 +470,41 @@ impl Woods {
         self.jobs.retain(|j| near.contains(&j.key));
         for key in &near {
             // (Round the view, any piece will do till it is in it.)
-            let fresh = match self.pieces.get_mut(key) {
+            let why = match self.pieces.get_mut(key) {
                 Some(p) => {
                     p.used = self.frame;
-                    (!p.stale && p.look == now_look) || !shown.contains(key)
+                    match (shown.contains(key), p.look != look, p.stale) {
+                        (false, ..) | (true, false, false) => None,
+                        (true, true, _) => Some(3),
+                        (true, false, true) => Some(4),
+                    }
                 }
-                None => false,
+                None => Some(2),
             };
-            if !fresh && !self.jobs.iter().any(|j| j.key == *key) {
-                let target = render_target(key.texels(), key.texels());
-                target.texture.set_filter(FilterMode::Linear);
-                self.jobs.push(Job { key: *key, target, now: now(game, key.dots, key.zoom), pass: 0, row: 0, trees: 0, begun: false });
+            if let Some(why) = why.filter(|_| !self.jobs.iter().any(|j| j.key == *key)) {
+                let target = || {
+                    let target = render_target(key.texels(), key.texels());
+                    target.texture.set_filter(FilterMode::Linear);
+                    target
+                };
+                self.jobs.push(Job { key: *key, target: target(), shade: key.shaded().then(target), look, pass: 0, row: 0, trees: 0, begun: false });
+                self.painted[why] += 1;
             }
         }
         // In turn: those in view with nothing to show in their place (painted
         // whatever they take), those in view with a stand-in, those in view
-        // only stale, then those round the view.
+        // only stale, those round the view, then the next level out.
         let mut jobs = std::mem::take(&mut self.jobs);
         let rank = |key: &Key| match (shown.contains(key), self.pieces.contains_key(key)) {
             (true, false) if self.stand_ins(key).is_empty() => 0,
             (true, false) => 1,
             (true, true) => 2,
-            (false, _) => 3,
+            (false, _) if (key.dots, key.zoom) == view.level() => 3,
+            (false, _) => 4,
         };
         let mut order: Vec<(u8, usize)> = jobs.iter().enumerate().map(|(i, j)| (rank(&j.key), i)).collect();
         order.sort();
-        let mut left = PICTURES as i64;
+        let mut left = WOODS_PICTURES as i64;
         let mut done = vec![false; jobs.len()];
         for (rank, i) in order {
             if rank > 0 && left <= 0 {
@@ -384,11 +514,11 @@ impl Woods {
             let (before, mut all) = (left, i64::MAX);
             done[i] = self.paint(job, w, atlas, tone, if rank == 0 { &mut all } else { &mut left });
             left -= i64::MAX - all;
-            self.painted.0 += (before - left) as usize;
+            self.painted[0] += (before - left) as usize;
             if done[i] {
-                self.painted.1 += 1;
+                self.painted[1] += 1;
                 let (_, (cy0, _)) = job.key.cells(w);
-                self.pieces.insert(job.key, Piece { target: job.target.clone(), look: job.now.look, trees: job.trees, used: self.frame, looked: (cy0, 0), stale: false });
+                self.pieces.insert(job.key, Piece { target: job.target.clone(), shade: job.shade.clone(), look: job.look, trees: job.trees, used: self.frame, looked: (cy0, 0), stale: false });
             }
         }
         let mut at = 0;
@@ -398,11 +528,11 @@ impl Woods {
         });
         self.jobs = jobs;
 
-        // No more kept than `KEPT`: the longest unseen go.
-        if self.pieces.len() > KEPT {
+        // No more kept than `WOODS_KEPT`: the longest unseen go.
+        if self.pieces.len() > WOODS_KEPT {
             let mut old: Vec<(u64, Key)> = self.pieces.iter().filter(|(_, p)| p.used < self.frame).map(|(k, p)| (p.used, *k)).collect();
             old.sort_by_key(|&(used, _)| used);
-            for (_, key) in old.into_iter().take(self.pieces.len() - KEPT) {
+            for (_, key) in old.into_iter().take(self.pieces.len() - WOODS_KEPT) {
                 self.pieces.remove(&key);
             }
         }
@@ -410,13 +540,31 @@ impl Woods {
 
     /// Into the painting, under its camera (a frame pixel `px` across):
     /// the pieces in view - or, for one not painted yet, what another
-    /// level has of its ground.
-    pub fn lay(&self, view: &View, size: usize, px: f32) {
-        gl_use_material(&self.lay);
+    /// level has of its ground - and under them all, by day, the shadows of
+    /// those painted (`sun`).
+    pub fn lay(&self, view: &View, size: usize, px: f32, sun: Option<(f32, f32)>) {
         let to_screen = |v: i32, o: i32| (v - o) as f32 / view.zoom as f32 * px;
-        for key in Self::keys(view, size, 0) {
+        let long = |v: i32| v as f32 / view.zoom as f32 * px;
+        // The shadows first, each piece's a shadow's reach beyond its edge:
+        // over the ground and the next piece's too, under every crown.
+        if let Some((a, length)) = sun.filter(|_| view.zoom < FOREST_ZOOM) {
+            gl_use_material(&self.shadow);
+            self.shadow.set_uniform("radii", std::array::from_fn::<f32, SIZES, _>(radius_of));
+            for key in Self::keys(view.level(), view.seen(), size, 0) {
+                let Some(shade) = self.pieces.get(&key).and_then(|p| p.shade.as_ref()) else { continue };
+                let (x, y, s) = key.rect();
+                self.shadow.set_uniform("cast", [a.sin() * length / s as f32, -a.cos() * length / s as f32]);
+                // (The texture's own pixels and `REACH` world pixels' worth
+                // of nothing round them: the shader reads no further.)
+                let (t, round) = (key.texels() as f32, REACH as f32 * key.dots as f32 / key.zoom as f32);
+                let source = Rect::new(-round, -round, t + 2.0 * round, t + 2.0 * round);
+                let dest = vec2(long(s + 2 * REACH), long(s + 2 * REACH));
+                draw_texture_ex(&shade.texture, to_screen(x - REACH, view.origin.0), to_screen(y - REACH, view.origin.1), WHITE, DrawTextureParams { dest_size: Some(dest), source: Some(source), ..Default::default() });
+            }
+        }
+        gl_use_material(&self.lay);
+        for key in Self::keys(view.level(), view.seen(), size, 0) {
             let (x, y, s) = key.rect();
-            let whole = (x, y, s, s);
             let (own, others);
             let from: &[Key] = if self.pieces.contains_key(&key) {
                 own = [key];
@@ -429,7 +577,7 @@ impl Woods {
                 let p = &self.pieces[k];
                 // (The part of it over this piece's ground: all of its own.)
                 let (kx, ky, ks) = k.rect();
-                let (x0, y0, x1, y1) = (whole.0.max(kx), whole.1.max(ky), (whole.0 + whole.2).min(kx + ks), (whole.1 + whole.3).min(ky + ks));
+                let (x0, y0, x1, y1) = (x.max(kx), y.max(ky), (x + s).min(kx + ks), (y + s).min(ky + ks));
                 if x1 <= x0 || y1 <= y0 {
                     continue;
                 }
@@ -437,9 +585,87 @@ impl Woods {
                 let t = k.texels() as f32;
                 // (A target's picture lies upside down in its texture.)
                 let source = Rect::new((x0 - kx) as f32 * dense, t - (y1 - ky) as f32 * dense, (x1 - x0) as f32 * dense, (y1 - y0) as f32 * dense);
-                let dest = vec2((x1 - x0) as f32 / view.zoom as f32 * px, (y1 - y0) as f32 / view.zoom as f32 * px);
-                draw_texture_ex(&p.target.texture, to_screen(x0, view.origin.0), to_screen(y0, view.origin.1), WHITE, DrawTextureParams { dest_size: Some(dest), source: Some(source), flip_y: true, ..Default::default() });
+                draw_texture_ex(&p.target.texture, to_screen(x0, view.origin.0), to_screen(y0, view.origin.1), WHITE, DrawTextureParams { dest_size: Some(vec2(long(x1 - x0), long(y1 - y0))), source: Some(source), flip_y: true, ..Default::default() });
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// At every step of the zoom ladder a piece is a whole number of world
+    /// pixels and of texels, and a view's pieces lie edge to edge over all
+    /// of it that is on the map, none beyond it.
+    #[test]
+    fn a_views_pieces_cover_it_edge_to_edge_on_the_map() {
+        let size = 4096;
+        for (dots, zoom) in [(4, 1), (3, 1), (2, 1), (1, 1), (1, 2), (1, 4), (1, 8), (1, 32)] {
+            let view = View { origin: (-96 * zoom, 2048 - 64 * zoom), zoom, size: (1920 / dots as usize, 1080 / dots as usize), dots };
+            let key = Key { dots, zoom, x: 0, y: 0 };
+            assert_eq!(key.span() * dots as i32, key.texels() as i32 * zoom, "{dots}:{zoom}: texels to world pixels");
+            assert!(key.texels() <= WOODS_PIECE && key.span() % zoom == 0);
+            let keys: Vec<Key> = Woods::keys(view.level(), view.world(), size, 0).collect();
+            let (x, y, w, h) = view.world();
+            let on = |v: i32, n: i32| (v.max(0), (v + n).min(size as i32));
+            let ((x0, x1), (y0, y1)) = (on(x, w), on(y, h));
+            // (Every world pixel in view and on the map in one piece, no piece clear of both.)
+            let covered: i64 = keys.iter().map(|k| {
+                let (kx, ky, s) = k.rect();
+                assert!(kx < x1 && kx + s > x0 && ky < y1 && ky + s > y0 && kx >= 0 && ky >= 0 && kx < size as i32 && ky < size as i32, "{k:?} off the view or the map");
+                ((kx + s).min(x1) - kx.max(x0)) as i64 * ((ky + s).min(y1) - ky.max(y0)) as i64
+            }).sum();
+            assert_eq!(covered, (x1 - x0) as i64 * (y1 - y0) as i64, "{dots}:{zoom}");
+            // (A step of the zoom out: as much more of the world round the
+            // same middle as the level is coarser.)
+            if let Some((level, (ox, oy, ow, oh))) = view.out() {
+                let by = dots as i32 * level.1 / (level.0 as i32 * zoom);
+                assert!(by == 2 || (dots, by) == (3, 3), "{dots}:{zoom} to {level:?}");
+                assert_eq!((ow, oh), (w * by, h * by));
+                assert!((ox * 2 + ow - (x * 2 + w)).abs() <= 1 && (oy * 2 + oh - (y * 2 + h)).abs() <= 1);
+            } else {
+                assert_eq!(zoom, 32);
+            }
+        }
+    }
+
+    /// A piece's look is the season's and the snow's, not the hour's: the
+    /// sun turns the shadows without a piece painted again.
+    #[test]
+    fn the_hour_turns_the_shadows_not_a_pieces_look() {
+        use ashenfort::config::DAY_TICKS;
+        let mut clock = Game::with_world(World::blank(256), 1).clock;
+        let day = DAY_TICKS as u64;
+        // (A day in the middle of a season: no tree turning.)
+        let start = (0..400).map(|d| d * day).find(|&t| {
+            clock.tick = t;
+            super::super::turning(&clock).2.abs() > 2.0 && clock.snow() == 0.0
+        }).expect("a day of no turning");
+        let mut at = |part: u64| {
+            clock.tick = start + day * part / 24;
+            (Look::now(&clock), sun(&clock))
+        };
+        let (night, noon, evening) = (at(0), at(12), at(17));
+        assert_eq!(night.0, noon.0);
+        assert_eq!(noon.0, evening.0);
+        assert!(night.1.is_none(), "no shadows at midnight");
+        let ((a, short), (_, long)) = (noon.1.expect("shadows at noon"), evening.1.expect("and in the evening"));
+        assert!(short < 0.4 && a.sin().abs() < 0.1 && a.cos() > 0.9, "short and straight up the map at noon: {a} {short}");
+        assert!(long > short && long <= LONGEST);
+    }
+
+    /// Every size of tree casts its shadow by a radius within 0.6 world
+    /// pixels of its own, and none falls further than a piece's shadows
+    /// are laid beyond its edge.
+    #[test]
+    fn a_trees_shadow_is_cast_by_nearly_its_own_radius() {
+        for step in 0..16u8 {
+            let r = 1.0 + step as f32 * TREE_R_STEP;
+            let by = radius_of(size_of(step));
+            assert!((r - by).abs() <= 0.6 + 1e-4, "size {step}: {r} cast by {by}");
+            assert!(by * LONGEST <= REACH as f32);
+        }
+        assert_eq!((0..16u8).map(size_of).max(), Some(SIZES - 1));
     }
 }

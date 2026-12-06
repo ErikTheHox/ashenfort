@@ -160,12 +160,15 @@ pub struct Painted {
     pub fig: Figure,
 }
 
-/// A sheep, pig or cow of a pen or pasture handed to the painting at the
-/// nearest view (`Painted::beasts`, the owner, 2026-12-06) instead of the
-/// frame's few pixels: at world (x, y), turned to `heading` (radians, 0
-/// east, y down); `kind` 0 a sheep, 1 a pig, 2 a cow, 3 a horse (`HORSE`);
-/// `pick` which of its two pictures; `scale` its size over its kind's (a
-/// horse in a cart's shafts is larger than one in a pen, as the frame's).
+/// A sheep, pig or cow of a pen or pasture, a horse, or a cart, handed to
+/// the painting at the nearest view (`Painted::beasts`, the owner,
+/// 2026-12-06) instead of the frame's few pixels: at world (x, y), turned to
+/// `heading` (radians, 0 east, y down; a cart's shafts that way); `kind` 0 a
+/// sheep, 1 a pig, 2 a cow, 3 a horse (`HORSE`), or a cart (`WAGON` on);
+/// `pick` which of an animal's two pictures; `scale` its size over its
+/// kind's (a horse in a cart's shafts is larger than one in a pen, as the
+/// frame's); `load` what lies in a cart's bed, in its colour (`WOOD_LOAD`
+/// logs), if it shows.
 #[derive(Clone, Copy)]
 pub struct Beast {
     pub x: f32,
@@ -174,10 +177,18 @@ pub struct Beast {
     pub kind: u8,
     pub pick: u8,
     pub scale: f32,
+    pub load: Option<Rgb>,
 }
 
-/// `Beast::kind`: a horse.
+/// `Beast::kind`: a horse; the carts - a horse cart, the settlers' covered
+/// wagon, the fire brigade's fire wagon, a hand cart and its water cart -
+/// in the painted atlas's order.
 pub const HORSE: u8 = 3;
+pub const WAGON: u8 = 4;
+pub const COVERED: u8 = 5;
+pub const FIRE_WAGON: u8 = 6;
+pub const HAND_CART: u8 = 7;
+pub const WATER_CART: u8 = 8;
 
 /// The heading (radians, 0 east, y down) of a facing.
 pub fn heading(face: u8) -> f32 {

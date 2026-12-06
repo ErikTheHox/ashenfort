@@ -6,7 +6,7 @@
 //! blood where someone fell. (Graves are stamped into the world.)
 
 use super::palette::{Pal, Rgb};
-use super::{figure, hand_cart, sprite, wagon, Camera, Frame};
+use super::{cart, figure, sprite, Camera, Frame};
 use crate::config::{DAY_TICKS, REMAINS_DAYS, RUIN_DAYS, SCORCH_DAYS, STAIN_DAYS, STAIN_SQUARE};
 use crate::rng::hash2;
 use crate::sim::building::{Kind, Pose, Shape, CART_YARD_ROWS, CART_YARD_U, RAIL_OUT};
@@ -76,7 +76,9 @@ fn marks(kind: Kind, front: f32) -> Option<((f32, f32), (f32, f32), u32, &'stati
 
 /// Marks on the ground, woodpiles, carts standing at the stores, the
 /// stocks; the shells of burned buildings; bones and blood.
-pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
+/// (Painted, the felled trees and the logs lying are the painting's:
+/// `painted::Painted::draw`.)
+pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, painted: bool, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -131,7 +133,7 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
             let across = p.dy.atan2(p.dx) + std::f32::consts::FRAC_PI_2;
             for (k, &v) in CART_YARD_ROWS.iter().enumerate().take(b.goods[Cargo::HorseCarts as usize] as usize) {
                 let (x, y) = p.world(CART_YARD_U - 4.0 - (k % 2) as f32, v);
-                sprite(frame, cam, x, y, across, 6.0, |u, v| wagon(u, v, false, None));
+                cart(frame, cam, beasts.as_deref_mut(), (x, y, across), figure::WAGON, None);
             }
         } else if b.kind().is_store() {
             let ahead = p.dy.atan2(p.dx);
@@ -141,13 +143,13 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
             for k in 0..hand {
                 let (x, y) = p.world(hw + 5.0, p.front() - 3.0 - k as f32 * 7.0);
                 if bare(w, x, y) && bare(w, x + 3.0, y) && bare(w, x - 3.0, y) {
-                    sprite(frame, cam, x, y, ahead, 4.5, |u, v| hand_cart(u, v, false, None));
+                    cart(frame, cam, beasts.as_deref_mut(), (x, y, ahead), figure::HAND_CART, None);
                 }
             }
             if horse > 0 {
                 let (x, y) = p.world(-hw - 6.0, p.front() - 6.0);
                 if bare(w, x, y) && bare(w, x + 5.0, y) && bare(w, x - 5.0, y) {
-                    sprite(frame, cam, x, y, ahead, 6.0, |u, v| wagon(u, v, false, None));
+                    cart(frame, cam, beasts.as_deref_mut(), (x, y, ahead), figure::WAGON, None);
                 }
             }
         }
@@ -239,7 +241,7 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
     }
     // Logs left lying where a group felled trees to camp: a stack, a row of
     // three for every three, greying as they rot.
-    for (k, l) in game.logs_lying.iter().enumerate() {
+    for (k, l) in game.logs_lying.iter().enumerate().filter(|_| !painted) {
         let Some((fx, fy)) = seen(cam, frame, l.x, l.y, 8) else { continue };
         let rot = (day - l.day) as f32 / crate::config::LOGS_DAYS as f32;
         let tint = |c: [u8; 3]| super::palette::mix(c, [96, 92, 84], rot.min(1.0) * 0.7);
@@ -254,7 +256,7 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
     // the trunk from its stump the way it fell, wider near the foot of a big
     // one, its broken crown at the far end - hidden under crowns standing.
     let w = &game.world;
-    for &c in &w.trunks {
+    for &c in w.trunks.iter().filter(|_| !painted) {
         let Some(t) = w.trunk(c as usize) else { continue };
         let len = (t.r() * 2.0).round() as i32;
         if seen(cam, frame, t.cx(), t.cy(), len + 4).is_none() {
