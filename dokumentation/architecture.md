@@ -3302,7 +3302,16 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   the light on it: white, shaded by the slope and the frame's shadows; the light pass multiplies
   it by the ambient and the glow, smoothly (no bands, no dither) and with the vignette; clouds and fog
   multiply it as they do any pixel. `Frame::blend` onto an open pixel of a hollow frame sets the
-  colour and the alpha it is blended at, so tufts, flowers and smoke stay as they were drawn.
+  colour and the alpha it is blended at, so tufts, flowers and smoke stay as they were drawn,
+  and keeps the light that was there in `Frame::under` (since 2026-12-06; emptied each frame by
+  `clear_under`). The light pass lights that kept light as it lights an open pixel, and the
+  window's light (`Painted::light`) takes it under a see-through pixel. Before, it took the light
+  of the open pixel to its left on the row, often a building's shadow, so a fading puff left a
+  streak of shadow on the painting (the owner: "Smoke has some artifacts in the end of it , it
+  goes into shadow like looking"). A second blend onto a see-through pixel stacks over it, each
+  covering its share, so its alpha grows. Before, the colours were mixed and the faint alpha of
+  the first was kept, so a selected building's green all but vanished under smoke (the owner:
+  "the green overlay disapears where there is smoke").
   `world_pass` also fills `Renderer::dirt`, a byte a frame pixel: how bare the ground there is
   (dirt and road 255; worn ground from `WEAR_TRAMPLED`, 0, to `WEAR_PACKED`, 255); and
   `Renderer::woods`, the crown there (`World::canopy`: 1 + its kind x 3 + its shade) where the
@@ -3409,7 +3418,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      one by one (7 and 8) are not drawn there.
   5. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
      first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
-     behind it, and is the frame's to draw wherever it is), turned and mirrored; wet, darker
+     behind it, and is the frame's to draw wherever it is; a picture painted past its footprint
+     loses what lies out there - the town hall's north arm, painted 7 px longer than its
+     footprint, lost its stone end and looked cut off till 2026-12-06), turned and mirrored; wet, darker
      by as much as the frame's roofs (`0.3 + 0.7 * soak`). A site's, from the picture's top
      down to `Placed::built` of it (the source rectangle that far, turned about the whole
      picture's middle, `pivot`), and the next `SITE_AHEAD` (8%) of it at 35%.

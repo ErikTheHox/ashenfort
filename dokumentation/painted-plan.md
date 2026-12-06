@@ -40,7 +40,10 @@ we are not using it"), and asked for a test version in the game (2026-12-05).
    game's light, night, firelight, shadows, clouds and fog. `F3`, the setting, `--painted`.
 2. **Buildings in the painted layer** (built, PR #299): a picture laid on its building's
    footprint, turned and mirrored as the building stands; the three pictures that keep to their
-   plans - the town hall, the L cottage under tiles, the tower.
+   plans - the town hall, the L cottage under tiles, the tower. (The town hall's north arm was
+   painted 7 px longer than its footprint, so the trim took its stone end and it looked cut off;
+   on 2026-12-06, the owner: "it is like it is cut, would be nice with stone on that side as
+   well", its stone end was moved down to the footprint's edge, the roof between dropped.)
 3. **The pictures, in batches:** the cottages, all three shapes under all three roofs (PR
    #300); the farm, the barn and 16 workshops (PR #302); the gatherers, the mines and
    quarries, the town's buildings, the animal farms and the fishery (PR #304); the defences,
@@ -111,7 +114,9 @@ Screenshots in [painted/](painted/README.md).
   three looks as it grows: just sown, its shoots in the furrows (the frame's stages 1 and
   2), growing (3 to 5) and ripe (6 and 7); stubble once reaped. A field sown or reaped across
   shows each pixel's own look, the two softened into one another where they meet. A kitchen
-  garden is rows of vegetables. These repeat every 64 world pixels, a row every 8 or so (the
+  garden is rows of vegetables: cabbages, leafy greens, tomato and red berry bushes (the two
+  leek rows covered on 2026-12-06 by a berry and a greens row of its own, the owner: "the leaks
+  or onion thing ... has to much angle"). These repeat every 64 world pixels, a row every 8 or so (the
   frame's every 2 or 3), the rows running across the screen whichever way the field lies,
   as the frame's do. A work floor or a yard is bare painted earth, as the frame draws it as
   well-worn ground. Where snow shows on stubble or a garden, the frame's snow stays.

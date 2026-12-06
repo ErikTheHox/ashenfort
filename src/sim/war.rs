@@ -2923,7 +2923,11 @@ impl Game {
     /// it stands and lets them come; else where their way passes nearest,
     /// to cut them off. Of the dead, the one it would meet soonest. One at
     /// work on something - a building, one of the living - or already in
-    /// the town, or with no way known, is met where it is. Those in the
+    /// the town, or with no way known, is met where it is; so is one of the
+    /// lairs' or the free bands' out (`Lair::awake`): they keep to their own
+    /// ground and never come along the raids' way (the owner, 2026-12-06:
+    /// militia on guard in town went out to its edge after wanderers 800 px
+    /// off, never to come - "i want them to stay on the line i drew"). Those in the
     /// air are not gone after: they outfly a company, and its bows shoot
     /// them as they come (`aim_in`). None: no way of theirs comes into the
     /// ground.
@@ -2944,12 +2948,13 @@ impl Game {
         let mut seen = std::collections::HashSet::new();
         near.retain(|&(_, at, _)| seen.insert(at));
         near.truncate(GUARD_TRACED);
+        let wild: std::collections::HashSet<u32> = self.lairs.iter().flat_map(|l| l.awake.iter().copied()).collect();
         // (When we would meet, how far from `base`, where, and the one met.)
         let mut best: Option<(f32, f32, (f32, f32), usize)> = None;
         for &(_, (mut cx, mut cy), i) in &near {
             let d = &self.skeletons[i];
             let way = self.way_at(cx, cy);
-            let busy = d.prey != super::dead::Prey::None || d.lured.is_some() || d.reached || way == DIR_NONE || way == DIR_GOAL;
+            let busy = d.prey != super::dead::Prey::None || d.lured.is_some() || d.reached || way == DIR_NONE || way == DIR_GOAL || wild.contains(&d.id);
             let speed = super::dead::speed_of(d.kind);
             let wade = if d.giant() { GIANT_WADE_PACE } else { MOAT_WADE_PACE };
             // Its own best: the cell of its way nearest `base`.
