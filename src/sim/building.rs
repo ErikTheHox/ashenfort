@@ -3519,6 +3519,10 @@ impl Pose {
             (p.x - self.x).abs() <= d && (p.y - self.y).abs() <= d
         };
         let keepers: Vec<&Pose> = buildings.iter().flatten().map(|b| &b.pose).filter(|p| p.kind.keeps_ground() && other(p) && near(p)).collect();
+        // A bridge may lie over another (a chain of them, or one beside
+        // another): its posts, piers and stone are no building in the way.
+        let spans: Vec<&Pose> = if bridge { buildings.iter().flatten().map(|b| &b.pose).filter(|p| p.kind == Kind::Bridge && near(p)).collect() } else { Vec::new() };
+        let spanned = |x: i32, y: i32| spans.iter().any(|p| p.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0));
         self.pixels(0.0, |x, y, u, v| {
             // (A footprint reaching off the map, however near its middle is.)
             if !world.inside(x, y) {
@@ -3543,7 +3547,7 @@ impl Pose {
             } else {
                 keepers.iter().any(|p| p.owns(x as f32 + 0.5, y as f32 + 0.5))
             };
-            if (world.cover[i] >= C_BUILDING && !ours && !gone(x, y)) || (is_bridge(world.cover[i]) && !bridge) || kept {
+            if (world.cover[i] >= C_BUILDING && !ours && !gone(x, y) && !spanned(x, y)) || (is_bridge(world.cover[i]) && !bridge) || kept {
                 reason = Some(if kept { "THAT GROUND IS KEPT CLEAR" } else { "SOMETHING IS IN THE WAY" });
             } else if pier || bridge {
             } else if is_water(world.ground[i]) {

@@ -108,6 +108,10 @@ Each phase tested, documented and committed.
 - Walked at `PAVED_PACE` (`World::pace_at`). The nav counts the deck as bridge, and the dead
   walk it (`dead::walled`: it is a building material, and they took it for a building).
 - Painted: a stone bridge has no strip; the frame's pixels show (no stone texture made).
+- A bridge may be placed over another (a chain, or one beside another, as before phase 2):
+  `can_place_over` takes the pixels of another bridge's footprint as no building in the way.
+  Since phase 2 its posts, lanterns and piers were, and a second bridge over a first was
+  refused (`a_site_whose_tree_cannot_be_walked_to_is_built` failed: the full suite's find).
 - Tests: `a_bridge_upgraded_to_stone_is_walked_faster` (`tests/sim.rs`),
   `the_dead_walk_a_stone_bridge` (`src/sim/dead.rs`). `bridges` shoots two stone bridges close,
   and the first bridge's card: offered, under way, done. Screenshots: `grand-bridges/`.

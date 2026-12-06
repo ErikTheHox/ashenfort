@@ -2617,6 +2617,8 @@ two shades after, `world::stone_deck`), the rails, end posts and piers `M_STONE`
 `M_MORTAR`. A stone deck is a building material but a floor (`floor`) and a bridge's
 (`is_bridge`): the nav counts it as bridge, `World::pace_at` gives it `PAVED_PACE`, and the
 dead's `walled` lets them over it. Painted, a stone bridge has no strip: it is the frame's.
+A bridge may be placed over another: `can_place_over` takes the pixels of another bridge's
+footprint as nothing in the way, its posts, piers and stone included.
 
 Snow on open ground is decided per pixel in the renderer (`snow_lies`): three thresholds from
 the palette - open land, beside a worn road, against a wall - blended by the heaviest wear and
