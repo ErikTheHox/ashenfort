@@ -53,7 +53,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
 | [mountains/](mountains/README.md) | The mountains' own height map, for drawing only (2026-11-27): why the ranges looked bad, how they are made now, before and after; the lowland's light turned to the north-west |
 | [world-types/](world-types/README.md) | Screenshots of the generated maps: the four kinds of map, fjords, peaks, trickles and fords |
-| [roads/](roads/README.md) | Stone roads: the cobbles, by day and under snow, and the rows they were before |
+| [roads/](roads/README.md) | Stone roads: cut setts in rows, plain and painted, by day and under snow, and the cobbles and rows they were before |
 | [companies/](companies/README.md) | Screenshots of the army's companies: a garrison's panel, a company's order menu, a joined company |
 | [store-card/](store-card/README.md) | Screenshots of a storage yard's and a barn's card: a list of goods, each with a box and a target (2026-12-03), and before |
 | [camps/](camps/README.md) | Screenshots of a company's camp: pitching at dusk, asleep at night with its watch, the line in the morning |

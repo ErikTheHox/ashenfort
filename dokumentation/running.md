@@ -1256,8 +1256,9 @@ Run by hand:
 
 - `sentence_case_keeps_keys_and_figures`: The UI's font: PixelLab's bold 12-pixel font (`font_atlas`, cut from `assets/ui/font/a_bold12.png` by `tools/font_atlas.py`), each letter its own width, drawn in the UI layer's finer pixels at two screen pixels a font pixel.
 
-### `src/render/mod.rs` (1)
+### `src/render/mod.rs` (3)
 
+- `a_stone_road_is_laid_in_setts`: A stone road's setts (the owner, 2026-12-06: "more cut stone"): a joint row every SETT_ROW pixels, and along every row stones 4 to 8 px long between one-pixel joints.
 - `drawn_after_the_fog_is_marked`: While the window fogs the frame (`Renderer::gpu_fog`), what is drawn after the fog - the war map, the bubbles, the interface's marks - is marked, so the window leaves it unfogged; nothing before it is. A blend after it lies over the ground fogged first, as on the processor, so out of sight it does not show the ground unfogged.
 - `smoke_on_a_hole_keeps_its_light_and_lets_green_show`: Painted (a hollow frame), smoke blended onto a hole keeps the light there (`Frame::under`), and a selected building's green blended over faint smoke still shows nearly whole (the owner, 2026-12-06).
 

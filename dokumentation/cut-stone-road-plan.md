@@ -26,3 +26,21 @@ me a artifact for it".
 2. The painted texture: made anew with PixelLab (a tool in `tools/`, as the other ground was:
    seamless, graded to the pixel art's colours), looked at before it goes in.
 3. Shots: the `paved` scenario, plain and painted; an artifact page with the before and after.
+
+## Built (2026-12-06)
+
+- Pixel art: `render::cobble` lays setts - rows `SETT_ROW` (4) px apart across the map, the
+  last pixel the joint; each row set over by half a stone from the last; each stone's start a
+  joint, `SETT_LONG` (7) px apart and a pixel out of place or not, so 4 to 8 px long and 3
+  high; each its own shade, lit along its top and left edges, darker along its bottom and
+  right. Integer, from the pixel's place alone, as cheap as the cobbles were.
+- Painted: `assets/painted/paving.png` made anew by `tools/paint_paving.py` (PixelLab, 100
+  generations over four tries; the third, seed 2, kept): a guide of the same setts, seamless
+  over 64 world px, painted by edit by text; the middle period cut out, its edges joined, laid
+  2 by 2 for 128 world px. The first try painted the guide's stones too clean; the second
+  painted them twice the size, which a 5 px road would show as half a row.
+- The rows go by the map's axes, not each road's: a slanted road's edge steps. (The owner,
+  2026-11-24, had the cobbles made "less direction dependent"; he chose the rows now from
+  their picture.)
+- Shots: `dokumentation/roads/` (`paved`, `paved_snow`, the window plain and painted; the
+  cobbles kept as `paved_cobbles*`).
