@@ -485,8 +485,10 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     let mut texture: Option<Texture2D> = None;
     let mut ui_texture: Option<Texture2D> = None;
     let mut frames = 0u32;
-    // Milliseconds a frame, on average (STATS, F8).
+    // Milliseconds a frame, on average (STATS, F8); and the painted world's
+    // last, None while it is not drawn.
     let mut frame_ms = 16.7f32;
+    let mut painting_ms = None;
     // The fewest screen pixels a world pixel may be on this machine, and how
     // long the world takes to draw at it (`DRAW_SLOW_MS`): on a PC one,
     // always; in a browser no finer than its nearest step, till the drawing
@@ -721,6 +723,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                     frame_ms,
                     ticked_ms: session.ticked_ms,
                     drawn_ms: session.drawn_ms,
+                    painting_ms,
                     speed: (!session.paused).then(|| SPEEDS[session.speed]),
                     at: (session.cam.x, session.cam.y),
                 };
@@ -887,12 +890,15 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             _ => None,
         };
         // The painted world under the frame, where it left holes for it.
+        painting_ms = None;
         if let (Screen::Playing { session, .. }, Some(fog)) = (&screen, fog)
             && session.renderer.painted
         {
+            let started = ashenfort::clock::seconds();
             let painter = painter.get_or_insert_with(crate::painted::Painted::new);
             painter.draw(&session.game, &session.cam, &frame, &session.renderer, scale / dpi, if session.magnified { 2 } else { 1 }, fog);
             painter.over();
+            painting_ms = Some(((ashenfort::clock::seconds() - started) * 1000.0) as f32);
         }
         let dest = vec2(fw as f32 * scale / dpi, fh as f32 * scale / dpi);
         match fog {
