@@ -1715,11 +1715,11 @@ by (within 79 px; 72 till 2026-11-27) reaches further out for a full field: up t
 the ground that would be a neighbour's in orange. A farm chooses what to grow once a year.
 
 The line between two farms' land is no ruler's (since 2026-12-06, the owner: "none straight lines
-close to straight but it it is manual work not industry"): it wanders up to 9 px to either side
+close to straight but it it is manual work not industry"): it wanders about 9 px to either side
 of the straight line halfway between the barns, over a stretch of 40 px or so, and so does the
 line where a wheat farm's potatoes meet its wheat. The land still fits together - no ground is
-two farms', and the line of pixels as near one barn as the other, which lay unsown down the
-middle between two farms, is gone. Fields sown before keep their crops: where the line has moved,
+two farms', and where two barns stand in line a whole number of pixels apart, the line of pixels
+as near one as the other, which lay unsown down the middle, is gone. Fields sown before keep their crops: where the line has moved,
 the farm whose land it is now reaps what stands there, as the crop it is
 (`farm-borders/README.md`).
 

@@ -15,7 +15,7 @@ Three farms 40 px apart on open grass at the end of the sowing (`--headless --sc
 - Before, the land was split by the straight line halfway between two barns, and the pixels as
   near one barn as the other were nobody's: the two unsown lines down the fields. The wheat
   farm's two crops met on a straight line through its barn.
-- After, every line wanders up to 9 px to either side over a stretch of 40 px or so
+- After, every line wanders about 9 px to either side (9 along each axis) over a stretch of 40 px or so
   (`config::BORDER_BEND`, `BORDER_WAVE`; `land::bent`). The unsown lines are gone. (The line
   between the first farm's potatoes and the second farm's does not show: the same crop on both
   sides.)
