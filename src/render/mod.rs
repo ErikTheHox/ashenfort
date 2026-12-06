@@ -494,7 +494,7 @@ pub struct Renderer {
     /// for the window to draw over the frame as painted parts
     /// (`Painted::people`); the frame leaves them out.
     pub figures: Vec<figure::Painted>,
-    /// The pens' and pastures' animals the same way (`figure::Beast`).
+    /// The animals, the horses and the carts the same way (`figure::Beast`).
     pub beasts: Vec<figure::Beast>,
     cut: Vec<u8>,
 }
@@ -539,11 +539,11 @@ impl Renderer {
         }
         world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, [&mut self.dirt, &mut self.woods, &mut self.land], &self.cut), frame);
         cracks_pass(&game.world, cam, frame);
-        life::clutter_pass(game, cam, &pal, self.painted, frame);
-        life::pen_stakes_pass(game, cam, &pal, frame);
-        // (Painted, at the nearest view, the pens' and pastures' animals are
-        // the painting's: `Painted::beasts`.)
+        // (Painted, at the nearest view, the animals and the carts are the
+        // painting's: `Painted::beasts`.)
         let mut beasts = (self.painted && cam.zoom == 1).then_some(&mut self.beasts);
+        life::clutter_pass(game, cam, &pal, self.painted, beasts.as_deref_mut(), frame);
+        life::pen_stakes_pass(game, cam, &pal, frame);
         animals_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
         horses_pass(game, cam, self.time, dt, &mut self.gin, beasts.as_deref_mut(), frame);
         camps_pass(game, cam, flicker, frame);
@@ -552,7 +552,7 @@ impl Renderer {
         // (Before the light: lit as the rest.)
         for (k, &(x, y, heading, load)) in self.passing.iter().enumerate() {
             let (wx, wy) = (x - heading.cos() * 11.0, y - heading.sin() * 11.0);
-            sprite(frame, cam, wx, wy, heading, 6.0, |u, v| wagon(u, v, false, load));
+            cart(frame, cam, beasts.as_deref_mut(), (wx, wy, heading), figure::WAGON, load);
             steed(frame, cam, beasts.as_deref_mut(), (x, y, heading), 9.0, k as u32);
         }
         sails_pass(game, cam, self.time, frame);
@@ -566,7 +566,7 @@ impl Renderer {
         flags_pass(game, cam, self.time, frame);
         snowmen_pass(game, cam, frame);
         self.beats.clear();
-        people_pass(game, cam, self.time, dt, &mut self.beats, self.painted.then_some(&mut self.figures), frame);
+        people_pass(game, cam, self.time, dt, &mut self.beats, self.painted.then_some(&mut self.figures), beasts.as_deref_mut(), frame);
         life::critters_pass(game, cam, &pal, self.time, frame);
         play_pass(game, cam, self.time, frame);
         soldiers_pass(game, cam, self.time, frame);
@@ -2652,7 +2652,7 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
 }
 
-fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(Act, Option<Kind>, f32, f32)>, mut painted: Option<&mut Vec<figure::Painted>>, frame: &mut Frame) {
+fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(Act, Option<Kind>, f32, f32)>, mut painted: Option<&mut Vec<figure::Painted>>, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
     let day = game.clock.day();
@@ -2846,7 +2846,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                     Some(Kind::CrystalMine) => Cargo::Crystals,
                     _ => Cargo::Stone,
                 };
-                sprite(frame, cam, n.x + dx / d * 4.0, n.y + dy / d * 4.0, dy.atan2(dx), 5.0, |u, v| hand_cart(u, v, false, Some(ore)));
+                cart(frame, cam, beasts.as_deref_mut(), (n.x + dx / d * 4.0, n.y + dy / d * 4.0, dy.atan2(dx)), figure::HAND_CART, Some(ore));
             }
             // Sparks off the anvil as the hammer comes down, and off the grindstone.
             if matches!(trade, Some(Kind::Smithy | Kind::Weaponsmith)) && yard_work.is_some_and(|(l, at)| at && matches!(l, Labour::Hammer | Labour::Grind)) && step % 2 == 1 {
@@ -3207,7 +3207,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
     if cam.zoom > 2 {
         return;
     }
-    let mut horse = |frame: &mut Frame, x: f32, y: f32, a: f32, h: u32| steed(frame, cam, beasts.as_deref_mut(), (x, y, a), 7.0, h);
+    let horse = |frame: &mut Frame, beasts: Option<&mut Vec<figure::Beast>>, x: f32, y: f32, a: f32, h: u32| steed(frame, cam, beasts, (x, y, a), 7.0, h);
     // (Which picture a building's `k`th horse is.)
     let id = |b: &crate::sim::building::Building, k: usize| hash2(b.pose.x as u32, b.pose.y as u32, k as u32);
     // Directions in a building's own frame, turned into the world's.
@@ -3233,13 +3233,13 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             let pen = (gu - 2.0 + k as f32 * 4.0, gv + 17.0);
             if gin[i] >= 1.0 {
                 let (x, y) = b.pose.world(ring.0, ring.1);
-                horse(frame, x, y, heading(b, -a.sin(), a.cos()), id(b, k));
+                horse(frame, beasts.as_deref_mut(), x, y, heading(b, -a.sin(), a.cos()), id(b, k));
             } else {
                 let t = gin[i];
                 let (u, v) = (pen.0 + (ring.0 - pen.0) * t, pen.1 + (ring.1 - pen.1) * t);
                 let (x, y) = b.pose.world(u, v);
                 let face = if t > 0.0 && t < 1.0 { heading(b, ring.0 - pen.0, ring.1 - pen.1) } else { heading(b, 0.0, -1.0) };
-                horse(frame, x, y, face, id(b, k));
+                horse(frame, beasts.as_deref_mut(), x, y, face, id(b, k));
             }
         }
     }
@@ -3247,7 +3247,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
     for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind().own_hand_cart()) {
         let (cx, cy) = b.pose.world(-12.0, b.kind().front() + 5.0);
         let (ax, ay) = b.pose.world(-13.0, b.kind().front() + 5.0);
-        sprite(frame, cam, cx, cy, (ay - cy).atan2(ax - cx), 4.5, |u, v| hand_cart(u, v, false, None));
+        cart(frame, cam, beasts.as_deref_mut(), (cx, cy, (ay - cy).atan2(ax - cx)), figure::HAND_CART, None);
     }
     // A fire brigade's fire wagon before its cistern while it is home: its
     // horse in the shafts once it has one, else as a cart pulled by hand.
@@ -3256,12 +3256,12 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             let (cx, cy) = b.pose.world(-12.0, b.kind().front() + 6.0);
             let (hx, hy) = b.pose.world(-1.0, b.kind().front() + 6.0);
             let along = (hy - cy).atan2(hx - cx);
-            sprite(frame, cam, cx, cy, along, 6.0, fire_wagon);
-            horse(frame, hx, hy, along, id(b, 0));
+            cart(frame, cam, beasts.as_deref_mut(), (cx, cy, along), figure::FIRE_WAGON, None);
+            horse(frame, beasts.as_deref_mut(), hx, hy, along, id(b, 0));
         } else {
             let (cx, cy) = b.pose.world(-14.5, b.kind().front() + 3.0);
             let (ax, ay) = b.pose.world(-15.5, b.kind().front() + 3.0);
-            sprite(frame, cam, cx, cy, (ay - cy).atan2(ax - cx), 4.5, water_cart);
+            cart(frame, cam, beasts.as_deref_mut(), (cx, cy, (ay - cy).atan2(ax - cx)), figure::WATER_CART, None);
         }
     }
     // A mine's own horse cart, parked at its side with its horse hitched,
@@ -3272,8 +3272,8 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         let (cx, cy) = b.pose.world(u, v);
         let (hx, hy) = b.pose.world(u + side, v);
         let along = (hy - cy).atan2(hx - cx);
-        sprite(frame, cam, cx, cy, along, 6.0, |u, v| wagon(u, v, false, None));
-        horse(frame, hx, hy, along, id(b, 0));
+        cart(frame, cam, beasts.as_deref_mut(), (cx, cy, along), figure::WAGON, None);
+        horse(frame, beasts.as_deref_mut(), hx, hy, along, id(b, 0));
     }
     // A mason's horse carts in its yard, a row each, those that are home.
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Mason) {
@@ -3281,8 +3281,8 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             let (cx, cy) = b.pose.world(crate::sim::building::MASON_YARD_U - 5.0, v);
             let (hx, hy) = b.pose.world(crate::sim::building::MASON_YARD_U + 6.0, v);
             let along = (hy - cy).atan2(hx - cx);
-            sprite(frame, cam, cx, cy, along, 6.0, |u, v| wagon(u, v, false, None));
-            horse(frame, hx, hy, along, id(b, k));
+            cart(frame, cam, beasts.as_deref_mut(), (cx, cy, along), figure::WAGON, None);
+            horse(frame, beasts.as_deref_mut(), hx, hy, along, id(b, k));
         }
     }
     // Horses on their way to where they are to be kept.
@@ -3290,14 +3290,14 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
     for h in &game.led {
         let (tx, ty) = h.path.get(h.next).copied().unwrap_or((h.x + 1.0, h.y));
         let (sx, sy) = h.path.first().copied().unwrap_or((0.0, 0.0));
-        horse(frame, h.x, h.y, (ty - h.y).atan2(tx - h.x), hash2(sx as u32, sy as u32, h.to as u32));
+        horse(frame, beasts.as_deref_mut(), h.x, h.y, (ty - h.y).atan2(tx - h.x), hash2(sx as u32, sy as u32, h.to as u32));
     }
     // A settler leads their horse, behind them.
     for n in game.npcs.iter().filter(|n| n.horse == 1 && n.visible() && n.state != State::Home) {
         let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
         let d = (tx - n.x).hypot(ty - n.y).max(0.001);
         let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
-        horse(frame, n.x - ux * 6.0, n.y - uy * 6.0, uy.atan2(ux), n.id);
+        horse(frame, beasts.as_deref_mut(), n.x - ux * 6.0, n.y - uy * 6.0, uy.atan2(ux), n.id);
     }
     // Horses kept at a logistics center stand at its rail, nose to the hay,
     // eight at most (those out with a horse cart are drawn with it).
@@ -3306,7 +3306,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         let tied = here.min(crate::sim::building::RAIL_SPOTS.len() as u32);
         for (k, &u) in crate::sim::building::RAIL_SPOTS[..tied as usize].iter().enumerate() {
             let (x, y) = b.pose.world(u + 0.5, b.kind().front() + crate::sim::building::RAIL_OUT);
-            horse(frame, x, y, heading(b, 0.0, -1.0), id(b, k));
+            horse(frame, beasts.as_deref_mut(), x, y, heading(b, 0.0, -1.0), id(b, k));
         }
     }
     // Spare horses kept at a farm, in its pen by the barn.
@@ -3318,7 +3318,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         });
         for k in 0..b.horses as usize {
             let a = time * 0.03 + k as f32 * 2.6 + b.pose.x;
-            horse(frame, px + a.cos() * r * 0.4, py + a.sin() * r * 0.4, a + std::f32::consts::FRAC_PI_2, id(b, k));
+            horse(frame, beasts.as_deref_mut(), px + a.cos() * r * 0.4, py + a.sin() * r * 0.4, a + std::f32::consts::FRAC_PI_2, id(b, k));
         }
     }
     // The spare horses at the horse farms, in pairs: from a grazing spot
@@ -3346,7 +3346,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             let a = if t < 1.0 { heading(b, to.0 - from.0, to.1 - from.1) } else { heading(b, 1.0, 0.3) };
             for k in 0..(share - pair * 2).min(2) {
                 let (x, y) = b.pose.world(u + k as f32 * 1.0, v + k as f32 * 3.0);
-                horse(frame, x, y, a, id(b, (pair * 2 + k) as usize));
+                horse(frame, beasts.as_deref_mut(), x, y, a, id(b, (pair * 2 + k) as usize));
             }
         }
     }
@@ -3373,7 +3373,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
 /// (pixels ahead, the colour).
 fn grazer(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast>>, at: &herd::At, kind: u8, h: u32, marks: [(i32, Rgb); 3]) {
     if let Some(out) = beasts {
-        out.push(figure::Beast { x: at.x, y: at.y, heading: at.heading, kind, pick: (h >> 3 & 1) as u8, scale: 1.0 });
+        out.push(figure::Beast { x: at.x, y: at.y, heading: at.heading, kind, pick: (h >> 3 & 1) as u8, scale: 1.0, load: None });
         return;
     }
     let (fx, fy) = cam.to_frame(frame.w, frame.h, at.x, at.y);
@@ -3446,7 +3446,7 @@ fn sprite(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, reach: 
 /// picture), else the frame's (`horse`).
 fn steed(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast>>, (x, y, heading): (f32, f32, f32), len: f32, h: u32) {
     match beasts {
-        Some(out) => out.push(figure::Beast { x, y, heading, kind: figure::HORSE, pick: (h >> 3 & 1) as u8, scale: len / 7.0 }),
+        Some(out) => out.push(figure::Beast { x, y, heading, kind: figure::HORSE, pick: (h >> 3 & 1) as u8, scale: len / 7.0, load: None }),
         None => horse(frame, cam, x, y, heading, len),
     }
 }
@@ -3545,6 +3545,37 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
     }
 }
 
+/// A load's colour as a whole (`load_colour` over a bed, averaged): what a
+/// painted cart's heap is tinted to.
+fn load_tone(cargo: Cargo) -> Rgb {
+    let mut sum = [0u32; 3];
+    for k in 0..64 {
+        let c = load_colour(cargo, (k % 8) as f32 * 0.5 - 2.0, (k / 8) as f32 * 0.5 - 2.0);
+        (0..3).for_each(|i| sum[i] += c[i] as u32);
+    }
+    sum.map(|s| (s / 64) as u8)
+}
+
+/// A cart, its shafts toward `heading`: `kind` one of `figure`'s carts,
+/// `load` what it carries. At the nearest view with the painting on
+/// (`beasts`) the painting's, as a horse is (`steed`; the owner, 2026-12-06:
+/// "We also need to render the horse carts, they are still the old
+/// design") - the load a heap tinted to it, or logs - else the frame's.
+pub(crate) fn cart(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast>>, (x, y, heading): (f32, f32, f32), kind: u8, load: Option<Cargo>) {
+    match beasts {
+        Some(out) => {
+            let load = load.filter(|_| matches!(kind, figure::WAGON | figure::HAND_CART)).map(|c| if c == Cargo::Wood { figure::WOOD_LOAD } else { load_tone(c) });
+            out.push(figure::Beast { x, y, heading, kind, pick: 0, scale: 1.0, load });
+        }
+        None => match kind {
+            figure::HAND_CART => sprite(frame, cam, x, y, heading, 4.5, |u, v| hand_cart(u, v, false, load)),
+            figure::WATER_CART => sprite(frame, cam, x, y, heading, 4.5, water_cart),
+            figure::FIRE_WAGON => sprite(frame, cam, x, y, heading, 6.0, fire_wagon),
+            _ => sprite(frame, cam, x, y, heading, 6.0, |u, v| wagon(u, v, kind == figure::COVERED, load)),
+        },
+    }
+}
+
 const RIM: Rgb = [104, 74, 46];
 const WHEEL: Rgb = [40, 30, 24];
 
@@ -3637,20 +3668,14 @@ fn carts_pass(game: &Game, cam: &Camera, mut beasts: Option<&mut Vec<figure::Bea
     }
     for n in game.npcs.iter().filter(|n| (n.cart > 0 || n.wagon) && n.visible()) {
         let load = (n.carry > 0).then_some(n.cargo);
-        let cloth = n.wagon;
+        let water = game.with_water_cart(n);
         if n.cart == 1 && !n.wagon {
-            let (x, y, a) = trail(n, 5.5);
-            let water = game.with_water_cart(n);
-            sprite(frame, cam, x, y, a, 4.5, |u, v| if water { water_cart(u, v) } else { hand_cart(u, v, cloth, load) });
+            cart(frame, cam, beasts.as_deref_mut(), trail(n, 5.5), if water { figure::WATER_CART } else { figure::HAND_CART }, load);
             continue;
         }
         let (hx, hy, ha) = trail(n, 0.0);
-        let (x, y, a) = trail(n, 11.0);
-        if game.with_water_cart(n) {
-            sprite(frame, cam, x, y, a, 6.0, fire_wagon);
-        } else {
-            sprite(frame, cam, x, y, a, 6.0, |u, v| wagon(u, v, cloth, load));
-        }
+        let kind = if water { figure::FIRE_WAGON } else if n.wagon { figure::COVERED } else { figure::WAGON };
+        cart(frame, cam, beasts.as_deref_mut(), trail(n, 11.0), kind, load);
         steed(frame, cam, beasts.as_deref_mut(), (hx, hy, ha), 9.0, n.id);
     }
     // A cart its hauler has taken home for the night stands parked in the
@@ -3662,10 +3687,10 @@ fn carts_pass(game: &Game, cam: &Camera, mut beasts: Option<&mut Vec<figure::Bea
         let side = if n.id % 2 == 0 { 1.0 } else { -1.0 };
         if n.cart == 1 {
             let (x, y) = p.world(side * 5.0, p.front() + 6.0);
-            sprite(frame, cam, x, y, along, 4.5, |u, v| hand_cart(u, v, false, None));
+            cart(frame, cam, beasts.as_deref_mut(), (x, y, along), figure::HAND_CART, None);
         } else {
             let (x, y) = p.world(side * 7.0 - 5.0, p.front() + 8.0);
-            sprite(frame, cam, x, y, along, 6.0, |u, v| wagon(u, v, false, None));
+            cart(frame, cam, beasts.as_deref_mut(), (x, y, along), figure::WAGON, None);
             let (hx, hy) = p.world(side * 7.0 + 6.0, p.front() + 8.0);
             steed(frame, cam, beasts.as_deref_mut(), (hx, hy, along), 9.0, n.id);
         }

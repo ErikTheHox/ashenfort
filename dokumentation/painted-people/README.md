@@ -32,6 +32,14 @@ The animals (2026-12-06, `../npc-fidelity-plan.md`, *The animals*):
 - `horse_sizes.png` - the two drawn as in the game, turned: 7 pixels long (a pen's), 9 (a
   cart's), and both magnified; a cow at the end.
 
+- `carts.png` - the five carts and the load heap: above, each plan (`tools/people_plans.py`);
+  below, as PixelLab painted it (2026-12-06): a horse cart, the settlers' covered wagon, the
+  fire wagon, a hand cart, the water cart, the heap a load's colour tints.
+- `carts_window.png` - carts on a test town, magnified: above, the frame's; below, the
+  painting's. Top row, horse carts with logs, with stone (a grey heap), the covered wagon and the
+  fire wagon; bottom row, hand carts with logs, food, coal and the water cart. (A patch put eight
+  haulers there, on the hall's roof among other places, and made a far house a fire brigade.)
+
 Made with the selftest on a test town (`--selftest FILE --town 40 --painted`) and a patch,
 not kept, that put the camera on a woodcutter or set six skeletons by the hall; the animals'
 on a town of 2 houses (`--town 2 --size 3072 --seed 3`), the patch placing a sheep farm and a
