@@ -1060,7 +1060,7 @@ impl Painted {
         let at = |x: usize, y: usize| dirt[y.min(fh - 1) * fw + x.min(fw - 1)] as u32;
         self.bytes.par_chunks_mut(fw * 4).enumerate().for_each(|(y, out)| {
             let row = &frame.px[y * m * frame.w..][..frame.w];
-            let under = frame.under.get(y * m * frame.w..).map(|u| &u[..frame.w]);
+            let under = frame.under.get(y * m * frame.w..).and_then(|u| u.get(..frame.w));
             let mut last = fill;
             for x in 0..fw {
                 let p = row[x * m];
