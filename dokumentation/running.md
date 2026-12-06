@@ -962,6 +962,7 @@ Run by hand:
 - `painted_carts_are_left_to_the_window`: With the painting on (F3), a hauler's horse cart and hand cart at the nearest view are left for the window to paint (`Renderer::beasts`, `render::cart`), each with its load - logs, or a heap in the good's colour - and the horse cart's horse.
 - `a_yards_edge_is_planks_walked_over`: A yard's edge is planks laid on its earth (the owner, 2026-12-06), two pixels deep and all round, the gate too: walked over as its earth is, so every pixel of a yard, large or small, square or turned, is floor.
 - `a_painted_site_rises_with_its_work`: With the painting on (F3), a site going up is its building's picture as far as the work has come (`Placed::built`), over bare earth: the frame leaves the whole site open and marks it bare.
+- `painted_crops_near_are_tilled_soil_for_the_window`: With the painting on (F3), nearer than `FIELD_ZOOM` a crop is marked as tilled earth whatever it is and stubble as stubble, for the window to paint the earth and each plant on it (`painted::field_rows`); from `FIELD_ZOOM` out each crop is marked as its own tiled picture, as before.
 - `painted_coal_and_iron_are_left_to_the_window`: With the painting on (F3), a coal seam and an iron vein are holes in the frame as the rock beside them is, marked for the window to paint as the rock with its veins through it.
 - `the_battle_is_its_blows`: The war as the music hears it (`Game::battle`; the owner, 2026-12-05): the dead close to the hall striking no one are a threat; a blow struck makes it a battle; BATTLE_LULL after the last blow, a threat again.
 
@@ -1384,8 +1385,9 @@ Run by hand:
 - `a_burst_of_wheel_events_is_a_step`: The wheel in a browser comes as a burst of events, and a burst is a step (the owner, 2026-11-30: "The scroll in the web version of the game is to sensetive ... cant zoom one step"): one event, one step; a second of events a frame - a trackpad flicked, momentum and all - a step and one each WHEEL_REPEAT after, not sixty; after a pause, or turned the other way, a step at once.
 - `a_zoom_key_steps_about_the_middle`: A zoom key (numpad + and -, Page Up and Down: the owner, 2026-11-30) steps the view one step out or in about its middle, wherever the mouse is.
 
-### `src/ui/army.rs` (6)
+### `src/ui/army.rs` (7)
 
+- `a_companys_place_is_its_bodys`: A company's place is its body's (the owner, 2026-12-06: its strength bar hung far off it): eight together and two 600 px off toward the town, the middle of the eight.
 - `a_groups_key_keeps_and_picks_companies`: Ctrl and a group's key keeps the companies picked in it (out of it those no longer picked), the key alone picks them, and again takes the view to them.
 - `the_hire_figure_is_what_is_set`: The garrison's panel shows the company's size as set, up to sixty, whatever the garrison has out already (the owner, 2026-11-24: it showed the room left, 49, while + raised a figure behind it to 60, so - took steps to show); + at sixty stays at sixty, and the first - is seen at once.
 - `shift_and_ctrl_step_further`: - and + step one, Shift ten, Ctrl a hundred, both all the way - no further than there is; a company's size five, ten, twenty-five, all.

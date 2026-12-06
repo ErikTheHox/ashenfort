@@ -5168,8 +5168,6 @@ then you will continue your taks, it is for me to learn spelling
 Make the stone texture to be more "cut stone" i mean the texture for the stone road, it feals of nboe so redo it with a slighly mroe cut stone instead.
   (Asked: which view - both, the painted texture and the pixel art, so they match; the cut - setts in rows, squared stones about twice as long as wide, each row offset like brickwork, the lengths a little uneven, tight joints. Both as recommended.)
 give me a artifact for it
-We also need to render the horse carts, they are still the old design
-  (Asked: which carts - all of them, the horse carts, the settlers' and fire wagons, the hand carts and water carts; the loads - two painted load pictures, a heap of sacks and crates and a stack of logs, tinted to the good's colour. Both as recommended.)
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
@@ -5312,6 +5310,14 @@ do toyr recomendations and continue
 continue
 the white in the checkboxes feals wrong can you change the border to have the smae border color as the buttons
   Checkbox: Bronze, gold on hover (Recommended)
+check out why the potato farm is farming 2 potatos every day during spring and summer?
+The farms are strange, they look like I-frame that the farm fields are not part of this world. can we go back to handle more like individual plants or how does the houses do it, this is starting to look good still the farm patches are a little to strict, we want the "flow" feal of things that the things are not linear rules.
+we want it to be dynamic, none straight lines close to straight but it it is manual work not industry
+same goes for hoses farms
+  Scope: Painted look only (Recommended)
+  Which farms: Houses' kitchen gardens (Recommended)
+  Borders: Yes, as a second step (Recommended)
+  Plant art: Cut from today's field pictures (Recommended)
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
@@ -5350,6 +5356,11 @@ I have an iron mine that i want to build on in my current save but "the dead hol
 build me a new version of the game we have
 whu can i still not build on my iron mine in my save?
 build a new version
+the new game has issue rendring buildings under construction, we need outlined borders makrkers thnink what is the best way to mark a building
+  Site marker: Stakes and cord (Recommended)
+  Which looks: Both looks (Recommended)
+  The issue: Hard to see only
+the helth marker of the soldiers are way wayt way of [Image #1]
 
 == What came of it: pull requests merged into main ==
 
@@ -6197,4 +6208,6 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-06 20:28 UTC  PR #363: A lair with none left at home is cleared - its ground free to build on, its stack left, its wanderers a free band; a lair never sends its last one out; a free band holds no ground
 2026-12-06 20:39 UTC  PR #364: Search fields - the statistics and a barn's or yard's list show only the goods typed for (click the field or Ctrl+F; Enter leaves it, Escape clears it)
 2026-12-06 20:57 UTC  PR #367: The star stands out - a card's star nine pixels, outlined dark, lit and shaded in golds with a glint at its point (dark wood when off); the small star by a starred site's place in the order the same
-2026-12-06 21:21 UTC  PR #366: Every cart painted - the horse carts, the settlers' covered wagon, the fire wagon, the hand carts and the water cart, at the nearest view with the painting on; a load in the bed as logs or a heap of sacks and crates in the good's colour
+2026-12-06 20:57 UTC  PR #368: Painted fields plant by plant - near, each farm's crop is its plants in rows along the barn that wander, on tilled earth, stubble strewn where it is reaped; from afar the tiled pictures blurred to their colour; the kitchen gardens' rows hand-planted; a standing crop keeps its plants in the snow
+2026-12-06 21:25 UTC  PR #370: A company's strength bar hangs over its body - those within 80 px of its middle soldier - not toward the few gone off
+2026-12-06 21:31 UTC  PR #366: Every cart painted - the horse carts, the settlers' covered wagon, the fire wagon, the hand carts and the water cart, at the nearest view with the painting on; a load in the bed as logs or a heap of sacks and crates in the good's colour

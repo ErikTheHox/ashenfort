@@ -11,16 +11,17 @@
 //! shadows) and fogged as the frame is (`render::fog`). The frame is drawn
 //! over it as it always is.
 
-use ashenfort::config::{FIELD_TILE, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, LOGS_DAYS, ORE_FADE, ORE_TILE, PAINTED_CROWN, PAINTED_TILE, SEASON_DAYS, TREE_CELL, TREE_R_STEP};
+use ashenfort::config::{FIELD_TILE, FIELD_ZOOM, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, LOGS_DAYS, ORE_FADE, ORE_TILE, PAINTED_CROWN, PAINTED_TILE, SEASON_DAYS, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
 use ashenfort::render::{palette, rows_at_once, Camera, Frame, Renderer, Strip};
 use ashenfort::sim::building::{Kind, Pose, BRIDGE_HALF_WIDE};
 use ashenfort::sim::wall;
-use ashenfort::rng::{hash2, smoothstep};
+use ashenfort::rng::{hash2, smoothstep, vnoise};
 use ashenfort::time::Clock;
 use ashenfort::sim::Game;
-use ashenfort::world::{Tree, C_GARDEN, M_GARDEN};
+use ashenfort::sim::land::owns;
+use ashenfort::world::{crop_of, is_crop, Tree, CATTLE, CROPS, C_GARDEN, C_STUBBLE, M_GARDEN, POTATO};
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapFilterMode, TextureWrap};
 use macroquad::prelude::*;
 use rayon::prelude::*;
@@ -131,7 +132,9 @@ void main() {
 /// stubble or a garden), the edge made ragged as the earth's is. `keep`
 /// says which of the four this pass lays (hemp's pass leaves the snow,
 /// which shares its texture, to a pass of its own); `tint_a` to `tint_d`
-/// turn each to the season and the wet (`palette::turned`, `soak`).
+/// turn each to the season and the wet (`palette::turned`, `soak`). `blur`
+/// takes the pictures that many steps coarser than the view asks (a
+/// field's from afar: its colour, none of its picture's rows).
 const LAND: &str = "#version 100
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -148,6 +151,7 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform float blur;
 uniform vec4 keep;
 uniform vec3 tint_a;
 uniform vec3 tint_b;
@@ -157,8 +161,8 @@ void main() {
     vec2 w = origin + uv * span;
     vec4 k = texture2D(Texture, uv) * keep;
     float cover = k.r + k.g + k.b + k.a;
-    vec3 f = texture2D(a, w / tile).rgb * tint_a * k.r + texture2D(b, (w + vec2(53.0, 29.0)) / tile).rgb * tint_b * k.g
-        + texture2D(c, (w + vec2(19.0, 83.0)) / tile).rgb * tint_c * k.b + texture2D(d, (w + vec2(71.0, 7.0)) / tile).rgb * tint_d * k.a;
+    vec3 f = texture2D(a, w / tile, blur).rgb * tint_a * k.r + texture2D(b, (w + vec2(53.0, 29.0)) / tile, blur).rgb * tint_b * k.g
+        + texture2D(c, (w + vec2(19.0, 83.0)) / tile, blur).rgb * tint_c * k.b + texture2D(d, (w + vec2(71.0, 7.0)) / tile, blur).rgb * tint_d * k.a;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
     gl_FragColor = vec4(f / max(cover, 0.004), clamp((cover - 0.5 + (fine - 0.5) * 0.5) * 3.0 + 0.5, 0.0, 1.0));
 }";
@@ -494,6 +498,14 @@ pub struct Painted {
     /// a row of `PLANT_CELL` pictures each for cabbages, berry bushes, greens
     /// and tomato bushes, `PLANT_VARIANTS` of each.
     plants: Texture2D,
+    /// The fields' plants (`field_plants`, `tools/field_plants.py`):
+    /// `CROP_CELL` pictures, `CROP_VARIANTS` to a row - each crop young,
+    /// growing and ripe, stubble's tufts, a piece of furrow.
+    crops: Texture2D,
+    /// Each farm in view's field as plants (`field_rows`), by its building.
+    rows: std::collections::HashMap<u16, Rows>,
+    /// Frames painted: the farms' turns to have their fields looked over.
+    turn: u32,
     /// The felled trees' trunks and the log stacks (`felled`,
     /// `tools/felled.py`): `FELLED_TRUNKS`, `FELLED_STACK`.
     felled: Texture2D,
@@ -552,6 +564,182 @@ const PLANTS: [(f32, f32); 4] = [(0.0, 2.5), (1.0, 3.6), (2.0, 3.6), (3.0, 3.6)]
 const PLANT_ROW: f32 = 3.4;
 const PLANT_STEP: f32 = 0.8;
 const GARDEN_REACH: f32 = 24.0;
+/// Planted by hand (the owner, 2026-12-06: "same goes for hoses farms"):
+/// a bed's rows wander this far to either side (world pixels), together
+/// with the rows beside them, over this long a stretch; the gaps between
+/// rows are this uneven (a share of a gap); and a plant is this much larger
+/// or smaller than the next (a share of its side).
+const GARDEN_BEND: f32 = 1.6;
+const GARDEN_WAVE: f32 = 9.0;
+const GARDEN_SLACK: f32 = 0.35;
+const GARDEN_SIZES: f32 = 0.3;
+
+/// The fields' plant pictures (`Painted::crops`): each one's side in the
+/// atlas, how many of each, and the rows of stubble's tufts and of the
+/// furrow's pieces (the crops' before them: three to a crop).
+const CROP_CELL: f32 = 32.0;
+const CROP_VARIANTS: u32 = 4;
+const STUBBLE_ROW: u8 = 9;
+const FURROW_ROW: u8 = 10;
+const CROP_ROWS: f32 = 11.0;
+/// Each crop's field, in world pixels: from one row to the next; along a
+/// row, from one plant to the next; a plant's side young, growing and ripe
+/// (its picture's: the clump in it is some three quarters of that). Wheat
+/// stands close, its rows closing as it ripens; potatoes and hemp keep
+/// earth between theirs.
+const CROPS_LAID: [(f32, f32, [f32; 3]); CROPS] = [(4.0, 2.6, [6.0, 5.6, 6.2]), (5.0, 3.4, [6.0, 6.0, 6.4]), (4.8, 3.4, [6.0, 5.8, 6.6])];
+/// A plant's picture is this much narrower across its row than along it:
+/// the rows show as rows, a thin line of earth between two.
+const CROP_SQUASH: f32 = 0.82;
+/// A tuft of stubble's side.
+const STUBBLE_SIDE: f32 = 7.0;
+/// Near, the earth's picture is a field's ground, in these tints: tilled
+/// soil under a crop, darker than a trodden path (the just-sown fields'
+/// pictures' mean colour over the earth's); paler and yellower where the
+/// crop is reaped or the grass mown (the stubble picture's).
+const SOIL: [f32; 3] = [0.67, 0.72, 0.65];
+const STRAW: [f32; 3] = [0.89, 1.01, 0.94];
+/// Rows ploughed by hand (the owner, 2026-12-06: "none straight lines close
+/// to straight but it it is manual work not industry"): how far a row
+/// wanders to either side with the rows next to it (world pixels), over how
+/// long a stretch; how far by itself; how far the whole field's rows bow
+/// from end to end, at most; and how uneven the gaps between rows are (a
+/// share of a gap).
+const ROW_BEND: f32 = 3.2;
+const ROW_WAVE: f32 = 42.0;
+const ROW_WOBBLE: f32 = 0.9;
+const ROW_BOW: f32 = 5.0;
+const ROW_SLACK: f32 = 0.3;
+/// From `FIELD_ZOOM` out a field's tiled picture is drawn this many steps
+/// coarser than the view asks (`LAND`'s `blur`): two leave no rows.
+const FIELD_BLUR: f32 = 2.0;
+/// A farm's field is looked over again every this many frames: what has
+/// grown, been reaped, sown or built over since.
+const ROWS_EVERY: u32 = 24;
+
+/// A plant of a field, or a piece of furrow, as it lies in the world: its
+/// middle, half its picture along its row and across it, and its cell in
+/// the atlas.
+struct Sprite {
+    at: (f32, f32),
+    along: (f32, f32),
+    across: (f32, f32),
+    cell: (u8, u8),
+}
+
+/// A farm's field as plants: its pieces of furrow (so many), then its
+/// plants.
+struct Rows {
+    sprites: Vec<Sprite>,
+    furrows: usize,
+}
+
+/// What `field_rows` goes by: a farm's barn, its crop (round a pasture,
+/// potatoes) and its second, the barns it shares its land with and how far
+/// its land reaches (`Game::farm_land`).
+struct Farm {
+    pose: Pose,
+    main: u8,
+    second: Option<u8>,
+    others: Vec<(f32, f32)>,
+    reach: f32,
+}
+
+impl Farm {
+    fn of(game: &Game, i: u16) -> Option<Farm> {
+        let b = game.buildings.get(i as usize)?.as_ref()?;
+        let sweep = b.sweep.as_ref()?;
+        let (others, radius) = game.farm_land(b.pose.x, b.pose.y, Some(i));
+        Some(Farm { pose: b.pose, main: if sweep.crop >= CATTLE { POTATO } else { sweep.crop }, second: sweep.second.map(|s| s.0), others, reach: radius as f32 })
+    }
+}
+
+/// A farm's field plant by plant (the owner, 2026-12-06: "they look like
+/// I-frame that the farm fields are not part of this world. can we go back
+/// to handle more like individual plants"): rows along the way its barn
+/// faces - as its sowers go (`Sweep::plan_field`) - one set for each crop it
+/// grows, a plant at every step along a row wherever that crop stands on
+/// the farm's own land (`land::owns`), as young, growing or ripe as the
+/// pixel under it; and where the land is reaped, a tuft of stubble. No row
+/// is a ruler's line: each wanders with its neighbours and a little by
+/// itself, the whole field's rows bow one way, the gaps between rows and
+/// between plants are uneven, each plant turned and flipped its own way.
+/// Between the rows of what leaves earth bare, a furrow. The same every
+/// time for the same farm.
+fn field_rows(w: &ashenfort::world::World, farm: &Farm) -> (Vec<Sprite>, usize) {
+    let Farm { pose: p, main, second, ref others, reach } = *farm;
+    let seed = hash2(p.x as u32, p.y as u32, 0xF1E1D);
+    let unit = |h: u32, shift: u32| ((h >> shift) & 255) as f32 / 255.0;
+    let (fx, fy) = (p.dx, p.dy);
+    let turn = fy.atan2(fx);
+    let bow = (unit(seed, 0) - 0.5) * 2.0 * ROW_BOW;
+    let (sx, sy) = (unit(seed, 8) * 64.0, unit(seed, 16) * 64.0);
+    let (mut furrows, mut plants) = (Vec::new(), Vec::new());
+    for crop in [Some(main), second.filter(|&c| c != main)].into_iter().flatten().filter(|&c| (c as usize) < CROPS) {
+        let (gap, step, sides) = CROPS_LAID[crop as usize];
+        let rows = (reach / gap).ceil() as i32;
+        for k in -rows..=rows {
+            let hk = hash2(k as u32, crop as u32, seed);
+            let v0 = (k as f32 + (unit(hk, 0) - 0.5) * ROW_SLACK) * gap;
+            if v0.abs() >= reach {
+                continue;
+            }
+            // (Each row's plants set off from the next row's.)
+            let (n, start) = (((reach * reach - v0 * v0).sqrt() / step).ceil() as i32, unit(hk, 8) * step);
+            for j in -n..=n {
+                let h = hash2(j as u32, hk, seed ^ 0x51);
+                let u = j as f32 * step + start + (unit(h, 0) - 0.5) * step * 0.5;
+                let bend = ROW_BEND * (vnoise(u / ROW_WAVE + sx, v0 / (ROW_WAVE * 0.6) + sy, seed) - 0.5) * 2.0
+                    + ROW_WOBBLE * (vnoise(u / 11.0 + sx, k as f32 * 3.7, seed ^ 7) - 0.5) * 2.0
+                    + bow * (u / reach) * (u / reach);
+                let v = v0 + bend + (unit(h, 8) - 0.5) * 0.6;
+                let (x, y) = (p.x + fx * u - fy * v, p.y + fy * u + fx * v);
+                if !w.inside(x as i32, y as i32) {
+                    continue;
+                }
+                let c = w.cover[w.idx(x as usize, y as usize)];
+                let (row, side) = if is_crop(c) && crop_of(c) == crop {
+                    let stage = match c & 7 {
+                        1 | 2 => 0,
+                        3..=5 => 1,
+                        _ => 2,
+                    };
+                    (crop * 3 + stage, sides[stage as usize])
+                } else if c == C_STUBBLE && crop == main {
+                    (STUBBLE_ROW, STUBBLE_SIDE)
+                } else {
+                    continue;
+                };
+                if !owns(p.x, p.y, others, x, y) {
+                    continue;
+                }
+                // (A plant a little larger or smaller than the next, turned
+                // its own way, either way round.)
+                let half = side * (0.85 + 0.3 * unit(h, 16)) / 2.0;
+                let a = turn + (unit(h, 24) - 0.5) * 0.7;
+                let (flip, upside) = (if h & 1 << 28 != 0 { -1.0 } else { 1.0 }, if h & 1 << 29 != 0 { -1.0 } else { 1.0 });
+                let (ca, sa) = (a.cos() * half, a.sin() * half);
+                let squash = CROP_SQUASH * upside;
+                plants.push(Sprite { at: (x, y), along: (ca * flip, sa * flip), across: (-sa * squash, ca * squash), cell: ((h >> 20 & 3) as u8, row) });
+                // The furrow beside it, between this row and the next (none
+                // left where the land is reaped).
+                if row != STUBBLE_ROW {
+                    let (half, fv) = (step * 1.5, v + gap / 2.0);
+                    furrow(&mut furrows, (p.x + fx * u - fy * fv, p.y + fy * u + fx * fv), (fx * half, fy * half), h);
+                }
+            }
+        }
+    }
+    let n = furrows.len();
+    furrows.append(&mut plants);
+    (furrows, n)
+}
+
+/// A piece of furrow along a row (`field_rows`), half as long as `along`.
+fn furrow(furrows: &mut Vec<Sprite>, at: (f32, f32), along: (f32, f32), h: u32) {
+    let flip = if h & 1 << 27 != 0 { -1.0 } else { 1.0 };
+    furrows.push(Sprite { at, along: (along.0 * flip, along.1 * flip), across: (-along.1, along.0), cell: ((h >> 12 & 3) as u8, FURROW_ROW) });
+}
 
 /// The textures of `Renderer::land`'s codes, four codes to a texture
 /// (`shares`): the land (1 to 4); the water (5, 6) and the strips' mask
@@ -995,7 +1183,7 @@ impl Painted {
         let kept = || Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One));
         let land = [(); 5].map(|_| {
             let tints = ["tint_a", "tint_b", "tint_c", "tint_d"].map(|n| UniformDesc::new(n, UniformType::Float3));
-            material(VERTEX, LAND, &["a", "b", "c", "d", "tone"], [tiled(), vec![UniformDesc::new("keep", UniformType::Float4)], tints.to_vec()].concat(), laid(), kept())
+            material(VERTEX, LAND, &["a", "b", "c", "d", "tone"], [tiled(), vec![UniformDesc::new("keep", UniformType::Float4), UniformDesc::new("blur", UniformType::Float1)], tints.to_vec()].concat(), laid(), kept())
         });
         let water = material(
             VERTEX,
@@ -1141,6 +1329,12 @@ impl Painted {
                 let img = bled(png(file("garden_plants")));
                 smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
             },
+            crops: {
+                let img = png(file("field_plants"));
+                smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
+            },
+            rows: Default::default(),
+            turn: 0,
             felled: {
                 let img = bled(png(file("felled")));
                 smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
@@ -1287,7 +1481,12 @@ impl Painted {
             m.set_uniform("tile", tile);
             m.set_texture("tone", self.tone.clone());
         };
-        for (m, (t, set, tile)) in [(0, &self.stone, PAINTED_TILE), (2, &self.fields[0], FIELD_TILE), (3, &self.fields[1], FIELD_TILE), (4, &self.fields[2], FIELD_TILE)].into_iter().enumerate() {
+        // (Near, a field is the earth's own picture - tilled soil under a
+        // crop, 9, paler straw-strewn earth where it is reaped or mown, 12 -
+        // and its plants are drawn on it one by one, further down.)
+        let near = cam.zoom < FIELD_ZOOM;
+        let soil: [Texture2D; 4] = std::array::from_fn(|_| self.earth.clone());
+        for (m, (t, set, tile)) in [(0, &self.stone, PAINTED_TILE), (2, if near { &soil } else { &self.fields[0] }, if near { PAINTED_TILE } else { FIELD_TILE }), (3, &self.fields[1], FIELD_TILE), (4, &self.fields[2], FIELD_TILE)].into_iter().enumerate() {
             if let Some(shares) = self.lands[t].as_ref().filter(|_| if t == 4 { hemp } else { has(t) }) {
                 let land = &self.land[m];
                 tiled(land, tile);
@@ -1295,11 +1494,17 @@ impl Painted {
                     land.set_texture(name, texture.clone());
                 }
                 land.set_uniform("keep", if t == 4 { vec4(1.0, 1.0, 1.0, 0.0) } else { Vec4::ONE });
+                // (From afar a field is its crop's colour: its picture's
+                // rows, which run across the screen whichever way the farm
+                // lies, blurred away.)
+                land.set_uniform("blur", if t >= 2 && !near { FIELD_BLUR } else { 0.0f32 });
                 // (Rock, sand and gravel, painted in spring's colours, turn
                 // with the season; they and the paving darken when wet. A
                 // crop keeps its look.)
                 let tints = if t == 0 {
                     [palette::turned(palette::ROCK, 0, yf), palette::turned(palette::SAND, 0, yf), palette::turned(palette::GRAVEL, 0, yf), [1.0; 3]].map(|c| Vec3::from(c) * soak)
+                } else if t == 2 && near {
+                    [SOIL, SOIL, SOIL, STRAW].map(|c| Vec3::from(c) * soak)
                 } else {
                     [Vec3::ONE; 4]
                 };
@@ -1474,6 +1679,70 @@ impl Painted {
         }
         let to_screen = |x: f32, y: f32| ((x - ox as f32) / z * px, (y - oy as f32) / z * px);
         let roofs = Color::new(0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 1.0);
+        // The fields' plants, one by one (`field_rows`), near: each farm in
+        // view's field looked over as it comes into view, and again every
+        // `ROWS_EVERY` frames - each farm on its own frame - and forgotten
+        // once out of view. Wet, they darken as the
+        // roofs do.
+        self.turn = self.turn.wrapping_add(1);
+        if cam.zoom < FIELD_ZOOM {
+            let reach = ashenfort::config::FIELD_RADIUS_MAX as f32 + 8.0;
+            // (The snow lies on reaped land, not on a standing crop, as the
+            // frame's: no tufts through it.)
+            let snowy = game.clock.snow() >= 0.5;
+            let (x0, y0, x1, y1) = (ox as f32, oy as f32, ox as f32 + fw as f32 * z, oy as f32 + fh as f32 * z);
+            let farms: Vec<u16> = game
+                .buildings
+                .iter()
+                .enumerate()
+                .filter_map(|(i, b)| b.as_ref().map(|b| (i as u16, b)))
+                .filter(|(_, b)| b.built && b.pose.kind == Kind::Farm && b.sweep.is_some())
+                .filter(|(_, b)| b.pose.x > x0 - reach && b.pose.x < x1 + reach && b.pose.y > y0 - reach && b.pose.y < y1 + reach)
+                .map(|(i, _)| i)
+                .collect();
+            self.rows.retain(|i, _| farms.contains(i));
+            // (Paused too: a site or a wall laid over a field while the
+            // game stands still takes its plants.)
+            let turn = self.turn;
+            let due: Vec<u16> = farms.iter().copied().filter(|&i| !self.rows.contains_key(&i) || turn.wrapping_add(i as u32).is_multiple_of(ROWS_EVERY)).collect();
+            let due: Vec<(u16, Farm)> = due.into_iter().filter_map(|i| Farm::of(game, i).map(|f| (i, f))).collect();
+            let made: Vec<(u16, (Vec<Sprite>, usize))> = due.par_iter().map(|(i, farm)| (*i, field_rows(w, farm))).collect();
+            for (i, (sprites, furrows)) in made {
+                self.rows.insert(i, Rows { sprites, furrows });
+            }
+            let (cell_w, cell_h) = (1.0 / CROP_VARIANTS as f32, 1.0 / CROP_ROWS);
+            // (A texel in from a cell's edge: nothing of the next cell's.)
+            let (in_u, in_v) = (1.0 / (CROP_CELL * CROP_VARIANTS as f32), 1.0 / (CROP_CELL * CROP_ROWS));
+            let tint = roofs;
+            let mut mesh = Mesh { vertices: Vec::with_capacity(3200), indices: Vec::with_capacity(4800), texture: Some(self.crops.clone()) };
+            let far = 8.0;
+            for i in &farms {
+                let Some(rows) = self.rows.get(i) else { continue };
+                // (A step out, a furrow is thinner than a screen pixel: none.)
+                let first = if cam.zoom > 1 { rows.furrows } else { 0 };
+                for s in rows.sprites[first..].iter().filter(|s| s.at.0 > x0 - far && s.at.0 < x1 + far && s.at.1 > y0 - far && s.at.1 < y1 + far).filter(|s| !(snowy && s.cell.1 == STUBBLE_ROW)) {
+                    let (u, v) = (s.cell.0 as f32 * cell_w, s.cell.1 as f32 * cell_h);
+                    let a = mesh.vertices.len() as u16;
+                    for (du, dv) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                        let (sx, sy) = to_screen(s.at.0 + s.along.0 * du + s.across.0 * dv, s.at.1 + s.along.1 * du + s.across.1 * dv);
+                        let uv = vec2(u + if du > 0.0 { cell_w - in_u } else { in_u }, v + if dv > 0.0 { cell_h - in_v } else { in_v });
+                        mesh.vertices.push(Vertex::new2(vec3(sx, sy, 0.0), uv, tint));
+                    }
+                    mesh.indices.extend([a, a + 1, a + 2, a, a + 2, a + 3]);
+                    // (In pieces of up to 800: a draw's 5,000 indices.)
+                    if mesh.indices.len() >= 4800 {
+                        draw_mesh(&mesh);
+                        mesh.vertices.clear();
+                        mesh.indices.clear();
+                    }
+                }
+            }
+            if !mesh.indices.is_empty() {
+                draw_mesh(&mesh);
+            }
+        } else {
+            self.rows.clear();
+        }
         // The kitchen gardens' plants, one by one, in rows along each
         // cottage as it stands - over its beds' bare earth and a little past
         // it - and none under the snow (the owner, 2026-12-06: "place the
@@ -1487,17 +1756,23 @@ impl Painted {
                 }
                 let turn = p.dx.atan2(-p.dy);
                 for k in 0..(2.0 * GARDEN_REACH / PLANT_ROW) as i32 {
-                    let v = -GARDEN_REACH + (k as f32 + 0.5) * PLANT_ROW;
+                    let slack = (hash2(p.x as u32, p.y as u32 ^ (k as u32) << 20, 0x6A7F) & 255) as f32 / 255.0 - 0.5;
+                    let v = -GARDEN_REACH + (k as f32 + 0.5 + slack * GARDEN_SLACK) * PLANT_ROW;
                     let (row, size) = PLANTS[k as usize % PLANTS.len()];
                     let step = size * PLANT_STEP;
                     for i in 0..(2.0 * GARDEN_REACH / step) as i32 {
                         let h = hash2(p.x as u32 ^ (k as u32) << 20, p.y as u32 ^ (i as u32) << 20, 0x6A7D);
                         let jitter = |shift: u32| ((h >> shift) & 255) as f32 / 255.0 - 0.5;
-                        let (x, y) = p.world(-GARDEN_REACH + (i as f32 + 0.5) * step + jitter(0) * 0.4, v + jitter(8) * 0.3);
+                        // (Planted by hand: a row wanders along its length
+                        // with the rows beside it, its plants unevenly apart
+                        // and no two the same size.)
+                        let u = -GARDEN_REACH + (i as f32 + 0.5) * step + jitter(0) * 0.9;
+                        let bend = GARDEN_BEND * (vnoise(u / GARDEN_WAVE + p.x * 0.37, v / (GARDEN_WAVE * 0.6) + p.y * 0.37, 0x6A7E) - 0.5) * 2.0;
+                        let (x, y) = p.world(u, v + bend + jitter(8) * 0.5);
                         if !w.inside(x as i32, y as i32) || !matches!(w.cover[w.idx(x as usize, y as usize)], C_GARDEN | M_GARDEN) {
                             continue;
                         }
-                        let d = size / z * px;
+                        let d = size * (1.0 + jitter(18) * GARDEN_SIZES) / z * px;
                         let (sx, sy) = to_screen(x, y);
                         let cell = PLANT_CELL as f32;
                         let source = Rect::new(((h >> 16) as usize % PLANT_VARIANTS) as f32 * cell, row * cell, cell, cell);
@@ -1544,6 +1819,7 @@ impl Painted {
                 land.set_texture(name, self.snow.clone());
             }
             land.set_uniform("keep", vec4(0.0, 0.0, 0.0, 1.0));
+            land.set_uniform("blur", 0.0f32);
             land.set_uniform("tint_d", Vec3::ONE);
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
@@ -1817,6 +2093,46 @@ mod tests {
         let clock = Clock { tick: (day * DAY_TICKS as f32) as u64 };
         let (before, after, days) = turning(&clock);
         (before, after, (0..=8).map(|k| fade(days, k as f32 / 8.0)).collect())
+    }
+
+    /// A field's plants (`field_rows`) stand where their crop does, as
+    /// grown as the pixel under each - ripe wheat on ripe wheat, a tuft of
+    /// stubble on the reaped part, potatoes only if the farm grows them -
+    /// none on bare ground, none on the land nearer a neighbour's barn; and
+    /// the same field gives the same plants every time.
+    #[test]
+    fn a_fields_plants_stand_on_their_own_crop() {
+        use ashenfort::world::{World, WHEAT};
+        let mut w = World::blank(256);
+        // Ripe wheat to the left, stubble in the middle, growing potatoes
+        // to the right; nothing above row 100.
+        for y in 100..180 {
+            for x in 70..190 {
+                w.set_field(x, y, if x < 110 { WHEAT * 8 + 7 } else if x < 150 { C_STUBBLE } else { POTATO * 8 + 4 });
+            }
+        }
+        let pose = Pose { kind: Kind::Farm, span: 0, x: 128.5, y: 140.5, dx: 1.0, dy: 0.0, mirror: false };
+        let farm = |second: Option<u8>, others: Vec<(f32, f32)>| Farm { pose, main: WHEAT, second, others, reach: 79.0 };
+        // (Its furrows first, so many; then its plants.)
+        let plants = |f: &Farm| -> Vec<((i32, i32), u8)> {
+            let (sprites, furrows) = field_rows(&w, f);
+            assert!(sprites[..furrows].iter().all(|s| s.cell.1 == FURROW_ROW) && sprites[furrows..].iter().all(|s| s.cell.1 != FURROW_ROW));
+            sprites[furrows..].iter().map(|s| ((s.at.0 as i32, s.at.1 as i32), s.cell.1)).collect()
+        };
+        let alone = plants(&farm(None, Vec::new()));
+        assert!(alone.len() > 400, "a field of plants: {}", alone.len());
+        for &((x, y), row) in &alone {
+            assert!((70..190).contains(&x) && (100..180).contains(&y), "a plant off the field at {x}, {y}");
+            assert_eq!(row, if x < 110 { 2 } else { STUBBLE_ROW }, "at {x}, {y}");
+            assert!(x < 150, "potatoes on a farm that grows none, at {x}, {y}");
+        }
+        assert_eq!(alone, plants(&farm(None, Vec::new())), "the same every time");
+        // With potatoes its second crop, those too, growing.
+        let both = plants(&farm(Some(POTATO), Vec::new()));
+        assert!(both.iter().any(|&((x, _), row)| x >= 150 && row == POTATO * 3 + 1));
+        // A neighbour's barn to the left: nothing on the land nearer it.
+        let shared = plants(&farm(None, vec![(68.5, 140.5)]));
+        assert!(!shared.is_empty() && shared.iter().all(|&((x, _), _)| x >= 98), "plants on a neighbour's land");
     }
 
     #[test]

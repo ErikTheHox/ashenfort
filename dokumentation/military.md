@@ -556,7 +556,7 @@ other castle-building games; the rules are our own.
     with a spark on them for `HURT_TICKS` (5) - red on a soldier, gold on one of the dead. A bar over a
     company picked or fighting (within the last 5 seconds) says how much of its full strength it has
     (`Game::company_strength`): the blows its soldiers can still take, those fallen and not replaced
-    counted in. It stays down after a fight till its wounds heal: a soldier fed at midnight and
+    counted in. It hangs over the middle of the company's body - those within 80 px of its middle soldier - whoever has gone off for a meal or arrows (since 2026-12-06: over the middle of them all before, it hung far off a company with a few away). It stays down after a fight till its wounds heal: a soldier fed at midnight and
     resting - in the garrison, or asleep in a camp tent; not on watch - loses a wound a night (since
     2026-12-05, [genre-comparison.md](genre-comparison.md), item 4; they never healed before).
   - In the field the front line of swords and shields holds; the bowmen stand behind it and
