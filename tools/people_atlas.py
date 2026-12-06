@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lays the people's painted parts (`paint_parts.py`) into one atlas for the
-game, `assets/painted/people.png`: 512 px, 128-pixel cells four to a row, in
+game, `assets/painted/people.png`: 512 px wide, 128-pixel cells four to a row, in
 `painted.rs`'s order. Prints the average colour of the body, head and hand,
 for `painted.rs`'s LINEN, HAIR and SKIN. A part not in PAINTED_DIR keeps its cell
 from OUT.png as it is (the people's own painted parts are not kept here: the
@@ -14,7 +14,7 @@ import sys
 from PIL import Image
 
 ORDER = ["body", "head", "hand", "axe", "logs", "bones", "skull", "bony_hand", "blade",
-         "sheep_0", "sheep_1", "pig_0", "pig_1", "cow_0", "cow_1"]
+         "sheep_0", "sheep_1", "pig_0", "pig_1", "cow_0", "cow_1", "horse_0", "horse_1"]
 CELL = 128
 
 
@@ -25,7 +25,7 @@ def average(im):
 
 def main():
     src, out = sys.argv[1], sys.argv[2]
-    atlas = Image.new("RGBA", (4 * CELL, 4 * CELL), (0, 0, 0, 0))
+    atlas = Image.new("RGBA", (4 * CELL, (len(ORDER) + 3) // 4 * CELL), (0, 0, 0, 0))
     old = Image.open(out).convert("RGBA") if os.path.exists(out) else None
     for i, name in enumerate(ORDER):
         at = (i % 4) * CELL, (i // 4) * CELL
