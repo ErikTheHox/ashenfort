@@ -10,9 +10,10 @@ use crate::sim::war::{arms_of, is_garrison, kit, raises, Arm, Company};
 /// What a click on a garrison's panel or a company's order menu does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum ArmyAct {
-    /// The size of the company to hire, down or up a step.
-    Less,
-    More,
+    /// The size of the company to hire, down or up a step, on the panel of
+    /// the garrison (or the town hall) given.
+    Less(u16),
+    More(u16),
     /// A company hired at a garrison, of swordsmen or of bowmen (a tower's
     /// or a ballista's crew: bowmen).
     Hire(u16, Arm),
@@ -482,9 +483,9 @@ impl Session {
         y += 2;
         let size = self.hire_size;
         let (small, slot) = (24, 34);
-        p.put(PANEL_PAD, y, small, PLANK_H, "-".to_string(), INK, Some(ArmyAct::Less), Look::Plank { chosen: false });
+        p.put(PANEL_PAD, y, small, PLANK_H, "-".to_string(), INK, Some(ArmyAct::Less(g)), Look::Plank { chosen: false });
         p.put(PANEL_PAD + small + GAP, y, slot, PLANK_H, size.to_string(), INK, None, Look::Slot);
-        p.put(PANEL_PAD + small + slot + 2 * GAP, y, small, PLANK_H, "+".to_string(), INK, Some(ArmyAct::More), Look::Plank { chosen: false });
+        p.put(PANEL_PAD + small + slot + 2 * GAP, y, small, PLANK_H, "+".to_string(), INK, Some(ArmyAct::More(g)), Look::Plank { chosen: false });
         y += PLANK_H + 4;
         // Each troop as a smith's recipe (the owner, 2026-11-26: "have
         // paths for the soldiers like smiths, show all possible versions"):
@@ -939,15 +940,17 @@ impl Session {
     pub(super) fn army_act(&mut self, act: ArmyAct) {
         let most = GARRISON_SIZE as u8;
         let result = match act {
-            // A company's size: HIRE_STEP, Shift two steps, Ctrl five, both all the way.
-            ArmyAct::Less | ArmyAct::More => {
+            // A company's size: HIRE_STEP, Shift two steps, Ctrl five, both
+            // all the way; at the town hall HALL_HIRE_STEPS (since 2026-12-07).
+            ArmyAct::Less(g) | ArmyAct::More(g) => {
+                let [plain, ctrl, shift] = if self.game.hall == Some(g) { HALL_HIRE_STEPS } else { [HIRE_STEP, 5 * HIRE_STEP, 2 * HIRE_STEP] };
                 let by = match self.mods {
                     (true, true) => most,
-                    (true, false) => 5 * HIRE_STEP,
-                    (false, true) => 2 * HIRE_STEP,
-                    _ => HIRE_STEP,
+                    (true, false) => ctrl,
+                    (false, true) => shift,
+                    _ => plain,
                 };
-                self.hire_size = if act == ArmyAct::More { self.hire_size.saturating_add(by).min(most) } else { self.hire_size.saturating_sub(by).max(HIRE_STEP) };
+                self.hire_size = if matches!(act, ArmyAct::More(_)) { self.hire_size.saturating_add(by).min(most) } else { self.hire_size.saturating_sub(by).max(plain) };
                 Ok(())
             }
             ArmyAct::Hire(g, arm) => self.game.apply(Command::Hire(g, self.hire_size, arm)).map(|()| {
@@ -1224,29 +1227,33 @@ mod tests {
         let shown = |s: &Session| s.garrison_panel().unwrap().pieces.iter().find(|q| matches!(q.look, Look::Slot)).map(|q| q.text.clone()).unwrap();
         s.mods = (false, false);
         for _ in 0..20 {
-            s.army_act(ArmyAct::More);
+            s.army_act(ArmyAct::More(g));
         }
         assert_eq!(shown(&s), GARRISON_SIZE.to_string(), "sixty, eleven out or not");
-        s.army_act(ArmyAct::Less);
+        s.army_act(ArmyAct::Less(g));
         assert_eq!(shown(&s), (GARRISON_SIZE as u8 - HIRE_STEP).to_string(), "the first - seen at once");
     }
 
-    /// - and + step one, Shift ten, Ctrl a hundred, both all the way - no
-    /// further than there is; a company's size five, ten, twenty-five, all.
+    /// A company's size at a garrison: - and + step five, Shift ten, Ctrl
+    /// twenty-five, both all the way, five the least; at the town hall one,
+    /// Ctrl five, Shift ten, one the least (the owner, 2026-12-07).
     #[test]
     fn shift_and_ctrl_step_further() {
-        let mut s = Session::new(64, 3);
-        let c = s.game.world.size as f32 / 2.0;
-        s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: c, y: c, dx: 0.0, dy: 1.0 }).unwrap();
-        s.hire_size = HIRE_STEP;
-        for (mods, size) in [((false, false), 10u32), ((false, true), 20), ((true, false), 45), ((true, true), GARRISON_SIZE)] {
-            s.mods = mods;
-            s.army_act(ArmyAct::More);
-            assert_eq!(s.hire_size as u32, size.min(GARRISON_SIZE), "{mods:?}");
+        let mut s = Session::new(512, 3);
+        s.game.autonomy = false;
+        let hall = s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 200.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let g = s.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 256.0, y: 400.0, dx: 0.0, dy: -1.0 }).unwrap();
+        for (at, least, steps) in [(g, HIRE_STEP, [10u32, 20, 45]), (hall, 1, [2, 12, 17])] {
+            s.hire_size = least;
+            for (mods, size) in [(false, false), (false, true), (true, false), (true, true)].into_iter().zip(steps.into_iter().chain([GARRISON_SIZE])) {
+                s.mods = mods;
+                s.army_act(ArmyAct::More(at));
+                assert_eq!(s.hire_size as u32, size.min(GARRISON_SIZE), "{at} {mods:?}");
+            }
+            s.mods = (true, true);
+            s.army_act(ArmyAct::Less(at));
+            assert_eq!(s.hire_size, least, "{at}: down to the least");
         }
-        s.mods = (true, true);
-        s.army_act(ArmyAct::Less);
-        assert_eq!(s.hire_size, HIRE_STEP, "down to the least");
     }
 
     /// The eye at the end of a company's row in its garrison's panel picks

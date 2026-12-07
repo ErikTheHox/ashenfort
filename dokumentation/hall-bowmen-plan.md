@@ -34,5 +34,6 @@ failed; the villagers take arrows only with a bow of their own.
 "make town hall hire +- changes 1. ctr/shift do 5 or 10" - answers: the town hall only (garrisons
 keep 5, Shift 10, Ctrl 25); Ctrl and Shift together still all the way (60, or down to the least).
 
-On the town hall's panel `-` and `+` step 1, Ctrl 5, Shift 10, both all the way; its least company 1.
+Done 2026-12-07. On the town hall's panel `-` and `+` step 1, Ctrl 5, Shift 10, both all the way; its least
+company 1 (`HALL_HIRE_STEPS`).
 `ui/army.rs` `army_act`, its test `shift_and_ctrl_step_further`, `military.md`.
