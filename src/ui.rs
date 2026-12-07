@@ -7505,7 +7505,7 @@ mod tests {
         }
         assert_eq!(titles(&s), ["1ST SWORDSMEN UNDER ATTACK"], "the one out of view, told once");
         assert_eq!(s.notes[0].at, Some(s.game.companies[0].anchor), "a click takes the view to it");
-        s.game.lairs.push(crate::sim::lair::Lair { at: (1500.0, 300.0), asleep: vec![crate::sim::dead::Skeleton::new(90_000, 1500.0, 300.0, crate::sim::dead::DeadKind::Skeleton)], awake: Vec::new(), loot: [0; 3], found: true, out: Vec::new(), to: (0.0, 0.0), band: false });
+        s.game.lairs.push(crate::sim::lair::Lair { at: (1500.0, 300.0), asleep: vec![crate::sim::dead::Skeleton::new(90_000, 1500.0, 300.0, crate::sim::dead::DeadKind::Skeleton)], found: true, ..Default::default() });
         for _ in 0..2 {
             s.frame(&Input::default(), 0.1, &mut world, &mut ui);
         }

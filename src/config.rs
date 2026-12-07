@@ -1634,6 +1634,21 @@ pub const LAIR_LEASH: f32 = 300.0;
 pub const LAIR_REST: f32 = 40.0;
 pub const LAIR_HOLDS: f32 = 80.0;
 pub const LAIR_SHY: f32 = 120.0;
+/// Noise (`dokumentation/danger-plan.md`, the owner, 2026-12-07: "do 1",
+/// noise is provocation): within NOISE_REACH px of a lair, each villager
+/// felling, chopping up a felled tree or at a mine's face adds NOISE_WORK
+/// to its unrest at each look (`keep_lairs`, every 20 ticks), each shot - a
+/// cannon, a mortar, a shell bursting, a powder or a mine's blast -
+/// NOISE_SHOT; a look with none heard cools it by NOISE_COOL. At NOISE_WAKE
+/// it wakes whole, riled: it goes for the works that made the noise. Noise
+/// made in the safe circle (SAFE_START), or for a building in it, is not
+/// heard. (One woodcutter at it: four hours; quiet, it cools from the mark
+/// in sixteen.)
+pub const NOISE_REACH: f32 = 300.0;
+pub const NOISE_WORK: f32 = 1.0;
+pub const NOISE_SHOT: f32 = 5.0;
+pub const NOISE_COOL: f32 = 0.25;
+pub const NOISE_WAKE: f32 = 60.0;
 /// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
 /// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
 /// start of Y2, four by its middle, forty by mid Y3, a hundred and more by

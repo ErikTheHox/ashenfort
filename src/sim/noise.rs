@@ -93,6 +93,10 @@ const KEPT: usize = 512;
 impl Game {
     /// Notes a sound at (x, y).
     pub(crate) fn hear(&mut self, noise: Noise, x: f32, y: f32) {
+        // (A shot riles the lairs near: `Game::keep_lairs`.)
+        if matches!(noise, Noise::Cannon | Noise::Blast | Noise::MineBlast | Noise::Mortar) && self.shots.len() < KEPT {
+            self.shots.push((x, y));
+        }
         self.note(Heard { noise, x, y, everywhere: false });
     }
 

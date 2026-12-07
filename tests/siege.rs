@@ -172,7 +172,9 @@ fn a_damaged_house_mends() {
 
 /// Hounds and crows harm no building (the play tester: "birds,dogs cant
 /// kill the buildings"): beside a house and by the hall all day, neither
-/// is the worse for it, nor alight.
+/// is the worse for it, nor alight. (The villagers they cut down laid to
+/// rest: risen - the bitten turn, 2026-12-07 - they are skeletons, which
+/// do burn.)
 #[test]
 fn hounds_and_crows_harm_no_building() {
     let (mut game, hall, house) = town(Kind::House);
@@ -182,6 +184,7 @@ fn hounds_and_crows_harm_no_building() {
     ring(&mut game, DeadKind::Crow, 6, (hall_at.x, hall_at.y), 30.0);
     let whole = (health(&game, hall), health(&game, house));
     for _ in 0..DAY_TICKS / 2 {
+        game.bodies.iter_mut().for_each(|b| b.bitten = false);
         game.tick();
     }
     assert_eq!((health(&game, hall), health(&game, house)), whole);

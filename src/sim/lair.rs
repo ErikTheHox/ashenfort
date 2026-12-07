@@ -3,15 +3,15 @@
 //! Asleep they are no part of the war (`Game::skeletons`); soldiers come near
 //! wake the whole lair, which chases them so far and goes home to sleep.
 
-use super::building::Building;
+use super::building::{Building, Kind};
 use super::dead::{DeadKind, Prey, RaidMix, Skeleton};
-use super::npc::Cargo;
+use super::npc::{Cargo, State};
 use super::Game;
 use crate::config::*;
 use crate::rng::hash01;
 use crate::world::{is_road, Layout, G_COAL, G_IRON, G_ROCK, ORE_CRYSTAL, ORE_SULPHUR};
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize, Default)]
 pub struct Lair {
     pub at: (f32, f32),
     pub asleep: Vec<Skeleton>,
@@ -32,6 +32,14 @@ pub struct Lair {
     /// the player - not marked, nothing left when it falls.
     #[serde(default)]
     pub band: bool,
+    /// The noise it has heard (danger-plan.md): at NOISE_WAKE it wakes,
+    /// riled. Cools while it is quiet.
+    #[serde(default)]
+    pub unrest: f32,
+    /// Woken by noise: the building it goes for, till that is alight or
+    /// gone.
+    #[serde(default)]
+    pub riled: Option<u16>,
 }
 
 impl Lair {
@@ -219,7 +227,7 @@ impl Game {
         }
         let camp = if mix.necros > 0 { 2 } else { 1 };
         let n = mix.total() * camp;
-        self.lairs.push(Lair { at, asleep, awake: Vec::new(), loot: [2 * n, 2 * n, n / 4 + 5 * mix.giants], found: false, out: Vec::new(), to: (0.0, 0.0), band: false });
+        self.lairs.push(Lair { at, asleep, loot: [2 * n, 2 * n, n / 4 + 5 * mix.giants], ..Default::default() });
     }
 
     /// Does a lair hold the ground at (x, y): nothing is built there, and no
@@ -239,6 +247,72 @@ impl Game {
         })
     }
 
+    /// Where noise is made now (danger-plan.md): villagers felling, chopping
+    /// up a felled tree or at a mine's face, with the building they work
+    /// for (NOISE_WORK each); and the shots heard since the last look
+    /// (NOISE_SHOT). None in the safe circle, nor for a building in it.
+    fn loud_spots(&mut self) -> Vec<((f32, f32), Option<u16>, f32)> {
+        let shots = std::mem::take(&mut self.shots);
+        let safe = self.safe_from();
+        let heard = |p: (f32, f32)| safe.is_none_or(|s| apart(p, s) >= SAFE_START);
+        let at = |b: u16| self.buildings.get(b as usize).and_then(|b| b.as_ref()).map(|b| (b.pose.x, b.pose.y));
+        let mut loud: Vec<_> = self
+            .npcs
+            .iter()
+            .filter(|n| matches!(n.state, State::Chop | State::Buck) || n.state == State::Work && matches!(self.kind_of(n.job), Some(Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine)))
+            .filter_map(|n| {
+                let b = [n.job, n.site].into_iter().find(|&b| at(b).is_some());
+                (heard((n.x, n.y)) && b.and_then(at).is_none_or(heard)).then_some(((n.x, n.y), b, NOISE_WORK))
+            })
+            .collect();
+        loud.extend(shots.into_iter().filter(|&p| heard(p)).map(|p| (p, None, NOISE_SHOT)));
+        loud
+    }
+
+    /// Lair `l` hears the noise within NOISE_REACH of it, or cools; true
+    /// if that riles it now - set on the building nearest it that made the
+    /// noise (for a shot, the building nearest where it was heard). A
+    /// free band, and a lair riled already or with none asleep, hears none;
+    /// nor any with the lairs kept still (`debug.still_lairs`).
+    fn hear_noise(&self, l: &mut Lair, loud: &[((f32, f32), Option<u16>, f32)]) -> bool {
+        if self.debug.still_lairs || l.band || l.riled.is_some() || l.asleep.is_empty() {
+            return false;
+        }
+        let near = loud.iter().filter(|n| apart(n.0, l.at) < NOISE_REACH);
+        let heard: f32 = near.clone().map(|n| n.2).sum();
+        l.unrest = if heard > 0.0 { l.unrest + heard } else { (l.unrest - NOISE_COOL).max(0.0) };
+        if l.unrest < NOISE_WAKE {
+            return false;
+        }
+        let Some(&(p, b, _)) = near.min_by(|a, b| apart(a.0, l.at).total_cmp(&apart(b.0, l.at))) else { return false };
+        l.unrest = 0.0;
+        l.riled = b.or_else(|| {
+            let built = self.buildings.iter().enumerate().filter_map(|(i, b)| Some((i as u16, b.as_ref().filter(|b| b.built)?)));
+            built.min_by(|a, b| apart((a.1.pose.x, a.1.pose.y), p).total_cmp(&apart((b.1.pose.x, b.1.pose.y), p))).map(|(i, _)| i)
+        });
+        true
+    }
+
+    /// Each one awake of a lair, by id (`dead::Arrays::lairs`): the
+    /// middle it keeps to - the lair's, where it makes for when out
+    /// wandering, or the building it is riled at - whether out, and that
+    /// building.
+    pub(super) fn lair_members(&self) -> std::collections::HashMap<u32, ((f32, f32), bool, Option<u16>)> {
+        let mut by = std::collections::HashMap::new();
+        for l in &self.lairs {
+            let riled = l.riled.and_then(|b| self.buildings.get(b as usize)?.as_ref().map(|bd| (b, (bd.pose.x, bd.pose.y))));
+            for &id in &l.awake {
+                let one = match riled {
+                    _ if l.out.contains(&id) => (l.to, true, None),
+                    Some((b, at)) => (at, false, Some(b)),
+                    None => (l.at, false, None),
+                };
+                by.insert(id, one);
+            }
+        }
+        by
+    }
+
     /// Lairs wake with soldiers near, all of one together; with none near,
     /// those with no one to go for sleep, once home or with no way there. One
     /// with none left at home is cleared, its goods left in a stack and its
@@ -246,6 +320,7 @@ impl Game {
     /// on (the owner, 2026-12-06: a seam stayed held, nothing on it, by the
     /// lair's one wanderer 380 px off).
     pub(super) fn keep_lairs(&mut self) {
+        let loud = self.loud_spots();
         if self.lairs.is_empty() {
             return;
         }
@@ -258,10 +333,16 @@ impl Game {
         for l in &mut lairs {
             // (Near any of them: one may sleep off its ground, no farther than LAIR_LEASH.)
             let near = |&s: &(f32, f32)| apart(s, l.at) < LAIR_LEASH + LAIR_WAKE && (apart(s, l.at) < LAIR_WAKE || l.asleep.iter().any(|d| apart(s, (d.x, d.y)) < LAIR_WAKE));
-            if soldiers.iter().any(near) {
+            let woken = soldiers.iter().any(near);
+            // (Riled: till what it went for is alight or gone, or none of it is up.)
+            if l.riled.is_some_and(|b| l.awake.is_empty() || self.buildings.get(b as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.burning > 0 || !b.built)) {
+                l.riled = None;
+            }
+            let riled = self.hear_noise(l, &loud);
+            if woken || riled {
                 l.awake.extend(l.asleep.iter().map(|s| s.id));
                 self.skeletons.append(&mut l.asleep);
-            } else if !l.awake.is_empty() {
+            } else if !l.awake.is_empty() && l.riled.is_none() {
                 let mut k = 0;
                 while k < self.skeletons.len() {
                     let s = &self.skeletons[k];

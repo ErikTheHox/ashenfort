@@ -238,3 +238,45 @@ fn hunters_and_foragers_keep_off_a_lair() {
     assert!(nearest[0] > LAIR_SHY - 10.0 && nearest[1] > LAIR_SHY - 10.0 && nearest[2] > 60.0, "kept off: {nearest:?}");
     assert!(made.iter().all(|&m| m > 20), "and still brought food in: {made:?}");
 }
+
+/// Noise (danger-plan.md, the owner, 2026-12-07): woodcutters felling
+/// within NOISE_REACH of a lair wake it within a day - riled at their hut,
+/// it sets it alight - while a lair beyond their noise is never riled.
+/// With the hut and its woods in the safe circle, none of it is heard.
+#[test]
+fn felling_near_a_lair_riles_it_onto_the_hut() {
+    for safe in [false, true] {
+        let mut world = World::blank(2048);
+        for y in (930..1120).step_by(5) {
+            for x in (1540..1690).step_by(5) {
+                world.plant(x as f32, y as f32, 4.0);
+            }
+        }
+        // (A blank map has no safe circle; with home hills it is round the start, 1024, 1024.)
+        if safe {
+            world.home.push((1024.0, 1024.0, G_ROCK));
+        }
+        let mut game = Game::with_world(world, 9);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 1300.0, 1024.0, 0.0, 1.0)).unwrap();
+        let hut = game.place_built(pose(Kind::Woodcutter, 1500.0, 1024.0, 0.0, 1.0)).unwrap();
+        game.add_settlers(8);
+        game.set_stock(Cargo::Food, 4_000);
+        // (East of the woods, 60 px past them; the other 400 px south of it.)
+        game.lay_lair((1750.0, 1024.0), RaidMix { skeletons: 5, ..Default::default() });
+        game.lay_lair((1750.0, 1424.0), RaidMix { skeletons: 5, ..Default::default() });
+        let (mut riled, mut burnt, mut far) = (false, false, false);
+        for _ in 0..2 * DAY_TICKS {
+            game.set_stock(Cargo::Wood, 0);
+            game.tick();
+            riled |= game.lairs[0].riled == Some(hut);
+            burnt |= riled && game.buildings[hut as usize].as_ref().is_none_or(|b| b.burning > 0);
+            far |= game.lairs[1].riled.is_some();
+            if burnt {
+                break;
+            }
+        }
+        assert_eq!((riled, burnt), (!safe, !safe), "safe circle {safe}: riled at the hut, and it set it alight");
+        assert!(!far, "the lair beyond the noise is never riled");
+    }
+}

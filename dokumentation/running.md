@@ -1102,6 +1102,7 @@ Run by hand:
 - `a_woken_lair_goes_home_and_sleeps`: Woken and the soldiers gone off again, the lair goes home and sleeps: none of it comes on to the town.
 - `a_lair_drawn_off_fights_on`: Fighting soldiers off from its ground, none of a lair drops asleep beside them.
 - `hunters_and_foragers_keep_off_a_lair`: Hunters and foragers with a lair in their woods work the rest of them: out and back they keep LAIR_SHY off it - one whose hut stands nearer, as far off as the hut.
+- `felling_near_a_lair_riles_it_onto_the_hut`: Noise (danger-plan.md, 2026-12-07): woodcutters felling within NOISE_REACH of a lair wake it within a day, riled at their hut, which it sets alight; a lair 400 px off is never riled; with the hut and its woods in the safe circle, none of it is heard. (`debug.still_lairs`, the other lair tests' flag, keeps the lairs deaf too.)
 
 ### `tests/land.rs` (9)
 

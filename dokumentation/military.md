@@ -718,6 +718,17 @@ other castle-building games; the rules are our own.
     it lay, till they fall. A lair never sends its last one out (one alone stays at home).
   - **None come anew:** a lair or band cleared, no more come of it, so cleared land stays clear
     (but for wanderers of a lair near it, and its own still out).
+  - **Noise** (since 2026-12-07, the owner: "do 1" of the dangers offered, as recommended - noise is
+    provocation; [danger-plan.md](danger-plan.md)): within 300 px of a lair (`NOISE_REACH`), each
+    villager felling, chopping up a felled tree or at a mine's or quarry's face adds 1 to its unrest
+    every 20 ticks (`NOISE_WORK`), each shot heard there 5 (`NOISE_SHOT`: a cannon, a mortar, a shell
+    or powder bursting, a crystal mine's blast); a quiet look cools it by a quarter (`NOISE_COOL`).
+    At 60 (`NOISE_WAKE`: one woodcutter at it for four hours, a dozen shots) the whole lair wakes,
+    **riled**: it goes for the building of the noise nearest it (for a shot, the building nearest
+    where it was heard) - the living within 300 px of that, then the building, which it sets alight
+    and tears at - and once that is alight or gone, goes home and sleeps. Noise made in the safe
+    circle, or for a building in it, is not heard. Free bands hear nothing. A crowd is loud: twenty
+    felling at once wake a lair within a minute.
   - **Asleep** they stand still, are no war, and let villagers by. Towers and bows do not shoot at
     them. A soldier within 100 px of any of them wakes the whole lair. It goes for anyone within 300
     px of it, then home to sleep; it never comes on to the town. Its necromancer raises the fallen

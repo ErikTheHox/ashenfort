@@ -2959,7 +2959,16 @@ over when it wakes - their ids in `Lair::awake`, looked up by `step_skeleton` th
 (`Lair::out`, a share of `awake`, and free bands, `Lair::band`, all of theirs), making for
 `Lair::to`, which `Arrays::lairs` gives them in place of the lair's middle; `nearest_prey` with
 `wild` spares newcomers and anyone in the safe circle (`Game::safe_from`). `off_lairs` is asked of each walk a hunter or forager
-might take (`wild.rs`, `safe_walk`). Till then the
+might take (`wild.rs`, `safe_walk`). **Noise** (2026-12-07, [danger-plan.md](danger-plan.md)):
+`noise::hear` notes where each shot was heard (a cannon, a mortar, a shell or a powder blast, a
+mine's blast) in `Game::shots`; `keep_lairs` takes them with the villagers at loud work
+(`loud_spots`: `State::Chop`, `Buck`, and `Work` at a mine or quarry, with the building they
+work for, none in the safe circle) and gives each lair what is within `NOISE_REACH` of it
+(`hear_noise`): `Lair::unrest` grows, or cools; at `NOISE_WAKE` the lair wakes as with a soldier
+near, `Lair::riled` set on that building. `lair_members` makes `Arrays::lairs`: a riled lair's
+dead keep to the building in place of the lair's middle, so they go for the living round it, and
+with no one to go for go to it (`by_its_way`, else straight), set it alight and batter it. Once
+it is alight or gone `riled` is cleared, and they go home and sleep as before. Till then the
 skeletons went by the people. `Game::years_in` is the dead's years: 0 at the start of the founding
 year, `wave_later` days later with the first wave later (`first_raid` and `raids_year2` move by as
 much). From Y2, `giants_in` and `necros_in` bring what the field is short of `giants_wanted` / the

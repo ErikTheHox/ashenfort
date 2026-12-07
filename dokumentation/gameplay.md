@@ -140,7 +140,10 @@ ground behaves differently.
 home hills' iron, sulphur and crystal, in camps of their own and, since 2026-12-04, in small groups
 all over the map, none near the start; nothing is built by them till
 soldiers clear them, and hunters and foragers keep away from them ([military.md](military.md),
-*Lairs*).
+*Lairs*). **Noise** wakes them (since 2026-12-07): felling, mining and quarrying within 300 px
+of one, or gunfire, for a few hours, and the whole lair comes for the works that made it - the
+villagers there and the building, which it sets alight - then goes home. Noise in the safe circle
+round the start is never heard.
 
 **The home hills** (since 2026-12-02, the owner: one of each mine "closer to the player spawn
 area, but not directly in his spawn area"): bare grey rock near the start with a node of each ore,
