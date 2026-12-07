@@ -5,7 +5,7 @@ best option to handle these we ofcourse what better fidality". Till now (painted
 owner's answer of the same day) villagers, soldiers, animals, the dead and carts stay pixel art
 drawn over the painted world.
 
-**Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`). The pens' and pastures' sheep, pigs and cattle painted the same way since 2026-12-06 (*The animals* below), and the horses and carts. On 2026-12-07 the owner went on to the soldiers and the dead ("lets start the renderings for soldiers, and the skeleton army"): the soldiers built (*The soldiers* below), the armoured dead and the necromancer (*The dead* below); the giant, the hound, the bloated dead and the crow next.**
+**Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`). The pens' and pastures' sheep, pigs and cattle painted the same way since 2026-12-06 (*The animals* below), and the horses and carts. On 2026-12-07 the owner went on to the soldiers and the dead ("lets start the renderings for soldiers, and the skeleton army"): the soldiers built (*The soldiers* below), and all of the dead (*The dead* below).**
 
 Recommended: **painted cut-out figures seen from straight above** (way A below).
 
@@ -145,8 +145,8 @@ A load of wood is the log bundle across the arms; any other load a sack in its c
 villager's body and hair are the parts tinted toward the frame figure's colours (a trade's,
 an arm's); the tint only darkens.
 
-**Not yet** (the prototype; the soldiers, the armoured dead, the necromancer and the horses since
-painted, below): the giant, hounds, the bloated dead, crows and wild animals stay pixel art; the watch's lamp is not
+**Not yet** (the prototype; the soldiers, all of the dead and the horses since painted, below):
+wild animals stay pixel art; the watch's lamp is not
 drawn; a villager's hat is the hair tinted; the other tools and loads have no pictures of their own. Over the frame, a
 figure is over the frame's rain, smoke, fog and speech bubbles too.
 
@@ -167,8 +167,8 @@ pushed, not pixels drawn); the frames lost are the drawing of some 3,500 small p
 here in software. On a graphics card that is little: they are one picture's pieces, drawn in
 one batch.
 
-Next (2026-12-07): the soldiers and the armoured dead and the necromancer (built, below), then the
-giant, the hound, the bloated dead and the crow; the other trades' tools and the loads after.
+Next: the other trades' tools and the loads (the soldiers and all of the dead built 2026-12-07,
+below).
 
 ## The soldiers (built 2026-12-07)
 
@@ -220,8 +220,8 @@ Screenshots: [painted-people/](painted-people/README.md), `soldier_parts.png`, `
 
 ## The dead (built 2026-12-07)
 
-The first of the dead's two pull requests (the owner's "skeleton army", 2026-12-07): the
-armoured dead and the necromancer. The giant, the hound, the bloated dead and the crow follow.
+The owner's "skeleton army" (2026-12-07), in two pull requests: the armoured dead and the
+necromancer, then the giant, the hound, the bloated dead and the crow (*The dead's beasts*).
 
 **The pictures.** Three parts, as the soldiers' were (plans in `tools/people_plans.py`, painted
 by `tools/paint_parts.py`, all good at the first seed, 30 generations; cells 33 to 35, 1,007 of
@@ -243,6 +243,33 @@ it), and a ragged robe of pale wool, tinted in the game as the linen is (`ROBE_O
 `Renderer::figures` at the nearest view with the painting on - the necromancer's staff and light
 too, which the frame draws only without it. Test: `painted_dead_are_left_to_the_window`.
 Screenshots: `dead_parts.png`, `dead.png`.
+
+### The dead's beasts
+
+**The pictures.** Six, each the beast whole as the animals are (a giant's club its own), seen
+from straight above, its front up the picture: a giant (hunched grey-green shoulders and back,
+the bald head a little forward, the arms at its sides), its club (a rough log, the knotted end
+up), a hound (a dog's skeleton running), one of the bloated dead (a swollen, blotched body, a
+small pale head), and a crow with its wings spread and with them folded. Plans in
+`tools/people_plans.py`, painted by `tools/paint_parts.py`, all good at the first seed: 60
+generations; cells 36 to 41; 947 of the month's left.
+
+**How they are drawn** (`figure::Beast`, kinds `HOUND`, `BLOATED`, `CROW`, `GIANT`; each over
+its shadow, down and to the right, lit where it stands), to the frame's measures:
+- **A giant**, 19 world pixels across its arms (the frame's 15 across the shoulders and its
+  arms either side), its shadow further off. Its club (10 world pixels) is held in its right hand
+  and goes as the frame's: back over the shoulder at rest, swung over in an arc out to the side
+  to lie on the ground ahead as it strikes (`Beast::club`, how far it has come down).
+- **A hound**, 8 world pixels nose to tail, lunging half a pixel as it bites.
+- **One of the bloated dead**, 7 across, swaying a pixel from side to side and back as it
+  lumbers, smoothly where the frame's steps.
+- **A crow** flies 5 world pixels over its shadow (`config::CROW_LIFT`, `Beast::lift`), its
+  wings spread and folded in turn as they beat; pecking, folded, a pixel over the ground.
+
+**Where.** `dead_pass` hands them to `Renderer::beasts` at the nearest view with the painting on,
+as the pens' animals and the carts are; further out, and with the painting off, the frame draws
+them as before. Test: `painted_beasts_of_the_dead_are_left_to_the_window`. Screenshots:
+`dead_beasts_parts.png`, `dead_beasts.png`.
 
 ## The animals (built 2026-12-06)
 
