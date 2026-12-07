@@ -159,7 +159,11 @@ impl Frame {
     /// Clears a layer: tracked, only the squares drawn on since the last
     /// time - `wiped` says which they were, `marks` begins empty again.
     pub fn clear(&mut self) {
-        if !self.marks.is_empty() {
+        // (Most of it drawn on - rain, snow: all of it, on every core.)
+        if self.marks.iter().filter(|&&m| m != 0).count() * 2 > self.marks.len() {
+            self.marks.fill(0);
+            self.wiped.fill(1);
+        } else if !self.marks.is_empty() {
             let (pw, ph, across) = (self.pw(), self.ph(), self.pw().div_ceil(MARK));
             for k in (0..self.marks.len()).filter(|&k| self.marks[k] != 0) {
                 let (x, y) = ((k % across) * MARK, (k / across) * MARK);

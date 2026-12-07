@@ -105,6 +105,9 @@ impl<X> Raw<X> {
     }
 }
 
+/// How many tiles have been made, by every `Kept` there has been: a tile's stamp.
+static MADE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 impl Kept {
     /// The buffers' size in pixels, across and down.
     pub fn size(&self) -> (usize, usize) {
@@ -309,7 +312,9 @@ impl Kept {
         let mut changed = 0;
         for ((&tile, &place), (lively, shown, same)) in todo.iter().zip(&places).zip(made) {
             if !same {
-                self.made = self.made.wrapping_add(1);
+                // (Counted for all of the program: the window's textures
+                // outlive a game, and must not take another's tile for theirs.)
+                self.made = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed).wrapping_add(1);
                 changed += 1;
             }
             let stamp = if same { self.slots[place].stamp } else { self.made };

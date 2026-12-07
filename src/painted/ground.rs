@@ -25,6 +25,8 @@ struct Have {
     tile: Option<(i32, i32)>,
     stamp: u32,
     used: u8,
+    /// Whether any of its pixels is solid (`base`).
+    solid: bool,
 }
 
 #[derive(Default)]
@@ -50,14 +52,27 @@ pub struct Ground {
     have: Vec<Have>,
     /// A tile of nothing.
     zero: Vec<u8>,
-    /// A tile's pixels while they are handed over.
-    tile: Vec<u8>,
+    /// The textures of buffers of other sizes, put by (`keep`).
+    spare: Vec<Set>,
+    /// A run of tiles' pixels while they are handed over.
+    run: Vec<u8>,
+}
+
+/// The textures of buffers of one size, and what they hold.
+struct Set {
+    size: (usize, usize),
+    lands: [Option<Texture2D>; LANDS],
+    light: Option<Texture2D>,
+    lit: Vec<u8>,
+    base: Option<Texture2D>,
+    have: Vec<Have>,
 }
 
 /// One tile's buffers while it is made.
 #[derive(Default)]
 struct Scratch {
     codes: Vec<u8>,
+    dirt: Vec<u8>,
     out: [Vec<u8>; LANDS],
     veins: Veins,
 }
@@ -69,6 +84,8 @@ struct Made {
     have: Have,
     lands: Vec<(usize, Vec<u8>)>,
     light: Vec<u8>,
+    /// Its pixels, if any is solid.
+    base: Option<Vec<u8>>,
 }
 
 /// One tile's masks, from `kept`'s buffers: each of the land's textures that
@@ -80,16 +97,34 @@ fn masks(kept: &Kept, tile: (i32, i32), reach: usize, s: &mut Scratch) -> (Vec<(
     let r = reach.max(1);
     let side = T + 2 * r;
     let (gx0, gy0) = (tile.0 * T as i32, tile.1 * T as i32);
-    // A pixel round the tile is its neighbour's if that is
-    // kept, else the tile's own nearest (as at a frame's edge).
-    let near = |v: i32| v.clamp(0, T as i32 - 1);
-    let at = |x: i32, y: i32| {
-        let beside = (tile.0 + x.div_euclid(T as i32), tile.1 + y.div_euclid(T as i32));
-        if beside == tile || kept.holds(beside) { kept.idx(gx0 + x, gy0 + y) } else { kept.idx(gx0 + near(x), gy0 + near(y)) }
-    };
+    // A pixel round the tile is its neighbour's if that is kept, else the
+    // tile's own nearest (as at a frame's edge). Row by row, in the three
+    // stretches that lie in one tile each: a tile's row is unbroken in
+    // `kept`'s buffers.
+    let (t, edge) = (T as i32, r as i32);
+    debug_assert!(r <= T);
     s.codes.resize(side * side, 0);
-    for (k, code) in s.codes.iter_mut().enumerate() {
-        *code = kept.land[at((k % side) as i32 - r as i32, (k / side) as i32 - r as i32)];
+    s.dirt.resize(side * side, 0);
+    for py in 0..side {
+        let y = py as i32 - edge;
+        let ty = y.div_euclid(t);
+        for (x0, x1) in [(-edge, 0), (0, t), (t, t + edge)] {
+            let (tx, n) = (x0.div_euclid(t), (x1 - x0) as usize);
+            let out = py * side + (x0 + edge) as usize;
+            if (tx, ty) == (0, 0) || kept.holds((tile.0 + tx, tile.1 + ty)) {
+                let i = kept.idx(gx0 + x0, gy0 + y);
+                s.codes[out..out + n].copy_from_slice(&kept.land[i..i + n]);
+                s.dirt[out..out + n].copy_from_slice(&kept.dirt[i..i + n]);
+            } else if tx == 0 {
+                let i = kept.idx(gx0, gy0 + y.clamp(0, t - 1));
+                s.codes[out..out + n].copy_from_slice(&kept.land[i..i + n]);
+                s.dirt[out..out + n].copy_from_slice(&kept.dirt[i..i + n]);
+            } else {
+                let i = kept.idx(gx0 + x0.clamp(0, t - 1), gy0 + y.clamp(0, t - 1));
+                s.codes[out..out + n].fill(kept.land[i]);
+                s.dirt[out..out + n].fill(kept.dirt[i]);
+            }
+        }
     }
     let shown = shares(&s.codes, side, side, reach, &mut s.out, &mut s.veins);
     let lands = (0..LANDS)
@@ -102,11 +137,13 @@ fn masks(kept: &Kept, tile: (i32, i32), reach: usize, s: &mut Scratch) -> (Vec<(
             (t, bytes)
         })
         .collect::<Vec<_>>();
-    let dirt = |x: i32, y: i32| kept.dirt[at(x, y)] as u32;
+    let patch = &s.dirt;
+    let dirt = |x: i32, y: i32| patch[((y + edge) * side as i32 + x + edge) as usize] as u32;
     let mut light = vec![0; T * T * 4];
     for (y, row) in light.chunks_exact_mut(T * 4).enumerate() {
         let y = y as i32;
-        let px = |x: usize| kept.px[kept.idx(gx0 + x as i32, gy0 + y)];
+        let own = &kept.px[kept.idx(gx0, gy0 + y)..][..T];
+        let px = |x: usize| own[x];
         // (Left of the row's first hole, that hole's light.)
         let first = (0..T).map(px).find(|p| p[3] == 0).unwrap_or([255; 4]);
         let mut last = [first[0], first[1], first[2]];
@@ -151,14 +188,36 @@ impl Ground {
     /// coal and iron's veins thin out, in frame pixels (`shares`).
     pub fn keep(&mut self, kept: &Kept, reach: usize) {
         let size = kept.size();
-        if (size, kept.zoom(), reach) != (self.size, self.zoom, self.reach) {
-            (self.size, self.zoom, self.reach) = (size, kept.zoom(), reach);
-            self.lands = Default::default();
-            self.light = None;
-            self.base = None;
-            self.lit = vec![0; size.0 * size.1 * 4];
-            self.have = vec![Have::default(); (size.0 / T) * (size.1 / T)];
+        if size != self.size {
+            // Buffers of another size - the nearer steps of the zoom have
+            // smaller frames: this size's textures put by and the other's
+            // taken out again, if there are any. (Seven of a 4K screen's
+            // size are 260 MB to make and hand over: 110 ms of a step.)
+            let old = Set { size: self.size, lands: std::mem::take(&mut self.lands), light: self.light.take(), lit: std::mem::take(&mut self.lit), base: self.base.take(), have: std::mem::take(&mut self.have) };
+            if old.size != (0, 0) {
+                self.spare.truncate(2);
+                self.spare.insert(0, old);
+            }
+            match self.spare.iter().position(|s| s.size == size) {
+                Some(k) => {
+                    let set = self.spare.remove(k);
+                    (self.lands, self.light, self.lit, self.base, self.have) = (set.lands, set.light, set.lit, set.base, set.have);
+                }
+                None => {
+                    self.lit = vec![0; size.0 * size.1 * 4];
+                    self.have = vec![Have::default(); (size.0 / T) * (size.1 / T)];
+                }
+            }
+            (self.size, self.zoom, self.reach) = (size, 0, 0);
             self.zero = vec![0; T * T * 4];
+        }
+        if (kept.zoom(), reach) != (self.zoom, self.reach) {
+            // (Another step of the zoom: every tile is made anew over what
+            // the textures hold.)
+            (self.zoom, self.reach) = (kept.zoom(), reach);
+            for have in &mut self.have {
+                have.tile = None;
+            }
         }
         let across = size.0 / T;
         let slot_of = |(tx, ty): (i32, i32)| ty.rem_euclid((size.1 / T) as i32) as usize * across + tx.rem_euclid(across as i32) as usize;
@@ -189,39 +248,75 @@ impl Ground {
             .map_init(Scratch::default, |s, &(tile, stamp)| {
                 let (lands, light) = masks(kept, tile, reach, s);
                 let used = lands.iter().fold(0u8, |a, l| a | 1 << l.0);
-                Made { slot: slot_of(tile), have: Have { tile: Some(tile), stamp, used }, lands, light }
+                let slot = slot_of(tile);
+                let first = (slot / across) * T * size.0 + (slot % across) * T;
+                let rows = || (0..T).map(|row| &kept.px[first + row * size.0..][..T]);
+                let solid = rows().any(|row| row.iter().any(|p| p[3] != 0));
+                let base = solid.then(|| rows().flat_map(|row| row.as_flattened()).copied().collect());
+                Made { slot, have: Have { tile: Some(tile), stamp, used, solid }, lands, light, base }
             })
             .collect();
         drop(span);
         let _span = ashenfort::probe::span("ground: masks handed to the card");
         let ctx = unsafe { get_internal_gl() }.quad_context;
-        for m in made {
+        for m in &made {
             let (x, y) = ((m.slot % across) * T, (m.slot / across) * T);
             for (row, line) in m.light.chunks_exact(T * 4).enumerate() {
                 self.lit[((y + row) * size.0 + x) * 4..][..T * 4].copy_from_slice(line);
             }
-            let light = self.light.get_or_insert_with(|| whole(ctx, size, FilterMode::Linear));
-            ctx.texture_update_part(light.raw_miniquad_id(), x as i32, y as i32, T as i32, T as i32, &m.light);
-            self.tile.clear();
-            for row in y..y + T {
-                self.tile.extend_from_slice(kept.px[row * size.0 + x..][..T].as_flattened());
-            }
+        }
+        // Each texture's tiles, a run of them side by side in one piece:
+        // six hundred tiles one by one - a step of the zoom - took 110 ms.
+        let mut tiles: Vec<(usize, &[u8])> = made.iter().map(|m| (m.slot, &m.light[..])).collect();
+        let light = self.light.get_or_insert_with(|| whole(ctx, size, FilterMode::Linear));
+        hand_over(ctx, light, across, &mut tiles, &mut self.run);
+        // (A texture that had something of the tile before and has nothing
+        // now: nothing written there.)
+        tiles.clear();
+        tiles.extend(made.iter().filter_map(|m| match &m.base {
+            Some(base) => Some((m.slot, &base[..])),
+            None => self.have[m.slot].solid.then_some((m.slot, &self.zero[..])),
+        }));
+        if !tiles.is_empty() {
             let base = self.base.get_or_insert_with(|| whole(ctx, size, FilterMode::Nearest));
-            ctx.texture_update_part(base.raw_miniquad_id(), x as i32, y as i32, T as i32, T as i32, &self.tile);
-            // (A texture that had something of the tile before and has
-            // nothing now: nothing written there.)
-            let before = self.have[m.slot].used;
-            for t in 0..LANDS {
-                let bytes = match m.lands.iter().find(|l| l.0 == t) {
-                    Some(l) => &l.1,
-                    None if before & 1 << t != 0 => &self.zero,
-                    None => continue,
-                };
+            hand_over(ctx, base, across, &mut tiles, &mut self.run);
+        }
+        for t in 0..LANDS {
+            tiles.clear();
+            tiles.extend(made.iter().filter_map(|m| match m.lands.iter().find(|l| l.0 == t) {
+                Some(l) => Some((m.slot, &l.1[..])),
+                None => (self.have[m.slot].used & 1 << t != 0).then_some((m.slot, &self.zero[..])),
+            }));
+            if !tiles.is_empty() {
                 let texture = self.lands[t].get_or_insert_with(|| whole(ctx, size, FilterMode::Linear));
-                ctx.texture_update_part(texture.raw_miniquad_id(), x as i32, y as i32, T as i32, T as i32, bytes);
+                hand_over(ctx, texture, across, &mut tiles, &mut self.run);
             }
+        }
+        for m in &made {
             self.have[m.slot] = m.have;
         }
+    }
+}
+
+/// Hands `texture` its tiles (each its slot and its T x T pixels), `across`
+/// slots to a row of them: every run of tiles side by side as one piece.
+fn hand_over(ctx: &mut dyn miniquad::RenderingBackend, texture: &Texture2D, across: usize, tiles: &mut [(usize, &[u8])], run: &mut Vec<u8>) {
+    tiles.sort_by_key(|t| t.0);
+    let mut k = 0;
+    while k < tiles.len() {
+        let mut n = 1;
+        while k + n < tiles.len() && tiles[k + n].0 == tiles[k].0 + n && tiles[k + n].0 / across == tiles[k].0 / across {
+            n += 1;
+        }
+        run.clear();
+        for row in 0..T {
+            for tile in &tiles[k..k + n] {
+                run.extend_from_slice(&tile.1[row * T * 4..][..T * 4]);
+            }
+        }
+        let (x, y) = ((tiles[k].0 % across) * T, (tiles[k].0 / across) * T);
+        ctx.texture_update_part(texture.raw_miniquad_id(), x as i32, y as i32, (n * T) as i32, T as i32, run);
+        k += n;
     }
 }
 

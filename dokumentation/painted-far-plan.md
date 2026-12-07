@@ -187,7 +187,7 @@ out a piece is 2,048 world pixels: 67,000 trees for one felled).
 #### Step 2, built: the ground (2026-12-07, `render/kept.rs`, `painted/ground.rs`)
 
 Measured on the owner's Windows (`--measure`, `running.md`; 3900X, RTX 2070 SUPER, 3840 x 2160,
-his town of 200 at night), the painted world took 101 to 117 ms a frame at one screen pixel to
+the owner's town of 200 at night), the painted world took 101 to 117 ms a frame at one screen pixel to
 a world pixel and 145 gliding: the land's shares alone, made again whenever the view moved, 43
 to 58. The card's own work is under a millisecond; all of it is the processor's work per pixel
 and what is handed over.
@@ -253,29 +253,47 @@ Kept, the standing world is not in the frame at all:
 - A tile made again in its turn that comes out as it was (most do) keeps its stamp: no masks
   made for it, nothing handed over.
 
-In rain or snow every square is drawn on: the frame is then lit and handed over whole, as
-before - what is saved is the standing world only. The far steps gain the most: nothing
-moves there but the war map's marks.
+In heavy rain every square is drawn on: the frame is then cleared, lit and handed over whole
+(`Frame::clear` and `Sparse` when more than half the squares are) - what is saved is the
+standing world only.
 
-**Measured** (the owner's Windows, 3840 x 2160, his town; ms a frame, still and gliding 6
-frame pixels a frame):
+**Measured** (the owner's Windows, 3840 x 2160, the owner's town; ms a frame not held back for
+the screen, still and gliding 6 frame pixels a frame):
 
-| view | before (2026-12-07) | step 2 (ground kept) | C and D | noon | winter |
-|---|---|---|---|---|---|
-| 4:1 | 24 | 14, 16 | 7.4, 8.1 | 7.4, 9.0 | 7.7, 8.4 |
-| 1:1 | 101 to 117, 145 | 56, 58 | 15.3, 16.3 | 16.6, 19.3 | 18.7, 21.9 |
-| 1:2 | 94, 124 | 52 | 12.3, 13.8 | 14.2, 14.7 | 13.6, 15.5 |
-| 1:8 | 47, 104 | 39 | 7.0, 7.8 | 6.0, 7.1 | 6.1, 6.7 |
+| view | before (2026-12-07) | step 2 (ground kept) | C and D, night | noon | winter | heavy rain |
+|---|---|---|---|---|---|---|
+| 4:1 | 24 | 14, 16 | 6.6, 7.7 | 7.4, 9.0 | 7.7, 8.4 | 7.2, 7.9 |
+| 2:1 | 39 | | 9.3, 10.5 | | | |
+| 1:1 | 101 to 117, 145 | 56, 58 | 13.2, 15.6 | 16.6, 19.3 | 18.7, 21.9 | 22.3, 23.4 |
+| 1:2 | 94, 124 | 52 | 11.4, 12.6 | 14.2, 14.7 | 13.6, 15.5 | 19.9, 20.4 |
+| 1:4 | 52, 108 | 50 | 7.4, 8.6 | | | |
+| 1:8 | 47, 104 | 39 | 6.5, 6.7 | 6.0, 7.1 | 6.1, 6.7 | 14.9, 15.5 |
 
-What a 4K frame at 1:1 still takes (15.3): the ticks 0.5; 20 tiles made in their turn 3 (on
-every core: as long as one or two take) and the 5 of them that changed their masks 2.3; cracks
+(Noon and winter measured a build before the last, 2 ms a frame slower at 1:1.) Held back as
+in play (`--as-played`: the 60 a second cap and vsync) every view holds 59 a second at night;
+1:1 at noon, in winter and in rain does not quite (16.6 ms is the line).
+
+What a 4K frame at 1:1 still takes (13.2): the ticks 0.5; 20 tiles made in their turn 3 (on
+every core: as long as one or two take) and the 5 of them that changed their masks 1.2; cracks
 0.9, things 0.8, particles 1.1, the light 0.7; the interface 2; the trees 1; the frame's
 upload 0.8; the card 1.
 
-**Still open**: gliding, a row of tiles comes into view at once - 30 made and 60 masks in one
-frame, 12 ms more every twentieth frame at 6 pixels a frame (the slowest in a hundred 28 to
-46). Tiles a ring round the view made ahead, a few a frame, would spread it. A step of the
-zoom makes every tile of the view at once.
+**A step of the zoom** makes every tile of the view at once (558 at 4K): 100 to 160 ms, as
+long as one frame took before (the tiles 40 to 53, their masks 48 to 108 - the ore's veins
+reach further the nearer - handed over in rows 38, the trees 11 to 27); the first time a
+frame's size is seen its seven textures are made besides (110 ms more at 4K: `Ground::spare`
+keeps them by size after).
+
+**Still open**:
+
+- Gliding, a row of tiles comes into view at once - 30 made and 60 masks in one frame, 12 to
+  17 ms more every twentieth frame at 6 pixels a frame (the slowest in a hundred 19 to 33).
+  Tiles a ring round the view made ahead, a few a frame, would spread it.
+- The step of the zoom, above: the tiles of the steps to either side made ahead, or the old
+  step's shown stretched till the new one's are made.
+- Rain and snow as the card's, so the frame stays clear in them.
+- The browser's build is built and its shaders checked as GLSL ES 100 (`glslangValidator`),
+  not run in a browser.
 
 ### Phase E - fields as single plants (after draft #319)
 

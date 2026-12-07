@@ -479,7 +479,9 @@ second, and writes a picture of the window at each view (`DIR/view_K.png`) - two
 pictures, or one build's with and without a switch, are then compared pixel for pixel;
 `--run-on TICKS` runs the game on first (3,600 from midnight: noon; the paths are found on other
 threads, so not the same twice) and `--keep FILE` saves it as it then stands, to measure and
-picture from again; `--ground-each-frame` works the standing world out into the whole frame each frame, lit and
+picture from again; `--rain` moves the clock alone on to the next heavy rain; `--as-played`
+leaves the 60 a second cap and vsync on, to see what the screen gets; each step of the zoom
+prints what its first frames took (every tile made at once); `--ground-each-frame` works the standing world out into the whole frame each frame, lit and
 handed over whole, as before it was kept (`painted-far-plan.md`, phases B to D): the picture
 to compare with.
 

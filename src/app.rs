@@ -56,7 +56,8 @@ pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32
         high_dpi: !IN_BROWSER,
         // (Measuring, a frame is not held back for the screen: `Measure`.)
         fullscreen: ashenfort::probe::on(),
-        platform: macroquad::miniquad::conf::Platform { swap_interval: ashenfort::probe::on().then_some(0), ..Default::default() },
+        // (`--as-played`: held back as in play, to see what the screen gets.)
+        platform: macroquad::miniquad::conf::Platform { swap_interval: (ashenfort::probe::on() && !as_played()).then_some(0), ..Default::default() },
         ..Default::default()
     };
     macroquad::Window::from_config(conf, main_loop(setup, fixed, selftest, town, painted, cpu_fog));
@@ -440,6 +441,7 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
 /// `MEASURE_FRAMES` with the view still and as many with it gliding
 /// `MEASURE_GLIDE` frame pixels a frame, there and back; for each a table of
 /// where a frame's time went (`ashenfort::probe`), then the window closes.
+/// With `--as-played` the frames are held back for the screen as in play.
 /// With `--shots DIR` the game stands paused and a picture of the window is
 /// written at each view (to lay one build's beside another's).
 #[derive(Default)]
@@ -456,6 +458,11 @@ struct Measure {
 const MEASURE_WARM: u32 = 120;
 const MEASURE_FRAMES: u32 = 150;
 const MEASURE_GLIDE: i32 = 6;
+
+/// `--measure --as-played`: vsync and the frame cap left on.
+fn as_played() -> bool {
+    std::env::args().any(|a| a == "--as-played")
+}
 
 impl Measure {
     /// The frames measured since the last table: their table.
@@ -480,7 +487,7 @@ impl Measure {
         let each = MEASURE_WARM + 2 * MEASURE_FRAMES;
         let (k, at) = ((self.frames / each) as usize, self.frames % each);
         let now = ashenfort::clock::seconds();
-        if at > MEASURE_WARM || (at == 0 && k > 0) {
+        if at > MEASURE_WARM || (at == 0 && k > 0) || (1..=3).contains(&at) {
             self.took.push((now - self.last) * 1000.0);
         }
         self.last = now;
@@ -489,6 +496,10 @@ impl Measure {
         if self.frames == 0 {
             let on = std::env::args().skip_while(|a| a != "--run-on").nth(1).and_then(|n| n.parse::<u32>().ok()).unwrap_or(0);
             (0..on).for_each(|_| session.game.tick());
+            // (`--rain`: the clock alone on to the next heavy rain.)
+            while std::env::args().any(|a| a == "--rain") && session.game.clock.weather().rain < 0.9 {
+                session.game.clock.tick += 20;
+            }
             // (`--keep FILE`: saved there as it then stands, to measure from again.)
             if let Some(path) = std::env::args().skip_while(|a| a != "--keep").nth(1) {
                 let _ = std::fs::write(path, ashenfort::save::encode(session));
@@ -498,10 +509,23 @@ impl Measure {
         if at == 0 && k > 0 {
             self.table("gliding", ladder[k - 1], frame, people);
         }
+        if at == 0 {
+            ashenfort::probe::take();
+        }
         if k >= ladder.len() {
             return false;
         }
+        // (The frames that make a step of the zoom: every tile of the view.)
+        if at == 3 {
+            let first = self.took.iter().copied().fold(0.0, f64::max);
+            println!("to view {}:{}{}, the slowest of the step's first frames {first:.1} ms", ladder[k].0, ladder[k].1, if k == last { " magnified" } else { "" });
+            // (And what the three of them took, all told.)
+            for (name, ms) in ashenfort::probe::take().into_iter().filter(|(_, ms)| *ms >= 3.0) {
+                println!("  {:<44}{:>7.2}", name, ms);
+            }
+        }
         if at == MEASURE_WARM {
+            self.took.clear();
             ashenfort::probe::take();
             // (Taken as the frame ends: `main_loop`.)
             self.shoot = self.shots.as_ref().map(|dir| format!("{dir}/view_{k}.png"));
@@ -1089,7 +1113,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         #[cfg(not(target_arch = "wasm32"))]
         {
             let rest = FRAME_TIME - (ashenfort::clock::seconds() - started);
-            if rest > 0.0 && !ashenfort::probe::on() {
+            if rest > 0.0 && (!ashenfort::probe::on() || as_played()) {
                 std::thread::sleep(std::time::Duration::from_secs_f64(rest));
             }
         }

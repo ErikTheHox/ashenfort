@@ -404,9 +404,9 @@ vec3 lit(vec3 l, float banded) {
     vec2 d = uv * 2.0 - 1.0;
     float murk = on ? max((dot(d, d) - 0.55) * 0.32, 0.0) : 0.0;
     if (banded > 0.5) {
-        float step = texture2D(bayer, (at + 0.5) / 4.0).r * 255.0 / 16.0;
-        g = floor(g * 7.0 + step) / 7.0;
-        murk = min(floor(murk * 12.0 + step), 6.0) / 12.0;
+        float rung = texture2D(bayer, (at + 0.5) / 4.0).r * 255.0 / 16.0;
+        g = floor(g * 7.0 + rung) / 7.0;
+        murk = min(floor(murk * 12.0 + rung), 6.0) / 12.0;
     }
     return min(l * (ambient + vec3(1.0, 0.62, 0.28) * g) * (1.0 - min(murk, 0.5)), 1.0) * shown;
 }";

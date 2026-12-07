@@ -21,6 +21,10 @@ pub struct Sparse {
     sent: Vec<[u8; 4]>,
     /// A run of squares' pixels, row after row, while it is handed over.
     run: Vec<[u8; 4]>,
+    /// The squares handed over as part of a whole frame (most of it had
+    /// changed: rain, snow), `sent` not brought up to date: handed over
+    /// the next time they are drawn on or cleared, whatever `sent` says.
+    stale: Vec<u8>,
 }
 
 /// A row of `sent`, to be written by the one core that has its square.
@@ -48,6 +52,7 @@ impl Sparse {
             if tracked {
                 self.sent.extend_from_slice(&frame.px);
             }
+            self.stale = vec![0; frame.marks.len()];
             frame.wiped.fill(0);
             return self.texture.as_ref().unwrap();
         }
@@ -59,14 +64,23 @@ impl Sparse {
         // The squares drawn on or cleared whose pixels the card has not:
         // looked through, and kept, on every core (each its own rows of `sent`).
         let across = frame.squares().0;
-        let (px, sent) = (&frame.px, Raw(self.sent.as_mut_ptr()));
         let touched: Vec<usize> = (0..frame.marks.len()).filter(|&k| frame.marks[k] | frame.wiped[k] != 0).collect();
+        // (Most of it: all of it at once, not looked through.)
+        if touched.len() * 2 > frame.marks.len() {
+            texture.update_from_bytes(w as u32, h as u32, frame.bytes());
+            for k in touched {
+                self.stale[k] = 1;
+            }
+            frame.wiped.fill(0);
+            return texture;
+        }
+        let (px, sent, stale) = (&frame.px, Raw(self.sent.as_mut_ptr()), &self.stale);
         let changed: Vec<usize> = touched
             .into_par_iter()
             .filter(|&k| {
                 let (x, y) = ((k % across) * MARK, (k / across) * MARK);
                 let (wide, tall) = (MARK.min(w - x), MARK.min(h - y));
-                let mut differs = false;
+                let mut differs = stale[k] != 0;
                 for row in y..y + tall {
                     let new = &px[row * w + x..][..wide];
                     // (No other square has these pixels of `sent`.)
@@ -79,6 +93,9 @@ impl Sparse {
                 differs
             })
             .collect();
+        for &k in &changed {
+            self.stale[k] = 0;
+        }
         let ctx = unsafe { get_internal_gl() }.quad_context;
         let mut k = 0;
         while k < changed.len() {
