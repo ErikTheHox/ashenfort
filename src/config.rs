@@ -381,8 +381,15 @@ pub const ROAD_PACE: f32 = 1.7;
 /// (30 since 2026-12-01, the owner's; 35 from 2026-11-26, 30% fewer, the
 /// owner: "the game needs to slow down"; 50 and 8 till then.)
 pub const START_SETTLERS: u32 = 30;
-/// And the militia there from the start, to explore with (the owner, 2026-12-04).
-pub const START_MILITIA: u8 = 4;
+/// And the militia and bowmen there from the start, to explore with (the
+/// owner, 2026-12-07: 2 of each; 4 militia from 2026-12-04 till then). The
+/// bowmen with a full quiver of wooden arrows each.
+pub const START_MILITIA: u8 = 2;
+pub const START_BOWMEN: u8 = 2;
+/// The settlers' wagons bring arms for START_KIT more of the militia and as
+/// many bowmen (the owner, 2026-12-07): a wooden spear, a wooden shield and
+/// a bow each, and a quiver of wooden arrows (ARROWS_CARRIED) for each bow.
+pub const START_KIT: u32 = 4;
 /// Every building but a house and a wall section costs this much more wood,
 /// stone and bricks than its table says (the owner, 2026-11-26: "20-40%").
 pub const COST_RAISE: f32 = 1.3;
