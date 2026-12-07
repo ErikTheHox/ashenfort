@@ -1451,7 +1451,8 @@ impl Session {
         if kind == Kind::Farm && (b.felled > 0 || cleared > 0) {
             cells.push(cell(Cargo::Wood, b.felled as u32, 0));
         }
-        if cells.iter().any(|c| c.room > 0 && c.have >= c.room) {
+        // (Full with no room in the stores either: it says so below.)
+        if cells.iter().any(|c| c.room > 0 && c.have >= c.room) && !matches!(g.why(i), Some(crate::sim::why::Why::NoRoom(_))) {
             problems.push((Some(Trouble::Sign(art::Sign::Full)), "FULL - WAITING FOR CARRIERS".to_string()));
         }
         // The supply it keeps on hand, carried to it.
@@ -1475,7 +1476,11 @@ impl Session {
             // (Switched off by the player: its sign, as the overlay's.)
             problems.push((Some(Trouble::Sign(art::Sign::Disabled)), "DISABLED - SWITCHED ON AGAIN BY ITS SWITCH".to_string()));
         } else if places > 0 && b.workers == 0 && crate::sim::places(b) == 0 {
-            rows.push(Row::Line("NOT NEEDED NOW".to_string(), DIM));
+            // (Or no room in the stores for what it makes: `sim::why`.)
+            match g.why(i) {
+                Some(w @ crate::sim::why::Why::NoRoom(_)) => problems.push((None, w.line())),
+                _ => rows.push(Row::Line("NOT NEEDED NOW".to_string(), DIM)),
+            }
         } else if places > 0 && b.workers == 0 {
             problems.push((Some(Trouble::Sign(art::Sign::NoWorkers)), "NOBODY WORKS HERE".to_string()));
         }
@@ -1484,7 +1489,7 @@ impl Session {
         }
         // Workers there with nothing to do: why (`sim::why`).
         if b.workers > 0
-            && let Some(w @ (crate::sim::why::Why::Idle | crate::sim::why::Why::NotWanted | crate::sim::why::Why::NoneNear(_))) = g.why(i)
+            && let Some(w @ (crate::sim::why::Why::Idle | crate::sim::why::Why::NotWanted | crate::sim::why::Why::NoneNear(_) | crate::sim::why::Why::NoRoom(_))) = g.why(i)
         {
             problems.push((None, w.line()));
         }

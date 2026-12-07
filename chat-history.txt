@@ -5384,6 +5384,9 @@ my trops attack some enemies in the north, its the 10 bowmen, they attack a gian
 make the bowmen stand still when kite attacking, i mean run stop shot, run stop shoot and so on
   (Asked: stop to shoot only, or back off too - and in which orders. Answer: stop to shoot only, every order.)
 check why my tanner is not producing leather, it states it does not need to, everything i see it should produce it i mean the target is set to 100 and all needed reources are meat.
+  (Found: every yard taking leather full, mostly of hemp; the one with room has leather barred. Asked: change the text, look into the hemp over a yard's room.)
+yes change the text. but why did it not produce untill the building it self where filled 15/15 leather?. 2: take a look and see if you can find it. 3: yes full yard is logical.
+check also if we have similar text issues for all aother buildings that produce. think for all buildings
 
 == Session dfc5da19 (2026-12-07) ==
 now lets llokinto the cobblestone branch merge it in check it and give me an artifact for how it looks
