@@ -476,8 +476,9 @@ fn forage_gathered_for_the_stores_is_not_the_workplaces() {
 /// with no woods round it - among fields, grass or houses - brings in
 /// nothing worth having, and none works beyond its reach. (Since 2026-12-07,
 /// for a quicker test run: the hunters and the foragers in one town, a row
-/// of each, on a map 1,024 across - each makes within 7% of what it did
-/// alone on one of 2,048.)
+/// of each, on a map 1,024 across - one, three and one in the open hunted
+/// 94, 96 and 0 and foraged 118, 238 and 0; apart on 2,048, 81, 99 and 0 and
+/// 122, 248 and 0.)
 #[test]
 fn hunters_and_foragers_share_their_woods() {
     // `clear`: the half-width of the open square round the town. What the

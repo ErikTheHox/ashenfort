@@ -82,9 +82,10 @@ long as nothing on screen gives the trick away and outcomes stay right on averag
   `sudo NEEDRESTART_MODE=a apt-get install -y build-essential pkg-config libasound2-dev python3
   python3-pil git gh ffmpeg xvfb xdotool imagemagick` and Rust from rustup. Linux builds need
   `libasound2-dev` (the sound, `kira` over `cpal`); the Windows build does not.
-- `cargo build --release`; `cargo test --release` (sim tests in `tests/sim.rs`, plus
-  `tests/old_roads.rs` and `tests/land.rs` on generated maps, about 25 and 10 s; `tests/town.rs`
-  a season of a town of its own, failing on a stall, about 16 s).
+- `cargo build --release`; `cargo nextest run --release` runs the tests, every file's in one
+  pool across the cores (about 6 minutes on a 4-core VM; `cargo install --locked cargo-nextest`
+  once; `.config/nextest.toml`). `cargo test --release` runs the same one file after another
+  (about 8 minutes) - still the way for a test run by hand (`--test NAME -- --ignored`).
 - Release builds: `tools/build.sh` (every build this machine can make, into `dist/`;
   `tools/build.sh windows-x64` for one; `--list` says what there is). The Windows builds need
   `cargo-xwin` (`cargo install --locked cargo-xwin`). GitHub builds all four - Windows and

@@ -15,6 +15,7 @@ an install, and a command run by an agent hangs.
 | git and the GitHub CLI | branches, PRs, merges | `sudo NEEDRESTART_MODE=a apt-get install -y git gh`, then `gh auth login` |
 | ffmpeg | making sounds (`tools/stability.py`), looking at them; art made after a picture (`tools/pixellab.py`); the trailer | `sudo NEEDRESTART_MODE=a apt-get install -y ffmpeg` |
 | c2patool | making sounds: it writes each sound's Content Credentials beside it (`.c2pa`), and `python3 tools/stability.py check` reads them | `cargo install --locked c2patool` (some minutes) |
+| cargo-nextest | running the tests across every core (`cargo nextest run --release`; since 2026-12-07) | `cargo install --locked cargo-nextest` (about two minutes) |
 | Xvfb, xdotool, ImageMagick | running the real window on a machine with no display (`--selftest`, menus clicked through) | `sudo NEEDRESTART_MODE=a apt-get install -y xvfb xdotool imagemagick` |
 
 All at once:
@@ -31,7 +32,7 @@ sudo NEEDRESTART_MODE=a apt-get install -y build-essential pkg-config libasound2
   (`cargo install --locked cargo-xwin`, once; it fetches Microsoft's libraries by itself the
   first time it builds). They need none of the Linux packages above, and nothing from Visual
   Studio.
-- Check a machine: `cargo build --release && cargo test --release` should pass.
+- Check a machine: `cargo build --release && cargo nextest run --release` should pass.
 
 ## Build and play
 
@@ -523,8 +524,10 @@ Windows build runs as it is, natively - `WSLENV=AF_TOWN:AF_VIEW:AF_SKIP AF_TOWN=
 
 ## Tests
 
-`cargo test --release` runs the tests listed below, by the file they are in, but for the ones marked
-*run by hand*. Each is listed with the start of its comment, where the rest of it is said. A new
+`cargo nextest run --release` runs the tests listed below, by the file they are in, but for the ones
+marked *run by hand* - every file's tests in one pool across the cores (6 minutes on this VM,
+2026-12-07; `.config/nextest.toml` gives `walkers_are_moved_ahead_on_all_cores` the machine to
+itself). `cargo test --release` runs the same one file after another (8 minutes). Each is listed with the start of its comment, where the rest of it is said. A new
 test gets its line under its file.
 
 Run by hand:
