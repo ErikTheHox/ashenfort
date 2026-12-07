@@ -5381,6 +5381,9 @@ pull latest and build
 build it again place the exe in the roof of ashenfort
 i mean /mnt/f/dev/ashenfort
 my trops attack some enemies in the north, its the 10 bowmen, they attack a giant and little more but the enemy got stock on the small stream crossing
+make the bowmen stand still when kite attacking, i mean run stop shot, run stop shoot and so on
+  (Asked: stop to shoot only, or back off too - and in which orders. Answer: stop to shoot only, every order.)
+check why my tanner is not producing leather, it states it does not need to, everything i see it should produce it i mean the target is set to 100 and all needed reources are meat.
 
 == Session dfc5da19 (2026-12-07) ==
 now lets llokinto the cobblestone branch merge it in check it and give me an artifact for how it looks

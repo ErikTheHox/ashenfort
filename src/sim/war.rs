@@ -191,6 +191,17 @@ pub struct Company {
     lie: Option<Lie>,
     #[serde(skip)]
     lie_at: Option<u64>,
+    /// Bowmen stop to shoot (the owner, 2026-12-07: "run stop shot, run
+    /// stop shoot and so on"): a company of them that would walk on with
+    /// the dead within a bow's reach stands till `halts_till`
+    /// (BOW_HALT_TICKS) for its bows to loose, then walks on till
+    /// `walks_till` - the rest of SHOOT_TICKS, reloading - and stands
+    /// again (`Game::halts_to_shoot`). A bowman who moved does not shoot
+    /// (`fight`).
+    #[serde(skip)]
+    halts_till: u64,
+    #[serde(skip)]
+    walks_till: u64,
 }
 
 /// How far soldiers walk from a spot to every cell round it, out to
@@ -337,6 +348,8 @@ impl Company {
             ground: None,
             lie: None,
             lie_at: None,
+            halts_till: 0,
+            walks_till: 0,
         }
     }
 
@@ -3285,7 +3298,9 @@ impl Game {
                 if away > 2.0 {
                     let (dx, dy) = (to.0 - anchor.0, to.1 - anchor.1);
                     c.facing = (dx / away, dy / away);
-                    self.advance(k, to, pace);
+                    if !self.halts_to_shoot(k, &index) {
+                        self.advance(k, to, pace);
+                    }
                 } else if let Some(l) = lie {
                     let (dx, dy) = (l.look.0 - anchor.0, l.look.1 - anchor.1);
                     let d = dx.hypot(dy);
@@ -3334,11 +3349,34 @@ impl Game {
                 self.companies[k].facing = (dx / d, dy / d);
             }
             if holding {
-            } else if d > hold {
+            } else if d > hold && !self.halts_to_shoot(k, &index) {
                 self.advance(k, target, pace);
             }
             k += 1;
         }
+    }
+
+    /// Does company `k`, about to walk on, stand this tick for its bows to
+    /// loose (`Company::halts_till`)? Bowmen with arrows and the dead
+    /// within a bow's reach of its middle: it stands BOW_HALT_TICKS, then
+    /// walks the rest of SHOOT_TICKS whatever comes, then looks again.
+    fn halts_to_shoot(&mut self, k: usize, index: &std::collections::HashMap<u32, usize>) -> bool {
+        let tick = self.clock.tick;
+        let c = &self.companies[k];
+        if !c.arm.bow() || tick < c.walks_till && tick >= c.halts_till {
+            return false;
+        }
+        if tick < c.halts_till {
+            return true;
+        }
+        let armed = c.members.iter().any(|id| index.get(id).is_some_and(|&i| self.soldiers[i].duty == Duty::Line && self.soldiers[i].arrows > 0));
+        if !armed || self.nearest_dead(c.anchor.0, c.anchor.1, BOW_RANGE, true).is_none() {
+            return false;
+        }
+        let c = &mut self.companies[k];
+        c.halts_till = tick + BOW_HALT_TICKS;
+        c.walks_till = tick + SHOOT_TICKS as u64;
+        true
     }
 
     /// The soldiers of company `k` at their garrison come out of its door,
@@ -3740,6 +3778,8 @@ impl Game {
     /// an empty quiver goes for arrows to the nearest store that has them.
     /// With their company gone in (or none), home.
     fn fight(&mut self, s: &mut Soldier) {
+        // (Where they stood: a bowman who moved this tick does not shoot.)
+        let was = (s.x, s.y);
         let found = self.company_at(s.company).filter(|&k| self.companies[k].formed).and_then(|k| self.companies[k].members.iter().position(|&id| id == s.id).map(|place| (k, place)));
         let Some((k, place)) = found else {
             let g = s.garrison;
@@ -3886,6 +3926,11 @@ impl Game {
                 self.hear(Noise::Sword, tx, ty);
                 (s.cool, s.fought) = (MILITIA_SWING, 0);
             }
+            // (Stopped to shoot: never walking on the ground - run, stop,
+            // shoot; the owner, 2026-12-07. Shuffling in their place as the
+            // line turns, a step's half or less, is standing. Up on a wall
+            // or a tower as before.)
+            Arm::Bow if s.arrows > 0 && s.up.is_none() && tower.is_none() && (s.x - was.0).hypot(s.y - was.1) > self.pace_here(s) * 0.5 => {}
             Arm::Bow if s.arrows > 0 => {
                 let aim = self.lead(k, (s.x, s.y), self.arrow_speed(s));
                 self.loose(s, aim)
