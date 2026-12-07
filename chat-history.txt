@@ -5386,6 +5386,11 @@ okey we have left. like 77% used. now what assets are not generated for the new 
 lets start the renderings for soldiers, and the skeleton army
   (Answers: the dead - "All of the dead (Recommended)": soldiers, then the armoured skeleton and the necromancer, then the giant, the hound, the bloated dead and the crow, a PR each; armour - "Own painted bodies (Recommended)", mail and leather.)
 
+== Session bcc64763 (2026-12-07) ==
+now look into the test suit, how can we improve performance of the test for ashenfort?
+lets do 1. for 2: - use one seed per size. - for the house test, we should be able to run that less times, and even with fewer run days. - the hunter test we should be able to runt that with fewer runs i think. - house holds have children, should be enough with 1 year instead of 2 yers. look into how to optimize the last 2 tests
+  (Asked: 1. cargo-nextest, the binaries' tests in one pool; 2. the heaviest tests do less. Both.)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -6242,3 +6247,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-06 23:37 UTC  PR #376: The painted trees kept on the graphics card - the map in pieces painted by the card, a set to each step of the zoom, a tree drawn only when its piece changes (28 to 140 ms of a 4K frame to 2); the shadows cast by the card as the pieces are laid; from 1:4 out the woods are the same single trees grown small, not a tiled picture; --trees-each-frame the old way
 2026-12-07 09:05 UTC  PR #362: The stone road in tight, slightly angular cobbles - thin dark joints, no earth between, straight edges where the stones meet, the same along every road - in the pixel art and painted (the tight one of three paintings); the setts of the afternoon before are gone
 2026-12-07 10:02 UTC  PR #377: Painted soldiers: iron caps, hoods, mail and leather, swords, shields, bows, spears, staffs
+2026-12-07 10:32 UTC  PR #379: A faster test run - every test file's tests in one pool across the cores (cargo-nextest; 543 s to 352 s on the 4-core VM), and four slow tests made lighter: one seed a map size for the home hills, two towns of seven days for the blocks, hunters and foragers in one town on a smaller map, a year of households
