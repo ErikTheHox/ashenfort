@@ -284,11 +284,37 @@ reach further the nearer - handed over in rows 38, the trees 11 to 27); the firs
 frame's size is seen its seven textures are made besides (110 ms more at 4K: `Ground::spare`
 keeps them by size after).
 
-**Still open**:
+**Gliding as fast as the keys pan** (2026-12-07, after the above; 17 frame pixels a frame at
+4K from 1:1 out - the measure's gliding leg since, it was 6): the slowest frame in a hundred
+was 31 ms at 1:1 against a mean of 15.5, and what it went on was not the tiles but the
+trees' pieces (`woods`), 11 to 39 ms of it: while the season turns there is always a stale
+piece in view, the pieces round the view came after the stale ones and were never reached, so
+each row of them came into view bare and was painted at once. Now:
 
-- Gliding, a row of tiles comes into view at once - 30 made and 60 masks in one frame, 12 to
-  17 ms more every twentieth frame at 6 pixels a frame (the slowest in a hundred 19 to 33).
-  Tiles a ring round the view made ahead, a few a frame, would spread it.
+- the pieces round the view not painted yet come before the stale ones, with a quarter of a
+  frame's share (`Woods::keep`);
+- the tiles of the ring round the view are made ahead, `KEPT_AHEAD` (12) a frame (`Kept::keep`;
+  the buffers a tile more on every side), and their masks with them;
+- a tile whose edge alone is to soften into a tile newly kept beside it (`Have::near`, in place
+  of making every neighbour of a new tile again at once) and a tile round the view have their
+  masks made 12 a frame; only a tile in view made since is done at once.
+
+(In a browser no ring: its buffers are a power of two across, and two tiles more would double
+them.)
+
+Gliding at the keys' speed, the slowest frame in a hundred, ms, main's code against this, two
+runs of each: 4:1 17 against 17 to 20 (no gain); 2:1 25 against 20; 1:1 31 against 24 to 28;
+1:2 21 to 27 against 17 to 18; 1:4 15 to 17 against 13 to 14; 1:8 11 to 13 against 12; the
+magnified view 30 either way. The mean at 1:1 half a millisecond more (15.9 to 16.1 - 16.6):
+the tiles made ahead. Six tiles ahead a frame measured no better than twelve. Held back as in
+play, gliding: 59 a second in every view but 1:1, 55 there (the slowest in a hundred 28 ms).
+
+**Still open**:
+- Gliding at 1:1 still hitches: the slowest frame in a hundred 24 to 28 ms against a mean of
+  16, 20 at 2:1 against 10.5, 30 in the magnified view. The slowest 1:1 frame still spends
+  11 ms on the trees' pieces (a quarter share does not keep up over thick forest) and makes
+  30 tiles; by day and in winter the mean itself is over 16.6 ms.
+
 - The step of the zoom, above: the tiles of the steps to either side made ahead, or the old
   step's shown stretched till the new one's are made.
 - Rain and snow as the card's, so the frame stays clear in them.
