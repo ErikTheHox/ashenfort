@@ -13,9 +13,11 @@ Answers (recommended taken each time):
 ## Plan
 
 Done 2026-12-07 (all six). Also, asked and answered "Reserve like militia (Recommended)": the
-arrowsmith keeps bows and arrows for one company (10) at the hall while it has places free, as the
+arrowsmith keeps bows for one company (10) at the hall while it has places free, as the
 woodwright does for the militia - else the villagers took the four bows within minutes - and is
-founded once bowmen are called for at the hall.
+founded once bowmen are called for at the hall. Bows only, not their arrows: three quivers each
+put 110 wood on every young town's plan (`war_inputs`), and `a_min_target_puts_the_makers_back_to_work`
+failed; the villagers take arrows only with a bow of their own.
 
 1. `config.rs`: `START_MILITIA` 2, a new `START_BOWMEN` 2, and the starting arms.
 2. `war::arms_of`: the town hall raises bowmen as well as militia.

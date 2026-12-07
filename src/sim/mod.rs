@@ -2188,18 +2188,20 @@ impl Game {
                 vec![(Cargo::WoodSpears, spare + due(Cargo::WoodSpears)), (Cargo::WoodShields, spare + due(Cargo::WoodShields))]
             }
             Kind::Arrowsmith => {
-                // (And kept over for one company of bowmen at the town hall
-                // while it has places free, as the woodwright's for its
-                // militia: the owner, 2026-12-07.)
+                // (And bows kept over for one company of bowmen at the town
+                // hall while it has places free, as the woodwright's for its
+                // militia, so the villagers leave them be: the owner,
+                // 2026-12-07. Not their arrows: three quivers each in the
+                // plan's wood put 110 wood on every young town's.)
                 let hall = kit(room(Kind::TownHall)).min(HIRE_SIZE as u32);
-                let (free, bowmen) = (kit(room(Kind::Garrison)) + hall, self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
+                let (free, bowmen) = (kit(room(Kind::Garrison)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
                 // Iron-headed arrows while there is iron the tools do not
                 // want, else wooden ones (the owner, 2026-12-03: never wooden
                 // while iron-headed can be made; after swords and mail before).
                 let arrows = if self.iron_spare() > 0 { Cargo::Arrows } else { Cargo::WoodArrows };
                 // Bolts: a ballista's store full, and as many again in reserve.
                 let ballistas = self.built_of(Kind::Ballista).count() as u32;
-                vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
+                vec![(Cargo::Bows, free + hall), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
             Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::Militia) + kit(room(Kind::Garrison)))],
             _ => Vec::new(),
