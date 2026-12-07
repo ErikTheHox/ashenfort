@@ -5377,6 +5377,10 @@ the helth marker of the soldiers are way wayt way of [Image #1]
 == Session f7ac7244 (2026-12-07) ==
 
 lets continue looking into ashenfort performance [a picture: the owner's 4,096 map at 1X on a 3840 X 2070 screen, STATS showing 10 frames a second, 96.2 ms, ticks 0.8 ms, drawing 39.7 ms, painting 20.2 ms, 205 people]. by the new rendering method, we got interupted earlier think it was here but not sure but in wsl at leat. but try to improve the perofrmance try to actuall run the game not in wsl but directly on the windows machine to get real performance data. go ahead and do everything you need to do, reserch if you need new methotds or better understanding how other games done it. i pre aprove you recomendations
+pull latest and build
+build it again place the exe in the roof of ashenfort
+i mean /mnt/f/dev/ashenfort
+my trops attack some enemies in the north, its the 10 bowmen, they attack a giant and little more but the enemy got stock on the small stream crossing
 
 == Session dfc5da19 (2026-12-07) ==
 now lets llokinto the cobblestone branch merge it in check it and give me an artifact for how it looks

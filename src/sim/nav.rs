@@ -1715,5 +1715,10 @@ pub fn wades(world: &World, nav: &Nav, x: f32, y: f32) -> bool {
     // lake's, with no way on, and one pushed in there stood in it.)
     let own = nav.river_at(cx, cy);
     let open = nav.cost_at(cx, cy) != 0;
-    (-1..=1).any(|dy| (-1..=1).any(|dx| g == G_WATER && nav.stream_at(cx + dx, cy + dy) || (own || open) && nav.river_at(cx + dx, cy + dy)))
+    // (And a stream too thin to shut its own cell - a pixel or two of it
+    // across rock: the walking grid has the cell open and leads the way
+    // over it, so its water is waded. Till 2026-12-07 it was not, and a
+    // lair's dead chasing soldiers over such a stream stood on its bank in
+    // a heap, the owner's save.)
+    g == G_WATER && open || (-1..=1).any(|dy| (-1..=1).any(|dx| g == G_WATER && nav.stream_at(cx + dx, cy + dy) || (own || open) && nav.river_at(cx + dx, cy + dy)))
 }

@@ -804,7 +804,9 @@ marked `WADE_MARK` in its wear. `Nav::wade` is `cost` with such a cell at
 `COST_WADE`, kept by `reblock_cells`; the rough grid's blocks, `Nav::search` (only soldiers and
 the dead search) and a company's field (`advance`) go by it, and `dead_costs` gives the cell
 `COST_WADE` too. Villagers' fields still go by `cost`. On the pixels, `Game::wades` (shallow water
-in a stream's cell or beside one) opens water to a soldier's `step_to` and `open_line` and to
+in a stream's cell or beside one, or in a cell left open - a stream too thin to shut it, a pixel
+or two across rock, since 2026-12-07: the grid led the dead over one and the pixels stopped them
+on its bank) opens water to a soldier's `step_to` and `open_line` and to
 the dead's `barred`; `off_the_way` goes by `wade_at`. In water (`in_water`, not under a bridge)
 soldiers (`pace_here`, a company's anchor) and the dead (`climb_pace`) go at `MOAT_WADE_PACE`.
 Formation places (`near_side`, `open_ground`) and `standable` still go by `cost`: nobody is set
