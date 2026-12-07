@@ -467,7 +467,6 @@ const PART_SCALE: f32 = 4.4 / 96.0;
 /// villager's trade, arm and hair are these tinted toward the frame figure's.
 const LINEN: [f32; 3] = [142.0, 124.0, 98.0];
 const HAIR: [f32; 3] = [62.0, 44.0, 30.0];
-const SKIN: [f32; 3] = [147.0, 113.0, 89.0];
 /// World pixels of a tool to a pixel of the frame figure's (`figure::swing`).
 const TOOL_PX: f32 = 1.5;
 /// The villagers' tools and loads (2026-12-07): a tool each its picture as

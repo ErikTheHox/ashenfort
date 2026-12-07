@@ -514,14 +514,18 @@ impl Woods {
             }
         }
         // In turn: those in view with nothing to show in their place (painted
-        // whatever they take), those in view with a stand-in, those in view
-        // only stale, those round the view, then the next level out.
+        // whatever they take), those in view with a stand-in, those round
+        // the view not painted yet, those in view only stale, then the next
+        // level out. (Round the view before the stale since 2026-12-07:
+        // while the season turns there is always a stale piece in view, the
+        // pieces ahead were never reached, and gliding, each row of them
+        // came into view bare - painted at once, 11 to 39 ms of a frame.)
         let mut jobs = std::mem::take(&mut self.jobs);
         let rank = |key: &Key| match (shown.contains(key), self.pieces.contains_key(key)) {
             (true, false) if self.stand_ins(key).is_empty() => 0,
             (true, false) => 1,
-            (true, true) => 2,
-            (false, _) if (key.dots, key.zoom) == view.level() => 3,
+            (false, false) if (key.dots, key.zoom) == view.level() => 2,
+            (true, true) => 3,
             (false, _) => 4,
         };
         // (Of one rank, from the view's middle out.)
@@ -540,9 +544,13 @@ impl Woods {
         for (rank, _, i) in order {
             // (What is not in view yet - round it, the next level out - only
             // with a quarter of the share: no frame is the slower for it.)
-            let ahead = rank >= 3 && left <= (WOODS_PICTURES - WOODS_PICTURES / 4) as i64;
-            if left <= 0 || (bare && rank > 0) || ahead {
+            let ahead = matches!(rank, 2 | 4) && left <= (WOODS_PICTURES - WOODS_PICTURES / 4) as i64;
+            if left <= 0 || (bare && rank > 0) {
                 break;
+            }
+            // (Their quarter spent, the stale ones in view still have theirs.)
+            if ahead {
+                continue;
             }
             let job = &mut jobs[i];
             let before = left;
