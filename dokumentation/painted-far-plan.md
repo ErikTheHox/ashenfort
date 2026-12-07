@@ -262,16 +262,16 @@ the screen, still and gliding 6 frame pixels a frame):
 
 | view | before (2026-12-07) | step 2 (ground kept) | C and D, night | noon | winter | heavy rain |
 |---|---|---|---|---|---|---|
-| 4:1 | 24 | 14, 16 | 6.6, 7.7 | 7.4, 9.0 | 7.7, 8.4 | 7.2, 7.9 |
+| 4:1 | 24 | 14, 16 | 6.6, 7.7 | 7.9, 8.4 | 7.7, 7.9 | 7.2, 7.9 |
 | 2:1 | 39 | | 9.3, 10.5 | | | |
-| 1:1 | 101 to 117, 145 | 56, 58 | 13.2, 15.6 | 16.6, 19.3 | 18.7, 21.9 | 22.3, 23.4 |
-| 1:2 | 94, 124 | 52 | 11.4, 12.6 | 14.2, 14.7 | 13.6, 15.5 | 19.9, 20.4 |
+| 1:1 | 101 to 117, 145 | 56, 58 | 13.2, 15.6 | 16.0, 17.5 | 17.8, 21.5 | 22.3, 23.4 |
+| 1:2 | 94, 124 | 52 | 11.4, 12.6 | 12.3, 13.7 | 13.5, 15.3 | 19.9, 20.4 |
 | 1:4 | 52, 108 | 50 | 7.4, 8.6 | | | |
-| 1:8 | 47, 104 | 39 | 6.5, 6.7 | 6.0, 7.1 | 6.1, 6.7 | 14.9, 15.5 |
+| 1:8 | 47, 104 | 39 | 6.5, 6.7 | 6.7, 6.9 | 6.1, 6.7 | 14.9, 15.5 |
 
-(Noon and winter measured a build before the last, 2 ms a frame slower at 1:1.) Held back as
+Held back as
 in play (`--as-played`: the 60 a second cap and vsync) every view holds 59 a second at night;
-1:1 at noon, in winter and in rain does not quite (16.6 ms is the line).
+1:1 in winter and in rain does not quite (16.6 ms is the line), noon barely.
 
 What a 4K frame at 1:1 still takes (13.2): the ticks 0.5; 20 tiles made in their turn 3 (on
 every core: as long as one or two take) and the 5 of them that changed their masks 1.2; cracks
