@@ -39,7 +39,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [painted-far-plan.md](painted-far-plan.md) | Plan (2026-12-06, the owner's: the painted world the game's one look, fast far out, fields and trees as single turned pictures with LOD levels): what a 4K frame costs per zoom step (all of it the processor's, per pixel or per tree), and the phases - nothing worked out beyond the map's edge, the standing world kept on the graphics card in pieces, the light by the card, what moves, fields as single plants |
 | [grand-bridges-plan.md](grand-bridges-plan.md) | Bridges dragged bank to bank, 17 px wide (25 for an afternoon) with piers and lantern posts, upgraded from wood to stone for a faster walk (2026-12-06, the owner's); screenshots in [grand-bridges/](grand-bridges/README.md) |
 | [sites/](sites/README.md) | A building site staked out: the cord round its footprint and the stakes at its corners (2026-12-06), with a picture |
-| [cut-stone-road-plan.md](cut-stone-road-plan.md) | The stone road as cut stone - setts in rows - in the pixel art and the painted texture (2026-12-06, the owner's) |
+| [cut-stone-road-plan.md](cut-stone-road-plan.md) | The stone road as cut stone - setts in rows - in the pixel art and the painted texture (2026-12-06, the owner's); then tight, slightly angular cobbles instead (built, the painted `tight` of three candidates) |
 | [painted-carts-plan.md](painted-carts-plan.md) | Every cart painted - the horse carts, the settlers' and fire wagons, the hand and water carts - their loads a tinted heap of sacks and crates or logs (2026-12-06, the owner's) |
 | [small-camps-plan.md](small-camps-plan.md) | A company of fewer than 20 soldiers camps in tents round a fire, its kitchen tent and wood pile: no fence, watchtowers or clutter grow round it (2026-12-06, the owner's; built) |
 | [yard-edges-roofs-plan.md](yard-edges-roofs-plan.md) | The yards' edges in planks, the carpenter's and woodwright's work floor (a sawhorse, a box, a raised rail), the barn's and the forester's cutting line's shingled roofs (2026-12-06, the owner's; built); screenshots in [yard-edges-roofs/](yard-edges-roofs/README.md) |
@@ -57,7 +57,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [living-world/](living-world/README.md) | Screenshots of carts, ruts, weather, children at play, clutter and grit |
 | [mountains/](mountains/README.md) | The mountains' own height map, for drawing only (2026-11-27): why the ranges looked bad, how they are made now, before and after; the lowland's light turned to the north-west |
 | [world-types/](world-types/README.md) | Screenshots of the generated maps: the four kinds of map, fjords, peaks, trickles and fords |
-| [roads/](roads/README.md) | Stone roads: cut setts in rows, plain and painted, by day and under snow, and the cobbles and rows they were before |
+| [roads/](roads/README.md) | Stone roads: tight, slightly angular cobbles, plain and painted, by day and under snow, and the setts, cobbles and rows they were before |
 | [companies/](companies/README.md) | Screenshots of the army's companies: a garrison's panel, a company's order menu, a joined company |
 | [store-card/](store-card/README.md) | Screenshots of a storage yard's and a barn's card: a list of goods, each with a box and a target (2026-12-03), and before |
 | [camps/](camps/README.md) | Screenshots of a company's camp: pitching at dusk, asleep at night with its watch, the line in the morning |
