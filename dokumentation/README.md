@@ -88,6 +88,7 @@ PixelLab art workflow in `../.claude/skills/pixellab/SKILL.md`.
 | [ui-and-clearance-plan.md](ui-and-clearance-plan.md) | Plan (2026-11-18): start with 50, clearing sites as work, and a leaner interface - pictures and colours in place of text |
 | [workplace-audit.md](workplace-audit.md) | The workplaces audited (2026-11-24): a town of its own asked hourly why each workplace is not working, each workplace on its own; what was wrong and fixed, what is the player's, the starvation still open |
 | [testing-plan.md](testing-plan.md) | Testing small parts of the game: why things are not working, the save inspector, chain tests, a year of a town (2026-11-20) |
+| [test-speed-plan.md](test-speed-plan.md) | A faster test run (2026-12-07): where the 9 minutes go, cargo-nextest, the heaviest tests made lighter |
 | [audit-2026-11-24.md](audit-2026-11-24.md) | Audit (2026-11-24): the game gone through for bugs with `tests/audit.rs` - three proved (joined cottages' households left homeless in the books, the dead standing for good behind water, doors shut by a building's own barrels), smaller ones, and what was odd |
 | [owner-backlog.md](owner-backlog.md) | The owner's asks not yet built (2026-11-19), for any agent to take |
 | [performance-plan.md](performance-plan.md) | Research and plan (2026-11-18): 100,000 villagers on 16+ cores - measured costs, lies off screen and zoomed out, a parallel villager step; slow frames in a town of 500 and the steady cost of a frame (2026-11-24) |
