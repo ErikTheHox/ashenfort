@@ -1634,6 +1634,37 @@ pub const LAIR_LEASH: f32 = 300.0;
 pub const LAIR_REST: f32 = 40.0;
 pub const LAIR_HOLDS: f32 = 80.0;
 pub const LAIR_SHY: f32 = 120.0;
+/// Noise (`dokumentation/danger-plan.md`, the owner, 2026-12-07: "do 1",
+/// noise is provocation): within NOISE_REACH px of a lair, each villager
+/// felling, chopping up a felled tree or at a mine's face adds NOISE_WORK
+/// to its unrest at each look (`keep_lairs`, every 20 ticks), each shot - a
+/// cannon, a mortar, a shell bursting, a powder or a mine's blast -
+/// NOISE_SHOT; a look with none heard cools it by NOISE_COOL. At NOISE_WAKE
+/// it wakes whole, riled: it goes for the works that made the noise. Noise
+/// made in the safe circle (SAFE_START), or for a building in it, is not
+/// heard. (One woodcutter at it: four hours; quiet, it cools from the mark
+/// in sixteen.)
+pub const NOISE_REACH: f32 = 300.0;
+pub const NOISE_WORK: f32 = 1.0;
+pub const NOISE_SHOT: f32 = 5.0;
+pub const NOISE_COOL: f32 = 0.25;
+pub const NOISE_WAKE: f32 = 60.0;
+/// Summoner camps (`dokumentation/danger-plan.md`, the owner, 2026-12-07):
+/// one to SUMMONER_AREA squares of 1024 px of map, at least one (1, 2 and 6
+/// on the three sizes), laid as the camps are, each SUMMONERS necromancers
+/// and a guard of SUMMON_GUARD skeletons that never march, known from the
+/// start. From the main army's first wave its necromancers summon: a mass of
+/// SUMMON_SHARE of the last wave's plain skeletons (SUMMON_LEAST at the
+/// least; from Y2 a giant besides), gathered in SUMMON_DAYS by all of them -
+/// in as much more by each fewer - which then marches, a raiding party for
+/// the town's building nearest the camp. Cleared once its necromancers have
+/// fallen.
+pub const SUMMONER_AREA: f32 = 10.0;
+pub const SUMMONERS: u32 = 3;
+pub const SUMMON_GUARD: u32 = 10;
+pub const SUMMON_SHARE: f32 = 0.5;
+pub const SUMMON_LEAST: u32 = 10;
+pub const SUMMON_DAYS: u32 = 3;
 /// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
 /// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
 /// start of Y2, four by its middle, forty by mid Y3, a hundred and more by
@@ -1980,6 +2011,12 @@ pub const NECRO_KEEP_OFF: f32 = 70.0;
 pub const NECROS_FROM: u32 = 8;
 pub const NECROS_EVERY: u32 = 6;
 pub const NECROS_MOST: u32 = 3;
+/// The bitten turn (`dokumentation/danger-plan.md`, the owner, 2026-12-07):
+/// a villager the dead cut down rises as one of them where they lie,
+/// BITE_TICKS (an hour) after they fell - unless a soldier is within
+/// BITE_GUARD px of them then, when they are laid to rest for good.
+pub const BITE_TICKS: u64 = DAY_TICKS as u64 / 24;
+pub const BITE_GUARD: f32 = 100.0;
 /// The armoured dead: iron on the bones. Wooden arrows glance off them, an
 /// iron one bites one time in ARMOURED_BITE_IN; blades and bolts harm them
 /// as a skeleton. ARMOURED_HP blows, ARMOURED_SPEED. From raid

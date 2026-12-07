@@ -50,6 +50,11 @@ fn lairs_lie_out_by_the_edge_and_off_the_roads() {
                 });
                 assert!(!road, "{} {size}: off the roads: {:?}", layout.name(), l.at);
             }
+            // (The summoner camps, danger-plan.md: their number by the map's
+            // size, each its three necromancers and known from the start.)
+            let summoners: Vec<_> = game.lairs.iter().filter(|l| l.summoner).collect();
+            assert_eq!(summoners.len(), ((n / 1024.0) * (n / 1024.0) / SUMMONER_AREA).round().max(1.0) as usize, "{} {size}: summoner camps", layout.name());
+            assert!(summoners.iter().all(|l| l.found && l.asleep.iter().filter(|s| s.kind == DeadKind::Necromancer).count() == SUMMONERS as usize), "{} {size}: found, three necromancers", layout.name());
             let dead: usize = game.lairs.iter().map(|l| l.asleep.len()).sum();
             let camps = game.lairs.iter().filter(|l| l.asleep.iter().any(|s| s.kind == DeadKind::Necromancer)).count();
             println!("{} {size}: {} lairs, {camps} of them camps, {dead} dead", layout.name(), game.lairs.len());
@@ -237,4 +242,97 @@ fn hunters_and_foragers_keep_off_a_lair() {
     println!("nearest {nearest:?}, made {made:?}");
     assert!(nearest[0] > LAIR_SHY - 10.0 && nearest[1] > LAIR_SHY - 10.0 && nearest[2] > 60.0, "kept off: {nearest:?}");
     assert!(made.iter().all(|&m| m > 20), "and still brought food in: {made:?}");
+}
+
+/// Noise (danger-plan.md, the owner, 2026-12-07): woodcutters felling
+/// within NOISE_REACH of a lair wake it within a day - riled at their hut,
+/// it sets it alight - while a lair beyond their noise is never riled.
+/// With the hut and its woods in the safe circle, none of it is heard.
+#[test]
+fn felling_near_a_lair_riles_it_onto_the_hut() {
+    for safe in [false, true] {
+        let mut world = World::blank(2048);
+        for y in (930..1120).step_by(5) {
+            for x in (1540..1690).step_by(5) {
+                world.plant(x as f32, y as f32, 4.0);
+            }
+        }
+        // (A blank map has no safe circle; with home hills it is round the start, 1024, 1024.)
+        if safe {
+            world.home.push((1024.0, 1024.0, G_ROCK));
+        }
+        let mut game = Game::with_world(world, 9);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 1300.0, 1024.0, 0.0, 1.0)).unwrap();
+        let hut = game.place_built(pose(Kind::Woodcutter, 1500.0, 1024.0, 0.0, 1.0)).unwrap();
+        game.add_settlers(8);
+        game.set_stock(Cargo::Food, 4_000);
+        // (East of the woods, 60 px past them; the other 400 px south of it.)
+        game.lay_lair((1750.0, 1024.0), RaidMix { skeletons: 5, ..Default::default() });
+        game.lay_lair((1750.0, 1424.0), RaidMix { skeletons: 5, ..Default::default() });
+        let (mut riled, mut burnt, mut far) = (false, false, false);
+        for _ in 0..2 * DAY_TICKS {
+            game.set_stock(Cargo::Wood, 0);
+            game.tick();
+            riled |= game.lairs[0].riled == Some(hut);
+            burnt |= riled && game.buildings[hut as usize].as_ref().is_none_or(|b| b.burning > 0);
+            far |= game.lairs[1].riled.is_some();
+            if burnt {
+                break;
+            }
+        }
+        assert_eq!((riled, burnt), (!safe, !safe), "safe circle {safe}: riled at the hut, and it set it alight");
+        assert!(!far, "the lair beyond the noise is never riled");
+    }
+}
+
+/// Summoner camps (danger-plan.md, the owner, 2026-12-07): nothing summoned
+/// before the main army's first wave; then half that wave gathers in three
+/// days and marches - a raiding party for the town's building nearest the
+/// camp, which it sets alight - the guard and the necromancers staying home.
+/// With its necromancers fallen the camp is cleared and leaves a stack.
+#[test]
+fn a_summoner_camp_gathers_a_mass_that_marches_on_the_town() {
+    let mut game = Game::with_world(World::blank(2048), 7);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    let near = game.place_built(pose(Kind::House, 720.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::House, 500.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.lay_lair((1500.0, 1024.0), RaidMix { skeletons: SUMMON_GUARD, necros: SUMMONERS, ..Default::default() });
+    game.lairs[0].summoner = true;
+    game.raids = true;
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+    }
+    assert!(game.lairs[0].mass.is_empty() && game.dead_far.is_some(), "nothing summoned before the first wave");
+    game.raids_sent = 1;
+    let size = ((game.raid_size(1) as f32 * SUMMON_SHARE).round() as u32).max(SUMMON_LEAST);
+    let mut marched = None;
+    for t in 0..4 * DAY_TICKS {
+        game.tick();
+        if let Some(&(a, b)) = game.parties.last() {
+            marched = Some((t, b - a + 1));
+            break;
+        }
+    }
+    let (t, n) = marched.expect("the mass marched");
+    let days = t as f32 / DAY_TICKS as f32;
+    assert!(n == size && (2.9..=3.1).contains(&days), "{n} of {size} marched after {days:.2} days");
+    assert_eq!(game.lairs[0].asleep.len() as u32, SUMMON_GUARD + SUMMONERS, "the guard and the necromancers stay home");
+    assert!(game.skeletons.iter().filter(|s| game.in_party(s.id)).all(|s| s.aim == near), "for the building nearest the camp");
+    let burning = |game: &Game| game.buildings[near as usize].as_ref().is_none_or(|b| b.burning > 0);
+    for _ in 0..DAY_TICKS {
+        if burning(&game) {
+            break;
+        }
+        game.tick();
+    }
+    assert!(burning(&game), "it set it alight");
+    // Its necromancers fallen: cleared, a stack left, the guard a free band.
+    game.lairs[0].asleep.retain(|s| s.kind != DeadKind::Necromancer);
+    for _ in 0..40 {
+        game.tick();
+    }
+    assert!(game.lairs.iter().all(|l| !l.summoner), "cleared");
+    assert!(game.buildings.iter().flatten().any(|b| b.kind() == Kind::Stack), "its goods left in a stack");
 }

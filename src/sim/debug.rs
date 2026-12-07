@@ -26,8 +26,8 @@ pub struct Debug {
     /// No fog of war: the whole map seen (`sight`).
     #[serde(default)]
     pub no_fog: bool,
-    /// The lairs keep all of theirs in: none out wandering (`ROAM_DAY`;
-    /// for tests of a lair's own ways).
+    /// The lairs keep all of theirs in: none out wandering (`ROAM_DAY`),
+    /// none riled by noise (for tests of a lair's own ways).
     #[serde(default)]
     pub still_lairs: bool,
     /// One of the tools has been used in this game.

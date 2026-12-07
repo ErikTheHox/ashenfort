@@ -18,6 +18,10 @@ pub struct Body {
     pub y: f32,
     #[serde(default)]
     pub at: u64,
+    /// Cut down by the dead: rises as one of them (`Game::turn_bitten`).
+    /// False in a save from before 2026-12-07.
+    #[serde(default)]
+    pub bitten: bool,
 }
 
 /// One of the dead (the enemy), fallen: its bones lie where it was cut
@@ -99,7 +103,40 @@ impl Game {
 
     /// Someone has died here.
     pub(super) fn lay_out(&mut self, x: f32, y: f32) {
-        self.bodies.push(Body { x, y, at: self.clock.tick });
+        self.bodies.push(Body { x, y, at: self.clock.tick, bitten: false });
+    }
+
+    /// A villager the dead have cut down: they will rise (`turn_bitten`).
+    pub(super) fn lay_bitten(&mut self, x: f32, y: f32) {
+        self.bodies.push(Body { x, y, at: self.clock.tick, bitten: true });
+    }
+
+    /// The bitten turn (danger-plan.md): each villager the dead cut down
+    /// BITE_TICKS ago rises as a skeleton where they lie - the body gone,
+    /// the skeleton standing up in its place - or, with a soldier within
+    /// BITE_GUARD of them, is laid to rest for good. (A necromancer may
+    /// have raised them first.)
+    pub(super) fn turn_bitten(&mut self) {
+        let tick = self.clock.tick;
+        let mut k = 0;
+        while k < self.bodies.len() {
+            let b = self.bodies[k];
+            if !b.bitten || tick < b.at + BITE_TICKS {
+                k += 1;
+                continue;
+            }
+            // (Squared: the same on every machine.)
+            if self.soldiers.iter().any(|m| m.visible() && (m.x - b.x).powi(2) + (m.y - b.y).powi(2) < BITE_GUARD * BITE_GUARD) {
+                self.bodies[k].bitten = false;
+                k += 1;
+                continue;
+            }
+            self.bodies.remove(k);
+            let id = self.next_skeleton;
+            self.next_skeleton += 1;
+            self.skeletons.push(super::dead::Skeleton::new(id, b.x, b.y, super::dead::DeadKind::Skeleton));
+            self.hear(super::noise::Noise::Bones, b.x, b.y);
+        }
     }
 
     /// One of the dead (the enemy) has fallen here: its bones lie a day
