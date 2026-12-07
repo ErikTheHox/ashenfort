@@ -5377,6 +5377,10 @@ the helth marker of the soldiers are way wayt way of [Image #1]
 == Session f7ac7244 (2026-12-07) ==
 
 lets continue looking into ashenfort performance [a picture: the owner's 4,096 map at 1X on a 3840 X 2070 screen, STATS showing 10 frames a second, 96.2 ms, ticks 0.8 ms, drawing 39.7 ms, painting 20.2 ms, 205 people]. by the new rendering method, we got interupted earlier think it was here but not sure but in wsl at leat. but try to improve the perofrmance try to actuall run the game not in wsl but directly on the windows machine to get real performance data. go ahead and do everything you need to do, reserch if you need new methotds or better understanding how other games done it. i pre aprove you recomendations
+pull latest and build
+build it again place the exe in the roof of ashenfort
+i mean /mnt/f/dev/ashenfort
+my trops attack some enemies in the north, its the 10 bowmen, they attack a giant and little more but the enemy got stock on the small stream crossing
 
 == Session dfc5da19 (2026-12-07) ==
 now lets llokinto the cobblestone branch merge it in check it and give me an artifact for how it looks
@@ -6292,3 +6296,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 14:06 UTC  PR #389: The painted paving pictures taken again - the half-size cobbles by day and under snow, plain and painted
 2026-12-07 14:46 UTC  PR #391: More danger: summoner camps whose summoned mass marches on the town, marked from the start; noise that riles a lair onto the works; villagers cut down rising where they fell
 2026-12-07 14:47 UTC  PR #392: The painted stone road's winter look left as is (mostly bare stone, a walked road), and the half-size painted stones kept - the owner's answers recorded
+2026-12-07 19:51 UTC  PR #393: The dead and soldiers wade a stream too thin to shut its cells - a lair's giants and skeletons chasing the owner's bowmen stood in a heap on the bank of a stream a pixel across rock
