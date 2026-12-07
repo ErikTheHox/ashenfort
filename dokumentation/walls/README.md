@@ -29,6 +29,14 @@ From the headless `walls` scenario (`--scenario walls`), 2026-11-18, 6x.
   of its sharp corners; a gentle run, every point rounded, a moat dug along all of it at one
   click; a ring, facing outward; a star, one wall. The stone flights along their inner faces are
   wall stairs, set on them after (a wall is laid with none).
+- `path_joins.png` - walls joined (the `wallpath` scenario, 4x): a wall met along its length
+  and one carried straight on from its end, no turret; one run on from its other end at a
+  sharp turn, a turret rounding the corner. In `path_ring.png` a tower stands exactly on the
+  ring's lower right turret, its door inside.
+- `painted_turret.png`, `painted_turret_before.png` - the painted window (`--painted`, a
+  town with a wall laid by a throwaway line in `app.rs`, cut out and enlarged): a corner's
+  turret is the frame's own since 2026-12-07; before, the painted wall ran round the corner
+  with no turret.
 - `path_tool.png` - the wall being drawn out (the `ui` scenario's `ui_wall_draft`): a square
   on each point, the one under the cursor thick, a diamond halfway along each length, the
   corner's turret and the rounded turn in the ghost, and BUILD, FLIP and DROP in its window.

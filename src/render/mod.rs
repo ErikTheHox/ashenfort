@@ -1524,9 +1524,14 @@ fn painted_strips(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut
         if l.kind != Kind::Moat {
             strips.push(Strip::Line(i as u16));
         }
+        // (A corner's turret is the frame's: the strip is only as wide as
+        // the wall, and a round turret is not a length of it.)
+        let turret = |x: u16, y: u16| l.corners.iter().any(|c| (x as f32 + 0.5 - c.x).hypot(y as f32 + 0.5 - c.y) <= crate::config::TURRET_R);
         for b in l.sections.iter().filter_map(|&b| game.buildings.get(b as usize)?.as_ref()).filter(|b| b.built) {
             for &(x, y, ..) in b.line.as_deref().map_or(&[][..], |p| &p.px) {
-                mark(x as i32, y as i32);
+                if !turret(x, y) {
+                    mark(x as i32, y as i32);
+                }
             }
         }
     }

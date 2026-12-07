@@ -1881,15 +1881,15 @@ pub fn run(args: &Args) {
                 (560.0 + a.sin() * r, 340.0 - a.cos() * r)
             }).collect();
             lay(&star);
-            // Walls joined: a wall met square on (a turret), one run on from
-            // another's end at a sharp turn (a turret) and one carried
-            // straight on (none); and a tower set exactly on a corner's
-            // turret, the wall's and a join's.
-            lay(&[(60.0, 560.0), (340.0, 560.0)]);
+            // Walls joined: a wall met along its length and one carried
+            // straight on from its end (no turret), one run on from its
+            // other end at a sharp turn (a turret); and a tower set exactly
+            // on a corner's turret.
+            lay(&[(110.0, 560.0), (340.0, 560.0)]);
             lay(&[(200.0, 480.0), (200.0, 560.0)]);
             lay(&[(340.0, 560.0), (300.0, 490.0)]);
-            lay(&[(60.0, 560.0), (20.0, 560.0)]);
-            for at in [(300.0, 240.0), (200.0, 560.0)] {
+            lay(&[(110.0, 560.0), (50.0, 560.0)]);
+            for at in [(320.0, 400.0)] {
                 let on = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::Tower, x: at.0 + 6.5, y: at.1 + 4.5, dx: 0.0, dy: 1.0 });
                 match game.place_built(on) {
                     Ok(t) => println!("  a tower on the turret at {at:?}: at {:.1},{:.1} facing {:.2},{:.2}, its door {:?}", on.x, on.y, on.dx, on.dy, game.buildings[t as usize].as_ref().map(|b| b.door)),

@@ -3679,10 +3679,22 @@ impl Game {
                 // Bowmen posted by a tower with no crew man it: in by its
                 // door, up to their corner.
                 if let Some((t, door, corner)) = self.tower_post(s, k, place) {
-                    // (From the door, a few steps across the ground before it.)
-                    let by = self.buildings[t as usize].as_ref().is_some_and(|b| b.pose.contains(s.x, s.y, 6.0)) && (s.x - door.0).hypot(s.y - door.1) < 7.0;
-                    if by || self.up_tower(s.x, s.y) {
+                    // (From the door, a few steps across the ground before it:
+                    // the door of a tower on a corner's turret may lie as far
+                    // out as `find_door` looks, down the corner's inside.)
+                    // Past its first steps they are on the way from the door
+                    // straight in to the tower.
+                    let by = self.buildings[t as usize].as_ref().is_some_and(|b| {
+                        let (vx, vy, wx, wy) = (b.pose.x - door.0, b.pose.y - door.1, s.x - door.0, s.y - door.1);
+                        let far = vx.hypot(vy).max(1.0);
+                        let (along, off) = ((wx * vx + wy * vy) / far, (wx * vy - wy * vx).abs() / far);
+                        wx.hypot(wy) < 7.0 || (along > 0.0 && along < far && off < 3.0)
+                    });
+                    if self.up_tower(s.x, s.y) {
                         stride(s, corner);
+                    } else if by {
+                        let middle = self.buildings[t as usize].as_ref().map_or(corner, |b| (b.pose.x, b.pose.y));
+                        stride(s, middle);
                     } else {
                         self.go_to(s, door);
                     }

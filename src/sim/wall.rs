@@ -778,15 +778,20 @@ impl Game {
         }
         let (samples, mut corners) = path(&pts, 0.5);
         let len = samples.last().map_or(0.0, |p| p.s);
-        // An end joined to another wall is a corner too, with its turret -
-        // but not one that carries straight on from the other's end.
+        // An end run on from another wall's end at a sharp turn is a
+        // corner too, with its turret (what of it lies outside the wall
+        // standing there: that wall's stones stay as they are). Not one
+        // that carries on straight, nor one that meets a wall along its
+        // length: there the two walls close on each other as they are.
         for (end, s) in [(ends[0], 0.0), (ends[1], len)] {
             let End::Line(i) = end else { continue };
             let Some(l) = self.lines.get(i as usize).and_then(|l| l.as_ref()).filter(|l| l.kind.wall_line() && kind.wall_line()) else { continue };
             let at = at_s(&samples, s);
             let Some(q) = l.samples.iter().filter(|q| q.s >= 0.0 && q.s <= l.len).min_by(|a, b| (a.x - at.x).hypot(a.y - at.y).total_cmp(&(b.x - at.x).hypot(b.y - at.y))) else { continue };
-            let on = (q.tx * at.tx + q.ty * at.ty).abs() > WALL_TURRET_COS && (q.s < 1.0 || q.s > l.len - 1.0);
-            if !on {
+            let (start, end) = (q.s < 1.0, q.s > l.len - 1.0);
+            // (The cosine of the turn from the one wall into the other.)
+            let cos = (q.tx * at.tx + q.ty * at.ty) * if (s == 0.0) == end { 1.0 } else { -1.0 };
+            if (start || end) && cos < WALL_TURRET_COS {
                 corners.push(Corner { x: at.x, y: at.y, s, swing: 0.0 });
             }
         }
@@ -1342,20 +1347,23 @@ impl Game {
                 let d = (p.x - pose.x).hypot(p.y - pose.y);
                 if d < reach && best.as_ref().is_none_or(|b| d < b.0) {
                     let (nx, ny) = p.normal();
-                    let on = Pose { x: p.x.floor() + 0.5, y: p.y.floor() + 0.5, dx: -nx * l.outside, dy: -ny * l.outside, ..pose };
-                    best = Some((d, l.corners.iter().find(|c| (c.s - p.s).abs() < c.reach()).map_or(on, |c| {
-                        // (The middle of the inside: between the wall's
-                        // two ways there, no angle worked out.)
-                        let (a, b) = (at_s(&l.samples, (c.s - c.swing - 1.0).max(0.0)).normal(), at_s(&l.samples, (c.s + c.swing + 1.0).min(l.len)).normal());
-                        let (mx, my) = (a.0 + b.0, a.1 + b.1);
-                        let m = mx.hypot(my);
-                        let (dx, dy) = if m > 0.2 { (-mx / m * l.outside, -my / m * l.outside) } else { (on.dx, on.dy) };
-                        Pose { x: c.x.floor() + 0.5, y: c.y.floor() + 0.5, dx, dy, ..pose }
-                    })));
+                    best = Some((d, Pose { x: p.x.floor() + 0.5, y: p.y.floor() + 0.5, dx: -nx * l.outside, dy: -ny * l.outside, ..pose }));
                 }
             }
         }
-        best.map_or(pose, |(_, p)| p)
+        let Some((_, on)) = best else { return pose };
+        // The turret it would stand over, of whichever wall.
+        let far = |c: &Corner| (c.x - on.x).hypot(c.y - on.y);
+        let turret = self.lines.iter().flatten().filter(|l| l.kind.wall_line()).flat_map(|l| l.corners.iter().map(move |c| (l, c))).filter(|(_, c)| far(c) < TURRET_R).min_by(|a, b| far(a.1).total_cmp(&far(b.1)));
+        let Some((l, c)) = turret else { return on };
+        // A corner along a wall: the middle of its inside, between the
+        // wall's two ways there (no angle worked out). Where a wall's end
+        // meets another wall, as on the wall it was nearest.
+        let (a, b) = (at_s(&l.samples, (c.s - c.swing - 1.0).max(0.0)).normal(), at_s(&l.samples, (c.s + c.swing + 1.0).min(l.len)).normal());
+        let (mx, my) = (a.0 + b.0, a.1 + b.1);
+        let m = mx.hypot(my);
+        let (dx, dy) = if c.swing > 0.0 && m > 0.2 { (-mx / m * l.outside, -my / m * l.outside) } else { (on.dx, on.dy) };
+        Pose { x: c.x.floor() + 0.5, y: c.y.floor() + 0.5, dx, dy, ..on }
     }
 
     /// Takes line `id`'s pixels under `pose` - and any stair reaching under
