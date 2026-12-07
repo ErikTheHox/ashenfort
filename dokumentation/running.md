@@ -986,7 +986,7 @@ Run by hand:
 
 ### `tests/blocks.rs` (2)
 
-- `the_villagers_build_their_houses_in_blocks`: Over three towns, seeds 1-3, counted together: how one town grows is chance - a tick's difference anywhere (2026-11-24: a mine's work counted as its own, the same stone dug) moved seed 1 from 25 to 21 of 27 in blocks, and seeds 4 and 6 had fewer than half in rows before it.
+- `the_villagers_build_their_houses_in_blocks`: Over two towns, seeds 1 and 2, counted together: how one town grows is chance - a tick's difference anywhere (2026-11-24: a mine's work counted as its own, the same stone dug) moved seed 1 from 25 to 21 of 27 in blocks, and seeds 4 and 6 had fewer than half in rows before it.
 - `a_storage_yard_the_villagers_mark_stands_against_a_neighbour`: A storage yard the villagers mark stands against a neighbour, as the town's other buildings do (the owner's town, 2026-12-01: his stores 2 px from the next building in the mean, the villagers' 13, some alone in the fields; a yard was left loose till then): by a carpenter's and a weaponsmith's beside the hall, three yards marked one after another, each within 12 px of another building. (Seed 13 since 2026-12-03, 9 before: the two days before it go otherwise now, and the rule holds on few seeds - 13, 14 and 17 of seeds 1 to 24: `snug` can stop a yard short of its neighbour, at a door's lane - an open follow-up, the owner's.)
 
 ### `tests/credentials.rs` (1)

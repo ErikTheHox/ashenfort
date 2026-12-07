@@ -27,3 +27,14 @@ performance of the test for ashenfort?").
      makes it cheaper.
 
 Each still checks what it checked; the run measured again at the end.
+
+## The tests made lighter (2026-12-07)
+
+Measured alone on this VM before and after (one test at a time, every core free):
+
+| Test | Before | After | What changed |
+|---|---|---|---|
+| `every_ore_on_the_home_hills` | 58 s | 15 s | seeds 1, 5 and 7 (one a size: lake land, plains, the fjord coast, as before) for 1-4, 5-6 and 7 |
+| `the_villagers_build_their_houses_in_blocks` | 53 s | 24 s | two towns of seven days for three of ten; at least 40 houses for 60. On every pair of seeds 1 to 6 at seven days: at least 86% in blocks (80% asked), 60% in rows (50%), 53% back to back (25%) |
+| `hunters_and_foragers_share_their_woods` | about 41 s | 9 s | the hunters and the foragers in one town (three runs for six), on a map 1,024 across for 2,048: each within 7% of what it made alone (hunters 94, 96 and 0 for 95, 98 and 0; foragers 118, 238 and 0 for 120, 254 and 0) |
+| `households_have_children` | 12 s | 4 s | a year for two: four born, the first in its first four days and grown by the end. The second year cost twice the first (newcomers: 60 villagers to 548); holding newcomers off would save only a quarter more |
