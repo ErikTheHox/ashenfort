@@ -16651,6 +16651,67 @@ fn painted_goods_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew the goods");
 }
 
+/// With the painting on (F3), the things by the doors are left for the
+/// window to paint at the nearest view (`figure::THING`; the owner,
+/// 2026-12-07): each kind's own - a woodpile, a
+/// forager's baskets, a smoking rack, an anvil, a fire pit's seats, an
+/// alehouse's tables, troughs and hay, barrels and crates - and the frame
+/// leaves their pixels open. With the painting off it draws them.
+#[test]
+fn painted_yard_things_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    let cases = [
+        (Kind::Woodcutter, vec![figure::THING_WOODPILE]),
+        (Kind::Forager, vec![figure::GOOD_BASKET]),
+        (Kind::Hunter, vec![figure::THING_RACK]),
+        (Kind::Smithy, vec![figure::THING_ANVIL]),
+        (Kind::FirePit, vec![figure::THING_SEAT]),
+        (Kind::Alehouse, vec![figure::THING_TABLE]),
+        (Kind::Stable, vec![figure::THING_TROUGH, figure::THING_HAY]),
+        (Kind::Farm, vec![figure::THING_HAY, figure::GOOD_BARREL]),
+        (Kind::Warehouse, vec![figure::GOOD_CRATE, figure::GOOD_BARREL]),
+    ];
+    for (kind, want) in cases {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.place_built(pose(Kind::TownHall, 40.0, 40.0, 0.0, 1.0)).unwrap();
+        // (At a half pixel, as the game sets them down: at a whole one a
+        // farm's bales' first row lies under its barn, not stamped. A
+        // smithy at a whole one: at a half its floor's middle rounds past
+        // the anvil's cells, none stamped.)
+        let c = if kind == Kind::Smithy { 128.0 } else { 128.5 };
+        let at = game.place_built(pose(kind, c, c, 0.0, -1.0)).unwrap();
+        let draw = |painted: bool| {
+            let mut r = Renderer::new();
+            r.painted = painted;
+            let mut frame = Frame::new(128, 128);
+            r.render(&game, &Camera { x: 128.0, y: 128.0, zoom: 1 }, &mut frame, 0.0);
+            (frame.px, r.beasts.iter().filter(|b| b.kind == figure::THING).map(|b| b.pick).collect::<Vec<_>>())
+        };
+        // (The pixels of each thing stamped whole, in the frame; a smithy's anvil.)
+        let p = game.buildings[at as usize].as_ref().unwrap().pose;
+        let mut pieces: Vec<(u16, Vec<usize>, bool)> = Vec::new();
+        p.yard_things(|x, y, m, piece| {
+            let Some(piece) = piece else { return };
+            if pieces.last().is_none_or(|l| l.0 != piece.n) {
+                pieces.push((piece.n, Vec::new(), true));
+            }
+            let l = pieces.last_mut().unwrap();
+            l.2 &= game.world.cover[game.world.idx(x as usize, y as usize)] == m;
+            let (fx, fy) = (x - 64, y - 64);
+            if (0..128).contains(&fx) && (0..128).contains(&fy) {
+                l.1.push(fy as usize * 128 + fx as usize);
+            }
+        });
+        pieces.push((0, Vec::new(), true));
+        p.anvil(|x, y| pieces.last_mut().unwrap().1.push((y - 64) as usize * 128 + (x - 64) as usize));
+        let open: Vec<usize> = pieces.iter().filter(|l| l.2).flat_map(|l| l.1.iter().copied()).collect();
+        let ((plain, none), (left, looks)) = (draw(false), draw(true));
+        assert!(none.is_empty(), "{kind:?}: unpainted, {none:?} were left to the window");
+        assert!(want.iter().all(|w| looks.contains(w)), "{kind:?}: painted, the window was given {looks:?}, not all of {want:?}");
+        assert!(!open.is_empty() && open.iter().all(|&i| plain[i][3] == 255 && left[i][3] == 0), "{kind:?}: the frame did not leave its things' {} pixels open", open.len());
+    }
+}
+
 /// With the painting on (F3), soldiers at the nearest view are left for the
 /// window to paint (`Renderer::figures`, `figure::Look::Soldier`; the owner,
 /// 2026-12-07), each with its own head and armour: a swordsman under an iron

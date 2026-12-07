@@ -860,6 +860,126 @@ def ingots():
         d.rectangle((x, 12, x + 22, 116), fill=(126, 126, 134), outline=(70, 70, 76), width=2)
     return im
 
+# The things by the doors and the smithy's anvil (2026-12-07): each lies
+# with its long side across the picture, as `Pose::yard_things` stamps it
+# along the building's u.
+PALE_WOOD, PALE_EDGE = (176, 150, 112), (120, 96, 66)
+STRAW, STRAW_EDGE = (214, 184, 100), (160, 130, 60)
+
+
+def bench():
+    # A plain bench: a seat of two planks, its legs' ends at either end.
+    im, d = canvas()
+    d.rectangle((4, 48, 124, 80), fill=PALE_WOOD, outline=PALE_EDGE, width=3)
+    d.line((6, 64, 122, 64), fill=PALE_EDGE, width=2)
+    for x in (14, 106):
+        d.rectangle((x, 50, x + 8, 78), fill=PALE_EDGE)
+    return im
+
+
+def washing_line():
+    # A line between two posts, linen pegged along it.
+    im, d = canvas()
+    for x in (2, 116):
+        d.rectangle((x, 56, x + 10, 66), fill=WOOD)
+    d.line((8, 61, 120, 61), fill=ROPE, width=2)
+    for x0, x1, c in ((18, 34, (232, 228, 214)), (38, 56, (90, 110, 150)), (60, 72, (232, 228, 214)),
+                      (76, 94, (170, 70, 60)), (98, 110, (200, 190, 150))):
+        d.rectangle((x0, 54, x1, 74), fill=c, outline=(120, 110, 96), width=1)
+    return im
+
+
+def hay_bale():
+    # A bale of straw, end on: two bands of twine round it.
+    im, d = canvas()
+    d.rectangle((26, 10, 102, 118), fill=STRAW, outline=STRAW_EDGE, width=3)
+    for y in (40, 88):
+        d.line((26, y, 102, y), fill=(140, 110, 60), width=3)
+    for k in range(6):
+        d.line((34 + k * 12, 14, 30 + k * 12, 114), fill=(196, 166, 86), width=1)
+    return im
+
+
+def trough():
+    # A long trough of thick planks, water in it.
+    im, d = canvas()
+    d.rectangle((4, 40, 124, 88), fill=PALE_WOOD, outline=PALE_EDGE, width=3)
+    d.rectangle((16, 52, 112, 76), fill=(70, 100, 116), outline=PALE_EDGE, width=2)
+    return im
+
+
+def woodpile():
+    # Split firewood stacked side by side along it, a stake at each end.
+    im, d = canvas()
+    d.rectangle((6, 48, 122, 80), fill=BARK)
+    for x in range(10, 118, 8):
+        d.rectangle((x, 50, x + 6, 78), fill=CUT if x % 16 == 10 else (150, 110, 70), outline=BARK, width=1)
+    for x in (0, 120):
+        d.rectangle((x, 46, x + 8, 82), fill=WOOD, outline=(80, 60, 40), width=1)
+    return im
+
+
+def chopping_block():
+    # A stump to split logs on: its cut top pale, rings in it, bark round it.
+    im, d = canvas()
+    d.ellipse((12, 12, 116, 116), fill=BARK, outline=(80, 60, 40), width=3)
+    d.ellipse((24, 24, 104, 104), fill=CUT)
+    for r in (28, 18, 8):
+        d.ellipse((64 - r, 64 - r, 64 + r, 64 + r), outline=(160, 120, 80), width=2)
+    d.line((40, 52, 84, 70), fill=(120, 90, 60), width=3)
+    return im
+
+
+def hive():
+    # A box hive of pale boards, its dark lid on top.
+    im, d = canvas()
+    d.rectangle((12, 12, 116, 116), fill=(214, 200, 160), outline=(150, 130, 96), width=4)
+    d.rectangle((38, 38, 90, 90), fill=(110, 80, 50), outline=(80, 60, 40), width=3)
+    for y in (26, 102):
+        d.line((16, y, 112, y), fill=(170, 150, 110), width=2)
+    return im
+
+
+def ale_table():
+    # A table of worn planks, a dark bench along each long side.
+    im, d = canvas()
+    for y in (8, 100):
+        d.rectangle((6, y, 122, y + 20), fill=(110, 76, 48), outline=(70, 50, 34), width=2)
+    d.rectangle((2, 36, 126, 92), fill=(160, 120, 80), outline=(100, 72, 46), width=3)
+    for y in (54, 74):
+        d.line((4, y, 124, y), fill=(120, 88, 56), width=2)
+    return im
+
+
+def log_seat():
+    # A log split along its length, lying flat side up: a seat by a fire.
+    im, d = canvas()
+    d.rounded_rectangle((4, 50, 124, 78), radius=12, fill=BARK, outline=(80, 60, 40), width=2)
+    d.rounded_rectangle((10, 54, 118, 74), radius=8, fill=CUT)
+    for y in (60, 68):
+        d.line((16, y, 112, y), fill=(160, 120, 80), width=1)
+    return im
+
+
+def smoking_rack():
+    # A pole between two posts, strips of meat hung along it to smoke.
+    im, d = canvas()
+    for x in (2, 116):
+        d.rectangle((x, 44, x + 10, 54), fill=WOOD)
+    d.line((8, 49, 120, 49), fill=WOOD, width=4)
+    for k, x in enumerate(range(18, 112, 12)):
+        d.rectangle((x, 46, x + 8, 80 if k % 2 else 74), fill=(130, 40, 36) if k % 2 else (100, 34, 30), outline=(70, 26, 22), width=1)
+    return im
+
+
+def anvil():
+    # A smith's anvil: its dark iron body, the horn to one end, the flat face.
+    im, d = canvas()
+    d.polygon([(4, 64), (34, 46), (110, 46), (124, 52), (124, 76), (110, 82), (34, 82)], fill=(70, 70, 76), outline=(40, 40, 46))
+    d.rectangle((44, 52, 112, 76), fill=(120, 122, 128), outline=(60, 60, 66), width=2)
+    return im
+
+
 PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bones": bones, "skull": skull, "bony_hand": bony_hand, "blade": blade,
          "sheep_0": sheep(WOOL, DARK_FACE), "sheep_1": sheep(CREAM, TAN_FACE),
          "pig_0": pig(PINK, []), "pig_1": pig(PINK, [(52, 60, 9), (76, 88, 11), (60, 100, 6)]),
@@ -874,7 +994,10 @@ PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bo
          "pick": pick, "hammer": hammer, "scythe": scythe, "saw": saw, "paddle": paddle, "scraper": scraper, "knife": knife, "peel": peel, "fork": fork,
          "sack": sack, "basket": basket, "meat": meat, "fish": fish, "hide_roll": hide_roll, "stone": stone, "bucket": bucket, "bundle": bundle,
          "boat": boat(False), "boat_manned": boat(True), "upturned": upturned, "nets": nets, "hen": hen, "dog": dog(False), "dog_lying": dog(True),
-         "open_crate": open_crate, "crate": crate, "loose_heap": loose_heap, "barrel_top": barrel_top, "loaves": loaves, "ingots": ingots}
+         "open_crate": open_crate, "crate": crate, "loose_heap": loose_heap, "barrel_top": barrel_top, "loaves": loaves, "ingots": ingots,
+         "bench": bench, "washing_line": washing_line, "hay_bale": hay_bale, "trough": trough, "woodpile": woodpile,
+         "chopping_block": chopping_block, "hive": hive, "ale_table": ale_table, "log_seat": log_seat,
+         "smoking_rack": smoking_rack, "anvil": anvil}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."

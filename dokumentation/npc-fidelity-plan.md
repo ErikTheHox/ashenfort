@@ -9,7 +9,8 @@ drawn over the painted world.
 villagers' tools and loads ("lets start texturing wild animals, fishing boats, vilagers tools and
 loads. also do the small things on yards and work areas"; *Tools and loads* below), the first of
 four, the boats and the animals about the houses (*Boats and the animals about the houses*
-below) the second, the goods lying out (*Goods* below) the third.**
+below) the second, the goods lying out (*Goods* below) the third, the things by the doors and the
+smithy's anvil (*Yard things* below) the fourth.**
 
 Recommended: **painted cut-out figures seen from straight above** (way A below).
 
@@ -172,9 +173,10 @@ pushed, not pixels drawn); the frames lost are the drawing of some 3,500 small p
 here in software. On a graphics card that is little: they are one picture's pieces, drawn in
 one batch.
 
-Next (the owner, 2026-12-07): the 15 most-seen things on yards and work floors (`painted-plan.md`
-leaves them the frame's); the tools and loads, the boats and the animals about the houses and the
-goods built (below).
+The four the owner asked for on 2026-12-07 are built (below): the tools and loads, the boats and
+the animals about the houses, the goods, the things by the doors. Left the frame's: fences, rails,
+pit props, spoil, a pig's and a horse gin's trough, lanterns, a carpenter's boards, a weaponsmith's
+grindstone and stand, a tannery's vats and the rest of the work floors.
 
 ## Tools and loads (built 2026-12-07)
 
@@ -287,9 +289,52 @@ nearest view with the painting on; further out, and with the painting off, the f
 as before. Test: `painted_goods_are_left_to_the_window`. Screenshots: `goods_parts.png`,
 `goods.png`.
 
+## Yard things (built 2026-12-07)
+
+The fourth of the four: what stands by the doors, which `Pose::yard` stamps into the map as
+pixels (the villagers walk round them), and a smithy's anvil on its work floor. Before building
+it the owner chose "Door-side + anvil (Recommended)" over the door-side things alone or stopping.
+
+**The pictures.** 11 new, each seen from straight above, its long side across the picture: a
+bench, a washing line, a hay bale (end on), a trough, a woodpile, a chopping block, a box hive
+with its dark lid, an alehouse's table with a bench along each side, a fire pit's log seat, a
+smoking rack, an anvil. Plans in `tools/people_plans.py`, painted by `tools/paint_parts.py`, all
+good at the first seed: 110 generations; cells 72 to 82; 537 of the month's left. Barrels,
+crates, a mine's crates of stone (open, the stone in them) and a forager's baskets are the goods'
+pictures.
+
+**Which things.** `Pose::yard_things` is `yard` with each pixel's thing (`Piece`: what it is, a
+number shared by its pixels, whether its long side lies along the building's v): every barrel and
+crate stamped (a house's, a farm's, a warehouse's, a market's, a dock's, a carpenter's, a
+brewery's, a mine's), a farm's water barrel, the workshops' benches and the dark ones on a porch
+and by the town hall's door, a cottage's washing line, a farm's and a stable's hay bales, a sheep
+farm's and a stable's trough, a woodcutter's woodpile and chopping block, a forager's baskets, a
+hunter's smoking rack (its embers stay the frame's: they glow), an alehouse's tables, a fire pit's
+four seats. A farm's hives (`Pose::hives`) and a smithy's or a weaponsmith's anvil (`Pose::anvil`,
+the floor's cells `material` draws it in) too. What `yard` stamps is the same pixel for pixel as
+before (checked for every kind at three poses, three layouts each).
+
+**Only whole.** A thing is painted only where every pixel of it lies on the map as stamped
+(`render::whole_things`): the stamp leaves out the cell a door opens onto and anything under
+another building, and a thing cut so stays the frame's pixels as before - a fire pit's seat on its
+door's side, often a woodcutter's chopping block, a farm's bale under its barn when the farm
+stands on a whole pixel. (A smithy standing on a half pixel has no anvil in the frame either: its
+floor's middle rounds past the anvil's cells - as before.)
+
+**How they are drawn.** The frame leaves a whole thing's pixels open at the nearest view
+(`painted_buildings`, `cut` 4: the ground's painting under them, the kept tiles' too), and
+`things_pass` hands each to `Renderer::beasts` as `figure::THING`: in the middle of its pixels,
+turned with the building (its long side along u or v), as long as it is stamped and a third of a
+pixel more. The window draws it as a good, lit where it lies, with no shadow of its own - the
+frame's shadow of its pixels falls round it for the hour, as a building's does. A dark bench is
+the bench's picture tinted darker, an alehouse's table warmer. The frame's snow on them is not
+drawn. Further out, and with the painting off, the frame draws them as before. Test:
+`painted_yard_things_are_left_to_the_window`. Screenshots: `yard_things_parts.png`,
+`yard_things.png`.
+
 ## The soldiers (built 2026-12-07)
 
-The owner, 2026-12-07: "lets start the renderings for soldiers, and the skeleton army"; his
+The owner, 2026-12-07: "lets start the renderings for soldiers, and the skeleton army"; the
 answers: all of the dead too, a pull request each (the soldiers first), and armour as painted
 bodies of its own, not the cloth tinted.
 
@@ -390,7 +435,7 @@ them as before. Test: `painted_beasts_of_the_dead_are_left_to_the_window`. Scree
 
 ## The animals (built 2026-12-06)
 
-The owner, 2026-12-06: "sheeps and pigs in the game needs a better texture"; his answers:
+The owner, 2026-12-06: "sheeps and pigs in the game needs a better texture"; the answers:
 painted like the people, and sheep, pigs and cattle (horses already had a finer sprite).
 
 **The pictures.** Six, two of each, seen from straight above with the head up the picture: a
@@ -415,7 +460,7 @@ Screenshots in [painted-people/](painted-people/README.md): `animals.png`, `shee
 `pigs_cattle.png`, `animals_1x.png`.
 
 **On the move** (the owner, 2026-12-06: "lets make pigs and sheep move, sheep can stay close
-to eachother like a flock"; his answer: in the pens and in the pastures). `render/herd.rs`,
+to eachother like a flock"; the answer: in the pens and in the pastures). `render/herd.rs`,
 from the time alone as the horse farms' pairs (nothing kept, nothing saved), the same for the
 frame's pixels and the painting's pictures:
 - **A pig** walks from one spot of its fence to another every 9 seconds, at some 5 pixels a
@@ -429,7 +474,7 @@ frame's pixels and the painting's pictures:
   (`herd`'s test). Cattle still go round a spot of their own.
 
 **The horses** (the owner: "the horses also needs a rerender with the new system. we will
-need this for all scenarios with horses"; his answer: every horse, those in a wagon's
+need this for all scenarios with horses"; the answer: every horse, those in a wagon's
 shafts too, the wagons left pixel art; the carts painted the same evening:
 `painted-carts-plan.md`). Two pictures, a bay and a chestnut with a white blaze
 (`tools/people_plans.py`, 30 generations), in the atlas's cells 15 and 16 (its fifth row).
