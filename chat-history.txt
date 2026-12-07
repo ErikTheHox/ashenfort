@@ -5381,6 +5381,9 @@ lets continue looking into ashenfort performance [a picture: the owner's 4,096 m
 == Session dfc5da19 (2026-12-07) ==
 now lets llokinto the cobblestone branch merge it in check it and give me an artifact for how it looks
   (Asked: the branch was a draft waiting for the owner's pick of three painted candidates, only "tight" in the repository and no PixelLab key on this machine - merge with tight, or hold for small or edgy. Merge with tight, as recommended.)
+how is it going stuck?
+half the size of the cobble stone, i mean so it gets 2x dense, so the texture repeast ofthe i want the stone size smaller. like the "Small, not used: about 4.5 px, thinner joints" because of its smaller stone size.
+  (Told: small is only about 10% smaller, half is about 2.5 px. Asked: the way - the tight painting shrunk to half and laid 2 by 2, no PixelLab; the pixel art - kept at 5 px. Both as recommended.)
 
 == Session 1c73e538 (2026-12-07) ==
 lets work on ashenfort, how is the credit line for the pixel lab
@@ -6254,3 +6257,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 10:19 UTC  PR #378: Painted dead: the armoured in rusted helm and plate, the necromancer robed with its light
 2026-12-07 10:32 UTC  PR #379: A faster test run - every test file's tests in one pool across the cores (cargo-nextest; 543 s to 352 s on the 4-core VM), and four slow tests made lighter: one seed a map size for the home hills, two towns of seven days for the blocks, hunters and foragers in one town on a smaller map, a year of households
 2026-12-07 11:00 UTC  PR #381: The painted world fast at 4K - the standing world kept in tiles, lit and drawn by the graphics card, the frame only what moves (a 4K frame at 1:1 from 101 ms to 13, measured on the owner's Windows; --measure)
+2026-12-07 11:09 UTC  PR #382: The painted stone road's cobbles half the size, twice as dense - about 2.5 world pixels, two or so across a road; the plain look keeps its 5 px cobbles
