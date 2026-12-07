@@ -529,6 +529,179 @@ def crow(open_wings):
     return draw
 
 
+
+# The villagers' tools and loads (2026-12-07, npc-fidelity-plan.md, *Tools
+# and loads*). A tool as the axe: its handle up the middle of the picture,
+# held at the foot (row 116), its head at the top (row 6); drawn as long as
+# the swing reaches, as wide as a figure. A load as the logs: what is carried
+# in both arms ahead of the body, its far side up the picture.
+STEEL_DARK, ASH, TINE = (96, 98, 106), (150, 116, 76), (120, 120, 126)
+
+
+def pick():
+    # A miner's pick: an iron head across the top, pointed both ends.
+    im, d = canvas()
+    d.rectangle((60, 22, 68, 116), fill=WOOD)
+    d.polygon([(10, 26), (40, 12), (64, 10), (88, 12), (118, 26), (88, 22), (64, 24), (40, 22)], fill=IRON)
+    d.rectangle((58, 10, 70, 28), fill=STEEL_DARK)
+    return im
+
+
+def hammer():
+    # A builder's and smith's hammer: a short haft, a heavy head across it.
+    im, d = canvas()
+    d.rectangle((60, 30, 68, 116), fill=WOOD)
+    d.rectangle((40, 6, 88, 34), fill=IRON)
+    d.rectangle((40, 6, 48, 34), fill=STEEL_DARK)
+    return im
+
+
+def scythe():
+    # A scythe: a long snath up the picture, the curved blade at its top
+    # sweeping out to the left, a grip half way.
+    im, d = canvas()
+    d.rectangle((60, 12, 68, 116), fill=ASH)
+    d.rectangle((52, 62, 76, 68), fill=WOOD)
+    d.polygon([(66, 8), (50, 6), (30, 8), (12, 14), (4, 22), (20, 18), (40, 16), (66, 18)], fill=IRON)
+    d.line((6, 21, 30, 15, 50, 14, 64, 14), fill=(176, 178, 186), width=2)
+    return im
+
+
+def saw():
+    # A carpenter's saw: a broad steel blade up the picture, its teeth down
+    # the left edge, the wooden handle at the foot.
+    im, d = canvas()
+    d.polygon([(56, 6), (78, 6), (82, 86), (52, 86)], fill=IRON)
+    for y in range(8, 86, 6):
+        d.polygon([(56 - (y - 6) * 4 // 80, y), (50 - (y - 6) * 4 // 80, y + 3), (56 - (y - 6) * 4 // 80, y + 6)], fill=STEEL_DARK)
+    d.rounded_rectangle((50, 84, 82, 116), radius=6, fill=WOOD)
+    d.rectangle((60, 92, 72, 108), fill=(255, 255, 255))
+    return im
+
+
+def paddle():
+    # A brewer's and tanner's stirring paddle: a long pole, a flat blade.
+    im, d = canvas()
+    d.rectangle((60, 40, 68, 116), fill=WOOD)
+    d.rounded_rectangle((50, 6, 78, 46), radius=6, fill=ASH)
+    return im
+
+
+def scraper():
+    # A tanner's fleshing knife: a curved blade across the top, a short haft.
+    im, d = canvas()
+    d.rectangle((60, 30, 68, 116), fill=WOOD)
+    d.arc((24, 4, 104, 60), 200, 340, fill=IRON, width=12)
+    return im
+
+
+def knife():
+    # A knife: a short blade, its point up, a wooden handle.
+    im, d = canvas()
+    d.polygon([(60, 70), (60, 14), (64, 6), (70, 18), (70, 70)], fill=IRON)
+    d.rectangle((58, 70, 72, 116), fill=WOOD)
+    return im
+
+
+def peel():
+    # A baker's peel: a long pole, a broad flat board at its end.
+    im, d = canvas()
+    d.rectangle((60, 40, 68, 116), fill=ASH)
+    d.rounded_rectangle((38, 6, 90, 46), radius=10, fill=(196, 166, 120))
+    return im
+
+
+def fork():
+    # A pitchfork: a long haft, three iron tines at its end.
+    im, d = canvas()
+    d.rectangle((60, 34, 68, 116), fill=ASH)
+    d.rectangle((42, 30, 86, 38), fill=TINE)
+    for x in (44, 61, 78):
+        d.polygon([(x, 34), (x + 6, 34), (x + 4, 6), (x + 2, 6)], fill=TINE)
+    return im
+
+
+SACKCLOTH, SACK_TIE = (224, 210, 172), (160, 140, 100)
+
+
+def sack():
+    # A full sack, tied at its far end (painted.rs tints it to what is in it).
+    im, d = canvas()
+    d.rounded_rectangle((22, 24, 106, 116), radius=30, fill=SACKCLOTH, outline=SACK_TIE, width=3)
+    d.polygon([(52, 26), (64, 8), (76, 26)], fill=SACKCLOTH, outline=SACK_TIE)
+    d.rectangle((54, 22, 74, 28), fill=SACK_TIE)
+    return im
+
+
+def basket():
+    # A round wicker basket heaped with mushrooms and berries.
+    im, d = canvas()
+    d.ellipse((10, 10, 118, 118), fill=(150, 110, 60), outline=(100, 70, 40), width=6)
+    for (x, y, r) in ((44, 46, 16), (80, 40, 14), (70, 76, 18), (40, 84, 12), (90, 86, 10)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(196, 150, 100), outline=(130, 90, 60), width=2)
+    for (x, y) in ((58, 56), (62, 62), (54, 64), (96, 60), (100, 66), (30, 64), (60, 100), (66, 96)):
+        d.ellipse((x - 5, y - 5, x + 5, y + 5), fill=(120, 30, 50))
+    d.arc((20, 20, 108, 108), 250, 290, fill=(100, 70, 40), width=8)
+    return im
+
+
+def meat():
+    # A haunch of meat, the bone's end showing at the near side.
+    im, d = canvas()
+    d.ellipse((22, 8, 106, 100), fill=(160, 60, 52), outline=(110, 40, 36), width=3)
+    d.ellipse((40, 24, 80, 60), fill=(236, 214, 200))
+    d.rectangle((58, 96, 70, 118), fill=(232, 222, 200))
+    d.ellipse((54, 108, 74, 124), fill=(232, 222, 200))
+    return im
+
+
+def fish():
+    # Three fish strung by their gills, heads up the picture.
+    im, d = canvas()
+    for x, top in ((40, 10), (64, 4), (88, 12)):
+        d.ellipse((x - 11, top, x + 11, top + 84), fill=(170, 184, 192), outline=(100, 110, 120), width=2)
+        d.polygon([(x, top + 80), (x - 12, top + 104), (x + 12, top + 104)], fill=(140, 150, 160))
+        d.ellipse((x - 4, top + 10, x + 2, top + 16), fill=(30, 30, 34))
+    d.line((30, 22, 98, 22), fill=ROPE, width=3)
+    return im
+
+
+def hide_roll():
+    # A rolled hide of leather, tied round twice, lying across the arms.
+    im, d = canvas()
+    d.rounded_rectangle((8, 40, 120, 88), radius=22, fill=(150, 96, 56), outline=(100, 60, 34), width=3)
+    d.ellipse((4, 40, 30, 88), fill=(176, 120, 76), outline=(100, 60, 34), width=3)
+    for x in (44, 90):
+        d.rectangle((x, 38, x + 6, 90), fill=ROPE)
+    return im
+
+
+def stone():
+    # A squared block of stone, its top face lit.
+    im, d = canvas()
+    d.polygon([(18, 30), (104, 20), (112, 96), (24, 108)], fill=(140, 138, 132), outline=(96, 94, 90))
+    d.polygon([(18, 30), (104, 20), (100, 34), (24, 42)], fill=(170, 168, 160))
+    return im
+
+
+def bucket():
+    # A wooden bucket full of water, iron hoops, a rope handle across it.
+    im, d = canvas()
+    d.ellipse((14, 14, 114, 114), fill=(120, 86, 56), outline=(70, 70, 76), width=6)
+    d.ellipse((26, 26, 102, 102), fill=(96, 140, 180))
+    d.line((14, 64, 114, 64), fill=ROPE, width=4)
+    return im
+
+
+def bundle():
+    # All a family owns tied up in a blanket, its knot at the top.
+    im, d = canvas()
+    d.rounded_rectangle((14, 30, 114, 116), radius=24, fill=(198, 170, 120), outline=(140, 110, 70), width=3)
+    d.line((18, 70, 110, 76), fill=(140, 110, 70), width=3)
+    d.polygon([(48, 34), (64, 10), (80, 34)], fill=(180, 150, 100), outline=(140, 110, 70))
+    d.ellipse((56, 20, 72, 36), fill=(160, 130, 86))
+    return im
+
 PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bones": bones, "skull": skull, "bony_hand": bony_hand, "blade": blade,
          "sheep_0": sheep(WOOL, DARK_FACE), "sheep_1": sheep(CREAM, TAN_FACE),
          "pig_0": pig(PINK, []), "pig_1": pig(PINK, [(52, 60, 9), (76, 88, 11), (60, 100, 6)]),
@@ -539,7 +712,9 @@ PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bo
          "helm": helm, "hood": hood, "sword": sword, "shield": shield, "plank_shield": plank_shield,
          "bow": bow, "spear": spear, "staff": staff, "mail": mail, "leather": leather,
          "rusty_helm": rusty_helm, "rusty_plate": rusty_plate, "robe": robe,
-         "giant": giant, "club": club, "hound": hound, "bloated": bloated, "crow": crow(True), "crow_shut": crow(False)}
+         "giant": giant, "club": club, "hound": hound, "bloated": bloated, "crow": crow(True), "crow_shut": crow(False),
+         "pick": pick, "hammer": hammer, "scythe": scythe, "saw": saw, "paddle": paddle, "scraper": scraper, "knife": knife, "peel": peel, "fork": fork,
+         "sack": sack, "basket": basket, "meat": meat, "fish": fish, "hide_roll": hide_roll, "stone": stone, "bucket": bucket, "bundle": bundle}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."

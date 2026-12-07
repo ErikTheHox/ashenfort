@@ -470,6 +470,31 @@ const HAIR: [f32; 3] = [62.0, 44.0, 30.0];
 const SKIN: [f32; 3] = [147.0, 113.0, 89.0];
 /// World pixels of a tool to a pixel of the frame figure's (`figure::swing`).
 const TOOL_PX: f32 = 1.5;
+/// The villagers' tools and loads (2026-12-07): a tool each its picture as
+/// the axe is, its handle's foot at the hand - a miner's pick, the hammer,
+/// the scythe, the saw, the stirring paddle, the tanner's scraper, the
+/// knife, the baker's peel, the pitchfork - and the loads carried in the
+/// arms, each its picture as the logs are (`figure::FOOD_LOAD` and on): a
+/// sack (tinted to what is in it: `SACK_OWN`), a basket, meat, fish, a roll
+/// of leather, a block of stone, a bucket, a bundle.
+const PICK: usize = 42;
+const HAMMER: usize = 43;
+const SCYTHE: usize = 44;
+const SAW: usize = 45;
+const PADDLE: usize = 46;
+const SCRAPER: usize = 47;
+const KNIFE: usize = 48;
+const PEEL: usize = 49;
+const FORK: usize = 50;
+const SACK: usize = 51;
+const BASKET: usize = 52;
+const MEAT: usize = 53;
+const FISH: usize = 54;
+const HIDE_ROLL: usize = 55;
+const STONE: usize = 56;
+const BUCKET: usize = 57;
+const BUNDLE: usize = 58;
+const SACK_OWN: [f32; 3] = [174.0, 153.0, 122.0];
 /// The animals' first cell (`figure::Beast`: by kind, two pictures each),
 /// and how many world pixels each kind's cell is drawn across (times the
 /// beast's `scale`): a sheep or a pig some 5 from nose to tail, a cow 7, a
@@ -2389,11 +2414,26 @@ impl Painted {
             part(cell(hand), at(grip.0, grip.1), (whole, whole), p.heading, lit([1.0; 3]));
             part(cell(body), (x, y), (whole, whole), p.heading + turn, lit(body_c));
             if let Some(c) = f.load {
-                // Logs as a bundle across the arms; else a sack in the colour of what is in it.
-                if c == figure::WOOD_LOAD {
-                    part(cell(LOGS), at(0.0, 1.4), (whole * 0.45, whole * 0.45), p.heading + FRAC_PI_2, lit([1.0; 3]));
-                } else {
-                    part(cell(HAND), at(0.0, 1.3), (whole * 1.8, whole * 1.8), p.heading, lit(tint(c, SKIN)));
+                // Logs as a bundle across the arms; a smith's bar across
+                // them, dark and reddened; the others each its picture (the
+                // far side ahead), else a sack in the colour of what is in it.
+                let load = match c {
+                    figure::WOOD_LOAD => None,
+                    figure::BAR_LOAD => None,
+                    figure::FOOD_LOAD => Some((BASKET, [1.0; 3])),
+                    figure::MEAT_LOAD => Some((MEAT, [1.0; 3])),
+                    figure::FISH_LOAD => Some((FISH, [1.0; 3])),
+                    figure::LEATHER_LOAD => Some((HIDE_ROLL, [1.0; 3])),
+                    figure::STONE_LOAD => Some((STONE, [1.0; 3])),
+                    figure::BUCKET_LOAD => Some((BUCKET, [1.0; 3])),
+                    figure::BUNDLE_LOAD => Some((BUNDLE, [1.0; 3])),
+                    _ => Some((SACK, tint(c, SACK_OWN))),
+                };
+                match load {
+                    // (Held out ahead of the hands, so the head hides little of it.)
+                    Some((k, c)) => part(cell(k), at(0.0, 1.9), (whole * 0.5, whole * 0.5), p.heading, lit(c)),
+                    None if c == figure::WOOD_LOAD => part(cell(LOGS), at(0.0, 1.4), (whole * 0.45, whole * 0.45), p.heading + FRAC_PI_2, lit([1.0; 3])),
+                    None => part(haft, at(0.0, 1.9), (16.0 * PART_SCALE, 2.8), p.heading + FRAC_PI_2, lit([1.0, 0.78, 0.66])),
                 }
             }
             // A shield on the left arm, ahead of it, its face tilted to the
@@ -2410,12 +2450,18 @@ impl Painted {
             // A tool from the hand: the axe or the blade its own picture,
             // the hilt at the hand (each 110 of its pixels long, the grip at
             // 116); the rest a wooden haft. Seen end on, shorter.
-            let blade = if f.act == Act::Chop {
-                Some(AXE)
-            } else if f.act == Act::Slash || f.kit == Kit::Sword {
-                Some(if bony { BLADE } else { SWORD })
-            } else {
-                None
+            let blade = match f.act {
+                Act::Chop => Some(if f.kit == Kit::Pick { PICK } else { AXE }),
+                _ if f.act == Act::Slash || f.kit == Kit::Sword => Some(if bony { BLADE } else { SWORD }),
+                Act::Hammer => Some(HAMMER),
+                Act::Mow => Some(SCYTHE),
+                Act::Saw => Some(SAW),
+                Act::Stir => Some(PADDLE),
+                Act::Scrape => Some(SCRAPER),
+                Act::Whittle => Some(KNIFE),
+                Act::Peel => Some(PEEL),
+                Act::Pitch => Some(FORK),
+                _ => None,
             };
             let held = tool.or((f.kit == Kit::Sword).then_some((0.0, 3.0)));
             if let Some((r, a)) = held.filter(|(r, a)| r.hypot(*a) > 0.05) {

@@ -16543,6 +16543,35 @@ fn painted_people_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
 
+/// With the painting on (F3), a quarryman cutting at the face is handed to
+/// the window swinging a pick (`figure::Kit::Pick`), not a woodcutter's axe,
+/// and a villager carrying stone holds a block of it (`figure::STONE_LOAD`;
+/// the owner, 2026-12-07: the villagers' tools and loads painted).
+#[test]
+fn painted_quarrymen_swing_a_pick() {
+    use ashenfort::render::figure::{self, Act, Kit};
+    use ashenfort::render::{Camera, Frame, Renderer};
+    use ashenfort::sim::building::QUARRY_SPOTS;
+    use ashenfort::sim::npc::{Cargo, Npc, State};
+    let mut game = Game::with_world(World::blank(256), 1);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 40.5, y: 40.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.world.nodes.push((128.5, 128.5, Kind::Mine.quarries().unwrap()));
+    let q = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Mine, x: 128.5, y: 128.5, dx: 0.0, dy: 1.0 }).unwrap();
+    let (x, y) = game.buildings[q as usize].as_ref().unwrap().pose.yard_point(QUARRY_SPOTS[0].stand);
+    let grown = -(CHILD_DAYS as i32) - 1;
+    let mut cutter = Npc::new(1, x, y, grown, 1_000_000);
+    (cutter.job, cutter.state, cutter.tx, cutter.ty) = (q, State::Work, x, y);
+    let mut carrier = Npc::new(2, 128.0, 150.0, grown, 1_000_000);
+    (carrier.cargo, carrier.carry) = (Cargo::Stone, 1);
+    game.npcs.extend([cutter, carrier]);
+    let mut r = Renderer::new();
+    r.painted = true;
+    r.render(&game, &Camera { x: 128.0, y: 136.0, zoom: 1 }, &mut Frame::new(96, 96), 0.0);
+    let figs: Vec<_> = r.figures.iter().map(|p| (p.fig.act == Act::Chop, p.fig.kit, p.fig.load)).collect();
+    assert!(figs.contains(&(true, Kit::Pick, None)), "no quarryman swinging a pick among {figs:?}");
+    assert!(figs.iter().any(|f| f.2 == Some(figure::STONE_LOAD)), "no one carrying stone among {figs:?}");
+}
+
 /// With the painting on (F3), soldiers at the nearest view are left for the
 /// window to paint (`Renderer::figures`, `figure::Look::Soldier`; the owner,
 /// 2026-12-07), each with its own head and armour: a swordsman under an iron

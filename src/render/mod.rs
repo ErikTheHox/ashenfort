@@ -3039,23 +3039,23 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             // In a bucket line every other one holds a bucket, by turns.
             let bucket = n.state == State::Fire && n.next >= n.path.len() && (n.tx - n.x).hypot(n.ty - n.y) <= 1.0 && ((time * 2.0) as u32 + n.work) % 2 == 0;
             let load = if bucket {
-                Some([96, 140, 180])
+                Some(figure::BUCKET_LOAD)
             } else if n.bundle && n.carry == 0 {
-                Some([198, 170, 120])
+                Some(figure::BUNDLE_LOAD)
             } else if yard_work.is_some_and(|(_, at)| !at) {
                 // A bar to the forge, the hot work to the anvil and trough,
                 // the tool to the rack.
-                Some([150, 92, 70])
+                Some(figure::BAR_LOAD)
             } else {
                 None
             };
             let load = load.or((n.carry > 0).then_some(match n.cargo {
                 Cargo::Wood => figure::WOOD_LOAD,
-                Cargo::Food => [176, 128, 74],
-                Cargo::Meat => [150, 62, 52],
-                Cargo::Fish => [170, 184, 192],
-                Cargo::Leather => [150, 96, 56],
-                Cargo::Stone => [140, 138, 132],
+                Cargo::Food => figure::FOOD_LOAD,
+                Cargo::Meat => figure::MEAT_LOAD,
+                Cargo::Fish => figure::FISH_LOAD,
+                Cargo::Leather => figure::LEATHER_LOAD,
+                Cargo::Stone => figure::STONE_LOAD,
                 _ => [222, 200, 140],
             }));
             let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
@@ -3064,7 +3064,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             // while shooting.
             let up = game.on_tower(n).is_some();
             let shooting = n.state == State::Shoot;
-            let kit = if up || shooting || (n.bow && matches!(act, Act::Walk | Act::Stand)) { Kit::Bow } else if watch && n.adult(day) { Kit::Sword } else { Kit::None };
+            let kit = if up || shooting || (n.bow && matches!(act, Act::Walk | Act::Stand)) { Kit::Bow } else if watch && n.adult(day) { Kit::Sword } else if yard_work == Some((Labour::Pick, true)) { Kit::Pick } else { Kit::None };
             let act = if shooting || (up && game.skeletons.iter().any(|d| (d.x - n.x).hypot(d.y - n.y) < crate::config::BOW_RANGE * crate::config::TOWER_REACH)) { Act::Shoot } else { act };
             let face = if up || shooting { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
             let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
