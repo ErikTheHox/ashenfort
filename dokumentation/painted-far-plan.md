@@ -284,11 +284,27 @@ reach further the nearer - handed over in rows 38, the trees 11 to 27); the firs
 frame's size is seen its seven textures are made besides (110 ms more at 4K: `Ground::spare`
 keeps them by size after).
 
+**Gliding as fast as the keys pan** (2026-12-07, after the above; 17 frame pixels a frame at
+4K from 1:1 out - the measure's gliding leg since, it was 6): the slowest frame in a hundred
+was 31 ms at 1:1 against a mean of 15.5, and what it went on was not the tiles but the
+trees' pieces (`woods`), 11 to 39 ms of it: while the season turns there is always a stale
+piece in view, the pieces round the view came after the stale ones and were never reached, so
+each row of them came into view bare and was painted at once. Now:
+
+- the pieces round the view not painted yet come before the stale ones, with a quarter of a
+  frame's share (`Woods::keep`);
+- the tiles of the ring round the view are made ahead, `KEPT_AHEAD` (12) a frame (`Kept::keep`;
+  the buffers a tile more on every side), and their masks with them;
+- a tile whose edge alone is to soften into a tile newly kept beside it (`Have::near`, in place
+  of making every neighbour of a new tile again at once) and a tile round the view have their
+  masks made 12 a frame; only a tile in view made since is done at once.
+
+Gliding, ms a frame and the slowest in a hundred: 4:1 7.3 and 18 (was 27); 2:1 10.4 and 21
+(27); 1:1 16.5 and 24 (15.5 and 31); 1:2 13.6 and 17 (12.4 and 22); 1:4 9.2 and 14 (18);
+1:8 7.3 and 12 (13).
+
 **Still open**:
 
-- Gliding, a row of tiles comes into view at once - 30 made and 60 masks in one frame, 12 to
-  17 ms more every twentieth frame at 6 pixels a frame (the slowest in a hundred 19 to 33).
-  Tiles a ring round the view made ahead, a few a frame, would spread it.
 - The step of the zoom, above: the tiles of the steps to either side made ahead, or the old
   step's shown stretched till the new one's are made.
 - Rain and snow as the card's, so the frame stays clear in them.

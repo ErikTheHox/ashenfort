@@ -474,8 +474,9 @@ drawing, the interface, each upload, the painting's parts, the card's work), the
 figures that count are the owner's Windows; from WSL the Windows build runs natively from a
 folder on a Windows drive: `./ashenfort.exe --measure --painted --save owner.fd`.
 At each view the first 120 frames are not measured, then 150 with the view still and 150 with
-it gliding 6 frame pixels a frame, out and back: the mean, the slowest in a hundred and the
-slowest of each. With it: `--shots DIR` holds the game paused, every frame a sixtieth of a
+it gliding as fast as the keys pan (17 frame pixels a frame at 4K from 1:1 out; `--glide N`: N
+of them), out and back, every view from where the first stood: the mean, the slowest in a hundred and the
+slowest of each, and what the slowest frame went on. With it: `--shots DIR` holds the game paused, every frame a sixtieth of a
 second, and writes a picture of the window at each view (`DIR/view_K.png`) - two builds'
 pictures, or one build's with and without a switch, are then compared pixel for pixel;
 `--run-on TICKS` runs the game on first (3,600 from midnight: noon; the paths are found on other

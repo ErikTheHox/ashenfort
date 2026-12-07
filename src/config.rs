@@ -3189,6 +3189,9 @@ pub const TRAIL_LENGTH: usize = 40;
 /// the hour's shadows) shows that late at the most: half a second at 60
 /// frames a second.
 pub const KEPT_TILE: usize = 128;
+/// How many tiles of the ring round the view are made ahead a frame
+/// (`render::kept`).
+pub const KEPT_AHEAD: usize = 12;
 pub const KEPT_ROUND: usize = 30;
 
 // --- Rendering -------------------------------------------------------------

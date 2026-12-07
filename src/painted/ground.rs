@@ -27,6 +27,9 @@ struct Have {
     used: u8,
     /// Whether any of its pixels is solid (`base`).
     solid: bool,
+    /// Which of the eight tiles round it were kept when its masks were
+    /// made (a bit each): its edge is softened into them.
+    near: u8,
 }
 
 #[derive(Default)]
@@ -222,22 +225,20 @@ impl Ground {
         let across = size.0 / T;
         let slot_of = |(tx, ty): (i32, i32)| ty.rem_euclid((size.1 / T) as i32) as usize * across + tx.rem_euclid(across as i32) as usize;
         let view = kept.view_tiles();
-        let mut todo: Vec<((i32, i32), u32)> = Vec::new();
-        let mut beside: Vec<(i32, i32)> = Vec::new();
+        // (Those made since, and those with another tile kept beside them.)
+        let near_of = |tile: (i32, i32)| (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy))).filter(|&d| d != (0, 0)).enumerate().fold(0u8, |a, (k, (dx, dy))| a | (kept.holds((tile.0 + dx, tile.1 + dy)) as u8) << k);
+        // At once, those in view made since; a few a frame, those round the
+        // view and those whose edge alone is to soften into another tile.
+        let (mut todo, mut later): (Vec<((i32, i32), u32)>, Vec<((i32, i32), u32)>) = (Vec::new(), Vec::new());
         for &(tile, stamp) in &view {
             let have = self.have[slot_of(tile)];
-            if (have.tile, have.stamp) != (Some(tile), stamp) {
+            if (have.tile, have.stamp) != (Some(tile), stamp) && kept.shows(tile) {
                 todo.push((tile, stamp));
-                if have.tile != Some(tile) {
-                    beside.extend((-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (tile.0 + dx, tile.1 + dy))).filter(|&n| n != tile));
-                }
+            } else if (have.tile, have.stamp, have.near) != (Some(tile), stamp, near_of(tile)) {
+                later.push((tile, stamp));
             }
         }
-        for &(tile, stamp) in &view {
-            if beside.contains(&tile) && !todo.iter().any(|t| t.0 == tile) {
-                todo.push((tile, stamp));
-            }
-        }
+        todo.extend(later.into_iter().take(ashenfort::config::KEPT_AHEAD));
         if todo.is_empty() {
             return;
         }
@@ -253,7 +254,7 @@ impl Ground {
                 let rows = || (0..T).map(|row| &kept.px[first + row * size.0..][..T]);
                 let solid = rows().any(|row| row.iter().any(|p| p[3] != 0));
                 let base = solid.then(|| rows().flat_map(|row| row.as_flattened()).copied().collect());
-                Made { slot, have: Have { tile: Some(tile), stamp, used, solid }, lands, light, base }
+                Made { slot, have: Have { tile: Some(tile), stamp, used, solid, near: near_of(tile) }, lands, light, base }
             })
             .collect();
         drop(span);

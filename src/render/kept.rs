@@ -143,11 +143,19 @@ impl Kept {
         ((at.0.div_euclid(t), (at.0 + frame.0 as i32 - 1).div_euclid(t)), (at.1.div_euclid(t), (at.1 + frame.1 as i32 - 1).div_euclid(t)))
     }
 
+    /// Whether the frame shows tile `tile` of the map.
+    pub fn shows(&self, (tx, ty): (i32, i32)) -> bool {
+        let ((x0, x1), (y0, y1)) = Self::view(self.at, self.frame);
+        tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1
+    }
+
     /// The tiles of the map the frame shows, and which making each is of
     /// (another number each time a tile is made).
+    /// With them, the tiles of the ring round the view made ahead.
     pub fn view_tiles(&self) -> Vec<((i32, i32), u32)> {
         let ((x0, x1), (y0, y1)) = Self::view(self.at, self.frame);
-        (y0..=y1).flat_map(|ty| (x0..=x1).map(move |tx| (tx, ty))).map(|tile| (tile, self.slots[self.slot(tile)].stamp)).collect()
+        let seen = move |(tx, ty): (i32, i32)| tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1;
+        (y0 - 1..=y1 + 1).flat_map(|ty| (x0 - 1..=x1 + 1).map(move |tx| (tx, ty))).filter(|&tile| seen(tile) || self.holds(tile)).map(|tile| (tile, self.slots[self.slot(tile)].stamp)).collect()
     }
 
     /// Which of the land's codes the frame's tiles bear (bit c).
@@ -179,7 +187,8 @@ impl Kept {
         let z = cam.zoom;
         // (A tile more than the frame is across: it does not begin on one.)
         let fit = |n: usize| {
-            let tiles = n.div_ceil(T) + 1;
+            // (And one more on either side, made ahead: `KEPT_AHEAD`.)
+            let tiles = n.div_ceil(T) + 3;
             // (A browser's textures repeat only at a power of two.)
             if IN_BROWSER { tiles.next_power_of_two() } else { tiles }
         };
@@ -205,8 +214,8 @@ impl Kept {
             for (x, y, r) in [was, is].into_iter().flatten().map(|s| s.1) {
                 let span = (T as i32 * z) as f32;
                 let tile = |v: f32| (v / span).floor() as i32;
-                for ty in tile(y - r).max(y0)..=tile(y + r).min(y1) {
-                    for tx in tile(x - r).max(x0)..=tile(x + r).min(x1) {
+                for ty in tile(y - r).max(y0 - 1)..=tile(y + r).min(y1 + 1) {
+                    for tx in tile(x - r).max(x0 - 1)..=tile(x + r).min(x1 + 1) {
                         let slot = self.slot((tx, ty));
                         self.slots[slot].urgent = true;
                     }
@@ -233,6 +242,19 @@ impl Kept {
                 rest.push(tile);
             }
         }
+        // And ahead of the view, the ring of tiles round it, a few a frame:
+        // gliding, a row of them comes into view made already - made as it
+        // came, thirty at once, it was a frame twice as long every time.
+        let ring = (y0 - 1..=y1 + 1).flat_map(|ty| (x0 - 1..=x1 + 1).map(move |tx| (tx, ty))).filter(|&(tx, ty)| tx < x0 || tx > x1 || ty < y0 || ty > y1);
+        let ahead: Vec<(i32, i32)> = ring
+            .filter(|&tile| {
+                let s = self.slots[self.slot(tile)];
+                s.key != Some(tile) || s.urgent
+            })
+            .take(crate::config::KEPT_AHEAD)
+            .collect();
+        crate::probe::add("kept: of them ahead", ahead.len() as f64);
+        todo.extend(ahead);
         let share = view.len().div_ceil(KEPT_ROUND);
         for k in 0..share.min(rest.len()) {
             let tile = rest[(self.turn + k) % rest.len()];
