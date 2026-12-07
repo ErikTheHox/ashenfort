@@ -26,12 +26,17 @@ use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapF
 use macroquad::prelude::*;
 use rayon::prelude::*;
 
+mod ground;
+mod lit;
 mod woods;
 
 /// `--trees-each-frame`: each tree drawn each frame and the woods a
 /// texture from afar, as before the trees were kept on the graphics card
 /// in pieces (`woods`, 2026-12-06) - to compare the two.
 pub static EACH_FRAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// `--ground-each-frame`: the standing world worked out every frame, as
+/// before 2026-12-07, not kept in tiles (`render::kept`): to compare.
+pub static GROUND_EACH_FRAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The engine's quads, as its own shader takes them: the place on the
 /// texture and the colour they are drawn in.
@@ -71,6 +76,7 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform vec4 kept;
 uniform vec3 grass_season;
 uniform vec3 earth_season;
 uniform vec3 grass_mean;
@@ -87,7 +93,7 @@ void main() {
     vec3 d = calm(min(texture2D(earth, (w + vec2(37.0, 71.0)) / tile).rgb * earth_season, 1.0), earth_mean, earth_keep);
     float broad = texture2D(tone, w / (tile * 5.0)).r;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
-    float bare = texture2D(Texture, uv).a;
+    float bare = texture2D(Texture, kept.xy + uv * kept.zw).a;
     float t = clamp((bare - 0.5 + (fine - 0.5) * 0.5) * 3.0 + 0.5, 0.0, 1.0);
     gl_FragColor = vec4(mix(g * (0.86 + 0.22 * broad + 0.08 * fine), d, t), 1.0);
 }";
@@ -158,6 +164,7 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform vec4 kept;
 uniform float blur;
 uniform vec4 keep;
 uniform vec3 tint_a;
@@ -166,7 +173,7 @@ uniform vec3 tint_c;
 uniform vec3 tint_d;
 void main() {
     vec2 w = origin + uv * span;
-    vec4 k = texture2D(Texture, uv) * keep;
+    vec4 k = texture2D(Texture, kept.xy + uv * kept.zw) * keep;
     float cover = k.r + k.g + k.b + k.a;
     vec3 f = texture2D(a, w / tile, blur).rgb * tint_a * k.r + texture2D(b, (w + vec2(53.0, 29.0)) / tile, blur).rgb * tint_b * k.g
         + texture2D(c, (w + vec2(19.0, 83.0)) / tile, blur).rgb * tint_c * k.b + texture2D(d, (w + vec2(71.0, 7.0)) / tile, blur).rgb * tint_d * k.a;
@@ -197,11 +204,13 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform vec4 kept;
 uniform vec3 tint;
 void main() {
     vec2 w = origin + uv * span;
-    vec4 k = texture2D(Texture, uv);
-    float rag = (texture2D(tone, w / 160.0 + vec2(0.31, 0.57)).r - 0.5) * 0.3;
+    vec4 k = texture2D(Texture, kept.xy + uv * kept.zw);
+    // (No ragged edge where no seam is near: on plain rock, no veins.)
+    float rag = (texture2D(tone, w / 160.0 + vec2(0.31, 0.57)).r - 0.5) * 0.3 * min((k.r + k.g) * 8.0, 1.0);
     vec4 c = texture2D(coal, w / tile);
     vec4 i = texture2D(iron, w / tile);
     float ac = clamp((c.a - 1.0 + min(k.r + rag, k.b)) * 10.0, 0.0, 1.0);
@@ -231,11 +240,12 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform vec4 kept;
 uniform vec2 drift;
 uniform float frozen;
 void main() {
     vec2 w = origin + uv * span;
-    vec4 k = texture2D(Texture, uv);
+    vec4 k = texture2D(Texture, kept.xy + uv * kept.zw);
     float cover = k.r + k.g + k.a;
     vec2 a = (w + drift) / tile;
     vec2 b = (w - drift.yx + vec2(41.0, 17.0)) / (tile * 1.25);
@@ -279,9 +289,10 @@ varying vec2 at;
 varying vec4 color;
 uniform sampler2D Texture;
 uniform sampler2D mask;
+uniform vec4 kept;
 void main() {
     vec4 c = texture2D(Texture, vec2(uv.x, clamp(uv.y, 0.004, 0.996))) * color;
-    float k = texture2D(mask, at).b;
+    float k = texture2D(mask, kept.xy + at * kept.zw).b;
     gl_FragColor = vec4(c.rgb, c.a * clamp((k - 0.5) * 4.0 + 0.5, 0.0, 1.0));
 }";
 
@@ -341,8 +352,91 @@ uniform sampler2D fog;
 uniform vec2 fog_at;
 uniform vec2 fog_span;
 uniform float fog_light;
+uniform vec4 kept;
+uniform float by_card;
+//LIGHT
 void main() {
-    vec3 c = texture2D(painting, vec2(uv.x, 1.0 - uv.y)).rgb * texture2D(Texture, uv).rgb;
+    vec3 l = texture2D(Texture, kept.xy + uv * kept.zw).rgb;
+    if (by_card > 0.5) {
+        l = lit(l, 0.0);
+    }
+    vec3 c = texture2D(painting, vec2(uv.x, 1.0 - uv.y)).rgb * l;
+    vec2 f = texture2D(fog, fog_at + uv * fog_span).rg;
+    vec3 dim = (c + dot(c, vec3(77.0, 150.0, 29.0) / 256.0)) * fog_light;
+    gl_FragColor = vec4(mix(dim, c, f.r) * f.g, 1.0);
+}";
+
+/// What the card makes of the light at a pixel while the ground is kept
+/// (`lit`; in `SHADE` and `SOLID` for `//LIGHT`), as `clouds_pass` and
+/// `light_pass` make it for the frame: `l` - the land's own light there, or
+/// a solid pixel's colour - under the clouds' shadows (`noise`, drifted;
+/// `cloud` their edge and depth; none beyond the map), in the hour's light
+/// (`ambient`) and the firelight (`glow`, 1.2 as 1), darker toward the
+/// corners, and under the status overlay (`shown`). `banded`: the
+/// firelight and the murk cut into the frame's dithered steps (`bayer`), for
+/// a solid pixel; smooth for the painting. `view`: the world under the
+/// frame's first pixel less the clouds' drift, and the world it spans;
+/// `map`: the world under its first pixel, and the map's size; `frame`: its
+/// size in pixels.
+const LIGHT: &str = "uniform sampler2D glow;
+uniform sampler2D noise;
+uniform sampler2D bayer;
+uniform vec3 ambient;
+uniform vec4 view;
+uniform vec3 map;
+uniform vec2 cloud;
+uniform vec2 frame;
+uniform float shown;
+vec3 lit(vec3 l, float banded) {
+    vec2 at = floor(uv * frame);
+    vec2 world = map.xy + uv * view.zw;
+    bool on = world.x >= 0.0 && world.y >= 0.0 && world.x < map.z && world.y < map.z;
+    if (cloud.y > 0.0 && on) {
+        vec2 w = view.xy + uv * view.zw;
+        vec2 a = w * 0.25;
+        vec2 b = w * 0.1;
+        float fine = texture2D(noise, (sign(a) * floor(abs(a)) + 0.5) / 256.0).r;
+        float broad = texture2D(noise, (sign(b) * floor(abs(b)) + 0.5) / 256.0).r;
+        float dither = fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453) * 15.0 - 7.5;
+        l *= 1.0 - cloud.y * smoothstep(cloud.x - 14.0, cloud.x + 14.0, (fine * 0.6 + broad * 0.4) * 255.0 + dither);
+    }
+    float g = texture2D(glow, vec2(uv.x, 1.0 - uv.y)).r * 1.2;
+    vec2 d = uv * 2.0 - 1.0;
+    float murk = on ? max((dot(d, d) - 0.55) * 0.32, 0.0) : 0.0;
+    if (banded > 0.5) {
+        float rung = texture2D(bayer, (at + 0.5) / 4.0).r * 255.0 / 16.0;
+        g = floor(g * 7.0 + rung) / 7.0;
+        murk = min(floor(murk * 12.0 + rung), 6.0) / 12.0;
+    }
+    return min(l * (ambient + vec3(1.0, 0.62, 0.28) * g) * (1.0 - min(murk, 0.5)), 1.0) * shown;
+}";
+
+/// The standing world's solid pixels - what is not painted: a wall's
+/// stones, a fire's embers, the dark beyond the map - by the card while
+/// the ground is kept: `Texture` the tiles' pixels (`Ground::base`, at
+/// `kept`), lit as the frame's (`LIGHT`, banded; a pixel that shines by its
+/// own light, alpha 254, not) and fogged as `fog_shade`'s. A hole (alpha 0)
+/// is left to the painting under it.
+const SOLID: &str = "#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 uv;
+uniform sampler2D Texture;
+uniform sampler2D fog;
+uniform vec2 fog_at;
+uniform vec2 fog_span;
+uniform float fog_light;
+uniform vec4 kept;
+//LIGHT
+void main() {
+    vec4 p = texture2D(Texture, kept.xy + uv * kept.zw);
+    if (p.a < 0.002) {
+        discard;
+    }
+    vec3 c = abs(p.a * 255.0 - 254.0) < 0.5 ? p.rgb * shown : lit(p.rgb, 1.0);
     vec2 f = texture2D(fog, fog_at + uv * fog_span).rg;
     vec3 dim = (c + dot(c, vec3(77.0, 150.0, 29.0) / 256.0)) * fog_light;
     gl_FragColor = vec4(mix(dim, c, f.r) * f.g, 1.0);
@@ -547,6 +641,14 @@ fn cell_of(kind: usize, look: usize, pick: usize) -> (usize, usize) {
 /// whole lots of them, to keep the numbers the shader works with small.
 const REPEAT: i32 = 5;
 
+/// Whether the standing world is kept in tiles (`render::kept`): unless
+/// asked for each frame, its own way or the trees' (whose woods from afar
+/// are painted by the frame's mask).
+pub fn ground_kept() -> bool {
+    use std::sync::atomic::Ordering::Relaxed;
+    !GROUND_EACH_FRAME.load(Relaxed) && !EACH_FRAME.load(Relaxed)
+}
+
 pub struct Painted {
     ground: Material,
     /// `LAND` for the land, for each crop's fields and for the snow: one
@@ -557,6 +659,8 @@ pub struct Painted {
     strip: Material,
     forest: Material,
     shade: Material,
+    /// The standing world's solid pixels, kept (`SOLID`).
+    solid: Material,
     over: Material,
     tree: Material,
     grass: Texture2D,
@@ -607,12 +711,20 @@ pub struct Painted {
     /// ground is there.
     light: Option<Texture2D>,
     bytes: Vec<u8>,
+    /// The light by the graphics card, while the ground is kept (`lit`),
+    /// and what of it the figures' light is worked out from here (`people`):
+    /// the hour's light and the clouds (`render::clouds`).
+    lit: Option<lit::Lit>,
+    by_card: Option<([f32; 3], Option<[f32; 4]>)>,
     /// From afar, the woods in the frame (`FOREST`'s `Texture`).
     crowns: Option<Texture2D>,
     crown_bytes: Vec<u8>,
     /// The land, the water, the strips' mask and the fields in the frame
     /// (`LAND`'s, `WATER`'s and `STRIP`'s `mask`): `LANDS`.
     lands: [Option<Texture2D>; LANDS],
+    /// Those, and the bare ground, of the standing world kept in tiles
+    /// (`Renderer::kept`).
+    tiles: ground::Ground,
     land_bytes: [Vec<u8>; LANDS],
     veins: Veins,
     /// What `lands` were last made from.
@@ -1272,6 +1384,7 @@ impl Painted {
                 UniformDesc::new("origin", UniformType::Float2),
                 UniformDesc::new("span", UniformType::Float2),
                 UniformDesc::new("tile", UniformType::Float1),
+                UniformDesc::new("kept", UniformType::Float4),
                 UniformDesc::new("grass_season", UniformType::Float3),
                 UniformDesc::new("earth_season", UniformType::Float3),
                 UniformDesc::new("grass_mean", UniformType::Float3),
@@ -1282,7 +1395,7 @@ impl Painted {
             BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
             None,
         );
-        let tiled = || vec![UniformDesc::new("origin", UniformType::Float2), UniformDesc::new("span", UniformType::Float2), UniformDesc::new("tile", UniformType::Float1)];
+        let tiled = || vec![UniformDesc::new("origin", UniformType::Float2), UniformDesc::new("span", UniformType::Float2), UniformDesc::new("tile", UniformType::Float1), UniformDesc::new("kept", UniformType::Float4)];
         let laid = || BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
         let kept = || Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One));
         let land = [(); 5].map(|_| {
@@ -1298,7 +1411,7 @@ impl Painted {
             kept(),
         );
         let ore = material(VERTEX, ORE, &["coal", "iron", "tone"], [tiled(), vec![UniformDesc::new("tint", UniformType::Float3)]].concat(), laid(), kept());
-        let strip = material(STRIP_VERTEX, STRIP, &["mask"], vec![UniformDesc::new("screen", UniformType::Float2)], laid(), kept());
+        let strip = material(STRIP_VERTEX, STRIP, &["mask"], vec![UniformDesc::new("screen", UniformType::Float2), UniformDesc::new("kept", UniformType::Float4)], laid(), kept());
         let forest = material(
             VERTEX,
             FOREST,
@@ -1307,14 +1420,24 @@ impl Painted {
             laid(),
             kept(),
         );
-        let shade = material(
-            VERTEX,
-            SHADE,
-            &["painting", "fog"],
-            vec![UniformDesc::new("fog_at", UniformType::Float2), UniformDesc::new("fog_span", UniformType::Float2), UniformDesc::new("fog_light", UniformType::Float1)],
-            BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
-            None,
-        );
+        // (The light by the card: `LIGHT`'s textures and uniforms.)
+        let lights = || {
+            vec![
+                UniformDesc::new("fog_at", UniformType::Float2),
+                UniformDesc::new("fog_span", UniformType::Float2),
+                UniformDesc::new("fog_light", UniformType::Float1),
+                UniformDesc::new("kept", UniformType::Float4),
+                UniformDesc::new("by_card", UniformType::Float1),
+                UniformDesc::new("ambient", UniformType::Float3),
+                UniformDesc::new("view", UniformType::Float4),
+                UniformDesc::new("map", UniformType::Float3),
+                UniformDesc::new("cloud", UniformType::Float2),
+                UniformDesc::new("frame", UniformType::Float2),
+                UniformDesc::new("shown", UniformType::Float1),
+            ]
+        };
+        let shade = material(VERTEX, &SHADE.replace("//LIGHT", LIGHT), &["painting", "fog", "glow", "noise", "bayer"], lights(), BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero), None);
+        let solid = material(VERTEX, &SOLID.replace("//LIGHT", LIGHT), &["fog", "glow", "noise", "bayer"], lights(), BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero), None);
         let over = material(
             VERTEX,
             OVER,
@@ -1355,6 +1478,7 @@ impl Painted {
             strip,
             forest,
             shade,
+            solid,
             over,
             tree,
             means: [file("grass"), file("dirt")].map(|b| mean(&png(b))),
@@ -1460,12 +1584,15 @@ impl Painted {
             crowns: None,
             crown_bytes: Vec::new(),
             lands: Default::default(),
+            tiles: Default::default(),
             land_bytes: Default::default(),
             pieces: woods::Woods::new(),
             each_frame: EACH_FRAME.load(std::sync::atomic::Ordering::Relaxed),
             veins: Veins::default(),
             made: Made::default(),
             painting: None,
+            lit: None,
+            by_card: None,
         }
     }
 
@@ -1477,13 +1604,28 @@ impl Painted {
     pub fn draw(&mut self, game: &Game, cam: &Camera, frame: &Frame, renderer: &Renderer, px: f32, m: usize, fog: &crate::fog_shade::FogShade) {
         let (fw, fh, px) = (frame.w / m, frame.h / m, px * m as f32);
         let dirt = &renderer.dirt;
-        if dirt.len() != fw * fh {
+        // (The standing world kept in tiles: its masks are `ground`'s.)
+        let tiles = renderer.keeps();
+        if if tiles { renderer.ground.frame != (fw, fh) } else { dirt.len() != fw * fh } {
             return;
         }
+        // (Coal and iron's veins thin out over ORE_FADE world pixels.)
+        let reach = (ORE_FADE / cam.zoom as f32).ceil().max(1.0) as usize;
+        if tiles {
+            let _span = ashenfort::probe::span("painted: the kept ground's masks");
+            self.tiles.keep(&renderer.ground, reach);
+        }
+        let (ground, kept_ground) = (&self.tiles, &renderer.ground);
         // The light. (Where a row starts solid: the ambient light, no lamps.)
+        let span = ashenfort::probe::span("painted: light bytes");
         let pal = Pal::new(&game.clock);
+        // (Kept, the light is the tiles' and the card's: `lit`.)
+        self.by_card = tiles.then(|| (pal.ambient, ashenfort::render::clouds(game, cam, &pal)));
+        let glow = match self.by_card {
+            Some(_) => Some(self.lit.get_or_insert_with(|| lit::Lit::new(&renderer.noise)).glow(&renderer.lamps, fw, fh)),
+            None => None,
+        };
         let fill = pal.ambient.map(|a| (a * 255.0).min(255.0) as u8);
-        self.bytes.resize(fw * fh * 4, 0);
         // (How bare the ground is, softened over the pixels round each, so
         // a road's edge wanders smoothly rather than in the frame's steps.)
         let line = |y: usize| &dirt[y.min(fh - 1) * fw..][..fw];
@@ -1494,6 +1636,10 @@ impl Painted {
         let (xs, ys) = if m == 1 { on_map(cam, game.world.size, fw, fh) } else { (0..fw, 0..fh) };
         let round = |r: std::ops::Range<usize>, n: usize| if r.is_empty() { r } else { r.start.saturating_sub(1)..(r.end + 1).min(n) };
         let (xs, ys) = (round(xs, fw), round(ys, fh));
+        if tiles {
+            drop(span);
+        } else {
+        self.bytes.resize(fw * fh * 4, 0);
         let beyond = [fill[0], fill[1], fill[2], 0];
         self.bytes.par_chunks_mut(fw * 4).enumerate().with_min_len(rows_at_once(fw)).for_each(|(y, out)| {
             let xs = if ys.contains(&y) { xs.clone() } else { 0..0 };
@@ -1503,7 +1649,7 @@ impl Painted {
             if xs.is_empty() {
                 return;
             }
-            let (up, mid, down) = (line(y.saturating_sub(1)), line(y), line(y + 1));
+            let (up, mid, down) = if tiles { (&[][..], &[][..], &[][..]) } else { (line(y.saturating_sub(1)), line(y), line(y + 1)) };
             let row = &frame.px[y * m * frame.w..][..frame.w];
             let under = frame.under.get(y * m * frame.w..).and_then(|u| u.get(..frame.w));
             let mut last = fill;
@@ -1523,12 +1669,21 @@ impl Painted {
                 out[x * 4 + 3] = (soft / 16) as u8;
             }
         });
+        drop(span);
+        let span = ashenfort::probe::span("painted: light upload");
         upload(&mut self.light, fw, fh, &self.bytes);
+        drop(span);
+        }
+        let span = ashenfort::probe::span("painted: land shares and uploads");
         // The land and the water besides the grass and the earth.
-        // (Coal and iron's veins thin out over ORE_FADE world pixels.)
-        let reach = (ORE_FADE / cam.zoom as f32).ceil().max(1.0) as usize;
         let made = &mut self.made;
-        if made.codes != renderer.land || (made.size, made.reach) != ((fw, fh), reach) {
+        if tiles {
+            // (Coal and iron count as rock as well, as in `shares`.)
+            let shown = kept_ground.shown();
+            made.shown = shown | if shown & (1 << COAL | 1 << IRON) != 0 { 1 << 1 } else { 0 };
+            made.codes.clear();
+        } else if made.codes != renderer.land || (made.size, made.reach) != ((fw, fh), reach) {
+            ashenfort::probe::add("painted: land remade (times a frame)", 1.0);
             made.shown = shares(&renderer.land, fw, fh, reach, &mut self.land_bytes, &mut self.veins);
             for t in (0..LANDS).filter(|&t| (made.shown >> (1 + 4 * t)) & 15 != 0) {
                 upload(&mut self.lands[t], fw, fh, &self.land_bytes[t]);
@@ -1537,6 +1692,9 @@ impl Painted {
             (made.size, made.reach) = ((fw, fh), reach);
         }
         let shown = made.shown;
+        let lands = if tiles { &ground.lands } else { &self.lands };
+        let kept_at = if tiles { ground.at(kept_ground) } else { vec4(0.0, 0.0, 1.0, 1.0) };
+        drop(span);
         let has = |t: usize| (shown >> (1 + 4 * t)) & 15 != 0;
         // (Water 5, 6 and 8, the strips 7; hemp 17 to 19, the snow 20.)
         let (water, strips) = (shown & (0b1011 << 5) != 0, shown & (1 << 7) != 0);
@@ -1577,7 +1735,7 @@ impl Painted {
         }
         let (ox, oy) = cam.origin(fw, fh);
         let z = cam.zoom as f32;
-        let Some(light) = &self.light else { return };
+        let Some(light) = (if tiles { ground.light.as_ref() } else { self.light.as_ref() }) else { return };
         let whole = DrawTextureParams { dest_size: Some(vec2(fw as f32 * px, fh as f32 * px)), ..Default::default() };
         // All of it drawn to the painting, to be lit and fogged at the end.
         let (sw, sh) = (fw as f32 * px, fh as f32 * px);
@@ -1592,10 +1750,14 @@ impl Painted {
         // the painting itself is begun.
         let view = woods::View { origin: (ox, oy), zoom: cam.zoom, size: (fw, fh), dots: ((px * dpi).round() as u32).max(1) };
         if kept {
+            let _span = ashenfort::probe::span("painted: woods keep");
             self.pieces.keep(game, &view, &self.trees, &self.tone);
         }
+        let _span = ashenfort::probe::span("painted: laying it out");
         let painting = self.painting.clone();
+        let span = ashenfort::probe::span("painted:   of it, what was drawn before handed over");
         set_camera(&Camera2D { render_target: painting.clone(), ..Camera2D::from_display_rect(Rect::new(0.0, 0.0, sw, sh)) });
+        drop(span);
         clear_background(BLACK);
 
         // The ground.
@@ -1604,6 +1766,7 @@ impl Painted {
         self.ground.set_uniform("origin", vec2(ox.rem_euclid(lot) as f32, oy.rem_euclid(lot) as f32));
         self.ground.set_uniform("span", vec2(fw as f32 * z, fh as f32 * z));
         self.ground.set_uniform("tile", PAINTED_TILE);
+        self.ground.set_uniform("kept", kept_at);
         // (The painted grass and earth are summer's; wet, darker.)
         let yf = game.clock.year_frac();
         let soak = palette::soak(game.clock.weather().wet);
@@ -1623,6 +1786,7 @@ impl Painted {
             m.set_uniform("origin", vec2(ox.rem_euclid(lot) as f32, oy.rem_euclid(lot) as f32));
             m.set_uniform("span", vec2(fw as f32 * z, fh as f32 * z));
             m.set_uniform("tile", tile);
+            m.set_uniform("kept", kept_at);
             m.set_texture("tone", self.tone.clone());
         };
         // (Near, a field is the earth's own picture - tilled soil under a
@@ -1631,7 +1795,7 @@ impl Painted {
         let near = cam.zoom < FIELD_ZOOM;
         let soil: [Texture2D; 4] = std::array::from_fn(|_| self.earth.clone());
         for (m, (t, set, tile)) in [(0, &self.stone, PAINTED_TILE), (2, if near { &soil } else { &self.fields[0] }, if near { PAINTED_TILE } else { FIELD_TILE }), (3, &self.fields[1], FIELD_TILE), (4, &self.fields[2], FIELD_TILE)].into_iter().enumerate() {
-            if let Some(shares) = self.lands[t].as_ref().filter(|_| if t == 4 { hemp } else { has(t) }) {
+            if let Some(shares) = lands[t].as_ref().filter(|_| if t == 4 { hemp } else { has(t) }) {
                 let land = &self.land[m];
                 tiled(land, tile);
                 for (name, texture) in ["a", "b", "c", "d"].into_iter().zip(set) {
@@ -1659,14 +1823,14 @@ impl Painted {
             }
         }
         // Coal and iron: their veins over the rock.
-        if let Some(shares) = self.lands[ORES].as_ref().filter(|_| has(ORES)) {
+        if let Some(shares) = lands[ORES].as_ref().filter(|_| has(ORES)) {
             tiled(&self.ore, ORE_TILE);
             self.ore.set_texture("coal", self.ores[0].clone());
             self.ore.set_texture("iron", self.ores[1].clone());
             self.ore.set_uniform("tint", Vec3::from(palette::turned(palette::ROCK, 0, yf)) * soak);
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
-        if let Some(shares) = self.lands[1].as_ref().filter(|_| water) {
+        if let Some(shares) = lands[1].as_ref().filter(|_| water) {
             tiled(&self.water, PAINTED_TILE);
             // (Drifting some 2 world pixels a second one way and 1.2 the other.)
             let (lot, t) = ((PAINTED_TILE as i32 * REPEAT) as f32, renderer.time());
@@ -1677,9 +1841,10 @@ impl Painted {
             self.water.set_uniform("frozen", palette::ice(game.clock.year_frac()));
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
-        if let Some(mask) = self.lands[1].as_ref().filter(|_| strips) {
+        if let Some(mask) = lands[1].as_ref().filter(|_| strips) {
             gl_use_material(&self.strip);
             self.strip.set_uniform("screen", vec2(fw as f32 * px, fh as f32 * px));
+            self.strip.set_uniform("kept", kept_at);
             self.strip.set_texture("mask", mask.clone());
             let to_screen = |x: f32, y: f32| vec3((x - ox as f32) / z * px, (y - oy as f32) / z * px, 0.0);
             for strip in &renderer.strips {
@@ -1801,6 +1966,7 @@ impl Painted {
         // once out of view. Wet, they darken as the
         // roofs do.
         self.turn = self.turn.wrapping_add(1);
+        let span = ashenfort::probe::span("painted: fields' plants");
         if cam.zoom < FIELD_ZOOM {
             let reach = ashenfort::config::FIELD_RADIUS_MAX as f32 + 8.0;
             // (The snow lies on reaped land, not on a standing crop, as the
@@ -1863,6 +2029,8 @@ impl Painted {
         // cottage as it stands - over its beds' bare earth and a little past
         // it - and none under the snow (the owner, 2026-12-06: "place the
         // things individualy do lines of them, scale the cabbage down 50%").
+        drop(span);
+        let span = ashenfort::probe::span("painted: gardens' plants");
         if game.clock.snow() < 0.5 {
             let (x0, y0, x1, y1) = (ox as f32 - 30.0, oy as f32 - 30.0, ox as f32 + fw as f32 * z + 30.0, oy as f32 + fh as f32 * z + 30.0);
             for b in game.buildings.iter().flatten().filter(|b| b.built && b.pose.kind == Kind::House) {
@@ -1898,6 +2066,8 @@ impl Painted {
                 }
             }
         }
+        drop(span);
+        let span = ashenfort::probe::span("painted: logs, buildings, snow");
         for &((x, y), (across, along), turn, source, grey) in &logs {
             let (dw, dh) = (across / z * px, along / z * px);
             let (sx, sy) = to_screen(x, y);
@@ -1928,7 +2098,7 @@ impl Painted {
         // The snow, where the frame would show it (`world_pixel`): on the
         // ground, and on the buildings' cold roofs here and there - so
         // after them, and under the trees' shadows.
-        if let Some(shares) = self.lands[4].as_ref().filter(|_| snow) {
+        if let Some(shares) = lands[4].as_ref().filter(|_| snow) {
             let land = &self.land[4];
             tiled(land, PAINTED_TILE);
             for name in ["a", "b", "c", "d"] {
@@ -1939,6 +2109,7 @@ impl Painted {
             land.set_uniform("tint_d", Vec3::ONE);
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
+        drop(span);
         gl_use_material(&self.tree);
         self.tree.set_texture("tone", self.tone.clone());
         self.tree.set_uniform("snow", game.clock.snow());
@@ -1988,12 +2159,43 @@ impl Painted {
         }
 
         // Onto the window, lit and fogged.
+        let span = ashenfort::probe::span("painted:   of it, handed to the card");
         set_default_camera();
+        drop(span);
         let (Some(painting), Some(_)) = (painting, fog.texture()) else { return };
+        // (Kept, the card adds the light: `LIGHT`, the same for the
+        // painting and for the standing world's solid pixels over it.)
+        let lights = |m: &Material| {
+            m.set_uniform("kept", kept_at);
+            m.set_uniform("by_card", if glow.is_some() { 1.0f32 } else { 0.0 });
+            if let (Some(glow), Some(lit), Some((ambient, clouds))) = (&glow, &self.lit, self.by_card) {
+                m.set_texture("glow", glow.clone());
+                m.set_texture("noise", lit.noise.clone());
+                m.set_texture("bayer", lit.bayer.clone());
+                m.set_uniform("ambient", Vec3::from(ambient));
+                // (The clouds' drift less whole turns of their noise - every 20
+                // of it across, both its scales come round - but still past the
+                // map, as the frame's: it counts toward nothing from either side.)
+                let [dx, dy, edge, depth] = clouds.unwrap_or([0.0; 4]);
+                let turn = (ashenfort::render::CLOUD_NOISE * 20) as f32;
+                let near = |d: f32| if d.abs() < 2.0 * turn { d } else { d % turn + 2.0 * turn * d.signum() };
+                m.set_uniform("view", vec4(ox as f32 - near(dx), oy as f32 - near(dy), fw as f32 * z, fh as f32 * z));
+                m.set_uniform("map", vec3(ox as f32, oy as f32, game.world.size as f32));
+                m.set_uniform("cloud", vec2(edge, depth));
+                m.set_uniform("frame", vec2(fw as f32, fh as f32));
+                m.set_uniform("shown", renderer.dim);
+            }
+            fog.set_on(m);
+        };
         gl_use_material(&self.shade);
         self.shade.set_texture("painting", painting.texture);
-        fog.set_on(&self.shade);
-        draw_texture_ex(light, 0.0, 0.0, WHITE, whole);
+        lights(&self.shade);
+        draw_texture_ex(light, 0.0, 0.0, WHITE, whole.clone());
+        if let Some(base) = ground.base.as_ref().filter(|_| glow.is_some()) {
+            gl_use_material(&self.solid);
+            lights(&self.solid);
+            draw_texture_ex(base, 0.0, 0.0, WHITE, whole);
+        }
         gl_use_default_material();
     }
 
@@ -2010,7 +2212,7 @@ impl Painted {
         use ashenfort::render::figure::{self, Act, Head, Kit, Look};
         use std::f32::consts::{FRAC_PI_2, PI};
         let (fw, fh, px) = (frame.w / m, frame.h / m, px * m as f32);
-        if self.bytes.len() != fw * fh * 4 {
+        if self.by_card.is_none() && self.bytes.len() != fw * fh * 4 {
             return;
         }
         let (ox, oy) = cam.origin(fw, fh);
@@ -2037,7 +2239,21 @@ impl Painted {
             if lx < -8 || ly < -8 || lx > fw as i32 + 8 || ly > fh as i32 + 8 {
                 return None;
             }
-            let i = (ly.clamp(0, fh as i32 - 1) as usize * fw + lx.clamp(0, fw as i32 - 1) as usize) * 4;
+            let (lx, ly) = (lx.clamp(0, fw as i32 - 1) as usize, ly.clamp(0, fh as i32 - 1) as usize);
+            // (Kept, the tiles' light there, and what the card adds: `lit`.)
+            if let Some((ambient, clouds)) = self.by_card {
+                let kept = &renderer.ground;
+                if kept.frame != (fw, fh) {
+                    return None;
+                }
+                let i = self.tiles.idx(kept, lx, ly) * 4;
+                let (fx, fy) = (lx as f32 + 0.5, ly as f32 + 0.5);
+                let glow = renderer.lamps.iter().map(|l| l.at(fx, fy)).sum::<f32>().min(1.2);
+                let murk = ashenfort::render::light::murk(fx / fw as f32 * 2.0 - 1.0, fy / fh as f32 * 2.0 - 1.0).min(0.5);
+                let shade = clouds.map_or(1.0, |c| ashenfort::render::cloud_shade(&renderer.noise, c, x, y));
+                return Some([0, 1, 2].map(|k| (self.tiles.lit[i + k] as f32 / 255.0 * shade * (ambient[k] + ashenfort::render::light::WARM[k] * glow) * (1.0 - murk)).min(1.0)));
+            }
+            let i = (ly * fw + lx) * 4;
             Some([0, 1, 2].map(|k| self.bytes[i + k] as f32 / 255.0))
         };
         // The animals and the carts first, under anyone among them: a

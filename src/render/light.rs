@@ -5,23 +5,24 @@
 
 use super::palette::Pal;
 use rayon::prelude::*;
-use super::{rows_at_once, Camera, Frame, EMISSIVE};
+use super::{rows_at_once, Camera, Frame, EMISSIVE, MARK};
 use crate::rng::hash2;
 use crate::sim::building::Kind;
 use crate::sim::npc::{night_of, night_shift};
 use crate::sim::npc::State;
 use crate::sim::Game;
 
-const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
-const WARM: [f32; 3] = [1.0, 0.62, 0.28];
+pub const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
+/// Firelight's colour.
+pub const WARM: [f32; 3] = [1.0, 0.62, 0.28];
 const BANDS: f32 = 7.0;
 
 /// One light: its middle and radius in framebuffer pixels, its strength,
 /// and the box of pixels it can reach (x0, x1, y0, y1).
-struct Lamp {
-    at: (f32, f32),
-    radius: f32,
-    strength: f32,
+pub struct Lamp {
+    pub at: (f32, f32),
+    pub radius: f32,
+    pub strength: f32,
     reach: (usize, usize, usize, usize),
 }
 
@@ -30,6 +31,12 @@ impl Lamp {
         let (x0, x1) = ((cx - radius).floor().max(0.0) as usize, ((cx + radius).ceil() as i32).clamp(0, fw as i32) as usize);
         let (y0, y1) = ((cy - radius).floor().max(0.0) as usize, ((cy + radius).ceil() as i32).clamp(0, fh as i32) as usize);
         Lamp { at: (cx, cy), radius, strength, reach: (x0, x1, y0, y1) }
+    }
+
+    /// Its light at (x, y) of the frame.
+    pub fn at(&self, x: f32, y: f32) -> f32 {
+        let d = ((x - self.at.0).powi(2) + (y - self.at.1).powi(2)).sqrt() / self.radius;
+        if d < 1.0 { (1.0 - d) * (1.0 - d) * self.strength } else { 0.0 }
     }
 
     /// Adds the light's falloff into row `y` of the frame's firelight.
@@ -53,8 +60,10 @@ impl Lamp {
 const GLOWS: usize = 10;
 const MURKS: usize = 7;
 
-pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mut Frame) {
-    let (fw, fh) = (frame.w, frame.h);
+/// The lights in a frame of `fw` x `fh` pixels, in the order they are lit:
+/// none by day. (`light_pass` adds them up for the frame; the window's
+/// painting has the graphics card add them up, `painted::glow`.)
+pub fn lamps(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, (fw, fh): (usize, usize)) -> Vec<Lamp> {
     let dark = 1.0 - pal.daylight;
     // (By day there is no firelight to add up.)
     let lit = dark > 0.03;
@@ -209,7 +218,18 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
             }
         }
     }
+    lamps
+}
 
+/// The murk a frame's corners fall away into (the vignette), at (dx, dy)
+/// from its middle, each -1 to 1 edge to edge: how much darker, of 1.
+pub fn murk(dx: f32, dy: f32) -> f32 {
+    ((dx * dx + dy * dy - 0.55) * 0.32).max(0.0)
+}
+
+pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, lamps: &[Lamp], frame: &mut Frame) {
+    let (fw, fh) = (frame.w, frame.h);
+    let lit = 1.0 - pal.daylight > 0.03;
     // What a step of firelight and a step of murk make of each value a
     // channel can have, worked out once: a pixel is then three look-ups.
     let glows = if lit { GLOWS } else { 1 };
@@ -231,9 +251,12 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
     let (xs, ys) = super::on_map(cam, game.world.size, fw, fh);
     let dark = super::Beyond::get();
     let dark_lit = dark.lit(&shades[0]);
-    let row = |y: usize, px: &mut [[u8; 4]], mut under: Option<&mut [[u8; 4]]>, light: &mut [f32]| {
+    let row = |y: usize, px: &mut [[u8; 4]], mut under: Option<&mut [[u8; 4]]>, light: &mut [f32], marks: Option<&[u8]>| {
+        if marks.is_some_and(|marks| marks.iter().all(|&m| m == 0)) {
+            return;
+        }
         light.fill(0.0);
-        for lamp in &lamps {
+        for lamp in lamps {
             lamp.shine(y, light);
         }
         let light = &*light;
@@ -245,7 +268,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
             }
             // Vignette: the corners fall away into murk.
             let dx = (x as f32 - hx) / hx;
-            let edge = if beyond { 0.0 } else { ((dx * dx + dy * dy - 0.55) * 0.32).max(0.0) };
+            let edge = if beyond { 0.0 } else { murk(dx, dy) };
             // A hole onto the painted world (`Frame::hollow`): the light
             // falling there, smooth - it is the painting that is lit, not
             // pixels to be cut into bands. So too the light kept under
@@ -272,6 +295,18 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
                 p[k] = shade[k][p[k] as usize];
             }
         };
+        // A tracked frame (kept, clear but for what moves): what is drawn on
+        // it, in the squares drawn on.
+        if let Some(marks) = marks {
+            for k in (0..marks.len()).filter(|&k| marks[k] != 0) {
+                for x in k * MARK..((k + 1) * MARK).min(px.len()) {
+                    if px[x][3] != 0 {
+                        one(x, &mut px[x], None, !(ys.contains(&y) && xs.contains(&x)));
+                    }
+                }
+            }
+            return;
+        }
         let xs = if ys.contains(&y) { xs.clone() } else { 0..0 };
         for (from, to) in [(0, xs.start), (xs.end, px.len())] {
             let mut x = from;
@@ -295,9 +330,12 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
     // (Row by row on every core, each with a row of firelight of its own
     // - none by day: a frame one screen pixel to a pixel is big.)
     let new_light = || vec![0.0f32; if lit { fw } else { 0 }];
-    if frame.under.is_empty() {
-        frame.px.par_chunks_mut(fw).enumerate().with_min_len(rows_at_once(fw)).for_each_init(new_light, |light, (y, px)| row(y, px, None, light));
+    if !frame.marks.is_empty() {
+        let (across, marks) = (frame.squares().0, &frame.marks);
+        frame.px.par_chunks_mut(fw).enumerate().with_min_len(rows_at_once(fw)).for_each_init(new_light, |light, (y, px)| row(y, px, None, light, Some(&marks[(y / MARK) * across..][..across])));
+    } else if frame.under.is_empty() {
+        frame.px.par_chunks_mut(fw).enumerate().with_min_len(rows_at_once(fw)).for_each_init(new_light, |light, (y, px)| row(y, px, None, light, None));
     } else {
-        frame.px.par_chunks_mut(fw).zip(frame.under.par_chunks_mut(fw)).enumerate().with_min_len(rows_at_once(fw)).for_each_init(new_light, |light, (y, (px, under))| row(y, px, Some(under), light));
+        frame.px.par_chunks_mut(fw).zip(frame.under.par_chunks_mut(fw)).enumerate().with_min_len(rows_at_once(fw)).for_each_init(new_light, |light, (y, (px, under))| row(y, px, Some(under), light, None));
     }
 }

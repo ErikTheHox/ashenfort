@@ -2052,7 +2052,9 @@ impl Session {
         } else {
             input
         };
+        let span = crate::probe::span("  interface: cleared");
         ui.clear();
+        drop(span);
         self.game.look_out();
         let (fw, fh) = (ui.w, ui.h);
         let (vw, vh) = (world.w, world.h);
@@ -3232,6 +3234,7 @@ impl Session {
             self.drawn_ms = (crate::clock::seconds() - drawing) as f32 * 1000.0;
             self.drawn_avg = self.drawn_avg * 0.95 + self.drawn_ms * 0.05;
             // The status overlay held: the world dimmed under its signs.
+            self.renderer.dim = if input.status { 0.6 } else { 1.0 };
             if input.status {
                 for p in target.px.iter_mut() {
                     for k in 0..3 {
@@ -3509,6 +3512,8 @@ impl Session {
         if m == 2 {
             // Every world pixel shown as a block of four, and the light kept
             // under it (`Frame::under`, read by the painting).
+            // (All of it written here: not a tracked frame, `Frame::marks`.)
+            world.untrack();
             world.under.clear();
             world.under.resize(if zoomed.under.is_empty() { 0 } else { vw * vh }, [0; 4]);
             // (And what is drawn on it from here on comes after the fog too.)

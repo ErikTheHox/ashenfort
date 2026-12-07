@@ -465,6 +465,27 @@ graphics card (`architecture.md`, *Renderer*). For comparing the two:
 `ashenfort --town 100 --size 4096` and the same with `--cpu-fog`, the debug line's drawing time
 at each step out.
 
+`--measure` (since 2026-12-07): where a frame's time goes, on the machine it runs on. The
+window opens fullscreen, not held back for the screen (no vsync, no cap), on a `--town` or on a
+save (`--save FILE`: a copy of the owner's, never the save folder's own - nothing is stored),
+steps through every view of the zoom ladder and prints for each how long a frame took and what
+of it each stretch of the work took (`src/probe.rs`: the ticks, each pass of the world's
+drawing, the interface, each upload, the painting's parts, the card's work), then closes. The
+figures that count are the owner's Windows; from WSL the Windows build runs natively from a
+folder on a Windows drive: `./ashenfort.exe --measure --painted --save owner.fd`.
+At each view the first 120 frames are not measured, then 150 with the view still and 150 with
+it gliding 6 frame pixels a frame, out and back: the mean, the slowest in a hundred and the
+slowest of each. With it: `--shots DIR` holds the game paused, every frame a sixtieth of a
+second, and writes a picture of the window at each view (`DIR/view_K.png`) - two builds'
+pictures, or one build's with and without a switch, are then compared pixel for pixel;
+`--run-on TICKS` runs the game on first (3,600 from midnight: noon; the paths are found on other
+threads, so not the same twice) and `--keep FILE` saves it as it then stands, to measure and
+picture from again; `--rain` moves the clock alone on to the next heavy rain; `--as-played`
+leaves the 60 a second cap and vsync on, to see what the screen gets; each step of the zoom
+prints what its first frames took (every tile made at once); `--ground-each-frame` works the standing world out into the whole frame each frame, lit and
+handed over whole, as before it was kept (`painted-far-plan.md`, phases B to D): the picture
+to compare with.
+
 ### The peaceful town (since 2026-11-29, the owner's)
 
 A town left to itself for two years with no raids, to try defences and waves on with the debug

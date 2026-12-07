@@ -184,24 +184,116 @@ Still open in step 1: the looking for changed trees (2 ms a frame, one core) cou
 by the game instead of found; a piece is painted whole when one tree in it changes (far
 out a piece is 2,048 world pixels: 67,000 trees for one felled).
 
-#### Step 2, next: the ground
+#### Step 2, built: the ground (2026-12-07, `render/kept.rs`, `painted/ground.rs`)
 
-The land's kinds, the earth, the ore and the fields' tiled pictures in pieces of the map,
-so `world_pass` no longer fills the masks and the land's textures are not made each time
-the view moves; then the buildings' pictures and the snow.
+Measured on the owner's Windows (`--measure`, `running.md`; 3900X, RTX 2070 SUPER, 3840 x 2160,
+the owner's town of 200 at night), the painted world took 101 to 117 ms a frame at one screen pixel to
+a world pixel and 145 gliding: the land's shares alone, made again whenever the view moved, 43
+to 58. The card's own work is under a millisecond; all of it is the processor's work per pixel
+and what is handed over.
 
-### Phase C - the light by the card
+- **The standing world kept in tiles** (`Kept`): what `world_pass` makes of a pixel - its
+  colour or the light in its hole, how bare, which land - kept for the view in tiles of
+  `KEPT_TILE` (128) frame pixels, each at its place on the map modulo the buffers' size, so a
+  glide makes only the tiles that come into view. A tile is made again when a building or a
+  strip in it changes (at once), when a fire in it flickers (each flicker), and in turn, every
+  tile once in `KEPT_ROUND` (30) frames - so the sun's shadows, the season, the snow, rain's
+  ripples follow within half a second. The frame is filled from them by copying.
+- **The land's masks by tile** (`Ground`): the shares and the softened bare ground made of a
+  tile's pixels and its neighbours' edge, only for tiles `Kept` made anew, handed to the card
+  as parts of textures laid out as `Kept`'s buffers, which repeat - the shaders read them at
+  the frame's place on the map (`kept`).
+- **The interface's layer tracked** (`Frame::marks`, `src/sparse.rs`): cleared, and handed to
+  the card, only in the squares of 64 pixels drawn on: 10 ms of a 4K frame to 1.5.
 
-The slopes' shading and the heights kept with the pieces; the sun's shadows, the clouds, night
-and the lamps worked out by the window's shader (as the fog since PR #352). Changes the picture
-a little (the dither, the lamps' bands: `performance-plan.md`, *The render on the graphics
-card*): shown to the owner first. After it nothing is worked out per pixel under the painting.
+After it (ms a frame, still and gliding): 4:1 14 and 16 (was 24), 1:1 56 and 58 (was 101 to
+117 and 145), 1:2 52 (was 94 and 124), 1:8 39 (was 47 and 104). The pictures are the same as
+before it, at night, noon and in winter (`--shots`), but for ore's stray veins on plain rock,
+which the whole frame's shares painted wherever any ore was in view (the shader now leaves
+them out either way).
 
-### Phase D - what moves
+What a 4K frame at 1:1 still takes: the ticks 0.6; tiles made 4.6 and their masks 5; the frame
+filled 4, cleared 2.3; things, particles, cracks 4; the clouds 2 to 4.6; the light 6; the
+light's bytes 6.6 and their upload 5.8; the frame's upload 5.6; the card catching up on those
+uploads 4.2; the trees 1.3; the interface 1.5.
 
-What stands over the painting (people from 1:2 out, carts, smoke, sites, the unpainted) is
-still the processor's frame, 32 MB sent each frame at 4K. Sent only where something is, or
-drawn as pictures by the card. By what STATS shows is left after C.
+### Phase C, built - the light by the card (2026-12-07, `painted/lit.rs`)
+
+Kept, the light on the painting is no longer the frame's holes read back and handed over
+(a pass over every pixel and 33 MB a frame at 4K, 13 ms, and 4 more of the card catching up):
+
+- **The land's own light** - the slopes' shading, the shadows - is the tiles': a texture laid
+  out as theirs (`Ground::light`; a solid pixel has the light of the nearest hole to its left
+  in its tile, so it shades smoothly up to it; its alpha how bare the ground is, softened).
+- **What changes each frame is the shader's** (`LIGHT`, in `SHADE` and `SOLID`): the clouds'
+  shadows from their noise (a texture, read as `clouds_pass` reads it; the dither another
+  hash), the hour's light, the firelight - every lamp (`light::lamps`) a round patch added
+  into a render target a pixel to a frame pixel (`Lit::glow`, 1.2 as 1) - and the corners' murk.
+- The figures' light (`Painted::people`) is worked out the same way for where each stands.
+- The status overlay dims the painting through `Renderer::dim`.
+
+The picture is the frame's within a rounding (`--shots`, against `--ground-each-frame`, at
+night, noon and in winter: under 0.2% of the pixels more than 16 of 255 apart, the clouds'
+dither on snow).
+
+### Phase D, built - what moves (2026-12-07)
+
+Kept, the standing world is not in the frame at all:
+
+- **Its solid pixels** - what is not painted: a wall's stones, embers, the dark beyond the
+  map - are the tiles' pixels on the card (`Ground::base`), drawn over the painting by `SOLID`:
+  lit as `light_pass` lights a pixel (the firelight and the murk in its dithered bands,
+  `light::BAYER` as a texture; a pixel that shines by its own light not) and fogged as the
+  frame is.
+- **The frame is a tracked layer** (`Frame::marks`), clear but for what `Renderer::render`
+  draws after the standing world: people, carts, smoke, rain, sites' stakes, the war map. It is
+  cleared, shaded by the clouds, lit and handed to the card only in the squares drawn on, and
+  of those only the ones whose pixels are not what the card has (`Sparse::sent`) - a pile of
+  crates is the same each frame. What is blended on lies see-through over what the card drew.
+- A tile made again in its turn that comes out as it was (most do) keeps its stamp: no masks
+  made for it, nothing handed over.
+
+In heavy rain every square is drawn on: the frame is then cleared, lit and handed over whole
+(`Frame::clear` and `Sparse` when more than half the squares are) - what is saved is the
+standing world only.
+
+**Measured** (the owner's Windows, 3840 x 2160, the owner's town; ms a frame not held back for
+the screen, still and gliding 6 frame pixels a frame):
+
+| view | before (2026-12-07) | step 2 (ground kept) | C and D, night | noon | winter | heavy rain |
+|---|---|---|---|---|---|---|
+| 4:1 | 24 | 14, 16 | 6.6, 7.7 | 7.9, 8.4 | 7.7, 7.9 | 7.2, 7.9 |
+| 2:1 | 39 | | 9.3, 10.5 | | | |
+| 1:1 | 101 to 117, 145 | 56, 58 | 13.2, 15.6 | 16.0, 17.5 | 17.8, 21.5 | 22.3, 23.4 |
+| 1:2 | 94, 124 | 52 | 11.4, 12.6 | 12.3, 13.7 | 13.5, 15.3 | 19.9, 20.4 |
+| 1:4 | 52, 108 | 50 | 7.4, 8.6 | | | |
+| 1:8 | 47, 104 | 39 | 6.5, 6.7 | 6.7, 6.9 | 6.1, 6.7 | 14.9, 15.5 |
+
+Held back as
+in play (`--as-played`: the 60 a second cap and vsync) every view holds 59 a second at night;
+1:1 in winter and in rain does not quite (16.6 ms is the line), noon barely.
+
+What a 4K frame at 1:1 still takes (13.2): the ticks 0.5; 20 tiles made in their turn 3 (on
+every core: as long as one or two take) and the 5 of them that changed their masks 1.2; cracks
+0.9, things 0.8, particles 1.1, the light 0.7; the interface 2; the trees 1; the frame's
+upload 0.8; the card 1.
+
+**A step of the zoom** makes every tile of the view at once (558 at 4K): 100 to 160 ms, as
+long as one frame took before (the tiles 40 to 53, their masks 48 to 108 - the ore's veins
+reach further the nearer - handed over in rows 38, the trees 11 to 27); the first time a
+frame's size is seen its seven textures are made besides (110 ms more at 4K: `Ground::spare`
+keeps them by size after).
+
+**Still open**:
+
+- Gliding, a row of tiles comes into view at once - 30 made and 60 masks in one frame, 12 to
+  17 ms more every twentieth frame at 6 pixels a frame (the slowest in a hundred 19 to 33).
+  Tiles a ring round the view made ahead, a few a frame, would spread it.
+- The step of the zoom, above: the tiles of the steps to either side made ahead, or the old
+  step's shown stretched till the new one's are made.
+- Rain and snow as the card's, so the frame stays clear in them.
+- The browser's build is built and its shaders checked as GLSL ES 100 (`glslangValidator`),
+  not run in a browser.
 
 ### Phase E - fields as single plants (after draft #319)
 
