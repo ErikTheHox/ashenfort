@@ -5374,6 +5374,10 @@ the new game has issue rendring buildings under construction, we need outlined b
   The issue: Hard to see only
 the helth marker of the soldiers are way wayt way of [Image #1]
 
+== Session dfc5da19 (2026-12-07) ==
+now lets llokinto the cobblestone branch merge it in check it and give me an artifact for how it looks
+  (Asked: the branch was a draft waiting for the owner's pick of three painted candidates, only "tight" in the repository and no PixelLab key on this machine - merge with tight, or hold for small or edgy. Merge with tight, as recommended.)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
