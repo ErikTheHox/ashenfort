@@ -663,7 +663,7 @@ pub fn is_garrison(kind: Kind) -> bool {
 }
 
 /// Where companies and crews are raised: the garrisons, and the town hall
-/// (the militia: the owner, 2026-12-04).
+/// (the militia: the owner, 2026-12-04; and bowmen, 2026-12-07).
 pub fn raises(kind: Kind) -> bool {
     is_garrison(kind) || kind == Kind::TownHall
 }
@@ -672,7 +672,7 @@ pub fn raises(kind: Kind) -> bool {
 pub fn arms_of(b: &Building) -> &'static [Arm] {
     match b.kind() {
         Kind::Garrison => &[Arm::Sword, Arm::Bow],
-        Kind::TownHall => &[Arm::Militia],
+        Kind::TownHall => &[Arm::Militia, Arm::Bow],
         _ => &[Arm::Bow],
     }
 }
@@ -886,8 +886,12 @@ impl Game {
                 !gear.iter().any(|&(c, n)| self.kit_to_hand(c, g as u16) < n)
             };
             // (No bow in store: a villager with their own will do.)
+            // (The hall keeps nothing: its bowmen's arrows are in the town's
+            // stores, where they fill their quivers once out - `quiver_store`.)
+            let hall = self.hall == Some(g as u16);
+            let arrows = |c: Cargo| if hall { self.kit_sources(c, g as u16).filter(|&(i, _)| self.keeps_stock(i)).map(|(_, n)| n).sum() } else { b.goods[c as usize] };
             let kitted = |arm: Arm| {
-                let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
+                let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| arrows(c)).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
                 quiver && (stocked(arm) || arm.bow() && self.recruit_from(day, true, true).is_some())
             };
             let Some(k) = self.companies.iter().position(|c| c.home == g as u16 && c.short() && kitted(c.arm)) else { return false };

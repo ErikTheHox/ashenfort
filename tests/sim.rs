@@ -14531,18 +14531,19 @@ fn bow_town(seed: u64, bows: u32, sheaves: u32, garrison: bool) -> (Game, u16) {
 }
 
 /// Villagers take up bows (the owner, 2026-11-23): with bows to spare -
-/// more than the garrisons' reserve wants - grown villagers each fetch one
+/// more than the garrisons' reserve wants, and the town hall's (ten for a
+/// company of its bowmen, since 2026-12-07) - grown villagers each fetch one
 /// and VILLAGER_ARROWS arrows from the armory, a sheaf arming two; with
 /// none to spare, the garrison's reserve wanting them all, they take none.
 #[test]
 fn villagers_fetch_spare_bows_and_arrows() {
-    let (mut game, _) = bow_town(91, 4, 4, false);
-    assert_eq!(game.spare_bows(), 4, "no garrison: every bow spare");
+    let (mut game, _) = bow_town(91, 14, 4, false);
+    assert_eq!(game.spare_bows(), 4, "no garrison: every bow over the hall's ten spare");
     run(&mut game, 2 * DAY_TICKS);
     let armed: Vec<(u8, u8)> = game.npcs.iter().filter(|n| n.bow).map(|n| (n.arrows, n.iron_arrows)).collect();
     assert_eq!(armed.len(), 4, "a bow each for four of them: {armed:?}");
     assert!(armed.iter().all(|&a| a == (VILLAGER_ARROWS, VILLAGER_ARROWS)), "each with ten iron-headed arrows: {armed:?}");
-    assert_eq!(game.stock(Cargo::Bows), 0, "the four bows taken");
+    assert_eq!(game.stock(Cargo::Bows), 10, "the four spare bows taken, the hall's ten left");
     assert_eq!(game.stock(Cargo::Arrows), 2, "two sheaves opened, each arming two");
     assert!(game.half_sheaves.is_empty(), "no half sheaf left over");
     assert!(game.npcs.iter().filter(|n| n.bow).all(|n| n.job != game.hall.unwrap()), "none of the town's guard");
