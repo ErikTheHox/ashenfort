@@ -587,7 +587,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     let mut ui = Frame::layer(1, 1, UI_DETAIL);
     // (Cleared and handed to the card only where it is drawn on: `Frame::marks`.)
     ui.track();
-    let mut texture: Option<Texture2D> = None;
+    let mut texture = crate::sparse::Sparse::default();
     let mut ui_texture = crate::sparse::Sparse::default();
     let mut frames = 0u32;
     // Milliseconds a frame, on average (STATS, F8); and the painted world's
@@ -663,7 +663,6 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         let fh = ((screen_height() * dpi / scale).ceil() as usize).clamp(90, FRAME_MAX);
         if frame.w != fw || frame.h != fh {
             frame.resize(fw, fh);
-            texture = None;
         }
         // The UI's layer: always UI_SCALE screen pixels to a pixel.
         let uw = ((screen_width() * dpi / UI_SCALE as f32).ceil() as usize).clamp(160, 2048);
@@ -672,6 +671,10 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             ui.resize(uw, uh);
         }
 
+        // (Only a game's world is a tracked frame: `Renderer::render`.)
+        if !matches!(screen, Screen::Playing { .. }) {
+            frame.untrack();
+        }
         let input = read_input(scale, &settings, &mut wheel_burst);
         // `Some(Some(s))`: on to another screen; `Some(None)`: the game menu closes.
         let mut next: Option<Option<Screen>> = None;
@@ -984,13 +987,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             }
         }
 
-        let tex = texture.get_or_insert_with(|| {
-            let t = Texture2D::from_rgba8(fw as u16, fh as u16, frame.bytes());
-            t.set_filter(FilterMode::Nearest);
-            t
-        });
+        // (Whole, or only what changed of it: a tracked frame, `Sparse`.)
         let span = ashenfort::probe::span("frame upload");
-        tex.update_from_bytes(fw as u32, fh as u32, frame.bytes());
+        let tex = texture.update(&mut frame);
         drop(span);
         clear_background(BLACK);
         // The sight squares over the view, for the fog of war: the painting's,

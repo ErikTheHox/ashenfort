@@ -5,14 +5,14 @@
 
 use super::palette::Pal;
 use rayon::prelude::*;
-use super::{rows_at_once, Camera, Frame, EMISSIVE};
+use super::{rows_at_once, Camera, Frame, EMISSIVE, MARK};
 use crate::rng::hash2;
 use crate::sim::building::Kind;
 use crate::sim::npc::{night_of, night_shift};
 use crate::sim::npc::State;
 use crate::sim::Game;
 
-const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
+pub const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
 /// Firelight's colour.
 pub const WARM: [f32; 3] = [1.0, 0.62, 0.28];
 const BANDS: f32 = 7.0;
@@ -251,7 +251,10 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, lamps: &[Lamp], frame: &
     let (xs, ys) = super::on_map(cam, game.world.size, fw, fh);
     let dark = super::Beyond::get();
     let dark_lit = dark.lit(&shades[0]);
-    let row = |y: usize, px: &mut [[u8; 4]], mut under: Option<&mut [[u8; 4]]>, light: &mut [f32]| {
+    let row = |y: usize, px: &mut [[u8; 4]], mut under: Option<&mut [[u8; 4]]>, light: &mut [f32], marks: Option<&[u8]>| {
+        if marks.is_some_and(|marks| marks.iter().all(|&m| m == 0)) {
+            return;
+        }
         light.fill(0.0);
         for lamp in lamps {
             lamp.shine(y, light);
@@ -292,6 +295,18 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, lamps: &[Lamp], frame: &
                 p[k] = shade[k][p[k] as usize];
             }
         };
+        // A tracked frame (kept, clear but for what moves): what is drawn on
+        // it, in the squares drawn on.
+        if let Some(marks) = marks {
+            for k in (0..marks.len()).filter(|&k| marks[k] != 0) {
+                for x in k * MARK..((k + 1) * MARK).min(px.len()) {
+                    if px[x][3] != 0 {
+                        one(x, &mut px[x], None, !(ys.contains(&y) && xs.contains(&x)));
+                    }
+                }
+            }
+            return;
+        }
         let xs = if ys.contains(&y) { xs.clone() } else { 0..0 };
         for (from, to) in [(0, xs.start), (xs.end, px.len())] {
             let mut x = from;
@@ -315,9 +330,12 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, lamps: &[Lamp], frame: &
     // (Row by row on every core, each with a row of firelight of its own
     // - none by day: a frame one screen pixel to a pixel is big.)
     let new_light = || vec![0.0f32; if lit { fw } else { 0 }];
-    if frame.under.is_empty() {
-        frame.px.par_chunks_mut(fw).enumerate().with_min_len(rows_at_once(fw)).for_each_init(new_light, |light, (y, px)| row(y, px, None, light));
+    if !frame.marks.is_empty() {
+        let (across, marks) = (frame.squares().0, &frame.marks);
+        frame.px.par_chunks_mut(fw).enumerate().with_min_len(rows_at_once(fw)).for_each_init(new_light, |light, (y, px)| row(y, px, None, light, Some(&marks[(y / MARK) * across..][..across])));
+    } else if frame.under.is_empty() {
+        frame.px.par_chunks_mut(fw).enumerate().with_min_len(rows_at_once(fw)).for_each_init(new_light, |light, (y, px)| row(y, px, None, light, None));
     } else {
-        frame.px.par_chunks_mut(fw).zip(frame.under.par_chunks_mut(fw)).enumerate().with_min_len(rows_at_once(fw)).for_each_init(new_light, |light, (y, (px, under))| row(y, px, Some(under), light));
+        frame.px.par_chunks_mut(fw).zip(frame.under.par_chunks_mut(fw)).enumerate().with_min_len(rows_at_once(fw)).for_each_init(new_light, |light, (y, (px, under))| row(y, px, Some(under), light, None));
     }
 }

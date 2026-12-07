@@ -352,33 +352,91 @@ uniform sampler2D fog;
 uniform vec2 fog_at;
 uniform vec2 fog_span;
 uniform float fog_light;
-uniform sampler2D glow;
-uniform sampler2D noise;
 uniform vec4 kept;
 uniform float by_card;
-uniform vec3 ambient;
-uniform vec4 view;
-uniform vec2 cloud;
-uniform vec2 frame;
-uniform float dim;
+//LIGHT
 void main() {
     vec3 l = texture2D(Texture, kept.xy + uv * kept.zw).rgb;
     if (by_card > 0.5) {
-        if (cloud.y > 0.0) {
-            vec2 w = view.xy + uv * view.zw;
-            vec2 a = w * 0.25;
-            vec2 b = w * 0.1;
-            float fine = texture2D(noise, (sign(a) * floor(abs(a)) + 0.5) / 256.0).r;
-            float broad = texture2D(noise, (sign(b) * floor(abs(b)) + 0.5) / 256.0).r;
-            float dither = fract(sin(dot(floor(uv * frame), vec2(12.9898, 78.233))) * 43758.5453) * 15.0 - 7.5;
-            l *= 1.0 - cloud.y * smoothstep(cloud.x - 14.0, cloud.x + 14.0, (fine * 0.6 + broad * 0.4) * 255.0 + dither);
-        }
-        float g = texture2D(glow, vec2(uv.x, 1.0 - uv.y)).r * 1.2;
-        vec2 d = uv * 2.0 - 1.0;
-        float murk = min(max((dot(d, d) - 0.55) * 0.32, 0.0), 0.5);
-        l = min(l * (ambient + vec3(1.0, 0.62, 0.28) * g) * (1.0 - murk), 1.0) * dim;
+        l = lit(l, 0.0);
     }
     vec3 c = texture2D(painting, vec2(uv.x, 1.0 - uv.y)).rgb * l;
+    vec2 f = texture2D(fog, fog_at + uv * fog_span).rg;
+    vec3 dim = (c + dot(c, vec3(77.0, 150.0, 29.0) / 256.0)) * fog_light;
+    gl_FragColor = vec4(mix(dim, c, f.r) * f.g, 1.0);
+}";
+
+/// What the card makes of the light at a pixel while the ground is kept
+/// (`lit`; in `SHADE` and `SOLID` for `//LIGHT`), as `clouds_pass` and
+/// `light_pass` make it for the frame: `l` - the land's own light there, or
+/// a solid pixel's colour - under the clouds' shadows (`noise`, drifted;
+/// `cloud` their edge and depth; none beyond the map), in the hour's light
+/// (`ambient`) and the firelight (`glow`, 1.2 as 1), darker toward the
+/// corners, and under the status overlay (`shown`). `banded`: the
+/// firelight and the murk cut into the frame's dithered steps (`bayer`), for
+/// a solid pixel; smooth for the painting. `view`: the world under the
+/// frame's first pixel less the clouds' drift, and the world it spans;
+/// `map`: the world under its first pixel, and the map's size; `frame`: its
+/// size in pixels.
+const LIGHT: &str = "uniform sampler2D glow;
+uniform sampler2D noise;
+uniform sampler2D bayer;
+uniform vec3 ambient;
+uniform vec4 view;
+uniform vec3 map;
+uniform vec2 cloud;
+uniform vec2 frame;
+uniform float shown;
+vec3 lit(vec3 l, float banded) {
+    vec2 at = floor(uv * frame);
+    vec2 world = map.xy + uv * view.zw;
+    bool on = world.x >= 0.0 && world.y >= 0.0 && world.x < map.z && world.y < map.z;
+    if (cloud.y > 0.0 && on) {
+        vec2 w = view.xy + uv * view.zw;
+        vec2 a = w * 0.25;
+        vec2 b = w * 0.1;
+        float fine = texture2D(noise, (sign(a) * floor(abs(a)) + 0.5) / 256.0).r;
+        float broad = texture2D(noise, (sign(b) * floor(abs(b)) + 0.5) / 256.0).r;
+        float dither = fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453) * 15.0 - 7.5;
+        l *= 1.0 - cloud.y * smoothstep(cloud.x - 14.0, cloud.x + 14.0, (fine * 0.6 + broad * 0.4) * 255.0 + dither);
+    }
+    float g = texture2D(glow, vec2(uv.x, 1.0 - uv.y)).r * 1.2;
+    vec2 d = uv * 2.0 - 1.0;
+    float murk = on ? max((dot(d, d) - 0.55) * 0.32, 0.0) : 0.0;
+    if (banded > 0.5) {
+        float step = texture2D(bayer, (at + 0.5) / 4.0).r * 255.0 / 16.0;
+        g = floor(g * 7.0 + step) / 7.0;
+        murk = min(floor(murk * 12.0 + step), 6.0) / 12.0;
+    }
+    return min(l * (ambient + vec3(1.0, 0.62, 0.28) * g) * (1.0 - min(murk, 0.5)), 1.0) * shown;
+}";
+
+/// The standing world's solid pixels - what is not painted: a wall's
+/// stones, a fire's embers, the dark beyond the map - by the card while
+/// the ground is kept: `Texture` the tiles' pixels (`Ground::base`, at
+/// `kept`), lit as the frame's (`LIGHT`, banded; a pixel that shines by its
+/// own light, alpha 254, not) and fogged as `fog_shade`'s. A hole (alpha 0)
+/// is left to the painting under it.
+const SOLID: &str = "#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 uv;
+uniform sampler2D Texture;
+uniform sampler2D fog;
+uniform vec2 fog_at;
+uniform vec2 fog_span;
+uniform float fog_light;
+uniform vec4 kept;
+//LIGHT
+void main() {
+    vec4 p = texture2D(Texture, kept.xy + uv * kept.zw);
+    if (p.a < 0.002) {
+        discard;
+    }
+    vec3 c = abs(p.a * 255.0 - 254.0) < 0.5 ? p.rgb * shown : lit(p.rgb, 1.0);
     vec2 f = texture2D(fog, fog_at + uv * fog_span).rg;
     vec3 dim = (c + dot(c, vec3(77.0, 150.0, 29.0) / 256.0)) * fog_light;
     gl_FragColor = vec4(mix(dim, c, f.r) * f.g, 1.0);
@@ -550,6 +608,8 @@ pub struct Painted {
     strip: Material,
     forest: Material,
     shade: Material,
+    /// The standing world's solid pixels, kept (`SOLID`).
+    solid: Material,
     over: Material,
     tree: Material,
     grass: Texture2D,
@@ -1306,10 +1366,8 @@ impl Painted {
             laid(),
             kept(),
         );
-        let shade = material(
-            VERTEX,
-            SHADE,
-            &["painting", "fog", "glow", "noise"],
+        // (The light by the card: `LIGHT`'s textures and uniforms.)
+        let lights = || {
             vec![
                 UniformDesc::new("fog_at", UniformType::Float2),
                 UniformDesc::new("fog_span", UniformType::Float2),
@@ -1318,13 +1376,14 @@ impl Painted {
                 UniformDesc::new("by_card", UniformType::Float1),
                 UniformDesc::new("ambient", UniformType::Float3),
                 UniformDesc::new("view", UniformType::Float4),
+                UniformDesc::new("map", UniformType::Float3),
                 UniformDesc::new("cloud", UniformType::Float2),
                 UniformDesc::new("frame", UniformType::Float2),
-                UniformDesc::new("dim", UniformType::Float1),
-            ],
-            BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
-            None,
-        );
+                UniformDesc::new("shown", UniformType::Float1),
+            ]
+        };
+        let shade = material(VERTEX, &SHADE.replace("//LIGHT", LIGHT), &["painting", "fog", "glow", "noise", "bayer"], lights(), BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero), None);
+        let solid = material(VERTEX, &SOLID.replace("//LIGHT", LIGHT), &["fog", "glow", "noise", "bayer"], lights(), BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero), None);
         let over = material(
             VERTEX,
             OVER,
@@ -1365,6 +1424,7 @@ impl Painted {
             strip,
             forest,
             shade,
+            solid,
             over,
             tree,
             means: [file("grass"), file("dirt")].map(|b| mean(&png(b))),
@@ -1479,7 +1539,7 @@ impl Painted {
         let (fw, fh, px) = (frame.w / m, frame.h / m, px * m as f32);
         let dirt = &renderer.dirt;
         // (The standing world kept in tiles: its masks are `ground`'s.)
-        let tiles = renderer.kept;
+        let tiles = renderer.keeps();
         if if tiles { renderer.ground.frame != (fw, fh) } else { dirt.len() != fw * fh } {
             return;
         }
@@ -2037,27 +2097,39 @@ impl Painted {
         set_default_camera();
         drop(span);
         let (Some(painting), Some(_)) = (painting, fog.texture()) else { return };
+        // (Kept, the card adds the light: `LIGHT`, the same for the
+        // painting and for the standing world's solid pixels over it.)
+        let lights = |m: &Material| {
+            m.set_uniform("kept", kept_at);
+            m.set_uniform("by_card", if glow.is_some() { 1.0f32 } else { 0.0 });
+            if let (Some(glow), Some(lit), Some((ambient, clouds))) = (&glow, &self.lit, self.by_card) {
+                m.set_texture("glow", glow.clone());
+                m.set_texture("noise", lit.noise.clone());
+                m.set_texture("bayer", lit.bayer.clone());
+                m.set_uniform("ambient", Vec3::from(ambient));
+                // (The clouds' drift less whole turns of their noise - every 20
+                // of it across, both its scales come round - but still past the
+                // map, as the frame's: it counts toward nothing from either side.)
+                let [dx, dy, edge, depth] = clouds.unwrap_or([0.0; 4]);
+                let turn = (ashenfort::render::CLOUD_NOISE * 20) as f32;
+                let near = |d: f32| if d.abs() < 2.0 * turn { d } else { d % turn + 2.0 * turn * d.signum() };
+                m.set_uniform("view", vec4(ox as f32 - near(dx), oy as f32 - near(dy), fw as f32 * z, fh as f32 * z));
+                m.set_uniform("map", vec3(ox as f32, oy as f32, game.world.size as f32));
+                m.set_uniform("cloud", vec2(edge, depth));
+                m.set_uniform("frame", vec2(fw as f32, fh as f32));
+                m.set_uniform("shown", renderer.dim);
+            }
+            fog.set_on(m);
+        };
         gl_use_material(&self.shade);
         self.shade.set_texture("painting", painting.texture);
-        self.shade.set_uniform("kept", kept_at);
-        self.shade.set_uniform("by_card", if glow.is_some() { 1.0f32 } else { 0.0 });
-        if let (Some(glow), Some(lit), Some((ambient, clouds))) = (glow, &self.lit, self.by_card) {
-            self.shade.set_texture("glow", glow);
-            self.shade.set_texture("noise", lit.noise.clone());
-            self.shade.set_uniform("ambient", Vec3::from(ambient));
-            // (The clouds' drift less whole turns of their noise - every 20
-            // of it across, both its scales come round - but still past the
-            // map, as the frame's: it counts toward nothing from either side.)
-            let [dx, dy, edge, depth] = clouds.unwrap_or([0.0; 4]);
-            let turn = (ashenfort::render::CLOUD_NOISE * 20) as f32;
-            let near = |d: f32| if d.abs() < 2.0 * turn { d } else { d % turn + 2.0 * turn * d.signum() };
-            self.shade.set_uniform("view", vec4(ox as f32 - near(dx), oy as f32 - near(dy), fw as f32 * z, fh as f32 * z));
-            self.shade.set_uniform("cloud", vec2(edge, depth));
-            self.shade.set_uniform("frame", vec2(fw as f32, fh as f32));
-            self.shade.set_uniform("dim", renderer.dim);
+        lights(&self.shade);
+        draw_texture_ex(light, 0.0, 0.0, WHITE, whole.clone());
+        if let Some(base) = ground.base.as_ref().filter(|_| glow.is_some()) {
+            gl_use_material(&self.solid);
+            lights(&self.solid);
+            draw_texture_ex(base, 0.0, 0.0, WHITE, whole);
         }
-        fog.set_on(&self.shade);
-        draw_texture_ex(light, 0.0, 0.0, WHITE, whole);
         gl_use_default_material();
     }
 

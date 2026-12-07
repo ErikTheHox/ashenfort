@@ -3512,6 +3512,8 @@ impl Session {
         if m == 2 {
             // Every world pixel shown as a block of four, and the light kept
             // under it (`Frame::under`, read by the painting).
+            // (All of it written here: not a tracked frame, `Frame::marks`.)
+            world.untrack();
             world.under.clear();
             world.under.resize(if zoomed.under.is_empty() { 0 } else { vw * vh }, [0; 4]);
             // (And what is drawn on it from here on comes after the fog too.)

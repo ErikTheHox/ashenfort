@@ -32,6 +32,8 @@ pub struct Lit {
     glow: Option<RenderTarget>,
     /// The clouds' noise (`Renderer::noise`), repeating.
     pub noise: Texture2D,
+    /// The dither's steps (`light::BAYER`), 4 x 4, repeating.
+    pub bayer: Texture2D,
 }
 
 impl Lit {
@@ -43,7 +45,11 @@ impl Lit {
         let noise = Texture2D::from_rgba8(CLOUD_NOISE as u16, CLOUD_NOISE as u16, &bytes);
         noise.set_filter(FilterMode::Nearest);
         unsafe { get_internal_gl() }.quad_context.texture_set_wrap(noise.raw_miniquad_id(), TextureWrap::Repeat, TextureWrap::Repeat);
-        Lit { lamp, dot, glow: None, noise }
+        let steps: Vec<u8> = ashenfort::render::light::BAYER.iter().flat_map(|&v| [v as u8, 0, 0, 255]).collect();
+        let bayer = Texture2D::from_rgba8(4, 4, &steps);
+        bayer.set_filter(FilterMode::Nearest);
+        unsafe { get_internal_gl() }.quad_context.texture_set_wrap(bayer.raw_miniquad_id(), TextureWrap::Repeat, TextureWrap::Repeat);
+        Lit { lamp, dot, glow: None, noise, bayer }
     }
 
     /// The firelight on a frame of `fw` x `fh` pixels: `lamps` added up, a

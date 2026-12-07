@@ -43,9 +43,15 @@ pub struct Ground {
     /// out as `Kept`'s buffers, here (`lit`) and on the card (`light`).
     pub light: Option<Texture2D>,
     pub lit: Vec<u8>,
+    /// The tiles' pixels (`Kept::px`) on the card, laid out as they are:
+    /// the standing world's solid pixels, which the card draws over the
+    /// painting (`SOLID`), not smoothed.
+    pub base: Option<Texture2D>,
     have: Vec<Have>,
     /// A tile of nothing.
     zero: Vec<u8>,
+    /// A tile's pixels while they are handed over.
+    tile: Vec<u8>,
 }
 
 /// One tile's buffers while it is made.
@@ -117,10 +123,10 @@ fn masks(kept: &Kept, tile: (i32, i32), reach: usize, s: &mut Scratch) -> (Vec<(
     (lands, light)
 }
 
-/// A texture of nothing the size of `Kept`'s buffers, smoothed, repeating.
-fn whole(ctx: &mut dyn miniquad::RenderingBackend, size: (usize, usize)) -> Texture2D {
+/// A texture of nothing the size of `Kept`'s buffers, repeating.
+fn whole(ctx: &mut dyn miniquad::RenderingBackend, size: (usize, usize), filter: FilterMode) -> Texture2D {
     let texture = Texture2D::from_rgba8(size.0 as u16, size.1 as u16, &vec![0; size.0 * size.1 * 4]);
-    texture.set_filter(FilterMode::Linear);
+    texture.set_filter(filter);
     ctx.texture_set_wrap(texture.raw_miniquad_id(), TextureWrap::Repeat, TextureWrap::Repeat);
     texture
 }
@@ -149,6 +155,7 @@ impl Ground {
             (self.size, self.zoom, self.reach) = (size, kept.zoom(), reach);
             self.lands = Default::default();
             self.light = None;
+            self.base = None;
             self.lit = vec![0; size.0 * size.1 * 4];
             self.have = vec![Have::default(); (size.0 / T) * (size.1 / T)];
             self.zero = vec![0; T * T * 4];
@@ -193,8 +200,14 @@ impl Ground {
             for (row, line) in m.light.chunks_exact(T * 4).enumerate() {
                 self.lit[((y + row) * size.0 + x) * 4..][..T * 4].copy_from_slice(line);
             }
-            let light = self.light.get_or_insert_with(|| whole(ctx, size));
+            let light = self.light.get_or_insert_with(|| whole(ctx, size, FilterMode::Linear));
             ctx.texture_update_part(light.raw_miniquad_id(), x as i32, y as i32, T as i32, T as i32, &m.light);
+            self.tile.clear();
+            for row in y..y + T {
+                self.tile.extend_from_slice(kept.px[row * size.0 + x..][..T].as_flattened());
+            }
+            let base = self.base.get_or_insert_with(|| whole(ctx, size, FilterMode::Nearest));
+            ctx.texture_update_part(base.raw_miniquad_id(), x as i32, y as i32, T as i32, T as i32, &self.tile);
             // (A texture that had something of the tile before and has
             // nothing now: nothing written there.)
             let before = self.have[m.slot].used;
@@ -204,7 +217,7 @@ impl Ground {
                     None if before & 1 << t != 0 => &self.zero,
                     None => continue,
                 };
-                let texture = self.lands[t].get_or_insert_with(|| whole(ctx, size));
+                let texture = self.lands[t].get_or_insert_with(|| whole(ctx, size, FilterMode::Linear));
                 ctx.texture_update_part(texture.raw_miniquad_id(), x as i32, y as i32, T as i32, T as i32, bytes);
             }
             self.have[m.slot] = m.have;
@@ -234,7 +247,7 @@ mod tests {
         let (fw, fh) = (400, 300);
         let cam = Camera { x: (ore % w.size) as f32 + 30.0, y: (ore / w.size) as f32 + 20.0, zoom: 1 };
         let mut renderer = Renderer::new();
-        (renderer.painted, renderer.kept) = (true, true);
+        (renderer.painted, renderer.kept, renderer.gpu_fog) = (true, true, true);
         let mut frame = Frame::new(fw, fh);
         renderer.render(&game, &cam, &mut frame, 0.0);
         let kept = &renderer.ground;

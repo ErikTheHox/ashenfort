@@ -210,12 +210,16 @@ impl Frame {
             self.mark(x as usize * d, y as usize * d);
             if d == 1 {
                 let p = &mut self.px[y as usize * self.w + x as usize];
-                if self.after && p[3] == 255 {
+                if self.after {
                     // (Fogged as `fog_pass` would have, before it is drawn over.)
-                    if let Some(fog) = &self.fog {
+                    if let (255, Some(fog)) = (p[3], &self.fog) {
                         fog.fog(x, y, p);
                     }
                     f(p);
+                    // (Whatever was there: on a pixel drawn after the fog
+                    // already - a war map's mark on its ring - and on a
+                    // clear one of a tracked frame too. Till 2026-12-07 only
+                    // on one not yet marked, so a mark's middle was fogged.)
                     if p[3] == 255 {
                         p[3] = AFTER_FOG;
                     }
@@ -602,6 +606,13 @@ impl Renderer {
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
     /// seconds: it moves smoke and flicker, and is zero while paused.
+    /// Whether the standing world is kept in tiles and drawn by the
+    /// window's card (`kept`), not worked out into the frame: painted, when
+    /// the window asks for it and fogs the frame itself.
+    pub fn keeps(&self) -> bool {
+        self.painted && self.kept && self.gpu_fog
+    }
+
     pub fn render(&mut self, game: &Game, cam: &Camera, frame: &mut Frame, dt: f32) {
         self.time += dt;
         let flicker = (self.time * 9.0) as u32;
@@ -613,10 +624,23 @@ impl Renderer {
         let span = crate::probe::span("masks cleared, buildings' and strips' pixels");
         frame.hollow = self.painted;
         frame.after = false;
-        frame.clear_under();
         // (Kept, the standing world is not worked out a frame at a time:
-        // no masks of the frame's size, `kept::Kept`.)
-        let keep = self.painted && self.kept;
+        // no masks of the frame's size, `kept::Kept` - and it is not in the
+        // frame: the window's card draws it from the tiles, lit and fogged
+        // (`painted::Painted::draw`), and the frame is a tracked layer, clear
+        // but for what is drawn from here on: what moves.)
+        let keep = self.keeps();
+        if keep {
+            frame.track();
+            frame.clear();
+            // (The light under what is blended on is not read: not cleared.)
+            if frame.under.len() != frame.w * frame.h {
+                frame.under = vec![[0; 4]; frame.w * frame.h];
+            }
+        } else {
+            frame.untrack();
+            frame.clear_under();
+        }
         let masks = if keep { 0 } else { frame.w * frame.h };
         for mask in [&mut self.dirt, &mut self.woods, &mut self.land, &mut self.cut] {
             mask.resize(masks, 0);
@@ -633,7 +657,6 @@ impl Renderer {
         let span = crate::probe::span("world_pass");
         if keep {
             self.ground.keep(game, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (frame.w, frame.h));
-            self.ground.fill(frame);
         } else {
             world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, [&mut self.dirt, &mut self.woods, &mut self.land], &self.cut), frame);
         }
@@ -1691,16 +1714,24 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom as f32;
     let fw = frame.w;
+    // (A tracked frame: only what is drawn on it, in the squares drawn on.)
+    let (across, marks) = (frame.squares().0, frame.marks.clone());
     // (The noise's place for a coordinate: it tiles, NOISE across.)
     let cell = |v: f32| (v as i32 & (NOISE as i32 - 1)) as usize;
     // (No shadow falls on the dark beyond the map's edges: `Beyond`.)
     let (xs, ys) = on_map(cam, game.world.size, fw, frame.h);
     frame.px.par_chunks_mut(fw).enumerate().skip(ys.start).take(ys.len()).with_min_len(rows_at_once(fw)).for_each(|(fy, row)| {
+        if !marks.is_empty() && marks[(fy / MARK) * across..][..across].iter().all(|&m| m == 0) {
+            return;
+        }
         let wy = oy as f32 + (fy as f32 + 0.5) * z;
         // (The two rows of the noise this row of the frame runs along.)
         let cy = wy - drift_y;
         let (fine, broad) = (&noise[cell(cy * 0.25) * NOISE..][..NOISE], &noise[cell(cy * 0.1) * NOISE..][..NOISE]);
         for (fx, p) in (xs.start as u32..).zip(row[xs.clone()].iter_mut()) {
+            if !marks.is_empty() && p[3] == 0 {
+                continue;
+            }
             let wx = ox as f32 + (fx as f32 + 0.5) * z;
             let cx = wx - drift_x;
             let v = fine[cell(cx * 0.25)] as f32 * 0.6 + broad[cell(cx * 0.1)] as f32 * 0.4;
