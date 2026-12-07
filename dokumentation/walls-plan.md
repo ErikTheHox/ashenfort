@@ -1,6 +1,6 @@
 # Walls as lines (research and plan)
 
-Status: phases 1-3 built 2026-11-17 (the geometry; walls, gatehouses and moats in the sim; the placement tool with its markers); the dead climbing walls and wading moats (section 8) built too; the walkway (phase 4) built 2026-11-18, adapted to companies (section 9). The owner's answers are in section 8. Research of the code as it stands on branch
+Status: phases 1-3 built 2026-11-17 (the geometry; walls, gatehouses and moats in the sim; the placement tool with its markers); the dead climbing walls and wading moats (section 8) built too; the walkway (phase 4) built 2026-11-18, adapted to companies (section 9). The owner's answers are in section 8. **The rework asked for on 2026-12-07 (one facing, corners, a continuous line, the tool's squares, wall access) is researched in section 10; its questions are open.** Research of the code as it stands on branch
 `fields-hay-guardposts`, then a plan in shippable phases, then the open questions.
 
 The owner's ask: walls are no longer square pieces but generated along a curve. Press at one
@@ -595,3 +595,120 @@ The plan predates companies. What changed in building it:
 - **Fallback:** a soldier up whose stretch has no stair left climbs down the inner face where
   they stand.
 
+
+## 10. The rework (2026-12-07): research, a prototype, and the questions
+
+The owner's ask (2026-12-07): a wall drawn with many stops, at any strange angles (a star of
+walls), always faces the same way, with a button in its window to swap the side; nicer corners,
+"even a small stone tower for the corners"; if it can be done, one continuous line with Bezier
+curves all the way, corner towers where it cannot; a right click in the middle of a placed wall
+adds a new square to shape it by; the squares pulse a few pixels and stand full size and bold
+under the cursor; the "ramparts" go, a stone wall access in their place, a small building of the
+same size. **Status: research and prototype done, nothing built; the questions below are open.**
+
+### 10.1 What is wrong today, and why
+
+- **The faces flip.** Every length between two clicks is a wall of its own (`Line`), and each
+  picks its outside by itself: the side of its middle that lies away from the village
+  (`plan_line`, the `centre()` test); F flips relative to that. A length that points at the
+  village is a coin toss, and a chain drawn out in the field turns its battlements and its
+  stairs from one side to the other, length by length.
+- **The corners are two slabs run into each other.** A joined end is carried half a width into
+  the wall it meets (`plan_samples`, `End::Line`): the outer corner is a bare point, the
+  flagstones clash, and at a hub (a star of spokes) the bands lie over one another.
+- **Stairs pile up at every click.** Each length is laid with a stair near both its ends, so a
+  wall of five clicks has ten stairs at its corners, in wood on a stone wall.
+- **The walkway stops at every click.** Joins are not walked (section 9): a company up on one
+  length cannot pass the corner to the next.
+- Seen on the way: the `walls` scenario's `walls_walkway` shot shows nobody on the wall today
+  ("0 of 12 soldiers up": the companies lie in their night camp). To be put right when the
+  pictures are taken again.
+
+### 10.2 What the prototype showed
+
+A throwaway scenario laid the same clicks four ways. Pictures (4x, the same three paths in each):
+[a zigzag](walls/rework_zigzag.png), [a gentle run](walls/rework_gentle.png),
+[a fort's three sides](walls/rework_fort.png).
+
+1. **Today:** a wall per length.
+2. **Smooth everywhere:** one wall for the whole path; each clicked point rounded by a
+   quadratic Bezier that starts up to 40 px before it and ends up to 40 px after, the point its
+   control. Straight between.
+3. **Smooth, and a turret where it turns sharply:** as 2 where the path turns by less than
+   60 degrees; at a sharper turn the wall keeps its corner at the point and a round stone turret
+   22 px across stands on it.
+4. **Through the points, and a turret where it turns sharply:** a spline that passes through
+   every clicked point (centripetal Catmull-Rom); turrets as in 3.
+
+**It can be done, and cheaply:** `Line` keeps only its centre line's samples, and
+`plan_samples` already takes any run of samples (the moat along a wall uses it). So one wall
+for a whole drawn path needs a new way to make the samples and nothing else underneath: the
+band, the sections, the gatehouses at roads, the stairs, the sealing into rock, the moat
+along, the walkway, the painted strip and the save all work off the samples as they are. Only
+`* + / sqrt` is needed (the turret's ring by squared distance, no angles).
+
+What one wall per path gives besides the look: one facing by construction; stairs only near the
+two ends of the whole wall, by its gatehouses and every 96 px; the walkway walked round every
+bend and through every turret, so a company can be moved along the whole wall; a moat or stakes
+along all of it at one click.
+
+### 10.3 The design recommended
+
+- **One wall per drawn path** (`Command::PlaceWall(kind, points, side)`; `PlaceLine` stays for
+  the tests and scenarios). Walls standing in old saves stay as they are.
+- **Shape: picture 3.** Straight between the clicks, each point rounded (a quadratic Bezier,
+  the code's own `Curve`), a turret where the turn is sharper than `WALL_TURRET_TURN`
+  (60 degrees). A wall then reads as built lengths with made corners, and a square dragged far
+  out gives a corner tower by itself. Picture 4 passes exactly through the squares but waves
+  between uneven clicks (its straight stretches bend); picture 2 pinches the walkway and the
+  stairs in a hairpin.
+- **The turret comes with the wall**, as a gatehouse comes with a road: no place in the menu,
+  no crew, its pixels part of the nearest section (it is built, burns and is mended with it),
+  the walkway through it. A turret also where a wall's end joins another wall (a T, a hub of
+  spokes), and a small squared pier at a free end. A real tower can still be set on a wall.
+- **Facing: one side for the whole path.** By default it carries on the facing of the wall it
+  joins; else the side away from the village along most of its length; a path closed on itself
+  faces outward. F, and a new FLIP button beside BUILD and DROP, turn the whole path.
+- **The tool.** The draft is its points alone (the bend of each length goes).
+  - A right click that did not drag, on a length drawn out, puts a new square there; on a
+    square, takes it away.
+  - The diamond halfway along each length stays as a hint: dragged, it becomes a square.
+  - Squares breathe between 5 and 7 px across about once a second; the one under the cursor
+    stands at 7 px, twice as thick and brighter.
+- **Wall access.** `Kind::Rampart` stays in the code (a kind taken out of the enum is read from
+  an old save "as the first", which would turn ramparts standing in a save into another
+  building); what changes is its name, its look - dressed stone stringers, flagstone treads, the
+  wall's own materials - and its cost, stone in place of wood. The stairs a wall is laid with
+  get the same look.
+
+### 10.4 Phases
+
+1. **The path in the sim:** samples from points (rounded corners, sharp corners with their
+   turret), `PlaceWall`, one facing. Tests: the band whole round every corner at every angle;
+   a star and a zigzag face one way; a soldier walks round a corner and through a turret with no
+   step longer than their pace; ghost equals build; save and load.
+2. **The tool:** points only, right click adds and removes, the diamond becomes a square, the
+   pulse and the hover, FLIP and F.
+3. **Wall access:** the stone look, name and cost; the wall's own stairs the same.
+4. **Joins and ends:** turrets at T-joins and hubs, end piers; the painted world's turret.
+5. *(If wanted.)* **Walls already built:** FLIP on a built wall's card, and reshaping one.
+
+Each with the docs, the `walls` scenario's pictures taken again and the test list.
+
+### 10.5 Open questions (recommended answer first)
+
+1. **Shape:** picture 3 (rounded, turret past 60 degrees), 4 (through the points, turret past
+   60 degrees) or 2 (always smooth, no turrets)? *Recommend 3.*
+2. **The turret:** part of the wall, for the look and the shut corner only, or a place bowmen
+   can be posted? *Recommend part of the wall only.*
+3. **FLIP:** in the window of a wall being drawn only, or on a built wall's card too (its
+   battlements turned at once, its stairs pulled down and marked out again on the other side)?
+   *Recommend the drawn wall now, built walls as phase 5.*
+4. **"A placed wall":** the right click that adds a square - on the wall being drawn out
+   (before BUILD), or on a wall already built as well (the built wall opened again, what changes
+   pulled down and marked out anew)? *Recommend the drawn wall now, built walls as phase 5.*
+5. **Wall access:** the name (WALL ACCESS, or WALL STAIRS), and stone in place of the 10 wood
+   (4 stone; a wall's section is 20)? *Recommend WALL STAIRS, 4 stone.*
+6. **The stairs a wall is laid with:** kept, in the same stone, or none - every way up placed
+   by the player? *Recommend kept.*
+7. **Taking a square away:** a right click on it? *Recommend yes.*
