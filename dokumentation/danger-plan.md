@@ -1,6 +1,6 @@
 # More danger: summoner camps, noise, the bitten turn (plan, 2026-12-07)
 
-Status: planned 2026-12-07, the owner's answers in. Not built yet.
+Status: planned 2026-12-07, the owner's answers in. Phase 1 (the bitten turn) built the same day.
 
 The owner asked (2026-12-07) what makes other games more dangerous, with enemies on the map. The
 answer: Ashenfort has many dead on the map already (lairs, camps, scattered groups, wanderers,

@@ -860,6 +860,12 @@ other castle-building games; the rules are our own.
   stood up where the body lay - 13 to 18 a game in three games measured, up to 300 px into the map and
   in the town itself). It steps away from any soldier within 70 px, fights no one and burns nothing,
   and takes 10 blows.
+- **The bitten turn** (since 2026-12-07, the owner: "do 1 and 2" of the dangers offered, as
+  recommended; [danger-plan.md](danger-plan.md)): a villager the dead cut down rises as a skeleton
+  where they lie an hour later (`BITE_TICKS`, 300 ticks) - an exception to "every enemy rises on the
+  border" - unless a soldier is within 100 px of the body then (`BITE_GUARD`), when it is laid to
+  rest for good. The risen goes for the living near, then on to the hall as any straggler. Fallen
+  soldiers do not rise; a necromancer may still raise a body first, on the edge as before.
 - **The armoured dead** (since 2026-11-19): from the tenth raid (counted as above) skeletons in rusted
   iron come on top of the plain ones - a tenth as many, a fiftieth more each raid, up to half. Wooden
   arrows glance off them; an iron arrow bites one time in three; swords and bolts harm them as any

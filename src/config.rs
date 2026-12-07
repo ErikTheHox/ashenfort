@@ -1980,6 +1980,12 @@ pub const NECRO_KEEP_OFF: f32 = 70.0;
 pub const NECROS_FROM: u32 = 8;
 pub const NECROS_EVERY: u32 = 6;
 pub const NECROS_MOST: u32 = 3;
+/// The bitten turn (`dokumentation/danger-plan.md`, the owner, 2026-12-07):
+/// a villager the dead cut down rises as one of them where they lie,
+/// BITE_TICKS (an hour) after they fell - unless a soldier is within
+/// BITE_GUARD px of them then, when they are laid to rest for good.
+pub const BITE_TICKS: u64 = DAY_TICKS as u64 / 24;
+pub const BITE_GUARD: f32 = 100.0;
 /// The armoured dead: iron on the bones. Wooden arrows glance off them, an
 /// iron one bites one time in ARMOURED_BITE_IN; blades and bolts harm them
 /// as a skeleton. ARMOURED_HP blows, ARMOURED_SPEED. From raid

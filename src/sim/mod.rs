@@ -1294,6 +1294,7 @@ impl Game {
         }
         if tick % 60 == 37 {
             self.keep_score();
+            self.turn_bitten();
             self.fade_bones();
         }
         // (A damaged building mends by the hour: `dead::mend`.)

@@ -2306,7 +2306,7 @@ fn life(renderer: &mut Renderer, args: &Args) {
     yard.set_stock(Cargo::Food, 1_000);
     let fell = yard.clock.tick;
     for k in 0..9 {
-        yard.bodies.push(crate::sim::remember::Body { x: 170.0 + (k % 3) as f32 * 9.0, y: 300.0 + (k / 3) as f32 * 7.0, at: fell });
+        yard.bodies.push(crate::sim::remember::Body { x: 170.0 + (k % 3) as f32 * 9.0, y: 300.0 + (k / 3) as f32 * 7.0, at: fell, bitten: false });
     }
     close(&yard, renderer, 180.0, 307.0, "life_dead_village", &args.out);
     // Their bones lie a day on ground stained black, and are gone; the

@@ -2020,6 +2020,10 @@ else in the village minds the weather: it is for the eye.
   **a day**, as the enemy's bones do, and are gone; a necromancer may raise them meanwhile.
   Crows wheel over them. (Since 2026-12-02, the owner: the graveyard "does not rely carry a
   purpose any more".)
+- **The bitten turn** (since 2026-12-07, the owner's; [danger-plan.md](danger-plan.md)): a
+  villager the dead cut down **rises as a skeleton where they lie within the hour** (15 s at
+  speed 1) - unless a soldier is within 100 px of the body then, when it is laid to rest for
+  good. One breach in the walls can spread. Fallen soldiers do not rise.
 - **Bones and blood.** Where one of the dead is cut down its bones lie **a day** and are gone
   by themselves - nobody carts them off (since 2026-11-29, a play tester's ask and the owner's
   ruling) - and the ground they fell on is stained

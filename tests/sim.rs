@@ -3956,7 +3956,7 @@ fn a_necromancer_raises_the_fallen() {
     game.add_settlers(2);
     game.set_stock(Cargo::Food, 1_000);
     for (x, y) in [(300.0, 400.0), (320.0, 410.0), (290.0, 430.0)] {
-        game.bodies.push(Body { x, y, at: game.clock.tick });
+        game.bodies.push(Body { x, y, at: game.clock.tick, bitten: false });
     }
     game.skeletons.push(Skeleton::new(0, 140.0, 460.0, DeadKind::Necromancer));
     // (Each as it rises: how far from the map's edge.)
@@ -3983,6 +3983,45 @@ fn a_necromancer_raises_the_fallen() {
     let n = &game.skeletons[0];
     let (gone, out) = ((n.x - from.0, n.y - from.1), (from.0 - at.0, from.1 - at.1));
     assert!(gone.0 * out.0 + gone.1 * out.1 > 0.0, "away from the company: {from:?} -> ({:.0},{:.0})", n.x, n.y);
+}
+
+/// The bitten turn (danger-plan.md, the owner, 2026-12-07): a villager the
+/// dead cut down rises as a skeleton where they lie within the hour - not
+/// before it, and not with a soldier near the body then.
+#[test]
+fn a_villager_cut_down_rises_within_the_hour_unless_a_soldier_is_near() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::remember::Body;
+    let mut game = bare_game(79);
+    game.place_built(pose(Kind::TownHall, 256.0, 60.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(1);
+    game.set_stock(Cargo::Food, 1_000);
+    (game.npcs[0].x, game.npcs[0].y) = (256.0, 420.0);
+    game.skeletons.push(Skeleton::new(0, 258.0, 420.0, DeadKind::Skeleton));
+    for _ in 0..200 {
+        game.tick();
+        if game.killed == 1 {
+            break;
+        }
+    }
+    assert_eq!(game.killed, 1, "the skeleton cut the villager down");
+    let body = game.bodies[0];
+    assert!(body.bitten, "bitten by the dead");
+    // (Its killer taken away: only the risen one is counted.)
+    game.skeletons.clear();
+    run(&mut game, BITE_TICKS as u32 - 60);
+    assert!(game.skeletons.is_empty() && game.bodies.len() == 1, "still lying before the hour is up");
+    run(&mut game, 120);
+    assert!(game.bodies.is_empty(), "the body is gone");
+    assert_eq!(game.skeletons.len(), 1, "a skeleton has risen");
+    let s = &game.skeletons[0];
+    assert!((s.x - body.x).hypot(s.y - body.y) < 64.0, "where they lay: {:?}, the body at {:?}", (s.x, s.y), (body.x, body.y));
+    // A soldier near: laid to rest for good.
+    let (mut game, _, company) = walled_company(80);
+    let at = game.companies.iter().find(|c| c.id == company).unwrap().anchor;
+    game.bodies.push(Body { x: at.0 + 40.0, y: at.1, at: game.clock.tick, bitten: true });
+    run(&mut game, BITE_TICKS as u32 + 120);
+    assert!(game.skeletons.is_empty() && game.bodies.len() == 1 && !game.bodies[0].bitten, "a soldier by the body: it lies at rest");
 }
 
 /// From the tenth raid a share of the skeletons wear iron, growing raid by
@@ -6144,7 +6183,7 @@ fn the_dead_lie_a_day_and_are_gone() {
     game.add_settlers(4);
     game.set_stock(Cargo::Food, 1_000);
     for x in [200.0, 312.0] {
-        game.bodies.push(Body { x, y: 330.0, at: game.clock.tick });
+        game.bodies.push(Body { x, y: 330.0, at: game.clock.tick, bitten: false });
     }
     run(&mut game, BONES_TICKS as u32 - 120);
     assert_eq!(game.bodies.len(), 2, "both lying still, near a day on");

@@ -662,6 +662,7 @@ Run by hand:
 - `hounds_run_down_the_living_but_not_over_a_wall`: Hounds come from the second raid on, more as the raids go by.
 - `crows_fly_over_walls_and_fall_to_shots_or_to_blades_when_low`: Carrion crows come from the fifth raid.
 - `a_necromancer_raises_the_fallen`: A necromancer comes from the eighth raid.
+- `a_villager_cut_down_rises_within_the_hour_unless_a_soldier_is_near`: The bitten turn (danger-plan.md, 2026-12-07): a villager a skeleton cuts down lies bitten, still lying before the hour is up, then gone, a skeleton risen where they lay; a bitten body with a soldier 40 px off lies at rest.
 - `the_armoured_dead_shrug_off_arrows`: From the tenth raid a share of the skeletons wear iron, growing raid by raid up to half.
 - `arrows_strike_a_hound_a_little_farther_off`: An arrow coming down 4 px from a hound strikes it - HOUND_ARROW_HIT, the owner's "a little better at hitting dogs", 2026-11-26 - where 4 px from a skeleton it misses (ARROW_HIT).
 - `the_bloated_dead_burst`: The bloated dead come from the twelfth raid.

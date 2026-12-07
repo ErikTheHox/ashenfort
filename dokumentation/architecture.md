@@ -2770,6 +2770,14 @@ save's from before have no tick and are gone at once). Nobody buries them. A sav
 pixels 107 and 108, not to be used again - are laid back as bare ground (`world::retired_cover`, in
 `save::decode`).
 
+**The bitten turn** (since 2026-12-07, [danger-plan.md](danger-plan.md)): a villager the dead
+strike down is laid out by `Game::lay_bitten`, its `Body::bitten` set (false in an older save).
+Every 60 ticks, before `fade_bones`, `Game::turn_bitten` takes each bitten body `BITE_TICKS` (300,
+an hour) old: with a visible soldier within `BITE_GUARD` (100 px) it is laid to rest (`bitten`
+false), else it is taken out of `bodies` and a plain `dead::Skeleton` pushed where it lay - no
+raid's, no party's, no lair's: it goes for the living near and then the way to the hall, as any
+straggler.
+
 A destroyed skeleton (not a crow, not a bloated one) is pushed onto `Game::foes` (`Game::fall`)
 as a `remember::Fallen` - where, and the tick it fell - and lies there, drawn as bones
 (`render::life`), for `BONES_TICKS` (a day): `fade_bones` drops the older ones, and the
