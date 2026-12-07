@@ -321,9 +321,9 @@ other castle-building games; the rules are our own.
     or an order pressed calls the attack off (`Company::hunt`, `Game::keep_hunt`). A right drag that
     starts on one of the dead still draws a line.
   - A move onto a built wall puts the company **up on the wall**. It marches to the foot of the
-    nearest stair to where the wall was clicked (on the same unbroken stretch of wall), and its
-    soldiers climb the stair one after another, at half their pace, and walk along the walkway
-    to their places. They stand in files 4 px apart along the walkway, centred on the clicked
+    nearest stairs to where the wall was clicked (on the same unbroken stretch of wall), and its
+    soldiers climb them one after another, at half their pace - along the wall, from the flight's
+    foot to its head - and walk along the walkway to their places. They stand in files 4 px apart along the walkway, centred on the clicked
     point: on the walkway behind the battlements, the front line in the two rows nearest them, bowmen
     in the two behind (a company of only swordsmen or only bowmen stands four deep). They hold there
     whatever the order: they never climb down to chase. `ATTACK` or a move elsewhere brings them down
@@ -334,15 +334,15 @@ other castle-building games; the rules are our own.
     - **Further:** a bowman up on a wall shoots 1.25 times as far (112 px).
     - **Out of arrows** they come down for more to a store close behind the wall while the way
       is clear, and go back up (*Refilling*, since 2026-12-02; before, they stood empty).
-    - **Stairs** stand on the inside of every wall: one each side of a gatehouse put in as the
-      wall is laid, one near each end, and more between, so none is 96 px from the next (160
-      until 2026-11-26, the owner: "tighter" - about 66% more stairs on a long wall). Each
-      is 6 px along the wall and 6 px deep. A stair is left out where its steps or its foot would
-      be on a building, a fence, a bridge, an old road, water or rock. A gatehouse cut in by hand
-      takes out a stair where it goes and gets none of its own. Where a wall has none, **ramparts**
-      (`. 1`, 10 wood, since 2026-11-29) set one onto it where the wall is clicked:
-      the same stair, built by the villagers, used as the wall's own are
-      ([gameplay.md](gameplay.md), the building table).
+    - **Wall stairs** (`. 1`, 5 stone) are the way up, and the player sets every one (the
+      owner, 2026-12-07: "let all stairs be placed by the player to give him max freedom"): a
+      wall is laid with none. A flight of stone steps 14 px long lying along the wall's inner
+      face, where the wall is clicked; `F` turns it to rise the other way. A gatehouse or a
+      tower set over a flight takes it out. A wall with no stairs on a stretch cannot be manned
+      there ([gameplay.md](gameplay.md), the building table). (Till 2026-12-07 a wall was laid
+      with timber stairs of its own - one each side of a gatehouse, near each end, none 96 px
+      from the next - and ramparts, 10 wood, added one where it had none; an older save keeps
+      them, and they are climbed as they were.)
     - **Broken walkway:** only standing wall is walked - a gatehouse counts, a length going up or
       a broken section does not. A soldier whose place is beyond a gap comes down and goes up again
       by the company's stair. A soldier on a section that falls or is pulled down is on the ground

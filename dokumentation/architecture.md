@@ -791,15 +791,15 @@ outward, else the side away from `centre()` for most of the samples. `raster` ke
 32 px tiles, only those the band touches: a wall round a town is long, not wide.
 `plan_line` and `Command::PlaceLine` stay for the tests and scenarios.
 
-**Stairs pulled down alone (2026-11-30).** A wall's own stairs are pixels of its sections
-(laid with it, `plan_samples`), ramparts a building of their own; both are in `Line::stairs`.
+**Stairs pulled down alone (2026-11-30).** Wall stairs are a building of their own
+(`Kind::Rampart`); an older save's own stairs are pixels of its wall's sections (laid with
+it till 2026-12-07); both are in `Line::stairs`.
 `Game::stairs_at` finds the stair with a step at a point (`stair_pixels` at each `st`, its place
 as a rampart's pose, `stair_pose`), and `Command::Bulldoze` asks it first:
-`pull_down_stairs` demolishes ramparts, or takes the wall's own steps out of their section's
+`pull_down_stairs` salvages wall stairs, or takes an old wall's own steps out of their section's
 `Piece` and unstamps them, drops `st` from `stairs` and rebuilds the nav round them. The
 Clear tool's hover marks the stair, not the wall. The gatehouse's corner stones are four more
-parts of `GATEHOUSE` (`GATE_CORNER`); the stairs a wall lays beside a gatehouse stand clear of
-them (`stair_spots`' `by_gate`).
+parts of `GATEHOUSE` (`GATE_CORNER`).
 
 **Moats waded by the living (2026-11-30).** A cell shut by a moat alone - its water (`M_MOAT`)
 and its banks' earth (`M_SITE`), no wall or trench in it, too little else to shut it - is open
@@ -922,24 +922,41 @@ gains a tick in every `TOWER_ARCHERS` for each of them (`tick % 10 < crew`), nev
 `TRAIN_MOST` x its share of a year, the `Arrow::more` of the guards' arrows from it, and in `loose` a soldier on a
 tower (`tower_under`) gets `fights_harder` plus whatever the tower's is above their own `drill`.
 
-**The walkway** (`src/sim/walkway.rs`). `plan_line` also places the stairs (`stair_spots`, then
-`stair_pixels` on the inside, kept only where steps and foot are on open ground); their pixels
-join the section they stand in, and `Line::stairs` keeps where they are. **Ramparts**
-(`Kind::Rampart`, since 2026-11-29) are a stair the player sets: `Game::rampart_at(x, y)` finds
-the wall's section within a stair's depth of the point, the sample of its line nearest it, and
-answers the line, how far along, the pose, the foot (the door) and the pixels (`stair_pixels`
-less the wall's own, each with how far out from the face it is - the order they go up in) or
-why not; `add_rampart` (`Command::Rampart`) places them with `place_with` as a building with a
-`Piece` of its own, as a wall's section is, and writes the stair into `Line::stairs` and
-`Line::ramparts` (building, stair). Nothing else knows them apart: `stair_open` asks for wall
-cover on the steps, so the stair counts once they are built. `pull_down` takes the stair out
-of the line with the building, and with a wall's section the ramparts whose place on the wall
+**The walkway** (`src/sim/walkway.rs`). A wall is laid with no stairs (since 2026-12-07, the
+owner's: `plan_samples` set them till then, `stair_spots`): `Line::stairs` keeps where each
+stands along it, and every one is **wall stairs** (`Kind::Rampart`, ramparts from 2026-11-29
+till then) the player sets. `Game::rampart_at(x, y, rise)` finds
+the wall's section within the flight's depth of the point, the sample of its line nearest it, and
+answers the line, how far along, the pose, the foot (the door) and the pixels (`flight_pixels`
+less the wall's own, each with how far up the flight it is - the order they go up in) or
+why not (by the flight's span: the wall's ends, its corners' `reach`, the other stairs, a
+gatehouse or tower at its foot, middle or head, a bend that squeezes it, the steps, the foot,
+the ground from the foot in to the wall, and the foot's cell of the walking grid, which must be
+open); `add_rampart` (`Command::Rampart(x, y, back)`) places them with `place_with` as a building with a
+`Piece` of its own, as a wall's section is, and writes the stair into `Line::stairs`,
+`Line::flights` (stair, which way it rises: ±1) and `Line::ramparts` (building, stair).
+**A stair's shape** is asked of the line, one way for both kinds: `Line::rise(st)` (±1 a
+flight lying along the wall; 0 - no entry in `flights` - a timber stair of an older save,
+straight out from the wall), `lane(st)` (how far across the steps are walked), `foot(st)` (s
+and d of the foot on the ground: `STAIR_FOOT` out from the face, and for a flight
+`FLIGHT_FOOT` before its lowest step - not against the face, where the wall and the first
+step together shut the walking grid's cell and no soldier could step in), `head(st)` (where
+it meets the walkway) and `stair_by(s)` (the stair whose steps or foot are at `s`). An old
+stair is the case foot s = head s = `st`. `stair_open` asks for wall
+cover on the steps (`M_STEP`, `is_wall` but not `is_stone_wall`: to the nav and the dead what
+the timber stairs were, and left to the frame by the painted window), so the stair counts
+once they are built. `Game::stairs_along(line, every)` sets built ones along a wall for the
+scenes, scenarios and tests. `pull_down` takes the stair out
+of the line with the building, and with a wall's section the wall stairs whose middle or head
 that section held; `cut_wall` those whose stair it cut. The kind is not `laid` (it has a door,
 the foot, that others keep clear, and a card of its own) and does not burn. A soldier up on a wall
 is `Soldier::up = Some(Up { line, s, d })`: their x and y are always `Line::point(s, d)`
 (`wall::at_s` interpolates the samples by length), and `Game::step_up` moves s or d by at most
 their pace (half on a stair; along a bend the step is scaled so the outer side is no faster) -
-off the stair onto the walkway, along it, across to the place. Only standing wall is walked
+from a flight's foot in to its lane, up the lane to its head (s moves, d stays), across the
+face onto the walkway, along it, across to the place. `come_down` is the same way back, and
+ends a tick after the step that reaches the foot, so no step across the ground follows it
+in the same tick. Only standing wall is walked
 (`walkable`: the centre pixel is a wall pixel, or inside a built gatehouse of the line);
 `stretch` is the unbroken run round a point. A company moved onto a wall (`move_company`,
 `wall_at`) gets `Company::wall = Some(WallPost)`: its post is the foot of the stair nearest the

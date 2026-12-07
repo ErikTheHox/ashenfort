@@ -55,15 +55,12 @@ impl Line {
     }
 
     /// The foot of the stair at `st`, on the ground: how far along the
-    /// wall and across it. A flight's, FLIGHT_FOOT before its lowest step;
+    /// wall and across it - STAIR_FOOT out from the wall's face; a
+    /// flight's, FLIGHT_FOOT before its lowest step (from there a soldier
+    /// steps in to the wall, into line with the steps, and goes up them);
     /// an old stair's, straight out from it.
     pub fn foot(&self, st: f32) -> (f32, f32) {
-        let rise = self.rise(st);
-        if rise == 0.0 {
-            (st, -self.outside * (WALL_WIDTH / 2.0 + STAIR_DEPTH + 2.0))
-        } else {
-            (st - rise * (FLIGHT_LEN / 2.0 + FLIGHT_FOOT), self.lane(st))
-        }
+        (st - self.rise(st) * (FLIGHT_LEN / 2.0 + FLIGHT_FOOT), -self.outside * (WALL_WIDTH / 2.0 + STAIR_FOOT))
     }
 
     /// Where along the wall the stair at `st` meets the walkway: a flight's
@@ -196,10 +193,15 @@ impl Game {
         let toward = |a: f32, b: f32, step: f32| if (b - a).abs() <= step { b } else { a + step * (b - a).signum() };
         let from = l.point(u.s, u.d);
         let mut there = false;
-        // (On a flight lying along the wall: up it to its head.)
-        let flight = l.stair_by(u.s).filter(|&st| u.d.abs() > half && (u.d - l.lane(st)).abs() < 0.01 && (u.s - l.head(st)).abs() > 0.01);
+        // (At a flight lying along the wall, below its head: from its foot
+        // in to the wall, into line with its steps, and up them.)
+        let flight = l.stair_by(u.s).filter(|&st| l.rise(st) != 0.0 && u.d.abs() > half && (u.s - l.head(st)).abs() > 0.01);
         if let Some(st) = flight {
-            u.s = toward(u.s, l.head(st), pace * STAIR_PACE);
+            if (u.d - l.lane(st)).abs() > 0.01 {
+                u.d = toward(u.d, l.lane(st), pace);
+            } else {
+                u.s = toward(u.s, l.head(st), pace * STAIR_PACE);
+            }
         } else if u.d.abs() > walk + 0.01 && ((u.s - ts).abs() > 0.01 || u.d.abs() > half) {
             let p = if u.d.abs() > half { pace * STAIR_PACE } else { pace };
             u.d = toward(u.d, walk * u.d.signum(), p);
@@ -245,23 +247,33 @@ impl Game {
         // one; else the nearest on their stretch of walkway.)
         let stair = l.stair_by(u.s).filter(|_| u.d.abs() > walk + 0.01).or_else(|| self.stair_for(u.line, u.s));
         let inner = -l.outside * walk;
-        let (head, (fs, fd)) = match stair {
-            Some(st) => (l.head(st), l.foot(st)),
-            None => (u.s, (u.s, -l.outside * (half + 2.0))),
+        let (head, lane, (fs, fd)) = match stair {
+            Some(st) => (l.head(st), l.lane(st), l.foot(st)),
+            None => (u.s, 0.0, (u.s, -l.outside * (half + 2.0))),
         };
         if u.d.abs() <= walk + 0.01 && ((u.s - head).abs() > 0.01 || (u.d - inner).abs() > 0.01) {
             // On the walkway: to the stair's head, at its inner edge.
             self.step_up(s, head, inner);
             return false;
         }
+        // (At the foot: on the ground, from the next step on - the step
+        // that brings them there is not followed by one across the ground
+        // in the same tick.)
+        if (u.s - fs).abs() < 0.01 && (u.d - fd).abs() < 0.01 {
+            (s.up, s.next) = (None, 0);
+            s.path.clear();
+            return true;
+        }
         let from = l.point(u.s, u.d);
-        if (u.d - fd).abs() > 0.01 && (u.s - head).abs() < 0.01 {
-            // Across the face, onto the steps.
-            u.d = toward(u.d, fd, pace * STAIR_PACE);
-        } else {
-            // Down them, to the foot.
+        if (u.s - fs).abs() > 0.01 && (u.d - lane).abs() > 0.01 {
+            // At a flight's head: across the face, onto its steps.
+            u.d = toward(u.d, lane, pace * STAIR_PACE);
+        } else if (u.s - fs).abs() > 0.01 {
+            // Down them.
             u.s = toward(u.s, fs, pace * STAIR_PACE);
-            u.d = toward(u.d, fd, pace * STAIR_PACE);
+        } else {
+            // Out to the foot (a stair straight out from the wall: down it).
+            u.d = toward(u.d, fd, if u.d.abs() < half + FLIGHT_DEPTH { pace * STAIR_PACE } else { pace });
         }
         u.moving = true;
         let at = l.point(u.s, u.d);
@@ -270,11 +282,6 @@ impl Game {
         }
         (s.x, s.y) = at;
         s.up = Some(u);
-        if (u.s - fs).abs() < 0.01 && (u.d - fd).abs() < 0.01 {
-            (s.up, s.next) = (None, 0);
-            s.path.clear();
-            return true;
-        }
         false
     }
 

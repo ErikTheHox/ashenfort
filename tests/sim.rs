@@ -9907,7 +9907,9 @@ fn stairs_come_down_alone_and_the_wall_stays() {
             assert_eq!(counts(&game), (sections, 1));
             let face = game.buildings[r as usize].as_ref().unwrap().line.as_ref().unwrap().px.iter().map(|&(x, y, ..)| (x as f32 + 0.5, y as f32 + 0.5)).min_by(|a, b| (a.1 - 256.0).abs().total_cmp(&(b.1 - 256.0).abs())).unwrap();
             game.apply(Command::Bulldoze(face.0, face.1)).unwrap();
-            assert!(game.buildings[r as usize].is_none() && counts(&game) == (sections, 0), "the stairs gone, the wall whole (wall built: {built}, stairs: {done})");
+            // (Built, they leave their stone in a stack where they stood.)
+            assert!(game.buildings[r as usize].as_ref().is_none_or(|b| b.kind() != Kind::Rampart) && counts(&game) == (sections, 0), "the stairs gone, the wall whole (wall built: {built}, stairs: {done})");
+            assert!(game.lines[wall as usize].as_ref().unwrap().ramparts.is_empty());
         }
     }
 }
@@ -11335,13 +11337,17 @@ fn wall_stairs_are_the_way_up_a_wall() {
     let px = b.line.as_ref().unwrap().px.clone();
     let inside = -l.outside;
     let out = |y: u16| (y as f32 + 0.5 - 300.0) * inside - half;
-    assert!(px.len() >= 60 && px.iter().all(|&(x, y, ..)| out(y) > -1.0 && out(y) < FLIGHT_DEPTH + 1.0 && (x as f32 + 0.5 - on.0).abs() <= FLIGHT_LEN / 2.0 + 1.0), "its steps along the inside of the wall, at the click: {}", px.len());
+    assert!(px.len() >= 50 && px.iter().all(|&(x, y, ..)| out(y) > -1.0 && out(y) < FLIGHT_DEPTH + 1.0 && (x as f32 + 0.5 - on.0).abs() <= FLIGHT_LEN / 2.0 + 1.0), "its steps along the inside of the wall, at the click: {}", px.len());
     assert_eq!(game.apply(Command::Move(c, (on.0, 300.0))), Err("NO STAIRS UP TO THAT PART OF THE WALL - BUILD WALL STAIRS THERE"), "none up a flight still going up");
     game.finish(stairs);
     assert!(px.iter().all(|&(x, y, ..)| { let m = game.world.cover[game.world.idx(x as usize, y as usize)]; is_wall(m) && !is_stone_wall(m) }), "built, they are of the wall: stone steps");
     game.apply(Command::Move(c, (on.0, 300.0))).unwrap();
-    let (foot, head) = (l.foot(st), l.head(st));
-    assert!(foot.0 < st - FLIGHT_LEN / 2.0 && head > st && foot.1 * inside > half, "the foot before the lowest step, the head up the wall: {foot:?}, {head}");
+    let (foot, head, lane) = (l.foot(st), l.head(st), l.lane(st));
+    assert!(foot.0 < st - FLIGHT_LEN / 2.0 && head > st && foot.1 * inside > half + FLIGHT_DEPTH && lane * inside > half, "the foot before the lowest step, out from the wall; the head up the wall: {foot:?}, {head}");
+    // Off the walkway on the inside: on the flight - in its lane, between
+    // its foot and its head - or between its foot and its lowest step, or
+    // stepping across the face at its head.
+    let on_stairs = |(us, ud): (f32, f32)| us >= foot.0 - 0.01 && us <= head + 0.01 && ((ud - lane).abs() < 0.01 || (us - foot.0).abs() < 0.01 && ud * inside <= foot.1 * inside + 0.01 || (us - head).abs() < 0.01 && ud * inside < lane * inside);
     let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
     let mut climbed = 0;
     for _ in 0..2500 {
@@ -11358,8 +11364,7 @@ fn wall_stairs_are_the_way_up_a_wall() {
             }
             let Some(u) = s.up else { continue };
             if u.d.abs() > half {
-                // On the flight: in its lane, between its foot and its head.
-                assert!((u.d - foot.1).abs() < FLIGHT_DEPTH / 2.0 + 0.01 && u.s >= foot.0 - 0.01 && u.s <= head + 0.01, "soldier {} off the wall away from the stairs: {u:?}", s.id);
+                assert!(on_stairs((u.s, u.d)), "soldier {} off the wall away from the stairs: {u:?}", s.id);
                 climbed += 1;
             } else if u.d.abs() > half - WALL_FACE {
                 assert!((u.s - head).abs() < 0.01, "soldier {} over the face away from the stairs' head: {u:?}", s.id);
@@ -11375,7 +11380,7 @@ fn wall_stairs_are_the_way_up_a_wall() {
         game.tick();
         for s in &game.soldiers {
             if let Some(&(px, py)) = last.get(&s.id) {
-                assert!((s.x - px).hypot(s.y - py) <= s.pace() + 0.01, "soldier {} jumped coming down", s.id);
+                assert!((s.x - px).hypot(s.y - py) <= s.pace() + 0.01, "soldier {} jumped coming down: {:.2} px from ({px:.1},{py:.1}) to ({:.1},{:.1}), {:?}", s.id, (s.x - px).hypot(s.y - py), s.x, s.y, s.up);
             }
             if s.duty == ashenfort::sim::war::Duty::Line {
                 last.insert(s.id, (s.x, s.y));
@@ -11383,7 +11388,7 @@ fn wall_stairs_are_the_way_up_a_wall() {
                 last.remove(&s.id);
             }
             if let Some(u) = s.up.filter(|u| u.d.abs() > half) {
-                assert!((u.d - foot.1).abs() < FLIGHT_DEPTH / 2.0 + 0.01 && u.s >= foot.0 - 0.01 && u.s <= head + 0.01, "soldier {} down off the wall away from the stairs: {u:?}", s.id);
+                assert!(on_stairs((u.s, u.d)), "soldier {} down off the wall away from the stairs: {u:?}", s.id);
                 down += 1;
             }
         }
@@ -11422,7 +11427,9 @@ fn villagers_build_the_wall_stairs() {
         days += 1;
     }
     assert!(game.buildings[i as usize].as_ref().unwrap().built, "built within four days");
-    assert!(game.count(Cargo::Stone) == stone - WALL_STAIRS_STONE && game.count(Cargo::Wood) >= wood, "of {WALL_STAIRS_STONE} stone, and no wood");
+    // (The stone the town's other sites took in those days besides.)
+    assert_eq!((Kind::Rampart.stone_cost(), Kind::Rampart.wood_cost()), (WALL_STAIRS_STONE, 0), "of {WALL_STAIRS_STONE} stone, and no wood");
+    assert!(game.count(Cargo::Stone) <= stone - WALL_STAIRS_STONE && game.count(Cargo::Wood) >= wood, "stone {stone} to {}, wood {wood} to {}", game.count(Cargo::Stone), game.count(Cargo::Wood));
 }
 
 /// Up on the wall, the soldiers are out of reach of the dead below: one

@@ -1157,10 +1157,11 @@ impl Game {
 
     /// Pulls down the stairs `st` along wall `id` alone (the owner,
     /// 2026-11-30: "allow the destruction of ramparts up onto the wall
-    /// during construction and after"): ramparts as the building they are;
-    /// the wall's own taken out of the section they were laid with, its
-    /// pixels open ground again. The wall stands as it was. (Ramparts, a
-    /// building of their own, leave their stack as any: `salvage`.)
+    /// during construction and after"): wall stairs as the building they
+    /// are; an older save's own, the wall's, taken out of the section they
+    /// were laid with, its pixels open ground again. The wall stands as it
+    /// was. (Wall stairs, a building of their own, leave their stack as
+    /// any: `salvage`.)
     pub fn pull_down_stairs(&mut self, id: u16, st: f32) {
         let Some(l) = self.lines.get(id as usize).and_then(|l| l.as_ref()) else { return };
         if let Some(&(r, _)) = l.ramparts.iter().find(|r| r.1 == st) {
@@ -1248,13 +1249,17 @@ impl Game {
         if steps.len() < (FLIGHT_LEN * FLIGHT_DEPTH * 0.6) as usize {
             return Err("THE WALL BENDS TOO TIGHTLY THERE");
         }
-        let (fs, fd) = (st - rise * (flight + FLIGHT_FOOT), inside * (WALL_WIDTH / 2.0 + FLIGHT_DEPTH / 2.0));
+        // (The foot as `Line::foot` has it, and the ground from there in to
+        // the wall, before the lowest step.)
+        let (fs, fd) = (st - rise * (flight + FLIGHT_FOOT), inside * (WALL_WIDTH / 2.0 + STAIR_FOOT));
         let foot = l.point(fs, fd);
-        if !steps.iter().all(|&(x, y, ..)| open(x as f32 + 0.5, y as f32 + 0.5)) || !open(foot.0, foot.1) {
+        let way_in = (0..=STAIR_FOOT as i32).map(|k| l.point(fs, inside * (WALL_WIDTH / 2.0 + 1.5 + k as f32))).all(|q| open(q.0, q.1) || walled(q.0 as i32, q.1 as i32));
+        let cell = ((foot.0 / CELL as f32).floor() as i32, (foot.1 / CELL as f32).floor() as i32);
+        if !steps.iter().all(|&(x, y, ..)| open(x as f32 + 0.5, y as f32 + 0.5)) || !way_in || !open(foot.0, foot.1) || self.nav.wade_at(cell.0, cell.1) == 0 {
             return Err("SOMETHING IS IN THE WAY");
         }
         let (nx, ny) = p.normal();
-        let mid = l.point(st, fd);
+        let mid = l.point(st, inside * (WALL_WIDTH / 2.0 + FLIGHT_DEPTH / 2.0));
         let pose = Pose { mirror: rise < 0.0, span: 0, kind: Kind::Rampart, x: mid.0, y: mid.1, dx: nx * inside, dy: ny * inside };
         // (They go up from their foot to their head, as they are built.)
         let mut px = steps;
@@ -1345,6 +1350,7 @@ impl Game {
                     kept.push(st);
                 }
             }
+            l.flights.retain(|f| kept.contains(&f.0));
             l.stairs = kept;
         }
         // (Ramparts whose stair that was go with it.)

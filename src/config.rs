@@ -2378,8 +2378,11 @@ pub const WALL_REACH: f32 = 1.25;
 pub const FLIGHT_LEN: f32 = 14.0;
 pub const FLIGHT_DEPTH: f32 = 5.0;
 pub const WALL_STAIRS_STONE: u32 = 5;
-/// How far before a flight's lowest step its foot is, on the ground.
-pub const FLIGHT_FOOT: f32 = 2.0;
+/// How far before a flight's lowest step its foot is, on the ground - and
+/// STAIR_FOOT out from the wall's face, as every stair's: clear of the
+/// cells of the walking grid that the wall and the steps shut.
+pub const FLIGHT_FOOT: f32 = 3.0;
+pub const STAIR_FOOT: f32 = 8.0;
 pub const STAIR_PACE: f32 = 0.5;
 /// The timber stairs of a save from before 2026-12-07 - those a wall was
 /// laid with, one each side of a gatehouse, near each end and every 96 px

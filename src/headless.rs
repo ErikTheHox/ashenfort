@@ -1881,6 +1881,9 @@ pub fn run(args: &Args) {
                 (560.0 + a.sin() * r, 340.0 - a.cos() * r)
             }).collect();
             lay(&star);
+            // Wall stairs along each (a wall is laid with none: the player's
+            // to set), about one to every 96 px where there is room.
+            wall_stairs(&mut game);
             if let Some(plan) = gentle.and_then(|l| game.plan_along(Kind::Moat, l)) {
                 let _ = game.place_line(plan, true);
             }
@@ -1888,7 +1891,7 @@ pub fn run(args: &Args) {
                 game.tick();
             }
             for l in game.lines.iter().flatten() {
-                println!("  {:?}: {:.0} px, {} sections, {} corners, outside {}", l.kind, l.len, l.sections.len(), l.corners.len(), l.outside);
+                println!("  {:?}: {:.0} px, {} sections, {} corners, {} wall stairs, outside {}", l.kind, l.len, l.sections.len(), l.corners.len(), l.stairs.len(), l.outside);
             }
             let mut frame = Frame::new(350, 190);
             for (name, x, y) in [("path_zigzag", 185.0, 100.0), ("path_gentle", 555.0, 100.0), ("path_ring", 185.0, 335.0), ("path_star", 560.0, 340.0)] {
@@ -2005,6 +2008,10 @@ pub fn run(args: &Args) {
             let field: Vec<u32> = game.companies.iter().filter(|c| !game.is_crew(c.id)).map(|c| c.id).collect();
             if field.len() >= 2 {
                 let (a, b) = (field[0], field[1]);
+                // (No night camp: it is dusk by now, and a company that
+                // pitches its camp stays down - 0 of 12 went up, the
+                // pictures empty, till 2026-12-07.)
+                game.camping = false;
                 let _ = game.apply(crate::sim::Command::Join(a, b));
                 if let Err(e) = game.apply(crate::sim::Command::Move(a, (100.0, 196.0))) {
                     println!("  could not send them up the wall: {e}");
@@ -4139,9 +4146,15 @@ fn ui_shots(game: Game, args: &Args) {
     // Wall stairs in hand over the wall laid below: where they would go on
     // its inside, their foot marked white; clicked, their site.
     session.pick(Tool::Build(Kind::Rampart));
-    let on = (cx + 75.0, cy + 72.5);
+    // (East of the sheds that stand against it.)
+    let on = (cx + 108.0, cy + 71.0);
     let at = session.cam.to_frame(480, 270, on.0, on.1);
     let over = Input { mx: at.0 * UI_DETAIL as i32, my: at.1 * UI_DETAIL as i32, world_mouse: Some(at), ..Default::default() };
+    for rise in [1.0, -1.0] {
+        if let Err(why) = session.game.rampart_at(on.0, on.1, rise) {
+            println!("  no wall stairs at {on:?} rising {rise}: {why}");
+        }
+    }
     snap(&mut session, over.clone(), "stairs_tool");
     drive(&mut session, on, true, true);
     drive(&mut session, on, false, false);
@@ -4919,6 +4932,16 @@ fn swords(args: &Args) {
     );
 }
 
+/// Wall stairs along every wall of the game, about one to every 96 px: a
+/// wall is laid with none (since 2026-12-07), and a scenario has no player
+/// to set them.
+fn wall_stairs(game: &mut Game) {
+    let walls: Vec<u16> = game.lines.iter().enumerate().filter(|(_, l)| l.as_ref().is_some_and(|l| l.kind.wall_line())).map(|(i, _)| i as u16).collect();
+    for l in walls {
+        game.stairs_along(l, 96.0);
+    }
+}
+
 fn assault(args: &Args) {
     use crate::sim::dead::RaidMix;
     use crate::sim::debug::Side;
@@ -4942,6 +4965,7 @@ fn assault(args: &Args) {
             return println!("the wall's side {k} could not be laid: {why}");
         }
     }
+    wall_stairs(&mut game);
     if side {
         for k in 0..13 {
             for x in [c - 60.5, c + 60.5] {
@@ -6012,6 +6036,7 @@ fn trial_town(size: usize, seed: u64, kind: &crate::world::MapKind, layout: crat
         // (A gatehouse in the middle of a length, not at its end.)
         let mid = |k: usize| ((ring[k].0 + ring[(k + 1) % 24].0) / 2.0, (ring[k].1 + ring[(k + 1) % 24].1) / 2.0);
         let gates = [0usize, 6, 12, 18].iter().filter(|&&k| game.apply(Command::CutGate(mid(k).0, mid(k).1)).is_ok()).count();
+        wall_stairs(&mut game);
         let mut posted = 0;
         for k in [0usize, 6, 12, 18].into_iter().filter(|_| bows > 0) {
             let (ux, uy) = ((ring[k].0 - cx) / r, (ring[k].1 - cy) / r);

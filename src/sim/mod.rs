@@ -3674,6 +3674,7 @@ impl Game {
             if let Some(k) = l.ramparts.iter().position(|r| r.0 == idx) {
                 let (_, st) = l.ramparts.remove(k);
                 l.stairs.retain(|&s| s != st);
+                l.flights.retain(|f| f.0 != st);
             }
             if let Some(p) = b.line.as_deref().filter(|_| b.kind().wall_line() && l.sections.contains(&idx)) {
                 // (Those whose middle or whose head is on it.)

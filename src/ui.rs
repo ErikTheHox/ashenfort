@@ -826,7 +826,7 @@ fn kind_makes(kind: Kind) -> &'static str {
         Kind::TrainingGround => "DRILLED SOLDIERS FIGHT UP TO 50% BETTER",
         Kind::Garrison => "CLICK IT TO HIRE, UP TO 60 A COMPANY",
         Kind::Rampart => "CLICK A WALL: THE WAY UP IT - F TURNS THEM",
-        Kind::StoneWall => "20 STONE A SECTION",
+        Kind::StoneWall => "20 STONE A SECTION - WALL STAIRS LEAD UP",
         Kind::Moat => "CLICK A WALL TO DIG ALONG IT",
         Kind::Stakes => "SLOW AND WOUND THE DEAD: CLICK A WALL",
         Kind::PowderMine => "GOES OFF UNDER 3 OR MORE OF THE DEAD",
@@ -4188,7 +4188,14 @@ impl Session {
             Kind::StoneCircle => format!("{workers} - {} CRYSTALS TO INFUSE{held}", b.input),
             Kind::CrystalMine => format!("{workers} - {} BARRELS OF BLACK POWDER TO BLAST WITH{held}", b.input),
             Kind::CannonMaker => format!("{workers} - {} OF {} IRON INGOTS FOR A CANNON{held}", b.input, CANNON_IRON),
-            Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Stakes | Kind::PowderMine => kind.name().to_string(),
+            // (A wall says how many stairs lead up it: it is laid with none.)
+            Kind::StoneWall => match index.and_then(|i| g.line_of(i)).and_then(|l| g.lines[l as usize].as_ref()).map(|l| l.stairs.len()) {
+                Some(0) => "STONE WALL - NO WAY UP: SET WALL STAIRS ON IT".to_string(),
+                Some(1) => "STONE WALL - 1 WAY UP BY STAIRS".to_string(),
+                Some(n) => format!("STONE WALL - {n} WAYS UP BY STAIRS"),
+                None => kind.name().to_string(),
+            },
+            Kind::Bridge | Kind::Gate | Kind::Moat | Kind::Stakes | Kind::PowderMine => kind.name().to_string(),
             Kind::Rampart => "WALL STAIRS - THE WAY UP ONTO THE WALL".to_string(),
             Kind::Tower if index.is_some_and(|i| g.crewed(i)) => format!("TOWER - ITS OWN CREW, {} OF {TOWER_ARCHERS}{held}", b.residents),
             Kind::Tower if index.is_some_and(|i| g.manned_by_soldiers(i)) => format!("TOWER - MANNED BY THE BOWMEN POSTED BY IT{held}"),
@@ -4355,7 +4362,8 @@ impl Session {
             for k in -6..=6 {
                 let u = k as f32 * 0.5;
                 if flight {
-                    let d = d + u * FLIGHT_DEPTH / 6.0;
+                    // (From the foot in to the wall's face.)
+                    let d = d.signum() * (half + 1.0 + (u + 3.0) / 6.0 * (STAIR_FOOT - 1.0));
                     dot(p.x + nx * d, p.y + ny * d, 1);
                 } else {
                     dot(p.x + nx * d + p.tx * u, p.y + ny * d + p.ty * u, 1);
@@ -5693,7 +5701,7 @@ impl Session {
                     // (A fire pit and a powder mine are round: they have no
                     // front. A yard is open all round, walked into from any
                     // side - the owner, 2026-12-06: "remove the entrence from
-                    // yard". Ramparts keep theirs: the foot of their stair.)
+                    // yard". Wall stairs keep theirs: the foot of their flight.)
                     if !matches!(pose.kind, Kind::FirePit | Kind::Bridge | Kind::PowderMine) && !pose.kind.is_yard() && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
                         frame.blend(fx, fy, [255, 240, 200], 170);
                     }
