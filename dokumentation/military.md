@@ -572,7 +572,8 @@ other castle-building games; the rules are our own.
     One with ten wooden arrows changes them for iron-headed at any store they come by that has
     them, and leaves the wooden ones there (since 2026-12-03, the owner's).
   - **Soldiers first:** a villager takes a bow only while the town holds more than the garrisons'
-    reserve of bows wants (and those recruits are on their way to fetch). The arrowsmith makes bows
+    reserve of bows wants - and the town hall's, ten for a company of its bowmen while it has places
+    free (since 2026-12-07) - (and those recruits are on their way to fetch). The arrowsmith makes bows
     for the villagers once the garrisons' bows are all there: every other batch while the
     garrisons still want arrows (a large aim, seldom met), and all its time once they want
     nothing; and arrows to refill each villager's quiver once, over what the garrisons want.
