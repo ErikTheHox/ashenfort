@@ -439,7 +439,7 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
 /// `--measure` (`running.md`): the game stepped through every view of the
 /// ladder, fullscreen: at each, `MEASURE_WARM` frames unmeasured, then
 /// `MEASURE_FRAMES` with the view still and as many with it gliding
-/// `MEASURE_GLIDE` frame pixels a frame, there and back; for each a table of
+/// as fast as the keys pan, there and back; for each a table of
 /// where a frame's time went (`ashenfort::probe`), then the window closes.
 /// With `--as-played` the frames are held back for the screen as in play.
 /// With `--shots DIR` the game stands paused and a picture of the window is
@@ -450,6 +450,11 @@ struct Measure {
     /// When the last frame began, and each measured frame's milliseconds.
     last: f64,
     took: Vec<f64>,
+    /// The sums as the last frame began, and the slowest frame's own since the last table.
+    sums: Vec<(&'static str, f64)>,
+    slowest: (f64, Vec<(&'static str, f64)>),
+    /// Where the view stood as the measuring began: every step looks from there.
+    from: Option<(f32, f32)>,
     shots: Option<String>,
     /// A picture of the window to write as this frame ends.
     shoot: Option<String>,
@@ -457,7 +462,6 @@ struct Measure {
 
 const MEASURE_WARM: u32 = 120;
 const MEASURE_FRAMES: u32 = 150;
-const MEASURE_GLIDE: i32 = 6;
 
 /// `--measure --as-played`: vsync and the frame cap left on.
 fn as_played() -> bool {
@@ -475,6 +479,11 @@ impl Measure {
         for (name, ms) in ashenfort::probe::take() {
             println!("  {:<44}{:>7.2}", name, ms / n);
         }
+        println!("  the slowest frame, {:.1} ms:", self.slowest.0);
+        for (name, ms) in std::mem::take(&mut self.slowest).1.into_iter().filter(|s| s.1 >= 1.0) {
+            println!("    {:<42}{:>7.2}", name, ms);
+        }
+        self.sums.clear();
         self.took.clear();
     }
 
@@ -489,7 +498,14 @@ impl Measure {
         let now = ashenfort::clock::seconds();
         if at > MEASURE_WARM || (at == 0 && k > 0) || (1..=3).contains(&at) {
             self.took.push((now - self.last) * 1000.0);
+            // (What the slowest frame of a leg went on: the sums' growth over it.)
+            let sums = ashenfort::probe::peek();
+            if (now - self.last) * 1000.0 > self.slowest.0 {
+                let was = |name: &str| self.sums.iter().find(|s| s.0 == name).map_or(0.0, |s| s.1);
+                self.slowest = ((now - self.last) * 1000.0, sums.iter().map(|&(name, ms)| (name, ms - was(name))).collect());
+            }
         }
+        self.sums = ashenfort::probe::peek();
         self.last = now;
         // (`--run-on TICKS`: the game run on so long first - to noon, to winter:
         // not the same twice, its paths are found on other threads.)
@@ -526,6 +542,8 @@ impl Measure {
         }
         if at == MEASURE_WARM {
             self.took.clear();
+            self.slowest = Default::default();
+            self.sums.clear();
             ashenfort::probe::take();
             // (Taken as the frame ends: `main_loop`.)
             self.shoot = self.shots.as_ref().map(|dir| format!("{dir}/view_{k}.png"));
@@ -534,11 +552,19 @@ impl Measure {
             self.table("still", ladder[k], frame, people);
         }
         (session.scale, session.cam.zoom, session.magnified) = (ladder[k].0, ladder[k].1, k == last);
+        let from = *self.from.get_or_insert((session.cam.x, session.cam.y));
+        if at == 0 {
+            (session.cam.x, session.cam.y) = from;
+        }
         session.paused = self.shots.is_some();
         // (Gliding: out for half the frames, back for the other half.)
         if at >= MEASURE_WARM + MEASURE_FRAMES {
             let back = at >= MEASURE_WARM + MEASURE_FRAMES * 3 / 2;
-            let by = (MEASURE_GLIDE * ladder[k].1) as f32 * if back { -1.0 } else { 1.0 };
+                        // (As fast as the keys pan, `Session::move_camera`: 17 frame
+            // pixels a frame at 4K from 1:1 out; `--glide N`: N of them.)
+            let keys = 260.0 / 60.0 * session.pixel as f32 / ladder[k].0 as f32;
+            let glide = std::env::args().skip_while(|a| a != "--glide").nth(1).and_then(|n| n.parse().ok()).unwrap_or(keys);
+            let by = glide * ladder[k].1 as f32 * if back { -1.0 } else { 1.0 };
             (session.cam.x, session.cam.y) = (session.cam.x + by, session.cam.y + by * 0.5);
         }
         self.frames += 1;

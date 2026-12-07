@@ -45,6 +45,11 @@ pub fn add(name: &'static str, ms: f64) {
     }
 }
 
+/// The sums so far, left as they are.
+pub fn peek() -> Vec<(&'static str, f64)> {
+    SPANS.lock().unwrap().iter().map(|s| (s.0, s.1)).collect()
+}
+
 /// The sums so far, each set back to nothing.
 pub fn take() -> Vec<(&'static str, f64)> {
     SPANS.lock().unwrap().iter_mut().map(|s| (s.0, std::mem::take(&mut s.1))).collect()
