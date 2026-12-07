@@ -3901,6 +3901,26 @@ mod tests {
     /// A stone road's setts (the owner, 2026-12-06: "more cut stone"): a
     /// joint row every SETT_ROW pixels, and along every row stones 4 to 8
     /// px long between one-pixel joints.
+    /// A tracked layer cleared is clear, and all drawn on it lies in
+    /// marked squares - at a square's edge too.
+    #[test]
+    fn a_tracked_layer_is_cleared_where_it_was_drawn_on() {
+        let mut f = Frame::layer(40, 40, 4);
+        f.track();
+        let edge = (MARK / 4) as i32;
+        f.rect(edge - 2, edge - 2, 4, 4, [9, 9, 9]);
+        f.paint_fine(MARK as i32 * 2 - 1, 3, [1, 2, 3, 255]);
+        f.blit_fine(MARK as i32 - 3, 100, 6, &[[5, 5, 5, 255]; 12]);
+        let across = f.squares().0;
+        for (k, p) in f.px.iter().enumerate().filter(|(_, p)| p[3] != 0) {
+            let (x, y) = (k % f.pw(), k / f.pw());
+            assert_eq!(f.marks[(y / MARK) * across + x / MARK], 1, "{x}, {y} drawn on ({p:?}), its square not marked");
+        }
+        assert!(f.px.iter().any(|p| p[3] != 0));
+        f.clear();
+        assert!(f.px.iter().all(|p| *p == [0; 4]) && f.marks.iter().all(|&m| m == 0) && f.wiped.iter().any(|&m| m == 1));
+    }
+
     #[test]
     fn a_stone_road_is_laid_in_setts() {
         for y in 0..64 {

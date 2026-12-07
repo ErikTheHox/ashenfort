@@ -481,6 +481,16 @@ impl Measure {
             self.took.push((now - self.last) * 1000.0);
         }
         self.last = now;
+        // (`--run-on TICKS`: the game run on so long first - to noon, to winter:
+        // not the same twice, its paths are found on other threads.)
+        if self.frames == 0 {
+            let on = std::env::args().skip_while(|a| a != "--run-on").nth(1).and_then(|n| n.parse::<u32>().ok()).unwrap_or(0);
+            (0..on).for_each(|_| session.game.tick());
+            // (`--keep FILE`: saved there as it then stands, to measure from again.)
+            if let Some(path) = std::env::args().skip_while(|a| a != "--keep").nth(1) {
+                let _ = std::fs::write(path, ashenfort::save::encode(session));
+            }
+        }
         let people = session.game.npcs.len();
         if at == 0 && k > 0 {
             self.table("gliding", ladder[k - 1], frame, people);
@@ -775,7 +785,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                     return;
                 }
                 let span = ashenfort::probe::span("session.frame (ticks, world, interface)");
-                session.frame(&input, get_frame_time().min(0.1), &mut frame, &mut ui);
+                // (For pictures every frame is a sixtieth of a second: the same each run.)
+                let dt = if measure.shots.is_some() { 1.0 / 60.0 } else { get_frame_time().min(0.1) };
+                session.frame(&input, dt, &mut frame, &mut ui);
                 drop(span);
                 ashenfort::probe::add("  ticks", session.ticked_ms as f64);
                 ashenfort::probe::add("  world", session.drawn_ms as f64);

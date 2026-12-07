@@ -3502,6 +3502,18 @@ Per frame:
 
 ### The painted world (`src/painted.rs`, a test, since 2026-12-05)
 
+**The standing world kept** (since 2026-12-07, `painted-far-plan.md` phase B step 2; not with
+`--ground-each-frame`, never in the unpainted look): while painted, `Renderer::render` does not
+run `world_pass` over the frame but keeps what it makes in tiles (`render/kept.rs`, `Kept`:
+`KEPT_TILE` frame pixels a side, at their place on the map modulo the buffers' size; made again
+when a building or strip in them changes, when a fire flickers, and in turn every `KEPT_ROUND`
+frames) and fills the frame from them; the land's masks are made a tile at a time
+(`painted/ground.rs`, `Ground`) into textures laid out the same way, read by the shaders at the
+uniform `kept`. The interface's layer is a tracked frame (`Frame::track`, `marks`, `wiped`):
+`Frame::clear` clears only the squares of `MARK` pixels drawn on and the window's `Sparse`
+(`src/sparse.rs`) hands the card only those. `src/probe.rs` times the stretches of a frame for
+`--measure` (`running.md`).
+
 The ground, the roads and the trees painted, drawn by the graphics card under the frame
 ([painted-plan.md](painted-plan.md)). `Settings::painted` (F3, the settings page) goes to
 `Session::painted` every frame, and on to `Renderer::painted`: at every zoom and magnified

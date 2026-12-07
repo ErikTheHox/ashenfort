@@ -184,11 +184,38 @@ Still open in step 1: the looking for changed trees (2 ms a frame, one core) cou
 by the game instead of found; a piece is painted whole when one tree in it changes (far
 out a piece is 2,048 world pixels: 67,000 trees for one felled).
 
-#### Step 2, next: the ground
+#### Step 2, built: the ground (2026-12-07, `render/kept.rs`, `painted/ground.rs`)
 
-The land's kinds, the earth, the ore and the fields' tiled pictures in pieces of the map,
-so `world_pass` no longer fills the masks and the land's textures are not made each time
-the view moves; then the buildings' pictures and the snow.
+Measured on the owner's Windows (`--measure`, `running.md`; 3900X, RTX 2070 SUPER, 3840 x 2160,
+his town of 200 at night), the painted world took 101 to 117 ms a frame at one screen pixel to
+a world pixel and 145 gliding: the land's shares alone, made again whenever the view moved, 43
+to 58. The card's own work is under a millisecond; all of it is the processor's work per pixel
+and what is handed over.
+
+- **The standing world kept in tiles** (`Kept`): what `world_pass` makes of a pixel - its
+  colour or the light in its hole, how bare, which land - kept for the view in tiles of
+  `KEPT_TILE` (128) frame pixels, each at its place on the map modulo the buffers' size, so a
+  glide makes only the tiles that come into view. A tile is made again when a building or a
+  strip in it changes (at once), when a fire in it flickers (each flicker), and in turn, every
+  tile once in `KEPT_ROUND` (30) frames - so the sun's shadows, the season, the snow, rain's
+  ripples follow within half a second. The frame is filled from them by copying.
+- **The land's masks by tile** (`Ground`): the shares and the softened bare ground made of a
+  tile's pixels and its neighbours' edge, only for tiles `Kept` made anew, handed to the card
+  as parts of textures laid out as `Kept`'s buffers, which repeat - the shaders read them at
+  the frame's place on the map (`kept`).
+- **The interface's layer tracked** (`Frame::marks`, `src/sparse.rs`): cleared, and handed to
+  the card, only in the squares of 64 pixels drawn on: 10 ms of a 4K frame to 1.5.
+
+After it (ms a frame, still and gliding): 4:1 14 and 16 (was 24), 1:1 56 and 58 (was 101 to
+117 and 145), 1:2 52 (was 94 and 124), 1:8 39 (was 47 and 104). The pictures are the same as
+before it, at night, noon and in winter (`--shots`), but for ore's stray veins on plain rock,
+which the whole frame's shares painted wherever any ore was in view (the shader now leaves
+them out either way).
+
+What a 4K frame at 1:1 still takes: the ticks 0.6; tiles made 4.6 and their masks 5; the frame
+filled 4, cleared 2.3; things, particles, cracks 4; the clouds 2 to 4.6; the light 6; the
+light's bytes 6.6 and their upload 5.8; the frame's upload 5.6; the card catching up on those
+uploads 4.2; the trees 1.3; the interface 1.5.
 
 ### Phase C - the light by the card
 

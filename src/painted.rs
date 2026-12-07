@@ -1577,7 +1577,9 @@ impl Painted {
         }
         let _span = ashenfort::probe::span("painted: laying it out");
         let painting = self.painting.clone();
+        let span = ashenfort::probe::span("painted:   of it, what was drawn before handed over");
         set_camera(&Camera2D { render_target: painting.clone(), ..Camera2D::from_display_rect(Rect::new(0.0, 0.0, sw, sh)) });
+        drop(span);
         clear_background(BLACK);
 
         // The ground.
@@ -1978,7 +1980,9 @@ impl Painted {
         }
 
         // Onto the window, lit and fogged.
+        let span = ashenfort::probe::span("painted:   of it, handed to the card");
         set_default_camera();
+        drop(span);
         let (Some(painting), Some(_)) = (painting, fog.texture()) else { return };
         gl_use_material(&self.shade);
         self.shade.set_texture("painting", painting.texture);
