@@ -144,6 +144,137 @@ pub fn extend_toward(samples: &mut Vec<Sample>, front: bool, t: P, extra: f32, s
     }
 }
 
+/// A corner of a wall's path where its turret stands: where, how far
+/// along the wall its middle is, and how much of the wall's length either
+/// side of that is the turn on the spot (`path`).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Corner {
+    pub x: f32,
+    pub y: f32,
+    pub s: f32,
+    pub swing: f32,
+}
+
+impl Corner {
+    /// How far along the wall from its middle the turret reaches.
+    pub fn reach(&self) -> f32 {
+        self.swing + TURRET_R
+    }
+}
+
+/// Is the turn at `p`, come to from `a` and left for `b`, a corner (a
+/// turret's) and not a rounded bend: sharper than WALL_TURRET_COS, or its
+/// legs so short the rounding would be tighter than WALL_MIN_RADIUS. With it
+/// the cosine of the turn and how far from the point the rounding reaches.
+fn turn(a: P, p: P, b: P) -> (bool, f32, f32) {
+    let (la, lb) = ((p.0 - a.0).hypot(p.1 - a.1), (b.0 - p.0).hypot(b.1 - p.1));
+    let cos = ((p.0 - a.0) * (b.0 - p.0) + (p.1 - a.1) * (b.1 - p.1)) / (la * lb).max(1e-6);
+    let reach = WALL_ROUND.min(la / 2.0).min(lb / 2.0);
+    // The rounding's tightest radius, at its middle: reach x cos^2(turn / 2)
+    // / sin(turn / 2).
+    let sin_half = ((1.0 - cos).max(0.0) / 2.0).sqrt();
+    let radius = if sin_half < 1e-4 { f32::MAX } else { reach * (1.0 + cos) / 2.0 / sin_half };
+    (cos < WALL_TURRET_COS || radius < WALL_MIN_RADIUS, cos, reach)
+}
+
+/// The centre line of a wall drawn through `pts`, as one run of samples
+/// every `step` px (the owner, 2026-12-07: one continuous wall for all its
+/// stops): straight between the points, each point between the ends rounded
+/// by a quadratic bend with the point as its control, from up to WALL_ROUND
+/// before it to as far after - or, at a corner (`turn`), run straight to
+/// the point and turned on the spot. There the samples stay at the point
+/// while the way it runs swings round, a half width of length to each unit
+/// it turns: so the band is whole round the outside of the corner, and
+/// someone walking the top goes round it step by step, never across it at
+/// one. With the samples, each corner. (Points under 2 px from the one
+/// before are passed over.)
+pub fn path(pts: &[P], step: f32) -> (Vec<Sample>, Vec<Corner>) {
+    let mut p: Vec<P> = Vec::with_capacity(pts.len());
+    for &q in pts {
+        if p.last().is_none_or(|l| (l.0 - q.0).hypot(l.1 - q.1) >= 2.0) {
+            p.push(q);
+        }
+    }
+    let (mut out, mut corners): (Vec<Sample>, Vec<Corner>) = (Vec::new(), Vec::new());
+    if p.len() < 2 {
+        return (out, corners);
+    }
+    // (A stretch of curve joined on: its samples carried on from the last.)
+    fn join(out: &mut Vec<Sample>, c: &Curve, step: f32) {
+        let s0 = out.last().map_or(0.0, |l| l.s);
+        let more = samples(c, step);
+        out.extend(more.into_iter().skip(if s0 > 0.0 { 1 } else { 0 }).map(|q| Sample { s: q.s + s0, ..q }));
+    }
+    let straight = |a: P, b: P| Curve { a, c: ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0), b };
+    let unit = |v: P| {
+        let m = v.0.hypot(v.1).max(1e-6);
+        (v.0 / m, v.1 / m)
+    };
+    let mut from = p[0];
+    for i in 1..p.len() - 1 {
+        let (a, q, b) = (p[i - 1], p[i], p[i + 1]);
+        let (corner, _, reach) = turn(a, q, b);
+        let (u, v) = (unit((q.0 - a.0, q.1 - a.1)), unit((b.0 - q.0, b.1 - q.1)));
+        if !corner {
+            let (qa, qb) = ((q.0 - u.0 * reach, q.1 - u.1 * reach), (q.0 + v.0 * reach, q.1 + v.1 * reach));
+            if (qa.0 - from.0).hypot(qa.1 - from.1) > 0.01 {
+                join(&mut out, &straight(from, qa), step);
+            }
+            join(&mut out, &Curve { a: qa, c: q, b: qb }, step);
+            from = qb;
+            continue;
+        }
+        join(&mut out, &straight(from, q), step);
+        // Turned on the spot, by way of the way halfway round (two swings of
+        // a quarter turn or less each, so none passes through nothing).
+        let mid = if (u.0 + v.0).hypot(u.1 + v.1) > 0.2 {
+            unit((u.0 + v.0, u.1 + v.1))
+        } else if u.0 * v.1 - u.1 * v.0 >= 0.0 {
+            (-u.1, u.0)
+        } else {
+            (u.1, -u.0)
+        };
+        let s0 = out.last().map_or(0.0, |l| l.s);
+        let mut s = s0;
+        for (t0, t1) in [(u, mid), (mid, v)] {
+            let arc = WALL_WIDTH / 2.0 * (t1.0 - t0.0).hypot(t1.1 - t0.1);
+            let n = (arc / step).ceil().max(1.0) as usize;
+            for k in 1..=n {
+                let f = k as f32 / n as f32;
+                let t = unit((t0.0 + (t1.0 - t0.0) * f, t0.1 + (t1.1 - t0.1) * f));
+                out.push(Sample { x: q.0, y: q.1, tx: t.0, ty: t.1, s: s + arc * f });
+            }
+            s += arc;
+        }
+        corners.push(Corner { x: q.0, y: q.1, s: (s0 + s) / 2.0, swing: (s - s0) / 2.0 });
+        from = q;
+    }
+    join(&mut out, &straight(from, p[p.len() - 1]), step);
+    (out, corners)
+}
+
+/// What a pixel of a corner's turret is made of, `(dx, dy)` from its middle
+/// (None beyond it): a ring of battlements all round - merlon and slit by
+/// turns, counted round the ring by the pixel's place on the square about
+/// the middle (no angle is worked out) - a joint within it, and flagstones
+/// with a cross of joints.
+fn turret_material(dx: f32, dy: f32) -> Option<u8> {
+    let r = dx.hypot(dy);
+    if r > TURRET_R {
+        return None;
+    }
+    Some(if r > TURRET_R - 2.5 {
+        // (Round the square: 0 to 8 for a full turn.)
+        let (ax, ay) = (dx.abs(), dy.abs());
+        let along = if ax >= ay { dy / ax.max(1e-6) } else { 2.0 - dx / ay.max(1e-6) } + if (ax >= ay && dx < 0.0) || (ax < ay && dy < 0.0) { 4.0 } else { 0.0 };
+        if ((along + 8.0) * 3.0) as i32 % 2 == 0 { M_MASONRY + 1 } else { M_MASONRY }
+    } else if r > TURRET_R - 3.5 || dx.abs() < 0.6 || dy.abs() < 0.6 {
+        M_FLAGS + 1
+    } else {
+        M_FLAGS
+    })
+}
+
 /// The point `s` along a run of samples (by length, tails included),
 /// between the two samples either side of it.
 pub fn at_s(samples: &[Sample], s: f32) -> Sample {
@@ -479,6 +610,9 @@ pub struct Line {
     /// Ramparts set onto it (`Kind::Rampart`): each one's building and the
     /// stair in `stairs` that is its.
     pub ramparts: Vec<(u16, f32)>,
+    /// The corners of its path, a turret on each (`wall::path`; none on a
+    /// wall laid as one length, nor in a save from before 2026-12-07).
+    pub corners: Vec<Corner>,
 }
 
 /// A line worked out but not yet placed: what the ghost shows and what is
@@ -494,6 +628,8 @@ pub struct Plan {
     pub gates: Vec<(Pose, f32)>,
     /// Where its stairs stand along it.
     pub stairs: Vec<f32>,
+    /// Its corners, a turret on each.
+    pub corners: Vec<Corner>,
     /// Pixels in the way (a building, a bridge), shown red.
     pub bad: Vec<(u16, u16)>,
     pub error: Option<&'static str>,
@@ -592,12 +728,65 @@ impl Game {
         let (nx, ny) = m.normal();
         let away = if (m.x - cx) * nx + (m.y - cy) * ny >= 0.0 { 1.0 } else { -1.0 };
         let outside = if flip { -away } else { away };
-        let plan = self.plan_samples(kind, samples, len, outside, ends, &[]);
+        let plan = self.plan_samples(kind, samples, len, outside, ends, &[], &[]);
         // (No length or bend refused: any layout the player draws (the
         // owner, 2026-11-25: "it should allow pretty much any layout"; before,
         // WALL_MIN_LEN to WALL_MAX_LEN, bent no tighter than WALL_MIN_RADIUS -
         // a pass narrower than WALL_MIN_LEN could not be walled at all).)
         plan
+    }
+
+    /// Works out a wall, moat or stakes drawn through `pts` as one line
+    /// (`wall::path`): its two ends joined or sealed as `plan_line`'s, every
+    /// point between rounded or made a corner with its turret. One side of
+    /// it faces the dead all along: `side` (+1: the left of the way it was
+    /// drawn), or by itself (`path_side`) with None.
+    pub fn plan_path(&self, kind: Kind, pts: &[P], side: Option<f32>) -> Plan {
+        let mut ends = [End::Free, End::Free];
+        let mut pts = pts.to_vec();
+        let closed = pts.len() >= 4 && (pts[0].0 - pts[pts.len() - 1].0).hypot(pts[0].1 - pts[pts.len() - 1].1) < 1.0;
+        if closed {
+            // Drawn back onto its own start, a ring: it begins and ends
+            // halfway along its first length, so its first point is turned
+            // as every other is.
+            let m = ((pts[0].0 + pts[1].0) / 2.0, (pts[0].1 + pts[1].1) / 2.0);
+            pts[0] = m;
+            pts.push(m);
+        } else if let [first, .., last] = &mut pts[..] {
+            (*first, *last) = (self.snap_end(kind, *first, &mut ends[0]), self.snap_end(kind, *last, &mut ends[1]));
+        }
+        let (samples, corners) = path(&pts, 0.5);
+        let len = samples.last().map_or(0.0, |p| p.s);
+        let outside = side.unwrap_or_else(|| self.path_side(&samples, ends));
+        self.plan_samples(kind, samples, len, outside, ends, &[], &corners)
+    }
+
+    /// Which side of a path faces the dead when the player has not said
+    /// (+1: the left of the way it runs). It carries on the facing of a
+    /// wall its end runs on from (not one it meets square on); closed on
+    /// itself, the side away from its own middle; else the side that lies
+    /// away from the middle of the village along most of its length.
+    pub fn path_side(&self, samples: &[Sample], ends: [End; 2]) -> f32 {
+        let (Some(first), Some(last)) = (samples.first(), samples.last()) else { return 1.0 };
+        for (end, at) in [(ends[0], first), (ends[1], last)] {
+            let End::Line(i) = end else { continue };
+            let Some(l) = self.lines.get(i as usize).and_then(|l| l.as_ref()) else { continue };
+            let Some(q) = l.samples.iter().min_by(|a, b| (a.x - at.x).hypot(a.y - at.y).total_cmp(&(b.x - at.x).hypot(b.y - at.y))) else { continue };
+            let ((nx, ny), (mx, my)) = (q.normal(), at.normal());
+            let dot = (nx * mx + ny * my) * l.outside;
+            if dot.abs() > 0.5 {
+                return dot.signum();
+            }
+        }
+        let closed = (first.x - last.x).hypot(first.y - last.y) <= WALL_SNAP && last.s > 4.0 * WALL_SNAP;
+        let (cx, cy) = if closed {
+            let n = samples.len() as f32;
+            (samples.iter().map(|p| p.x).sum::<f32>() / n, samples.iter().map(|p| p.y).sum::<f32>() / n)
+        } else {
+            self.centre()
+        };
+        let away: i32 = samples.iter().map(|p| if (p.x - cx) * -p.ty + (p.y - cy) * p.tx >= 0.0 { 1 } else { -1 }).sum();
+        if away >= 0 { 1.0 } else { -1.0 }
     }
 
     /// A moat or stakes along the whole of a wall, on its outside, with a
@@ -616,7 +805,7 @@ impl Game {
             })
             .collect();
         let gaps: Vec<f32> = l.gate_s.clone();
-        Some(self.plan_samples(kind, samples, l.len, l.outside, [End::Free, End::Free], &gaps))
+        Some(self.plan_samples(kind, samples, l.len, l.outside, [End::Free, End::Free], &gaps, &[]))
     }
 
     /// Moves a line's end onto the end - or the middle - of a line of its kind
@@ -650,10 +839,10 @@ impl Game {
     }
 
     /// The rest of `plan_line`, from the centre line's samples.
-    fn plan_samples(&self, kind: Kind, mut samples: Vec<Sample>, len: f32, outside: f32, mut ends: [End; 2], gaps: &[f32]) -> Plan {
+    fn plan_samples(&self, kind: Kind, mut samples: Vec<Sample>, len: f32, outside: f32, mut ends: [End; 2], gaps: &[f32], corners: &[Corner]) -> Plan {
         let w = &self.world;
         let wid = width(kind);
-        let mut plan = Plan { kind, samples: Vec::new(), len, outside, ends, sections: Vec::new(), gates: Vec::new(), stairs: Vec::new(), bad: Vec::new(), error: None };
+        let mut plan = Plan { kind, samples: Vec::new(), len, outside, ends, sections: Vec::new(), gates: Vec::new(), stairs: Vec::new(), corners: if kind.wall_line() { corners.to_vec() } else { Vec::new() }, bad: Vec::new(), error: None };
         if samples.len() < 2 {
             plan.error = Some("TOO SHORT");
             return plan;
@@ -718,7 +907,17 @@ impl Game {
                 is_road(w.ground[i], w.wear[i]) && passable(w.ground[i]) && w.cover[i] < C_BUILDING
             }
         };
-        let crossing = crossings(&samples, wid, len, &road);
+        let mut crossing = crossings(&samples, wid, len, &road);
+        // (None on a corner: a gatehouse there stands clear of the turret,
+        // on the nearer side of it - or, with no room left, not at all.)
+        let clear = |c: &Corner| c.reach() + GATEHOUSE_LEN / 2.0 + 2.0;
+        let keep = GATEHOUSE_LEN / 2.0 + 4.0;
+        for c in corners {
+            for g in crossing.iter_mut().filter(|g| (**g - c.s).abs() < clear(c)) {
+                *g = if *g < c.s { c.s - clear(c) } else { c.s + clear(c) };
+            }
+        }
+        crossing.retain(|&g| g >= keep && g <= len - keep && !corners.iter().any(|c| (g - c.s).abs() < clear(c) - 0.01));
         let mut gaps: Vec<f32> = gaps.to_vec();
         if kind.wall_line() {
             for &s in &crossing {
@@ -744,7 +943,20 @@ impl Game {
         let n = sections(len);
         let mut parts: Vec<Vec<(u16, u16, u8, u8)>> = vec![Vec::new(); n];
         let half = wid / 2.0;
-        let mut add = |x: u16, y: u16, s: f32, d: f32, plan: &mut Plan| {
+        // A corner's turret: its pixels, each with what it is made of and
+        // how far along the wall the corner is. (A wall's alone.)
+        let mut turret: std::collections::HashMap<(u16, u16), (u8, f32)> = Default::default();
+        for c in plan.corners.clone() {
+            let r = TURRET_R.ceil() as i32 + 1;
+            for y in c.y as i32 - r..=c.y as i32 + r {
+                for x in c.x as i32 - r..=c.x as i32 + r {
+                    if x >= 0 && y >= 0 && let Some(m) = turret_material(x as f32 + 0.5 - c.x, y as f32 + 0.5 - c.y) {
+                        turret.insert((x as u16, y as u16), (m, c.s));
+                    }
+                }
+            }
+        }
+        let mut add = |x: u16, y: u16, s: f32, d: f32, made: Option<u8>, plan: &mut Plan| {
             let (xi, yi) = (x as i32, y as i32);
             if !w.inside(xi, yi) {
                 return;
@@ -772,7 +984,9 @@ impl Game {
             let k = section_of(s, len, n);
             let (s0, s1) = (len * k as f32 / n as f32, len * (k + 1) as f32 / n as f32);
             let along = (((s - s0) / (s1 - s0).max(1.0)).clamp(0.0, 1.0) * 255.0) as u8;
-            let m = if kind == Kind::Moat {
+            let m = if let Some(m) = made {
+                m
+            } else if kind == Kind::Moat {
                 if d.abs() < half - 1.5 { M_MOAT } else { M_SITE }
             } else if kind == Kind::Stakes {
                 // Rows of points, every other row set half a step along.
@@ -784,7 +998,15 @@ impl Game {
             parts[k].push((x, y, m, along));
         };
         for p in &band {
-            add(p.x, p.y, p.s, p.d, &mut plan);
+            // (Under a turret, the turret's.)
+            let made = turret.remove(&(p.x, p.y)).map(|t| t.0);
+            add(p.x, p.y, p.s, p.d, made, &mut plan);
+        }
+        // (What of a turret stands out past the band, in a fixed order.)
+        let mut rest: Vec<((u16, u16), (u8, f32))> = turret.into_iter().collect();
+        rest.sort_by_key(|&((x, y), _)| (y, x));
+        for ((x, y), (m, s)) in rest {
+            add(x, y, s, 0.0, Some(m), &mut plan);
         }
         // The stairs up to the walkway, on the inside: each where its steps
         // and its foot are on open ground off the old roads (else none there).
@@ -801,6 +1023,10 @@ impl Game {
             };
             let in_gate = |x: f32, y: f32| plan.gates.iter().any(|(gp, _)| gp.contains(x, y, 1.0));
             for st in stair_spots(len, &gate_s) {
+                // (None on a corner's turret.)
+                if corners.iter().any(|c| (st - c.s).abs() < c.reach() + STAIR_WIDTH) {
+                    continue;
+                }
                 let steps: Vec<(u16, u16, u8)> = stair_pixels(&samples, st, inside, wid).into_iter().filter(|&(x, y, _)| !laid_px.contains(&(x, y))).collect();
                 let p = at_s(&samples, st);
                 let (nx, ny) = p.normal();
@@ -866,7 +1092,7 @@ impl Game {
                 self.lines.len() - 1
             }
         } as u16;
-        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new(), towers: Vec::new(), stairs: plan.stairs, ramparts: Vec::new() };
+        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new(), towers: Vec::new(), stairs: plan.stairs, ramparts: Vec::new(), corners: plan.corners };
         for (pose, door, px) in plan.sections {
             let idx = self.place_with(pose, Some(door), Some(Box::new(Piece { line: id, px })))?;
             line.sections.push(idx);
@@ -1209,6 +1435,49 @@ mod tests {
                         set.contains(&((p.x + nx * d).floor() as u16, (p.y + ny * d).floor() as u16))
                     });
                     assert!(across.count() >= 30, "a hole across the band at {a} rad, bend {bend}, s {}", p.s);
+                }
+            }
+        }
+    }
+
+    /// A wall through three points, at every turn from 10 to 170 degrees
+    /// either way, on long legs and short: its samples run on without a
+    /// break, someone on its top moves no further than they walk, and the
+    /// band is solid - every pixel within a little under half its width of
+    /// the middle is laid, round the outside of a corner too. A turn past
+    /// 60 degrees is a corner; a gentle one on long legs is rounded, on legs
+    /// too short to round it a corner again.
+    #[test]
+    fn a_path_is_whole_round_every_turn() {
+        for leg in [70.0f32, 8.0] {
+            for k in 1..=17 {
+                for sign in [1.0f32, -1.0] {
+                    let a = (k as f32 * 10.0).to_radians() * sign;
+                    let pts = [(200.0 - leg, 200.0), (200.0, 200.0), (200.0 + a.cos() * leg, 200.0 + a.sin() * leg)];
+                    let (sm, corners) = path(&pts, 0.5);
+                    assert_eq!(corners.len(), (k > 6 || leg < 20.0 && k >= 4) as usize, "a corner or a bend at {} degrees on legs of {leg}", k * 10);
+                    assert_eq!(((sm[0].x, sm[0].y), (sm[sm.len() - 1].x, sm[sm.len() - 1].y)), (pts[0], pts[2]), "from end to end");
+                    for w in sm.windows(2) {
+                        assert!(w[1].s > w[0].s && w[1].s - w[0].s < 0.51 && (w[1].x - w[0].x).hypot(w[1].y - w[0].y) < 0.51, "samples run on at {} degrees", k * 10);
+                        for d in [-6.0f32, 6.0] {
+                            let (p, q) = ((w[0].x + w[0].normal().0 * d, w[0].y + w[0].normal().1 * d), (w[1].x + w[1].normal().0 * d, w[1].y + w[1].normal().1 * d));
+                            assert!((p.0 - q.0).hypot(p.1 - q.1) <= (w[1].s - w[0].s) * 2.0 + 0.01, "a step on the top no longer than the way along at {} degrees, legs {leg}: {:.2} for {:.2}", k * 10, (p.0 - q.0).hypot(p.1 - q.1), w[1].s - w[0].s);
+                        }
+                    }
+                    let set: std::collections::HashSet<(u16, u16)> = raster(&sm, WALL_WIDTH).iter().map(|p| (p.x, p.y)).collect();
+                    let r = WALL_WIDTH / 2.0 - 1.2;
+                    // (Its ends are cut square: not what lies past them.)
+                    let len = sm[sm.len() - 1].s;
+                    for p in sm.iter().filter(|p| p.s >= 8.0 && p.s <= len - 8.0) {
+                        for dy in -7..=7 {
+                            for dx in -7..=7 {
+                                let (x, y) = ((p.x + dx as f32).floor(), (p.y + dy as f32).floor());
+                                if (x + 0.5 - p.x).hypot(y + 0.5 - p.y) <= r {
+                                    assert!(set.contains(&(x as u16, y as u16)), "a hole in the band at {x},{y}: {} degrees, legs {leg}", k * 10);
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -199,6 +199,10 @@ pub enum Command {
     /// (else straight), its outside flipped to face the middle of the
     /// village if asked (`wall.rs`).
     PlaceLine(Kind, (f32, f32), Option<(f32, f32)>, (f32, f32), bool),
+    /// A wall, a moat or stakes drawn through several points, as one line
+    /// (`wall::path`), the side given facing the dead (+1: the left of the
+    /// way it was drawn).
+    PlaceWall(Kind, Vec<(f32, f32)>, f32),
     /// A moat or stakes along the whole of a wall (a line's index), outside it.
     Along(Kind, u16),
     /// A gatehouse cut into a wall where the point is on it.
@@ -2494,7 +2498,7 @@ impl Game {
     /// With instant build switched on (`debug.rs`), what it marks stands at
     /// once, and an upgrade it orders is done.
     pub fn apply(&mut self, cmd: Command) -> Result<(), &'static str> {
-        if !self.debug.instant_build || !matches!(cmd, Command::Place(_) | Command::PlaceLine(..) | Command::Along(..) | Command::CutGate(..) | Command::Rampart(..) | Command::Upgrade(_)) {
+        if !self.debug.instant_build || !matches!(cmd, Command::Place(_) | Command::PlaceLine(..) | Command::PlaceWall(..) | Command::Along(..) | Command::CutGate(..) | Command::Rampart(..) | Command::Upgrade(_)) {
             return self.act(cmd);
         }
         let before = self.sites.clone();
@@ -2516,6 +2520,20 @@ impl Game {
                 self.place_line(plan, false)?;
                 // Its ends, as clicked, remembered for the wall tool to snap to.
                 for p in [a, b] {
+                    if self.wall_node_near(p, 1.0).is_none() {
+                        self.wall_nodes.push(p);
+                    }
+                }
+                Ok(())
+            }
+            Command::PlaceWall(kind, pts, side) => {
+                let plan = self.plan_path(kind, &pts, Some(side));
+                let corners = plan.corners.clone();
+                self.place_line(plan, false)?;
+                // Its ends, as clicked, and its corners, remembered for the
+                // wall tool to snap to.
+                let ends = pts.first().into_iter().chain(pts.last()).copied();
+                for p in ends.chain(corners.iter().map(|c| (c.x, c.y))) {
                     if self.wall_node_near(p, 1.0).is_none() {
                         self.wall_nodes.push(p);
                     }
