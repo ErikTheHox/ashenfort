@@ -1348,6 +1348,11 @@ pub struct Session {
     /// hand - a length's diamond (true) or a point's square, and which.
     wall_side: f32,
     wall_hover: Option<(bool, usize)>,
+    /// The wall drawn out as last planned, and for what: a wall round a
+    /// town is some milliseconds to plan, so it is planned again only when
+    /// its points or its side change, or the game has run on a little
+    /// (`drawn_plan`).
+    wall_plan: Option<((Kind, Vec<(f32, f32)>, Option<f32>, u64), crate::sim::wall::Plan)>,
     /// The goods whose makers are listed (the top bar's goods, clicked), and,
     /// as last drawn, the goods under the mouse in the top bar and the
     /// list's rows (where on the screen, which building).
@@ -1637,6 +1642,7 @@ impl Session {
             wall_box: Default::default(),
             wall_side: 1.0,
             wall_hover: None,
+            wall_plan: None,
             detail: None,
             top_goods: Default::default(),
             top_workers: Default::default(),
@@ -2951,7 +2957,7 @@ impl Session {
                     // all its points; and whether the cursor is on it (the
                     // owner, 2026-11-23: there, as on a marker, no next
                     // length is offered and a click ends none).
-                    let drawn = d.drawn().then(|| self.game.plan_path(kind, &d.pts, d.side));
+                    let drawn = d.drawn().then(|| self.drawn_plan(kind, &d));
                     let half = crate::sim::wall::width(kind) / 2.0;
                     let on_drawn = d.grabbed.is_none() && drawn.as_ref().is_some_and(|p| p.samples.iter().any(|s| (s.x - wx).hypot(s.y - wy) <= half));
                     let before = d.pts.clone();
@@ -2990,7 +2996,7 @@ impl Session {
                     }
                     self.wall_hover = d.grabbed.map(|k| (false, k)).or(over_pt.map(|k| (false, k))).or(over_mid.map(|k| (true, k)));
                     // (Worked out again only if the press changed it.)
-                    let drawn = if d.pts == before { drawn } else { d.drawn().then(|| self.game.plan_path(kind, &d.pts, d.side)) };
+                    let drawn = if d.pts == before { drawn } else { d.drawn().then(|| self.drawn_plan(kind, &d)) };
                     if let Some(p) = &drawn {
                         self.wall_side = p.outside;
                     }
@@ -3018,6 +3024,8 @@ impl Session {
                 } else {
                     wall_cursor = (!over_ui).then_some((px, py));
                     if input.left_pressed && !over_ui {
+                        // (A new wall: nothing planned for the last holds.)
+                        self.wall_plan = None;
                         self.draft = Some(Draft { pts: vec![(px, py)], side: None, grabbed: None, held: true });
                     }
                 }
@@ -3935,6 +3943,19 @@ impl Session {
 
     /// Turns the wall being drawn out to face the other way, all of it
     /// (F, or its window's FLIP: the owner, 2026-12-07).
+    /// The wall being drawn out, planned (`Game::plan_path`) - or as it was
+    /// planned last, while nothing of it has changed and the game has run no
+    /// more than a quarter of a second on.
+    fn drawn_plan(&mut self, kind: Kind, d: &Draft) -> crate::sim::wall::Plan {
+        let key = (kind, d.pts.clone(), d.side, self.game.clock.tick as u64 / (TICKS_PER_SEC as u64 / 4).max(1));
+        if let Some((_, plan)) = self.wall_plan.as_ref().filter(|(k, _)| *k == key) {
+            return plan.clone();
+        }
+        let plan = self.game.plan_path(kind, &d.pts, d.side);
+        self.wall_plan = Some((key, plan.clone()));
+        plan
+    }
+
     fn flip_wall(&mut self) {
         let side = -self.wall_side;
         if let Some(d) = self.draft.as_mut().filter(|d| d.drawn()) {

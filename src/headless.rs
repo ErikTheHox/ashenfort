@@ -4096,15 +4096,16 @@ fn ui_shots(game: Game, args: &Args) {
     if let Err(e) = session.game.apply(crate::sim::Command::PlaceLine(Kind::StoneWall, (cx + 20.0, cy + 75.0), None, (cx + 130.0, cy + 70.0), false)) {
         println!("  could not lay the wall below: {e}");
     }
-    let (a, b, bend) = ((cx - 90.0, cy + 10.0), (cx + 90.0, cy + 30.0), (cx, cy - 35.0));
+    // (Clear of its window: the corner at `b`, with its turret, shows.)
+    let (a, b, bend) = ((cx - 90.0, cy - 15.0), (cx + 90.0, cy + 5.0), (cx, cy - 60.0));
     drive(&mut session, a, true, true);
     drive(&mut session, b, false, true);
     drive(&mut session, b, false, false);
-    drive(&mut session, (cx, cy + 20.0), true, true);
+    drive(&mut session, (cx, cy - 5.0), true, true);
     drive(&mut session, bend, false, true);
     drive(&mut session, bend, false, false);
-    // (Two lengths more, by a click each: a gentle turn, rounded.)
-    for p in [(cx + 150.0, cy - 30.0), (cx + 200.0, cy - 90.0)] {
+    // (Two lengths more, by a click each: a corner, then a gentle turn, rounded.)
+    for p in [(cx + 150.0, cy - 55.0), (cx + 210.0, cy - 75.0)] {
         drive(&mut session, p, false, false);
         drive(&mut session, p, true, true);
         drive(&mut session, p, false, false);

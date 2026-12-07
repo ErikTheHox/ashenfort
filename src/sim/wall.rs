@@ -628,6 +628,7 @@ pub struct Line {
 
 /// A line worked out but not yet placed: what the ghost shows and what is
 /// built, from one function, so the two cannot differ.
+#[derive(Clone)]
 pub struct Plan {
     pub kind: Kind,
     pub samples: Vec<Sample>,
