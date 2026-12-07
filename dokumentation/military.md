@@ -243,8 +243,15 @@ other castle-building games; the rules are our own.
     keeps its order there (an attack is called off: it holds there), facing the way it came.
     On the way it turns aside for none of the dead (since 2026-11-26, the owner's: raiders on
     guard rode on after flyers over a lake): its blades keep their places, striking only what
-    comes within reach, its bows shoot in passing; once there, its order again
-    (`Company::marching`).
+    comes within reach, its bows shoot in passing - stopping to (below); once there, its order
+    again (`Company::marching`).
+    **Bowmen stop to shoot** (since 2026-12-07, the owner's: "run stop shot, run stop shoot and so
+    on"), in every order: a company of bowmen that would walk on with the dead within a bow's reach
+    of its middle stands `BOW_HALT_TICKS` (20) for its bows to loose, then walks the rest of
+    `SHOOT_TICKS` (30), reloading on the way, and stands again (`Game::halts_to_shoot`). A bowman on
+    the ground walking - more than half a step that tick - does not shoot; shuffling in his place
+    as the line turns is standing (`fight`). Up on a wall or a tower as before. Chasing a giant
+    walking away, 15 bowmen loosed 447 arrows in 1,500 ticks against 450 shooting on the move.
     **With Ctrl held** (click or line; since 2026-12-04, the owner's) it fights what it meets on
     the way - the dead within a bow's reach (90 px) that it can walk straight to - and then goes on
     (`Company::sweeping`, `Command::Sweep`); onto a wall it only marches.
