@@ -5,7 +5,10 @@ best option to handle these we ofcourse what better fidality". Till now (painted
 owner's answer of the same day) villagers, soldiers, animals, the dead and carts stay pixel art
 drawn over the painted world.
 
-**Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`). The pens' and pastures' sheep, pigs and cattle painted the same way since 2026-12-06 (*The animals* below), and the horses and carts. On 2026-12-07 the owner went on to the soldiers and the dead ("lets start the renderings for soldiers, and the skeleton army"): the soldiers built (*The soldiers* below), and all of the dead (*The dead* below).**
+**Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`). The pens' and pastures' sheep, pigs and cattle painted the same way since 2026-12-06 (*The animals* below), and the horses and carts. On 2026-12-07 the owner went on to the soldiers and the dead ("lets start the renderings for soldiers, and the skeleton army"): the soldiers built (*The soldiers* below), and all of the dead (*The dead* below). Then the
+villagers' tools and loads ("lets start texturing wild animals, fishing boats, vilagers tools and
+loads. also do the small things on yards and work areas"; *Tools and loads* below), the first of
+four.**
 
 Recommended: **painted cut-out figures seen from straight above** (way A below).
 
@@ -139,15 +142,17 @@ the painting off, the frame draws them as before.
 four. Walking, the hands swing in turn and the shoulders turn with them. A tool is swung by
 the frame figure's own tables (`figure::swing`, shared): its direction and length from the
 hand each frame, eased into the next frame's over the second half of each, so a stroke
-passes through the hand as it is raised (seen from above, shorter). The axe and the blade are
-their own pictures, stretched along their length; every other tool a wooden haft (the axe's).
-A load of wood is the log bundle across the arms; any other load a sack in its colour. A
+passes through the hand as it is raised (seen from above, shorter). The axe, the blade and
+each trade's tool are their own pictures, stretched along their length (*Tools and loads*); a
+pump's or a crank's handle, sowing and kneading a wooden haft (the axe's). A load of wood is the
+log bundle across the arms; the others each their own picture. A
 villager's body and hair are the parts tinted toward the frame figure's colours (a trade's,
 an arm's); the tint only darkens.
 
 **Not yet** (the prototype; the soldiers, all of the dead and the horses since painted, below):
-wild animals stay pixel art; the watch's lamp is not
-drawn; a villager's hat is the hair tinted; the other tools and loads have no pictures of their own. Over the frame, a
+the hens and dogs about the houses and the crows over the fields and the fallen stay pixel art
+(there are no wild animals); the watch's lamp is not drawn; a villager's hat is the hair tinted.
+Over the frame, a
 figure is over the frame's rain, smoke, fog and speech bubbles too.
 
 **How it looks**: screenshots beside the pixel figures in [painted-people/](painted-people/README.md).
@@ -167,8 +172,44 @@ pushed, not pixels drawn); the frames lost are the drawing of some 3,500 small p
 here in software. On a graphics card that is little: they are one picture's pieces, drawn in
 one batch.
 
-Next: the other trades' tools and the loads (the soldiers and all of the dead built 2026-12-07,
-below).
+Next (the owner, 2026-12-07): the fishing boats and the animals about the houses, then the goods
+on yards and stores, then the 15 most-seen things on yards and work floors (`painted-plan.md`
+leaves them the frame's); the tools and loads built (below).
+
+## Tools and loads (built 2026-12-07)
+
+The owner, 2026-12-07: "lets start texturing wild animals, fishing boats, vilagers tools and
+loads. also do the small things on yards and work areas"; the answers: the goods on yards and
+the 15 most-seen things of the yards (not all some 50), and to stop and ask before 500
+generations. Four pull requests; this the first.
+
+**The pictures.** Seventeen, as the axe and the logs are: nine tools, each its handle up the
+middle of the picture, held at its foot, its head at the top - a miner's pick, a hammer, a
+scythe, a saw, a stirring paddle, a tanner's fleshing knife, a knife, a baker's peel, a
+pitchfork - and eight loads, each as carried in both arms, its far side up - a sack, a basket of
+mushrooms and berries, a haunch of meat, three fish on a cord, a rolled hide, a block of stone, a
+bucket of water, a bundle tied in a blanket. Plans in `tools/people_plans.py`, painted by
+`tools/paint_parts.py`, all good at the first seed: 170 generations; cells 42 to 58; 777 of the
+month's left.
+
+**Which tool.** By the act (`figure::swing`'s tables), as the frame's: chopping the axe - a
+miner's turn at the face the pick (`Labour::Pick`, until now the woodcutter's axe: `Kit::Pick`,
+which the frame draws as the axe's stroke) - hammering the hammer (builders, smiths, masons),
+mowing and reaping the scythe, sawing and planing the saw, stirring the paddle (brewers,
+tanners), scraping the fleshing knife (tanners, and a groom at the stable), whittling the
+knife (fletchers), at the oven the peel, pitching hay and tipping ore the pitchfork. Nobody digs.
+
+**Which load.** By its colour, each a constant in `figure` (`FOOD_LOAD` and on, as `WOOD_LOAD`):
+food a basket, meat, fish, leather the rolled hide, stone the block, a bucket line's bucket, a
+family moving its bundle, a smith's bar or work a reddened rod across the arms (the axe's haft,
+tinted); any other good the sack, tinted to the good's colour (`SACK_OWN`). Held out ahead of the
+hands (1.9 world pixels, 2.9 across) so the head hides little of it; logs as before.
+
+**At the nearest view** a tool is 1.5 to 7.5 world pixels long (6 to 30 screen pixels) and a load
+3: the head of a pick, a hammer or a peel and the scythe's curve read, a knife hardly.
+
+Test: `painted_quarrymen_swing_a_pick`. Screenshots: `tools_and_loads_parts.png`,
+`tools_and_loads.png`.
 
 ## The soldiers (built 2026-12-07)
 

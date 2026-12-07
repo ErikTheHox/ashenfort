@@ -58,6 +58,10 @@ pub enum Kit {
     /// A mage's staff: drawn by the frame as a spear without its shield;
     /// painted, a staff of its own.
     Staff,
+    /// A miner's pick, swung as an axe is (`Act::Chop`): the frame draws the
+    /// stroke alone; painted, the pick's picture where a woodcutter's is the
+    /// axe's.
+    Pick,
 }
 
 impl Act {
@@ -133,6 +137,19 @@ const PITCH: [(i32, i32, i32); 3] = [(0, 1, 3), (1, 1, 3), (1, -1, 3)];
 const SKIN: Rgb = [204, 164, 124];
 /// A load of wood: logs (painted, a log bundle: `painted.rs`).
 pub const WOOD_LOAD: Rgb = [126, 92, 58];
+/// The other loads with a painted picture of their own (2026-12-07): a
+/// basket of food, meat, fish, a roll of leather, a block of stone, a
+/// bucket in a bucket line, all a family owns in a bundle, and a smith's bar
+/// or work; any other good a sack tinted to its colour. The frame draws
+/// each as a lump of its colour.
+pub const FOOD_LOAD: Rgb = [176, 128, 74];
+pub const MEAT_LOAD: Rgb = [150, 62, 52];
+pub const FISH_LOAD: Rgb = [170, 184, 192];
+pub const LEATHER_LOAD: Rgb = [150, 96, 56];
+pub const STONE_LOAD: Rgb = [140, 138, 132];
+pub const BUCKET_LOAD: Rgb = [96, 140, 180];
+pub const BUNDLE_LOAD: Rgb = [198, 170, 120];
+pub const BAR_LOAD: Rgb = [150, 92, 70];
 const SHIELD: Rgb = [150, 44, 40];
 const SHIELD_RIM: Rgb = [220, 180, 80];
 const BOW: Rgb = [150, 104, 58];
@@ -333,7 +350,7 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
     // To the soldier's right.
     let (rx, ry) = (-fy, fx);
     match f.kit {
-        Kit::None => {}
+        Kit::None | Kit::Pick => {}
         Kit::Sword => {
             // The shield on the left arm; the blade held up in the right hand,
             // unless it is being swung (drawn with the swing).

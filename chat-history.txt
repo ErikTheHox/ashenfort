@@ -5392,6 +5392,8 @@ okey we have left. like 77% used. now what assets are not generated for the new 
   (1,147 generations left. Not painted: soldiers, the dead but plain skeletons, other tools and loads, boats, wild animals; yards' contents, stacks, powder mines, ramparts, fences.)
 lets start the renderings for soldiers, and the skeleton army
   (Answers: the dead - "All of the dead (Recommended)": soldiers, then the armoured skeleton and the necromancer, then the giant, the hound, the bloated dead and the crow, a PR each; armour - "Own painted bodies (Recommended)", mail and leather.)
+lets start texturing wild animals, fishing boats, vilagers tools and loads. also do the small things on yards and work areas
+  (Told: no wild animals but hens, dogs, cats' eyes at night and crows; yards and work floors some 50 kinds of thing, about 700 generations of 947. Answers: "Goods + top 15 (Recommended)" - the goods on yards and stores, then the 15 most-seen things; "Stop at 500 (Recommended)" generations. Four PRs: tools and loads; boats and animals; the goods; the 15.)
 
 == Session bcc64763 (2026-12-07) ==
 now look into the test suit, how can we improve performance of the test for ashenfort?
@@ -6265,6 +6267,7 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 10:02 UTC  PR #377: Painted soldiers: iron caps, hoods, mail and leather, swords, shields, bows, spears, staffs
 2026-12-07 10:19 UTC  PR #378: Painted dead: the armoured in rusted helm and plate, the necromancer robed with its light
 2026-12-07 10:32 UTC  PR #379: A faster test run - every test file's tests in one pool across the cores (cargo-nextest; 543 s to 352 s on the 4-core VM), and four slow tests made lighter: one seed a map size for the home hills, two towns of seven days for the blocks, hunters and foragers in one town on a smaller map, a year of households
+2026-12-07 10:46 UTC  PR #380: Painted dead's beasts: the giant and its club, the hound, the bloated dead, the crow
 2026-12-07 11:00 UTC  PR #381: The painted world fast at 4K - the standing world kept in tiles, lit and drawn by the graphics card, the frame only what moves (a 4K frame at 1:1 from 101 ms to 13, measured on the owner's Windows; --measure)
 2026-12-07 11:09 UTC  PR #382: The painted stone road's cobbles half the size, twice as dense - about 2.5 world pixels, two or so across a road; the plain look keeps its 5 px cobbles
 2026-12-07 11:45 UTC  PR #384: A new game starts with 2 militia and 2 bowmen (full quivers) and arms for 4 more of each in store; bowmen hired at the town hall too; the arrowsmith keeps 10 bows for the hall

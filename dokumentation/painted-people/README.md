@@ -70,6 +70,18 @@ The dead's beasts (2026-12-07, `../npc-fidelity-plan.md`, *The dead's beasts*):
   crow flying (its shadow on the ground under it) and one pecking, a giant with its club at rest
   over its shoulder and one half through its blow (the club out to its side).
 
+The villagers' tools and loads (2026-12-07, `../npc-fidelity-plan.md`, *Tools and loads*):
+
+- `tools_and_loads_parts.png` - the seventeen pictures: above, each plan; below, as PixelLab
+  painted it. A pick, a hammer, a scythe, a saw, a stirring paddle, a fleshing knife, a knife, a
+  peel, a pitchfork; a sack, a basket, meat, fish, a rolled hide, stone, a bucket, a bundle.
+- `tools_and_loads.png` - villagers at the nearest view, four times enlarged, the painting's.
+  The first two rows facing up the picture at their work: a miner with the pick, a woodcutter
+  with the axe, then the hammer, the scythe, the saw; the paddle, the fleshing knife, the knife,
+  the peel, the pitchfork. The last two facing down with their loads: logs, a basket, meat, fish,
+  a rolled hide, stone; a bucket, a bundle, a smith's bar, a sack of another good, a sack of coal.
+  (Stood there by a patch, not kept, as the soldiers were.)
+
 Made with the selftest on a test town (`--selftest FILE --town 40 --painted`) and a patch,
 not kept, that put the camera on a woodcutter or set six skeletons by the hall (the soldiers': a
 garrison and the hall each raised a company at once, the eighteen stood in rows, the game
