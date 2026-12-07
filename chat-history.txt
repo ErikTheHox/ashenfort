@@ -6269,3 +6269,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 11:09 UTC  PR #382: The painted stone road's cobbles half the size, twice as dense - about 2.5 world pixels, two or so across a road; the plain look keeps its 5 px cobbles
 2026-12-07 11:45 UTC  PR #384: A new game starts with 2 militia and 2 bowmen (full quivers) and arms for 4 more of each in store; bowmen hired at the town hall too; the arrowsmith keeps 10 bows for the hall
 2026-12-07 11:45 UTC  PR #383: Panning the painted world at the keys' speed - the measure glides as fast as the keys pan and says what its slowest frame went on; the trees' pieces and the tiles round the view made ahead (the slowest frame in a hundred at 4K 1:1 from 31 ms to 24-28)
+2026-12-07 12:07 UTC  PR #386: The town hall's hire - and + step 1, Ctrl 5, Shift 10 (garrisons keep 5, Shift 10, Ctrl 25)
