@@ -604,7 +604,7 @@ walls), always faces the same way, with a button in its window to swap the side;
 curves all the way, corner towers where it cannot; a right click in the middle of a placed wall
 adds a new square to shape it by; the squares pulse a few pixels and stand full size and bold
 under the cursor; the "ramparts" go, a stone wall access in their place, a small building of the
-same size. **Status: research and prototype done; the owner answered the questions the same day (10.6); phase 1 under way (session 92fc7a34, branch `wall-path`).**
+same size. **Status: research and prototype done; the owner answered the questions the same day (10.6); phases 1 and 2 built 2026-12-07 (one wall per drawn path, one facing, turrets; the tool's squares, right click, pulse and FLIP), phases 3 and 4 to come.**
 
 ### 10.1 What is wrong today, and why
 
@@ -683,11 +683,11 @@ along all of it at one click.
 
 ### 10.4 Phases
 
-1. **The path in the sim:** samples from points (rounded corners, sharp corners with their
+1. *(Built 2026-12-07.)* **The path in the sim:** samples from points (rounded corners, sharp corners with their
    turret), `PlaceWall`, one facing. Tests: the band whole round every corner at every angle;
    a star and a zigzag face one way; a soldier walks round a corner and through a turret with no
    step longer than their pace; ghost equals build; save and load.
-2. **The tool:** points only, right click adds and removes, the diamond becomes a square, the
+2. *(Built 2026-12-07.)* **The tool:** points only, right click adds and removes, the diamond becomes a square, the
    pulse and the hover, FLIP and F.
 3. **Wall access:** the stone look, name and cost; the wall's own stairs the same.
 4. **Joins and ends:** turrets at T-joins and hubs, end piers; the painted world's turret.

@@ -374,7 +374,12 @@ pub fn raster(samples: &[Sample], width: f32) -> Vec<Px> {
     }
     let (gx, gy) = ((x0 - pad).floor().max(0.0) as i32, (y0 - pad).floor().max(0.0) as i32);
     let (w, h) = (((x1 + pad).ceil() as i32 - gx + 1) as usize, ((y1 + pad).ceil() as i32 - gy + 1) as usize);
-    let mut grid: Vec<Option<(f32, f32)>> = vec![None; w * h];
+    // The ground it lies over in squares of TILE px, only those it touches
+    // kept: a wall right round a town is long, not wide (one grid over all
+    // of its box was tens of megabytes, every frame it was drawn out).
+    const TILE: usize = 32;
+    let (tw, th) = (w.div_ceil(TILE), h.div_ceil(TILE));
+    let mut tiles: Vec<Option<Box<[(f32, f32)]>>> = (0..tw * th).map(|_| None).collect();
     let steps = (width * 2.0).round() as i32;
     for p in samples {
         let (nx, ny) = p.normal();
@@ -384,16 +389,22 @@ pub fn raster(samples: &[Sample], width: f32) -> Vec<Px> {
             if x < 0 || y < 0 || x as usize >= w || y as usize >= h {
                 continue;
             }
-            let cell = &mut grid[y as usize * w + x as usize];
-            if cell.is_none_or(|(_, od)| d.abs() < od.abs()) {
-                *cell = Some((p.s, d));
+            let (x, y) = (x as usize, y as usize);
+            // (Not yet laid: infinitely far across.)
+            let tile = tiles[y / TILE * tw + x / TILE].get_or_insert_with(|| vec![(0.0, f32::INFINITY); TILE * TILE].into_boxed_slice());
+            let cell = &mut tile[y % TILE * TILE + x % TILE];
+            if d.abs() < cell.1.abs() {
+                *cell = (p.s, d);
             }
         }
     }
-    grid.iter()
-        .enumerate()
-        .filter_map(|(i, c)| c.map(|(s, d)| Px { x: (i % w) as u16 + gx as u16, y: (i / w) as u16 + gy as u16, s, d }))
-        .collect()
+    let mut out = Vec::new();
+    for (t, tile) in tiles.iter().enumerate() {
+        let Some(tile) = tile else { continue };
+        let (ox, oy) = (t % tw * TILE + gx as usize, t / tw * TILE + gy as usize);
+        out.extend(tile.iter().enumerate().filter(|(_, c)| c.1.is_finite()).map(|(i, &(s, d))| Px { x: (ox + i % TILE) as u16, y: (oy + i / TILE) as u16, s, d }));
+    }
+    out
 }
 
 /// The battlements along a stone wall's outer face: every BATTLEMENT pixels

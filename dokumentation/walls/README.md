@@ -22,5 +22,13 @@ From the headless `walls` scenario (`--scenario walls`), 2026-11-18, 6x.
   ways, 4x - 1 today, 2 smooth everywhere, 3 smooth with a turret at a sharp corner, 4 through
   the points with a turret at a sharp corner. See [walls-plan.md](../walls-plan.md), section 10.
 
+- `path_zigzag.png`, `path_gentle.png`, `path_ring.png`, `path_star.png` - one wall through
+  many points (since 2026-12-07; the `wallpath` scenario, 4x): a zigzag with a turret on each
+  of its sharp corners; a gentle run, every point rounded, a moat dug along all of it at one
+  click; a ring, facing outward; a star, one wall, its stairs all inside.
+- `path_tool.png` - the wall being drawn out (the `ui` scenario's `ui_wall_draft`): a square
+  on each point, the one under the cursor thick, a diamond halfway along each length, the
+  corner's turret and the rounded turn in the ghost, and BUILD, FLIP and DROP in its window.
+
 See [military.md](../military.md) (Orders: `MOVE` onto a wall) and
 [walls-plan.md](../walls-plan.md).

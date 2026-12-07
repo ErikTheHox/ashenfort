@@ -250,13 +250,16 @@ struct Boxing {
 
 /// A wall or moat being drawn out, length after length, end to end: the
 /// points it runs through (the first where it starts, each next the end of
-/// a length), each length's bend (None: straight), which marker is being
-/// dragged (a length's bend, or a point), and whether the press that
-/// started it is still held. Nothing is laid until all of it is built.
+/// a length) - one wall through them all (`wall::path`, the owner,
+/// 2026-12-07; till then a wall to each length, each with a bend of its
+/// own) - which side of it faces the dead once the player has said (FLIP;
+/// None: chosen by itself, `Game::path_side`), which point is being
+/// dragged, and whether the press that started it is still held. Nothing
+/// is laid until all of it is built. (A bridge: its two ends.)
 struct Draft {
     pts: Vec<(f32, f32)>,
-    bends: Vec<Option<(f32, f32)>>,
-    grabbed: Option<(bool, usize)>,
+    side: Option<f32>,
+    grabbed: Option<usize>,
     held: bool,
 }
 
@@ -271,9 +274,38 @@ fn bridge_ends(p: &Pose, first: (f32, f32)) -> Vec<(f32, f32)> {
 }
 
 impl Draft {
-    /// Where length `k`'s middle marker is: its bend, else halfway along.
+    /// Has it a length yet (not its start alone)?
+    fn drawn(&self) -> bool {
+        self.pts.len() >= 2
+    }
+
+    /// Where length `k`'s middle marker is: halfway along it.
     fn mid(&self, k: usize) -> (f32, f32) {
-        self.bends[k].unwrap_or(((self.pts[k].0 + self.pts[k + 1].0) / 2.0, (self.pts[k].1 + self.pts[k + 1].1) / 2.0))
+        ((self.pts[k].0 + self.pts[k + 1].0) / 2.0, (self.pts[k].1 + self.pts[k + 1].1) / 2.0)
+    }
+
+    /// A right click on it at `at` (the owner, 2026-12-07): on a point's
+    /// square (within `grab`), that point is taken away; on one of its
+    /// lengths (within `half` of its middle line), a new point is put
+    /// there, on the line, for shaping it by. True if it did either.
+    fn right_click(&mut self, at: (f32, f32), grab: f32, half: f32) -> bool {
+        let d = |p: (f32, f32)| (p.0 - at.0).hypot(p.1 - at.1);
+        if let Some(k) = (0..self.pts.len()).find(|&k| d(self.pts[k]) <= grab) {
+            self.pts.remove(k);
+            return true;
+        }
+        let (line, _) = crate::sim::wall::path(&self.pts, 0.5);
+        let Some(on) = line.iter().min_by(|a, b| d((a.x, a.y)).total_cmp(&d((b.x, b.y)))).filter(|q| d((q.x, q.y)) <= half) else { return false };
+        // Which length it is on: the one whose straight way lies nearest.
+        let off = |k: usize| {
+            let (a, b) = (self.pts[k], self.pts[k + 1]);
+            let (vx, vy) = (b.0 - a.0, b.1 - a.1);
+            let t = (((on.x - a.0) * vx + (on.y - a.1) * vy) / (vx * vx + vy * vy).max(1e-6)).clamp(0.0, 1.0);
+            (a.0 + vx * t - on.x).hypot(a.1 + vy * t - on.y)
+        };
+        let Some(k) = (0..self.pts.len() - 1).min_by(|&a, &b| off(a).total_cmp(&off(b))) else { return false };
+        self.pts.insert(k + 1, (on.x, on.y));
+        true
     }
 }
 
@@ -496,9 +528,10 @@ enum Close {
     Help,
     Watched,
     Detail,
-    /// The wall window's BUILD and DROP.
+    /// The wall window's BUILD, FLIP and DROP.
     WallBuild,
     WallDrop,
+    WallFlip,
 }
 
 /// The size of the wall window's BUILD and DROP.
@@ -1310,6 +1343,11 @@ pub struct Session {
     /// the window was drawn last.
     wall_sum: Option<(f32, u32, u32, Option<&'static str>)>,
     wall_box: std::cell::Cell<Option<(i32, i32, i32, i32)>>,
+    /// Which side of the wall being drawn out faces the dead as it stands
+    /// (for FLIP to turn), and the marker of it under the cursor or in
+    /// hand - a length's diamond (true) or a point's square, and which.
+    wall_side: f32,
+    wall_hover: Option<(bool, usize)>,
     /// The goods whose makers are listed (the top bar's goods, clicked), and,
     /// as last drawn, the goods under the mouse in the top bar and the
     /// list's rows (where on the screen, which building).
@@ -1597,6 +1635,8 @@ impl Session {
             wall_offered: false,
             wall_sum: None,
             wall_box: Default::default(),
+            wall_side: 1.0,
+            wall_hover: None,
             detail: None,
             top_goods: Default::default(),
             top_workers: Default::default(),
@@ -1658,6 +1698,12 @@ impl Session {
     /// drawn (for tests).
     pub fn close_spots(&self) -> Vec<(i32, i32, i32, i32)> {
         self.closers.borrow().iter().map(|r| r.0).collect()
+    }
+
+    /// The points of the wall being drawn out, and the side of it facing
+    /// the dead as it stands (for tests).
+    pub fn wall_points(&self) -> (Vec<(f32, f32)>, f32) {
+        (self.draft.as_ref().map_or(Vec::new(), |d| d.pts.clone()), self.wall_side)
     }
 
     /// Where the town plan is (x, y, w, h), if it is open (for tests).
@@ -1729,6 +1775,7 @@ impl Session {
                 }
             }
             Close::WallDrop => self.draft = None,
+            Close::WallFlip => self.flip_wall(),
         }
     }
 
@@ -2217,6 +2264,7 @@ impl Session {
                 // line along its front: mirrored side to side and given a
                 // half turn, so its door is on the other side. (For a wall
                 // or moat it flips which side faces the dead.)
+                Key::Flip if self.draft.as_ref().is_some_and(|d| d.drawn()) && self.tool == Tool::Build(Kind::StoneWall) => self.flip_wall(),
                 Key::Flip => {
                     if let Tool::Build(kind) = self.tool {
                         self.mirror = !self.mirror;
@@ -2806,6 +2854,7 @@ impl Session {
         let mut next_plan: Option<crate::sim::wall::Plan> = None;
         self.wall_offered = false;
         self.wall_sum = None;
+        self.wall_hover = None;
         let mut wall_cursor: Option<(f32, f32)> = None;
         // (Red where no wall can start: the mountains, water, a building.)
         let mut cursor_red = false;
@@ -2821,26 +2870,27 @@ impl Session {
                 if let Some(mut d) = self.draft.take() {
                     let click = input.left_pressed && !over_ui;
                     let mut let_go = false;
-                    if d.bends.is_empty() {
+                    let over = (0..d.pts.len()).filter(|_| d.drawn()).find(|&k| (d.pts[k].0 - wx).hypot(d.pts[k].1 - wy) <= grab);
+                    if !d.drawn() {
                         // Its far end: where a drag from the start is let
                         // go, else where the next click comes.
                         let moved = (wx - d.pts[0].0).hypot(wy - d.pts[0].1) > 6.0;
                         if (d.held && !input.left_down && moved) || (click && !d.held) {
                             d.pts.push((wx, wy));
-                            d.bends.push(None);
                             let_go = true;
                         }
                     } else if click {
                         // A press on an end's marker takes hold of it.
-                        d.grabbed = (0..2).find(|&k| (d.pts[k].0 - wx).hypot(d.pts[k].1 - wy) <= grab).map(|k| (false, k));
+                        d.grabbed = over;
                     }
                     if !input.left_down {
                         d.held = false;
                         let_go |= d.grabbed.take().is_some();
                     }
-                    if let Some((_, k)) = d.grabbed {
+                    if let Some(k) = d.grabbed {
                         d.pts[k] = (wx, wy);
                     }
+                    self.wall_hover = d.grabbed.or(over).map(|k| (false, k));
                     let laid = self.game.bridge_across(d.pts[0], d.pts.get(1).copied().unwrap_or((wx, wy)));
                     // Let go, its markers move onto the ends it snapped to.
                     if let (true, Ok(p)) = (let_go, &laid) {
@@ -2851,14 +2901,14 @@ impl Session {
                         Err((p, why)) => (p, Some(why)),
                     };
                     ghost = vec![(pose, why)];
-                    if !d.bends.is_empty() {
+                    if d.drawn() {
                         self.wall_sum = Some((pose.long() as f32, 0, pose.build_costs()[0].1, why));
                     }
-                    self.draft = if confirm && !d.bends.is_empty() { self.lay(Kind::Bridge, d) } else { Some(d) };
+                    self.draft = if confirm && d.drawn() { self.lay(Kind::Bridge, d) } else { Some(d) };
                 } else {
                     wall_cursor = (!over_ui).then_some((wx, wy));
                     if input.left_pressed && !over_ui {
-                        self.draft = Some(Draft { pts: vec![(wx, wy)], bends: Vec::new(), grabbed: None, held: true });
+                        self.draft = Some(Draft { pts: vec![(wx, wy)], side: None, grabbed: None, held: true });
                     }
                 }
             }
@@ -2891,68 +2941,84 @@ impl Session {
                         }
                     }
                 } else if let Some(mut d) = self.draft.take() {
-                    // The marker under the cursor: a bend's before a point's.
+                    // The marker under the cursor: a point's square before
+                    // a length's diamond.
                     let near = |p: (f32, f32)| (p.0 - wx).hypot(p.1 - wy) <= grab;
-                    let over = (0..d.bends.len()).find(|&k| near(d.mid(k))).map(|k| (true, k)).or_else(|| (0..d.pts.len()).filter(|_| !d.bends.is_empty()).find(|&k| near(d.pts[k])).map(|k| (false, k)));
+                    let over_pt = (0..d.pts.len()).filter(|_| d.drawn()).find(|&k| near(d.pts[k]));
+                    let over_mid = (0..d.pts.len() - 1).filter(|_| over_pt.is_none()).find(|&k| near(d.mid(k)));
                     let click = input.left_pressed && !over_ui;
-                    // The lengths drawn so far, as they stand; and whether
-                    // the cursor is on one of them (the owner, 2026-11-23:
-                    // there, as on a marker, no next length is offered and
-                    // a click ends none). (Not worked out with a marker in
-                    // hand: nothing is offered then anyway.)
-                    let lengths = |d: &Draft| (0..d.bends.len()).map(|k| self.game.plan_line(kind, d.pts[k], d.bends[k], d.pts[k + 1], self.mirror)).collect::<Vec<_>>();
-                    let drawn = if d.grabbed.is_some() { Vec::new() } else { lengths(&d) };
+                    // The wall drawn so far, as it stands - one wall through
+                    // all its points; and whether the cursor is on it (the
+                    // owner, 2026-11-23: there, as on a marker, no next
+                    // length is offered and a click ends none).
+                    let drawn = d.drawn().then(|| self.game.plan_path(kind, &d.pts, d.side));
                     let half = crate::sim::wall::width(kind) / 2.0;
-                    let on_drawn = drawn.iter().any(|p| p.samples.iter().any(|s| (s.x - wx).hypot(s.y - wy) <= half));
-                    let before = (d.pts.len(), d.grabbed);
-                    if d.bends.is_empty() {
+                    let on_drawn = d.grabbed.is_none() && drawn.as_ref().is_some_and(|p| p.samples.iter().any(|s| (s.x - wx).hypot(s.y - wy) <= half));
+                    let before = d.pts.clone();
+                    if !d.drawn() {
                         // The first length: it ends where a drag from the
                         // start is let go, else where the next click comes.
                         let moved = (wx - d.pts[0].0).hypot(wy - d.pts[0].1) > 6.0;
                         if (d.held && !input.left_down && moved) || (click && !d.held) {
                             d.pts.push((px, py));
-                            d.bends.push(None);
                         }
                     } else if click {
-                        // A press on a marker takes hold of it; anywhere
-                        // else, the next length ends there.
-                        d.grabbed = over;
-                        if over.is_none() && !on_drawn {
+                        // A press on a square takes hold of its point; on
+                        // a diamond, puts a point there and takes hold of
+                        // that (the owner, 2026-12-07: a diamond dragged
+                        // becomes a square); anywhere else, the next
+                        // length ends there.
+                        if let Some(k) = over_pt {
+                            d.grabbed = Some(k);
+                        } else if let Some(k) = over_mid {
+                            d.pts.insert(k + 1, d.mid(k));
+                            d.grabbed = Some(k + 1);
+                        } else if !on_drawn {
                             d.pts.push((px, py));
-                            d.bends.push(None);
                         }
                     }
                     if !input.left_down {
-                        d.held = false;
+                        (d.held, d.grabbed) = (false, None);
                     }
-                    match d.grabbed.filter(|_| input.left_down) {
-                        Some((false, k)) => d.pts[k] = (px, py),
-                        Some((true, k)) => d.bends[k] = Some((wx, wy)),
-                        None => d.grabbed = None,
+                    if let Some(k) = d.grabbed {
+                        d.pts[k] = (px, py);
+                        // (An end dragged onto the other end closes a ring.)
+                        let other = if k == 0 { d.pts.len() - 1 } else { 0 };
+                        if d.pts.len() >= 4 && (k == 0 || k == d.pts.len() - 1) && near(d.pts[other]) {
+                            d.pts[k] = d.pts[other];
+                        }
                     }
+                    self.wall_hover = d.grabbed.map(|k| (false, k)).or(over_pt.map(|k| (false, k))).or(over_mid.map(|k| (true, k)));
                     // (Worked out again only if the press changed it.)
-                    line_plans = if before == (d.pts.len(), d.grabbed) && d.grabbed.is_none() { drawn } else { lengths(&d) };
+                    let drawn = if d.pts == before { drawn } else { d.drawn().then(|| self.game.plan_path(kind, &d.pts, d.side)) };
+                    if let Some(p) = &drawn {
+                        self.wall_side = p.outside;
+                    }
                     // The next length, on to the cursor - while a click
                     // would end one there (no marker under it, none in
-                    // hand, and not on a length already drawn).
+                    // hand, and not on a length already drawn): the whole
+                    // wall as it would then be, its last point turned as
+                    // the others are, facing as it does now.
                     let last = d.pts[d.pts.len() - 1];
-                    if over.is_none() && !on_drawn && d.grabbed.is_none() && !over_ui {
+                    if over_pt.is_none() && over_mid.is_none() && !on_drawn && d.grabbed.is_none() && !over_ui {
                         wall_cursor = Some((px, py));
                         if (px - last.0).hypot(py - last.1) > 6.0 {
-                            next_plan = Some(self.game.plan_line(kind, last, None, (px, py), self.mirror));
+                            let on: Vec<(f32, f32)> = d.pts.iter().copied().chain([(px, py)]).collect();
+                            next_plan = Some(self.game.plan_path(kind, &on, d.side.or(drawn.as_ref().map(|p| p.outside))));
                             self.wall_offered = true;
                         }
                     }
-                    self.draft = if confirm && !d.bends.is_empty() { self.lay(kind, d) } else { Some(d) };
+                    line_plans.extend(drawn);
+                    self.draft = if confirm && d.drawn() { self.lay(kind, d) } else { Some(d) };
                     // What its window shows (the owner, 2026-11-23).
-                    if self.draft.as_ref().is_some_and(|d| !d.bends.is_empty()) {
+                    if self.draft.as_ref().is_some_and(|d| d.drawn()) {
                         let cost = |f: fn(Kind) -> u32| line_plans.iter().map(|p| p.sections.len() as u32 * f(kind) + p.gates.len() as u32 * f(Kind::Gate)).sum::<u32>();
                         self.wall_sum = Some((line_plans.iter().map(|p| p.len).sum(), cost(Kind::stone_cost), cost(Kind::wood_cost), line_plans.iter().find_map(|p| p.error)));
                     }
                 } else {
                     wall_cursor = (!over_ui).then_some((px, py));
                     if input.left_pressed && !over_ui {
-                        self.draft = Some(Draft { pts: vec![(px, py)], bends: Vec::new(), grabbed: None, held: true });
+                        self.draft = Some(Draft { pts: vec![(px, py)], side: None, grabbed: None, held: true });
                     }
                 }
             }
@@ -3306,17 +3372,35 @@ impl Session {
                 let at = self.cam.to_frame(target.w, target.h, p.0, p.1);
                 (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy))).filter(move |&(dx, dy): &(i32, i32)| if diamond { dx.abs() + dy.abs() == r } else { dx.abs().max(dy.abs()) == r }).map(move |d| (at, d))
             };
-            let mut marks: Vec<((i32, i32), (i32, i32))> = Vec::new();
-            if let Some(d) = self.draft.as_ref().filter(|d| !d.bends.is_empty()) {
-                marks.extend(d.pts.iter().flat_map(|&p| outline(p, 2, false)));
-                // (A bridge has no bends.)
+            // (The squares breathe - 5 px across, then 7, twice a second -
+            // and the marker under the cursor or in hand stands at 7, twice
+            // as thick and brighter: what the player is working with. The
+            // owner, 2026-12-07.)
+            const HOT: [u8; 3] = [255, 252, 225];
+            let big = (crate::clock::seconds() * 2.0) as i64 % 2 == 0;
+            let mut marks: Vec<((i32, i32), (i32, i32), [u8; 3])> = Vec::new();
+            if let Some(d) = self.draft.as_ref().filter(|d| d.drawn()) {
+                for (k, &p) in d.pts.iter().enumerate() {
+                    if self.wall_hover == Some((false, k)) {
+                        marks.extend(outline(p, 3, false).chain(outline(p, 2, false)).map(|(at, d)| (at, d, HOT)));
+                    } else {
+                        marks.extend(outline(p, if big { 3 } else { 2 }, false).map(|(at, d)| (at, d, [250, 230, 150])));
+                    }
+                }
+                // (A bridge is not bent.)
                 if self.tool != Tool::Build(Kind::Bridge) {
-                    marks.extend((0..d.bends.len()).flat_map(|k| outline(d.mid(k), 2, true)));
+                    for k in 0..d.pts.len() - 1 {
+                        if self.wall_hover == Some((true, k)) {
+                            marks.extend(outline(d.mid(k), 3, true).chain(outline(d.mid(k), 2, true)).map(|(at, d)| (at, d, HOT)));
+                        } else {
+                            marks.extend(outline(d.mid(k), 2, true).map(|(at, d)| (at, d, [250, 230, 150])));
+                        }
+                    }
                 }
             }
             let cursor: Vec<_> = wall_cursor.into_iter().flat_map(|p| outline(p, 3, false)).collect();
-            for (at, d) in marks {
-                self.mark(target, at, d, [250, 230, 150], 256);
+            for (at, d, c) in marks {
+                self.mark(target, at, d, c, 256);
             }
             for (at, d) in cursor {
                 self.mark(target, at, d, if cursor_red { [230, 70, 60] } else { [250, 230, 150] }, 256);
@@ -3817,11 +3901,10 @@ impl Session {
     /// fy)` in pixels of the nearest step's size: a block of `fine()` frame
     /// pixels, so markers keep their size on screen when the world is drawn
     /// finer. (`a` 256: opaque.)
-    /// Builds the wall or moat drawn out, length by length from its start.
-    /// Nothing is laid while any length cannot be (no half a wall); what
-    /// could not be built stays drawn out (None: all of it built - or only
-    /// its start was marked).
-    fn lay(&mut self, kind: Kind, mut d: Draft) -> Option<Draft> {
+    /// Builds the wall or moat drawn out, as one line through all its
+    /// points. Nothing is laid if it cannot be (no half a wall): it stays
+    /// drawn out (None: built).
+    fn lay(&mut self, kind: Kind, d: Draft) -> Option<Draft> {
         if kind == Kind::Bridge {
             let placed = match d.pts.get(1).map(|&b| self.game.bridge_across(d.pts[0], b)) {
                 Some(Ok(p)) => self.game.apply(Command::Place(p)),
@@ -3834,19 +3917,29 @@ impl Session {
             }
             return None;
         }
-        if let Some(why) = (0..d.bends.len()).find_map(|k| self.game.plan_line(kind, d.pts[k], d.bends[k], d.pts[k + 1], self.mirror).error) {
+        if !d.drawn() {
+            return Some(d);
+        }
+        // One wall through all its points, facing as it was shown.
+        let plan = self.game.plan_path(kind, &d.pts, d.side);
+        let laid = match plan.error {
+            Some(why) => Err(why),
+            None => self.game.apply(Command::PlaceWall(kind, d.pts.clone(), plan.outside)),
+        };
+        if let Err(why) = laid {
             self.say(why);
             return Some(d);
         }
-        while !d.bends.is_empty() {
-            if let Err(why) = self.game.apply(Command::PlaceLine(kind, d.pts[0], d.bends[0], d.pts[1], self.mirror)) {
-                self.say(why);
-                return Some(d);
-            }
-            d.pts.remove(0);
-            d.bends.remove(0);
-        }
         None
+    }
+
+    /// Turns the wall being drawn out to face the other way, all of it
+    /// (F, or its window's FLIP: the owner, 2026-12-07).
+    fn flip_wall(&mut self) {
+        let side = -self.wall_side;
+        if let Some(d) = self.draft.as_mut().filter(|d| d.drawn()) {
+            d.side = Some(side);
+        }
     }
 
     pub(crate) fn mark(&self, frame: &mut Frame, (fx, fy): (i32, i32), (dx, dy): (i32, i32), c: [u8; 3], a: u32) {
@@ -3937,7 +4030,16 @@ impl Session {
             if self.right_was_down && !self.dragged && self.form_from.is_none() {
                 clicked = true;
                 match self.draft.take() {
-                    Some(d) if !d.bends.is_empty() => self.draft = Some(d),
+                    // (On a wall drawn out: a point put on the length under
+                    // the cursor, or the point under it taken away - the
+                    // owner, 2026-12-07.)
+                    Some(mut d) if d.drawn() => {
+                        if let Tool::Build(kind @ (Kind::StoneWall | Kind::Moat | Kind::Stakes)) = self.tool {
+                            let at = self.cam.to_world(fw, fh, mx, my);
+                            d.right_click(at, 4.0 * self.view().max(1.0), crate::sim::wall::width(kind) / 2.0);
+                        }
+                        self.draft = Some(d);
+                    }
                     Some(_) => {}
                     None => self.tool = Tool::None,
                 }
@@ -6255,13 +6357,13 @@ impl Session {
             let hint = if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat | Kind::Stakes)) {
                 match &self.draft {
                     None => "PRESS WHERE IT STARTS - A MOAT, STAKES: OR CLICK A WALL",
-                    Some(d) if d.bends.is_empty() => "DRAG, OR CLICK, WHERE IT ENDS",
-                    Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - F: OUTSIDE",
+                    Some(d) if !d.drawn() => "DRAG, OR CLICK, WHERE IT ENDS",
+                    Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - F: FLIP",
                 }
             } else if self.tool == Tool::Build(Kind::Bridge) {
                 match &self.draft {
                     None => "PRESS ON ONE BANK",
-                    Some(d) if d.bends.is_empty() => "DRAG, OR CLICK, TO THE OTHER BANK",
+                    Some(d) if !d.drawn() => "DRAG, OR CLICK, TO THE OTHER BANK",
                     Some(_) => "DRAG THE MARKERS TO MOVE ITS ENDS",
                 }
             } else if matches!(self.tool, Tool::Build(k) if k.is_home()) {
@@ -6283,8 +6385,12 @@ impl Session {
             };
             let (bw, bh) = WALL_BUTTON;
             // (What the markers are for: the owner, 2026-11-26.)
-            let drag = if self.tool == Tool::Build(Kind::Bridge) { "DRAG A SQUARE TO MOVE AN END" } else { "DRAG A SQUARE TO MOVE A POINT, A DIAMOND TO BEND" };
-            let w = text_width(&sum).max(why.map_or(0, text_width)).max(text_width(drag)).max(2 * bw + 8) + 2 * NOTE_PAD + 4;
+            // (FLIP, a wall's alone: a moat and stakes have no face.)
+            let wall = self.tool == Tool::Build(Kind::StoneWall);
+            let drag = if self.tool == Tool::Build(Kind::Bridge) { "DRAG A SQUARE TO MOVE AN END" } else { "DRAG A SQUARE OR A DIAMOND - RIGHT CLICK ADDS OR TAKES A SQUARE" };
+            let buttons: &[(&str, Close)] = if wall { &[("BUILD", Close::WallBuild), ("FLIP", Close::WallFlip), ("DROP", Close::WallDrop)] } else { &[("BUILD", Close::WallBuild), ("DROP", Close::WallDrop)] };
+            let row = buttons.len() as i32 * (bw + 8) - 8;
+            let w = text_width(&sum).max(why.map_or(0, text_width)).max(text_width(drag)).max(row) + 2 * NOTE_PAD + 4;
             let h = 2 * NOTE_PAD + LINE * (2 + why.is_some() as i32) + bh + 2;
             let (x, y) = ((fw - w) / 2, layout.y - 22 - h);
             art::panel_box(frame, x, y, w, h);
@@ -6294,7 +6400,8 @@ impl Session {
             }
             text(frame, x + (w - text_width(drag)) / 2, y + NOTE_PAD + LINE * (1 + why.is_some() as i32), drag, DIM);
             let by = y + h - NOTE_PAD - bh + 2;
-            for (label, r @ (rx, ry, rw, rh), c) in [("BUILD", (x + w / 2 - bw - 4, by, bw, bh), Close::WallBuild), ("DROP", (x + w / 2 + 4, by, bw, bh), Close::WallDrop)] {
+            for (k, &(label, c)) in buttons.iter().enumerate() {
+                let r @ (rx, ry, rw, rh) = (x + (w - row) / 2 + k as i32 * (bw + 8), by, bw, bh);
                 let lit = (rx..rx + rw).contains(&self.mouse.0) && (ry..ry + rh).contains(&self.mouse.1);
                 let off = c == Close::WallBuild && why.is_some();
                 match c {

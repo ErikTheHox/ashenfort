@@ -216,3 +216,84 @@ fn soldiers_walk_the_wall_round_a_corner() {
         assert!(u.line == id && u.s > corner.s + 40.0 && !u.moving, "stood beyond the corner: {u:?}");
     }
 }
+
+/// The wall tool's squares (the owner, 2026-12-07): a right click on a
+/// length drawn out puts a square there, on the wall, and the wall is
+/// shaped by dragging it - far enough, into a corner with its turret; a
+/// right click on a square takes it away; FLIP in its window, or F, turns
+/// the whole wall to face the other way, and so it is built.
+#[test]
+fn the_wall_tool_adds_and_takes_squares_and_flips() {
+    use ashenfort::render::Frame;
+    use ashenfort::ui::{Input, Key, Session, Tool};
+    let mut session = Session::new(64, 6);
+    session.game = town(6);
+    (session.cam.x, session.cam.y, session.cam.zoom) = (400.0, 500.0, 1);
+    let (w, h) = (480usize, 270usize);
+    let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, UI_DETAIL));
+    session.pick(Tool::Build(Kind::StoneWall));
+    // (left pressed, left down, right down)
+    let mut step = |s: &mut Session, (x, y): P, (pressed, down, right): (bool, bool, bool), keys: Vec<Key>| {
+        // (Below zero: a place on the screen, not in the world - `button`.)
+        let input = if x < 0.0 {
+            Input { mx: -x as i32, my: -y as i32, left_pressed: pressed, left_down: down, ..Default::default() }
+        } else {
+            let (fx, fy) = s.cam.to_frame(w, h, x, y);
+            Input { mx: fx * UI_DETAIL as i32, my: fy * UI_DETAIL as i32, world_mouse: Some((fx, fy)), left_pressed: pressed, left_down: down, right_down: right, keys, ..Default::default() }
+        };
+        s.frame(&input, 0.016, &mut world, &mut ui);
+    };
+    let (up, press, held, right) = ((false, false, false), (true, true, false), (false, true, false), (false, false, true));
+    // (The cursor is at the middle of a pixel.)
+    let (a, b) = ((300.5, 500.5), (500.5, 500.5));
+    step(&mut session, a, press, vec![]);
+    step(&mut session, (400.0, 500.0), held, vec![]);
+    step(&mut session, b, held, vec![]);
+    step(&mut session, b, up, vec![]);
+    assert_eq!(session.wall_points().0, vec![a, b]);
+    // A right click on the wall, a little off its middle line: a square
+    // there, on the line.
+    step(&mut session, (360.0, 503.0), right, vec![]);
+    step(&mut session, (360.0, 503.0), up, vec![]);
+    let pts = session.wall_points().0;
+    assert!(pts.len() == 3 && (pts[1].0 - 360.5).abs() < 1.0 && (pts[1].1 - 500.5).abs() < 0.1, "a square on the wall where it was clicked: {pts:?}");
+    // Off the wall a right click adds none (and keeps what is drawn).
+    step(&mut session, (360.0, 440.0), right, vec![]);
+    step(&mut session, (360.0, 440.0), up, vec![]);
+    assert_eq!(session.wall_points().0.len(), 3);
+    // On the square: it is taken away.
+    step(&mut session, (360.0, 500.0), right, vec![]);
+    step(&mut session, (360.0, 500.0), up, vec![]);
+    assert_eq!(session.wall_points().0, vec![a, b], "the square taken away");
+    // Put again, and dragged far out: a corner.
+    step(&mut session, (400.0, 500.0), right, vec![]);
+    step(&mut session, (400.0, 500.0), up, vec![]);
+    let corner = (400.5, 400.5);
+    step(&mut session, (400.0, 500.0), press, vec![]);
+    step(&mut session, (400.0, 450.0), held, vec![]);
+    step(&mut session, corner, held, vec![]);
+    step(&mut session, corner, up, vec![]);
+    assert_eq!(session.wall_points().0, vec![a, corner, b]);
+    // FLIP turns it, F turns it back, FLIP again: built facing as shown.
+    step(&mut session, (400.0, 560.0), up, vec![]);
+    let was = session.wall_points().1;
+    let spots = session.close_spots();
+    assert_eq!(spots.len(), 3, "BUILD, FLIP and DROP");
+    // (A click on a button of its window: where it was drawn, in UI pixels.)
+    let button = |r: (i32, i32, i32, i32)| (-(r.0 + 4) as f32, -(r.1 + 4) as f32);
+    step(&mut session, button(spots[1]), press, vec![]);
+    step(&mut session, (400.0, 560.0), up, vec![]);
+    assert_eq!(session.wall_points(), (vec![a, corner, b], -was), "FLIP turns the whole wall, and adds no length");
+    step(&mut session, (400.0, 560.0), up, vec![Key::Flip]);
+    step(&mut session, (400.0, 560.0), up, vec![]);
+    assert_eq!(session.wall_points().1, was, "F turns it back");
+    step(&mut session, button(spots[1]), press, vec![]);
+    step(&mut session, (400.0, 560.0), up, vec![]);
+    step(&mut session, button(spots[0]), press, vec![]);
+    let lines: Vec<_> = session.game.lines.iter().flatten().collect();
+    assert_eq!(lines.len(), 1, "built: one wall");
+    let l = lines[0];
+    assert_eq!((l.outside, l.corners.len()), (-was, 1), "facing as it was turned, a turret on its corner");
+    assert_eq!((l.corners[0].x, l.corners[0].y), corner);
+    assert!(session.wall_points().0.is_empty(), "nothing left drawn out");
+}

@@ -4103,6 +4103,12 @@ fn ui_shots(game: Game, args: &Args) {
     drive(&mut session, (cx, cy + 20.0), true, true);
     drive(&mut session, bend, false, true);
     drive(&mut session, bend, false, false);
+    // (Two lengths more, by a click each: a gentle turn, rounded.)
+    for p in [(cx + 150.0, cy - 30.0), (cx + 200.0, cy - 90.0)] {
+        drive(&mut session, p, false, false);
+        drive(&mut session, p, true, true);
+        drive(&mut session, p, false, false);
+    }
     let at = session.cam.to_frame(480, 270, bend.0, bend.1);
     snap(&mut session, Input { mx: at.0 * UI_DETAIL as i32, my: at.1 * UI_DETAIL as i32, world_mouse: Some(at), ..Default::default() }, "wall_draft");
     // With a wall in hand, the way the dead will come is shown.
