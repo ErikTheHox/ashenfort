@@ -11307,6 +11307,65 @@ fn soldiers_take_the_stairs_onto_the_wall() {
     }
 }
 
+/// A flight turned to rise toward the wall's start, on a wall that slants:
+/// up it and down it again step by step, nobody jumping. And with the wall
+/// broken under a flight's foot - its head standing - the company still
+/// goes up by it (till 2026-12-07 the way was measured from the foot, and
+/// they stood there for ever).
+#[test]
+fn a_turned_flight_on_a_slanted_wall_and_one_with_the_wall_down_at_its_foot() {
+    // The slanted wall, the flight turned.
+    let (mut game, _, c) = walled(83, false);
+    let plan = game.plan_line(Kind::StoneWall, (150.0, 470.0), None, (330.0, 380.0), false);
+    let slant = game.place_line(plan, true).expect("the slanted wall");
+    let mid = game.lines[slant as usize].as_ref().unwrap().point(100.0, 0.0);
+    let i = game.add_rampart(mid.0, mid.1, -1.0).expect("the turned flight");
+    game.finish(i);
+    let post = game.lines[slant as usize].as_ref().unwrap().point(140.0, 0.0);
+    let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    let mut walk = |game: &mut Game, ticks: u32| {
+        for _ in 0..ticks {
+            game.tick();
+            for s in &game.soldiers {
+                if let Some(&(px, py)) = last.get(&s.id) {
+                    let step = (s.x - px).hypot(s.y - py);
+                    assert!(step <= s.pace() + 0.01, "soldier {} jumped {step:.2} px at {:.1},{:.1} ({:?})", s.id, s.x, s.y, s.up);
+                }
+                last.insert(s.id, (s.x, s.y));
+            }
+        }
+    };
+    game.apply(Command::Move(c, post)).expect("up the slanted wall");
+    walk(&mut game, 2500);
+    let up = game.soldiers.iter().filter(|s| s.up.is_some_and(|u| u.line == slant && u.d.abs() < WALL_WIDTH / 2.0)).count();
+    assert_eq!(up, 10, "all up on the slanted wall's walkway");
+    game.apply(Command::Move(c, (300.0, 520.0))).unwrap();
+    walk(&mut game, 2500);
+    assert!(game.soldiers.iter().all(|s| s.up.is_none()), "all down again");
+
+    // The wall down under a flight's foot.
+    let (mut game, line, c) = walled_company(84);
+    let wall = game.lines[line as usize].clone().unwrap();
+    let st = wall.stairs[0];
+    let (foot, head) = (wall.foot(st).0, wall.head(st));
+    assert!(foot < head - 8.0);
+    for k in -8..=4 {
+        for d in -5..=5 {
+            let p = wall.point(foot + k as f32 * 0.5, d as f32 * 0.5 * (WALL_WIDTH / 5.0));
+            let i = game.world.idx(p.0 as usize, p.1 as usize);
+            if is_stone_wall(game.world.cover[i]) {
+                game.world.cover[i] = 0;
+            }
+        }
+    }
+    let at = wall.point(head + 25.0, 0.0);
+    game.apply(Command::Move(c, at)).expect("sent up by the stair whose head stands");
+    assert_eq!(game.company(c).and_then(|c| c.wall).map(|w| w.stair), Some(st), "by that stair");
+    run(&mut game, 2500);
+    let up = game.soldiers.iter().filter(|s| s.up.is_some_and(|u| u.d.abs() < WALL_WIDTH / 2.0)).count();
+    assert_eq!(up, 10, "all up past the gap under the flight's foot");
+}
+
 /// Wall stairs (the owner, 2026-12-07; ramparts since 2026-11-29): the way
 /// up a wall, set onto it by the player - only on a wall, clear of its ends
 /// and of the stairs it has, a flight of stone steps lying along its inner

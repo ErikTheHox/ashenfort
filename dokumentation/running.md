@@ -562,7 +562,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (442)
+### `tests/sim.rs` (443)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -846,6 +846,7 @@ Run by hand:
 - `soldiers_are_not_lost_among_houses`: Soldiers are not lost among houses: a company in wide ranks marched through a crowded village to a point beyond it, then to a point in its midst and back out, has every soldier in their place each time, none standing on a building or in a kitchen garden.
 - `farms_all_stand_alike`: Every farm stands the same way (the owner, 2026-11-25): its silo at its side, its shed behind the barn - placed by hand or by the villagers.
 - `soldiers_take_the_stairs_onto_the_wall`: A company moved onto a wall goes up it by a stair and stands on the walkway round where it was sent, the swordsmen on the outer half and the bowmen on the inner: every step a walked one, no longer than their pace, the faces crossed only at a stair, nobody on the wall but by it.
+- `a_turned_flight_on_a_slanted_wall_and_one_with_the_wall_down_at_its_foot`: A flight turned to rise toward the wall's start, on a wall that slants: up it and down it again step by step, nobody jumping. And with the wall broken under a flight's foot - its head standing - the company still goes up by it
 - `wall_stairs_are_the_way_up_a_wall`: Wall stairs (the owner, 2026-12-07; ramparts since 2026-11-29): the way up a wall, set onto it by the player - only on a wall, clear of its ends and of the stairs it has, a flight of stone steps lying along its inner face, rising toward the wall's end or, turned, its start. A wall is laid with none: no company can be sent up it till wall stairs stand; then it goes up by them - from their foot along the flight to its head, over the face nowhere else - and comes down the same way, no step longer than their pace. Pulled down, their stair is the wall's no more; and the wall's section pulled down takes the stairs on it along.
 - `villagers_build_the_wall_stairs`: Wall stairs marked out are built by the villagers, of stone from the stores, as any site is (of 10 wood till 2026-12-07).
 - `up_on_the_wall_out_of_reach`: Up on the wall, the soldiers are out of reach of the dead below: one held at the foot of the outer face, within a blow of a swordsman, strikes nobody in 600 ticks.
@@ -1284,7 +1285,7 @@ Run by hand:
 
 - `town_food` (run by hand): A whole town nobody plays, watched for three things (the owner, 2026-11-28: "run simulations, find food industries that are too weak or too strong ... how the game progresses with fewer citizens at the start ... npc stuck on doors during the day"):.
 
-### `tests/wall_path.rs` (7)
+### `tests/wall_path.rs` (8)
 
 - `a_wall_drawn_through_many_points_is_one_wall_with_one_face`: The owner's star of walls: drawn at every strange angle, a wall is one line and shows the dead one face - its battlements on one side from end to end, a turret on each sharp corner - where the same clicks laid length by length turn their faces this way and that.
 - `a_wall_chooses_one_side_by_itself`: With no side asked for, a wall faces away from the village along most of its length whichever way it is drawn; one run on from the end of another carries on that wall's face; a ring faces outward wherever it stands.
@@ -1293,6 +1294,7 @@ Run by hand:
 - `soldiers_walk_the_wall_round_a_corner`: A company sent onto a wall beyond a corner, the only stairs before it, goes up there and walks the walkway round the corner, through its turret: every step a walked one, no longer than their pace. (No wall stairs are set on the corner itself.)
 - `the_wall_tool_adds_and_takes_squares_and_flips`: A right click on a length drawn out puts a square there, on the wall, and the wall is shaped by dragging it - far enough, into a corner with its turret; a right click on a square takes it away; FLIP in its window, or F, turns the whole wall to face the other way, and so it is built.
 - `an_old_saves_timber_stairs_are_still_climbed`: A save from before 2026-12-07 keeps its timber stairs - those its walls were laid with, straight out from the wall - and they are climbed as they were: up and down by them, over the face nowhere else; Clear takes one alone, and wall stairs keep clear of them.
+- `a_saved_wall_keeps_its_turrets_and_its_stairs`: Saved and loaded, a wall keeps its corners and its wall stairs, the turned ones turned.
 
 ### `tests/workplaces.rs` (2)
 

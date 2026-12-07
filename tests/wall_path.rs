@@ -364,3 +364,34 @@ fn an_old_saves_timber_stairs_are_still_climbed() {
     assert!(l.stairs.is_empty() && l.sections.len() == sections, "the stair gone, the wall whole");
     assert!(steps.iter().all(|&(x, y, _)| game.world.cover[game.world.idx(x as usize, y as usize)] < C_BUILDING), "its steps open ground");
 }
+
+/// Saved and loaded, a wall keeps its corners and its wall stairs, the
+/// turned ones turned.
+#[test]
+fn a_saved_wall_keeps_its_turrets_and_its_stairs() {
+    // (Only a map made from a seed can be saved.)
+    let mut game = Game::new(1024, 3);
+    (game.autonomy, game.locks_off, game.raids) = (false, true, false);
+    let (sx, sy) = game.world.start();
+    game.place_built(pose(Kind::TownHall, sx, sy, 0.0, 1.0)).unwrap();
+    let id = lay(&mut game, &[(sx - 300.0, sy + 200.0), (sx, sy + 200.0), (sx + 60.0, sy + 110.0), (sx + 300.0, sy + 200.0)], 1.0);
+    let wall = game.lines[id as usize].clone().unwrap();
+    assert!(!wall.corners.is_empty());
+    // One flight each way, clear of the corners.
+    let mut turns = [1.0f32, -1.0].into_iter();
+    let mut rise = turns.next();
+    for k in 0..(wall.len / 4.0) as u32 {
+        let Some(r) = rise else { break };
+        let p = wall.point(k as f32 * 4.0, 0.0);
+        if let Ok(i) = game.add_rampart(p.0, p.1, r) {
+            game.finish(i);
+            rise = turns.next();
+        }
+    }
+    let seen = |g: &Game| g.lines[id as usize].as_ref().map(|l| (l.corners.iter().map(|c| (c.x, c.y, c.s)).collect::<Vec<_>>(), l.stairs.clone(), l.flights.clone(), l.stairs.iter().map(|&st| (l.rise(st), l.foot(st), l.head(st))).collect::<Vec<_>>())).unwrap();
+    let before = seen(&game);
+    assert_eq!(before.1.len(), 2, "both flights set: {:?}", before.1);
+    assert_eq!(before.3.iter().map(|f| f.0).collect::<Vec<_>>(), [1.0, -1.0]);
+    let loaded = ashenfort::save::decode(&ashenfort::save::encode(&ashenfort::ui::Session::with_game(game, ashenfort::render::Camera { x: 512.0, y: 512.0, zoom: 1 }))).unwrap();
+    assert_eq!(seen(&loaded.game), before, "the wall as it was saved");
+}

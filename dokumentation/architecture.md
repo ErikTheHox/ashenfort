@@ -956,7 +956,9 @@ their pace (half on a stair; along a bend the step is scaled so the outer side i
 from a flight's foot in to its lane, up the lane to its head (s moves, d stays), across the
 face onto the walkway, along it, across to the place. `come_down` is the same way back, and
 ends a tick after the step that reaches the foot, so no step across the ground follows it
-in the same tick. Only standing wall is walked
+in the same tick. One on a flight's steps has their way along the wall measured from the
+flight's head (`war::to_place`): the foot lies before the wall the flight leads up, which
+may be down there. Only standing wall is walked
 (`walkable`: the centre pixel is a wall pixel, or inside a built gatehouse of the line);
 `stretch` is the unbroken run round a point. A company moved onto a wall (`move_company`,
 `wall_at`) gets `Company::wall = Some(WallPost)`: its post is the foot of the stair nearest the
