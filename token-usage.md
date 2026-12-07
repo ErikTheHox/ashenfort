@@ -1,8 +1,8 @@
 # Token usage
 
-Counted 2026-12-07 21:55 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
+Counted 2026-12-07 21:56 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
 sessions that worked in a `ashenfort` folder, on every machine that has run the script,
-covering 2026-12-06T08:49:14.760Z to 2026-12-07T21:55:56.925Z (UTC).
+covering 2026-12-06T08:49:14.760Z to 2026-12-07T21:56:06.391Z (UTC).
 Each model request is counted once (by message id). The request still in progress when this
 was counted, and context-compaction summaries, are not in the transcripts and so not included.
 
@@ -10,14 +10,14 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 
 | | Tokens |
 |---|---:|
-| Model requests | 47,751 |
-| Input, uncached | 100,251 |
-| Input, written to cache | 168,072,379 |
-| Input, read from cache | 15,930,693,594 |
-| **Input, all** | **16,098,866,224** |
-| **Output** (including thinking) | **39,618,999** |
-| of which thinking | 15,486,896 |
-| **Input + output** | **16,138,485,223** |
+| Model requests | 47,805 |
+| Input, uncached | 100,365 |
+| Input, written to cache | 168,137,340 |
+| Input, read from cache | 15,946,611,967 |
+| **Input, all** | **16,114,849,672** |
+| **Output** (including thinking) | **39,652,964** |
+| of which thinking | 15,498,824 |
+| **Input + output** | **16,154,502,636** |
 
 ## By day
 
@@ -45,7 +45,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | 2026-12-04 | 962 | 195,614,760 | 1,098,660 |
 | 2026-12-05 | 2,342 | 523,284,624 | 1,861,401 |
 | 2026-12-06 | 3,180 | 689,245,600 | 2,254,526 |
-| 2026-12-07 | 1,464 | 284,486,412 | 1,371,635 |
+| 2026-12-07 | 1,518 | 300,469,860 | 1,405,600 |
 
 ## By agent
 
@@ -53,16 +53,16 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 |---|---:|---:|---:|
 | dev-1a | 645 | 136,681,810 | 427,988 |
 | dev-dd | 136 | 20,038,129 | 68,204 |
-| main | 46,609 | 15,864,725,467 | 38,764,010 |
-| speed | 361 | 77,420,818 | 358,797 |
+| main | 46,611 | 15,865,181,469 | 38,764,437 |
+| speed | 413 | 92,948,264 | 392,335 |
 
 ## By model
 
 | Model | Requests | Input, all | Output |
 |---|---:|---:|---:|
-| claude-fable-5-2 | 7,650 | 2,641,727,383 | 8,739,834 |
+| claude-fable-5-2 | 7,652 | 2,642,183,385 | 8,740,261 |
 | claude-haiku-5-5 | 51 | 1,351,042 | 97,332 |
-| claude-opus-5-5 | 40,050 | 13,455,787,799 | 30,781,833 |
+| claude-opus-5-5 | 40,102 | 13,471,315,245 | 30,815,371 |
 
 ## By transcript
 
@@ -118,7 +118,7 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | `-home-claude-dev/8e61f820-fd11-4377-9b89-b00113405544.jsonl` | 390 | 92,953,456 | 236,601 |
 | `-home-claude-dev/8e61f820-fd11-4377-9b89-b00113405544/subagents/agent-ad7047dba6e5b72bb.jsonl` | 2 | 10,785 | 2,870 |
 | `-home-claude-dev/9065508d-ffbb-41fa-92b5-31a2a73dde9a.jsonl` | 488 | 115,171,556 | 314,139 |
-| `-home-claude-dev/92fc7a34-95a9-4782-8f98-550c6aca3a6e.jsonl` | 144 | 30,251,665 | 200,205 |
+| `-home-claude-dev/92fc7a34-95a9-4782-8f98-550c6aca3a6e.jsonl` | 146 | 30,707,667 | 200,632 |
 | `-home-claude-dev/9308d898-3a94-4673-9ec2-c4534d441334.jsonl` | 390 | 88,916,860 | 507,417 |
 | `-home-claude-dev/9308d898-3a94-4673-9ec2-c4534d441334/subagents/agent-a16a20a8d9e57e634.jsonl` | 3 | 45,223 | 1,866 |
 | `-home-claude-dev/96847a2d-f40c-4e8d-9790-291a9a80cfcc.jsonl` | 360 | 116,144,265 | 242,262 |
@@ -200,4 +200,4 @@ was counted, and context-compaction summaries, are not in the transcripts and so
 | `-mnt-f-dev-final-defense/52ae4a4a-ef45-4f5a-b57b-129bbe9215b8/subagents/agent-ae6d8a4a5050d9878.jsonl` | 17 | 852,748 | 50,884 |
 | `-mnt-f-dev-final-defense/70b7b2c9-ea89-49f5-8429-5c834b0eb3bf.jsonl` | 391 | 154,620,851 | 289,301 |
 | `-mnt-f-dev/f164b801-2adb-4cc2-a63f-523a6ee12a48.jsonl` | 851 | 254,516,243 | 537,586 |
-| `-mnt-f-dev/f7ac7244-d3ac-4988-85fa-8425c845dc97.jsonl` | 361 | 77,420,818 | 358,797 |
+| `-mnt-f-dev/f7ac7244-d3ac-4988-85fa-8425c845dc97.jsonl` | 413 | 92,948,264 | 392,335 |

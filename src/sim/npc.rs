@@ -1718,6 +1718,29 @@ impl Game {
     /// (Room by the count - what is on shelves and on its way to a store
     /// takes up room there too: by the stores' stock alone a carpenter
     /// made ten carts for four places, 2026-11-24.)
+    /// The room in the stores for `to`, made from `need` of `from`: and
+    /// what taking `from` out of them frees, where the two share a barn's
+    /// or a yard's room (`can_process`).
+    fn room_made(&self, from: Cargo, to: Cargo, need: u8) -> u32 {
+        let shared = need > 0 && barn_takes(from as usize) == barn_takes(to as usize);
+        self.capacity(to) + if shared { self.stock(from) } else { 0 }
+    }
+
+    /// What building `i` makes, if the stores have no room for it - as
+    /// much of it in the town as they hold (`count`, as the work rules
+    /// ask; a workshop's room with what its work frees, `room_made`).
+    pub fn no_room_for(&self, i: u16) -> Option<Cargo> {
+        let b = self.buildings.get(i as usize)?.as_ref()?;
+        let (to, room) = match self.recipe_of(i) {
+            Some((from, to, need, ..)) => (to, self.room_made(from, to, need)),
+            None => {
+                let to = output_of(b)?;
+                (to, self.capacity(to))
+            }
+        };
+        (self.count(to) >= room).then_some(to)
+    }
+
     fn can_process(&self, b: &Building, recipe: Option<Recipe>) -> bool {
         recipe.is_some_and(|(from, to, need, gives, _)| {
             // (Room for what it makes counts what taking what it works on
@@ -1726,9 +1749,7 @@ impl Game {
             // The owner, 2026-12-01: with every barn full of food, the room
             // for flour was 0, the mill had no work and lost its millers
             // beside 300 grain.)
-            let shared = need > 0 && barn_takes(from as usize) == barn_takes(to as usize);
-            let room = self.capacity(to) + if shared { self.stock(from) } else { 0 };
-            b.made() + gives <= SLOTS_FULL && self.count(to) < room && (b.to_work_on(from) >= need as u32 || self.stock(from) > 0 || self.producer_with(from).is_some()) && self.batch_waits_for(b, to).is_none()
+            b.made() + gives <= SLOTS_FULL && self.count(to) < self.room_made(from, to, need) && (b.to_work_on(from) >= need as u32 || self.stock(from) > 0 || self.producer_with(from).is_some()) && self.batch_waits_for(b, to).is_none()
         })
     }
 
@@ -1982,8 +2003,11 @@ impl Game {
             Kind::Smelter => self.can_process(b, recipe(b.kind())) && self.short_of(plan::Aim::Good(Cargo::Iron)),
             Kind::Mill | Kind::Bakery => self.can_process(b, recipe(b.kind())),
             // A tannery tans every hide there is while there is room for the
-            // leather (the owner, 2026-11-20: it stopped at 20 leather before).
-            Kind::Tannery => self.count(Cargo::Leather) < self.capacity(Cargo::Leather) && self.can_process(b, recipe(b.kind())),
+            // leather (the owner, 2026-11-20: it stopped at 20 leather before)
+            // - the room each hide taken from a yard frees counted too, as at
+            // any workshop (`can_process`; till 2026-12-07 it was not, and a
+            // tannery by yards full of hemp never began, 91 hides in them).
+            Kind::Tannery => self.can_process(b, recipe(b.kind())),
             // A weaver weaves while people will go without by spring.
             Kind::Weaver => !self.stocked_up(Kind::Weaver) && self.can_process(b, self.recipe_of(job)),
             // A spinner spins while the weaver will want the yarn.
@@ -3985,7 +4009,7 @@ impl Game {
             // (Coats and clothes toward the one aim.)
             Kind::Weaver => self.clothes + self.coats >= self.stock_aim(Cargo::Clothes) && self.warm_coats_wanted() == 0,
             Kind::Spinner => self.count(Cargo::Yarn) >= self.stock_aim(Cargo::Yarn),
-            Kind::Tannery => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
+            Kind::Tannery => self.count(Cargo::Leather) >= self.room_made(Cargo::Hides, Cargo::Leather, 3),
             Kind::ClayPit => self.clay >= self.kept(Cargo::Clay, CLAY_KEEP),
             Kind::TileKiln => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
             Kind::MushroomFarm => !self.short_of(plan::Aim::Food) && !self.under_target(Cargo::Food),

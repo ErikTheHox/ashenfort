@@ -84,6 +84,10 @@ impl Session {
         if b.horses > 0 && !b.horsed {
             return short(Cargo::Hay, "HORSES NOT FED".to_string());
         }
+        // (No room in the stores for what it makes: carriers cannot help.)
+        if let Some(w @ crate::sim::why::Why::NoRoom(_)) = g.why(i) {
+            return sign(Sign::Full, &w.line());
+        }
         if !kind.is_store() && (b.made() >= b.yard_room() || g.held(b).iter().any(|&(c, n)| n as u32 >= b.waits_most(c))) {
             return sign(Sign::Full, "FULL - WAITING FOR CARRIERS");
         }

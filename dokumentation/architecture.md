@@ -4059,6 +4059,17 @@ breeding is not needed, or short of hay with its pair unfed (its `stored` counts
 foal, so `Building::made` is nothing there). `--scenario audit` (`dokumentation/workplace-audit.md`)
 asks every workplace each working hour for a year and sums the answers by kind.
 
+**No room in the stores** (2026-12-07, the owner's: a tannery by yards full of hemp read NOT
+NEEDED NOW, its leather target 100). `Game::no_room_for(i)` names what a workplace makes when the
+town holds as much of it as the stores have room for (`count` against `capacity`; a workshop's
+room with what taking its input out frees, `room_made`, as `can_process` asks). `why` gives
+`Why::NoRoom(c)` - "NO ROOM IN THE STORES FOR LEATHER" - ahead of not needed, full or idle (a
+short input still first), and with its places let go; the card shows it in place of NOT NEEDED
+NOW and of FULL - WAITING FOR CARRIERS, and the status overlay marks the building with it. The
+tannery's own rule now goes by `can_process` too: before, it counted the free room alone, and with
+every yard full a tannery never began, though each hide it took from a yard freed the room for its
+leather.
+
 **Nothing within reach** (2026-11-28). `start_work` finds a forester, hunter, forager or hay
 cutter a spot (`find_tree`, `find_forage`, `find_grass`); with none it sets the building's
 `bare_till` (`BARE_TICKS`, two hours; not saved) and the villager waits a moment. `Game::bare`

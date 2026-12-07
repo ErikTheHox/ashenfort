@@ -5384,6 +5384,9 @@ my trops attack some enemies in the north, its the 10 bowmen, they attack a gian
 make the bowmen stand still when kite attacking, i mean run stop shot, run stop shoot and so on
   (Asked: stop to shoot only, or back off too - and in which orders. Answer: stop to shoot only, every order.)
 check why my tanner is not producing leather, it states it does not need to, everything i see it should produce it i mean the target is set to 100 and all needed reources are meat.
+  (Found: every yard taking leather full, mostly of hemp; the one with room has leather barred. Asked: change the text, look into the hemp over a yard's room.)
+yes change the text. but why did it not produce untill the building it self where filled 15/15 leather?. 2: take a look and see if you can find it. 3: yes full yard is logical.
+check also if we have similar text issues for all aother buildings that produce. think for all buildings
 
 == Session dfc5da19 (2026-12-07) ==
 now lets llokinto the cobblestone branch merge it in check it and give me an artifact for how it looks
@@ -6309,3 +6312,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 19:51 UTC  PR #393: The dead and soldiers wade a stream too thin to shut its cells - a lair's giants and skeletons chasing the owner's bowmen stood in a heap on the bank of a stream a pixel across rock
 2026-12-07 20:28 UTC  PR #394: Bowmen stop to shoot - run, stop, shoot: a company of bowmen walking on with the dead in reach stands for its bows to loose, a bowman walking does not shoot
 2026-12-07 20:32 UTC  PR #395: Walls rework researched - why a drawn wall's faces flip, a prototype of one continuous wall per drawn path with rounded corners and corner turrets, and the questions for the owner (walls-plan.md, section 10)
+2026-12-07 21:44 UTC  PR #396: No room in the stores, said so - NO ROOM IN THE STORES FOR X in place of NOT NEEDED NOW or FULL when the stores cannot take a workplace's goods; a tannery counts the room the hides it takes free

@@ -6544,6 +6544,47 @@ fn every_building_says_why_it_is_not_working() {
     assert_eq!(game.why(supplied), Some(Why::Evening), "at night everyone rests");
 }
 
+/// A tannery by a yard full to the brim - of hemp and hides - tans: each
+/// hide taken frees the room for its leather (till 2026-12-07 its rule
+/// counted the free room alone, and the owner's tannery, every yard full of
+/// hemp and 91 hides in them, never began, reading NOT NEEDED NOW). With
+/// no hides left in the yard and its own to work on, the stores have no room
+/// for its leather, and it says so.
+#[test]
+fn a_tannery_by_a_full_yard_tans_its_hides_or_says_there_is_no_room() {
+    use ashenfort::sim::why::Why;
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    let yard = game.place_built(pose(Kind::Yard, 150.0, 330.0, 0.0, 1.0)).unwrap();
+    let tannery = game.place_built(pose(Kind::Tannery, 380.0, 330.0, 0.0, 1.0)).unwrap();
+    let room = game.buildings[yard as usize].as_ref().unwrap().kind().holds().unwrap();
+    let fill = |game: &mut Game, hides: u32| {
+        for c in [Cargo::Hemp, Cargo::Hides, Cargo::Wood] {
+            game.set_stock(c, 0);
+        }
+        for (c, n) in [(Cargo::Wood, 10), (Cargo::Hides, hides), (Cargo::Hemp, room - hides - 10)] {
+            assert_eq!(game.put(yard, c, n), n, "room in the yard");
+        }
+    };
+    while game.clock.day_frac() < 0.5 {
+        game.tick();
+    }
+    fill(&mut game, 30);
+    // (The yard the only store: none in the hall, as in play.)
+    for b in game.buildings.iter_mut().flatten().filter(|b| b.kind() != Kind::Yard) {
+        b.barred[Cargo::Leather as usize] = true;
+    }
+    game.buildings[tannery as usize].as_mut().unwrap().workers = 2;
+    assert_eq!(game.capacity(Cargo::Leather), 0, "the yard full to the brim");
+    assert_eq!(game.why(tannery), Some(Why::Working), "hides to tan, their room freed for the leather");
+    fill(&mut game, 0);
+    let t = game.buildings[tannery as usize].as_mut().unwrap();
+    (t.workers, t.input) = (2, 3);
+    assert_eq!(game.why(tannery), Some(Why::NoRoom(Cargo::Leather)), "no hides in the yard: no room for leather");
+    assert_eq!(Why::NoRoom(Cargo::Leather).line(), "NO ROOM IN THE STORES FOR LEATHER");
+}
+
 /// While more sites want hands than there are free hands, the workmates
 /// beyond the first of each workplace help build (the owner, 2026-11-20: a
 /// growing town's 45 sites waited on a handful of jobless builders) - but
