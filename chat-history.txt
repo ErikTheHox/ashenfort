@@ -5395,6 +5395,12 @@ now look into the test suit, how can we improve performance of the test for ashe
 lets do 1. for 2: - use one seed per size. - for the house test, we should be able to run that less times, and even with fewer run days. - the hunter test we should be able to runt that with fewer runs i think. - house holds have children, should be enough with 1 year instead of 2 yers. look into how to optimize the last 2 tests
   (Asked: 1. cargo-nextest, the binaries' tests in one pool; 2. the heaviest tests do less. Both.)
 
+== Session 537e0f9e (2026-12-07) ==
+in ashenfort how many militia does a player start wiht?
+  (4: START_MILITIA in config.rs, raised at the town hall by found_town.)
+lets make the player start with 2 militia and 2 bowmen. bowmen can be hiered like in the town hall as well. give the town a full set for 4 miltia and 4 bowmen on the start.
+  (Answers: the kit "On top (Recommended)" of the four who start armed; a full set "Arms + arrows (Recommended)": 4 wooden spears, 4 wooden shields, 4 bows and 12 sheaves of wooden arrows; the starting bowmen "Full wooden quiver (Recommended)".)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
