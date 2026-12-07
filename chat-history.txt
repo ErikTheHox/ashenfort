@@ -5378,6 +5378,14 @@ the helth marker of the soldiers are way wayt way of [Image #1]
 now lets llokinto the cobblestone branch merge it in check it and give me an artifact for how it looks
   (Asked: the branch was a draft waiting for the owner's pick of three painted candidates, only "tight" in the repository and no PixelLab key on this machine - merge with tight, or hold for small or edgy. Merge with tight, as recommended.)
 
+== Session 1c73e538 (2026-12-07) ==
+lets work on ashenfort, how is the credit line for the pixel lab
+  (PixelLab is credited in the README, ASSETS.md and the website's footer; not in the game itself, nor beside the release builds.)
+okey we have left. like 77% used. now what assets are not generated for the new higher pixel style
+  (1,147 generations left. Not painted: soldiers, the dead but plain skeletons, other tools and loads, boats, wild animals; yards' contents, stacks, powder mines, ramparts, fences.)
+lets start the renderings for soldiers, and the skeleton army
+  (Answers: the dead - "All of the dead (Recommended)": soldiers, then the armoured skeleton and the necromancer, then the giant, the hound, the bloated dead and the crow, a PR each; armour - "Own painted bodies (Recommended)", mail and leather.)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
