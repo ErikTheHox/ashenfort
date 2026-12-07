@@ -604,7 +604,7 @@ walls), always faces the same way, with a button in its window to swap the side;
 curves all the way, corner towers where it cannot; a right click in the middle of a placed wall
 adds a new square to shape it by; the squares pulse a few pixels and stand full size and bold
 under the cursor; the "ramparts" go, a stone wall access in their place, a small building of the
-same size. **Status: research and prototype done, nothing built; the questions below are open.**
+same size. **Status: research and prototype done; the owner answered the questions the same day (10.6); phase 1 under way (session 92fc7a34, branch `wall-path`).**
 
 ### 10.1 What is wrong today, and why
 
@@ -712,3 +712,20 @@ Each with the docs, the `walls` scenario's pictures taken again and the test lis
 6. **The stairs a wall is laid with:** kept, in the same stone, or none - every way up placed
    by the player? *Recommend kept.*
 7. **Taking a square away:** a right click on it? *Recommend yes.*
+
+### 10.6 The owner's answers (2026-12-07)
+
+1. **Shape:** picture 3 - rounded, a turret where it turns by more than 60 degrees.
+2. **The turret:** for the look only. "A tower can be placed exactly on top, entrance can be
+   done through the wall": a tower in hand near a turret is set on it exactly, its way in from
+   the wall's walkway.
+3. **FLIP:** only on the wall being drawn.
+4. **A right click adds a square:** only on the wall being drawn.
+5. **Wall access:** WALL STAIRS, 5 stone.
+6. **The stairs a wall is laid with: none.** "Let all stairs be placed by the player to give
+   him max freedom. Stairs up on the wall can be along the wall preferably": a wall is laid
+   with no stairs; the player's WALL STAIRS lie along the wall's inner face, not out from it.
+7. **Taking a square away:** a right click on it.
+
+So phase 3 also takes the wall's own stairs out and turns the stairs to lie along the wall, and
+phase 4 sets a tower on a turret. Phase 5 (walls already built) is not wanted.
