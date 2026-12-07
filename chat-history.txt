@@ -5439,6 +5439,9 @@ In ashenfort. we are gonna talk on the wall. I build a tower wall multiple stops
 Q1: 3. Q2: lets just do loock, a tower can be placed exactly on top, entrence can be done thre the wall Q3: only on the drawn wall Q4: only drawn walls. Q5: wall starirs, 5 stones as cost Q6: lets all staris be placed by the player to give him max freedom.staris up on the wall can be along the wall preferably. Q7: yes do recomendation.
   (Asked: 1 shape - picture 3, rounded with a turret past 60 degrees, recommended; 2 the turret for the look or mannable; 3 FLIP on built walls too; 4 the right click's square on built walls too; 5 the access's name and stone cost; 6 the wall's own stairs kept; 7 a right click takes a square away.)
 
+now we need to handle a long wall then the player decided to add a prtrusion to the wall like have a I wall then add a U to it for more defenses. have a version of it in my latest save. check it out. we need to add small towers on those overlaps
+  (The save is on the owner's PC, not on the VM. Asked: 1 rebuild the I with a U here or wait for the save; 2 walls already built in a save too, or only new joins; 3 which overlaps. Answers: rebuild it here; built walls too; where a wall's end sits on another wall and where two ends meet at a sharp turn, not crossings.)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
