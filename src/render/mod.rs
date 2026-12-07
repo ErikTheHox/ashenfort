@@ -687,9 +687,9 @@ impl Renderer {
             steed(frame, cam, beasts.as_deref_mut(), (x, y, heading), 9.0, k as u32);
         }
         sails_pass(game, cam, self.time, frame);
-        yards_pass(game, cam, self.painted, frame);
-        piles_pass(game, cam, frame);
-        stacks_pass(game, cam, frame);
+        yards_pass(game, cam, self.painted, beasts.as_deref_mut(), frame);
+        piles_pass(game, cam, beasts.as_deref_mut(), frame);
+        stacks_pass(game, cam, beasts.as_deref_mut(), frame);
         ballistas_pass(game, cam, frame);
         cannons_pass(game, cam, frame);
         kilns_pass(game, cam, self.time, frame);
@@ -1764,7 +1764,7 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
 /// (`load_colour`), the more of it the bigger - two to six pixels across -
 /// gathered round its middle, the most first, with a shadow to the
 /// south-east.
-fn stacks_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+fn stacks_pass(game: &Game, cam: &Camera, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -1781,6 +1781,16 @@ fn stacks_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         for (k, &(n, cargo)) in goods.iter().take(PLACES.len()).enumerate() {
             let side = ((n as f32).sqrt().round() as i32).clamp(2, 6);
             let (ox, oy) = PLACES[k];
+            // (Painted, a heap of the good's picture - loose for what is
+            // tipped out, else sacks and crates - tinted to it; `GOOD`.)
+            if let Some(out) = beasts.as_deref_mut() {
+                let shape = match good_look(cargo) {
+                    figure::GOOD_HEAP | figure::GOOD_LOGS | figure::GOOD_STONE => good_look(cargo),
+                    _ => figure::GOOD_PILE,
+                };
+                out.push(figure::Beast { x: b.pose.x + ox, y: b.pose.y + oy, heading: k as f32 * 1.3, kind: figure::GOOD, pick: shape, scale: side as f32 + 0.6, load: Some(load_tone(cargo)), lift: 0.0, club: 0.0 });
+                continue;
+            }
             let (x0, y0) = (b.pose.x + ox - side as f32 / 2.0, b.pose.y + oy - side as f32 / 2.0);
             for dy in 0..=side {
                 for dx in 0..=side {
@@ -1804,7 +1814,7 @@ fn stacks_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
 }
 
-fn piles_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+fn piles_pass(game: &Game, cam: &Camera, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     use crate::sim::building::Count;
     if cam.zoom > 2 {
         return;
@@ -1846,6 +1856,12 @@ fn piles_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
                     p.cargo
                 };
                 let (x, y) = b.pose.yard_point((u, v));
+                // (Painted, each its picture a little larger than its pixel,
+                // so a pile's lie against each other: `GOOD`; no snow.)
+                if let Some(out) = beasts.as_deref_mut() {
+                    out.push(figure::Beast { x, y, heading: b.pose.dy.atan2(b.pose.dx), kind: figure::GOOD, pick: good_look(cargo), scale: 1.5, load: Some(load_tone(cargo)), lift: 0.0, club: 0.0 });
+                    continue;
+                }
                 let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
                 // (Snow lying on the top of the pile.)
                 let snow_top = snowed && (k / p.cols as usize == 0 || k + p.cols as usize >= n);
@@ -1855,7 +1871,7 @@ fn piles_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
 }
 
-fn yards_pass(game: &Game, cam: &Camera, painted: bool, frame: &mut Frame) {
+fn yards_pass(game: &Game, cam: &Camera, painted: bool, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -1929,11 +1945,18 @@ fn yards_pass(game: &Game, cam: &Camera, painted: bool, frame: &mut Frame) {
                 square += 1;
             }
         }
+        let heading = b.pose.dy.atan2(b.pose.dx);
         for (square, full, cargo) in heaps {
             let (u0, v0) = at(square);
             // (Over the square's seven pixels, in the sizes that come out
             // round: a small heap, a middling one, the square full.)
             let r = if full < 0.25 { 1.5 } else if full < 0.6 { 2.3 } else { 3.2 };
+            // (Painted, the loose heap's picture tinted to it: `GOOD`.)
+            if let Some(out) = beasts.as_deref_mut() {
+                let (x, y) = b.pose.world(u0 + 3.0, v0 + 3.0);
+                out.push(figure::Beast { x, y, heading: heading + square as f32, kind: figure::GOOD, pick: figure::GOOD_HEAP, scale: 2.0 * r + 0.8, load: Some(load_tone(cargo)), lift: 0.0, club: 0.0 });
+                continue;
+            }
             for dv in 0..7 {
                 for du in 0..7 {
                     let (a, c) = (du as f32 - 3.0, dv as f32 - 3.0);
@@ -1968,6 +1991,12 @@ fn yards_pass(game: &Game, cam: &Camera, painted: bool, frame: &mut Frame) {
         for (square, c, cargo) in crates {
             let (u0, v0) = at(square);
             let (cu, cv) = (u0 + (c % 2) as f32 * 4.0, v0 + (c / 2) as f32 * 4.0);
+            // (Painted, an open crate, the good inside it: `GOOD`.)
+            if let Some(out) = beasts.as_deref_mut() {
+                let (x, y) = b.pose.world(cu + 1.0, cv + 1.0);
+                out.push(figure::Beast { x, y, heading, kind: figure::GOOD, pick: figure::GOOD_OPEN_CRATE, scale: 3.4, load: Some(load_tone(cargo)), lift: 0.0, club: 0.0 });
+                continue;
+            }
             for dv in 0..3 {
                 for du in 0..3 {
                     let colour = if du == 1 && dv == 1 {
@@ -3825,6 +3854,28 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
 
 /// A load's colour as a whole (`load_colour` over a bed, averaged): what a
 /// painted cart's heap is tinted to.
+/// How a good lying out is painted (`figure::GOOD`): food in baskets, wood
+/// as logs, stone in blocks, iron in bars, bread as loaves, meat, fish and
+/// hides as they are carried; what is tipped out in a loose heap; what is
+/// kept in barrels a barrel; grain, flour and the like a sack; the rest -
+/// tools, arms, clothes - a closed crate.
+pub(crate) fn good_look(cargo: Cargo) -> u8 {
+    match cargo {
+        Cargo::Food => figure::GOOD_BASKET,
+        Cargo::Wood => figure::GOOD_LOGS,
+        Cargo::Stone => figure::GOOD_STONE,
+        Cargo::Iron => figure::GOOD_IRON,
+        Cargo::Bread => figure::GOOD_BREAD,
+        Cargo::Meat => figure::GOOD_MEAT,
+        Cargo::Fish => figure::GOOD_FISH,
+        Cargo::Hides | Cargo::Leather => figure::GOOD_HIDE,
+        Cargo::Coal | Cargo::IronOre | Cargo::Sulphur | Cargo::Crystals | Cargo::Clay | Cargo::Hay | Cargo::Hemp | Cargo::RoofTiles | Cargo::RuneStones => figure::GOOD_HEAP,
+        Cargo::Ale | Cargo::Barrels | Cargo::Powder | Cargo::Honey => figure::GOOD_BARREL,
+        Cargo::Grain | Cargo::Flour | Cargo::Potatoes | Cargo::Wool | Cargo::Yarn => figure::GOOD_SACK,
+        _ => figure::GOOD_CRATE,
+    }
+}
+
 fn load_tone(cargo: Cargo) -> Rgb {
     let mut sum = [0u32; 3];
     for k in 0..64 {

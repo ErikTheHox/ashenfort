@@ -571,6 +571,17 @@ const HEN_SIDE: f32 = 3.0;
 const DOG_SIDE: f32 = 6.0;
 const HEN_OWN: [f32; 3] = [220.0, 215.0, 203.0];
 const DOG_OWN: [f32; 3] = [213.0, 195.0, 167.0];
+/// The goods lying out (2026-12-07, `figure::GOOD`): an open crate (the good
+/// laid in it), a closed one, a loose heap (tinted to the good: `LOOSE_OWN`),
+/// a barrel from above, loaves, iron bars; the rest the loads' and the cart's
+/// pictures.
+const OPEN_CRATE: usize = 66;
+const CRATE: usize = 67;
+const LOOSE: usize = 68;
+const BARREL: usize = 69;
+const LOAVES: usize = 70;
+const INGOTS: usize = 71;
+const LOOSE_OWN: [f32; 3] = [144.0, 137.0, 125.0];
 /// The necromancer's light at its staff's head: its colour, and how many
 /// world pixels across, flaring while it raises the fallen; a pale core a
 /// world pixel and a bit across in its middle (the frame's bright pixel).
@@ -2304,6 +2315,39 @@ impl Painted {
             let Some(light) = light_at(b.x, b.y) else { continue };
             let lit = Color::new(light[0], light[1], light[2], 1.0);
             let shade = Color::new(0.0, 0.0, 0.0, 0.3);
+            // A good lying out: its picture, `scale` world pixels across, a
+            // sack, a heap or a crate's contents tinted to it.
+            if b.kind == figure::GOOD {
+                let (k, own) = match b.pick {
+                    figure::GOOD_SACK => (SACK, Some(SACK_OWN)),
+                    figure::GOOD_BARREL => (BARREL, None),
+                    figure::GOOD_OPEN_CRATE => (OPEN_CRATE, None),
+                    figure::GOOD_HEAP => (LOOSE, Some(LOOSE_OWN)),
+                    figure::GOOD_PILE => (HEAP, Some(HEAP_OWN)),
+                    figure::GOOD_LOGS => (LOGS, None),
+                    figure::GOOD_STONE => (STONE, None),
+                    figure::GOOD_FISH => (FISH, None),
+                    figure::GOOD_MEAT => (MEAT, None),
+                    figure::GOOD_HIDE => (HIDE_ROLL, None),
+                    figure::GOOD_BREAD => (LOAVES, None),
+                    figure::GOOD_IRON => (INGOTS, None),
+                    figure::GOOD_BASKET => (BASKET, None),
+                    _ => (CRATE, None),
+                };
+                let tinted = |own: [f32; 3]| {
+                    let t = tint(b.load.unwrap_or([255; 3]), own);
+                    Color::new(t[0] * light[0], t[1] * light[1], t[2] * light[2], 1.0)
+                };
+                let side = b.scale;
+                let fall = if side < 2.0 { 0.25 } else { 0.5 };
+                part(cell(k), (b.x + fall, b.y + fall), (side, side), b.heading, shade);
+                part(cell(k), (b.x, b.y), (side, side), b.heading, own.map_or(lit, tinted));
+                if b.pick == figure::GOOD_OPEN_CRATE {
+                    // (Its goods heaped inside it, in their colour.)
+                    part(cell(HEAP), (b.x, b.y), (side * 0.62, side * 0.62), b.heading + 0.4, tinted(HEAP_OWN));
+                }
+                continue;
+            }
             // The dead's beasts, the boats and the animals about the houses:
             // each its picture over its shadow - a crow's shadow on the
             // ground under it as it flies; a giant's club from its right

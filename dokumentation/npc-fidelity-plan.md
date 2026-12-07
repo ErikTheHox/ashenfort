@@ -8,8 +8,8 @@ drawn over the painted world.
 **Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`). The pens' and pastures' sheep, pigs and cattle painted the same way since 2026-12-06 (*The animals* below), and the horses and carts. On 2026-12-07 the owner went on to the soldiers and the dead ("lets start the renderings for soldiers, and the skeleton army"): the soldiers built (*The soldiers* below), and all of the dead (*The dead* below). Then the
 villagers' tools and loads ("lets start texturing wild animals, fishing boats, vilagers tools and
 loads. also do the small things on yards and work areas"; *Tools and loads* below), the first of
-four, and the boats and the animals about the houses (*Boats and the animals about the houses*
-below), the second.**
+four, the boats and the animals about the houses (*Boats and the animals about the houses*
+below) the second, the goods lying out (*Goods* below) the third.**
 
 Recommended: **painted cut-out figures seen from straight above** (way A below).
 
@@ -172,9 +172,9 @@ pushed, not pixels drawn); the frames lost are the drawing of some 3,500 small p
 here in software. On a graphics card that is little: they are one picture's pieces, drawn in
 one batch.
 
-Next (the owner, 2026-12-07): the goods on yards and stores, then the 15 most-seen things on
-yards and work floors (`painted-plan.md` leaves them the frame's); the tools and loads, the boats
-and the animals about the houses built (below).
+Next (the owner, 2026-12-07): the 15 most-seen things on yards and work floors (`painted-plan.md`
+leaves them the frame's); the tools and loads, the boats and the animals about the houses and the
+goods built (below).
 
 ## Tools and loads (built 2026-12-07)
 
@@ -247,6 +247,45 @@ painted by `tools/paint_parts.py`, all good at the first seed: 70 generations; c
 view with the painting on; further out, and with the painting off, the frame draws them as
 before. Test: `painted_boats_are_left_to_the_window`. Screenshots: `boats_and_animals_parts.png`,
 `boats.png`, `house_animals.png`.
+
+## Goods (built 2026-12-07)
+
+The third of the four: the goods lying out - a storage yard's crates and heaps, a salvaged
+stack's heaps, the piles on the work floors and by the stores (`Pose::piles`: a mill's sacks, a
+bakery's loaves, a brewery's barrels, a dock's catch on its racks, a market's counter).
+
+**The pictures.** Six new, each seen from straight above: an open crate (its dark inside empty),
+a closed crate, a loose heap of pale lumps, a barrel standing, four loaves, iron bars in two
+crossed layers. Plans in `tools/people_plans.py`, painted by `tools/paint_parts.py`, all good at
+the first seed: 60 generations; cells 66 to 71; 647 of the month's left. The rest are the loads'
+pictures (*Tools and loads*: the sack, the basket, meat, fish, the rolled hide, the stone block)
+and the logs and the cart's heap of sacks and crates.
+
+**Which picture** (`render::good_look`): food a basket, wood logs, stone a block, iron bars,
+bread loaves, meat, fish, hides and leather the rolled hide; coal, ore, sulphur, crystals,
+clay, hay, hemp, roof tiles and rune stones a loose heap; ale, barrels, powder and honey a
+barrel; grain, flour, potatoes, wool and yarn a sack; the rest - tools, arms, armour, clothes,
+carts, shells - a closed crate. A sack, a loose heap and the cart's heap are tinted to the
+good's colour (`load_tone`: the frame's lumps averaged; `SACK_OWN`, `LOOSE_OWN`, `HEAP_OWN`).
+
+**How they are drawn** (`figure::Beast`, kind `GOOD`: `pick` the picture, `load` the good's
+colour, `scale` how many world pixels across; each over its shadow, lit where it lies):
+- **A storage yard's crate** an open crate 3.4 world pixels across where the frame's is 3, the
+  cart's heap of sacks and crates laid in it, tinted to the good; turned with the yard.
+- **A yard's coal or ore** the loose heap tinted to it, as wide as the frame's heap (its three
+  sizes as it fills) and a little more.
+- **A salvaged stack's heap** the cart's heap tinted to the good, or for what is tipped out, wood
+  and stone their own pictures, as wide as the frame's square and a little more, each turned its
+  own way.
+- **A pile's item** its picture 1.5 world pixels across where the frame's is one pixel, so the
+  items of a pile lie against each other; turned with the building. At the nearest view that is
+  6 screen pixels: a round loaf or barrel, a pale sack, a crate's square read, little more. The
+  frame's snow on a pile's top row is not drawn.
+
+**Where.** `yards_pass`, `stacks_pass` and `piles_pass` hand them to `Renderer::beasts` at the
+nearest view with the painting on; further out, and with the painting off, the frame draws them
+as before. Test: `painted_goods_are_left_to_the_window`. Screenshots: `goods_parts.png`,
+`goods.png`.
 
 ## The soldiers (built 2026-12-07)
 

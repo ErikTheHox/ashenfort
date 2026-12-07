@@ -2,7 +2,7 @@
 """Lays the people's painted parts (`paint_parts.py`) into one atlas for the
 game, `assets/painted/people.png`: 512 px wide, 128-pixel cells four to a row, in
 `painted.rs`'s order. Prints the average colour of the body, head, hand and a
-cart's load heap, for `painted.rs`'s LINEN, HAIR, HEAP, HOOD_OWN, ROBE_OWN, SACK_OWN, HEN_OWN and DOG_OWN (the hand's is not used). A part not in PAINTED_DIR keeps its cell
+cart's load heap, for `painted.rs`'s LINEN, HAIR, HEAP, HOOD_OWN, ROBE_OWN, SACK_OWN, HEN_OWN, DOG_OWN and LOOSE_OWN (the hand's is not used). A part not in PAINTED_DIR keeps its cell
 from OUT.png as it is (the people's own painted parts are not kept here: the
 animals were laid in beside them so, 2026-12-06).
 
@@ -21,7 +21,8 @@ ORDER = ["body", "head", "hand", "axe", "logs", "bones", "skull", "bony_hand", "
          "giant", "club", "hound", "bloated", "crow", "crow_shut",
          "pick", "hammer", "scythe", "saw", "paddle", "scraper", "knife", "peel", "fork",
          "sack", "basket", "meat", "fish", "hide_roll", "stone", "bucket", "bundle",
-         "boat", "boat_manned", "upturned", "nets", "hen", "dog", "dog_lying"]
+         "boat", "boat_manned", "upturned", "nets", "hen", "dog", "dog_lying",
+         "open_crate", "crate", "loose_heap", "barrel_top", "loaves", "ingots"]
 CELL = 128
 
 
@@ -44,7 +45,7 @@ def main():
             continue
         im = Image.open(path).convert("RGBA").resize((CELL, CELL), Image.LANCZOS)
         atlas.alpha_composite(im, at)
-        if name in ("body", "head", "hand", "heap", "hood", "robe", "sack", "hen", "dog"):
+        if name in ("body", "head", "hand", "heap", "hood", "robe", "sack", "hen", "dog", "loose_heap"):
             print(name, average(im))
     atlas.save(out, optimize=True)
     print(out, os.path.getsize(out), "bytes")

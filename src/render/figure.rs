@@ -259,6 +259,26 @@ pub const UPTURNED: u8 = 14;
 pub const NETS: u8 = 15;
 pub const HEN: u8 = 16;
 pub const DOG: u8 = 17;
+/// `Beast::kind`: a good lying out (2026-12-07) - an item of a work floor's
+/// pile, a storage yard's crate or heap, a salvaged stack's heap. `pick` its
+/// look (`GOOD_SACK` and on), `load` the good's colour (a sack, a heap and
+/// an open crate's contents tinted to it), `scale` how many world pixels
+/// across.
+pub const GOOD: u8 = 18;
+pub const GOOD_SACK: u8 = 0;
+pub const GOOD_BARREL: u8 = 1;
+pub const GOOD_CRATE: u8 = 2;
+pub const GOOD_OPEN_CRATE: u8 = 3;
+pub const GOOD_HEAP: u8 = 4;
+pub const GOOD_PILE: u8 = 5;
+pub const GOOD_LOGS: u8 = 6;
+pub const GOOD_STONE: u8 = 7;
+pub const GOOD_FISH: u8 = 8;
+pub const GOOD_MEAT: u8 = 9;
+pub const GOOD_HIDE: u8 = 10;
+pub const GOOD_BREAD: u8 = 11;
+pub const GOOD_IRON: u8 = 12;
+pub const GOOD_BASKET: u8 = 13;
 
 /// The heading (radians, 0 east, y down) of a facing.
 pub fn heading(face: u8) -> f32 {
