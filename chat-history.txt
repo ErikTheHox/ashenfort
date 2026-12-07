@@ -5389,6 +5389,9 @@ make a release with the new cobbles
   (Asked: the version - v0.3.2 as Cargo.toml has it, or v0.4.0. Answer: "lets skip releasing a new tag rightn ow".)
 is ther anything more in re texturing missing
 yes do 1 to 3, give me artifact if you want feadback
+  (Found: from afar fine; under snow the painted road shows mostly bare stone. Asked: A leave it, B patchy snow across the painted road.)
+Painted: 5 px stones against half size. Right now: halved, about 2.5 px is the bettwer looking one. Right now: halved, about 2.5 px
+A leave it
 
 == Session 1c73e538 (2026-12-07) ==
 lets work on ashenfort, how is the credit line for the pixel lab
@@ -6288,3 +6291,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 12:53 UTC  PR #388: Painted goods: yard crates open with their goods, loose heaps of coal and ore, salvaged stacks, the work floors' piles
 2026-12-07 14:06 UTC  PR #389: The painted paving pictures taken again - the half-size cobbles by day and under snow, plain and painted
 2026-12-07 14:46 UTC  PR #391: More danger: summoner camps whose summoned mass marches on the town, marked from the start; noise that riles a lair onto the works; villagers cut down rising where they fell
+2026-12-07 14:47 UTC  PR #392: The painted stone road's winter look left as is (mostly bare stone, a walked road), and the half-size painted stones kept - the owner's answers recorded
