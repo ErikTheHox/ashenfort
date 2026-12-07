@@ -640,3 +640,68 @@ fn an_old_saves_joined_walls_get_their_small_towers_on_loading() {
     game.after_load(&[], false);
     assert!(game.world.cover == cover && game.lines.iter().flatten().map(|l| (l.corners.clone(), l.taken.clone())).collect::<Vec<_>>() == lines, "a second load changes nothing");
 }
+
+/// The same through a real save: the long wall and its U laid length by
+/// length, saved, loaded - the turrets stand, the long wall is whole, and
+/// saved and loaded once more it is the same.
+#[test]
+fn a_loaded_save_has_its_joined_walls_small_towers() {
+    use ashenfort::render::Camera;
+    use ashenfort::save;
+    use ashenfort::ui::Session;
+    let mut game = Game::new(1024, 3);
+    (game.autonomy, game.locks_off, game.raids) = (false, true, false);
+    let (sx, sy) = game.world.start();
+    game.place_built(pose(Kind::TownHall, sx, sy, 0.0, 1.0)).unwrap();
+    let (x, y) = (sx - 150.0, sy + 200.0);
+    let mut ids = Vec::new();
+    for (a, b) in [((x, y), (x + 300.0, y)), ((x + 80.0, y), (x + 80.0, y - 70.0)), ((x + 80.0, y - 70.0), (x + 200.0, y - 70.0)), ((x + 200.0, y - 70.0), (x + 200.0, y))] {
+        game.apply(Command::PlaceLine(Kind::StoneWall, a, None, b, false)).unwrap();
+        ids.push(game.lines.len() as u16 - 1);
+    }
+    let sections: Vec<u16> = game.lines.iter().flatten().flat_map(|l| l.sections.iter().chain(&l.gates).copied().collect::<Vec<_>>()).collect();
+    // (The gatehouses the map's old roads asked for too: one stands by a foot.)
+    for i in sections {
+        game.finish(i);
+    }
+    assert!(game.lines.iter().flatten().all(|l| l.corners.is_empty()));
+    let whole = gaps(&game, ids[0], 0.0, 300.0);
+    let feet = [game.lines[ids[1] as usize].as_ref().unwrap().point(0.0, 0.0), game.lines[ids[3] as usize].as_ref().unwrap().point(70.0, 0.0)];
+    let cam = Camera { x: 512.0, y: 512.0, zoom: 1 };
+    let loaded = save::decode(&save::encode(&Session::with_game(game, cam))).unwrap();
+    let seen = |g: &Game| g.lines.iter().flatten().map(|l| (l.corners.clone(), l.taken.len())).collect::<Vec<_>>();
+    let turrets: usize = seen(&loaded.game).iter().map(|l| l.0.len()).sum();
+    assert_eq!(turrets, 4, "the U's feet and its corners: {:?}", seen(&loaded.game));
+    for f in feet {
+        assert!(disc(&loaded.game, f, TURRET_R - 0.5), "a whole turret at the foot {f:?}");
+    }
+    assert_eq!(gaps(&loaded.game, ids[0], 0.0, 300.0), whole, "the long wall as whole as it was");
+    let (first, cover) = (seen(&loaded.game), loaded.game.world.cover.clone());
+    let again = save::decode(&save::encode(&loaded)).unwrap();
+    assert!(seen(&again.game) == first && again.game.world.cover == cover, "saved and loaded again, the same");
+}
+
+/// The long wall and the U marked out together, neither built yet: the
+/// joins are joins all the same, and built in either order the turrets
+/// stand whole.
+#[test]
+fn walls_marked_out_together_get_their_small_towers_too() {
+    for first in [0usize, 1] {
+        let mut game = town(47);
+        let mut ids = Vec::new();
+        for pts in [vec![(300.0, 500.0), (600.0, 500.0)], vec![(380.0, 500.0), (380.0, 430.0), (500.0, 430.0), (500.0, 500.0)]] {
+            game.apply(Command::PlaceWall(Kind::StoneWall, pts, 1.0)).unwrap();
+            ids.push(game.lines.len() as u16 - 1);
+        }
+        assert_eq!(game.lines[ids[1] as usize].as_ref().unwrap().corners.len(), 4, "the U's corners and its feet on the wall going up");
+        for k in [first, 1 - first] {
+            for i in game.lines[ids[k] as usize].clone().unwrap().sections {
+                game.finish(i);
+            }
+        }
+        for f in [(380.0, 500.0), (500.0, 500.0), (380.0, 430.0), (500.0, 430.0)] {
+            assert!(disc(&game, f, TURRET_R - 0.5), "built {first} first: a whole turret at {f:?}");
+        }
+        assert_eq!(gaps(&game, ids[0], 0.0, 300.0), []);
+    }
+}

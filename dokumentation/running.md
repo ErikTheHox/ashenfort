@@ -1285,7 +1285,7 @@ Run by hand:
 
 - `town_food` (run by hand): A whole town nobody plays, watched for three things (the owner, 2026-11-28: "run simulations, find food industries that are too weak or too strong ... how the game progresses with fewer citizens at the start ... npc stuck on doors during the day"):.
 
-### `tests/wall_path.rs` (12)
+### `tests/wall_path.rs` (14)
 
 - `a_wall_drawn_through_many_points_is_one_wall_with_one_face`: The owner's star of walls: drawn at every strange angle, a wall is one line and shows the dead one face - its battlements on one side from end to end, a turret on each sharp corner - where the same clicks laid length by length turn their faces this way and that.
 - `a_wall_chooses_one_side_by_itself`: With no side asked for, a wall faces away from the village along most of its length whichever way it is drawn; one run on from the end of another carries on that wall's face; a ring faces outward wherever it stands.
@@ -1299,6 +1299,8 @@ Run by hand:
 - `walls_joined_end_to_end_at_a_sharp_turn_get_a_turret`: Where a wall is run on from another's end at a sharp turn, a turret rounds the corner; carried straight on, none.
 - `a_wall_added_onto_another_gets_a_small_tower_at_each_foot`: A long wall, then a U added onto it: a turret where each foot of the U sits on the long wall, whole - the long wall's stones there laid as the turret's, never taken up: while the U is only marked out the long wall stands unbroken. A tower in hand goes exactly onto such a turret and can be built there. Pulled down again, the U leaves the long wall as it was; the long wall pulled down under a foot leaves the U standing.
 - `an_old_saves_joined_walls_get_their_small_towers_on_loading`: A save from before 2026-12-07 has the long wall and its U as lengths laid one by one, joined, with no turret: loaded, each end that sits on another wall gets its turret, and a second load changes nothing. The stairs such a save's walls were laid with keep their stones. Where one length carries straight on from another, none.
+- `a_loaded_save_has_its_joined_walls_small_towers`: The same through a real save: the long wall and its U laid length by length, saved, loaded - the turrets stand, the long wall is whole, and saved and loaded once more it is the same.
+- `walls_marked_out_together_get_their_small_towers_too`: The long wall and the U marked out together, neither built yet: the joins are joins all the same, and built in either order the turrets stand whole.
 
 ### `tests/workplaces.rs` (2)
 

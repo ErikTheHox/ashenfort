@@ -938,7 +938,8 @@ impl Game {
     /// A save's walls joined before a join had its turret (2026-12-07): each
     /// end of a wall that sits on another wall (`joined`) and has no turret
     /// gets one - not under a gatehouse or a tower, nor where a turret
-    /// stands already. How many it raised.
+    /// stands already, nor where the wall under the end is broken. How
+    /// many it raised.
     pub(super) fn raise_join_turrets(&mut self) -> usize {
         let mut raised = 0;
         for id in 0..self.lines.len() as u16 {
@@ -952,7 +953,10 @@ impl Game {
                 }
                 let turret = self.lines.iter().flatten().filter(|l| l.kind.wall_line()).flat_map(|l| l.corners.iter()).any(|c| (c.x - at.x).hypot(c.y - at.y) < TURRET_R);
                 let under = self.buildings.iter().flatten().any(|b| (b.kind() == Kind::Gate || b.kind().sits_on_wall()) && b.pose.contains(at.x, at.y, 2.0));
-                if turret || under {
+                // (Wall under the end, standing or going up: a turret
+                // does not fill a breach.)
+                let cover = self.world.inside(at.x as i32, at.y as i32).then(|| self.world.cover[self.world.idx(at.x as usize, at.y as usize)]);
+                if turret || under || !cover.is_some_and(|c| is_stone_wall(c) || c == M_TRENCH) {
                     continue;
                 }
                 let c = Corner { x: at.x, y: at.y, s, swing: 0.0 };

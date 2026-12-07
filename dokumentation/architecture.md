@@ -798,7 +798,8 @@ on open ground, goes to the nearest section of the wall the corner is on (`px` k
 wall section gone): a join's corner with none of its own wall's stones left by it goes, and
 `taken` is laid back as it was. `raise_join_turrets` (`after_load`) gives a save's joined
 ends their corners and turrets: where `End::Line` still names a wall standing at that end,
-no turret stands within `TURRET_R` already and no gatehouse or tower is over it; a second
+no turret stands within `TURRET_R` already, no gatehouse or tower is over it and the wall
+under the end stands or is going up (a turret fills no breach); a second
 load finds nothing to do. `fit_tower` sets a tower in hand whose place on the wall is
 within `TURRET_R` of a corner (any wall's) exactly on it, facing down the middle of the
 corner's inside (the two normals either side of the turn, added); at a join's corner, the
