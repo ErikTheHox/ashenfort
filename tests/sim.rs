@@ -16617,6 +16617,40 @@ fn painted_boats_are_left_to_the_window() {
     assert_eq!((of(figure::UPTURNED, &winter).len(), of(figure::BOAT, &winter).len()), (2, 0), "winter: the window was given {winter:?}");
 }
 
+/// With the painting on (F3), the goods in a storage yard are left for the
+/// window to paint (`figure::GOOD`; the owner, 2026-12-07): its coal tipped
+/// out in a loose heap, its tools in open crates. The frame is as it is
+/// with the yard empty; with the painting off it draws them.
+#[test]
+fn painted_goods_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    use ashenfort::sim::npc::Cargo;
+    let make = |stocked: bool| {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.place_built(pose(Kind::TownHall, 40.0, 40.0, 0.0, 1.0)).unwrap();
+        let yard = game.place_built(pose(Kind::StorageYard, 128.0, 128.0, 0.0, -1.0)).unwrap();
+        if stocked {
+            let b = game.buildings[yard as usize].as_mut().unwrap();
+            (b.goods[Cargo::Coal as usize], b.goods[Cargo::Tools as usize]) = (20, 10);
+        }
+        game
+    };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &Camera { x: 128.0, y: 128.0, zoom: 1 }, &mut frame, 0.0);
+        (frame.px, r.beasts.iter().filter(|b| b.kind == figure::GOOD).map(|b| b.pick).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let (empty, stocked) = (make(false), make(true));
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&stocked, false));
+    assert!(differ(&bare, &drawn) >= 10 && none.is_empty(), "unpainted, the frame drew {} pixels of goods and left {none:?} to the window", differ(&bare, &drawn));
+    let ((bare, _), (left, looks)) = (draw(&empty, true), draw(&stocked, true));
+    assert!(looks.contains(&figure::GOOD_HEAP) && looks.contains(&figure::GOOD_OPEN_CRATE), "painted, the window was given {looks:?}");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew the goods");
+}
+
 /// With the painting on (F3), soldiers at the nearest view are left for the
 /// window to paint (`Renderer::figures`, `figure::Look::Soldier`; the owner,
 /// 2026-12-07), each with its own head and armour: a swordsman under an iron

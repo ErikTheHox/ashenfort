@@ -794,6 +794,72 @@ def dog(lying):
         return im
     return f
 
+
+# The goods on yards, stacks and the work floors' piles (2026-12-07,
+# npc-fidelity-plan.md, *Goods*): each seen from straight above.
+CRATE_WOOD, CRATE_EDGE, CRATE_DARK = (176, 136, 90), (110, 80, 50), (70, 52, 34)
+
+
+def open_crate():
+    # A storage yard's crate, its lid off: the boards round its rim, the
+    # dark inside where its goods lie (painted.rs lays them in it).
+    im, d = canvas()
+    d.rectangle((10, 10, 118, 118), fill=CRATE_WOOD, outline=CRATE_EDGE, width=3)
+    d.rectangle((24, 24, 104, 104), fill=CRATE_DARK)
+    for x in (10, 112):
+        d.rectangle((x, 10, x + 6, 118), fill=CRATE_EDGE)
+    return im
+
+
+def crate():
+    # A closed crate: its lid of three boards, a batten across them.
+    im, d = canvas()
+    d.rectangle((10, 10, 118, 118), fill=CRATE_WOOD, outline=CRATE_EDGE, width=3)
+    for y in (46, 82):
+        d.line((12, y, 116, y), fill=CRATE_EDGE, width=3)
+    d.line((14, 14, 114, 114), fill=CRATE_EDGE, width=6)
+    return im
+
+
+def loose_heap():
+    # A loose heap of rough lumps, pale (painted.rs tints it: coal, ore,
+    # stone, sulphur, crystals, hay).
+    im, d = canvas()
+    d.ellipse((8, 8, 120, 120), fill=(200, 198, 192), outline=(150, 148, 142), width=2)
+    for (x, y, r) in ((44, 40, 14), (78, 36, 12), (60, 64, 16), (34, 74, 12), (88, 72, 14), (56, 96, 12), (86, 98, 10), (24, 50, 8), (102, 50, 8)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(224, 222, 216), outline=(160, 158, 152), width=2)
+    return im
+
+
+def barrel_top():
+    # A barrel standing, seen from above: its lid, the staves' ends, two
+    # iron hoops round it.
+    im, d = canvas()
+    d.ellipse((10, 10, 118, 118), fill=(120, 86, 54), outline=(70, 70, 76), width=6)
+    d.ellipse((24, 24, 104, 104), fill=(146, 110, 70), outline=(70, 70, 76), width=4)
+    for x in (48, 64, 80):
+        d.line((x, 26, x, 102), fill=(110, 80, 50), width=2)
+    return im
+
+
+def loaves():
+    # Four round loaves of bread, crusts browned.
+    im, d = canvas()
+    for (x, y) in ((40, 40), (88, 40), (40, 88), (88, 88)):
+        d.ellipse((x - 26, y - 24, x + 26, y + 24), fill=(196, 136, 70), outline=(140, 90, 40), width=3)
+        d.line((x - 12, y - 6, x + 12, y - 6), fill=(230, 190, 130), width=3)
+    return im
+
+
+def ingots():
+    # Iron bars stacked in two crossed layers.
+    im, d = canvas()
+    for y in (22, 52, 82):
+        d.rectangle((14, y, 114, y + 22), fill=(100, 100, 108), outline=(60, 60, 66), width=2)
+    for x in (30, 76):
+        d.rectangle((x, 12, x + 22, 116), fill=(126, 126, 134), outline=(70, 70, 76), width=2)
+    return im
+
 PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bones": bones, "skull": skull, "bony_hand": bony_hand, "blade": blade,
          "sheep_0": sheep(WOOL, DARK_FACE), "sheep_1": sheep(CREAM, TAN_FACE),
          "pig_0": pig(PINK, []), "pig_1": pig(PINK, [(52, 60, 9), (76, 88, 11), (60, 100, 6)]),
@@ -807,7 +873,8 @@ PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bo
          "giant": giant, "club": club, "hound": hound, "bloated": bloated, "crow": crow(True), "crow_shut": crow(False),
          "pick": pick, "hammer": hammer, "scythe": scythe, "saw": saw, "paddle": paddle, "scraper": scraper, "knife": knife, "peel": peel, "fork": fork,
          "sack": sack, "basket": basket, "meat": meat, "fish": fish, "hide_roll": hide_roll, "stone": stone, "bucket": bucket, "bundle": bundle,
-         "boat": boat(False), "boat_manned": boat(True), "upturned": upturned, "nets": nets, "hen": hen, "dog": dog(False), "dog_lying": dog(True)}
+         "boat": boat(False), "boat_manned": boat(True), "upturned": upturned, "nets": nets, "hen": hen, "dog": dog(False), "dog_lying": dog(True),
+         "open_crate": open_crate, "crate": crate, "loose_heap": loose_heap, "barrel_top": barrel_top, "loaves": loaves, "ingots": ingots}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."

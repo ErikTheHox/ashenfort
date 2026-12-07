@@ -93,6 +93,14 @@ the animals about the houses*):
   the frame's (its moored boats under the deck, their ends showing) and the painting's (the two
   boats moored bow out off the deck, the nets before the hut); in winter at midday the frame's
   and the painting's (the boats upturned on the shore below the hut).
+- `goods_parts.png` - the goods' six new pictures (2026-12-07, `../npc-fidelity-plan.md`,
+  *Goods*): above, each plan; below, as PixelLab painted it. An open crate, a closed one, a loose
+  heap, a barrel, loaves, iron bars.
+- `goods.png` - above, a storage yard of the test town at the nearest view, four times
+  enlarged, the frame's beside the painting's (its crates open, the goods' colour in them);
+  below, a bakery, twice enlarged, its piles full (a patch, not kept, filled every workshop's
+  piles): the painting's loaves on the cooling rack and flour sacks by the oven, beside the
+  frame's coloured pixels.
 - `house_animals.png` - a house of the test town at the nearest view, three times enlarged, the
   frame's beside the painting's: its dog lying curled on the porch, brown hens before the house,
   crows wheeling over one fallen there (a patch, not kept, laid a body by the camera) - their

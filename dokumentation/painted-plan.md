@@ -191,7 +191,8 @@ Screenshots in [painted/](painted/README.md).
   walls, chimney: a cottage's beds, kitchen garden, woodbox and porch, the benches, barrels and
   crates by a door are the game's pixel art as before, so they are where the building has them
   (painted with the ground, part 5). So is a work floor - a smithy's, a mason's or a
-  tannery's yard - with what stands and lies on it: the anvil, the vats, the goods. A cottage
+  tannery's yard - with what stands on it: the anvil, the vats (the goods lying on it painted
+  since 2026-12-07: `npc-fidelity-plan.md`, *Goods*). A cottage
   is painted in its shape and under its roof, as its roof shows its tier (thatch, shingles,
   tiles), and so is a town house; a building with more than one layout (the smithy, the
   brewery, the alehouse, the fishery) in its own. A farm is
@@ -209,8 +210,8 @@ Screenshots in [painted/](painted/README.md).
   turn on their painted platforms, drawn by the frame as before.
 - **The rest:** mountains (their relief, tarns and streams are the frame's own, lit by their
   height map, `mountain_pixel`), coal seams and iron veins (to be read as such), fences, a
-  wall's stairs, a moat's banks, people, clutter and goods on the yards, snow where it lies:
-  pixel art as before, drawn over the painting.
+  wall's stairs, a moat's banks, clutter, snow where it lies: pixel art as before, drawn over
+  the painting (people, animals, boats and the goods on yards painted since: `npc-fidelity-plan.md`).
 
 ## Where it shows
 
