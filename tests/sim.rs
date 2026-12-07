@@ -16573,6 +16573,50 @@ fn painted_quarrymen_swing_a_pick() {
     assert!(figs.iter().any(|f| f.2 == Some(figure::STONE_LOAD)), "no one carrying stone among {figs:?}");
 }
 
+/// With the painting on (F3), a dock's boats and its nets drying on their
+/// poles are left for the window to paint (`figure::BOAT`, `figure::NETS`;
+/// the owner, 2026-12-07); in winter its boats upturned on the shore
+/// (`figure::UPTURNED`). A moored boat lies off the fishery's deck, clear
+/// of it (the frame's under it).
+#[test]
+fn painted_boats_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    let make = |dock: bool, winter: bool| {
+        let mut world = World::blank(512);
+        for y in 150..300usize {
+            for x in 180..340usize {
+                world.ground[y * 512 + x] = ashenfort::world::G_WATER;
+            }
+        }
+        let mut game = Game::with_world(world, 1);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 420.5, dx: 0.0, dy: 1.0 }).unwrap();
+        if dock {
+            game.place_built(Pose { mirror: false, span: 3, kind: Kind::Dock, x: 260.5, y: 314.5, dx: 0.0, dy: 1.0 }).unwrap();
+        }
+        game.clock.tick = (YEAR_TICKS as f32 * if winter { 0.85 } else { 0.3 }) as u64 + DAY_TICKS as u64 / 2;
+        game
+    };
+    let draw = |game: &Game| {
+        let mut r = Renderer::new();
+        r.painted = true;
+        r.render(game, &Camera { x: 260.0, y: 316.0, zoom: 1 }, &mut Frame::new(160, 90), 0.0);
+        r.beasts.iter().map(|b| (b.kind, b.x, b.y)).collect::<Vec<_>>()
+    };
+    let game = make(true, false);
+    let summer = draw(&game);
+    let of = |k: u8, all: &[(u8, f32, f32)]| all.iter().filter(|b| b.0 == k).map(|b| (b.1, b.2)).collect::<Vec<_>>();
+    let (boats, nets) = (of(figure::BOAT, &summer), of(figure::NETS, &summer));
+    assert_eq!((boats.len(), nets.len()), (2, 1), "summer: the window was given {summer:?}");
+    let w = &game.world;
+    for (x, y) in boats {
+        let under = (-5..=5).any(|k| ashenfort::world::is_bridge(w.cover[w.idx(x as usize, (y + k as f32) as usize)]));
+        assert!(!under, "a moored boat at ({x}, {y}) lies under the deck");
+    }
+    let winter = draw(&make(true, true));
+    assert_eq!((of(figure::UPTURNED, &winter).len(), of(figure::BOAT, &winter).len()), (2, 0), "winter: the window was given {winter:?}");
+}
+
 /// With the painting on (F3), soldiers at the nearest view are left for the
 /// window to paint (`Renderer::figures`, `figure::Look::Soldier`; the owner,
 /// 2026-12-07), each with its own head and armour: a swordsman under an iron

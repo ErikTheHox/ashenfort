@@ -249,6 +249,16 @@ pub const HOUND: u8 = 9;
 pub const BLOATED: u8 = 10;
 pub const CROW: u8 = 11;
 pub const GIANT: u8 = 12;
+/// `Beast::kind`: a dock's rowing boat (`pick` 0 moored empty, 1 a fisher at
+/// the oars), one upturned on the shore in winter, the nets drying on their
+/// poles (2026-12-07); a hen and a dog (`pick` 0 standing, 1 lying curled),
+/// each tinted to its colour, `load`. The crows of the fields and over the
+/// fallen are `CROW`s, drawn smaller (`scale`).
+pub const BOAT: u8 = 13;
+pub const UPTURNED: u8 = 14;
+pub const NETS: u8 = 15;
+pub const HEN: u8 = 16;
+pub const DOG: u8 = 17;
 
 /// The heading (radians, 0 east, y down) of a facing.
 pub fn heading(face: u8) -> f32 {

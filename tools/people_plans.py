@@ -702,6 +702,98 @@ def bundle():
     d.ellipse((56, 20, 72, 36), fill=(160, 130, 86))
     return im
 
+
+# The boats and the animals about the houses (2026-12-07, npc-fidelity-plan.md,
+# *Boats and the animals about the houses*): a boat's bow up the picture.
+TAR, PLANK, PLANK_EDGE, THWART = (52, 44, 38), (130, 94, 60), (86, 62, 40), (150, 112, 72)
+TUNIC = (62, 96, 124)
+
+
+def boat_hull(d):
+    # A clinker rowing boat, its bow up the picture: the hull, the planks'
+    # lines along it, three thwarts across.
+    d.polygon([(64, 6), (80, 22), (86, 50), (86, 96), (80, 116), (48, 116), (42, 96), (42, 50), (48, 22)], fill=PLANK, outline=PLANK_EDGE)
+    d.polygon([(64, 14), (76, 28), (80, 52), (80, 94), (76, 110), (52, 110), (48, 94), (48, 52), (52, 28)], fill=(112, 80, 52))
+    for y in (40, 66, 94):
+        d.rectangle((48, y, 80, y + 6), fill=THWART)
+
+
+def boat(manned):
+    def f():
+        im, d = canvas()
+        boat_hull(d)
+        if manned:
+            # A fisher at the oars on the middle thwart, facing the stern;
+            # the oars out over each side.
+            d.line((8, 60, 120, 72), fill=WOOD, width=5)
+            d.ellipse((50, 56, 78, 80), fill=TUNIC)
+            d.ellipse((56, 60, 72, 76), fill=HAIR)
+            d.rectangle((54, 96, 74, 104), fill=(170, 160, 140))
+        return im
+    return f
+
+
+def upturned():
+    # A rowing boat lying upturned on the shore, its bow up the picture:
+    # the tarred bottom, the keel along its middle.
+    im, d = canvas()
+    d.polygon([(64, 6), (80, 22), (86, 50), (86, 96), (80, 116), (48, 116), (42, 96), (42, 50), (48, 22)], fill=TAR, outline=(30, 26, 22))
+    d.line((64, 8, 64, 114), fill=(90, 74, 56), width=4)
+    for x in (52, 76):
+        d.line((x, 26, x, 108), fill=(66, 56, 46), width=2)
+    return im
+
+
+def nets():
+    # Nets hung to dry between two poles, lying across the picture.
+    im, d = canvas()
+    for x in (8, 112):
+        d.ellipse((x, 54, x + 8, 62), fill=WOOD)
+    d.polygon([(14, 52), (116, 52), (110, 78), (64, 84), (20, 78)], fill=(200, 190, 160))
+    for k in range(0, 104, 8):
+        d.line((14 + k, 52, 20 + k * 0.9, 82), fill=(150, 140, 116), width=1)
+    for y in (60, 68, 76):
+        d.line((16, y, 114, y), fill=(150, 140, 116), width=1)
+    d.line((12, 54, 116, 54), fill=ROPE, width=3)
+    return im
+
+
+def hen():
+    # A white hen from above, her head up the picture: the red comb, the
+    # wings folded, the tail feathers behind (painted.rs tints her).
+    im, d = canvas()
+    d.ellipse((34, 34, 94, 110), fill=(236, 232, 222), outline=(170, 164, 150), width=2)
+    d.polygon([(48, 96), (64, 124), (80, 96)], fill=(220, 214, 200))
+    d.ellipse((50, 12, 78, 44), fill=(240, 236, 226))
+    d.polygon([(58, 10), (64, 2), (70, 10), (66, 20), (62, 20)], fill=(196, 48, 40))
+    d.polygon([(60, 12), (64, 4), (68, 12)], fill=(220, 170, 60))
+    return im
+
+
+DOG, DOG_EDGE = (214, 196, 160), (150, 130, 100)
+
+
+def dog(lying):
+    # A pale dog from above (painted.rs tints it to the coat): standing, its
+    # head up the picture, ears, the tail behind; or lying curled round.
+    def f():
+        im, d = canvas()
+        if lying:
+            d.ellipse((24, 30, 104, 104), fill=DOG, outline=DOG_EDGE, width=2)
+            d.arc((30, 36, 98, 98), 120, 330, fill=DOG_EDGE, width=3)
+            d.ellipse((60, 62, 92, 92), fill=(226, 210, 176), outline=DOG_EDGE)
+            d.polygon([(64, 66), (60, 54), (70, 62)], fill=DOG_EDGE)
+            d.polygon([(86, 66), (92, 54), (94, 66)], fill=DOG_EDGE)
+        else:
+            d.ellipse((46, 36, 82, 104), fill=DOG, outline=DOG_EDGE, width=2)
+            d.ellipse((50, 10, 78, 42), fill=(226, 210, 176), outline=DOG_EDGE)
+            d.polygon([(50, 22), (46, 10), (56, 16)], fill=DOG_EDGE)
+            d.polygon([(78, 22), (82, 10), (72, 16)], fill=DOG_EDGE)
+            d.ellipse((60, 4, 68, 12), fill=(60, 50, 44))
+            d.line((64, 102, 62, 124), fill=DOG, width=6)
+        return im
+    return f
+
 PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bones": bones, "skull": skull, "bony_hand": bony_hand, "blade": blade,
          "sheep_0": sheep(WOOL, DARK_FACE), "sheep_1": sheep(CREAM, TAN_FACE),
          "pig_0": pig(PINK, []), "pig_1": pig(PINK, [(52, 60, 9), (76, 88, 11), (60, 100, 6)]),
@@ -714,7 +806,8 @@ PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bo
          "rusty_helm": rusty_helm, "rusty_plate": rusty_plate, "robe": robe,
          "giant": giant, "club": club, "hound": hound, "bloated": bloated, "crow": crow(True), "crow_shut": crow(False),
          "pick": pick, "hammer": hammer, "scythe": scythe, "saw": saw, "paddle": paddle, "scraper": scraper, "knife": knife, "peel": peel, "fork": fork,
-         "sack": sack, "basket": basket, "meat": meat, "fish": fish, "hide_roll": hide_roll, "stone": stone, "bucket": bucket, "bundle": bundle}
+         "sack": sack, "basket": basket, "meat": meat, "fish": fish, "hide_roll": hide_roll, "stone": stone, "bucket": bucket, "bundle": bundle,
+         "boat": boat(False), "boat_manned": boat(True), "upturned": upturned, "nets": nets, "hen": hen, "dog": dog(False), "dog_lying": dog(True)}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."

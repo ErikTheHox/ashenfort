@@ -8,7 +8,8 @@ drawn over the painted world.
 **Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`). The pens' and pastures' sheep, pigs and cattle painted the same way since 2026-12-06 (*The animals* below), and the horses and carts. On 2026-12-07 the owner went on to the soldiers and the dead ("lets start the renderings for soldiers, and the skeleton army"): the soldiers built (*The soldiers* below), and all of the dead (*The dead* below). Then the
 villagers' tools and loads ("lets start texturing wild animals, fishing boats, vilagers tools and
 loads. also do the small things on yards and work areas"; *Tools and loads* below), the first of
-four.**
+four, and the boats and the animals about the houses (*Boats and the animals about the houses*
+below), the second.**
 
 Recommended: **painted cut-out figures seen from straight above** (way A below).
 
@@ -149,10 +150,9 @@ log bundle across the arms; the others each their own picture. A
 villager's body and hair are the parts tinted toward the frame figure's colours (a trade's,
 an arm's); the tint only darkens.
 
-**Not yet** (the prototype; the soldiers, all of the dead and the horses since painted, below):
-the hens and dogs about the houses and the crows over the fields and the fallen stay pixel art
-(there are no wild animals); the watch's lamp is not drawn; a villager's hat is the hair tinted.
-Over the frame, a
+**Not yet** (the prototype; the soldiers, all of the dead, the horses, the boats and the animals
+about the houses since painted, below): the cats' eyes at night stay the frame's glow; the
+watch's lamp is not drawn; a villager's hat is the hair tinted. Over the frame, a
 figure is over the frame's rain, smoke, fog and speech bubbles too.
 
 **How it looks**: screenshots beside the pixel figures in [painted-people/](painted-people/README.md).
@@ -172,9 +172,9 @@ pushed, not pixels drawn); the frames lost are the drawing of some 3,500 small p
 here in software. On a graphics card that is little: they are one picture's pieces, drawn in
 one batch.
 
-Next (the owner, 2026-12-07): the fishing boats and the animals about the houses, then the goods
-on yards and stores, then the 15 most-seen things on yards and work floors (`painted-plan.md`
-leaves them the frame's); the tools and loads built (below).
+Next (the owner, 2026-12-07): the goods on yards and stores, then the 15 most-seen things on
+yards and work floors (`painted-plan.md` leaves them the frame's); the tools and loads, the boats
+and the animals about the houses built (below).
 
 ## Tools and loads (built 2026-12-07)
 
@@ -210,6 +210,43 @@ hands (1.9 world pixels, 2.9 across) so the head hides little of it; logs as bef
 
 Test: `painted_quarrymen_swing_a_pick`. Screenshots: `tools_and_loads_parts.png`,
 `tools_and_loads.png`.
+
+## Boats and the animals about the houses (built 2026-12-07)
+
+The second of the four (*Tools and loads* above). There are no wild animals in the game: what
+lives about the town is the hens and dogs at the houses, the cats (only their eyes, at night) and
+the crows, on the farms' stubble in autumn and winter and wheeling over the fallen.
+
+**The pictures.** Seven, as the animals are (`figure::Beast`), each seen from straight above, its
+front up the picture: a clinker rowing boat empty and one with a fisher at the oars (the coiled
+net in its stern), one upturned (the tarred bottom, the keel), the nets hung between two poles, a
+white hen, and a pale dog standing and lying curled asleep. Plans in `tools/people_plans.py`,
+painted by `tools/paint_parts.py`, all good at the first seed: 70 generations; cells 59 to 65;
+707 of the month's left. The crows are the dead's crow (*The dead's beasts*), drawn small.
+
+**How they are drawn** (each over its shadow, lit where it stands), to the frame's measures:
+- **A boat** 9 world pixels long (`figure::BOAT`; `pick` 0 moored, 1 out with its fisher),
+  rowing out and back along its heading as the frame's. With its middle under a bridge it is the
+  frame's still, hidden by the deck. A moored one lies just off a fishery's deck, out on the water
+  bow out (searched up to 12 pixels out from its mooring till its whole length is clear of the
+  planks); the frame's lies under the deck, its ends showing.
+- **In winter** the boats upturned on the shore beside the hut (`figure::UPTURNED`); the holes in
+  the ice stay the frame's.
+- **The nets** on their rack before the hut, 7 world pixels between the poles (`figure::NETS`),
+  where both poles stand on land.
+- **A hen** some 2.5 world pixels from beak to tail, tinted to her colour (white, brown or black;
+  the tint darkens the comb with her), turned the way she faces and ducking forward a little to
+  peck (`figure::HEN`, `Beast::load` her colour).
+- **A dog** 5.5 world pixels standing at the children's heels, curled up on the porch (a little
+  smaller), tinted to its coat (`figure::DOG`, `pick` 1 lying).
+- **The crows** (`figure::CROW`, `Beast::scale` 0.45: some 3.5 world pixels across): on the
+  stubble folded, flying to where they settle with their wings beating, wheeling 12 pixels over
+  the fallen along their circle, each over its shadow on the ground.
+
+**Where.** `boats_pass` and `life::critters_pass` hand them to `Renderer::beasts` at the nearest
+view with the painting on; further out, and with the painting off, the frame draws them as
+before. Test: `painted_boats_are_left_to_the_window`. Screenshots: `boats_and_animals_parts.png`,
+`boats.png`, `house_animals.png`.
 
 ## The soldiers (built 2026-12-07)
 

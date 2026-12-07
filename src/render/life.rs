@@ -366,6 +366,11 @@ fn crow(frame: &mut Frame, fx: i32, fy: i32, flap: bool, lift: i32) {
     }
 }
 
+/// The crows of the fields and over the fallen, painted: the dead's crow
+/// (`figure::CROW`, 8 world pixels across) drawn some 3.5 across, as the
+/// frame's three pixels' wingspan.
+const CROW_SCALE: f32 = 0.45;
+
 /// Which houses (by their place in `Game::buildings`) keep hens - a third -
 /// and which a dog - a fifth.
 fn house_animals(i: usize) -> (bool, bool) {
@@ -376,7 +381,7 @@ fn house_animals(i: usize) -> (bool, bool) {
 /// Hens about the doors, dogs with the children or on the porch, cats'
 /// eyes in the dark, and crows: on the stubble, and wheeling over the
 /// graves and wherever someone fell.
-pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mut Frame) {
+pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 1 {
         return;
     }
@@ -411,6 +416,13 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
                 let ahead = if (hop >> 8) & 1 == 0 { 1 } else { -1 };
                 // Head down to peck now and then, comb red.
                 let peck = at > 0.5 && (time * 4.0) as u32 % 2 == 0;
+                // (Painted, a hen's picture tinted to her colour, ducking a
+                // little forward to peck: `figure::HEN`, 2026-12-07.)
+                if let Some(out) = beasts.as_deref_mut() {
+                    let x = x + ahead as f32 * if peck { 0.4 } else { 0.0 };
+                    out.push(figure::Beast { x, y, heading: if ahead > 0 { 0.0 } else { std::f32::consts::PI }, kind: figure::HEN, pick: 0, scale: 1.0, load: Some(body), lift: 0.0, club: 0.0 });
+                    continue;
+                }
                 frame.blend(fx + 1, fy + 1, [0, 0, 0], 50);
                 frame.put(fx, fy, body);
                 frame.put(fx + ahead, fy + peck as i32, [196, 48, 40]);
@@ -430,7 +442,10 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
                     (x, y, p.dy.atan2(p.dx) + 1.2, true)
                 }
             };
-            if bare(w, x, y) {
+            if let Some(out) = beasts.as_deref_mut().filter(|_| bare(w, x, y)) {
+                // (Painted, standing or curled up asleep, tinted to its coat.)
+                out.push(figure::Beast { x, y, heading: a, kind: figure::DOG, pick: lying as u8, scale: if lying { 0.85 } else { 1.0 }, load: Some(coat), lift: 0.0, club: 0.0 });
+            } else if bare(w, x, y) {
                 let wag = (time * 8.0) as i32 % 2 == 0;
                 sprite(frame, cam, x, y, a, 3.5, |u, v| {
                     let v = v.abs();
@@ -481,7 +496,18 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
                 let (x, y) = (from.0 + (to.0 - from.0) * t + ox, from.1 + (to.1 - from.1) * t + oy);
                 if let Some((fx, fy)) = seen(cam, frame, x, y, 0) {
                     let aloft = t < 1.0;
-                    crow(frame, fx, fy, (time * 6.0 + k as f32) as u32 % 2 == 0, if aloft { ((t * std::f32::consts::PI).sin() * 8.0) as i32 + 1 } else { 0 });
+                    let flap = (time * 6.0 + k as f32) as u32 % 2 == 0;
+                    let lift = if aloft { ((t * std::f32::consts::PI).sin() * 8.0) as i32 + 1 } else { 0 };
+                    // (Painted, the dead's crow drawn small: its wings out
+                    // and beating aloft, folded on the ground; flying on
+                    // toward where they settle, else each its own way.)
+                    match beasts.as_deref_mut() {
+                        Some(out) => {
+                            let heading = if aloft { (to.1 - from.1).atan2(to.0 - from.0) } else { (h >> 8) as f32 };
+                            out.push(figure::Beast { x, y, heading, kind: figure::CROW, pick: (!aloft || !flap) as u8, scale: CROW_SCALE, load: None, lift: lift as f32, club: 0.0 });
+                        }
+                        None => crow(frame, fx, fy, flap, lift),
+                    }
                 }
             }
         }
@@ -495,8 +521,14 @@ pub fn critters_pass(game: &Game, cam: &Camera, pal: &Pal, time: f32, frame: &mu
         for j in 0..3u32 {
             let a = time * 0.5 + j as f32 * 2.1 + k as f32;
             let r = 10.0 + j as f32 * 3.0;
-            if let Some((fx, fy)) = seen(cam, frame, x + a.cos() * r, y + a.sin() * r * 0.7, 0) {
-                crow(frame, fx, fy, (time * 5.0 + j as f32) as u32 % 2 == 0, 12);
+            let (cx, cy) = (x + a.cos() * r, y + a.sin() * r * 0.7);
+            if let Some((fx, fy)) = seen(cam, frame, cx, cy, 0) {
+                let flap = (time * 5.0 + j as f32) as u32 % 2 == 0;
+                match beasts.as_deref_mut() {
+                    // (Flying round the circle: along it.)
+                    Some(out) => out.push(figure::Beast { x: cx, y: cy, heading: (a.cos() * 0.7).atan2(-a.sin()), kind: figure::CROW, pick: !flap as u8, scale: CROW_SCALE, load: None, lift: 12.0, club: 0.0 }),
+                    None => crow(frame, fx, fy, flap, 12),
+                }
             }
         }
     }

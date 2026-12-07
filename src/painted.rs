@@ -554,6 +554,24 @@ const CROW_SIDE: f32 = 8.0;
 /// picture's 116 rows), and where the hand is, to the giant's right.
 const CLUB_LONG: f32 = 10.0;
 const GIANT_HAND: f32 = 7.0;
+/// The boats and the animals about the houses (2026-12-07, `figure::BOAT`
+/// on): a rowing boat empty and one with a fisher at the oars, a boat
+/// upturned, the nets on their poles, a hen and a dog standing and lying
+/// curled (the hen and the dog tinted to their colours: `HEN_OWN`,
+/// `DOG_OWN`); and how many world pixels each one's cell is drawn across,
+/// to the frame's measures - a boat 9 long, the nets' rack 7, a hen some
+/// 2.5 from beak to tail, a dog 5.5.
+const BOAT: usize = 59;
+const UPTURNED: usize = 61;
+const NETS: usize = 62;
+const HEN: usize = 63;
+const DOG: usize = 64;
+const BOAT_SIDE: f32 = 10.5;
+const NETS_SIDE: f32 = 8.0;
+const HEN_SIDE: f32 = 3.0;
+const DOG_SIDE: f32 = 6.0;
+const HEN_OWN: [f32; 3] = [220.0, 215.0, 203.0];
+const DOG_OWN: [f32; 3] = [213.0, 195.0, 167.0];
 /// The necromancer's light at its staff's head: its colour, and how many
 /// world pixels across, flaring while it raises the fallen; a pale core a
 /// world pixel and a bit across in its middle (the frame's bright pixel).
@@ -2287,18 +2305,38 @@ impl Painted {
             let Some(light) = light_at(b.x, b.y) else { continue };
             let lit = Color::new(light[0], light[1], light[2], 1.0);
             let shade = Color::new(0.0, 0.0, 0.0, 0.3);
-            // The dead's beasts: each its picture over its shadow - a crow's
-            // shadow on the ground under it as it flies; a giant's club
-            // from its right hand, back over the shoulder at rest and over
-            // in an arc to lie on the ground ahead as it strikes.
+            // The dead's beasts, the boats and the animals about the houses:
+            // each its picture over its shadow - a crow's shadow on the
+            // ground under it as it flies; a giant's club from its right
+            // hand, back over the shoulder at rest and over in an arc to lie
+            // on the ground ahead as it strikes. A hen and a dog tinted to
+            // their colours.
             if b.kind >= figure::HOUND {
                 let (k, side) = match b.kind {
                     figure::GIANT => (GIANT, GIANT_SIDE),
                     figure::HOUND => (HOUND, HOUND_SIDE),
                     figure::BLOATED => (BLOATED, BLOATED_SIDE),
-                    _ => (CROW + b.pick as usize, CROW_SIDE),
+                    figure::CROW => (CROW + b.pick as usize, CROW_SIDE),
+                    figure::BOAT => (BOAT + b.pick as usize, BOAT_SIDE),
+                    figure::UPTURNED => (UPTURNED, BOAT_SIDE),
+                    figure::NETS => (NETS, NETS_SIDE),
+                    figure::HEN => (HEN, HEN_SIDE),
+                    _ => (DOG + b.pick as usize, DOG_SIDE),
                 };
-                let fall = if b.kind == figure::GIANT { 1.2 } else { 0.6 };
+                let side = side * b.scale;
+                let own = match b.kind {
+                    figure::HEN => Some(HEN_OWN),
+                    figure::DOG => Some(DOG_OWN),
+                    _ => None,
+                };
+                let lit = match own.zip(b.load) {
+                    Some((own, c)) => {
+                        let t = tint(c, own);
+                        Color::new(t[0] * light[0], t[1] * light[1], t[2] * light[2], 1.0)
+                    }
+                    None => lit,
+                };
+                let fall = if b.kind == figure::GIANT { 1.2 } else if side < 4.0 { 0.35 } else { 0.6 };
                 part(cell(k), (b.x + fall, b.y + fall), (side, side), b.heading, shade);
                 part(cell(k), (b.x, b.y - b.lift), (side, side), b.heading, lit);
                 if b.kind == figure::GIANT {
