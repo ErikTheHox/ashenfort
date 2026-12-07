@@ -5377,6 +5377,9 @@ the helth marker of the soldiers are way wayt way of [Image #1]
 == Session dfc5da19 (2026-12-07) ==
 now lets llokinto the cobblestone branch merge it in check it and give me an artifact for how it looks
   (Asked: the branch was a draft waiting for the owner's pick of three painted candidates, only "tight" in the repository and no PixelLab key on this machine - merge with tight, or hold for small or edgy. Merge with tight, as recommended.)
+how is it going stuck?
+half the size of the cobble stone, i mean so it gets 2x dense, so the texture repeast ofthe i want the stone size smaller. like the "Small, not used: about 4.5 px, thinner joints" because of its smaller stone size.
+  (Told: small is only about 10% smaller, half is about 2.5 px. Asked: the way - the tight painting shrunk to half and laid 2 by 2, no PixelLab; the pixel art - kept at 5 px. Both as recommended.)
 
 == Session 1c73e538 (2026-12-07) ==
 lets work on ashenfort, how is the credit line for the pixel lab

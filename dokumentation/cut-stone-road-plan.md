@@ -73,3 +73,17 @@ setts; three paintings; each in the window, painted; the artifact; the pick in, 
   candidates are in the artifact "Ashenfort cut stone road".
 - Shots: `dokumentation/roads/` (`paved`, `paved_snow`, `window_cobbles`,
   `window_cobbles_painted`; the setts kept as `paved_setts*` and `window_setts*`).
+
+## Half the size, painted (2026-12-07)
+
+The owner: "half the size of the cobble stone, i mean so it gets 2x dense, so the texture repeast
+ofthe i want the stone size smaller." Asked and answered (both recommended):
+
+- **How:** the `tight` painting shrunk to half and laid 2 by 2 in the same 512 px file
+  (`tools/paint_paving.py half IN OUT`), no PixelLab, no code: stones about 2.5 world px, two or
+  so across a 5 px road. Each stone has half the painted detail; the joints come out thinner and
+  softer.
+- **Pixel art:** kept at 5 px; a 2.5 px stone would be mostly joint. The two views now differ
+  in stone size.
+- Shot: `dokumentation/roads/window_cobbles_painted.png` (the 5 px painting kept as
+  `window_cobbles_painted_5px.png`).

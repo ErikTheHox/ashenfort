@@ -2186,8 +2186,9 @@ toward the light (the north-west) and darker on the far side; snow lies in the j
 looks the same whichever way a road runs. (Before: cut setts in rows across the map for an
 afternoon of 2026-12-06; from 2026-11-24 round cobbles 4 px apart whose joint widened at the
 corners; before that, cobbles of 2 x 2 in rows along the map's axes.) Painted, the road is
-`assets/painted/paving.png`, the same cobbles painted, made by `tools/paint_paving.py`
-(preset `tight`).
+`assets/painted/paving.png`, made by `tools/paint_paving.py` (preset `tight`, then `half`):
+the cobbles painted at half the pixel art's size, about 2.5 world px (the owner, 2026-12-07:
+"half the size ... 2x dense"), as 2.5 px cannot be drawn as a stone in pixels.
 
 A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground layer; `is_laid`
 (an old road or a stone road) stands where an old road used to be checked by name, and
