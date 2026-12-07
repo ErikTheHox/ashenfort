@@ -5398,6 +5398,12 @@ now look into the test suit, how can we improve performance of the test for ashe
 lets do 1. for 2: - use one seed per size. - for the house test, we should be able to run that less times, and even with fewer run days. - the hunter test we should be able to runt that with fewer runs i think. - house holds have children, should be enough with 1 year instead of 2 yers. look into how to optimize the last 2 tests
   (Asked: 1. cargo-nextest, the binaries' tests in one pool; 2. the heaviest tests do less. Both.)
 
+== Session 537e0f9e (2026-12-07) ==
+in ashenfort how many militia does a player start wiht?
+  (4: START_MILITIA in config.rs, raised at the town hall by found_town.)
+lets make the player start with 2 militia and 2 bowmen. bowmen can be hiered like in the town hall as well. give the town a full set for 4 miltia and 4 bowmen on the start.
+  (Answers: the kit "On top (Recommended)" of the four who start armed; a full set "Arms + arrows (Recommended)": 4 wooden spears, 4 wooden shields, 4 bows and 12 sheaves of wooden arrows; the starting bowmen "Full wooden quiver (Recommended)".)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -6258,3 +6264,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 10:32 UTC  PR #379: A faster test run - every test file's tests in one pool across the cores (cargo-nextest; 543 s to 352 s on the 4-core VM), and four slow tests made lighter: one seed a map size for the home hills, two towns of seven days for the blocks, hunters and foragers in one town on a smaller map, a year of households
 2026-12-07 11:00 UTC  PR #381: The painted world fast at 4K - the standing world kept in tiles, lit and drawn by the graphics card, the frame only what moves (a 4K frame at 1:1 from 101 ms to 13, measured on the owner's Windows; --measure)
 2026-12-07 11:09 UTC  PR #382: The painted stone road's cobbles half the size, twice as dense - about 2.5 world pixels, two or so across a road; the plain look keeps its 5 px cobbles
+2026-12-07 11:45 UTC  PR #384: A new game starts with 2 militia and 2 bowmen (full quivers) and arms for 4 more of each in store; bowmen hired at the town hall too; the arrowsmith keeps 10 bows for the hall
