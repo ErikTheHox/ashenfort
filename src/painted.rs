@@ -416,6 +416,25 @@ const RUSTY_HELM: usize = 33;
 const RUSTY_PLATE: usize = 34;
 const ROBE: usize = 35;
 const ROBE_OWN: [f32; 3] = [203.0, 190.0, 168.0];
+/// The dead's beasts (2026-12-07, `figure::HOUND` on): a giant (its club
+/// the next cell), a hound, one of the bloated dead, a crow with its wings
+/// spread and folded; and how many world pixels each one's cell is drawn
+/// across, to the frame's measures - a giant 15 across the shoulders and
+/// its arms, a hound some 7 from skull to tail, the bloated dead 5 across,
+/// a crow's wings 7.
+const GIANT: usize = 36;
+const CLUB: usize = 37;
+const HOUND: usize = 38;
+const BLOATED: usize = 39;
+const CROW: usize = 40;
+const GIANT_SIDE: f32 = 19.0;
+const HOUND_SIDE: f32 = 8.0;
+const BLOATED_SIDE: f32 = 7.0;
+const CROW_SIDE: f32 = 8.0;
+/// A giant's club, world pixels from its hand to its knob's end (the
+/// picture's 116 rows), and where the hand is, to the giant's right.
+const CLUB_LONG: f32 = 10.0;
+const GIANT_HAND: f32 = 7.0;
 /// The necromancer's light at its staff's head: its colour, and how many
 /// world pixels across, flaring while it raises the fallen; a pale core a
 /// world pixel and a bit across in its middle (the frame's bright pixel).
@@ -2025,6 +2044,34 @@ impl Painted {
         // shadow down and to the right, as a figure's, then the animal.
         for b in &renderer.beasts {
             let Some(light) = light_at(b.x, b.y) else { continue };
+            let lit = Color::new(light[0], light[1], light[2], 1.0);
+            let shade = Color::new(0.0, 0.0, 0.0, 0.3);
+            // The dead's beasts: each its picture over its shadow - a crow's
+            // shadow on the ground under it as it flies; a giant's club
+            // from its right hand, back over the shoulder at rest and over
+            // in an arc to lie on the ground ahead as it strikes.
+            if b.kind >= figure::HOUND {
+                let (k, side) = match b.kind {
+                    figure::GIANT => (GIANT, GIANT_SIDE),
+                    figure::HOUND => (HOUND, HOUND_SIDE),
+                    figure::BLOATED => (BLOATED, BLOATED_SIDE),
+                    _ => (CROW + b.pick as usize, CROW_SIDE),
+                };
+                let fall = if b.kind == figure::GIANT { 1.2 } else { 0.6 };
+                part(cell(k), (b.x + fall, b.y + fall), (side, side), b.heading, shade);
+                part(cell(k), (b.x, b.y - b.lift), (side, side), b.heading, lit);
+                if b.kind == figure::GIANT {
+                    let (ax, ay) = (b.heading.cos(), b.heading.sin());
+                    let angle = PI * b.club;
+                    let (r, a) = (0.35 * angle.sin(), -angle.cos());
+                    let d = r.hypot(a);
+                    let (ux, uy) = ((r * -ay + a * ax) / d, (r * ax + a * ay) / d);
+                    let (hx, hy) = (b.x - GIANT_HAND * ay, b.y + GIANT_HAND * ax);
+                    let long = CLUB_LONG * PART / 116.0;
+                    part(cell(CLUB), (hx + ux * CLUB_LONG / 2.0, hy + uy * CLUB_LONG / 2.0), (long, long), uy.atan2(ux), lit);
+                }
+                continue;
+            }
             if b.kind >= figure::WAGON {
                 // A cart, then what lies in its bed: logs, or a heap tinted to
                 // the good - a horse cart's two, one ahead of the other.

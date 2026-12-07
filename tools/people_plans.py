@@ -448,6 +448,87 @@ def robe():
     return im
 
 
+# The dead's beasts (2026-12-07, npc-fidelity-plan.md, *The dead*), each
+# its whole self in one picture (a giant's club its own), facing up the
+# picture, to the frame's measures: a giant's cell 20 world px across, a
+# hound's 8, the bloated dead's 7, a crow's 8.
+GIANT_SKIN, GIANT_BACK, GIANT_EDGE, GIANT_HEAD = (130, 128, 112), (104, 102, 90), (58, 56, 50), (176, 168, 144)
+BLOAT, BLOTCH = (184, 176, 124), (132, 118, 80)
+CROW_BLACK, CROW_WING, BEAK = (20, 18, 22), (40, 36, 44), (212, 200, 164)
+
+
+def giant():
+    # A giant from above: hunched shoulders and back, the bald head a little
+    # forward of the middle, the arms hanging at its sides.
+    im, d = canvas()
+    for x in (14, 114):
+        d.ellipse((x - 8, 52, x + 8, 76), fill=GIANT_SKIN, outline=GIANT_EDGE, width=2)
+    d.ellipse((18, 38, 110, 90), fill=GIANT_SKIN, outline=GIANT_EDGE, width=3)
+    d.chord((18, 38, 110, 90), 0, 180, fill=GIANT_BACK, outline=GIANT_EDGE, width=3)
+    d.ellipse((48, 40, 80, 72), fill=GIANT_EDGE)
+    d.ellipse((51, 43, 77, 69), fill=GIANT_HEAD)
+    return im
+
+
+def club():
+    # A giant's club: a rough-hewn log, its heavy knotted end up the picture.
+    im, d = canvas()
+    d.polygon([(58, 122), (70, 122), (76, 44), (52, 44)], fill=(110, 78, 48), outline=(70, 50, 32))
+    d.ellipse((42, 6, 86, 52), fill=(96, 68, 42), outline=(70, 50, 32), width=3)
+    for (x, y) in ((52, 20), (76, 28), (62, 40), (70, 12)):
+        d.ellipse((x - 4, y - 4, x + 4, y + 4), fill=(70, 50, 32))
+    return im
+
+
+def hound():
+    # A hound of the dead from above: a long skull ahead, the spine, the ribs
+    # either side, four legs splayed as it runs, a tail.
+    im, d = canvas()
+    d.line((64, 100, 60, 126), fill=BONE, width=4)
+    for (x0, y0, x1, y1) in ((52, 46, 30, 30), (76, 46, 98, 34), (52, 88, 32, 104), (76, 88, 96, 108)):
+        d.line((x0, y0, x1, y1), fill=BONE, width=5)
+    for y in range(44, 98, 9):
+        d.arc((44, y - 6, 84, y + 10), 200, 340, fill=BONE, width=4)
+        d.arc((44, y - 6, 84, y + 10), 20, 160, fill=(70, 64, 58), width=2)
+    for y in range(36, 104, 6):
+        d.ellipse((60, y, 68, y + 6), fill=BONE, outline=BONE_EDGE)
+    d.polygon([(56, 38), (72, 38), (70, 10), (64, 2), (58, 10)], fill=BONE, outline=BONE_EDGE)
+    d.ellipse((58, 18, 62, 24), fill=(40, 36, 34))
+    d.ellipse((66, 18, 70, 24), fill=(40, 36, 34))
+    return im
+
+
+def bloated():
+    # One of the bloated dead from above: a swollen round body, blotched,
+    # a small pale head ahead.
+    im, d = canvas()
+    d.ellipse((22, 30, 106, 114), fill=BLOAT, outline=BLOTCH, width=3)
+    for (x, y, r) in ((44, 56, 9), (80, 70, 11), (56, 92, 8), (86, 98, 6), (38, 84, 6), (70, 46, 5)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=BLOTCH)
+    d.ellipse((52, 10, 76, 36), fill=(200, 196, 172), outline=BLOTCH, width=2)
+    return im
+
+
+def crow(open_wings):
+    # A carrion crow from above, its beak up the picture: wings spread, or
+    # folded along its back as it pecks.
+    def draw():
+        im, d = canvas()
+        if open_wings:
+            for side in (-1, 1):
+                pts = [(64 + side * 8, 44), (64 + side * 58, 58), (64 + side * 60, 72), (64 + side * 44, 74), (64 + side * 8, 70)]
+                d.polygon(pts, fill=CROW_WING, outline=CROW_BLACK)
+                for k in range(3):
+                    x = 64 + side * (30 + 10 * k)
+                    d.line((x, 50 + 2 * k, x + side * 4, 74), fill=CROW_BLACK, width=2)
+        d.polygon([(56, 92), (72, 92), (80, 122), (48, 122)], fill=CROW_BLACK)
+        d.ellipse((50 if not open_wings else 54, 30, 78 if not open_wings else 74, 98), fill=CROW_BLACK, outline=CROW_WING, width=2)
+        d.ellipse((55, 16, 73, 36), fill=CROW_BLACK)
+        d.polygon([(60, 18), (64, 2), (68, 18)], fill=BEAK)
+        return im
+    return draw
+
+
 PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bones": bones, "skull": skull, "bony_hand": bony_hand, "blade": blade,
          "sheep_0": sheep(WOOL, DARK_FACE), "sheep_1": sheep(CREAM, TAN_FACE),
          "pig_0": pig(PINK, []), "pig_1": pig(PINK, [(52, 60, 9), (76, 88, 11), (60, 100, 6)]),
@@ -457,7 +538,8 @@ PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bo
          "hand_cart": hand_cart(False), "water_cart": hand_cart(True), "heap": heap,
          "helm": helm, "hood": hood, "sword": sword, "shield": shield, "plank_shield": plank_shield,
          "bow": bow, "spear": spear, "staff": staff, "mail": mail, "leather": leather,
-         "rusty_helm": rusty_helm, "rusty_plate": rusty_plate, "robe": robe}
+         "rusty_helm": rusty_helm, "rusty_plate": rusty_plate, "robe": robe,
+         "giant": giant, "club": club, "hound": hound, "bloated": bloated, "crow": crow(True), "crow_shut": crow(False)}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."

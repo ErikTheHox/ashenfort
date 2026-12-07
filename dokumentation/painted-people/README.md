@@ -61,6 +61,15 @@ The armoured dead and the necromancer (2026-12-07, `../npc-fidelity-plan.md`, *T
   armoured (the second striking), the necromancer (its light at the staff's head), the hound
   and the bloated dead (still pixel art).
 
+The dead's beasts (2026-12-07, `../npc-fidelity-plan.md`, *The dead's beasts*):
+
+- `dead_beasts_parts.png` - the six pictures: above, each plan; below, as PixelLab painted it. A
+  giant, its club, a hound, one of the bloated dead, a crow with its wings spread and folded.
+- `dead_beasts.png` - a row of them at the nearest view, twice enlarged; above the frame's, below
+  the painting's. From the left two hounds (beside the hand carts), one of the bloated dead, a
+  crow flying (its shadow on the ground under it) and one pecking, a giant with its club at rest
+  over its shoulder and one half through its blow (the club out to its side).
+
 Made with the selftest on a test town (`--selftest FILE --town 40 --painted`) and a patch,
 not kept, that put the camera on a woodcutter or set six skeletons by the hall (the soldiers': a
 garrison and the hall each raised a company at once, the eighteen stood in rows, the game

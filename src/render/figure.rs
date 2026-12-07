@@ -201,7 +201,9 @@ pub enum Head {
 /// `pick` which of an animal's two pictures; `scale` its size over its
 /// kind's (a horse in a cart's shafts is larger than one in a pen, as the
 /// frame's); `load` what lies in a cart's bed, in its colour (`WOOD_LOAD`
-/// logs), if it shows.
+/// logs), if it shows. The dead's beasts too (2026-12-07, `HOUND` on):
+/// `lift` how high a crow flies over its shadow, world pixels; `club` how
+/// far a giant's club has come down (0 held up over its shoulder, 1 struck).
 #[derive(Clone, Copy)]
 pub struct Beast {
     pub x: f32,
@@ -211,6 +213,8 @@ pub struct Beast {
     pub pick: u8,
     pub scale: f32,
     pub load: Option<Rgb>,
+    pub lift: f32,
+    pub club: f32,
 }
 
 /// `Beast::kind`: a horse; the carts - a horse cart, the settlers' covered
@@ -222,6 +226,12 @@ pub const COVERED: u8 = 5;
 pub const FIRE_WAGON: u8 = 6;
 pub const HAND_CART: u8 = 7;
 pub const WATER_CART: u8 = 8;
+/// `Beast::kind`: the dead's beasts - a hound, one of the bloated dead, a
+/// carrion crow (`pick` 0 its wings spread, 1 folded) and a giant.
+pub const HOUND: u8 = 9;
+pub const BLOATED: u8 = 10;
+pub const CROW: u8 = 11;
+pub const GIANT: u8 = 12;
 
 /// The heading (radians, 0 east, y down) of a facing.
 pub fn heading(face: u8) -> f32 {

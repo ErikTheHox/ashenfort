@@ -571,7 +571,7 @@ impl Renderer {
         life::critters_pass(game, cam, &pal, self.time, frame);
         play_pass(game, cam, self.time, frame);
         soldiers_pass(game, cam, self.time, self.painted.then_some(&mut self.figures), frame);
-        dead_pass(game, cam, self.time, self.painted.then_some(&mut self.figures), frame);
+        dead_pass(game, cam, self.time, self.painted.then_some(&mut self.figures), beasts.as_deref_mut(), frame);
         hurt_pass(game, cam, frame);
         arrows_pass(game, cam, frame);
         blasts_pass(game, cam, frame);
@@ -2018,7 +2018,7 @@ fn recoil(game: &Game, hurt: u64, face: u8) -> (i32, i32) {
 /// and a body further out, a single pixel from afar. Anyone under the trees
 /// is hidden by the canopy.
 /// The dead: bare bone, a rusted blade swung at whatever they strike.
-fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<figure::Painted>>, frame: &mut Frame) {
+fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<figure::Painted>>, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
     // (Those asleep in their lairs stand still.)
@@ -2033,19 +2033,44 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<
         let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
         let back = recoil(game, s.hurt, face);
         let (fx, fy) = (fx + back.0, fy + back.1);
+        // Painted at the nearest view (2026-12-07): the hound, the bloated
+        // dead, the crow and the giant each its picture, turned to where it
+        // looks (`figure::Beast`), instead of the frame's pixels.
+        let heading = if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) };
+        let near = 4 / z >= 4;
+        let mut beast = |kind: u8, pick: u8, (ox, oy): (f32, f32), lift: f32, club: f32| match beasts.as_deref_mut().filter(|_| near) {
+            Some(out) => {
+                out.push(figure::Beast { x: s.x + back.0 as f32 + ox, y: s.y + back.1 as f32 + oy, heading, kind, pick, scale: 1.0, load: None, lift, club });
+                true
+            }
+            None => false,
+        };
         if s.kind == crate::sim::dead::DeadKind::Crow {
             let beat = ((time + (hash2(s.id, 0, 31) & 255) as f32 / 64.0) * 7.0) as u32;
-            draw_carrion_crow(frame, fx, fy, face, beat % 2 == 0, s.striking || s.low > 0, z);
+            let pecking = s.striking || s.low > 0;
+            // (Its wings folded as it drops to peck, a pixel over the ground.)
+            if !beast(figure::CROW, (beat % 2 == 1 || pecking) as u8, (0.0, 0.0), if pecking { 1.0 } else { crate::config::CROW_LIFT as f32 }, 0.0) {
+                draw_carrion_crow(frame, fx, fy, face, beat % 2 == 0, pecking, z);
+            }
             continue;
         }
         if s.kind == crate::sim::dead::DeadKind::Bloated {
-            let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 2.0) as u32;
-            draw_bloated(frame, fx, fy, step, z);
+            let at = (time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 2.0;
+            // (Swaying from side to side as it lumbers: the frame's pixel
+            // to the side and back, smoothly.)
+            let sway = 0.5 - 0.5 * (at * std::f32::consts::PI).cos();
+            if !beast(figure::BLOATED, 0, (sway * -heading.sin(), sway * heading.cos()), 0.0, 0.0) {
+                draw_bloated(frame, fx, fy, at as u32, z);
+            }
             continue;
         }
         if s.kind == crate::sim::dead::DeadKind::Hound {
             let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 8.0) as u32;
-            draw_hound(frame, fx, fy, face, step, s.striking, z);
+            // (Lunging half a pixel as it bites.)
+            let lunge = if s.striking && step % 2 == 0 { 0.5 } else { 0.0 };
+            if !beast(figure::HOUND, 0, (lunge * heading.cos(), lunge * heading.sin()), 0.0, 0.0) {
+                draw_hound(frame, fx, fy, face, step, s.striking, z);
+            }
             continue;
         }
         if s.giant() {
@@ -2053,7 +2078,9 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<
             let swing = crate::config::GIANT_SWING;
             let down = if s.striking { (swing - s.wait) as f32 / (swing / 3) as f32 } else { 0.0 };
             let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 2.0) as u32;
-            draw_giant(frame, fx, fy, face, down.min(1.0), step, z);
+            if !beast(figure::GIANT, 0, (0.0, 0.0), 0.0, down.min(1.0)) {
+                draw_giant(frame, fx, fy, face, down.min(1.0), step, z);
+            }
             continue;
         }
         let necro = s.kind == crate::sim::dead::DeadKind::Necromancer;
@@ -3421,7 +3448,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
 /// (pixels ahead, the colour).
 fn grazer(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast>>, at: &herd::At, kind: u8, h: u32, marks: [(i32, Rgb); 3]) {
     if let Some(out) = beasts {
-        out.push(figure::Beast { x: at.x, y: at.y, heading: at.heading, kind, pick: (h >> 3 & 1) as u8, scale: 1.0, load: None });
+        out.push(figure::Beast { x: at.x, y: at.y, heading: at.heading, kind, pick: (h >> 3 & 1) as u8, scale: 1.0, load: None, lift: 0.0, club: 0.0 });
         return;
     }
     let (fx, fy) = cam.to_frame(frame.w, frame.h, at.x, at.y);
@@ -3494,7 +3521,7 @@ fn sprite(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, reach: 
 /// picture), else the frame's (`horse`).
 fn steed(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast>>, (x, y, heading): (f32, f32, f32), len: f32, h: u32) {
     match beasts {
-        Some(out) => out.push(figure::Beast { x, y, heading, kind: figure::HORSE, pick: (h >> 3 & 1) as u8, scale: len / 7.0, load: None }),
+        Some(out) => out.push(figure::Beast { x, y, heading, kind: figure::HORSE, pick: (h >> 3 & 1) as u8, scale: len / 7.0, load: None, lift: 0.0, club: 0.0 }),
         None => horse(frame, cam, x, y, heading, len),
     }
 }
@@ -3613,7 +3640,7 @@ pub(crate) fn cart(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figu
     match beasts {
         Some(out) => {
             let load = load.filter(|_| matches!(kind, figure::WAGON | figure::HAND_CART)).map(|c| if c == Cargo::Wood { figure::WOOD_LOAD } else { load_tone(c) });
-            out.push(figure::Beast { x, y, heading, kind, pick: 0, scale: 1.0, load });
+            out.push(figure::Beast { x, y, heading, kind, pick: 0, scale: 1.0, load, lift: 0.0, club: 0.0 });
         }
         None => match kind {
             figure::HAND_CART => sprite(frame, cam, x, y, heading, 4.5, |u, v| hand_cart(u, v, false, load)),
