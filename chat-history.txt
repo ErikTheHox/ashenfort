@@ -6252,3 +6252,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 10:02 UTC  PR #377: Painted soldiers: iron caps, hoods, mail and leather, swords, shields, bows, spears, staffs
 2026-12-07 10:19 UTC  PR #378: Painted dead: the armoured in rusted helm and plate, the necromancer robed with its light
 2026-12-07 10:32 UTC  PR #379: A faster test run - every test file's tests in one pool across the cores (cargo-nextest; 543 s to 352 s on the 4-core VM), and four slow tests made lighter: one seed a map size for the home hills, two towns of seven days for the blocks, hunters and foragers in one town on a smaller map, a year of households
+2026-12-07 11:09 UTC  PR #382: The painted stone road's cobbles half the size, twice as dense - about 2.5 world pixels, two or so across a road; the plain look keeps its 5 px cobbles
