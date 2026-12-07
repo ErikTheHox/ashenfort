@@ -2368,19 +2368,29 @@ pub const TOWER_TRAIN_TICKS: u32 = YEAR_TICKS;
 /// within TOWER_NEAR of it.
 pub const TOWER_NEAR: f32 = 60.0;
 pub const WALL_REACH: f32 = 1.25;
-/// Stairs up to a wall's walkway (on its inside): STAIR_WIDTH along the
-/// wall, sticking out STAIR_DEPTH, one each side of a gatehouse, one near
-/// each end and none STAIR_EVERY from the next. A soldier climbs them at
-/// STAIR_PACE of their pace. On the walkway a company stands in files
-/// WALL_FILE apart along it, the front line on the outer half.
+/// Wall stairs (`Kind::Rampart`; the owner, 2026-12-07): the way up to a
+/// wall's walkway, each set there by the player - a wall is laid with
+/// none. A flight of stone steps lying along the wall's inner face,
+/// FLIGHT_LEN along it and FLIGHT_DEPTH out from it, WALL_STAIRS_STONE to
+/// build, as it is (no `COST_RAISE`). A soldier climbs them at STAIR_PACE
+/// of their pace. On the walkway a company stands in files WALL_FILE apart
+/// along it, the front line on the outer half.
+pub const FLIGHT_LEN: f32 = 14.0;
+pub const FLIGHT_DEPTH: f32 = 5.0;
+pub const WALL_STAIRS_STONE: u32 = 5;
+/// How far before a flight's lowest step its foot is, on the ground - and
+/// STAIR_FOOT out from the wall's face, as every stair's: clear of the
+/// cells of the walking grid that the wall and the steps shut.
+pub const FLIGHT_FOOT: f32 = 3.0;
+pub const STAIR_FOOT: f32 = 8.0;
+pub const STAIR_PACE: f32 = 0.5;
+/// The timber stairs of a save from before 2026-12-07 - those a wall was
+/// laid with, one each side of a gatehouse, near each end and every 96 px
+/// between, and the ramparts of 10 wood set between them: STAIR_WIDTH
+/// along the wall, sticking STAIR_DEPTH straight out from it. They stand
+/// and are climbed as they were.
 pub const STAIR_WIDTH: f32 = 6.0;
 pub const STAIR_DEPTH: f32 = 6.0;
-/// (160 until 2026-11-26: the owner, "tighter" - about 66% more stairs.)
-pub const STAIR_EVERY: f32 = 96.0;
-pub const STAIR_PACE: f32 = 0.5;
-/// Ramparts (`Kind::Rampart`): a stair set onto a wall by the player, where
-/// it has none. The wood it takes, as it is (no `COST_RAISE`).
-pub const RAMPART_WOOD: u32 = 10;
 pub const WALL_FILE: f32 = 4.0;
 pub const GUARD_MAX: usize = 12;
 /// Of an evening people wander over to a neighbouring fire, alehouse or market

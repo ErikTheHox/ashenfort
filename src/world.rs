@@ -301,7 +301,12 @@ pub const M_QUARRY: u8 = 142;
 /// Dressed stone stacked in a stone quarry's yard and on its banker stones,
 /// and its shaded edge.
 pub const M_CUT_STONE: u8 = 150;
-pub const MATERIALS: usize = 152;
+/// Wall stairs (since 2026-12-07): a stone step's tread, and the shade of
+/// its riser and of the kerb along the flight. Of the wall (`is_wall`),
+/// but no masonry of its band (`is_stone_wall`): climbed by the living
+/// and, as the timber stairs were, by the dead.
+pub const M_STEP: u8 = 152;
+pub const MATERIALS: usize = 154;
 
 /// A stone bridge's deck?
 #[inline]
@@ -336,7 +341,7 @@ pub fn is_stone_wall(c: u8) -> bool {
 /// Part of a wall or a gate? Pieces of wall may overlap one another.
 #[inline]
 pub fn is_wall(c: u8) -> bool {
-    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE) || is_stone_wall(c)
+    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE) || is_stone_wall(c) || c == M_STEP || c == M_STEP + 1
 }
 
 /// A yard's or work floor's trodden ground, or a yard's low rail, or a trap,

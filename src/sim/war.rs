@@ -3650,7 +3650,12 @@ impl Game {
         match (s.up, at_wall) {
             (Some(u), Some((w, _))) if u.line == w.line => {
                 let (ts, td) = self.wall_place(k, place);
-                if self.along_open(u.line, u.s, ts) {
+                // (On a flight's steps the way is measured from its head:
+                // its foot lies before the wall it leads up, which may be
+                // down there, and one sent back from it would step onto
+                // it again for ever.)
+                let from = self.lines[u.line as usize].as_ref().and_then(|l| l.stair_by(u.s).filter(|_| u.d.abs() > WALL_WIDTH / 2.0).map(|st| l.head(st))).unwrap_or(u.s);
+                if self.along_open(u.line, from, ts) {
                     self.step_up(s, ts, td);
                 } else {
                     self.come_down(s);
@@ -3661,8 +3666,9 @@ impl Game {
             }
             (None, Some((w, foot))) => {
                 if (s.x - foot.0).hypot(s.y - foot.1) < 0.5 {
-                    let d = self.lines[w.line as usize].as_ref().map_or(0.0, |l| l.foot_d());
-                    s.up = Some(Up { line: w.line, s: w.stair, d, moving: true });
+                    // (At the stair's foot: on a flight, before its lowest step.)
+                    let (fs, fd) = self.lines[w.line as usize].as_ref().map_or((w.stair, 0.0), |l| l.foot(w.stair));
+                    s.up = Some(Up { line: w.line, s: fs, d: fd, moving: true });
                     (s.x, s.y, s.next) = (foot.0, foot.1, 0);
                     s.path.clear();
                 } else {

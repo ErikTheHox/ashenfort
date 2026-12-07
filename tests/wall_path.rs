@@ -166,9 +166,10 @@ fn a_gatehouse_stands_clear_of_a_turret() {
     assert!((g.0.x - c.x).hypot(g.0.y - c.y) >= GATEHOUSE_LEN / 2.0 + TURRET_R - 1.0);
 }
 
-/// A company sent onto a wall beyond a corner, the only stair before it,
+/// A company sent onto a wall beyond a corner, the only stairs before it,
 /// goes up there and walks the walkway round the corner, through its
-/// turret: every step a walked one, no longer than their pace.
+/// turret: every step a walked one, no longer than their pace. (No wall
+/// stairs are set on the corner itself.)
 #[test]
 fn soldiers_walk_the_wall_round_a_corner() {
     let mut game = town(5);
@@ -182,9 +183,12 @@ fn soldiers_walk_the_wall_round_a_corner() {
     // North of the town: west to east, a sharp corner, then south-east.
     let id = lay(&mut game, &[(300.0, 520.0), (560.0, 520.0), (600.0, 700.0)], -1.0);
     let corner = game.lines[id as usize].as_ref().unwrap().corners[0];
-    // (Stairs before the corner only.)
-    game.lines[id as usize].as_mut().unwrap().stairs.retain(|&st| st < corner.s - 60.0);
-    assert!(!game.lines[id as usize].as_ref().unwrap().stairs.is_empty());
+    // (Wall stairs before the corner only.)
+    let l = game.lines[id as usize].clone().unwrap();
+    let (by, on) = (l.point(corner.s - 6.0, 0.0), l.point(corner.s - 100.0, 0.0));
+    assert_eq!(game.add_rampart(by.0, by.1, 1.0), Err("TOO NEAR A CORNER OF THE WALL"));
+    let stairs = game.add_rampart(on.0, on.1, 1.0).unwrap();
+    game.finish(stairs);
     game.apply(Command::Rally(swords, Some((420.0, 600.0)))).unwrap();
     game.apply(Command::Hire(swords, 6, Arm::Sword)).unwrap();
     for _ in 0..DAY_TICKS / 2 {
@@ -296,4 +300,98 @@ fn the_wall_tool_adds_and_takes_squares_and_flips() {
     assert_eq!((l.outside, l.corners.len()), (-was, 1), "facing as it was turned, a turret on its corner");
     assert_eq!((l.corners[0].x, l.corners[0].y), corner);
     assert!(session.wall_points().0.is_empty(), "nothing left drawn out");
+}
+
+/// A save from before 2026-12-07 keeps its timber stairs - those its walls
+/// were laid with, straight out from the wall - and they are climbed as they
+/// were: up and down by them, over the face nowhere else; Clear takes one
+/// alone, and wall stairs keep clear of them.
+#[test]
+fn an_old_saves_timber_stairs_are_still_climbed() {
+    let mut game = town(7);
+    let swords = game.place_built(pose(Kind::Garrison, 600.0, 760.0, -1.0, 0.0)).unwrap();
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 3_000);
+    game.put(swords, Cargo::Swords, 20);
+    game.put(swords, Cargo::Shields, 20);
+    let id = lay(&mut game, &[(300.0, 520.0), (700.0, 520.0)], -1.0);
+    // As such a save has them: the steps pixels of the wall's section
+    // there, their place among the wall's stairs, and no flight to it.
+    let st = 200.0;
+    let l = game.lines[id as usize].clone().unwrap();
+    let steps = wall::stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH, 0.0);
+    let at = l.point(st, 0.0);
+    let section = *l.sections.iter().find(|&&b| game.buildings[b as usize].as_ref().unwrap().line.as_ref().unwrap().holds(at.0 as i32, at.1 as i32)).unwrap();
+    let piece = game.buildings[section as usize].as_mut().unwrap().line.as_mut().unwrap();
+    piece.px.extend(steps.iter().map(|&(x, y, m)| (x, y, m, 0)));
+    piece.px.sort_by_key(|&(x, y, ..)| (y, x));
+    let piece = piece.clone();
+    piece.stamp(&mut game.world, 1.0);
+    game.lines[id as usize].as_mut().unwrap().stairs.push(st);
+    game.after_load(&[], false);
+    let l = game.lines[id as usize].clone().unwrap();
+    assert_eq!((l.rise(st), l.head(st), l.foot(st).0), (0.0, st, st), "a stair straight out from the wall");
+    let by = l.point(st + 8.0, 0.0);
+    assert_eq!(game.add_rampart(by.0, by.1, -1.0), Err("THE WALL HAS STAIRS THERE ALREADY"));
+    game.apply(Command::Rally(swords, Some((500.0, 600.0)))).unwrap();
+    game.apply(Command::Hire(swords, 6, Arm::Sword)).unwrap();
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+    }
+    let c = game.companies[0].id;
+    let half = WALL_WIDTH / 2.0;
+    let mut over = 0;
+    for to in [l.point(st + 60.0, 0.0), (500.0, 600.0)] {
+        game.apply(Command::Move(c, to)).unwrap();
+        for _ in 0..2500 {
+            game.tick();
+            for s in &game.soldiers {
+                if let Some(u) = s.up.filter(|u| u.d.abs() > half - WALL_FACE) {
+                    assert!((u.s - st).abs() < 0.01, "soldier {} over the face away from the stair: {u:?}", s.id);
+                    over += 1;
+                }
+            }
+        }
+        let up = game.soldiers.iter().filter(|s| s.up.is_some()).count();
+        assert_eq!(up, if to.1 < 560.0 { game.soldiers.len() } else { 0 }, "all up by it, and all down again");
+    }
+    assert!(over > 100, "by the stair: {over} steps on it");
+    // Clear on one of its steps: the stair alone.
+    let sections = game.lines[id as usize].as_ref().unwrap().sections.len();
+    let step = steps[steps.len() / 2];
+    game.apply(Command::Bulldoze(step.0 as f32 + 0.5, step.1 as f32 + 0.5)).unwrap();
+    let l = game.lines[id as usize].as_ref().unwrap();
+    assert!(l.stairs.is_empty() && l.sections.len() == sections, "the stair gone, the wall whole");
+    assert!(steps.iter().all(|&(x, y, _)| game.world.cover[game.world.idx(x as usize, y as usize)] < C_BUILDING), "its steps open ground");
+}
+
+/// Saved and loaded, a wall keeps its corners and its wall stairs, the
+/// turned ones turned.
+#[test]
+fn a_saved_wall_keeps_its_turrets_and_its_stairs() {
+    // (Only a map made from a seed can be saved.)
+    let mut game = Game::new(1024, 3);
+    (game.autonomy, game.locks_off, game.raids) = (false, true, false);
+    let (sx, sy) = game.world.start();
+    game.place_built(pose(Kind::TownHall, sx, sy, 0.0, 1.0)).unwrap();
+    let id = lay(&mut game, &[(sx - 300.0, sy + 200.0), (sx, sy + 200.0), (sx + 60.0, sy + 110.0), (sx + 300.0, sy + 200.0)], 1.0);
+    let wall = game.lines[id as usize].clone().unwrap();
+    assert!(!wall.corners.is_empty());
+    // One flight each way, clear of the corners.
+    let mut turns = [1.0f32, -1.0].into_iter();
+    let mut rise = turns.next();
+    for k in 0..(wall.len / 4.0) as u32 {
+        let Some(r) = rise else { break };
+        let p = wall.point(k as f32 * 4.0, 0.0);
+        if let Ok(i) = game.add_rampart(p.0, p.1, r) {
+            game.finish(i);
+            rise = turns.next();
+        }
+    }
+    let seen = |g: &Game| g.lines[id as usize].as_ref().map(|l| (l.corners.iter().map(|c| (c.x, c.y, c.s)).collect::<Vec<_>>(), l.stairs.clone(), l.flights.clone(), l.stairs.iter().map(|&st| (l.rise(st), l.foot(st), l.head(st))).collect::<Vec<_>>())).unwrap();
+    let before = seen(&game);
+    assert_eq!(before.1.len(), 2, "both flights set: {:?}", before.1);
+    assert_eq!(before.3.iter().map(|f| f.0).collect::<Vec<_>>(), [1.0, -1.0]);
+    let loaded = ashenfort::save::decode(&ashenfort::save::encode(&ashenfort::ui::Session::with_game(game, ashenfort::render::Camera { x: 512.0, y: 512.0, zoom: 1 }))).unwrap();
+    assert_eq!(seen(&loaded.game), before, "the wall as it was saved");
 }

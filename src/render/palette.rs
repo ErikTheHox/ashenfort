@@ -297,6 +297,8 @@ impl Pal {
         mat[M_QUARRY as usize + 7] = [112, 80, 50];
         mat[M_CUT_STONE as usize] = [226, 218, 200];
         mat[M_CUT_STONE as usize + 1] = [148, 140, 124];
+        mat[M_STEP as usize] = [158, 154, 144];
+        mat[M_STEP as usize + 1] = [102, 100, 94];
         // A stone bridge's flagstones, and their joints.
         mat[M_DECK_STONE as usize] = [150, 146, 136];
         mat[M_DECK_STONE as usize + 1] = [132, 128, 118];

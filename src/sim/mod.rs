@@ -207,8 +207,9 @@ pub enum Command {
     Along(Kind, u16),
     /// A gatehouse cut into a wall where the point is on it.
     CutGate(f32, f32),
-    /// Ramparts - a stair up - set onto the wall at a point (`Game::add_rampart`).
-    Rampart(f32, f32),
+    /// Wall stairs set onto the wall at a point, rising along it toward its
+    /// end or (true) its start (`Game::add_rampart`).
+    Rampart(f32, f32, bool),
     /// Switches a good a workshop makes off, or on again (`Building::off`).
     Product(u16, Cargo, bool),
     /// Sets how many of a good a carpenter's is to make on order (`Building::orders`).
@@ -2545,7 +2546,7 @@ impl Game {
                 self.place_line(plan, false).map(|_| ())
             }
             Command::CutGate(x, y) => self.cut_gate(x, y).map(|_| ()),
-            Command::Rampart(x, y) => self.add_rampart(x, y).map(|_| ()),
+            Command::Rampart(x, y, back) => self.add_rampart(x, y, if back { -1.0 } else { 1.0 }).map(|_| ()),
             Command::Plan(shares) => {
                 if shares.iter().map(|&s| s as u32).sum::<u32>() != 100 {
                     return Err("THE PLAN'S SHARES MUST ADD UP TO 100");
@@ -3673,11 +3674,15 @@ impl Game {
             if let Some(k) = l.ramparts.iter().position(|r| r.0 == idx) {
                 let (_, st) = l.ramparts.remove(k);
                 l.stairs.retain(|&s| s != st);
+                l.flights.retain(|f| f.0 != st);
             }
             if let Some(p) = b.line.as_deref().filter(|_| b.kind().wall_line() && l.sections.contains(&idx)) {
+                // (Those whose middle or whose head is on it.)
                 orphans.extend(l.ramparts.iter().filter(|r| {
-                    let at = wall::at_s(&l.samples, r.1);
-                    (-1..=1).any(|dy| (-1..=1).any(|dx| p.holds(at.x as i32 + dx, at.y as i32 + dy)))
+                    [r.1, l.head(r.1)].into_iter().any(|s| {
+                        let at = wall::at_s(&l.samples, s);
+                        (-1..=1).any(|dy| (-1..=1).any(|dx| p.holds(at.x as i32 + dx, at.y as i32 + dy)))
+                    })
                 }).map(|r| r.0));
             }
             l.sections.retain(|&i| i != idx);

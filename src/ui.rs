@@ -825,8 +825,8 @@ fn kind_makes(kind: Kind) -> &'static str {
         Kind::Arrowsmith => "ARMS FOR THE BOWMEN",
         Kind::TrainingGround => "DRILLED SOLDIERS FIGHT UP TO 50% BETTER",
         Kind::Garrison => "CLICK IT TO HIRE, UP TO 60 A COMPANY",
-        Kind::Rampart => "STAIRS UP A WALL: CLICK THE WALL",
-        Kind::StoneWall => "20 STONE A SECTION",
+        Kind::Rampart => "CLICK A WALL: THE WAY UP IT - F TURNS THEM",
+        Kind::StoneWall => "20 STONE A SECTION - WALL STAIRS LEAD UP",
         Kind::Moat => "CLICK A WALL TO DIG ALONG IT",
         Kind::Stakes => "SLOW AND WOUND THE DEAD: CLICK A WALL",
         Kind::PowderMine => "GOES OFF UNDER 3 OR MORE OF THE DEAD",
@@ -2853,6 +2853,8 @@ impl Session {
             }
         }
         let mut ghost: Vec<(Pose, Option<&'static str>)> = Vec::new();
+        // (Wall stairs in hand: where their foot would be.)
+        let mut stair_foot: Option<(u16, u16)> = None;
         // A wall or a moat in hand: the very pixels each of its lengths
         // would lay; the next length, on to the cursor; and the square round
         // the cursor where a click starts or carries on the wall.
@@ -3041,13 +3043,16 @@ impl Session {
                     }
                 }
             }
-            // Ramparts go onto a wall where it is clicked, on its inside.
+            // Wall stairs go onto a wall where it is clicked, on its inside,
+            // lying along it: F turns them to rise the other way (their
+            // foot is marked white).
             Tool::Build(Kind::Rampart) => {
-                if let Ok((_, _, pose, ..)) = self.game.rampart_at(wx, wy) {
+                if let Ok((_, _, pose, foot, _)) = self.game.rampart_at(wx, wy, if self.mirror { -1.0 } else { 1.0 }) {
                     ghost = vec![(pose, None)];
+                    stair_foot = Some(foot);
                 }
                 if input.left_pressed && !over_ui {
-                    if let Err(why) = self.game.apply(Command::Rampart(wx, wy)) {
+                    if let Err(why) = self.game.apply(Command::Rampart(wx, wy, self.mirror)) {
                         self.say(why);
                     }
                 }
@@ -3321,11 +3326,19 @@ impl Session {
                 // The walls standing: the slits toward the dead, the ways in.
                 for l in self.game.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
                     let gates = l.gates.iter().filter_map(|&g| self.game.buildings.get(g as usize)?.as_ref().map(|b| b.pose));
-                    self.draw_wall_sides(target, &l.samples, &self.game.standing(l), l.outside, &l.stairs, gates);
+                    let feet: Vec<(f32, f32, bool)> = l.stairs.iter().map(|&st| (l.foot(st).0, l.foot(st).1, l.rise(st) != 0.0)).collect();
+                    self.draw_wall_sides(target, &l.samples, &self.game.standing(l), l.outside, &feet, gates);
                 }
             }
             for (pose, problem) in ghost.iter().skip(1) {
                 self.draw_ghost(pose, problem.is_none(), target);
+            }
+            // (Wall stairs in hand: the foot they would have.)
+            if let Some((x, y)) = stair_foot {
+                let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32 + 0.5, y as f32 + 0.5);
+                for k in 0..9 {
+                    target.blend(fx - 1 + k % 3, fy - 1 + k / 3, [255, 255, 255], 230);
+                }
             }
             // (The next length, on to the cursor, fainter than those drawn out.)
             for (plan, faint) in line_plans.iter().map(|p| (p, false)).chain(next_plan.iter().map(|p| (p, true))) {
@@ -3345,7 +3358,7 @@ impl Session {
                     self.draw_ghost(pose, ok, target);
                 }
                 if plan.kind.wall_line() {
-                    self.draw_wall_sides(target, &plan.samples, &[(0.0, plan.len)], plan.outside, &plan.stairs, plan.gates.iter().map(|g| g.0));
+                    self.draw_wall_sides(target, &plan.samples, &[(0.0, plan.len)], plan.outside, &[], plan.gates.iter().map(|g| g.0));
                 }
             }
             // Why it cannot be built, if it cannot (no tooltip otherwise):
@@ -4175,8 +4188,15 @@ impl Session {
             Kind::StoneCircle => format!("{workers} - {} CRYSTALS TO INFUSE{held}", b.input),
             Kind::CrystalMine => format!("{workers} - {} BARRELS OF BLACK POWDER TO BLAST WITH{held}", b.input),
             Kind::CannonMaker => format!("{workers} - {} OF {} IRON INGOTS FOR A CANNON{held}", b.input, CANNON_IRON),
-            Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Stakes | Kind::PowderMine => kind.name().to_string(),
-            Kind::Rampart => "RAMPARTS - STAIRS UP ONTO THE WALL".to_string(),
+            // (A wall says how many stairs lead up it: it is laid with none.)
+            Kind::StoneWall => match index.and_then(|i| g.line_of(i)).and_then(|l| g.lines[l as usize].as_ref()).map(|l| l.stairs.len()) {
+                Some(0) => "STONE WALL - NO WAY UP: SET WALL STAIRS ON IT".to_string(),
+                Some(1) => "STONE WALL - 1 WAY UP BY STAIRS".to_string(),
+                Some(n) => format!("STONE WALL - {n} WAYS UP BY STAIRS"),
+                None => kind.name().to_string(),
+            },
+            Kind::Bridge | Kind::Gate | Kind::Moat | Kind::Stakes | Kind::PowderMine => kind.name().to_string(),
+            Kind::Rampart => "WALL STAIRS - THE WAY UP ONTO THE WALL".to_string(),
             Kind::Tower if index.is_some_and(|i| g.crewed(i)) => format!("TOWER - ITS OWN CREW, {} OF {TOWER_ARCHERS}{held}", b.residents),
             Kind::Tower if index.is_some_and(|i| g.manned_by_soldiers(i)) => format!("TOWER - MANNED BY THE BOWMEN POSTED BY IT{held}"),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
@@ -4308,7 +4328,7 @@ impl Session {
     /// until then a white line along its inside edge, 2026-11-23); on its safe
     /// side a white bar at each way in - the foot of each stair up to its
     /// walkway, and each gatehouse's inner door.
-    fn draw_wall_sides(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], on: &[(f32, f32)], outside: f32, stairs: &[f32], gates: impl Iterator<Item = Pose>) {
+    fn draw_wall_sides(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], on: &[(f32, f32)], outside: f32, feet: &[(f32, f32, bool)], gates: impl Iterator<Item = Pose>) {
         use crate::sim::wall::{at_s, BATTLEMENT, MERLON};
         let half = WALL_WIDTH / 2.0;
         // (A dot `size` frame pixels square, centred on (x, y).)
@@ -4333,13 +4353,21 @@ impl Session {
             }
             s += BATTLEMENT as f32;
         }
-        for &st in stairs.iter().filter(|&&st| on(st)) {
+        // The foot of each stair (how far along and across, `Line::foot`):
+        // a bar across a flight lying along the wall; along the wall
+        // before a stair standing straight out from it.
+        for &(st, d, flight) in feet.iter().filter(|f| on(f.0)) {
             let p = crate::sim::wall::at_s(samples, st);
             let (nx, ny) = p.normal();
-            let d = -outside * (half + STAIR_DEPTH + 2.0);
             for k in -6..=6 {
                 let u = k as f32 * 0.5;
-                dot(p.x + nx * d + p.tx * u, p.y + ny * d + p.ty * u, 1);
+                if flight {
+                    // (From the foot in to the wall's face.)
+                    let d = d.signum() * (half + 1.0 + (u + 3.0) / 6.0 * (STAIR_FOOT - 1.0));
+                    dot(p.x + nx * d, p.y + ny * d, 1);
+                } else {
+                    dot(p.x + nx * d + p.tx * u, p.y + ny * d + p.ty * u, 1);
+                }
             }
         }
         for pose in gates {
@@ -5673,7 +5701,7 @@ impl Session {
                     // (A fire pit and a powder mine are round: they have no
                     // front. A yard is open all round, walked into from any
                     // side - the owner, 2026-12-06: "remove the entrence from
-                    // yard". Ramparts keep theirs: the foot of their stair.)
+                    // yard". Wall stairs keep theirs: the foot of their flight.)
                     if !matches!(pose.kind, Kind::FirePit | Kind::Bridge | Kind::PowderMine) && !pose.kind.is_yard() && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
                         frame.blend(fx, fy, [255, 240, 200], 170);
                     }
