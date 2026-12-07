@@ -1255,6 +1255,10 @@ pub const LEVY_TICKS: u64 = 120;
 pub const ENLIST_TICKS: u64 = 20;
 pub const HIRE_STEP: u8 = 5;
 pub const HIRE_SIZE: u8 = 10;
+/// At the town hall the - and + step 1, Ctrl 5 and Shift 10 (plain, Ctrl,
+/// Shift; the owner, 2026-12-07: "make town hall hire +- changes 1. ctr/shift
+/// do 5 or 10"); its least company is the first of them.
+pub const HALL_HIRE_STEPS: [u8; 3] = [1, 5, 10];
 pub const GARRISON_KIT: u32 = 20;
 /// A soldier goes for better kit to a store whose door is within KIT_REACH
 /// of where they stand (`Game::better_kits`): as far as a workplace's store.

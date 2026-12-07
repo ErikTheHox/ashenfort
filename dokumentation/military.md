@@ -120,7 +120,7 @@ building, lives there, and goes out and fights as one body. The idea of the feel
 other castle-building games; the rules are our own.
 
 - **Hiring a company:** in a garrison's own panel (click a garrison) set
-  the company's size with `-` and `+`, five at a click, up to 60, and press the `HIRE` on the
+  the company's size with `-` and `+`, five at a click (Shift ten, Ctrl 25, both all the way; on the town hall's ARMY tab one at a click, Ctrl five, Shift ten - since 2026-12-07, the owner's: "make town hall hire +- changes 1. ctr/shift do 5 or 10"), up to 60, and press the `HIRE` on the
   row of the troop wanted - swords and shields `> SWORDSMEN`, bows and arrows `> BOWMEN`; wooden spears and wooden shields `> MILITIA` and bows and arrows `> BOWMEN` (since 2026-12-07, the owner's) on the town hall's ARMY tab, from the town's stores - the hall's bowmen are enlisted while the stores hold a quiver of arrows and fill theirs there once out (since 2026-12-04; a
   garrison's row from 2026-11-30, a militia hall's before; one `HIRE` before 2026-11-26, then `HIRE SWORDSMEN` and `HIRE
   BOWMEN` buttons for a while that day). Since 2026-11-24 (the owner's: "49 of 60 max - I want to set 60") a company
