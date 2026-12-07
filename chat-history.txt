@@ -6287,3 +6287,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 12:29 UTC  PR #387: Painted boats and the animals about the houses: rowing boats, upturned hulls, nets, hens, dogs, crows
 2026-12-07 12:53 UTC  PR #388: Painted goods: yard crates open with their goods, loose heaps of coal and ore, salvaged stacks, the work floors' piles
 2026-12-07 14:06 UTC  PR #389: The painted paving pictures taken again - the half-size cobbles by day and under snow, plain and painted
+2026-12-07 14:46 UTC  PR #391: More danger: summoner camps whose summoned mass marches on the town, marked from the start; noise that riles a lair onto the works; villagers cut down rising where they fell
