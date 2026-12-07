@@ -1059,7 +1059,7 @@ Run by hand:
 - `the_fog_leaves_the_painted_worlds_holes`: Out of sight the frame is fogged, but not its holes onto the painted world: that is fogged as it is painted.
 - `the_fog_hides_the_dead_but_marks_the_main_army`: The dead are seen only near the town's own; the main army is marked, a raiding party is not; a lair once seen stays known; and the debug tools' switch shows it all
 
-### `tests/fight.rs` (11)
+### `tests/fight.rs` (12)
 
 - `soldiers_learn_by_fighting`: Fighting trains, slowly: a company on HOLD that beats 40 of the dead has every swordsman learnt something - those who struck more than the rows behind, who stood near - and none a whole day's drill.
 - `a_bowmans_kill_trains_them`: A bowman's arrow that fells one of the dead is a kill to them: an hour's drill (`KILL_TRAIN_TICKS`).
@@ -1072,6 +1072,7 @@ Run by hand:
 - `a_company_sweeping_fights_on_its_way`: Sent on with Ctrl held a company fights what it meets, then goes on where it was sent; sent plainly it marches past the dead.
 - `blades_keep_apart_in_a_fight`: Soldiers in a fight do not stand inside one another: half of them at least 2 px from the nearest (0.2 px before 2026-12-04, all in a heap).
 - `a_company_on_hold_keeps_its_line`: On HOLD a company keeps its line: none of its blades goes after the dead (by HOLD_REACH at the most from his place), who are beaten before it.
+- `bowmen_stop_to_shoot`: Bowmen stop to shoot (the owner, 2026-12-07: "run stop shot, run stop shoot and so on"): 15 on attack after a giant walking away east, kept from falling, go after it by turns - standing, walking on, standing again - and every arrow is loosed by one standing, none on the move (75 of 450 on the move before).
 
 ### `tests/scouting.rs` (3)
 

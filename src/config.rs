@@ -1534,6 +1534,11 @@ pub const COMPANY_ROOM: f32 = 40.0;
 /// front stands RAID_FILE apart).
 pub const ARMY_LINK: f32 = 16.0;
 pub const SHOOT_TICKS: u16 = 50;
+/// Bowmen stop to shoot (the owner, 2026-12-07: "run stop shot, run stop
+/// shoot and so on"): a company of them walking on with the dead in reach
+/// stands BOW_HALT_TICKS for its bows to loose, then walks the rest of
+/// SHOOT_TICKS, reloading on the way; a bowman on the move does not shoot.
+pub const BOW_HALT_TICKS: u64 = 20;
 /// (Since 2026-11-30, the owner: "make arrows move faster, too many misses!
 /// even some larger leniency": 6 px a tick and a hit within 4, 4 and 3
 /// before - of the arrows loosed in the tide's tests, 63% came down within
