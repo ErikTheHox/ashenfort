@@ -395,3 +395,100 @@ fn a_saved_wall_keeps_its_turrets_and_its_stairs() {
     let loaded = ashenfort::save::decode(&ashenfort::save::encode(&ashenfort::ui::Session::with_game(game, ashenfort::render::Camera { x: 512.0, y: 512.0, zoom: 1 }))).unwrap();
     assert_eq!(seen(&loaded.game), before, "the wall as it was saved");
 }
+
+/// A tower in hand over a corner's turret goes exactly onto it (the owner,
+/// 2026-12-07: "a tower can be placed exactly on top"), its door down the
+/// middle of the corner's inside, whether the inside is the narrow side of
+/// the corner or the wide one; beside the corner it stands on the wall as
+/// ever. Its crew goes in by that door and up, every step a walked one, and
+/// so do the bowmen of a company posted by it.
+#[test]
+fn a_tower_goes_exactly_onto_a_turret_and_is_manned() {
+    for (k, (ux, uy)) in [(0.342f32, 0.940f32), (0.0, 1.0), (-0.5, 0.866), (0.342, -0.940), (0.0, -1.0), (-0.5, -0.866)].into_iter().enumerate() {
+        let mut game = town(20 + k as u64);
+        game.add_settlers(30);
+        game.set_stock(Cargo::Food, 2_000);
+        let id = lay(&mut game, &[(300.0, 500.0), (500.0, 500.0), (500.0 + ux * 150.0, 500.0 + uy * 150.0)], 1.0);
+        let wall = game.lines[id as usize].clone().unwrap();
+        assert_eq!(wall.corners.len(), 1, "case {k}: a corner with its turret");
+        let c = wall.corners[0];
+        let on = game.fit_tower(pose(Kind::Tower, c.x + 8.0, c.y - 6.0, 0.0, 1.0));
+        assert_eq!((on.x, on.y), (c.x.floor() + 0.5, c.y.floor() + 0.5), "case {k}: exactly on the turret");
+        // (Its door on the inside: away from the side that faces the dead.)
+        let out = wall.facing(c.s - c.swing - 2.0);
+        assert!(on.dx * out.0 + on.dy * out.1 < -0.2, "case {k}: its door on the inside: {:.2},{:.2}, the wall facing {out:?}", on.dx, on.dy);
+        let beside = wall.point(c.s - c.reach() - 40.0, 0.0);
+        let by = game.fit_tower(pose(Kind::Tower, beside.0, beside.1 + 3.0, 0.0, 1.0));
+        assert!((by.x - beside.0).abs() < 2.0 && (by.y - beside.1).abs() < 2.0, "case {k}: beside the corner, on the wall there");
+        let t = game.place_built(on).unwrap_or_else(|e| panic!("case {k}: the tower on the turret: {e}"));
+        assert!(game.lines[id as usize].as_ref().unwrap().towers.contains(&t), "case {k}: the wall's tower");
+        let tp = game.buildings[t as usize].as_ref().unwrap().pose;
+        // No turret's stone left showing round it.
+        for (x, y) in [(c.x + 9.0, c.y), (c.x - 9.0, c.y), (c.x, c.y + 9.0), (c.x, c.y - 9.0)] {
+            assert!(tp.contains(x, y, 0.0), "case {k}: the tower over the whole turret");
+        }
+        let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+        let mut walk = |game: &mut Game, ticks: u32| {
+            for _ in 0..ticks {
+                game.tick();
+                for s in game.soldiers.iter().filter(|s| s.duty == Duty::Line) {
+                    if let Some(&(px, py)) = last.get(&s.id) {
+                        let step = (s.x - px).hypot(s.y - py);
+                        assert!(step <= s.pace() + 0.01, "case {k}: soldier {} jumped {step:.2} px at {:.1},{:.1}", s.id, s.x, s.y);
+                    }
+                    last.insert(s.id, (s.x, s.y));
+                }
+            }
+        };
+        // The bowmen of a company posted by it.
+        let g = game.place_built(pose(Kind::Garrison, 420.0, 700.0, 0.0, -1.0)).unwrap();
+        game.put(g, Cargo::Bows, 5);
+        game.put(g, Cargo::Arrows, 20);
+        game.apply(Command::Hire(g, 5, Arm::Bow)).unwrap();
+        walk(&mut game, DAY_TICKS / 2);
+        let company = game.companies[0].id;
+        let door = game.buildings[t as usize].as_ref().unwrap().door_px();
+        // (Sent to the ground before its door, clear of the wall.)
+        let before = (tp.x + tp.dx * 34.0, tp.y + tp.dy * 34.0);
+        game.apply(Command::Move(company, before)).unwrap_or_else(|e| panic!("case {k}: posted by the tower: {e}"));
+        walk(&mut game, 2500);
+        let up = game.soldiers.iter().filter(|s| tp.contains(s.x, s.y, 0.0)).count();
+        assert_eq!(up, 5, "case {k}: the posted bowmen up on the tower (its door {door:?})");
+        game.apply(Command::Move(company, (420.0, 740.0))).unwrap();
+        walk(&mut game, 1500);
+        // Its own crew.
+        game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
+        game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
+        game.apply(Command::Hire(t, 10, Arm::Bow)).unwrap();
+        walk(&mut game, DAY_TICKS / 2);
+        let crew: Vec<_> = game.soldiers.iter().filter(|s| s.garrison == t).collect();
+        assert_eq!(crew.len(), TOWER_ARCHERS, "case {k}: the crew raised");
+        for s in crew {
+            assert!(tp.contains(s.x, s.y, 0.0) && s.visible(), "case {k}: soldier {} up on the tower: {:.0},{:.0}", s.id, s.x, s.y);
+        }
+    }
+}
+
+/// Where a wall is run on from another's end at a sharp turn, a turret
+/// rounds the corner; carried straight on, or met along its length, none.
+#[test]
+fn walls_joined_end_to_end_at_a_sharp_turn_get_a_turret() {
+    let mut game = town(31);
+    lay(&mut game, &[(300.0, 500.0), (500.0, 500.0)], 1.0);
+    let corners = |g: &Game, id: u16| g.lines[id as usize].as_ref().unwrap().corners.clone();
+    let stone = |g: &Game, x: f32, y: f32| is_stone_wall(g.world.cover[g.world.idx(x as usize, y as usize)]);
+    // Before: the corner's outside is open ground.
+    assert!(!stone(&game, 508.0, 505.0));
+    let sharp = lay(&mut game, &[(500.0, 500.0), (470.0, 420.0)], 1.0);
+    let c = corners(&game, sharp);
+    assert_eq!(c.len(), 1, "a turret where it turns sharply out of the other's end");
+    assert!((c[0].x - 500.0).abs() < 1.0 && (c[0].y - 500.0).abs() < 1.0 && c[0].s == 0.0);
+    assert!(stone(&game, 508.0, 505.0), "its stones round the corner's outside");
+    let on = game.fit_tower(pose(Kind::Tower, 505.0, 497.0, 0.0, 1.0));
+    assert_eq!((on.x, on.y), (c[0].x.floor() + 0.5, c[0].y.floor() + 0.5), "a tower in hand goes onto it too");
+    let straight = lay(&mut game, &[(300.0, 500.0), (200.0, 500.0)], -1.0);
+    assert!(corners(&game, straight).is_empty(), "none carried straight on");
+    let met = lay(&mut game, &[(400.0, 420.0), (400.0, 500.0)], 1.0);
+    assert!(corners(&game, met).is_empty(), "none where a wall is met along its length");
+    assert_eq!(game.lines[met as usize].as_ref().unwrap().ends[1], End::Line(0));
+}

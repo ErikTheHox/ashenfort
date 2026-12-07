@@ -784,7 +784,16 @@ corner is a `Corner` (`Line::corners`, `Plan::corners`: place, `s`, and `swing`,
 length the turn takes); `plan_samples` lays `turret_material` over every pixel within `TURRET_R`
 of it, the turret's pixels joining the section at the corner's `s`, moves a gatehouse off a
 corner (`Corner::reach`) and sets no stair there. `Game::plan_path` snaps the two ends as
-`plan_line` does; a path closed on itself starts and ends halfway along its first length, so
+`plan_line` does - and an end run on from another wall's end at a turn sharper than
+`WALL_TURRET_COS` is a `Corner` too (`swing` 0): its turret is what lies outside the wall
+standing there, whose pixels are not touched; none where the wall carries straight on or
+meets another along its length. `fit_tower` sets a tower in hand whose place on the wall is
+within `TURRET_R` of a corner (any wall's) exactly on it, facing down the middle of the
+corner's inside (the two normals either side of the turn, added); at a join's corner as on
+the wall it was nearest. The door is `find_door`'s as ever, up to 16 px out: posted bowmen
+walk from it straight in toward the tower's middle and, once on it, to their corners
+(`war::to_place`: till 2026-12-07 only from within 7 px of the door, which a door far out in
+a corner is not). `plan_line` (one length, the older command) makes no corners; a path closed on itself starts and ends halfway along its first length, so
 its first point is turned as the others. One `outside` for the whole line: the side given
 (`Command::PlaceWall`), or `path_side` - the facing of a line an end runs on from, a ring's
 outward, else the side away from `centre()` for most of the samples. `raster` keeps its grid in
@@ -3675,7 +3684,8 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   `Renderer::strips` each line (`Game::lines`: a wall's, stakes') with a sample in view, and
   each finished bridge (`Strip::Line`, `Strip::Bridge`), and marks the pixels of their
   finished sections' pieces (`Building::line`) and of the moats in view 2 in `cut`, where no
-  picture has marked it 1.
+  picture has marked it 1. A corner's turret is not marked (since 2026-12-07): the strip is
+  only as wide as the wall, so the turret stays the frame's, as wall stairs do.
 - **Buildings** (`render/pictures.rs`, since 2026-12-05): `PICTURES` lists each building
   picture - its kind, its form (a cottage's shape, `Pose::house_shape`; any other kind's
   layout, `Pose::layout`) and a home's roof (`Building::style`, the tier less one), how many
