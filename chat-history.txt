@@ -5378,6 +5378,11 @@ the helth marker of the soldiers are way wayt way of [Image #1]
 now lets llokinto the cobblestone branch merge it in check it and give me an artifact for how it looks
   (Asked: the branch was a draft waiting for the owner's pick of three painted candidates, only "tight" in the repository and no PixelLab key on this machine - merge with tight, or hold for small or edgy. Merge with tight, as recommended.)
 
+== Session bcc64763 (2026-12-07) ==
+now look into the test suit, how can we improve performance of the test for ashenfort?
+lets do 1. for 2: - use one seed per size. - for the house test, we should be able to run that less times, and even with fewer run days. - the hunter test we should be able to runt that with fewer runs i think. - house holds have children, should be enough with 1 year instead of 2 yers. look into how to optimize the last 2 tests
+  (Asked: 1. cargo-nextest, the binaries' tests in one pool; 2. the heaviest tests do less. Both.)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
