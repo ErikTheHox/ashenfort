@@ -364,7 +364,8 @@ graded to 1.15 times the pixel art's spring colours, the cobbles halved (`ground
 The paving was made anew on 2026-12-06 as tight, slightly angular cobbles (the owner's,
 after an afternoon of cut setts; `cut-stone-road-plan.md`) by `tools/paint_paving.py tight`:
 a guide of cobbles as the pixel art lays them, about 5 world px across, on a grid that wraps,
-seamless over 64, in the old cobble texture's stone colours with dark joints and no earth;
+seamless over 64, in the old cobble texture's stone colours with dark joints and no earth
+(then halved and laid 2 by 2 on 2026-12-07, `paint_paving.py half`: stones about 2.5 world px);
 four of it painted
 by PixelLab's edit by text; the middle period cut out, its edges joined to what the painting
 runs on into past them, and laid 2 by 2.

@@ -23,6 +23,11 @@ printed or written anywhere.
 
 Run:
   python3 tools/paint_paving.py OUT.png PRESET [seed] [GUIDE.png]
+  python3 tools/paint_paving.py half IN.png OUT.png
+
+`half` (the owner, 2026-12-07: the stones half the size, twice as dense): a
+painting made as above shrunk to half and laid 2 by 2, so the stones are about
+2.5 world px; no PixelLab. `paving.png` is `tight`, seed 1, halved.
 """
 import math
 import os
@@ -124,9 +129,25 @@ def match(img, ref):
     return Image.merge("RGB", bands)
 
 
+def half(in_f, out_f):
+    """IN shrunk to half and laid 2 by 2: the same size, its stones half as big."""
+    img = Image.open(in_f).convert("RGB")
+    w, h = img.size
+    small = img.resize((w // 2, h // 2), Image.LANCZOS)
+    out = Image.new("RGB", (w, h))
+    for k in range(4):
+        out.paste(small, ((k % 2) * (w // 2), (k // 2) * (h // 2)))
+    out.save(out_f, optimize=True)
+    print(out_f)
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
+    if sys.argv[1] == "half":
+        if len(sys.argv) != 4:
+            sys.exit(__doc__)
+        return half(sys.argv[2], sys.argv[3])
     if len(sys.argv) < 3 or sys.argv[2] not in PRESETS:
         sys.exit(__doc__)
     out_f, (cols, rows, stray, joint, bevel, kind) = sys.argv[1], PRESETS[sys.argv[2]]
