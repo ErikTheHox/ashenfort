@@ -5384,6 +5384,11 @@ now lets llokinto the cobblestone branch merge it in check it and give me an art
 how is it going stuck?
 half the size of the cobble stone, i mean so it gets 2x dense, so the texture repeast ofthe i want the stone size smaller. like the "Small, not used: about 4.5 px, thinner joints" because of its smaller stone size.
   (Told: small is only about 10% smaller, half is about 2.5 px. Asked: the way - the tight painting shrunk to half and laid 2 by 2, no PixelLab; the pixel art - kept at 5 px. Both as recommended.)
+you can kill the shell it must be stuck
+make a release with the new cobbles
+  (Asked: the version - v0.3.2 as Cargo.toml has it, or v0.4.0. Answer: "lets skip releasing a new tag rightn ow".)
+is ther anything more in re texturing missing
+yes do 1 to 3, give me artifact if you want feadback
 
 == Session 1c73e538 (2026-12-07) ==
 lets work on ashenfort, how is the credit line for the pixel lab
@@ -6275,3 +6280,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 12:07 UTC  PR #386: The town hall's hire - and + step 1, Ctrl 5, Shift 10 (garrisons keep 5, Shift 10, Ctrl 25)
 2026-12-07 12:18 UTC  PR #385: Painted tools and loads: a pick, a hammer, a scythe, a saw, a paddle, knives, a peel, a pitchfork; a sack, a basket, meat, fish, a hide, stone, a bucket, a bundle
 2026-12-07 12:29 UTC  PR #387: Painted boats and the animals about the houses: rowing boats, upturned hulls, nets, hens, dogs, crows
+2026-12-07 14:06 UTC  PR #389: The painted paving pictures taken again - the half-size cobbles by day and under snow, plain and painted
