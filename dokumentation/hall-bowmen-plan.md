@@ -28,3 +28,11 @@ failed; the villagers take arrows only with a bow of their own.
 5. The starting arms put in the hall's stores with the rest of the settlers' goods.
 6. Tests: `tests/start.rs` (2 + 2, two companies, the arms in store), a bowman hired at the hall
    gets a bow and arrows. Docs: `gameplay.md`, `military.md`.
+
+## The hall's hire steps (the owner, 2026-12-07)
+
+"make town hall hire +- changes 1. ctr/shift do 5 or 10" - answers: the town hall only (garrisons
+keep 5, Shift 10, Ctrl 25); Ctrl and Shift together still all the way (60, or down to the least).
+
+On the town hall's panel `-` and `+` step 1, Ctrl 5, Shift 10, both all the way; its least company 1.
+`ui/army.rs` `army_act`, its test `shift_and_ctrl_step_further`, `military.md`.

@@ -5403,6 +5403,9 @@ in ashenfort how many militia does a player start wiht?
   (4: START_MILITIA in config.rs, raised at the town hall by found_town.)
 lets make the player start with 2 militia and 2 bowmen. bowmen can be hiered like in the town hall as well. give the town a full set for 4 miltia and 4 bowmen on the start.
   (Answers: the kit "On top (Recommended)" of the four who start armed; a full set "Arms + arrows (Recommended)": 4 wooden spears, 4 wooden shields, 4 bows and 12 sheaves of wooden arrows; the starting bowmen "Full wooden quiver (Recommended)".)
+  (Asked again: the hall's bows - "Reserve like militia (Recommended)". The arrows left out of that reserve after: their wood put 110 on every young town's plan.)
+make town hall hire +- changes 1. ctr/shift do 5 or 10
+  (Answers: "Town hall only" - garrisons keep 5, Shift 10, Ctrl 25; Ctrl+Shift "Keep it (Recommended)", all the way.)
 
 == What came of it: pull requests merged into main ==
 
