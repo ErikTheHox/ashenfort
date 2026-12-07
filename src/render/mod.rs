@@ -1516,6 +1516,7 @@ fn painted_strips(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut
             cut[fy as usize * fw + fx as usize] = 2;
         }
     };
+    let turrets: Vec<(f32, f32)> = game.lines.iter().flatten().flat_map(|l| l.corners.iter().map(|c| (c.x, c.y))).filter(|c| c.0 > x0 - 16.0 && c.0 < x1 + 16.0 && c.1 > y0 - 16.0 && c.1 < y1 + 16.0).collect();
     for (i, l) in game.lines.iter().enumerate() {
         let Some(l) = l else { continue };
         if !l.samples.iter().any(|p| p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) {
@@ -1525,8 +1526,9 @@ fn painted_strips(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut
             strips.push(Strip::Line(i as u16));
         }
         // (A corner's turret is the frame's: the strip is only as wide as
-        // the wall, and a round turret is not a length of it.)
-        let turret = |x: u16, y: u16| l.corners.iter().any(|c| (x as f32 + 0.5 - c.x).hypot(y as f32 + 0.5 - c.y) <= crate::config::TURRET_R);
+        // the wall, and a round turret is not a length of it. Any wall's:
+        // where a wall's end sits on this one, the turret is that wall's.)
+        let turret = |x: u16, y: u16| turrets.iter().any(|c| (x as f32 + 0.5 - c.0).hypot(y as f32 + 0.5 - c.1) <= crate::config::TURRET_R);
         for b in l.sections.iter().filter_map(|&b| game.buildings.get(b as usize)?.as_ref()).filter(|b| b.built) {
             for &(x, y, ..) in b.line.as_deref().map_or(&[][..], |p| &p.px) {
                 if !turret(x, y) {

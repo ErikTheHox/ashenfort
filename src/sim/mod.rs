@@ -3740,6 +3740,10 @@ impl Game {
                 Some(p) => p.unstamp(&mut self.world),
                 None => b.pose.unstamp_as(&mut self.world, !untouched),
             }
+            // (A turret where the wall sat on another, its own stones gone.)
+            if let Some(p) = b.line.as_deref().filter(|_| b.kind().wall_line()) {
+                self.lower_turrets(p.line);
+            }
             self.stamp_deck(&b.deck, false);
             self.rebuild_nav_around(&b.pose);
         }
@@ -3787,6 +3791,13 @@ impl Game {
     /// this build keeps whole made whole: the work order holds every trade
     /// once, the searches one for each kind. How many buildings went.
     pub fn after_load(&mut self, lost: &[bool], map_changed: bool) -> usize {
+        let gone = self.after_load_first(lost, map_changed);
+        // (Once what was lost is down and the map's buildings are back.)
+        self.raise_join_turrets();
+        gone
+    }
+
+    fn after_load_first(&mut self, lost: &[bool], map_changed: bool) -> usize {
         let present: Vec<u16> = (0..self.buildings.len() as u16).filter(|&i| self.buildings[i as usize].is_some()).collect();
         let mut gone = 0;
         for (&i, _) in present.iter().zip(lost).filter(|&(_, &l)| l) {

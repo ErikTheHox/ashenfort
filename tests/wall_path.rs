@@ -470,7 +470,7 @@ fn a_tower_goes_exactly_onto_a_turret_and_is_manned() {
 }
 
 /// Where a wall is run on from another's end at a sharp turn, a turret
-/// rounds the corner; carried straight on, or met along its length, none.
+/// rounds the corner; carried straight on, none.
 #[test]
 fn walls_joined_end_to_end_at_a_sharp_turn_get_a_turret() {
     let mut game = town(31);
@@ -488,7 +488,155 @@ fn walls_joined_end_to_end_at_a_sharp_turn_get_a_turret() {
     assert_eq!((on.x, on.y), (c[0].x.floor() + 0.5, c[0].y.floor() + 0.5), "a tower in hand goes onto it too");
     let straight = lay(&mut game, &[(300.0, 500.0), (200.0, 500.0)], -1.0);
     assert!(corners(&game, straight).is_empty(), "none carried straight on");
-    let met = lay(&mut game, &[(400.0, 420.0), (400.0, 500.0)], 1.0);
-    assert!(corners(&game, met).is_empty(), "none where a wall is met along its length");
-    assert_eq!(game.lines[met as usize].as_ref().unwrap().ends[1], End::Line(0));
+}
+
+/// Every centre pixel of wall `id` from `a` to `b` along it that is not
+/// standing stone.
+fn gaps(game: &Game, id: u16, a: f32, b: f32) -> Vec<(u16, u16)> {
+    let l = game.lines[id as usize].as_ref().unwrap();
+    (0..=((b - a) as i32)).map(|k| l.point(a + k as f32, 0.0)).filter(|p| !is_stone_wall(game.world.cover[game.world.idx(p.0 as usize, p.1 as usize)])).map(|p| (p.0 as u16, p.1 as u16)).collect()
+}
+
+/// Is every pixel within `r` of `(x, y)` standing stone?
+fn disc(game: &Game, (x, y): P, r: f32) -> bool {
+    (-12..=12).all(|dy| (-12..=12).all(|dx| {
+        let (px, py) = (x as i32 + dx, y as i32 + dy);
+        (px as f32 + 0.5 - x).hypot(py as f32 + 0.5 - y) > r || is_stone_wall(game.world.cover[game.world.idx(px as usize, py as usize)])
+    }))
+}
+
+/// A long wall, then a U added onto it (the owner, 2026-12-07: "small
+/// towers on those overlaps"): a turret where each foot of the U sits on
+/// the long wall, whole - the long wall's stones there laid as the
+/// turret's, never taken up: while the U is only marked out the long wall
+/// stands unbroken. A tower in hand goes exactly onto such a turret and can
+/// be built there. Pulled down again, the U leaves the long wall as it was;
+/// the long wall pulled down under a foot leaves the U standing.
+#[test]
+fn a_wall_added_onto_another_gets_a_small_tower_at_each_foot() {
+    let cover = |g: &Game| -> Vec<u8> { (488..=512).flat_map(|y| (300..=600).map(move |x| (x, y))).map(|(x, y)| g.world.cover[g.world.idx(x, y)]).collect() };
+    let feet = [(380.0, 500.0), (500.0, 500.0)];
+    // The long wall, and the U marked out on it (`up`: on the side the long
+    // wall faces; else on its inside).
+    let marked = |up: bool| {
+        let y = if up { 430.0 } else { 570.0 };
+        let mut game = town(41);
+        let long = lay(&mut game, &[(300.0, 500.0), (600.0, 500.0)], 1.0);
+        let before = cover(&game);
+        assert!(!disc(&game, feet[0], 10.0), "no turret yet");
+        game.apply(Command::PlaceWall(Kind::StoneWall, vec![feet[0], (380.0, y), (500.0, y), feet[1]], 1.0)).unwrap();
+        let u = game.lines.len() as u16 - 1;
+        (game, long, u, before)
+    };
+    let pull = |game: &mut Game, i: u16| {
+        let px = game.buildings[i as usize].as_ref().unwrap().line.as_ref().unwrap().px.clone();
+        let (x, y, ..) = px[px.len() / 2];
+        game.bulldoze(x as f32 + 0.5, y as f32 + 0.5).unwrap();
+    };
+    for up in [false, true] {
+        // Marked out: the long wall unbroken, the turrets' stones in it.
+        let (mut game, long, u, before) = marked(up);
+        assert_eq!(gaps(&game, long, 0.0, 300.0), [], "up {up}: the long wall whole while the U goes up");
+        assert!(cover(&game) != before, "up {up}: its stones under the turrets laid anew");
+        let l = game.lines[u as usize].clone().unwrap();
+        assert_eq!(l.corners.len(), 4, "up {up}: the U's two corners and its two feet: {:?}", l.corners);
+        assert!(game.lines[long as usize].as_ref().unwrap().corners.is_empty());
+        for i in l.sections.clone() {
+            game.finish(i);
+        }
+        for f in feet {
+            assert!(disc(&game, f, TURRET_R - 0.5), "up {up}: a whole turret at the foot {f:?}");
+        }
+        assert_eq!(gaps(&game, long, 0.0, 300.0), []);
+        // A tower in hand exactly on a foot's turret, facing the long wall's inside.
+        let on = game.fit_tower(pose(Kind::Tower, feet[0].0 + 5.0, feet[0].1 - 4.0, 0.0, 1.0));
+        assert_eq!((on.x, on.y), (feet[0].0.floor() + 0.5, feet[0].1.floor() + 0.5), "up {up}: a tower in hand exactly on it");
+        // (Its door on the long wall's inside: straight in, or - the U's
+        // leg standing there - into the corner beside the leg.)
+        let out = game.lines[long as usize].as_ref().unwrap().facing(80.0);
+        assert!(on.dx * out.0 + on.dy * out.1 < -0.6, "up {up}: facing the long wall's inside: {:.2},{:.2}", on.dx, on.dy);
+        // The U pulled down: the long wall as it was before it.
+        for i in l.sections.clone() {
+            pull(&mut game, i);
+        }
+        assert_eq!(gaps(&game, long, 0.0, 300.0), []);
+        assert!(cover(&game) == before, "up {up}: the long wall's stones as they were");
+        assert!(game.lines[u as usize].as_ref().is_none_or(|l| l.corners.iter().all(|c| c.swing > 0.0) && l.taken.is_empty()));
+
+        // The long wall's section under a foot pulled down: the U stands.
+        let (mut game, long, u, _) = marked(up);
+        let l = game.lines[u as usize].clone().unwrap();
+        for i in l.sections.clone() {
+            game.finish(i);
+        }
+        let under = *game.lines[long as usize].as_ref().unwrap().sections.iter().find(|&&b| game.buildings[b as usize].as_ref().unwrap().line.as_ref().unwrap().holds(feet[1].0 as i32 + 14, feet[1].1 as i32)).unwrap();
+        pull(&mut game, under);
+        assert_eq!(gaps(&game, u, 14.0, l.len - 14.0), [], "up {up}: the U whole beyond the long wall");
+
+        // And a tower built on a foot's turret.
+        let (mut game, _, u, _) = marked(up);
+        for i in game.lines[u as usize].clone().unwrap().sections {
+            game.finish(i);
+        }
+        let on = game.fit_tower(pose(Kind::Tower, feet[0].0 + 5.0, feet[0].1 - 4.0, 0.0, 1.0));
+        match game.place_built(on) {
+            Ok(_) => {}
+            // (Its door would be between the U's legs and the long wall:
+            // there is ground there, 100 px of it.)
+            Err(e) => panic!("up {up}: the tower on the foot's turret: {e}"),
+        }
+    }
+}
+
+/// A save from before 2026-12-07 has the long wall and its U as lengths
+/// laid one by one, joined, with no turret: loaded, each end that sits on
+/// another wall gets its turret - the U's feet, and its corners - and a
+/// second load changes nothing. The stairs such a save's walls were laid
+/// with keep their stones. Where one length carries straight on from
+/// another, none.
+#[test]
+fn an_old_saves_joined_walls_get_their_small_towers_on_loading() {
+    let mut game = town(43);
+    let mut ids = Vec::new();
+    for (a, b) in [((300.0, 500.0), (600.0, 500.0)), ((380.0, 500.0), (380.0, 430.0)), ((380.0, 430.0), (500.0, 430.0)), ((500.0, 430.0), (500.0, 500.0)), ((600.0, 500.0), (680.0, 500.0))] {
+        game.apply(Command::PlaceLine(Kind::StoneWall, a, None, b, false)).unwrap();
+        ids.push(game.lines.len() as u16 - 1);
+    }
+    let sections: Vec<u16> = game.lines.iter().flatten().flat_map(|l| l.sections.clone()).collect();
+    for i in sections {
+        game.finish(i);
+    }
+    // A stair of the old kind on the first leg, by its foot.
+    let leg = game.lines[ids[1] as usize].clone().unwrap();
+    let st = 12.0;
+    let steps = wall::stair_pixels(&leg.samples, st, -leg.outside, WALL_WIDTH, 0.0);
+    let at = leg.point(st, 0.0);
+    let section = *leg.sections.iter().find(|&&b| game.buildings[b as usize].as_ref().unwrap().line.as_ref().unwrap().holds(at.0 as i32, at.1 as i32)).unwrap();
+    let piece = game.buildings[section as usize].as_mut().unwrap().line.as_mut().unwrap();
+    piece.px.retain(|&(x, y, ..)| !steps.iter().any(|s| (s.0, s.1) == (x, y)));
+    piece.px.extend(steps.iter().map(|&(x, y, m)| (x, y, m, 0)));
+    piece.px.sort_by_key(|&(x, y, ..)| (y, x));
+    let piece = piece.clone();
+    piece.stamp(&mut game.world, 1.0);
+    game.lines[ids[1] as usize].as_mut().unwrap().stairs.push(st);
+    assert!(game.lines.iter().flatten().all(|l| l.corners.is_empty()), "as the save has them: no turret");
+    assert!(!disc(&game, (380.0, 500.0), 10.0));
+
+    game.after_load(&[], false);
+    let turrets: Vec<(f32, f32)> = game.lines.iter().flatten().flat_map(|l| l.corners.iter().map(|c| (c.x.round(), c.y.round()))).collect();
+    for at in [(380.0, 500.0), (500.0, 500.0), (380.0, 430.0), (500.0, 430.0)] {
+        assert!(turrets.contains(&at), "a turret at {at:?}: {turrets:?}");
+    }
+    assert_eq!(turrets.len(), 4, "and none where the last length carries straight on: {turrets:?}");
+    for at in [(500.0, 500.0), (380.0, 430.0), (500.0, 430.0)] {
+        assert!(disc(&game, at, TURRET_R - 0.5), "a whole turret at {at:?}");
+    }
+    assert_eq!(gaps(&game, ids[0], 0.0, 300.0), [], "the long wall whole");
+    for &(x, y, m) in &steps {
+        assert_eq!(game.world.cover[game.world.idx(x as usize, y as usize)], m, "the old stair's step at {x},{y} as it was");
+    }
+    // Loaded again: nothing more.
+    let (cover, lines) = (game.world.cover.clone(), game.lines.iter().flatten().map(|l| (l.corners.clone(), l.taken.clone())).collect::<Vec<_>>());
+    game.after_load(&[], false);
+    assert!(game.world.cover == cover && game.lines.iter().flatten().map(|l| (l.corners.clone(), l.taken.clone())).collect::<Vec<_>>() == lines, "a second load changes nothing");
 }
