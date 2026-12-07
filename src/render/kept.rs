@@ -31,6 +31,10 @@ use crate::config::{IN_BROWSER, KEPT_ROUND, KEPT_TILE};
 use crate::sim::Game;
 use rayon::prelude::*;
 
+/// How many tiles round the view are kept made ahead. None in a browser:
+/// its buffers are a power of two across, and two tiles more would double
+/// them (a 4K frame's 4096 to 8192, past many a card's largest texture).
+const RING: i32 = if IN_BROWSER { 0 } else { 1 };
 const T: usize = KEPT_TILE;
 
 /// What a tile's place in the buffers holds.
@@ -155,7 +159,7 @@ impl Kept {
     pub fn view_tiles(&self) -> Vec<((i32, i32), u32)> {
         let ((x0, x1), (y0, y1)) = Self::view(self.at, self.frame);
         let seen = move |(tx, ty): (i32, i32)| tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1;
-        (y0 - 1..=y1 + 1).flat_map(|ty| (x0 - 1..=x1 + 1).map(move |tx| (tx, ty))).filter(|&tile| seen(tile) || self.holds(tile)).map(|tile| (tile, self.slots[self.slot(tile)].stamp)).collect()
+        (y0 - RING..=y1 + RING).flat_map(|ty| (x0 - RING..=x1 + RING).map(move |tx| (tx, ty))).filter(|&tile| seen(tile) || self.holds(tile)).map(|tile| (tile, self.slots[self.slot(tile)].stamp)).collect()
     }
 
     /// Which of the land's codes the frame's tiles bear (bit c).
@@ -187,8 +191,8 @@ impl Kept {
         let z = cam.zoom;
         // (A tile more than the frame is across: it does not begin on one.)
         let fit = |n: usize| {
-            // (And one more on either side, made ahead: `KEPT_AHEAD`.)
-            let tiles = n.div_ceil(T) + 3;
+            // (And one more on either side, made ahead: `RING`.)
+            let tiles = n.div_ceil(T) + 1 + 2 * RING as usize;
             // (A browser's textures repeat only at a power of two.)
             if IN_BROWSER { tiles.next_power_of_two() } else { tiles }
         };
@@ -214,8 +218,8 @@ impl Kept {
             for (x, y, r) in [was, is].into_iter().flatten().map(|s| s.1) {
                 let span = (T as i32 * z) as f32;
                 let tile = |v: f32| (v / span).floor() as i32;
-                for ty in tile(y - r).max(y0 - 1)..=tile(y + r).min(y1 + 1) {
-                    for tx in tile(x - r).max(x0 - 1)..=tile(x + r).min(x1 + 1) {
+                for ty in tile(y - r).max(y0 - RING)..=tile(y + r).min(y1 + RING) {
+                    for tx in tile(x - r).max(x0 - RING)..=tile(x + r).min(x1 + RING) {
                         let slot = self.slot((tx, ty));
                         self.slots[slot].urgent = true;
                     }
@@ -245,7 +249,7 @@ impl Kept {
         // And ahead of the view, the ring of tiles round it, a few a frame:
         // gliding, a row of them comes into view made already - made as it
         // came, thirty at once, it was a frame twice as long every time.
-        let ring = (y0 - 1..=y1 + 1).flat_map(|ty| (x0 - 1..=x1 + 1).map(move |tx| (tx, ty))).filter(|&(tx, ty)| tx < x0 || tx > x1 || ty < y0 || ty > y1);
+        let ring = (y0 - RING..=y1 + RING).flat_map(|ty| (x0 - RING..=x1 + RING).map(move |tx| (tx, ty))).filter(|&(tx, ty)| tx < x0 || tx > x1 || ty < y0 || ty > y1);
         let ahead: Vec<(i32, i32)> = ring
             .filter(|&tile| {
                 let s = self.slots[self.slot(tile)];

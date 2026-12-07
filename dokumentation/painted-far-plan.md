@@ -299,11 +299,21 @@ each row of them came into view bare and was painted at once. Now:
   of making every neighbour of a new tile again at once) and a tile round the view have their
   masks made 12 a frame; only a tile in view made since is done at once.
 
-Gliding, ms a frame and the slowest in a hundred: 4:1 7.3 and 18 (was 27); 2:1 10.4 and 21
-(27); 1:1 16.5 and 24 (15.5 and 31); 1:2 13.6 and 17 (12.4 and 22); 1:4 9.2 and 14 (18);
-1:8 7.3 and 12 (13).
+(In a browser no ring: its buffers are a power of two across, and two tiles more would double
+them.)
+
+Gliding at the keys' speed, the slowest frame in a hundred, ms, main's code against this, two
+runs of each: 4:1 17 against 17 to 20 (no gain); 2:1 25 against 20; 1:1 31 against 24 to 28;
+1:2 21 to 27 against 17 to 18; 1:4 15 to 17 against 13 to 14; 1:8 11 to 13 against 12; the
+magnified view 30 either way. The mean at 1:1 half a millisecond more (15.9 to 16.1 - 16.6):
+the tiles made ahead. Six tiles ahead a frame measured no better than twelve. Held back as in
+play, gliding: 59 a second in every view but 1:1, 55 there (the slowest in a hundred 28 ms).
 
 **Still open**:
+- Gliding at 1:1 still hitches: the slowest frame in a hundred 24 to 28 ms against a mean of
+  16, 20 at 2:1 against 10.5, 30 in the magnified view. The slowest 1:1 frame still spends
+  11 ms on the trees' pieces (a quarter share does not keep up over thick forest) and makes
+  30 tiles; by day and in winter the mean itself is over 16.6 ms.
 
 - The step of the zoom, above: the tiles of the steps to either side made ahead, or the old
   step's shown stretched till the new one's are made.
