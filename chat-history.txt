@@ -6301,3 +6301,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 14:46 UTC  PR #391: More danger: summoner camps whose summoned mass marches on the town, marked from the start; noise that riles a lair onto the works; villagers cut down rising where they fell
 2026-12-07 14:47 UTC  PR #392: The painted stone road's winter look left as is (mostly bare stone, a walked road), and the half-size painted stones kept - the owner's answers recorded
 2026-12-07 19:51 UTC  PR #393: The dead and soldiers wade a stream too thin to shut its cells - a lair's giants and skeletons chasing the owner's bowmen stood in a heap on the bank of a stream a pixel across rock
+2026-12-07 20:32 UTC  PR #395: Walls rework researched - why a drawn wall's faces flip, a prototype of one continuous wall per drawn path with rounded corners and corner turrets, and the questions for the owner (walls-plan.md, section 10)
