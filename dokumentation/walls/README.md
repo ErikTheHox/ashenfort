@@ -17,5 +17,10 @@ From the headless `walls` scenario (`--scenario walls`), 2026-11-18, 6x.
   it was laid with: one built, at the top left, as the wall's own stairs look; one marked out
   at the middle, the pale patch on the inside face, going up.
 
+- `rework_zigzag.png`, `rework_gentle.png`, `rework_fort.png` - the rework's prototype
+  (2026-12-07, a throwaway scenario, nothing of it in the game): the same clicks laid four
+  ways, 4x - 1 today, 2 smooth everywhere, 3 smooth with a turret at a sharp corner, 4 through
+  the points with a turret at a sharp corner. See [walls-plan.md](../walls-plan.md), section 10.
+
 See [military.md](../military.md) (Orders: `MOVE` onto a wall) and
 [walls-plan.md](../walls-plan.md).
