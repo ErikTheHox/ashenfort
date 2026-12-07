@@ -279,6 +279,24 @@ pub const GOOD_HIDE: u8 = 10;
 pub const GOOD_BREAD: u8 = 11;
 pub const GOOD_IRON: u8 = 12;
 pub const GOOD_BASKET: u8 = 13;
+/// `Beast::kind`: a thing by a door, or a smithy's anvil (2026-12-07,
+/// `Pose::yard_things`) - drawn as a good is, its look in `pick` (a barrel,
+/// a crate, an open crate of stone, a basket: the goods' own looks; the
+/// rest `THING_BENCH` and on), `load` a bench's darker wood or a table's
+/// warmer, with no shadow
+/// of its own: the frame casts the hour's shadow of its pixels.
+pub const THING: u8 = 19;
+pub const THING_BENCH: u8 = 14;
+pub const THING_WASHING: u8 = 15;
+pub const THING_HAY: u8 = 16;
+pub const THING_TROUGH: u8 = 17;
+pub const THING_WOODPILE: u8 = 18;
+pub const THING_BLOCK: u8 = 19;
+pub const THING_HIVE: u8 = 20;
+pub const THING_TABLE: u8 = 21;
+pub const THING_SEAT: u8 = 22;
+pub const THING_RACK: u8 = 23;
+pub const THING_ANVIL: u8 = 24;
 
 /// The heading (radians, 0 east, y down) of a facing.
 pub fn heading(face: u8) -> f32 {

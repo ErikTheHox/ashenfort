@@ -18,7 +18,7 @@ pub mod pictures;
 use crate::peaks;
 use crate::config::{ZOOMS, PASS_SHARE, HORSES_PER_MINE, NODE_REACH, SULPHUR_PIT, OLD_RUT, RUT_SHOW, ROCK_WORN_DARK, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
 use crate::rng::{hash01, hash2, smoothstep, tile_noise};
-use crate::sim::building::{Kind, Labour, NONE};
+use crate::sim::building::{Kind, Labour, Pose, Thing, NONE};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::sim::sweep::Task;
@@ -688,6 +688,9 @@ impl Renderer {
         }
         sails_pass(game, cam, self.time, frame);
         yards_pass(game, cam, self.painted, beasts.as_deref_mut(), frame);
+        if let Some(out) = beasts.as_deref_mut() {
+            things_pass(game, cam, (frame.w, frame.h), out);
+        }
         piles_pass(game, cam, beasts.as_deref_mut(), frame);
         stacks_pass(game, cam, beasts.as_deref_mut(), frame);
         ballistas_pass(game, cam, frame);
@@ -783,6 +786,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     // beds or yards; but a door, a window or a rune lit at night, embers and
     // where a fire has burnt it to ash), what stands finished of a wall,
     // stakes, a moat's water or a bridge in view (`cut` 2, `strip_cover`), a
+    // thing by a door painted at the nearest view (`cut` 4, `things_pass`), a
     // field's crop or stubble, a kitchen garden and a work floor are holes in
     // the frame, white but for the shading of the slopes and the shadows on
     // them: the light that falls on the painting there. (Water drawn bright,
@@ -795,6 +799,7 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
             || matches!(cov, M_YARD | C_STUBBLE | C_GARDEN | M_GARDEN)
             || (cut == 1 && stands_up(cov) && (!floor(cov) || is_quarry(cov)) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
             || (cut == 3 && stands_up(cov) && !matches!(cov, M_EMBER | M_ASH))
+            || cut == 4
             || (cov == C_NONE
                 && painted_ground(w.ground[i])
                 && (!matches!(w.ground[i], G_WATER | G_DEEP | G_SEA) || glint(scene, x, y, w.ground[i], 0).is_none())));
@@ -1359,7 +1364,8 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
 
 /// Painted, the buildings in view drawn as pictures (`pictures::placed`):
 /// where each lies, and its footprint's pixels in the frame (`cut`, 1; a
-/// site's, all of it, 3).
+/// site's, all of it, 3). At the nearest view the pixels of the things by
+/// their doors the window paints (`whole_things`) too, 4.
 fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut [u8], placed: &mut Vec<pictures::Placed>) {
     cut.fill(0);
     let (ox, oy) = cam.origin(fw, fh);
@@ -1389,6 +1395,105 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
             if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
                 cut[fy as usize * fw + fx as usize] = if site { 3 } else { 1 };
             }
+        });
+    }
+    if cut.is_empty() || z != 1 {
+        return;
+    }
+    for b in game.buildings.iter().flatten() {
+        let reach = b.pose.reach_all() + 2.0;
+        if b.pose.x + reach < ox as f32 || b.pose.x - reach > x1 || b.pose.y + reach < oy as f32 || b.pose.y - reach > y1 {
+            continue;
+        }
+        whole_things(&game.world, &b.pose, |_, _, px| {
+            for &(x, y) in px {
+                let (fx, fy) = (x - ox, y - oy);
+                if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
+                    cut[fy as usize * fw + fx as usize] = 4;
+                }
+            }
+        });
+    }
+}
+
+/// Calls `f(thing, across, pixels)` for each thing by a building's door
+/// (`Pose::yard_things`), each of a farm's hives and a smithy's anvil
+/// (`Pose::anvil`) that stands whole on the map - every pixel of it as it
+/// was stamped, none left out for a door's cell or under another building,
+/// a farm's hives once set out: what it is, whether its long side lies
+/// along the building's v, and its pixels.
+fn whole_things(w: &World, pose: &Pose, mut f: impl FnMut(Thing, bool, &[(i32, i32)])) {
+    let stamped = |x: i32, y: i32, m: &[u8]| w.inside(x, y) && m.contains(&w.cover[y as usize * w.size + x as usize]);
+    // (Each pixel: its thing's number, the thing, which way, where, whether stamped.)
+    let mut all: Vec<(u16, Thing, bool, (i32, i32), bool)> = Vec::new();
+    pose.yard_things(|x, y, m, piece| {
+        if let Some(p) = piece {
+            all.push((p.n, p.thing, p.across, (x, y), stamped(x, y, &[m])));
+        }
+    });
+    if pose.kind == Kind::Farm {
+        let mut k = 0u16;
+        pose.hives(|x, y, _| {
+            all.push((u16::MAX - 4 + k / 9, Thing::Hive, false, (x, y), stamped(x, y, &[M_HIVE, M_HIVE + 1])));
+            k += 1;
+        });
+    }
+    pose.anvil(|x, y| all.push((u16::MAX, Thing::Anvil, pose.yard_turned(), (x, y), stamped(x, y, &[M_ORE]))));
+    let mut px = Vec::new();
+    for run in all.chunk_by(|a, b| a.0 == b.0) {
+        if run.iter().all(|p| p.4) {
+            px.clear();
+            px.extend(run.iter().map(|p| p.3));
+            f(run[0].1, run[0].2, &px);
+        }
+    }
+}
+
+/// Painted, at the nearest view: the things by the doors in view and the
+/// smithies' anvils (`whole_things`), each its picture over the hole the
+/// frame leaves for it (`cut` 4) - in the middle of its pixels, its long
+/// side along theirs and as long as `Pose::yard` stamps it, a little more
+/// (`figure::THING`).
+fn things_pass(game: &Game, cam: &Camera, (fw, fh): (usize, usize), out: &mut Vec<figure::Beast>) {
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let (ox, oy) = cam.origin(fw, fh);
+    let (x1, y1) = ((ox + fw as i32 * cam.zoom) as f32, (oy + fh as i32 * cam.zoom) as f32);
+    for b in game.buildings.iter().flatten() {
+        let p = &b.pose;
+        let reach = p.reach_all() + 2.0;
+        if p.x + reach < ox as f32 || p.x - reach > x1 || p.y + reach < oy as f32 || p.y - reach > y1 {
+            continue;
+        }
+        whole_things(&game.world, p, |thing, across, px| {
+            let n = px.len() as f32;
+            let (sx, sy) = px.iter().fold((0.0, 0.0), |(sx, sy), &(x, y)| (sx + x as f32 + 0.5, sy + y as f32 + 0.5));
+            // Its look; how many pixels long `Pose::yard` stamps it (a bench
+            // or a seat a pixel wide, as many as it has); how much of the
+            // picture's width its plan fills (`tools/people_plans.py`, of
+            // 128); the rack turned round, its pole by the house; a dark
+            // bench darker, an alehouse's table warmer than its pale picture.
+            let (pick, long, wide, turn, load) = match thing {
+                Thing::Barrel => (figure::GOOD_BARREL, 2.0, 108.0, 0.0, None),
+                Thing::WaterBarrel => (figure::GOOD_BARREL, 3.0, 108.0, 0.0, None),
+                Thing::Crate => (figure::GOOD_CRATE, 3.0, 108.0, 0.0, None),
+                Thing::StoneCrate => (figure::GOOD_OPEN_CRATE, 3.0, 108.0, 0.0, Some(figure::STONE_LOAD)),
+                Thing::Basket => (figure::GOOD_BASKET, 3.0, 108.0, 0.0, None),
+                Thing::Bench => (figure::THING_BENCH, n, 120.0, 0.0, None),
+                Thing::DarkBench => (figure::THING_BENCH, n, 120.0, 0.0, Some([84, 62, 44])),
+                Thing::WashingLine => (figure::THING_WASHING, 9.0, 120.0, 0.0, None),
+                Thing::HayBale => (figure::THING_HAY, 2.0, 76.0, 0.0, None),
+                Thing::Trough => (figure::THING_TROUGH, 6.0, 120.0, 0.0, None),
+                Thing::Woodpile => (figure::THING_WOODPILE, 12.0, 128.0, 0.0, None),
+                Thing::ChoppingBlock => (figure::THING_BLOCK, 3.0, 104.0, 0.0, None),
+                Thing::Hive => (figure::THING_HIVE, 3.0, 104.0, 0.0, None),
+                Thing::AleTable => (figure::THING_TABLE, 4.0, 124.0, 0.0, Some([130, 96, 64])),
+                Thing::LogSeat => (figure::THING_SEAT, n, 120.0, 0.0, None),
+                Thing::SmokingRack => (figure::THING_RACK, 7.0, 120.0, PI, None),
+                Thing::Anvil => (figure::THING_ANVIL, 2.0, 120.0, 0.0, None),
+            };
+            let heading = p.dy.atan2(p.dx) - if across { FRAC_PI_2 } else { 0.0 } + turn;
+            let scale = (long + 0.3) * 128.0 / wide;
+            out.push(figure::Beast { x: sx / n, y: sy / n, heading, kind: figure::THING, pick, scale, load, lift: 0.0, club: 0.0 });
         });
     }
 }

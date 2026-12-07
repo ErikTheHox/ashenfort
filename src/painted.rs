@@ -582,6 +582,24 @@ const BARREL: usize = 69;
 const LOAVES: usize = 70;
 const INGOTS: usize = 71;
 const LOOSE_OWN: [f32; 3] = [144.0, 137.0, 125.0];
+/// The things by the doors and a smithy's anvil (2026-12-07,
+/// `figure::THING`): a bench (a dark one tinted: `BENCH_OWN`), a washing
+/// line, a hay bale, a trough, a woodpile, a chopping block, a hive, an
+/// alehouse's table and benches (warmer: `TABLE_OWN`), a fire pit's log seat, a smoking rack, an
+/// anvil; barrels, crates and baskets the goods' pictures.
+const BENCH: usize = 72;
+const WASHING: usize = 73;
+const HAY_BALE: usize = 74;
+const TROUGH: usize = 75;
+const WOODPILE: usize = 76;
+const BLOCK: usize = 77;
+const HIVE: usize = 78;
+const ALE_TABLE: usize = 79;
+const LOG_SEAT: usize = 80;
+const RACK: usize = 81;
+const ANVIL: usize = 82;
+const BENCH_OWN: [f32; 3] = [127.0, 105.0, 81.0];
+const TABLE_OWN: [f32; 3] = [143.0, 127.0, 109.0];
 /// The necromancer's light at its staff's head: its colour, and how many
 /// world pixels across, flaring while it raises the fallen; a pale core a
 /// world pixel and a bit across in its middle (the frame's bright pixel).
@@ -2316,8 +2334,9 @@ impl Painted {
             let lit = Color::new(light[0], light[1], light[2], 1.0);
             let shade = Color::new(0.0, 0.0, 0.0, 0.3);
             // A good lying out: its picture, `scale` world pixels across, a
-            // sack, a heap or a crate's contents tinted to it.
-            if b.kind == figure::GOOD {
+            // sack, a heap or a crate's contents tinted to it. A thing by a
+            // door the same, with no shadow: the frame's falls round it.
+            if b.kind == figure::GOOD || b.kind == figure::THING {
                 let (k, own) = match b.pick {
                     figure::GOOD_SACK => (SACK, Some(SACK_OWN)),
                     figure::GOOD_BARREL => (BARREL, None),
@@ -2332,6 +2351,17 @@ impl Painted {
                     figure::GOOD_BREAD => (LOAVES, None),
                     figure::GOOD_IRON => (INGOTS, None),
                     figure::GOOD_BASKET => (BASKET, None),
+                    figure::THING_BENCH => (BENCH, Some(BENCH_OWN)),
+                    figure::THING_WASHING => (WASHING, None),
+                    figure::THING_HAY => (HAY_BALE, None),
+                    figure::THING_TROUGH => (TROUGH, None),
+                    figure::THING_WOODPILE => (WOODPILE, None),
+                    figure::THING_BLOCK => (BLOCK, None),
+                    figure::THING_HIVE => (HIVE, None),
+                    figure::THING_TABLE => (ALE_TABLE, Some(TABLE_OWN)),
+                    figure::THING_SEAT => (LOG_SEAT, None),
+                    figure::THING_RACK => (RACK, None),
+                    figure::THING_ANVIL => (ANVIL, None),
                     _ => (CRATE, None),
                 };
                 let tinted = |own: [f32; 3]| {
@@ -2340,7 +2370,9 @@ impl Painted {
                 };
                 let side = b.scale;
                 let fall = if side < 2.0 { 0.25 } else { 0.5 };
-                part(cell(k), (b.x + fall, b.y + fall), (side, side), b.heading, shade);
+                if b.kind == figure::GOOD {
+                    part(cell(k), (b.x + fall, b.y + fall), (side, side), b.heading, shade);
+                }
                 part(cell(k), (b.x, b.y), (side, side), b.heading, own.map_or(lit, tinted));
                 if b.pick == figure::GOOD_OPEN_CRATE {
                     // (Its goods heaped inside it, in their colour.)

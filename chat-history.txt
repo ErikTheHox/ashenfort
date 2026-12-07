@@ -5399,6 +5399,7 @@ lets start the renderings for soldiers, and the skeleton army
   (Answers: the dead - "All of the dead (Recommended)": soldiers, then the armoured skeleton and the necromancer, then the giant, the hound, the bloated dead and the crow, a PR each; armour - "Own painted bodies (Recommended)", mail and leather.)
 lets start texturing wild animals, fishing boats, vilagers tools and loads. also do the small things on yards and work areas
   (Told: no wild animals but hens, dogs, cats' eyes at night and crows; yards and work floors some 50 kinds of thing, about 700 generations of 947. Answers: "Goods + top 15 (Recommended)" - the goods on yards and stores, then the 15 most-seen things; "Stop at 500 (Recommended)" generations. Four PRs: tools and loads; boats and animals; the goods; the 15.)
+  (Before the fourth: the door-side things are pixels the building code stamps, so it records each where it stamps it. Answer: "Door-side + anvil (Recommended)" - barrel, crate and basket from pictures made, benches, the washing line, hay bale, trough, woodpile, chopping block, beehive, alehouse table, fire pit's log seats, smoking rack, and the smithy's anvil; some 11 pictures.)
 
 == Session bcc64763 (2026-12-07) ==
 now look into the test suit, how can we improve performance of the test for ashenfort?
@@ -6284,4 +6285,5 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 12:07 UTC  PR #386: The town hall's hire - and + step 1, Ctrl 5, Shift 10 (garrisons keep 5, Shift 10, Ctrl 25)
 2026-12-07 12:18 UTC  PR #385: Painted tools and loads: a pick, a hammer, a scythe, a saw, a paddle, knives, a peel, a pitchfork; a sack, a basket, meat, fish, a hide, stone, a bucket, a bundle
 2026-12-07 12:29 UTC  PR #387: Painted boats and the animals about the houses: rowing boats, upturned hulls, nets, hens, dogs, crows
+2026-12-07 12:53 UTC  PR #388: Painted goods: yard crates open with their goods, loose heaps of coal and ore, salvaged stacks, the work floors' piles
 2026-12-07 14:06 UTC  PR #389: The painted paving pictures taken again - the half-size cobbles by day and under snow, plain and painted
