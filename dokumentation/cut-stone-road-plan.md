@@ -87,3 +87,14 @@ ofthe i want the stone size smaller." Asked and answered (both recommended):
   in stone size.
 - Shot: `dokumentation/roads/window_cobbles_painted.png` (the 5 px painting kept as
   `window_cobbles_painted_5px.png`).
+
+## Checked from afar and under snow (2026-12-07)
+
+- From afar: at 1:1 the painted road is fine grey stone, at 1:2 and 1:4 a smooth grey band; no
+  pattern in any still (panning not judged from stills). The owner, on the slider: the halved
+  stones are the better looking.
+- Under snow: road snow lies only where the frame has a joint (`render::world_pixel`, the
+  `snowed` mask's `G_PAVED` arm), so the painted road, its stones smaller than and out of line
+  with those joints, shows mostly bare stone with soft drifts while the frame's looks snowed
+  over. The owner: leave it (a walked, cleared road).
+- `dokumentation/painted/paving.png` and `paving_snow.png` taken again (PR #389).

@@ -5389,6 +5389,9 @@ make a release with the new cobbles
   (Asked: the version - v0.3.2 as Cargo.toml has it, or v0.4.0. Answer: "lets skip releasing a new tag rightn ow".)
 is ther anything more in re texturing missing
 yes do 1 to 3, give me artifact if you want feadback
+  (Found: from afar fine; under snow the painted road shows mostly bare stone. Asked: A leave it, B patchy snow across the painted road.)
+Painted: 5 px stones against half size. Right now: halved, about 2.5 px is the bettwer looking one. Right now: halved, about 2.5 px
+A leave it
 
 == Session 1c73e538 (2026-12-07) ==
 lets work on ashenfort, how is the credit line for the pixel lab
