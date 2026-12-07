@@ -473,7 +473,10 @@ impl Measure {
 
     /// Before a frame of the game: sets its view. False when all is measured.
     fn step(&mut self, session: &mut Session, frame: (usize, usize)) -> bool {
-        let ladder = ashenfort::render::view_ladder(session.pixel, 1);
+        // (Last, the nearest view magnified: `Session::magnified`.)
+        let mut ladder = ashenfort::render::view_ladder(session.pixel, 1).to_vec();
+        ladder.push(ladder[0]);
+        let last = ladder.len() - 1;
         let each = MEASURE_WARM + 2 * MEASURE_FRAMES;
         let (k, at) = ((self.frames / each) as usize, self.frames % each);
         let now = ashenfort::clock::seconds();
@@ -506,7 +509,7 @@ impl Measure {
         if at == MEASURE_WARM + MEASURE_FRAMES {
             self.table("still", ladder[k], frame, people);
         }
-        (session.scale, session.cam.zoom, session.magnified) = (ladder[k].0, ladder[k].1, false);
+        (session.scale, session.cam.zoom, session.magnified) = (ladder[k].0, ladder[k].1, k == last);
         session.paused = self.shots.is_some();
         // (Gliding: out for half the frames, back for the other half.)
         if at >= MEASURE_WARM + MEASURE_FRAMES {

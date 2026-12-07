@@ -892,9 +892,10 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
             peak = true;
             mountain_pixel(scene, x, y, &mut f, snow)
         } else if w.ground[i] == G_PAVED {
-            // A stone road: cut setts in rows, between darker joints
-            // (`cobble`); each its own shade, lit along its edges toward
-            // the light and shaded on the others. Snow lies in the joints.
+            // A stone road: tight, slightly angular cobbles, each a little
+            // out of its row, between darker joints (`cobble`); each its own
+            // shade, lit on the side toward the light and shaded on the
+            // other. Snow lies in the joints.
             let shades = &pal.ground[G_PAVED as usize];
             match cobble(x, y) {
                 None if snow_roll < pal.snow_road => pal.snow_trodden,
@@ -992,42 +993,56 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     )
 }
 
-/// A stone road's setts (the owner, 2026-12-06: "more cut stone"; round
-/// cobbles in a honeycomb before): rows SETT_ROW px apart, a pixel of it
-/// the joint; a stone SETT_LONG px long on average, a pixel of it the joint
-/// at its start.
-const SETT_ROW: i32 = 4;
-const SETT_LONG: i32 = 7;
+/// A cobble's width, in pixels; how far a stone may lie from its place in
+/// the rows, as a share of that; and how near the line between two stones
+/// a pixel must be to be the joint between them.
+const COBBLE: f32 = 5.0;
+const COBBLE_STRAY: f32 = 0.6;
+const COBBLE_JOINT: f32 = 0.4;
 
-/// Where a pixel of a stone road lies among its setts: None in a joint,
+/// Where a pixel of a stone road lies among its cobbles: None in a joint,
 /// else the stone's own number and how it lies to the light, which comes
-/// from the north-west - 1 along its top and left edges, -1 along its
-/// bottom and right, 0 between (and at the corners where the two meet).
-/// The setts are laid in rows across the map, each row set over by half a
-/// stone from the last, as brickwork, and each joint a pixel out of its
-/// place or not, so the stones are 4 to 8 px long and 3 high.
+/// from the north-west - 1 on the stone's lit side, -1 on its far side, 0
+/// between. The stones are laid as a honeycomb - rows COBBLE apart, every
+/// other row set over by half a stone - and each strays from its place, so
+/// they are of a size and run no one way: a road looks the same whichever
+/// way it goes. A pixel is its nearest stone's. Tight and slightly
+/// angular (the owner, 2026-12-06: "cobble stone that is tighter ... less
+/// dirt, maybe even a lightly edgy"): the joint is a band of even width
+/// along the line halfway between two stones, so the stones meet in
+/// straight edges and sharp corners (round cobbles, 4 px, before: the
+/// joint where the next stone was nearly as near, which widened at the
+/// corners; and setts in rows for an afternoon).
 #[inline]
 fn cobble(x: usize, y: usize) -> Option<(u32, i32)> {
-    let (x, y) = (x as i32, y as i32);
-    let (j, dy) = (y.div_euclid(SETT_ROW), y.rem_euclid(SETT_ROW));
-    if dy == SETT_ROW - 1 {
+    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+    let rise = COBBLE * 0.866;
+    let row = (py / rise) as i32;
+    // The nearest stone (how far, squared; its number; where), and the next (how far, squared; where).
+    let (mut near, mut next) = ((f32::MAX, 0, (0.0, 0.0)), (f32::MAX, (0.0, 0.0)));
+    for j in row - 1..=row + 1 {
+        let over = 0.5 * (j & 1) as f32;
+        let col = (px / COBBLE - over).floor() as i32;
+        for i in col - 1..=col + 1 {
+            let h = hash2(i as u32, j as u32, 91);
+            let stray = |h: u32| ((h & 255) as f32 / 255.0 - 0.5) * COBBLE_STRAY;
+            let at = ((i as f32 + over + 0.5 + stray(h)) * COBBLE, (j as f32 + 0.5 + stray(h >> 8)) * rise);
+            let d = (at.0 - px).powi(2) + (at.1 - py).powi(2);
+            if d < near.0 {
+                (next, near) = ((near.0, near.2), (d, h >> 16, at));
+            } else if d < next.0 {
+                next = (d, at);
+            }
+        }
+    }
+    // (How far the pixel is from the line halfway between the two.)
+    let apart = (next.1.0 - near.2.0).hypot(next.1.1 - near.2.1);
+    if (next.0 - near.0) / (2.0 * apart) < COBBLE_JOINT {
         return None;
     }
-    let off = (j & 1) * (SETT_LONG / 2) + (hash2(j as u32, 0, 92) & 1) as i32;
-    // (The joint at stone k's start.)
-    let edge = |k: i32| k * SETT_LONG + off + (hash2(k as u32, j as u32, 91) % 3) as i32 - 1;
-    let mut k = (x - off).div_euclid(SETT_LONG);
-    if x < edge(k) {
-        k -= 1;
-    } else if x >= edge(k + 1) {
-        k += 1;
-    }
-    let (a, b) = (edge(k), edge(k + 1));
-    if x == a {
-        return None;
-    }
-    let lit = (dy == 0) as i32 + (x == a + 1) as i32 - (dy == SETT_ROW - 2) as i32 - (x == b - 1) as i32;
-    Some((hash2(k as u32, j as u32, 93), lit.clamp(-1, 1)))
+    // (Its lit side: toward the light from the stone's middle.)
+    let toward = (near.2.0 - px) + (near.2.1 - py);
+    Some((near.1, if toward > 1.2 { 1 } else if toward < -1.2 { -1 } else { 0 }))
 }
 
 /// How a range is laid out up its height (`peaks.rs`, 0 at the foot to 1):
@@ -3898,9 +3913,6 @@ fn animals_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Ve
 mod tests {
     use super::*;
 
-    /// A stone road's setts (the owner, 2026-12-06: "more cut stone"): a
-    /// joint row every SETT_ROW pixels, and along every row stones 4 to 8
-    /// px long between one-pixel joints.
     /// A tracked layer cleared is clear, and all drawn on it lies in
     /// marked squares - at a square's edge too.
     #[test]
@@ -3921,18 +3933,13 @@ mod tests {
         assert!(f.px.iter().all(|p| *p == [0; 4]) && f.marks.iter().all(|&m| m == 0) && f.wiped.iter().any(|&m| m == 1));
     }
 
+    /// A stone road's cobbles are tight (the owner, 2026-12-06: "tighter
+    /// ... less dirt"): fewer joint pixels than a third (the round cobbles
+    /// had 36%), but more than a fifth, so the stones stay apart.
     #[test]
-    fn a_stone_road_is_laid_in_setts() {
-        for y in 0..64 {
-            let row: Vec<bool> = (0..400).map(|x| cobble(x, y).is_some()).collect();
-            if y as i32 % SETT_ROW == SETT_ROW - 1 {
-                assert!(row.iter().all(|&s| !s), "row {y}: a joint all along");
-                continue;
-            }
-            // (The first and last cut by the ends of the look.)
-            let runs: Vec<usize> = row.split(|&s| !s).map(|r| r.len()).collect();
-            assert!(runs[1..runs.len() - 1].iter().all(|&n| (4..=8).contains(&n)), "row {y}: one-pixel joints, stones 4 to 8 long: {runs:?}");
-        }
+    fn a_stone_roads_cobbles_are_tight() {
+        let joints = (0..100).flat_map(|y| (0..100).map(move |x| (x, y))).filter(|&(x, y)| cobble(x, y).is_none()).count();
+        assert!((2_000..3_300).contains(&joints), "{joints} of 10,000 pixels joints");
     }
 
     /// While the window fogs the frame (`Renderer::gpu_fog`), what is drawn

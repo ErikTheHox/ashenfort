@@ -2175,17 +2175,19 @@ under `C_BUILDING`.
 
 ## Stone roads
 
-A stone road is drawn in cut setts (`render::cobble`, since 2026-12-06, the owner's: "more
-cut stone"): rows `SETT_ROW` (4 px) apart across the map, the last pixel of each the joint;
-each row set over by half a stone from the last (`SETT_LONG / 2`, and a pixel more or not, by
-the row), and the joint at each stone's start (`SETT_LONG`, 7 px, apart) a pixel out of its
-place or not, so a stone is 4 to 8 px long and 3 high - all integer, from the pixel's own
-place. Each stone has its own shade of the paved ground's, lit along its top and left edges
-(the light is from the north-west) and darker along its bottom and right; snow lies in the
-joints. The rows go by the map's axes, not the road's (from 2026-11-24 till then: round
-cobbles in a honeycomb, each strayed from its place, the same whichever way a road ran;
-before that, cobbles of 2 x 2 in rows along the map's axes). Painted, the road is
-`assets/painted/paving.png`, setts in rows of the same size, made by `tools/paint_paving.py`.
+A stone road is drawn in tight, slightly angular cobbles (`render::cobble`, since the
+evening of 2026-12-06, the owner's: "cobble stone that is tighter ... less dirt, maybe even a
+lightly edgy"): a honeycomb of stones `COBBLE` (5 px) apart, every other row set over by half a
+stone, each strayed from its place by up to `COBBLE_STRAY` of that, a pixel its nearest
+stone's. The joint is a band `2 * COBBLE_JOINT` (0.8 px) wide along the line halfway between
+the two nearest stones, so the stones meet in straight edges and sharp corners; about 30% of
+the pixels are joints. Each stone has its own shade of the paved ground's, lit on the side
+toward the light (the north-west) and darker on the far side; snow lies in the joints. It
+looks the same whichever way a road runs. (Before: cut setts in rows across the map for an
+afternoon of 2026-12-06; from 2026-11-24 round cobbles 4 px apart whose joint widened at the
+corners; before that, cobbles of 2 x 2 in rows along the map's axes.) Painted, the road is
+`assets/painted/paving.png`, the same cobbles painted, made by `tools/paint_paving.py`
+(preset `tight`).
 
 A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground layer; `is_laid`
 (an old road or a stone road) stands where an old road used to be checked by name, and
