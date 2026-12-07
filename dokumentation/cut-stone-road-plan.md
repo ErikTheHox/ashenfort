@@ -60,3 +60,16 @@ in the textyure,. less dirt,maybe even a lightly edgy". Asked and answered (all 
 
 Work: `tools/paint_paving.py` lays cobbles (cells about points, as the pixel art) instead of
 setts; three paintings; each in the window, painted; the artifact; the pick in, merged.
+
+## Built (2026-12-07)
+
+- Pixel art: `render::cobble` is a honeycomb of cobbles again, `COBBLE` 5 px apart, each
+  strayed by up to `COBBLE_STRAY` (0.6) of that; the joint a band 0.8 px wide along the line
+  halfway between the two nearest stones, so straight edges and sharp corners. 30% of the
+  pixels are joints (the round cobbles' 36%); the test `a_stone_roads_cobbles_are_tight`.
+- Painted: `tools/paint_paving.py` presets `tight`, `small` and `edgy` (25 PixelLab
+  generations each). The owner chose `tight` (2026-12-07, asked: merge with it, recommended), which is in
+  `assets/painted/paving.png`. `small` and `edgy` were not kept in the repository; the
+  candidates are in the artifact "Ashenfort cut stone road".
+- Shots: `dokumentation/roads/` (`paved`, `paved_snow`, `window_cobbles`,
+  `window_cobbles_painted`; the setts kept as `paved_setts*` and `window_setts*`).
