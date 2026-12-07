@@ -17,7 +17,8 @@ ORDER = ["body", "head", "hand", "axe", "logs", "bones", "skull", "bony_hand", "
          "sheep_0", "sheep_1", "pig_0", "pig_1", "cow_0", "cow_1", "horse_0", "horse_1",
          "wagon", "wagon_canvas", "fire_wagon", "hand_cart", "water_cart", "heap",
          "helm", "hood", "sword", "shield", "plank_shield", "bow", "spear", "staff", "mail", "leather",
-         "rusty_helm", "rusty_plate", "robe"]
+         "rusty_helm", "rusty_plate", "robe",
+         "giant", "club", "hound", "bloated", "crow", "crow_shut"]
 CELL = 128
 
 
