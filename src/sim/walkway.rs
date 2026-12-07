@@ -41,9 +41,43 @@ impl Line {
         (p.x + nx * d, p.y + ny * d)
     }
 
-    /// How far across a stair's foot is: on the ground just inside it.
-    pub fn foot_d(&self) -> f32 {
-        -self.outside * (WALL_WIDTH / 2.0 + STAIR_DEPTH + 2.0)
+    /// Which way the stair at `st` rises along the wall (±1: wall stairs,
+    /// lying along it) - or 0: one of the timber stairs of a save from
+    /// before 2026-12-07, straight out from the wall.
+    pub fn rise(&self, st: f32) -> f32 {
+        self.flights.iter().find(|f| f.0 == st).map_or(0.0, |f| f.1)
+    }
+
+    /// How far across the wall the steps of the stair at `st` are walked:
+    /// along the middle of a flight; an old stair's, its middle.
+    pub fn lane(&self, st: f32) -> f32 {
+        -self.outside * (WALL_WIDTH / 2.0 + if self.rise(st) == 0.0 { STAIR_DEPTH } else { FLIGHT_DEPTH } / 2.0)
+    }
+
+    /// The foot of the stair at `st`, on the ground: how far along the
+    /// wall and across it. A flight's, FLIGHT_FOOT before its lowest step;
+    /// an old stair's, straight out from it.
+    pub fn foot(&self, st: f32) -> (f32, f32) {
+        let rise = self.rise(st);
+        if rise == 0.0 {
+            (st, -self.outside * (WALL_WIDTH / 2.0 + STAIR_DEPTH + 2.0))
+        } else {
+            (st - rise * (FLIGHT_LEN / 2.0 + FLIGHT_FOOT), self.lane(st))
+        }
+    }
+
+    /// Where along the wall the stair at `st` meets the walkway: a flight's
+    /// landing, at its head; an old stair's, where it stands.
+    pub fn head(&self, st: f32) -> f32 {
+        st + self.rise(st) * (FLIGHT_LEN / 2.0 - 1.5)
+    }
+
+    /// The stair whose steps, or whose foot, are `s` along the wall.
+    pub fn stair_by(&self, s: f32) -> Option<f32> {
+        self.stairs.iter().copied().find(|&st| {
+            let (a, b) = (self.foot(st).0, self.head(st));
+            s >= a.min(b) - 0.5 && s <= a.max(b) + 0.5
+        })
     }
 
     /// The way the wall faces the dead at `s`.
@@ -101,12 +135,14 @@ impl Game {
         Some((lo, hi))
     }
 
-    /// Does the stair at `st` stand, with its foot on open ground?
+    /// Does the stair at `st` stand - its steps, and the walkway at its
+    /// head - with its foot on open ground?
     fn stair_open(&self, line: u16, st: f32) -> bool {
         let Some(l) = self.wall_line(line) else { return false };
-        let step = l.point(st, -l.outside * (WALL_WIDTH / 2.0 + STAIR_DEPTH / 2.0));
-        let foot = l.point(st, l.foot_d());
-        self.on_wall(line, step.0, step.1) && self.walkable(line, st) && self.open_to_soldiers(foot.0, foot.1)
+        let step = l.point(st, l.lane(st));
+        let (fs, fd) = l.foot(st);
+        let foot = l.point(fs, fd);
+        self.on_wall(line, step.0, step.1) && self.walkable(line, l.head(st)) && self.open_to_soldiers(foot.0, foot.1)
     }
 
     /// The standing stair nearest `s` on its stretch of walkway.
@@ -123,7 +159,10 @@ impl Game {
 
     /// The foot of the stair at `st`.
     pub(super) fn stair_foot(&self, line: u16, st: f32) -> Option<(f32, f32)> {
-        self.wall_line(line).map(|l| l.point(st, l.foot_d()))
+        self.wall_line(line).map(|l| {
+            let (fs, fd) = l.foot(st);
+            l.point(fs, fd)
+        })
     }
 
     /// Which wall, and how far along it, `(x, y)` is on (within 2 px): a
@@ -144,10 +183,10 @@ impl Game {
         None
     }
 
-    /// A step for a soldier up on a wall toward `(ts, td)` on it: off a
-    /// stair onto the walkway first, then along it, then across to the
-    /// place - no step longer than their pace, half that on a stair. True
-    /// once there.
+    /// A step for a soldier up on a wall toward `(ts, td)` on its walkway:
+    /// up the stair they are on to its head and across onto the walkway
+    /// first, then along it, then across to the place - no step longer than
+    /// their pace, half that on a stair. True once there.
     pub(super) fn step_up(&self, s: &mut Soldier, ts: f32, td: f32) -> bool {
         let Some(mut u) = s.up else { return true };
         let Some(l) = self.wall_line(u.line) else { return true };
@@ -157,7 +196,11 @@ impl Game {
         let toward = |a: f32, b: f32, step: f32| if (b - a).abs() <= step { b } else { a + step * (b - a).signum() };
         let from = l.point(u.s, u.d);
         let mut there = false;
-        if (u.s - ts).abs() > 0.01 && u.d.abs() > walk {
+        // (On a flight lying along the wall: up it to its head.)
+        let flight = l.stair_by(u.s).filter(|&st| u.d.abs() > half && (u.d - l.lane(st)).abs() < 0.01 && (u.s - l.head(st)).abs() > 0.01);
+        if let Some(st) = flight {
+            u.s = toward(u.s, l.head(st), pace * STAIR_PACE);
+        } else if u.d.abs() > walk + 0.01 && ((u.s - ts).abs() > 0.01 || u.d.abs() > half) {
             let p = if u.d.abs() > half { pace * STAIR_PACE } else { pace };
             u.d = toward(u.d, walk * u.d.signum(), p);
         } else if (u.s - ts).abs() > 0.01 {
@@ -172,8 +215,7 @@ impl Game {
                 u.s = ns;
             }
         } else {
-            let p = if u.d.abs() > half || td.abs() > half { pace * STAIR_PACE } else { pace };
-            u.d = toward(u.d, td, p);
+            u.d = toward(u.d, td, pace);
             there = (u.d - td).abs() < 0.01;
         }
         u.moving = !there;
@@ -186,20 +228,49 @@ impl Game {
         there
     }
 
-    /// A soldier wanted down off a wall: along to the nearest standing stair
-    /// and down it - or, with none to be had, down the inner face where they
-    /// stand. True once on the ground.
+    /// A soldier wanted down off a wall: along to the head of the nearest
+    /// standing stair, across onto it and down it to its foot - or, with
+    /// none to be had, down the inner face where they stand. True once on
+    /// the ground.
     pub(super) fn come_down(&self, s: &mut Soldier) -> bool {
-        let Some(u) = s.up else { return true };
+        let Some(mut u) = s.up else { return true };
         let Some(l) = self.wall_line(u.line) else {
             s.up = None;
             return true;
         };
-        let to = match self.stair_for(u.line, u.s) {
-            Some(st) => (st, l.foot_d()),
-            None => (u.s, -l.outside * (WALL_WIDTH / 2.0 + 2.0)),
+        let (half, pace) = (WALL_WIDTH / 2.0, s.speed());
+        let walk = half - WALL_FACE - 0.5;
+        let toward = |a: f32, b: f32, step: f32| if (b - a).abs() <= step { b } else { a + step * (b - a).signum() };
+        // (On a stair already - on its steps, or crossing onto them - that
+        // one; else the nearest on their stretch of walkway.)
+        let stair = l.stair_by(u.s).filter(|_| u.d.abs() > walk + 0.01).or_else(|| self.stair_for(u.line, u.s));
+        let inner = -l.outside * walk;
+        let (head, (fs, fd)) = match stair {
+            Some(st) => (l.head(st), l.foot(st)),
+            None => (u.s, (u.s, -l.outside * (half + 2.0))),
         };
-        if self.step_up(s, to.0, to.1) {
+        if u.d.abs() <= walk + 0.01 && ((u.s - head).abs() > 0.01 || (u.d - inner).abs() > 0.01) {
+            // On the walkway: to the stair's head, at its inner edge.
+            self.step_up(s, head, inner);
+            return false;
+        }
+        let from = l.point(u.s, u.d);
+        if (u.d - fd).abs() > 0.01 && (u.s - head).abs() < 0.01 {
+            // Across the face, onto the steps.
+            u.d = toward(u.d, fd, pace * STAIR_PACE);
+        } else {
+            // Down them, to the foot.
+            u.s = toward(u.s, fs, pace * STAIR_PACE);
+            u.d = toward(u.d, fd, pace * STAIR_PACE);
+        }
+        u.moving = true;
+        let at = l.point(u.s, u.d);
+        if at != from {
+            s.look = (at.0 + (at.0 - from.0) * 8.0, at.1 + (at.1 - from.1) * 8.0);
+        }
+        (s.x, s.y) = at;
+        s.up = Some(u);
+        if (u.s - fs).abs() < 0.01 && (u.d - fd).abs() < 0.01 {
             (s.up, s.next) = (None, 0);
             s.path.clear();
             return true;
@@ -217,7 +288,15 @@ impl Game {
     /// up again, for ever (the owner's bowmen, 2026-11-29).
     pub(super) fn fall_off(&self, s: &mut Soldier) {
         let Some(u) = s.up else { return };
-        let on_stair_foot = u.d.abs() > WALL_WIDTH / 2.0 + STAIR_DEPTH - 2.0;
+        // (At a stair's foot, on the ground before its lowest step: a
+        // flight's lies along the wall, so by where along it they are.)
+        let on_stair_foot = u.d.abs() > WALL_WIDTH / 2.0
+            && self.wall_line(u.line).is_some_and(|l| {
+                l.stair_by(u.s).is_some_and(|st| {
+                    let step = l.point(st, l.lane(st));
+                    self.on_wall(u.line, step.0, step.1)
+                })
+            });
         let on_walkway = u.d.abs() <= WALL_WIDTH / 2.0 && self.walkable(u.line, u.s);
         if self.wall_line(u.line).is_none() || !on_stair_foot && !on_walkway && !self.on_wall(u.line, s.x, s.y) {
             (s.up, s.next) = (None, 0);
@@ -248,7 +327,7 @@ impl Game {
     /// where no stair goes up to that stretch.
     pub(super) fn post_on_wall(&self, line: u16, s: f32) -> Result<WallPost, &'static str> {
         let (lo, hi) = self.stretch(line, s).ok_or("THAT PART OF THE WALL IS NOT BUILT")?;
-        let stair = self.stair_on(line, s, lo, hi).ok_or("NO STAIR UP TO THAT PART OF THE WALL - BUILD RAMPARTS THERE")?;
+        let stair = self.stair_on(line, s, lo, hi).ok_or("NO STAIRS UP TO THAT PART OF THE WALL - BUILD WALL STAIRS THERE")?;
         Ok(WallPost { line, s, stair, lo, hi })
     }
 }

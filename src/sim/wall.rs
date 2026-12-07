@@ -290,37 +290,43 @@ pub fn at_s(samples: &[Sample], s: f32) -> Sample {
     Sample { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, tx: tx / m, ty: ty / m, s }
 }
 
-/// Where a wall of length `len`, with gatehouses at `gates`, wants stairs up
-/// to its walkway: one each side of every gatehouse, one near each end, and
-/// more between so none is STAIR_EVERY from the next. Sorted.
-pub fn stair_spots(len: f32, gates: &[f32]) -> Vec<f32> {
-    let end = STAIR_WIDTH / 2.0 + 4.0;
-    if len < 2.0 * end {
-        return Vec::new();
+/// Wall stairs' pixels (`Kind::Rampart`), what each is made of and how far
+/// up the flight it is (0 at its foot, 255 at its head): FLIGHT_LEN along
+/// the wall round `st`, from the band's edge FLIGHT_DEPTH out on the side
+/// `inside` (±1), rising along the wall the way `rise` (±1: toward its end,
+/// or its start) - stone steps two pixels deep, each riser in shade, a kerb
+/// along the open side, and at the head a landing level with the walkway.
+pub fn flight_pixels(samples: &[Sample], st: f32, inside: f32, width: f32, rise: f32) -> Vec<(u16, u16, u8, u8)> {
+    let half = width / 2.0;
+    let mut out: Vec<(u16, u16, u8, u8)> = Vec::new();
+    for i in 0..(FLIGHT_LEN * 2.0) as i32 {
+        // (How far up the flight, from its foot.)
+        let up = 0.25 + i as f32 * 0.5;
+        let p = at_s(samples, st + rise * (up - FLIGHT_LEN / 2.0));
+        let (nx, ny) = p.normal();
+        for j in 0..(FLIGHT_DEPTH * 2.0) as i32 {
+            let d = half + 0.25 + j as f32 * 0.5;
+            let (x, y) = ((p.x + nx * inside * d).floor(), (p.y + ny * inside * d).floor());
+            if x < 0.0 || y < 0.0 || out.iter().any(|&(ox, oy, ..)| (ox as f32, oy as f32) == (x, y)) {
+                continue;
+            }
+            let (kerb, landing) = (d - half >= FLIGHT_DEPTH - 1.0, up >= FLIGHT_LEN - 3.0);
+            let m = if kerb || !landing && up as i32 % 3 == 2 { M_STEP + 1 } else { M_STEP };
+            out.push((x as u16, y as u16, m, (up / FLIGHT_LEN * 255.0) as u8));
+        }
     }
-    // (Clear of its corner stones, which stand out past its ends.)
-    let by_gate = GATEHOUSE_LEN / 2.0 + GATE_CORNER / 2.0 + STAIR_WIDTH / 2.0 + 2.0;
-    let mut at: Vec<f32> = vec![end, len - end];
-    for &g in gates {
-        at.extend([g - by_gate, g + by_gate]);
-    }
-    at.retain(|&s| s >= end && s <= len - end);
-    at.sort_by(f32::total_cmp);
-    at.dedup_by(|b, a| *b - *a < STAIR_WIDTH * 2.0);
-    let mut out = Vec::new();
-    for w in at.windows(2) {
-        out.push(w[0]);
-        let n = ((w[1] - w[0]) / STAIR_EVERY).ceil() as usize;
-        out.extend((1..n).map(|k| w[0] + (w[1] - w[0]) * k as f32 / n as f32));
-    }
-    out.extend(at.last());
     out
 }
 
-/// A stair's pixels and what each is made of: STAIR_WIDTH along the wall at
+/// A stair's pixels and what each is made of: wall stairs lying along the
+/// wall (`flight_pixels`, `rise` ±1) - or, `rise` 0, the timber stairs of
+/// a save from before 2026-12-07: STAIR_WIDTH along the wall at
 /// `st`, from the band's edge STAIR_DEPTH out on the side `inside` (±1) -
 /// treads of plank, stringers of stake either side.
-pub fn stair_pixels(samples: &[Sample], st: f32, inside: f32, width: f32) -> Vec<(u16, u16, u8)> {
+pub fn stair_pixels(samples: &[Sample], st: f32, inside: f32, width: f32, rise: f32) -> Vec<(u16, u16, u8)> {
+    if rise != 0.0 {
+        return flight_pixels(samples, st, inside, width, rise).into_iter().map(|(x, y, m, _)| (x, y, m)).collect();
+    }
     let half = width / 2.0;
     let mut out: Vec<(u16, u16, u8)> = Vec::new();
     let steps = (STAIR_WIDTH * 2.0) as i32;
@@ -345,7 +351,7 @@ pub fn stair_pixels(samples: &[Sample], st: f32, inside: f32, width: f32) -> Vec
 /// Where the stairs `st` along `l` stand, on its inside, as a rampart's pose.
 fn stair_pose(l: &Line, st: f32) -> Pose {
     let inside = -l.outside;
-    let mid = l.point(st, inside * (WALL_WIDTH / 2.0 + STAIR_DEPTH / 2.0));
+    let mid = l.point(st, l.lane(st));
     let (nx, ny) = at_s(&l.samples, st).normal();
     Pose { mirror: false, span: 0, kind: Kind::Rampart, x: mid.0, y: mid.1, dx: nx * inside, dy: ny * inside }
 }
@@ -603,7 +609,7 @@ pub enum End {
 /// tails into rock or water included), how long it is between its ends,
 /// which side faces the dead (+1: the samples' left), its ends, where its
 /// gatehouses stand along it, and its sections and gatehouses.
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Line {
     pub kind: Kind,
     pub samples: Vec<Sample>,
@@ -616,8 +622,13 @@ pub struct Line {
     /// Towers set on it: the walkway runs through them.
     pub towers: Vec<u16>,
     /// How far along each stair up to its walkway stands (on the inside):
-    /// those it was laid with, and those of its ramparts.
+    /// its wall stairs' (`ramparts`) - and, in a save from before
+    /// 2026-12-07, those it was laid with.
     pub stairs: Vec<f32>,
+    /// Those of `stairs` that lie along the wall (wall stairs, since
+    /// 2026-12-07), and which way each rises along it (±1); the others
+    /// stand straight out from it, as all did till then (`Line::rise`).
+    pub flights: Vec<(f32, f32)>,
     /// Ramparts set onto it (`Kind::Rampart`): each one's building and the
     /// stair in `stairs` that is its.
     pub ramparts: Vec<(u16, f32)>,
@@ -638,8 +649,6 @@ pub struct Plan {
     /// Each section's pose, door and pixels.
     pub sections: Vec<(Pose, (u16, u16), Vec<(u16, u16, u8, u8)>)>,
     pub gates: Vec<(Pose, f32)>,
-    /// Where its stairs stand along it.
-    pub stairs: Vec<f32>,
     /// Its corners, a turret on each.
     pub corners: Vec<Corner>,
     /// Pixels in the way (a building, a bridge), shown red.
@@ -854,7 +863,7 @@ impl Game {
     fn plan_samples(&self, kind: Kind, mut samples: Vec<Sample>, len: f32, outside: f32, mut ends: [End; 2], gaps: &[f32], corners: &[Corner]) -> Plan {
         let w = &self.world;
         let wid = width(kind);
-        let mut plan = Plan { kind, samples: Vec::new(), len, outside, ends, sections: Vec::new(), gates: Vec::new(), stairs: Vec::new(), corners: if kind.wall_line() { corners.to_vec() } else { Vec::new() }, bad: Vec::new(), error: None };
+        let mut plan = Plan { kind, samples: Vec::new(), len, outside, ends, sections: Vec::new(), gates: Vec::new(), corners: if kind.wall_line() { corners.to_vec() } else { Vec::new() }, bad: Vec::new(), error: None };
         if samples.len() < 2 {
             plan.error = Some("TOO SHORT");
             return plan;
@@ -1020,40 +1029,8 @@ impl Game {
         for ((x, y), (m, s)) in rest {
             add(x, y, s, 0.0, Some(m), &mut plan);
         }
-        // The stairs up to the walkway, on the inside: each where its steps
-        // and its foot are on open ground off the old roads (else none there).
-        if kind.wall_line() {
-            let inside = -outside;
-            let gate_s: Vec<f32> = plan.gates.iter().map(|g| g.1).collect();
-            let laid_px: std::collections::HashSet<(u16, u16)> = parts.iter().flatten().map(|&(x, y, ..)| (x, y)).collect();
-            let open = |x: f32, y: f32| {
-                w.inside(x as i32, y as i32) && {
-                    let i = w.idx(x as usize, y as usize);
-                    let (g, c) = (w.ground[i], w.cover[i]);
-                    passable(g) && g != G_ROAD && c < C_BUILDING && c != C_FENCE && !is_bridge(c) && !laid(c) && c != M_GATE
-                }
-            };
-            let in_gate = |x: f32, y: f32| plan.gates.iter().any(|(gp, _)| gp.contains(x, y, 1.0));
-            for st in stair_spots(len, &gate_s) {
-                // (None on a corner's turret.)
-                if corners.iter().any(|c| (st - c.s).abs() < c.reach() + STAIR_WIDTH) {
-                    continue;
-                }
-                let steps: Vec<(u16, u16, u8)> = stair_pixels(&samples, st, inside, wid).into_iter().filter(|&(x, y, _)| !laid_px.contains(&(x, y))).collect();
-                let p = at_s(&samples, st);
-                let (nx, ny) = p.normal();
-                let fd = inside * (half + STAIR_DEPTH + 2.0);
-                let clear = steps.iter().all(|&(x, y, _)| open(x as f32 + 0.5, y as f32 + 0.5) && !in_gate(x as f32 + 0.5, y as f32 + 0.5));
-                if !clear || !open(p.x + nx * fd, p.y + ny * fd) {
-                    continue;
-                }
-                let k = section_of(st, len, n);
-                let (s0, s1) = (len * k as f32 / n as f32, len * (k + 1) as f32 / n as f32);
-                let along = (((st - s0) / (s1 - s0).max(1.0)).clamp(0.0, 1.0) * 255.0) as u8;
-                parts[k].extend(steps.into_iter().map(|(x, y, m)| (x, y, m, along)));
-                plan.stairs.push(st);
-            }
-        }
+        // (No stairs: each is set on the wall by the player, `add_rampart`
+        // - the owner, 2026-12-07. Till then a wall was laid with its own.)
         // Each section: posed at its middle, facing out, its door a step
         // inside the wall (or outside, if that is where there is ground).
         for (k, mut px) in parts.into_iter().enumerate() {
@@ -1104,7 +1081,7 @@ impl Game {
                 self.lines.len() - 1
             }
         } as u16;
-        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new(), towers: Vec::new(), stairs: plan.stairs, ramparts: Vec::new(), corners: plan.corners };
+        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new(), towers: Vec::new(), stairs: Vec::new(), flights: Vec::new(), ramparts: Vec::new(), corners: plan.corners };
         for (pose, door, px) in plan.sections {
             let idx = self.place_with(pose, Some(door), Some(Box::new(Piece { line: id, px })))?;
             line.sections.push(idx);
@@ -1160,7 +1137,8 @@ impl Game {
     }
 
     /// The stairs onto a wall with a step at `(x, y)`, built or going up:
-    /// the wall's own, laid with it, or ramparts set on it - its line, how
+    /// wall stairs set on it, or (in a save from before 2026-12-07) the
+    /// wall's own, laid with it - its line, how
     /// far along it they stand (one of `Line::stairs`) and their place as a
     /// rampart's pose. Clear takes them alone (`pull_down_stairs`).
     pub fn stairs_at(&self, x: f32, y: f32) -> Option<(u16, f32, Pose)> {
@@ -1171,8 +1149,8 @@ impl Game {
         self.lines.iter().enumerate().filter_map(|(id, l)| Some((id as u16, l.as_ref().filter(|l| l.kind.wall_line())?))).find_map(|(id, l)| {
             l.stairs.iter().find_map(|&st| {
                 let pose = stair_pose(l, st);
-                let near = (pose.x - x).abs() <= STAIR_WIDTH + 2.0 && (pose.y - y).abs() <= STAIR_WIDTH + 2.0;
-                (near && stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH).iter().any(|&(sx, sy, _)| (sx, sy) == at)).then_some((id, st, pose))
+                let near = (pose.x - x).abs() <= FLIGHT_LEN && (pose.y - y).abs() <= FLIGHT_LEN;
+                (near && stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH, l.rise(st)).iter().any(|&(sx, sy, _)| (sx, sy) == at)).then_some((id, st, pose))
             })
         })
     }
@@ -1190,7 +1168,7 @@ impl Game {
             return;
         }
         let pose = stair_pose(l, st);
-        let steps = stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH);
+        let steps = stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH, l.rise(st));
         for i in l.sections.clone() {
             let Some(p) = self.buildings[i as usize].as_mut().and_then(|b| b.line.as_mut()) else { continue };
             let (gone, rest): (Vec<_>, Vec<_>) = p.px.iter().copied().partition(|q| steps.iter().any(|s| (s.0, s.1) == (q.0, q.1)));
@@ -1205,18 +1183,20 @@ impl Game {
         self.rebuild_nav_around(&pose);
     }
 
-    /// Where ramparts set at `(x, y)` would stand (`Kind::Rampart`): on which
-    /// wall and how far along it, their pose, their door - the stair's foot -
-    /// and their pixels; or why they cannot. On the wall's inside, at the
+    /// Where wall stairs set at `(x, y)` would stand (`Kind::Rampart`),
+    /// rising along the wall toward its end (`rise` 1) or its start (-1): on
+    /// which wall and how far along it their middle is, their pose, their
+    /// door - the stair's foot - and their pixels; or why they cannot. On
+    /// the wall's inside, lying along it (the owner, 2026-12-07), at the
     /// place along it nearest the click, which must be on the wall or within
-    /// a stair's depth of it: on one of its sections (built or going up),
-    /// clear of its ends and of the stairs it has, the steps and their foot
-    /// on open ground. (A road may be built over: where they go is the
-    /// player's to say.)
+    /// the flight's depth of it: on its sections (built or going up) from
+    /// foot to head, clear of its ends, its corners and the stairs it has,
+    /// the steps and their foot on open ground. (A road may be built over:
+    /// where they go is the player's to say.)
     #[allow(clippy::type_complexity)]
-    pub fn rampart_at(&self, x: f32, y: f32) -> Result<(u16, f32, Pose, (u16, u16), Vec<(u16, u16, u8, u8)>), &'static str> {
-        const NO_WALL: &str = "RAMPARTS GO ON A WALL";
-        let reach = STAIR_DEPTH as i32 + 2;
+    pub fn rampart_at(&self, x: f32, y: f32, rise: f32) -> Result<(u16, f32, Pose, (u16, u16), Vec<(u16, u16, u8, u8)>), &'static str> {
+        const NO_WALL: &str = "WALL STAIRS GO ON A WALL";
+        let reach = FLIGHT_DEPTH as i32 + 2;
         let near = |b: &&super::building::Building| (b.pose.x - x).abs() < WALL_SECTION * 1.5 + 16.0 && (b.pose.y - y).abs() < WALL_SECTION * 1.5 + 16.0;
         let section = self
             .buildings
@@ -1229,21 +1209,32 @@ impl Game {
         let l = self.lines.get(id as usize).and_then(|l| l.as_ref()).filter(|l| l.kind.wall_line()).ok_or(NO_WALL)?;
         let p = *l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).min_by(|a, b| (a.x - x).hypot(a.y - y).total_cmp(&(b.x - x).hypot(b.y - y))).ok_or(NO_WALL)?;
         let st = p.s;
-        let keep = STAIR_WIDTH / 2.0 + 4.0;
+        let flight = FLIGHT_LEN / 2.0;
+        let keep = flight + 4.0;
         if st < keep || st > l.len - keep {
             return Err("TOO NEAR THE END OF THE WALL");
         }
-        if l.stairs.iter().any(|&o| (o - st).abs() < STAIR_WIDTH * 2.0) {
+        // (Clear of each other from foot to head, feet and all.)
+        let room = flight + FLIGHT_FOOT + 1.0;
+        if l.stairs.iter().any(|&o| (o - st).abs() < room + if l.rise(o) == 0.0 { STAIR_WIDTH / 2.0 } else { room }) {
             return Err("THE WALL HAS STAIRS THERE ALREADY");
+        }
+        if l.corners.iter().any(|c| (c.s - st).abs() < c.reach() + flight + 2.0) {
+            return Err("TOO NEAR A CORNER OF THE WALL");
         }
         // The wall's own pieces round it: the steps stand against them.
         let pieces: Vec<&Piece> = l.sections.iter().filter_map(|&i| self.buildings.get(i as usize)?.as_ref()).filter(|b| (b.pose.x - p.x).abs() < WALL_SECTION * 1.5 + 16.0 && (b.pose.y - p.y).abs() < WALL_SECTION * 1.5 + 16.0).filter_map(|b| b.line.as_deref()).collect();
         let walled = |x: i32, y: i32| pieces.iter().any(|q| q.holds(x, y));
-        // (Not where a gatehouse or a tower has taken the wall's place.)
-        if !(-1..=1).any(|dy| (-1..=1).any(|dx| walled(p.x as i32 + dx, p.y as i32 + dy))) {
+        // (Not where a gatehouse or a tower has taken the wall's place, at
+        // its foot, its middle or its head.)
+        let wall_by = |s: f32| {
+            let q = l.point(s, 0.0);
+            (-1..=1).any(|dy| (-1..=1).any(|dx| walled(q.0 as i32 + dx, q.1 as i32 + dy)))
+        };
+        if ![st - flight, st, st + flight].into_iter().all(wall_by) {
             return Err("A GATEHOUSE OR A TOWER STANDS THERE");
         }
-        let (inside, half) = (-l.outside, WALL_WIDTH / 2.0);
+        let inside = -l.outside;
         let w = &self.world;
         let open = |x: f32, y: f32| {
             w.inside(x as i32, y as i32) && {
@@ -1252,41 +1243,65 @@ impl Game {
                 passable(g) && c < C_BUILDING && c != C_FENCE && !is_bridge(c)
             }
         };
-        let steps: Vec<(u16, u16, u8)> = stair_pixels(&l.samples, st, inside, WALL_WIDTH).into_iter().filter(|&(x, y, _)| !walled(x as i32, y as i32)).collect();
-        let foot = l.point(st, l.foot_d());
-        if steps.is_empty() || !steps.iter().all(|&(x, y, _)| open(x as f32 + 0.5, y as f32 + 0.5)) || !open(foot.0, foot.1) {
+        let steps: Vec<(u16, u16, u8, u8)> = flight_pixels(&l.samples, st, inside, WALL_WIDTH, rise).into_iter().filter(|&(x, y, ..)| !walled(x as i32, y as i32)).collect();
+        // (Inside a tight bend the flight is squeezed to nothing.)
+        if steps.len() < (FLIGHT_LEN * FLIGHT_DEPTH * 0.6) as usize {
+            return Err("THE WALL BENDS TOO TIGHTLY THERE");
+        }
+        let (fs, fd) = (st - rise * (flight + FLIGHT_FOOT), inside * (WALL_WIDTH / 2.0 + FLIGHT_DEPTH / 2.0));
+        let foot = l.point(fs, fd);
+        if !steps.iter().all(|&(x, y, ..)| open(x as f32 + 0.5, y as f32 + 0.5)) || !open(foot.0, foot.1) {
             return Err("SOMETHING IS IN THE WAY");
         }
         let (nx, ny) = p.normal();
-        let mid = l.point(st, inside * (half + STAIR_DEPTH / 2.0));
-        let pose = Pose { mirror: false, span: 0, kind: Kind::Rampart, x: mid.0, y: mid.1, dx: nx * inside, dy: ny * inside };
-        // (They go up from the wall outward, as they are built.)
-        let mut px: Vec<(u16, u16, u8, u8)> = steps
-            .into_iter()
-            .map(|(x, y, m)| {
-                let out = (x as f32 + 0.5 - p.x) * nx * inside + (y as f32 + 0.5 - p.y) * ny * inside - half;
-                (x, y, m, ((out / STAIR_DEPTH).clamp(0.0, 1.0) * 255.0) as u8)
-            })
-            .collect();
+        let mid = l.point(st, fd);
+        let pose = Pose { mirror: rise < 0.0, span: 0, kind: Kind::Rampart, x: mid.0, y: mid.1, dx: nx * inside, dy: ny * inside };
+        // (They go up from their foot to their head, as they are built.)
+        let mut px = steps;
         px.sort_by_key(|&(x, y, ..)| (y, x));
         Ok((id, st, pose, (foot.0 as u16, foot.1 as u16), px))
     }
 
-    /// Marks out ramparts on the wall at `(x, y)` (`rampart_at`): a site of
-    /// their own that the builders raise, their stair one of the wall's from
-    /// then on - walked once it stands.
-    pub fn add_rampart(&mut self, x: f32, y: f32) -> Result<u16, &'static str> {
+    /// Marks out wall stairs on the wall at `(x, y)` (`rampart_at`): a site
+    /// of their own that the builders raise, their stair one of the wall's
+    /// from then on - walked once it stands.
+    pub fn add_rampart(&mut self, x: f32, y: f32, rise: f32) -> Result<u16, &'static str> {
         if let Some(why) = self.locked(Kind::Rampart) {
             return Err(why);
         }
-        let (id, st, pose, door, px) = self.rampart_at(x, y)?;
+        let (id, st, pose, door, px) = self.rampart_at(x, y, rise)?;
         let idx = self.place_with(pose, Some(door), Some(Box::new(Piece { line: id, px })))?;
         if let Some(l) = self.lines[id as usize].as_mut() {
             l.stairs.push(st);
             l.stairs.sort_by(f32::total_cmp);
+            l.flights.retain(|f| f.0 != st);
+            l.flights.push((st, rise));
             l.ramparts.push((idx, st));
         }
         Ok(idx)
+    }
+
+    /// Wall stairs set along wall `id`, built, one to about every `every`
+    /// px of it where there is room - for the scenes, the scenarios and the
+    /// tests, which have no player to set them (the game sets none). How
+    /// many.
+    pub fn stairs_along(&mut self, id: u16, every: f32) -> usize {
+        let Some(len) = self.lines.get(id as usize).and_then(|l| l.as_ref()).map(|l| l.len) else { return 0 };
+        let n = (len / every).ceil().max(1.0) as usize;
+        let mut set = 0;
+        for k in 0..n {
+            let s = len * (k as f32 + 0.5) / n as f32;
+            // (There, or a little to either side.)
+            for off in [0.0, 12.0, -12.0, 24.0, -24.0] {
+                let Some(at) = self.lines[id as usize].as_ref().map(|l| l.point((s + off).clamp(0.0, len), 0.0)) else { return set };
+                if let Ok(i) = self.add_rampart(at.0, at.1, 1.0) {
+                    self.finish(i);
+                    set += 1;
+                    break;
+                }
+            }
+        }
+        set
     }
 
     /// The wall a tower at `pose` stands on, if it is one: a section of it
@@ -1323,7 +1338,7 @@ impl Game {
         if let Some(l) = self.lines[id as usize].as_mut() {
             let mut kept = Vec::new();
             for &st in &l.stairs {
-                let px: Vec<(u16, u16)> = stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH).into_iter().map(|(x, y, _)| (x, y)).collect();
+                let px: Vec<(u16, u16)> = stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH, l.rise(st)).into_iter().map(|(x, y, _)| (x, y)).collect();
                 if px.iter().any(|&(x, y)| pose.contains(x as f32 + 0.5, y as f32 + 0.5, 1.0)) {
                     stair_px.extend(px);
                 } else {

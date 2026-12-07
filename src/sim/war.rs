@@ -3661,8 +3661,9 @@ impl Game {
             }
             (None, Some((w, foot))) => {
                 if (s.x - foot.0).hypot(s.y - foot.1) < 0.5 {
-                    let d = self.lines[w.line as usize].as_ref().map_or(0.0, |l| l.foot_d());
-                    s.up = Some(Up { line: w.line, s: w.stair, d, moving: true });
+                    // (At the stair's foot: on a flight, before its lowest step.)
+                    let (fs, fd) = self.lines[w.line as usize].as_ref().map_or((w.stair, 0.0), |l| l.foot(w.stair));
+                    s.up = Some(Up { line: w.line, s: fs, d: fd, moving: true });
                     (s.x, s.y, s.next) = (foot.0, foot.1, 0);
                     s.path.clear();
                 } else {

@@ -121,12 +121,16 @@ pub enum Kind {
     /// the town plan's till then). With none built, no road is paved. The
     /// player builds them (the headless stand-in too: `stand_in_defence`).
     PavingYard,
-    /// Ramparts (the owner, 2026-11-29: "this can only be built onto the
-    /// wall. this will give soldiers a way up on the wall where none
-    /// already exist"): a stair up to a wall's walkway, on its inside, the
-    /// same as those a wall is laid with (`wall::stair_pixels`), set where
-    /// the player clicks the wall (`Game::add_rampart`). Only the player
-    /// builds them.
+    /// Wall stairs (the owner, 2026-12-07: "remove the ramparts, make it a
+    /// wall access, a stone structure"; "let all stairs be placed by the
+    /// player to give him max freedom. stairs up on the wall can be along
+    /// the wall"): the way up to a wall's walkway - a flight of stone
+    /// steps lying along its inner face (`wall::flight_pixels`), set where
+    /// the player clicks the wall (`Game::add_rampart`). A wall is laid
+    /// with none, and only the player builds them. (Ramparts till then,
+    /// since 2026-11-29: a timber stair straight out from the wall, between
+    /// those a wall was laid with. The kind keeps its name in the code and
+    /// its place in the list, for the saves.)
     Rampart,
     /// The spinner (the owner, 2026-11-29: the farmers spinning in winter was
     /// "not logical for a player"): spins wool, and hemp, into yarn for the
@@ -1033,9 +1037,9 @@ const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0
 const WALL: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, WALL_WIDTH / 2.0 + 6.0)];
 const POWDER_MINE: [Part; 1] = [disc(0.0, 0.0, 2.5)];
 const MOAT: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, MOAT_DEPTH / 2.0 + 6.0)];
-// Ramparts: one stair's ground, along the wall and out from its inner face
+// Wall stairs: a flight's ground, along the wall and out from its inner face
 // (its pixels are its own: `wall::Piece`).
-const RAMPART: [Part; 1] = [rect(0.0, 0.0, STAIR_WIDTH / 2.0, STAIR_DEPTH / 2.0)];
+const RAMPART: [Part; 1] = [rect(0.0, 0.0, FLIGHT_LEN / 2.0, FLIGHT_DEPTH / 2.0)];
 // A gatehouse set into a wall: GATEHOUSE_LEN along it, standing proud of
 // both faces; a corner stone at each corner, further out still.
 const GATE_U: f32 = GATEHOUSE_LEN / 2.0;
@@ -1154,7 +1158,7 @@ impl Kind {
             Kind::TrainingGround => "TRAINING GROUND",
             Kind::PavingYard => "PAVING YARD",
             Kind::Mason => "MASON",
-            Kind::Rampart => "RAMPARTS",
+            Kind::Rampart => "WALL STAIRS",
             Kind::Armory => "ARMORY",
             Kind::ArrowSupply => "ARROW SUPPLY",
             Kind::Leatherworker => "LEATHERWORKER",
@@ -1373,7 +1377,8 @@ impl Kind {
         match self {
             // (Soldiers carry their own tents; a moat is only dug.)
             // (A fire pit is a ring of stones: the owner, 2026-11-27.)
-            Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::FirePit | Kind::Stack => 0,
+            // (Wall stairs are of stone: `stone_cost`.)
+            Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Rampart | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::FirePit | Kind::Stack => 0,
             Kind::StorageYard | Kind::ArrowSupply => 8,
             Kind::Yard => 4,
             Kind::Stakes => STAKES_WOOD,
@@ -1397,8 +1402,6 @@ impl Kind {
             Kind::PavingYard | Kind::Mason => 20,
             Kind::SulphurMine | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::ExplosiveStorage | Kind::CannonTower | Kind::PowderMine => self.powder_cost()[0],
             Kind::CrystalMine | Kind::StoneCircle | Kind::MageTower | Kind::ThunderMortar => self.powder_cost()[0],
-            // (Planks and stringers, as a wall's own stairs are.)
-            Kind::Rampart => RAMPART_WOOD,
         }
     }
 
@@ -1429,6 +1432,9 @@ impl Kind {
         }
         self.raised(match self {
             Kind::TownHouse | Kind::Armory | Kind::StoneWall => 20,
+            // (Wall stairs: of stone since 2026-12-07, the owner's figure;
+            // ramparts of 10 wood till then.)
+            Kind::Rampart => WALL_STAIRS_STONE,
             // (A gatehouse: of stone since 2026-11-29, 15 wood till then.)
             Kind::Gate => 30,
             Kind::TrainingGround => TRAIN_STONE,
