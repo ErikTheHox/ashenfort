@@ -16543,6 +16543,81 @@ fn painted_people_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
 
+/// With the painting on (F3), soldiers at the nearest view are left for the
+/// window to paint (`Renderer::figures`, `figure::Look::Soldier`; the owner,
+/// 2026-12-07), each with its own head and armour: a swordsman under an iron
+/// cap in mail, a bowman hooded with none, a militiaman bare-headed in
+/// leather. The frame is as it is without them; with the painting off it
+/// draws them.
+#[test]
+fn painted_soldiers_are_left_to_the_window() {
+    use ashenfort::render::figure::{Head, Look};
+    use ashenfort::render::{Camera, Frame, Renderer};
+    use ashenfort::sim::war::Duty;
+    let make = |soldiers: bool| {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.debug.instant_garrison = true;
+        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 64.5, y: 64.5, dx: 0.0, dy: 1.0 }).unwrap();
+        game.apply(Command::Hire(hall, 3, Arm::Militia)).unwrap();
+        for (k, (s, (arm, armour))) in game.soldiers.iter_mut().zip([(Arm::Sword, 2), (Arm::Bow, 0), (Arm::Militia, 1)]).enumerate() {
+            (s.x, s.y, s.arm, s.armour, s.duty) = (176.0 + 12.0 * k as f32, 190.0, arm, armour, Duty::Line);
+            s.kit_due.clear();
+        }
+        if !soldiers {
+            game.soldiers.clear();
+        }
+        game
+    };
+    let (empty, game) = (make(false), make(true));
+    assert_eq!(game.soldiers.len(), 3);
+    let cam = Camera { x: 190.0, y: 190.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        (frame.px, r.figures.iter().map(|f| f.look).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&game, false));
+    assert!(differ(&bare, &drawn) >= 24 && none.is_empty(), "unpainted, the frame drew {} pixels of them and left {} to the window", differ(&bare, &drawn), none.len());
+    let ((bare, _), (left, looks)) = (draw(&empty, true), draw(&game, true));
+    let want = [Look::Soldier { head: Head::Helm, armour: 2 }, Look::Soldier { head: Head::Hood, armour: 0 }, Look::Soldier { head: Head::Hair, armour: 1 }];
+    assert_eq!(looks, want, "painted, the window was given {looks:?}");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
+}
+
+/// With the painting on (F3), the dead at the nearest view are left for the
+/// window to paint, each its own parts (`figure::Look`; the owner,
+/// 2026-12-07): a plain skeleton, one of the armoured dead and the
+/// necromancer - its staff and its light too, which the frame draws without
+/// the painting. The frame is as it is without them.
+#[test]
+fn painted_dead_are_left_to_the_window() {
+    use ashenfort::render::figure::Look;
+    use ashenfort::render::{Camera, Frame, Renderer};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    let empty = Game::with_world(World::blank(256), 1);
+    let mut game = Game::with_world(World::blank(256), 1);
+    for (id, kind) in [DeadKind::Skeleton, DeadKind::Armoured, DeadKind::Necromancer].into_iter().enumerate() {
+        game.skeletons.push(Skeleton::new(id as u32 + 1, 116.0 + 12.0 * id as f32, 128.0, kind));
+    }
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        (frame.px, r.figures.iter().map(|f| f.look).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&game, false));
+    assert!(differ(&bare, &drawn) >= 24 && none.is_empty(), "unpainted, the frame drew {} pixels of them and left {} to the window", differ(&bare, &drawn), none.len());
+    let ((bare, _), (left, looks)) = (draw(&empty, true), draw(&game, true));
+    assert_eq!(looks, [Look::Skeleton, Look::Armoured, Look::Necromancer], "painted, the window was given {looks:?}");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
+}
+
 /// With the painting on (F3), a hauler's horse cart and hand cart at the
 /// nearest view are left for the window to paint (`Renderer::beasts`,
 /// `render::cart`; the owner, 2026-12-06), each with what it carries - logs,

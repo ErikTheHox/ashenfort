@@ -40,7 +40,30 @@ The animals (2026-12-06, `../npc-fidelity-plan.md`, *The animals*):
   fire wagon; bottom row, hand carts with logs, food, coal and the water cart. (A patch put eight
   haulers there, on the hall's roof among other places, and made a far house a fire brigade.)
 
+The soldiers (2026-12-07, `../npc-fidelity-plan.md`, *The soldiers*):
+
+- `soldier_parts.png` - the ten parts: above, each plan (`tools/people_plans.py`); below, as
+  PixelLab painted it. An iron cap, a hood, a steel sword, the red shield, the shield of planks,
+  a bow (the first painting, its stave too thin; the one in the game is thicker), a spear, a
+  staff, mail, leather.
+- `soldiers.png` - three rows of six by a test town's hall, at the nearest view (4 screen
+  pixels to a world pixel), twice enlarged; above the frame's, below the painting's. Top,
+  swordsmen; middle, bowmen; bottom, militia; in each row the first three standing (cloth,
+  leather, mail), the last three fighting. Under them the dead in a row (the plain skeletons
+  painted, the rest still pixel art).
+
+The armoured dead and the necromancer (2026-12-07, `../npc-fidelity-plan.md`, *The dead*):
+
+- `dead_parts.png` - the three parts: above, each plan; below, as PixelLab painted it. A rusted
+  helm, rusted plate over the bones, a ragged robe of pale wool (tinted purple in the game).
+- `dead.png` - a row of the dead at the nearest view, four times enlarged; above the frame's,
+  below the painting's. From the left two plain skeletons (beside the hand carts), two of the
+  armoured (the second striking), the necromancer (its light at the staff's head), the hound
+  and the bloated dead (still pixel art).
+
 Made with the selftest on a test town (`--selftest FILE --town 40 --painted`) and a patch,
-not kept, that put the camera on a woodcutter or set six skeletons by the hall; the animals'
+not kept, that put the camera on a woodcutter or set six skeletons by the hall (the soldiers': a
+garrison and the hall each raised a company at once, the eighteen stood in rows, the game
+paused); the animals'
 on a town of 2 houses (`--town 2 --size 3072 --seed 3`), the patch placing a sheep farm and a
 pig farm with full pens and a farm whose field was made a fenced pasture of 8 cattle.
