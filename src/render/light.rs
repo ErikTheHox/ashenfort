@@ -13,15 +13,16 @@ use crate::sim::npc::State;
 use crate::sim::Game;
 
 const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
-const WARM: [f32; 3] = [1.0, 0.62, 0.28];
+/// Firelight's colour.
+pub const WARM: [f32; 3] = [1.0, 0.62, 0.28];
 const BANDS: f32 = 7.0;
 
 /// One light: its middle and radius in framebuffer pixels, its strength,
 /// and the box of pixels it can reach (x0, x1, y0, y1).
-struct Lamp {
-    at: (f32, f32),
-    radius: f32,
-    strength: f32,
+pub struct Lamp {
+    pub at: (f32, f32),
+    pub radius: f32,
+    pub strength: f32,
     reach: (usize, usize, usize, usize),
 }
 
@@ -30,6 +31,12 @@ impl Lamp {
         let (x0, x1) = ((cx - radius).floor().max(0.0) as usize, ((cx + radius).ceil() as i32).clamp(0, fw as i32) as usize);
         let (y0, y1) = ((cy - radius).floor().max(0.0) as usize, ((cy + radius).ceil() as i32).clamp(0, fh as i32) as usize);
         Lamp { at: (cx, cy), radius, strength, reach: (x0, x1, y0, y1) }
+    }
+
+    /// Its light at (x, y) of the frame.
+    pub fn at(&self, x: f32, y: f32) -> f32 {
+        let d = ((x - self.at.0).powi(2) + (y - self.at.1).powi(2)).sqrt() / self.radius;
+        if d < 1.0 { (1.0 - d) * (1.0 - d) * self.strength } else { 0.0 }
     }
 
     /// Adds the light's falloff into row `y` of the frame's firelight.
@@ -53,8 +60,10 @@ impl Lamp {
 const GLOWS: usize = 10;
 const MURKS: usize = 7;
 
-pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mut Frame) {
-    let (fw, fh) = (frame.w, frame.h);
+/// The lights in a frame of `fw` x `fh` pixels, in the order they are lit:
+/// none by day. (`light_pass` adds them up for the frame; the window's
+/// painting has the graphics card add them up, `painted::glow`.)
+pub fn lamps(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, (fw, fh): (usize, usize)) -> Vec<Lamp> {
     let dark = 1.0 - pal.daylight;
     // (By day there is no firelight to add up.)
     let lit = dark > 0.03;
@@ -209,7 +218,18 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
             }
         }
     }
+    lamps
+}
 
+/// The murk a frame's corners fall away into (the vignette), at (dx, dy)
+/// from its middle, each -1 to 1 edge to edge: how much darker, of 1.
+pub fn murk(dx: f32, dy: f32) -> f32 {
+    ((dx * dx + dy * dy - 0.55) * 0.32).max(0.0)
+}
+
+pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, lamps: &[Lamp], frame: &mut Frame) {
+    let (fw, fh) = (frame.w, frame.h);
+    let lit = 1.0 - pal.daylight > 0.03;
     // What a step of firelight and a step of murk make of each value a
     // channel can have, worked out once: a pixel is then three look-ups.
     let glows = if lit { GLOWS } else { 1 };
@@ -233,7 +253,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
     let dark_lit = dark.lit(&shades[0]);
     let row = |y: usize, px: &mut [[u8; 4]], mut under: Option<&mut [[u8; 4]]>, light: &mut [f32]| {
         light.fill(0.0);
-        for lamp in &lamps {
+        for lamp in lamps {
             lamp.shine(y, light);
         }
         let light = &*light;
@@ -245,7 +265,7 @@ pub fn light_pass(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, frame: &mu
             }
             // Vignette: the corners fall away into murk.
             let dx = (x as f32 - hx) / hx;
-            let edge = if beyond { 0.0 } else { ((dx * dx + dy * dy - 0.55) * 0.32).max(0.0) };
+            let edge = if beyond { 0.0 } else { murk(dx, dy) };
             // A hole onto the painted world (`Frame::hollow`): the light
             // falling there, smooth - it is the painting that is lit, not
             // pixels to be cut into bands. So too the light kept under

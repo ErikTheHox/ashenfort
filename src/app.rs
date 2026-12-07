@@ -1039,7 +1039,6 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 draw_line(px(x0), px(y0), px(x1), px(y1), 1.0 / dpi, WHITE);
             }
         }
-        let (pw, ph) = (ui.pw(), ui.ph());
         // (Only what changed of it handed to the card: most frames, a figure or two.)
         let span = ashenfort::probe::span("interface upload");
         let tex = ui_texture.update(&mut ui);

@@ -3234,6 +3234,7 @@ impl Session {
             self.drawn_ms = (crate::clock::seconds() - drawing) as f32 * 1000.0;
             self.drawn_avg = self.drawn_avg * 0.95 + self.drawn_ms * 0.05;
             // The status overlay held: the world dimmed under its signs.
+            self.renderer.dim = if input.status { 0.6 } else { 1.0 };
             if input.status {
                 for p in target.px.iter_mut() {
                     for k in 0..3 {

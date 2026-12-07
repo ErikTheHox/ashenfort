@@ -10,7 +10,7 @@ pub mod fog;
 pub mod kept;
 mod herd;
 mod life;
-mod light;
+pub mod light;
 pub mod palette;
 mod particles;
 pub mod pictures;
@@ -520,7 +520,7 @@ pub struct Renderer {
     /// wind of each frame times its `dt`, added up - real time, whatever
     /// the game's speed. Kept under GUST_WRAP, where the noise repeats.
     gust: (f32, f32),
-    noise: Vec<u8>,
+    pub noise: Vec<u8>,
     particles: particles::Particles,
     /// For each mine, how far its horses have walked from the pen to the gin
     /// (0 in the pen, 1 at the gin): they walk over, not jump.
@@ -553,6 +553,12 @@ pub struct Renderer {
     /// window reads `ground`'s.
     pub kept: bool,
     pub ground: kept::Kept,
+    /// The lights in the frame last drawn (`light::lamps`).
+    pub lamps: Vec<light::Lamp>,
+    /// How much of the world's light is left under the status overlay's
+    /// signs, of 1 (`Session::frame`): for the window's painting, which the
+    /// card lights (`painted::lit`).
+    pub dim: f32,
     /// Painted, how worn each frame pixel's ground is, 0 grass to 255 bare
     /// earth (`dirt_of`): where the window paints a road. A row of the frame
     /// to a row.
@@ -591,7 +597,7 @@ pub enum Strip {
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), beasts: Vec::new(), cut: Vec::new(), gpu_fog: false, kept: false, ground: kept::Kept::default() }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), beasts: Vec::new(), cut: Vec::new(), gpu_fog: false, kept: false, ground: kept::Kept::default(), lamps: Vec::new(), dim: 1.0 }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -683,7 +689,8 @@ impl Renderer {
         self.particles.draw(game, cam, &self.noise, gust, self.fine.max(1), frame);
         drop(span);
         let span = crate::probe::span("light_pass");
-        light::light_pass(game, cam, &pal, flicker, frame);
+        self.lamps = light::lamps(game, cam, &pal, flicker, (frame.w, frame.h));
+        light::light_pass(game, cam, &pal, &self.lamps, frame);
         drop(span);
         let _span = crate::probe::span("fog, war map, bubbles");
         // (Or the window's, by the graphics card: what is drawn from here
@@ -1656,17 +1663,33 @@ const CLOUD_DRIFT: (f32, f32) = (0.06, 0.024);
 /// The shadows of clouds drifting over the land: soft-edged patches of shade
 /// on everything, in a pattern laid over the whole world that moves on with
 /// the clock. The more cloud, the more shade; none at night or in the rain.
-fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut Frame) {
+/// The clouds' shadows, if any fall in this view: how far they have
+/// drifted (x, y), where in the noise their edge is and how deep their shade.
+pub fn clouds(game: &Game, cam: &Camera, pal: &Pal) -> Option<[f32; 4]> {
     if cam.zoom > 4 || pal.cloud < 0.02 || pal.daylight < 0.05 {
-        return;
+        return None;
     }
     // The whole pattern glides one way, as a piece: a cloud keeps its shape
     // and moves on across the land, out of sight and off the map.
-    let (drift_x, drift_y) = (game.clock.tick as f32 * CLOUD_DRIFT.0, game.clock.tick as f32 * CLOUD_DRIFT.1);
+    Some([game.clock.tick as f32 * CLOUD_DRIFT.0, game.clock.tick as f32 * CLOUD_DRIFT.1, 250.0 - pal.cloud * 130.0, 0.2 * pal.daylight])
+}
+
+/// How much of the light the clouds leave at world (wx, wy), of 1
+/// (`clouds`' drift, edge and depth; as `clouds_pass`, not dithered).
+pub fn cloud_shade(noise: &[u8], [drift_x, drift_y, edge, depth]: [f32; 4], wx: f32, wy: f32) -> f32 {
+    let cell = |v: f32| (v as i32 & (NOISE as i32 - 1)) as usize;
+    let (cx, cy) = (wx - drift_x, wy - drift_y);
+    let v = noise[cell(cy * 0.25) * NOISE + cell(cx * 0.25)] as f32 * 0.6 + noise[cell(cy * 0.1) * NOISE + cell(cx * 0.1)] as f32 * 0.4;
+    1.0 - depth * crate::rng::smoothstep(edge - 14.0, edge + 14.0, v)
+}
+
+/// The clouds' noise (`NOISE` across, tiling), for the window's shader.
+pub const CLOUD_NOISE: usize = NOISE;
+
+fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut Frame) {
+    let Some([drift_x, drift_y, edge, depth]) = clouds(game, cam, pal) else { return };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom as f32;
-    let edge = 250.0 - pal.cloud * 130.0;
-    let depth = 0.2 * pal.daylight;
     let fw = frame.w;
     // (The noise's place for a coordinate: it tiles, NOISE across.)
     let cell = |v: f32| (v as i32 & (NOISE as i32 - 1)) as usize;
@@ -4017,7 +4040,7 @@ mod tests {
                     *p = [200, 120, 40, 255];
                 }
             }
-            light::light_pass(&game, &away, &pal, 0, &mut frame);
+            light::light_pass(&game, &away, &pal, &light::lamps(&game, &away, &pal, 0, (frame.w, frame.h)), &mut frame);
             frame.px
         };
         let (plain, specked) = (lit(false), lit(true));

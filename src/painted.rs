@@ -27,6 +27,7 @@ use macroquad::prelude::*;
 use rayon::prelude::*;
 
 mod ground;
+mod lit;
 mod woods;
 
 /// `--trees-each-frame`: each tree drawn each frame and the woods a
@@ -75,6 +76,7 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform vec4 kept;
 uniform vec3 grass_season;
 uniform vec3 earth_season;
 uniform vec3 grass_mean;
@@ -91,7 +93,7 @@ void main() {
     vec3 d = calm(min(texture2D(earth, (w + vec2(37.0, 71.0)) / tile).rgb * earth_season, 1.0), earth_mean, earth_keep);
     float broad = texture2D(tone, w / (tile * 5.0)).r;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
-    float bare = texture2D(Texture, uv).a;
+    float bare = texture2D(Texture, kept.xy + uv * kept.zw).a;
     float t = clamp((bare - 0.5 + (fine - 0.5) * 0.5) * 3.0 + 0.5, 0.0, 1.0);
     gl_FragColor = vec4(mix(g * (0.86 + 0.22 * broad + 0.08 * fine), d, t), 1.0);
 }";
@@ -350,8 +352,33 @@ uniform sampler2D fog;
 uniform vec2 fog_at;
 uniform vec2 fog_span;
 uniform float fog_light;
+uniform sampler2D glow;
+uniform sampler2D noise;
+uniform vec4 kept;
+uniform float by_card;
+uniform vec3 ambient;
+uniform vec4 view;
+uniform vec2 cloud;
+uniform vec2 frame;
+uniform float dim;
 void main() {
-    vec3 c = texture2D(painting, vec2(uv.x, 1.0 - uv.y)).rgb * texture2D(Texture, uv).rgb;
+    vec3 l = texture2D(Texture, kept.xy + uv * kept.zw).rgb;
+    if (by_card > 0.5) {
+        if (cloud.y > 0.0) {
+            vec2 w = view.xy + uv * view.zw;
+            vec2 a = w * 0.25;
+            vec2 b = w * 0.1;
+            float fine = texture2D(noise, (sign(a) * floor(abs(a)) + 0.5) / 256.0).r;
+            float broad = texture2D(noise, (sign(b) * floor(abs(b)) + 0.5) / 256.0).r;
+            float dither = fract(sin(dot(floor(uv * frame), vec2(12.9898, 78.233))) * 43758.5453) * 15.0 - 7.5;
+            l *= 1.0 - cloud.y * smoothstep(cloud.x - 14.0, cloud.x + 14.0, (fine * 0.6 + broad * 0.4) * 255.0 + dither);
+        }
+        float g = texture2D(glow, vec2(uv.x, 1.0 - uv.y)).r * 1.2;
+        vec2 d = uv * 2.0 - 1.0;
+        float murk = min(max((dot(d, d) - 0.55) * 0.32, 0.0), 0.5);
+        l = min(l * (ambient + vec3(1.0, 0.62, 0.28) * g) * (1.0 - murk), 1.0) * dim;
+    }
+    vec3 c = texture2D(painting, vec2(uv.x, 1.0 - uv.y)).rgb * l;
     vec2 f = texture2D(fog, fog_at + uv * fog_span).rg;
     vec3 dim = (c + dot(c, vec3(77.0, 150.0, 29.0) / 256.0)) * fog_light;
     gl_FragColor = vec4(mix(dim, c, f.r) * f.g, 1.0);
@@ -570,6 +597,11 @@ pub struct Painted {
     /// ground is there.
     light: Option<Texture2D>,
     bytes: Vec<u8>,
+    /// The light by the graphics card, while the ground is kept (`lit`),
+    /// and what of it the figures' light is worked out from here (`people`):
+    /// the hour's light and the clouds (`render::clouds`).
+    lit: Option<lit::Lit>,
+    by_card: Option<([f32; 3], Option<[f32; 4]>)>,
     /// From afar, the woods in the frame (`FOREST`'s `Texture`).
     crowns: Option<Texture2D>,
     crown_bytes: Vec<u8>,
@@ -1238,6 +1270,7 @@ impl Painted {
                 UniformDesc::new("origin", UniformType::Float2),
                 UniformDesc::new("span", UniformType::Float2),
                 UniformDesc::new("tile", UniformType::Float1),
+                UniformDesc::new("kept", UniformType::Float4),
                 UniformDesc::new("grass_season", UniformType::Float3),
                 UniformDesc::new("earth_season", UniformType::Float3),
                 UniformDesc::new("grass_mean", UniformType::Float3),
@@ -1276,8 +1309,19 @@ impl Painted {
         let shade = material(
             VERTEX,
             SHADE,
-            &["painting", "fog"],
-            vec![UniformDesc::new("fog_at", UniformType::Float2), UniformDesc::new("fog_span", UniformType::Float2), UniformDesc::new("fog_light", UniformType::Float1)],
+            &["painting", "fog", "glow", "noise"],
+            vec![
+                UniformDesc::new("fog_at", UniformType::Float2),
+                UniformDesc::new("fog_span", UniformType::Float2),
+                UniformDesc::new("fog_light", UniformType::Float1),
+                UniformDesc::new("kept", UniformType::Float4),
+                UniformDesc::new("by_card", UniformType::Float1),
+                UniformDesc::new("ambient", UniformType::Float3),
+                UniformDesc::new("view", UniformType::Float4),
+                UniformDesc::new("cloud", UniformType::Float2),
+                UniformDesc::new("frame", UniformType::Float2),
+                UniformDesc::new("dim", UniformType::Float1),
+            ],
             BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
             None,
         );
@@ -1421,6 +1465,8 @@ impl Painted {
             veins: Veins::default(),
             made: Made::default(),
             painting: None,
+            lit: None,
+            by_card: None,
         }
     }
 
@@ -1447,8 +1493,13 @@ impl Painted {
         // The light. (Where a row starts solid: the ambient light, no lamps.)
         let span = ashenfort::probe::span("painted: light bytes");
         let pal = Pal::new(&game.clock);
+        // (Kept, the light is the tiles' and the card's: `lit`.)
+        self.by_card = tiles.then(|| (pal.ambient, ashenfort::render::clouds(game, cam, &pal)));
+        let glow = match self.by_card {
+            Some(_) => Some(self.lit.get_or_insert_with(|| lit::Lit::new(&renderer.noise)).glow(&renderer.lamps, fw, fh)),
+            None => None,
+        };
         let fill = pal.ambient.map(|a| (a * 255.0).min(255.0) as u8);
-        self.bytes.resize(fw * fh * 4, 0);
         // (How bare the ground is, softened over the pixels round each, so
         // a road's edge wanders smoothly rather than in the frame's steps.)
         let line = |y: usize| &dirt[y.min(fh - 1) * fw..][..fw];
@@ -1459,6 +1510,10 @@ impl Painted {
         let (xs, ys) = if m == 1 { on_map(cam, game.world.size, fw, fh) } else { (0..fw, 0..fh) };
         let round = |r: std::ops::Range<usize>, n: usize| if r.is_empty() { r } else { r.start.saturating_sub(1)..(r.end + 1).min(n) };
         let (xs, ys) = (round(xs, fw), round(ys, fh));
+        if tiles {
+            drop(span);
+        } else {
+        self.bytes.resize(fw * fh * 4, 0);
         let beyond = [fill[0], fill[1], fill[2], 0];
         self.bytes.par_chunks_mut(fw * 4).enumerate().with_min_len(rows_at_once(fw)).for_each(|(y, out)| {
             let xs = if ys.contains(&y) { xs.clone() } else { 0..0 };
@@ -1482,10 +1537,6 @@ impl Painted {
                     last = [q[0], q[1], q[2]];
                 }
                 out[x * 4..x * 4 + 3].copy_from_slice(&last);
-                if tiles {
-                    out[x * 4 + 3] = ground.soft[ground.idx(kept_ground, x, y)];
-                    continue;
-                }
                 let (l, r) = (x.saturating_sub(1), (x + 1).min(fw - 1));
                 let at = |row: &[u8], x: usize| row[x] as u32;
                 let soft = 4 * at(mid, x) + 2 * (at(mid, l) + at(mid, r) + at(up, x) + at(down, x)) + at(up, l) + at(up, r) + at(down, l) + at(down, r);
@@ -1496,6 +1547,7 @@ impl Painted {
         let span = ashenfort::probe::span("painted: light upload");
         upload(&mut self.light, fw, fh, &self.bytes);
         drop(span);
+        }
         let span = ashenfort::probe::span("painted: land shares and uploads");
         // The land and the water besides the grass and the earth.
         let made = &mut self.made;
@@ -1557,7 +1609,7 @@ impl Painted {
         }
         let (ox, oy) = cam.origin(fw, fh);
         let z = cam.zoom as f32;
-        let Some(light) = &self.light else { return };
+        let Some(light) = (if tiles { ground.light.as_ref() } else { self.light.as_ref() }) else { return };
         let whole = DrawTextureParams { dest_size: Some(vec2(fw as f32 * px, fh as f32 * px)), ..Default::default() };
         // All of it drawn to the painting, to be lit and fogged at the end.
         let (sw, sh) = (fw as f32 * px, fh as f32 * px);
@@ -1588,6 +1640,7 @@ impl Painted {
         self.ground.set_uniform("origin", vec2(ox.rem_euclid(lot) as f32, oy.rem_euclid(lot) as f32));
         self.ground.set_uniform("span", vec2(fw as f32 * z, fh as f32 * z));
         self.ground.set_uniform("tile", PAINTED_TILE);
+        self.ground.set_uniform("kept", kept_at);
         // (The painted grass and earth are summer's; wet, darker.)
         let yf = game.clock.year_frac();
         let soak = palette::soak(game.clock.weather().wet);
@@ -1986,6 +2039,23 @@ impl Painted {
         let (Some(painting), Some(_)) = (painting, fog.texture()) else { return };
         gl_use_material(&self.shade);
         self.shade.set_texture("painting", painting.texture);
+        self.shade.set_uniform("kept", kept_at);
+        self.shade.set_uniform("by_card", if glow.is_some() { 1.0f32 } else { 0.0 });
+        if let (Some(glow), Some(lit), Some((ambient, clouds))) = (glow, &self.lit, self.by_card) {
+            self.shade.set_texture("glow", glow);
+            self.shade.set_texture("noise", lit.noise.clone());
+            self.shade.set_uniform("ambient", Vec3::from(ambient));
+            // (The clouds' drift less whole turns of their noise - every 20
+            // of it across, both its scales come round - but still past the
+            // map, as the frame's: it counts toward nothing from either side.)
+            let [dx, dy, edge, depth] = clouds.unwrap_or([0.0; 4]);
+            let turn = (ashenfort::render::CLOUD_NOISE * 20) as f32;
+            let near = |d: f32| if d.abs() < 2.0 * turn { d } else { d % turn + 2.0 * turn * d.signum() };
+            self.shade.set_uniform("view", vec4(ox as f32 - near(dx), oy as f32 - near(dy), fw as f32 * z, fh as f32 * z));
+            self.shade.set_uniform("cloud", vec2(edge, depth));
+            self.shade.set_uniform("frame", vec2(fw as f32, fh as f32));
+            self.shade.set_uniform("dim", renderer.dim);
+        }
         fog.set_on(&self.shade);
         draw_texture_ex(light, 0.0, 0.0, WHITE, whole);
         gl_use_default_material();
@@ -2004,7 +2074,7 @@ impl Painted {
         use ashenfort::render::figure::{self, Act, Kit};
         use std::f32::consts::{FRAC_PI_2, PI};
         let (fw, fh, px) = (frame.w / m, frame.h / m, px * m as f32);
-        if self.bytes.len() != fw * fh * 4 {
+        if self.by_card.is_none() && self.bytes.len() != fw * fh * 4 {
             return;
         }
         let (ox, oy) = cam.origin(fw, fh);
@@ -2031,7 +2101,21 @@ impl Painted {
             if lx < -8 || ly < -8 || lx > fw as i32 + 8 || ly > fh as i32 + 8 {
                 return None;
             }
-            let i = (ly.clamp(0, fh as i32 - 1) as usize * fw + lx.clamp(0, fw as i32 - 1) as usize) * 4;
+            let (lx, ly) = (lx.clamp(0, fw as i32 - 1) as usize, ly.clamp(0, fh as i32 - 1) as usize);
+            // (Kept, the tiles' light there, and what the card adds: `lit`.)
+            if let Some((ambient, clouds)) = self.by_card {
+                let kept = &renderer.ground;
+                if kept.frame != (fw, fh) {
+                    return None;
+                }
+                let i = self.tiles.idx(kept, lx, ly) * 4;
+                let (fx, fy) = (lx as f32 + 0.5, ly as f32 + 0.5);
+                let glow = renderer.lamps.iter().map(|l| l.at(fx, fy)).sum::<f32>().min(1.2);
+                let murk = ashenfort::render::light::murk(fx / fw as f32 * 2.0 - 1.0, fy / fh as f32 * 2.0 - 1.0).min(0.5);
+                let shade = clouds.map_or(1.0, |c| ashenfort::render::cloud_shade(&renderer.noise, c, x, y));
+                return Some([0, 1, 2].map(|k| (self.tiles.lit[i + k] as f32 / 255.0 * shade * (ambient[k] + ashenfort::render::light::WARM[k] * glow) * (1.0 - murk)).min(1.0)));
+            }
+            let i = (ly * fw + lx) * 4;
             Some([0, 1, 2].map(|k| self.bytes[i + k] as f32 / 255.0))
         };
         // The animals and the carts first, under anyone among them: a

@@ -35,9 +35,14 @@ pub struct Ground {
     /// The land's textures (`shares`), each made when a tile first bears
     /// one of its codes.
     pub lands: [Option<Texture2D>; LANDS],
-    /// How bare the ground is, softened (`Painted::light`'s alpha), laid
-    /// out as `Kept`'s buffers.
-    pub soft: Vec<u8>,
+    /// The light that falls on the land - a hole's of the tiles (`Kept::px`:
+    /// the slopes' shading, the shadows; not the hour's, the clouds' or a
+    /// fire's, which the card adds, `lit`), a solid pixel's that of the
+    /// nearest hole to its left in its tile, so the light shades smoothly
+    /// up to it - and in its alpha how bare the ground is, softened: laid
+    /// out as `Kept`'s buffers, here (`lit`) and on the card (`light`).
+    pub light: Option<Texture2D>,
+    pub lit: Vec<u8>,
     have: Vec<Have>,
     /// A tile of nothing.
     zero: Vec<u8>,
@@ -57,7 +62,7 @@ struct Made {
     slot: usize,
     have: Have,
     lands: Vec<(usize, Vec<u8>)>,
-    soft: Vec<u8>,
+    light: Vec<u8>,
 }
 
 /// One tile's masks, from `kept`'s buffers: each of the land's textures that
@@ -92,13 +97,32 @@ fn masks(kept: &Kept, tile: (i32, i32), reach: usize, s: &mut Scratch) -> (Vec<(
         })
         .collect::<Vec<_>>();
     let dirt = |x: i32, y: i32| kept.dirt[at(x, y)] as u32;
-    let mut soft = vec![0; T * T];
-    for (k, out) in soft.iter_mut().enumerate() {
-        let (x, y) = ((k % T) as i32, (k / T) as i32);
-        let sum = 4 * dirt(x, y) + 2 * (dirt(x - 1, y) + dirt(x + 1, y) + dirt(x, y - 1) + dirt(x, y + 1)) + dirt(x - 1, y - 1) + dirt(x + 1, y - 1) + dirt(x - 1, y + 1) + dirt(x + 1, y + 1);
-        *out = (sum / 16) as u8;
+    let mut light = vec![0; T * T * 4];
+    for (y, row) in light.chunks_exact_mut(T * 4).enumerate() {
+        let y = y as i32;
+        let px = |x: usize| kept.px[kept.idx(gx0 + x as i32, gy0 + y)];
+        // (Left of the row's first hole, that hole's light.)
+        let first = (0..T).map(px).find(|p| p[3] == 0).unwrap_or([255; 4]);
+        let mut last = [first[0], first[1], first[2]];
+        for (x, out) in row.chunks_exact_mut(4).enumerate() {
+            let p = px(x);
+            if p[3] == 0 {
+                last = [p[0], p[1], p[2]];
+            }
+            let x = x as i32;
+            let sum = 4 * dirt(x, y) + 2 * (dirt(x - 1, y) + dirt(x + 1, y) + dirt(x, y - 1) + dirt(x, y + 1)) + dirt(x - 1, y - 1) + dirt(x + 1, y - 1) + dirt(x - 1, y + 1) + dirt(x + 1, y + 1);
+            out.copy_from_slice(&[last[0], last[1], last[2], (sum / 16) as u8]);
+        }
     }
-    (lands, soft)
+    (lands, light)
+}
+
+/// A texture of nothing the size of `Kept`'s buffers, smoothed, repeating.
+fn whole(ctx: &mut dyn miniquad::RenderingBackend, size: (usize, usize)) -> Texture2D {
+    let texture = Texture2D::from_rgba8(size.0 as u16, size.1 as u16, &vec![0; size.0 * size.1 * 4]);
+    texture.set_filter(FilterMode::Linear);
+    ctx.texture_set_wrap(texture.raw_miniquad_id(), TextureWrap::Repeat, TextureWrap::Repeat);
+    texture
 }
 
 impl Ground {
@@ -109,7 +133,7 @@ impl Ground {
         vec4(kept.at.0.rem_euclid(self.size.0 as i32) as f32 / w, kept.at.1.rem_euclid(self.size.1 as i32) as f32 / h, kept.frame.0 as f32 / w, kept.frame.1 as f32 / h)
     }
 
-    /// Where pixel (x, y) of the frame lies in `soft`.
+    /// Where pixel (x, y) of the frame lies in `lit`, in pixels.
     #[inline]
     pub fn idx(&self, kept: &Kept, x: usize, y: usize) -> usize {
         kept.idx(kept.at.0 + x as i32, kept.at.1 + y as i32)
@@ -124,7 +148,8 @@ impl Ground {
         if (size, kept.zoom(), reach) != (self.size, self.zoom, self.reach) {
             (self.size, self.zoom, self.reach) = (size, kept.zoom(), reach);
             self.lands = Default::default();
-            self.soft = vec![0; size.0 * size.1];
+            self.light = None;
+            self.lit = vec![0; size.0 * size.1 * 4];
             self.have = vec![Have::default(); (size.0 / T) * (size.1 / T)];
             self.zero = vec![0; T * T * 4];
         }
@@ -155,9 +180,9 @@ impl Ground {
         let made: Vec<Made> = todo
             .par_iter()
             .map_init(Scratch::default, |s, &(tile, stamp)| {
-                let (lands, soft) = masks(kept, tile, reach, s);
+                let (lands, light) = masks(kept, tile, reach, s);
                 let used = lands.iter().fold(0u8, |a, l| a | 1 << l.0);
-                Made { slot: slot_of(tile), have: Have { tile: Some(tile), stamp, used }, lands, soft }
+                Made { slot: slot_of(tile), have: Have { tile: Some(tile), stamp, used }, lands, light }
             })
             .collect();
         drop(span);
@@ -165,9 +190,11 @@ impl Ground {
         let ctx = unsafe { get_internal_gl() }.quad_context;
         for m in made {
             let (x, y) = ((m.slot % across) * T, (m.slot / across) * T);
-            for (row, line) in m.soft.chunks_exact(T).enumerate() {
-                self.soft[(y + row) * size.0 + x..][..T].copy_from_slice(line);
+            for (row, line) in m.light.chunks_exact(T * 4).enumerate() {
+                self.lit[((y + row) * size.0 + x) * 4..][..T * 4].copy_from_slice(line);
             }
+            let light = self.light.get_or_insert_with(|| whole(ctx, size));
+            ctx.texture_update_part(light.raw_miniquad_id(), x as i32, y as i32, T as i32, T as i32, &m.light);
             // (A texture that had something of the tile before and has
             // nothing now: nothing written there.)
             let before = self.have[m.slot].used;
@@ -177,12 +204,7 @@ impl Ground {
                     None if before & 1 << t != 0 => &self.zero,
                     None => continue,
                 };
-                let texture = self.lands[t].get_or_insert_with(|| {
-                    let texture = Texture2D::from_rgba8(size.0 as u16, size.1 as u16, &vec![0; size.0 * size.1 * 4]);
-                    texture.set_filter(FilterMode::Linear);
-                    ctx.texture_set_wrap(texture.raw_miniquad_id(), TextureWrap::Repeat, TextureWrap::Repeat);
-                    texture
-                });
+                let texture = self.lands[t].get_or_insert_with(|| whole(ctx, size));
                 ctx.texture_update_part(texture.raw_miniquad_id(), x as i32, y as i32, T as i32, T as i32, bytes);
             }
             self.have[m.slot] = m.have;
