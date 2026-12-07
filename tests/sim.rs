@@ -474,31 +474,38 @@ fn forage_gathered_for_the_stores_is_not_the_workplaces() {
 /// the woods within WOODS_REACH of it, as a dock its water, so huts built
 /// side by side share them - three make well under three times one. A hut
 /// with no woods round it - among fields, grass or houses - brings in
-/// nothing worth having, and none works beyond its reach.
+/// nothing worth having, and none works beyond its reach. (Since 2026-12-07,
+/// for a quicker test run: the hunters and the foragers in one town, a row
+/// of each, on a map 1,024 across - one, three and one in the open hunted
+/// 94, 96 and 0 and foraged 118, 238 and 0; apart on 2,048, 81, 99 and 0 and
+/// 122, 248 and 0.)
 #[test]
 fn hunters_and_foragers_share_their_woods() {
-    // `clear`: the half-width of the open square round the town.
-    let made = |kind: Kind, huts: usize, clear: i32| -> u32 {
-        let mut world = World::blank(2048);
-        for y in (20..2028).step_by(6) {
-            for x in (20..2028).step_by(6) {
-                if (x as i32 - 1024).abs() > clear || (y as i32 - 1024).abs() > clear {
+    // `clear`: the half-width of the open square round the town. What the
+    // hunters made, and the foragers, over the last four of seven days.
+    let made = |huts: usize, clear: i32| -> [u32; 2] {
+        let mut world = World::blank(1024);
+        for y in (20..1004).step_by(6) {
+            for x in (20..1004).step_by(6) {
+                if (x as i32 - 512).abs() > clear || (y as i32 - 512).abs() > clear {
                     world.plant(x as f32, y as f32, 4.0);
                 }
             }
         }
         let mut game = Game::with_world(world, 9);
         game.autonomy = false;
-        game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
         for k in 0..8 {
-            game.place_built(pose(Kind::House, 940.0 + k as f32 * 24.0, 940.0, 0.0, 1.0)).unwrap();
+            game.place_built(pose(Kind::House, 428.0 + k as f32 * 24.0, 428.0, 0.0, 1.0)).unwrap();
         }
-        let lodges: Vec<u16> = (0..huts).map(|k| game.place_built(pose(kind, 960.0 + k as f32 * 50.0, 1110.0, 0.0, -1.0)).unwrap()).collect();
+        // The hunters' lodges in a row, the foragers' huts in a row behind them.
+        let row = |game: &mut Game, kind: Kind, y: f32| -> Vec<u16> { (0..huts).map(|k| game.place_built(pose(kind, 448.0 + k as f32 * 50.0, y, 0.0, -1.0)).unwrap()).collect() };
+        let lodges = [row(&mut game, Kind::Hunter, 598.0), row(&mut game, Kind::Forager, 648.0)];
         game.npcs.clear();
         game.add_settlers(24);
         game.set_stock(Cargo::Wood, 300);
-        let total = |g: &Game| lodges.iter().map(|&l| g.buildings[l as usize].as_ref().unwrap().made[0]).sum::<u32>();
-        let mut first = 0;
+        let total = |g: &Game| lodges.each_ref().map(|l| l.iter().map(|&l| g.buildings[l as usize].as_ref().unwrap().made[0]).sum::<u32>());
+        let mut first = [0, 0];
         for day in 0..7 {
             // Hungry for what they bring, so they keep at it.
             game.set_stock(Cargo::Food, 40);
@@ -509,21 +516,21 @@ fn hunters_and_foragers_share_their_woods() {
             if day == 2 {
                 first = total(&game);
             }
-            for &l in &lodges {
+            for &l in lodges.iter().flatten() {
                 let b = game.buildings[l as usize].as_ref().unwrap();
                 for &(x, y) in &b.trail {
                     let d = (x as f32 - b.pose.x).hypot(y as f32 - b.pose.y);
-                    assert!(d <= WOODS_REACH + 2.0, "{kind:?} worked at {x},{y}, {d:.0} px from its hut");
+                    assert!(d <= WOODS_REACH + 2.0, "{:?} worked at {x},{y}, {d:.0} px from its hut", b.kind());
                 }
             }
         }
         // The last four days: once the woods' first plenty is taken.
-        total(&game) - first
+        let last = total(&game);
+        [last[0] - first[0], last[1] - first[1]]
     };
-    for kind in [Kind::Hunter, Kind::Forager] {
-        let one = made(kind, 1, 160);
-        let three = made(kind, 3, 160);
-        let open = made(kind, 1, 400);
+    let (one, three, open) = (made(1, 160), made(3, 160), made(1, 400));
+    for (k, kind) in [Kind::Hunter, Kind::Forager].into_iter().enumerate() {
+        let (one, three, open) = (one[k], three[k], open[k]);
         println!("{kind:?}: one {one}, three side by side {three}, one in the open {open}");
         // (A hunter's half since 2026-11-27, the owner: half the meat a kill.)
         let plenty = if kind == Kind::Hunter { 50 } else { 100 };
@@ -1117,7 +1124,9 @@ fn a_bridge_opens_the_way_across() {
 }
 
 /// Two adults with a house of their own and food in store have children, who
-/// grow up without working.
+/// grow up without working. (A year since 2026-12-07, two till then, for a
+/// quicker test run: four born in it, the first in its first four days and
+/// grown by its end.)
 #[test]
 fn households_have_children() {
     let mut game = bare_game(6);
@@ -1127,8 +1136,8 @@ fn households_have_children() {
     }
     game.set_stock(Cargo::Food, 100_000);
     game.set_stock(Cargo::Wood, 100_000);
-    run(&mut game, 2 * YEAR_DAYS * DAY_TICKS);
-    assert!(game.born > 0, "eight households should have had a child in two years");
+    run(&mut game, YEAR_DAYS * DAY_TICKS);
+    assert!(game.born > 0, "eight households should have had a child in a year");
     for house in game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House) {
         assert!(house.residents <= HOUSE_CAPACITY);
     }
@@ -16531,6 +16540,81 @@ fn painted_people_are_left_to_the_window() {
     assert!(differ(&bare, &drawn) >= 16 && none == 0, "unpainted, the frame drew {} pixels of them and left {none} to the window", differ(&bare, &drawn));
     let ((bare, _), (left, figures)) = (draw(&empty, true), draw(&game, true));
     assert_eq!(figures, 2, "painted, the window was given {figures} figures");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
+}
+
+/// With the painting on (F3), soldiers at the nearest view are left for the
+/// window to paint (`Renderer::figures`, `figure::Look::Soldier`; the owner,
+/// 2026-12-07), each with its own head and armour: a swordsman under an iron
+/// cap in mail, a bowman hooded with none, a militiaman bare-headed in
+/// leather. The frame is as it is without them; with the painting off it
+/// draws them.
+#[test]
+fn painted_soldiers_are_left_to_the_window() {
+    use ashenfort::render::figure::{Head, Look};
+    use ashenfort::render::{Camera, Frame, Renderer};
+    use ashenfort::sim::war::Duty;
+    let make = |soldiers: bool| {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.debug.instant_garrison = true;
+        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 64.5, y: 64.5, dx: 0.0, dy: 1.0 }).unwrap();
+        game.apply(Command::Hire(hall, 3, Arm::Militia)).unwrap();
+        for (k, (s, (arm, armour))) in game.soldiers.iter_mut().zip([(Arm::Sword, 2), (Arm::Bow, 0), (Arm::Militia, 1)]).enumerate() {
+            (s.x, s.y, s.arm, s.armour, s.duty) = (176.0 + 12.0 * k as f32, 190.0, arm, armour, Duty::Line);
+            s.kit_due.clear();
+        }
+        if !soldiers {
+            game.soldiers.clear();
+        }
+        game
+    };
+    let (empty, game) = (make(false), make(true));
+    assert_eq!(game.soldiers.len(), 3);
+    let cam = Camera { x: 190.0, y: 190.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        (frame.px, r.figures.iter().map(|f| f.look).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&game, false));
+    assert!(differ(&bare, &drawn) >= 24 && none.is_empty(), "unpainted, the frame drew {} pixels of them and left {} to the window", differ(&bare, &drawn), none.len());
+    let ((bare, _), (left, looks)) = (draw(&empty, true), draw(&game, true));
+    let want = [Look::Soldier { head: Head::Helm, armour: 2 }, Look::Soldier { head: Head::Hood, armour: 0 }, Look::Soldier { head: Head::Hair, armour: 1 }];
+    assert_eq!(looks, want, "painted, the window was given {looks:?}");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
+}
+
+/// With the painting on (F3), the dead at the nearest view are left for the
+/// window to paint, each its own parts (`figure::Look`; the owner,
+/// 2026-12-07): a plain skeleton, one of the armoured dead and the
+/// necromancer - its staff and its light too, which the frame draws without
+/// the painting. The frame is as it is without them.
+#[test]
+fn painted_dead_are_left_to_the_window() {
+    use ashenfort::render::figure::Look;
+    use ashenfort::render::{Camera, Frame, Renderer};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    let empty = Game::with_world(World::blank(256), 1);
+    let mut game = Game::with_world(World::blank(256), 1);
+    for (id, kind) in [DeadKind::Skeleton, DeadKind::Armoured, DeadKind::Necromancer].into_iter().enumerate() {
+        game.skeletons.push(Skeleton::new(id as u32 + 1, 116.0 + 12.0 * id as f32, 128.0, kind));
+    }
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        (frame.px, r.figures.iter().map(|f| f.look).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&game, false));
+    assert!(differ(&bare, &drawn) >= 24 && none.is_empty(), "unpainted, the frame drew {} pixels of them and left {} to the window", differ(&bare, &drawn), none.len());
+    let ((bare, _), (left, looks)) = (draw(&empty, true), draw(&game, true));
+    assert_eq!(looks, [Look::Skeleton, Look::Armoured, Look::Necromancer], "painted, the window was given {looks:?}");
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
 

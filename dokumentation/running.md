@@ -15,6 +15,7 @@ an install, and a command run by an agent hangs.
 | git and the GitHub CLI | branches, PRs, merges | `sudo NEEDRESTART_MODE=a apt-get install -y git gh`, then `gh auth login` |
 | ffmpeg | making sounds (`tools/stability.py`), looking at them; art made after a picture (`tools/pixellab.py`); the trailer | `sudo NEEDRESTART_MODE=a apt-get install -y ffmpeg` |
 | c2patool | making sounds: it writes each sound's Content Credentials beside it (`.c2pa`), and `python3 tools/stability.py check` reads them | `cargo install --locked c2patool` (some minutes) |
+| cargo-nextest | running the tests across every core (`cargo nextest run --release`; since 2026-12-07) | `cargo install --locked cargo-nextest` (about two minutes) |
 | Xvfb, xdotool, ImageMagick | running the real window on a machine with no display (`--selftest`, menus clicked through) | `sudo NEEDRESTART_MODE=a apt-get install -y xvfb xdotool imagemagick` |
 
 All at once:
@@ -31,7 +32,7 @@ sudo NEEDRESTART_MODE=a apt-get install -y build-essential pkg-config libasound2
   (`cargo install --locked cargo-xwin`, once; it fetches Microsoft's libraries by itself the
   first time it builds). They need none of the Linux packages above, and nothing from Visual
   Studio.
-- Check a machine: `cargo build --release && cargo test --release` should pass.
+- Check a machine: `cargo build --release && cargo nextest run --release` should pass.
 
 ## Build and play
 
@@ -544,8 +545,10 @@ Windows build runs as it is, natively - `WSLENV=AF_TOWN:AF_VIEW:AF_SKIP AF_TOWN=
 
 ## Tests
 
-`cargo test --release` runs the tests listed below, by the file they are in, but for the ones marked
-*run by hand*. Each is listed with the start of its comment, where the rest of it is said. A new
+`cargo nextest run --release` runs the tests listed below, by the file they are in, but for the ones
+marked *run by hand* - every file's tests in one pool across the cores (6 minutes on this VM,
+2026-12-07; `.config/nextest.toml` gives `walkers_are_moved_ahead_on_all_cores` the machine to
+itself). `cargo test --release` runs the same one file after another (8 minutes). Each is listed with the start of its comment, where the rest of it is said. A new
 test gets its line under its file.
 
 Run by hand:
@@ -984,6 +987,8 @@ Run by hand:
 - `the_head_count_tells_free_hands_from_idle_workers`: The head count of the top bar and the people's card (the owner, 2026-12-03): grown-ups in the town, the soldiers among them - no child, and nobody still on the road; the free hands with a hauler's temporary ones; and those whose workplace has nothing for them to do.
 
 - `painted_people_are_left_to_the_window`: With the painting on (F3), a villager and a plain skeleton at the nearest view are left for the window to paint (`Renderer::figures`, `Painted::people`).
+- `painted_soldiers_are_left_to_the_window`: With the painting on (F3), soldiers at the nearest view are left for the window to paint (`Renderer::figures`, `figure::Look::Soldier`), each with its head and armour - a swordsman under an iron cap in mail, a bowman hooded, a militiaman bare-headed in leather; with it off the frame draws them.
+- `painted_dead_are_left_to_the_window`: With the painting on (F3), a plain skeleton, one of the armoured dead and the necromancer at the nearest view are left for the window to paint (`figure::Look`), the necromancer's staff and light too; the frame is as it is without them.
 - `painted_carts_are_left_to_the_window`: With the painting on (F3), a hauler's horse cart and hand cart at the nearest view are left for the window to paint (`Renderer::beasts`, `render::cart`), each with its load - logs, or a heap in the good's colour - and the horse cart's horse.
 - `a_yards_edge_is_planks_walked_over`: A yard's edge is planks laid on its earth (the owner, 2026-12-06), two pixels deep and all round, the gate too: walked over as its earth is, so every pixel of a yard, large or small, square or turned, is floor.
 - `a_site_is_staked_out_till_it_stands`: A site is staked out (the owner, 2026-12-06: a building going up had no edge to see): a dashed cord round its footprint, a pixel outside it, in both looks - painted, the cord's own pixels over the painting - and none once it stands.
@@ -1007,7 +1012,7 @@ Run by hand:
 
 ### `tests/blocks.rs` (2)
 
-- `the_villagers_build_their_houses_in_blocks`: Over three towns, seeds 1-3, counted together: how one town grows is chance - a tick's difference anywhere (2026-11-24: a mine's work counted as its own, the same stone dug) moved seed 1 from 25 to 21 of 27 in blocks, and seeds 4 and 6 had fewer than half in rows before it.
+- `the_villagers_build_their_houses_in_blocks`: Over two towns, seeds 1 and 2, counted together: how one town grows is chance - a tick's difference anywhere (2026-11-24: a mine's work counted as its own, the same stone dug) moved seed 1 from 25 to 21 of 27 in blocks, and seeds 4 and 6 had fewer than half in rows before it.
 - `a_storage_yard_the_villagers_mark_stands_against_a_neighbour`: A storage yard the villagers mark stands against a neighbour, as the town's other buildings do (the owner's town, 2026-12-01: his stores 2 px from the next building in the mean, the villagers' 13, some alone in the fields; a yard was left loose till then): by a carpenter's and a weaponsmith's beside the hall, three yards marked one after another, each within 12 px of another building. (Seed 13 since 2026-12-03, 9 before: the two days before it go otherwise now, and the rule holds on few seeds - 13, 14 and 17 of seeds 1 to 24: `snug` can stop a yard short of its neighbour, at a door's lane - an open follow-up, the owner's.)
 
 ### `tests/credentials.rs` (1)

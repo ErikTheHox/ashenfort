@@ -1,0 +1,8 @@
+# cargo-nextest (`cargo nextest run --release`, dokumentation/running.md): every test file's tests
+# in one pool across the cores.
+
+# A test that measures what all the cores do together has the machine to itself: run beside
+# others it was short of its 1.25x (1.24x, 2026-12-07).
+[[profile.default.overrides]]
+filter = 'test(=walkers_are_moved_ahead_on_all_cores)'
+threads-required = 'num-cpus'
