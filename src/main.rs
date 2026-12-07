@@ -10,6 +10,8 @@ mod browser;
 mod painted;
 // (The fog of war, drawn by the graphics card.)
 mod fog_shade;
+// (A frame's texture, only what changed handed over.)
+mod sparse;
 
 use ashenfort::config::{IN_BROWSER, MAP_SIZES, WORLD_SIZE};
 use ashenfort::sim::Setup;

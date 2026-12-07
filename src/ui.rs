@@ -2052,7 +2052,9 @@ impl Session {
         } else {
             input
         };
+        let span = crate::probe::span("  interface: cleared");
         ui.clear();
+        drop(span);
         self.game.look_out();
         let (fw, fh) = (ui.w, ui.h);
         let (vw, vh) = (world.w, world.h);

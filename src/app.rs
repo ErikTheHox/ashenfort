@@ -572,8 +572,10 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     let mut measured = (0u32, [0.0f64; 3], ashenfort::clock::seconds());
     let mut frame = Frame::new(1, 1);
     let mut ui = Frame::layer(1, 1, UI_DETAIL);
+    // (Cleared and handed to the card only where it is drawn on: `Frame::marks`.)
+    ui.track();
     let mut texture: Option<Texture2D> = None;
-    let mut ui_texture: Option<Texture2D> = None;
+    let mut ui_texture = crate::sparse::Sparse::default();
     let mut frames = 0u32;
     // Milliseconds a frame, on average (STATS, F8); and the painted world's
     // last, None while it is not drawn.
@@ -655,7 +657,6 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         let uh = ((screen_height() * dpi / UI_SCALE as f32).ceil() as usize).clamp(90, 2048);
         if ui.w != uw || ui.h != uh {
             ui.resize(uw, uh);
-            ui_texture = None;
         }
 
         let input = read_input(scale, &settings, &mut wheel_burst);
@@ -1024,13 +1025,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             }
         }
         let (pw, ph) = (ui.pw(), ui.ph());
-        let tex = ui_texture.get_or_insert_with(|| {
-            let t = Texture2D::from_rgba8(pw as u16, ph as u16, ui.bytes());
-            t.set_filter(FilterMode::Nearest);
-            t
-        });
+        // (Only what changed of it handed to the card: most frames, a figure or two.)
         let span = ashenfort::probe::span("interface upload");
-        tex.update_from_bytes(pw as u32, ph as u32, ui.bytes());
+        let tex = ui_texture.update(&mut ui);
         drop(span);
         let dest = vec2(uw as f32 * UI_SCALE as f32 / dpi, uh as f32 * UI_SCALE as f32 / dpi);
         draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() });

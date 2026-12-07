@@ -71,11 +71,24 @@ pub struct Frame {
     /// (`fog::FogAt`): a pixel blended onto after the fog is fogged first,
     /// as `fog::fog_pass` would have.
     pub fog: Option<Box<fog::FogAt>>,
+    /// Which squares of `MARK` finer pixels a side have been drawn on since
+    /// the last `clear` (1), a row of squares after another - while it is
+    /// tracked (`track`: the window's layers, since 2026-12-07); empty
+    /// while not. A layer mostly clear - the interface, what moves in the
+    /// painted world - is then cleared only where it was drawn on, and the
+    /// window hands the graphics card only those squares and the ones
+    /// cleared (`wiped`): a 4K layer is 33 MB, and to touch all of it once
+    /// takes a millisecond and a half.
+    pub marks: Vec<u8>,
+    pub wiped: Vec<u8>,
 }
+
+/// A square of a tracked frame's marks (`Frame::marks`), in finer pixels.
+pub const MARK: usize = 64;
 
 impl Frame {
     pub fn new(w: usize, h: usize) -> Frame {
-        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None }
+        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None, marks: Vec::new(), wiped: Vec::new() }
     }
 
     /// No light kept under any pixel (`under`): sized to the frame while
@@ -93,20 +106,76 @@ impl Frame {
 
     /// A clear layer to draw over another frame, `detail` finer pixels to a pixel.
     pub fn layer(w: usize, h: usize, detail: usize) -> Frame {
-        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None }
+        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None, marks: Vec::new(), wiped: Vec::new() }
     }
 
     pub fn resize(&mut self, w: usize, h: usize) {
         if w != self.w || h != self.h {
-            let hollow = self.hollow;
+            let (hollow, tracked) = (self.hollow, !self.marks.is_empty());
             *self = if self.detail == 1 { Frame::new(w, h) } else { Frame::layer(w, h, self.detail) };
             self.hollow = hollow;
+            if tracked {
+                self.track();
+            }
         }
     }
 
-    /// Clears a layer.
+    /// How many squares of marks across and down (`marks`).
+    pub fn squares(&self) -> (usize, usize) {
+        (self.pw().div_ceil(MARK), self.ph().div_ceil(MARK))
+    }
+
+    /// From now on what is drawn on is marked (`marks`); it begins clear,
+    /// all of it marked as cleared. Nothing, if it is tracked already.
+    pub fn track(&mut self) {
+        if self.marks.is_empty() {
+            let (across, down) = self.squares();
+            self.px.fill([0; 4]);
+            self.marks = vec![0; across * down];
+            self.wiped = vec![1; across * down];
+        }
+    }
+
+    /// No longer tracked.
+    pub fn untrack(&mut self) {
+        self.marks = Vec::new();
+        self.wiped = Vec::new();
+    }
+
+    /// The finer pixel (fx, fy) is drawn on.
+    #[inline]
+    fn mark(&mut self, fx: usize, fy: usize) {
+        if !self.marks.is_empty() {
+            let across = self.pw().div_ceil(MARK);
+            self.marks[(fy / MARK) * across + fx / MARK] = 1;
+        }
+    }
+
+    /// All of it is drawn on: by something that writes its pixels itself.
+    pub fn mark_all(&mut self) {
+        self.marks.fill(1);
+    }
+
+    /// Clears a layer: tracked, only the squares drawn on since the last
+    /// time - `wiped` says which they were, `marks` begins empty again.
     pub fn clear(&mut self) {
-        self.px.fill([0; 4]);
+        if !self.marks.is_empty() {
+            let (pw, ph, across) = (self.pw(), self.ph(), self.pw().div_ceil(MARK));
+            for k in (0..self.marks.len()).filter(|&k| self.marks[k] != 0) {
+                let (x, y) = ((k % across) * MARK, (k / across) * MARK);
+                for row in y..(y + MARK).min(ph) {
+                    self.px[row * pw + x..row * pw + (x + MARK).min(pw)].fill([0; 4]);
+                }
+            }
+            // (Added to those the window has not been handed yet.)
+            for (wiped, mark) in self.wiped.iter_mut().zip(&mut self.marks) {
+                *wiped |= std::mem::take(mark);
+            }
+            return;
+        }
+        // (On every core: a 4K screen's layer is 33 MB.)
+        let row = self.pw().max(1);
+        self.px.par_chunks_mut(row).with_min_len(rows_at_once(row)).for_each(|row| row.fill([0; 4]));
     }
 
     /// Size in finer pixels.
@@ -138,6 +207,7 @@ impl Frame {
         let (x0, y0, x1, y1) = self.clip;
         if x >= x0 && y >= y0 && x < x1 && y < y1 {
             let d = self.detail;
+            self.mark(x as usize * d, y as usize * d);
             if d == 1 {
                 let p = &mut self.px[y as usize * self.w + x as usize];
                 if self.after && p[3] == 255 {
@@ -189,6 +259,7 @@ impl Frame {
             let (x0, y0, x1, y1) = self.clip;
             if x >= x0 && y >= y0 && x < x1 && y < y1 {
                 let i = y as usize * self.w + x as usize;
+                self.mark(x as usize, y as usize);
                 let p = &mut self.px[i];
                 if p[3] == 0 {
                     self.under[i] = [p[0], p[1], p[2], 1];
@@ -244,6 +315,7 @@ impl Frame {
         let (d, (x0, y0, x1, y1)) = (self.detail as i32, self.clip);
         if fx >= x0 * d && fy >= y0 * d && fx < x1 * d && fy < y1 * d {
             let at = fy as usize * self.pw() + fx as usize;
+            self.mark(fx as usize, fy as usize);
             over(&mut self.px[at], c);
         }
     }
@@ -262,6 +334,9 @@ impl Frame {
             let y = fy + v as i32;
             if y >= y0 * d && y < y1 * d {
                 let at = y as usize * pw + (fx + from) as usize;
+                for x in ((fx + from) as usize / MARK * MARK..(fx + to) as usize).step_by(MARK) {
+                    self.mark(x, y as usize);
+                }
                 self.px[at..at + (to - from) as usize].copy_from_slice(&row[from as usize..to as usize]);
             }
         }
