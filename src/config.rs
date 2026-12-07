@@ -2297,6 +2297,16 @@ pub const WALL_NODE_SNAP: f32 = 12.0;
 /// the longest bridge spans - standing in it; wider water and the sea not.
 pub const WALL_WATER_SPAN: f32 = 60.0;
 pub const WALL_MIN_RADIUS: f32 = 12.0;
+/// A wall drawn through several points is one wall (`wall::path`, the owner,
+/// 2026-12-07): straight between them, each point rounded - the bend starts
+/// up to WALL_ROUND before it and ends as far after. Where it turns by more
+/// than 60 degrees (the cosine of the turn under WALL_TURRET_COS), or the
+/// rounding would be tighter than WALL_MIN_RADIUS, the wall keeps its corner
+/// at the point and a round stone turret TURRET_R in radius stands on it -
+/// of the wall, for the look and the shut corner, with no crew.
+pub const WALL_ROUND: f32 = 40.0;
+pub const WALL_TURRET_COS: f32 = 0.5;
+pub const TURRET_R: f32 = 11.0;
 pub const GATEHOUSE_LEN: f32 = 24.0;
 /// A gatehouse's corner stones: a square GATE_CORNER px a side at each of
 /// its corners, standing half of it proud of its sides, as a tower's

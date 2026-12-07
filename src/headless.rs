@@ -1853,6 +1853,49 @@ pub fn run(args: &Args) {
                 println!("the second giant {}", if game.skeletons.is_empty() { "fell to the ballista" } else { "still stands" });
             }
         }
+        "wallpath" => {
+            // A wall drawn through several points is one wall (the owner,
+            // 2026-12-07): a zigzag, a gentle run, a ring and a star, each
+            // one line facing one way, its sharp corners turrets; a moat
+            // along the gentle run.
+            let world = World::blank(768);
+            let mut game = Game::with_world(world, args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 384.5, y: 700.5, dx: 0.0, dy: -1.0 });
+            let mut lay = |pts: &[(f32, f32)]| -> Option<u16> {
+                let plan = game.plan_path(Kind::StoneWall, pts, None);
+                match game.place_line(plan, true) {
+                    Ok(l) => Some(l),
+                    Err(e) => {
+                        println!("  could not lay {pts:?}: {e}");
+                        None
+                    }
+                }
+            };
+            lay(&[(40.0, 120.0), (110.0, 60.0), (150.0, 140.0), (220.0, 50.0), (250.0, 150.0), (330.0, 110.0)]);
+            let gentle = lay(&[(400.0, 150.0), (460.0, 90.0), (530.0, 70.0), (600.0, 95.0), (650.0, 60.0), (710.0, 80.0)]);
+            lay(&[(60.0, 250.0), (300.0, 240.0), (320.0, 400.0), (180.0, 430.0), (50.0, 390.0), (60.0, 250.0)]);
+            let star: Vec<(f32, f32)> = (0..=10).map(|k| {
+                let a = k as f32 * std::f32::consts::PI / 5.0;
+                let r = if k % 2 == 0 { 110.0 } else { 50.0 };
+                (560.0 + a.sin() * r, 340.0 - a.cos() * r)
+            }).collect();
+            lay(&star);
+            if let Some(plan) = gentle.and_then(|l| game.plan_along(Kind::Moat, l)) {
+                let _ = game.place_line(plan, true);
+            }
+            for _ in 0..30 {
+                game.tick();
+            }
+            for l in game.lines.iter().flatten() {
+                println!("  {:?}: {:.0} px, {} sections, {} corners, outside {}", l.kind, l.len, l.sections.len(), l.corners.len(), l.outside);
+            }
+            let mut frame = Frame::new(350, 190);
+            for (name, x, y) in [("path_zigzag", 185.0, 100.0), ("path_gentle", 555.0, 100.0), ("path_ring", 185.0, 335.0), ("path_star", 560.0, 340.0)] {
+                renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 4);
+            }
+        }
         "walls" => {
             // Walls as lines: one straight with a gatehouse cut in, villagers
             // walking through, and a moat dug along it; one at a slant across
@@ -4053,13 +4096,20 @@ fn ui_shots(game: Game, args: &Args) {
     if let Err(e) = session.game.apply(crate::sim::Command::PlaceLine(Kind::StoneWall, (cx + 20.0, cy + 75.0), None, (cx + 130.0, cy + 70.0), false)) {
         println!("  could not lay the wall below: {e}");
     }
-    let (a, b, bend) = ((cx - 90.0, cy + 10.0), (cx + 90.0, cy + 30.0), (cx, cy - 35.0));
+    // (Clear of its window: the corner at `b`, with its turret, shows.)
+    let (a, b, bend) = ((cx - 90.0, cy - 15.0), (cx + 90.0, cy + 5.0), (cx, cy - 60.0));
     drive(&mut session, a, true, true);
     drive(&mut session, b, false, true);
     drive(&mut session, b, false, false);
-    drive(&mut session, (cx, cy + 20.0), true, true);
+    drive(&mut session, (cx, cy - 5.0), true, true);
     drive(&mut session, bend, false, true);
     drive(&mut session, bend, false, false);
+    // (Two lengths more, by a click each: a corner, then a gentle turn, rounded.)
+    for p in [(cx + 150.0, cy - 55.0), (cx + 210.0, cy - 75.0)] {
+        drive(&mut session, p, false, false);
+        drive(&mut session, p, true, true);
+        drive(&mut session, p, false, false);
+    }
     let at = session.cam.to_frame(480, 270, bend.0, bend.1);
     snap(&mut session, Input { mx: at.0 * UI_DETAIL as i32, my: at.1 * UI_DETAIL as i32, world_mouse: Some(at), ..Default::default() }, "wall_draft");
     // With a wall in hand, the way the dead will come is shown.

@@ -10005,9 +10005,10 @@ fn the_living_wade_a_moat_slowly() {
 }
 
 /// The wall tool, driven as a player would: press where it starts, drag to
-/// where it ends and let go; drag the marker halfway along to bend it; press
-/// Enter. The wall laid is the one drawn, bent through where the marker was
-/// left.
+/// where it ends and let go; drag the diamond halfway along - it becomes a
+/// point of the wall, a square - to bend it; press Enter. The wall laid is
+/// the one drawn: one wall, rounded at the point the diamond was left at.
+/// (Till 2026-12-07 the diamond bent its length through itself.)
 #[test]
 fn a_wall_is_drawn_out_and_bent_by_its_marker() {
     use ashenfort::render::Frame;
@@ -10024,7 +10025,7 @@ fn a_wall_is_drawn_out_and_bent_by_its_marker() {
         let input = Input { mx: fx * UI_DETAIL as i32, my: fy * UI_DETAIL as i32, world_mouse: Some((fx, fy)), left_pressed: pressed, left_down: down, keys, ..Default::default() };
         s.frame(&input, 0.016, &mut world, &mut ui);
     };
-    let (a, b, bend) = ((140.0, 200.0), (300.0, 210.0), (220.0, 160.0));
+    let (a, b, bend) = ((140.0, 200.0), (300.0, 210.0), (220.0, 170.0));
     step(&mut session, a, true, true, vec![]);
     step(&mut session, (220.0, 205.0), false, true, vec![]);
     step(&mut session, b, false, true, vec![]);
@@ -10035,11 +10036,15 @@ fn a_wall_is_drawn_out_and_bent_by_its_marker() {
     step(&mut session, (220.0, 180.0), false, true, vec![]);
     step(&mut session, bend, false, true, vec![]);
     step(&mut session, bend, false, false, vec![]);
+    // (To the pixel: the cursor is at a pixel's middle.)
+    let pts = session.wall_points().0;
+    assert!(pts.len() == 3 && pts.iter().zip([a, bend, b]).all(|(p, q)| (p.0 - q.0).abs() < 1.0 && (p.1 - q.1).abs() < 1.0), "the diamond dragged is a point of the wall: {pts:?}");
     step(&mut session, bend, false, false, vec![Key::Confirm]);
     let lines: Vec<_> = session.game.lines.iter().flatten().collect();
     assert_eq!(lines.len(), 1, "one wall laid");
     let l = lines[0];
-    assert!(l.samples.iter().any(|p| (p.x - bend.0).hypot(p.y - bend.1) < 1.5), "bent through the marker");
+    let off = |q: (f32, f32)| l.samples.iter().map(|p| (p.x - q.0).hypot(p.y - q.1)).fold(f32::MAX, f32::min);
+    assert!(off(bend) < 12.0 && off((220.0, 205.0)) > 20.0 && l.corners.is_empty(), "bent to the marker, rounded there: {} px off it", off(bend));
     let start = l.samples.iter().find(|p| p.s == 0.0).unwrap();
     assert!((start.x - a.0).abs() < 1.5 && (start.y - a.1).abs() < 1.5, "from where it was started");
 }
@@ -10102,21 +10107,19 @@ fn a_wall_is_drawn_out_in_lengths_and_built_at_once() {
     assert!(session.game.lines.is_empty(), "a right click builds nothing");
     // (Its BUILD and DROP are the buttons drawn last frame.)
     let spots = session.close_spots();
-    assert_eq!(spots.len(), 2, "the wall's window, with BUILD and DROP");
+    assert_eq!(spots.len(), 3, "the wall's window, with BUILD, FLIP and DROP");
     let build = spots[0];
     session.frame(&Input { mx: build.0 + 4, my: build.1 + 4, left_pressed: true, left_down: true, ..Default::default() }, 0.016, &mut world, &mut ui);
     let lines: Vec<_> = session.game.lines.iter().flatten().collect();
-    assert_eq!(lines.len(), 3, "three lengths laid");
+    assert_eq!(lines.len(), 1, "its three lengths laid as one wall (a wall each till 2026-12-07)");
     assert!(session.tool == Tool::Build(Kind::StoneWall), "the wall tool still in hand");
-    let ends = |k: usize| {
-        let l = lines[k];
-        let at = |s: f32| l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).min_by(|p, q| (p.s - s).abs().total_cmp(&(q.s - s).abs())).map(|p| (p.x, p.y)).unwrap();
-        (at(0.0), at(l.len))
-    };
+    let l = lines[0];
+    let at = |s: f32| l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).min_by(|p, q| (p.s - s).abs().total_cmp(&(q.s - s).abs())).map(|p| (p.x, p.y)).unwrap();
     let near = |p: (f32, f32), q: (f32, f32)| (p.0 - q.0).hypot(p.1 - q.1) < 2.0;
-    assert!(near(ends(0).0, a) && near(ends(0).1, joint), "the first from its start to the joint as dragged: {:?}", ends(0));
-    assert!(near(ends(1).0, joint) && near(ends(1).1, c), "the second on from the joint: {:?}", ends(1));
-    assert!(near(ends(2).0, c) && near(ends(2).1, d), "the third to the last click: {:?}", ends(2));
+    assert!(near(at(0.0), a) && near(at(l.len), d), "from its start to the last click: {:?} to {:?}", at(0.0), at(l.len));
+    // (Each point between rounded: the wall passes a few pixels inside it.)
+    let off = |q: (f32, f32)| l.samples.iter().map(|p| (p.x - q.0).hypot(p.y - q.1)).fold(f32::MAX, f32::min);
+    assert!(off(joint) < 7.0 && off(c) < 7.0 && off(b) > 20.0, "by the joint as dragged and the second click: {} and {} px off them", off(joint), off(c));
 }
 
 /// With the cursor on a length already drawn out (the owner, 2026-11-23),
@@ -10163,11 +10166,12 @@ fn no_next_length_is_offered_on_a_wall_being_drawn() {
     // Just off it again: offered.
     step(&mut session, (175.0, 216.0), up);
     assert!(session.wall_offered, "offered again off the wall");
-    // Built (its window's BUILD): still the two lengths.
+    // Built (its window's BUILD): still the two lengths, one wall.
     step(&mut session, (340.0, 140.0), up);
     let build = session.close_spots()[0];
     session.frame(&Input { mx: build.0 + 4, my: build.1 + 4, left_pressed: true, left_down: true, ..Default::default() }, 0.016, &mut world, &mut ui);
-    assert_eq!(session.game.lines.iter().flatten().count(), 2, "the clicks on the wall ended no length");
+    let lines: Vec<_> = session.game.lines.iter().flatten().collect();
+    assert!(lines.len() == 1 && (lines[0].len - 200.0).abs() < 2.0, "the clicks on the wall ended no length: {} px", lines[0].len);
 }
 
 /// A notice under the top bar when the dead set out, saying from where; its

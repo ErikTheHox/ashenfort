@@ -604,7 +604,7 @@ walls), always faces the same way, with a button in its window to swap the side;
 curves all the way, corner towers where it cannot; a right click in the middle of a placed wall
 adds a new square to shape it by; the squares pulse a few pixels and stand full size and bold
 under the cursor; the "ramparts" go, a stone wall access in their place, a small building of the
-same size. **Status: research and prototype done, nothing built; the questions below are open.**
+same size. **Status: research and prototype done; the owner answered the questions the same day (10.6); phases 1 and 2 built 2026-12-07 (one wall per drawn path, one facing, turrets; the tool's squares, right click, pulse and FLIP), phases 3 and 4 to come.**
 
 ### 10.1 What is wrong today, and why
 
@@ -683,11 +683,11 @@ along all of it at one click.
 
 ### 10.4 Phases
 
-1. **The path in the sim:** samples from points (rounded corners, sharp corners with their
+1. *(Built 2026-12-07.)* **The path in the sim:** samples from points (rounded corners, sharp corners with their
    turret), `PlaceWall`, one facing. Tests: the band whole round every corner at every angle;
    a star and a zigzag face one way; a soldier walks round a corner and through a turret with no
    step longer than their pace; ghost equals build; save and load.
-2. **The tool:** points only, right click adds and removes, the diamond becomes a square, the
+2. *(Built 2026-12-07.)* **The tool:** points only, right click adds and removes, the diamond becomes a square, the
    pulse and the hover, FLIP and F.
 3. **Wall access:** the stone look, name and cost; the wall's own stairs the same.
 4. **Joins and ends:** turrets at T-joins and hubs, end piers; the painted world's turret.
@@ -712,3 +712,20 @@ Each with the docs, the `walls` scenario's pictures taken again and the test lis
 6. **The stairs a wall is laid with:** kept, in the same stone, or none - every way up placed
    by the player? *Recommend kept.*
 7. **Taking a square away:** a right click on it? *Recommend yes.*
+
+### 10.6 The owner's answers (2026-12-07)
+
+1. **Shape:** picture 3 - rounded, a turret where it turns by more than 60 degrees.
+2. **The turret:** for the look only. "A tower can be placed exactly on top, entrance can be
+   done through the wall": a tower in hand near a turret is set on it exactly, its way in from
+   the wall's walkway.
+3. **FLIP:** only on the wall being drawn.
+4. **A right click adds a square:** only on the wall being drawn.
+5. **Wall access:** WALL STAIRS, 5 stone.
+6. **The stairs a wall is laid with: none.** "Let all stairs be placed by the player to give
+   him max freedom. Stairs up on the wall can be along the wall preferably": a wall is laid
+   with no stairs; the player's WALL STAIRS lie along the wall's inner face, not out from it.
+7. **Taking a square away:** a right click on it.
+
+So phase 3 also takes the wall's own stairs out and turns the stairs to lie along the wall, and
+phase 4 sets a tower on a turret. Phase 5 (walls already built) is not wanted.

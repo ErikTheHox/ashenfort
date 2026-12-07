@@ -722,7 +722,7 @@ winding (`Act::Crank`, no bow) while it has an aim.
 
 ## Walls as lines
 
-**Drawing one out** (`ui::Draft`): the lengths drawn so far are planned each frame (`plan_line`); with the cursor within half the line's width of one of their samples, or on a marker, no next length is planned and a click ends none (`on_drawn`; `Session::wall_offered` says whether one was offered, for the tests).
+**Drawing one out** (`ui::Draft`: its points, and its side once FLIP or F has said): the wall drawn so far is planned as one line (`plan_path`; kept from frame to frame, `Session::drawn_plan`, till its points or side change or the game has run a quarter of a second on - a ring round a town, 2 700 px, is 6 ms to plan on a 4-core VM), and each frame the wall as the next click would make it, fainter under it; with the cursor within half the line's width of one of its samples, or on a marker, no next length is planned and a click ends none (`on_drawn`; `Session::wall_offered` says whether one was offered, for the tests). A press on a diamond inserts its place as a point and takes hold of it; `Draft::right_click` (from `move_camera`'s click that did not drag) takes the point under the cursor away or puts one on the line's nearest sample. `Session::wall_hover` is the marker drawn thick; the squares' beat is `clock::seconds`. BUILD sends `Command::PlaceWall(kind, points, side)`, the side that was shown.
 
 **Only stone since 2026-11-23** (the owner took the wooden wall out): `Kind::StoneWall` is the wall.
 The dead climb a wall's timber - its stairs - at `WALL_CLIMB_PACE` (`climb_pace`). The stone stops
@@ -771,6 +771,25 @@ dead go by their own map-wide field to the hall built over those costs (`Game::d
 refreshed with `far`), wading a moat at `MOAT_WADE_PACE` (`dead.rs` `climb_pace`); a gatehouse still stops
 them, and they strike it. The rest is planned in
 [walls-plan.md](walls-plan.md).
+
+**One wall through many points (2026-12-07, `wall::path`).** A wall drawn through several
+points is one `Line`: `path` makes its samples - straight between the points, each point
+between the ends rounded by a quadratic bend from up to `WALL_ROUND` before it to as far after,
+the point its control; or, at a corner (`turn`: sharper than `WALL_TURRET_COS`, or the rounding
+tighter than `WALL_MIN_RADIUS`), run straight to the point and turned on the spot - samples that
+stay at the point while their tangent swings round, by way of the direction halfway, half the
+wall's width of `s` to each unit turned. So the band has no wedge missing on the outside of a
+corner, and (s, d) on the walkway moves no further than `s` does: a soldier walks round it. Each
+corner is a `Corner` (`Line::corners`, `Plan::corners`: place, `s`, and `swing`, half the
+length the turn takes); `plan_samples` lays `turret_material` over every pixel within `TURRET_R`
+of it, the turret's pixels joining the section at the corner's `s`, moves a gatehouse off a
+corner (`Corner::reach`) and sets no stair there. `Game::plan_path` snaps the two ends as
+`plan_line` does; a path closed on itself starts and ends halfway along its first length, so
+its first point is turned as the others. One `outside` for the whole line: the side given
+(`Command::PlaceWall`), or `path_side` - the facing of a line an end runs on from, a ring's
+outward, else the side away from `centre()` for most of the samples. `raster` keeps its grid in
+32 px tiles, only those the band touches: a wall round a town is long, not wide.
+`plan_line` and `Command::PlaceLine` stay for the tests and scenarios.
 
 **Stairs pulled down alone (2026-11-30).** A wall's own stairs are pixels of its sections
 (laid with it, `plan_samples`), ramparts a building of their own; both are in `Line::stairs`.
