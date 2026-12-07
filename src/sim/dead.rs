@@ -1697,7 +1697,7 @@ impl Game {
             if d <= reach {
                 if s.wait == 0 {
                     s.wait = swing;
-                    self.strike(s.prey, s.kind);
+                    self.strike(s.prey, s.kind, lair.is_some());
                 }
                 return;
             }
@@ -2895,7 +2895,7 @@ impl Game {
                         if matches!(s.prey, Prey::Soldier(_)) {
                             s.low = CROW_LOW;
                         }
-                        self.strike(s.prey, s.kind);
+                        self.strike(s.prey, s.kind, false);
                     }
                     return;
                 }
@@ -3059,10 +3059,10 @@ impl Game {
         let villagers: Vec<u32> = self.npcs.iter().filter(|n| n.visible() && near(n.x, n.y)).map(|n| n.id).collect();
         let soldiers: Vec<u32> = self.soldiers.iter().filter(|m| m.visible() && near(m.x, m.y)).map(|m| m.id).collect();
         for id in villagers {
-            self.strike(Prey::Villager(id), DeadKind::Bloated);
+            self.strike(Prey::Villager(id), DeadKind::Bloated, false);
         }
         for id in soldiers {
-            self.strike(Prey::Soldier(id), DeadKind::Bloated);
+            self.strike(Prey::Soldier(id), DeadKind::Bloated, false);
         }
     }
 
@@ -3701,8 +3701,10 @@ impl Game {
     }
 
     /// A blow: a villager falls to it, a soldier is wounded (by a giant
-    /// GIANT_WOUNDS times) and falls to their toughness.
-    fn strike(&mut self, prey: Prey, kind: DeadKind) {
+    /// GIANT_WOUNDS times) and falls to their toughness. A villager cut down
+    /// rises as one of the dead (the bitten turn, `lay_bitten`) - not by a
+    /// lair's (`wild`): the map's own bring no straggler into the safe circle.
+    fn strike(&mut self, prey: Prey, kind: DeadKind, wild: bool) {
         let giant = kind == DeadKind::Giant;
         let at = match prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id).map(|n| (n.x, n.y)),
@@ -3720,7 +3722,11 @@ impl Game {
                     let (x, y) = (n.x, n.y);
                     self.hear(Noise::Falls, x, y);
                     self.leave_remains(x, y, false);
-                    self.lay_bitten(x, y);
+                    if wild {
+                        self.lay_out(x, y);
+                    } else {
+                        self.lay_bitten(x, y);
+                    }
                     self.lose(super::remember::Loss::Killed, x, y);
                 }
             }
@@ -3886,7 +3892,7 @@ pub(super) fn prize(kind: Kind) -> bool {
     !kind.work() && (burns(kind) || kind == Kind::TownHall)
 }
 
-fn burns(kind: Kind) -> bool {
+pub(super) fn burns(kind: Kind) -> bool {
     // (Nor a mass grave: a pit, with nothing standing for the dead to
     // come up beside - `building_beside` - so one sent to burn it stood at
     // it for good, thirteen days in the audit's valley game, 2026-11-24.)

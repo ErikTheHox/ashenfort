@@ -688,6 +688,25 @@ other castle-building games; the rules are our own.
     and iron are free (the iron's 8 skeletons went on 2026-12-05: it lies in the safe circle).
   - **Camps** in clearings: a necromancer, 20 to 40 skeletons and 2 to 6 hounds, the more the
     nearer the edge; 3 on the smallest map, 5 on the normal, 21 on the largest.
+  - **Summoner camps** (since 2026-12-07, the owner: "we want a marker for these summoner camps so
+    that they can be detected, at leat in the first version. like 3 necomancers summons skeletons,
+    maybe a giant, when a mass have spannwed they wave into toward town"; as recommended;
+    [danger-plan.md](danger-plan.md)): one to ten squares of 1024 px of map, at least one - 1, 2 and
+    6 on the three sizes (`SUMMONER_AREA`) - in clearings in the band as the camps, 250 px and more
+    from the ore: three necromancers (`SUMMONERS`) and a guard of 10 skeletons (`SUMMON_GUARD`).
+    **Known from the start**: on the minimap a skull on a green plate, and in the field a pulsing
+    green ring round the camp and its necromancers' staff lights, over the fog. From the main army's
+    first wave they **summon**: a mass of half the last wave's plain skeletons (`SUMMON_SHARE`; 10
+    at the least, `SUMMON_LEAST`; 10 after the first wave, 75 after Y2's last), and from Y2 a giant
+    with it, gathered in 3 days by all three (`SUMMON_DAYS`) - each fallen necromancer makes it a
+    third slower - one at a time beside a necromancer, standing asleep with the camp. At its mass
+    the mass **marches**, a raiding party (`Game::parties`) for the town's building nearest the
+    camp that will burn: the dead's way, the same every time but for what the walls change, then
+    straight for it from 300 px, and on to the least defended once it is alight. The guard and the
+    necromancers stay home: a camp just emptied is the time to strike it. A camp wakes and fights
+    as a lair does, but sends nobody wandering and hears no noise. **Cleared once its three
+    necromancers have fallen**, whoever of it is left (those a free band from then on), its stack
+    a camp's.
   - **Small groups all over the map** (`LAIR_SCATTER`, since 2026-12-04, the owner: "enemies
     scattered across the map in clusters, avoid around the player"): 2 to 15 skeletons (5 to 15 and
     1.5 to 1024 x 1024 px till 2026-12-05; 2.5 since), the more the farther from the start, in the
@@ -717,7 +736,8 @@ other castle-building games; the rules are our own.
     to build on - and those of it still out wandering are a free band from then on, round where
     it lay, till they fall. A lair never sends its last one out (one alone stays at home).
   - **None come anew:** a lair or band cleared, no more come of it, so cleared land stays clear
-    (but for wanderers of a lair near it, and its own still out).
+    (but for wanderers of a lair near it, and its own still out). The summoner camps' are the
+    dead that do (since 2026-12-07).
   - **Noise** (since 2026-12-07, the owner: "do 1" of the dangers offered, as recommended - noise is
     provocation; [danger-plan.md](danger-plan.md)): within 300 px of a lair (`NOISE_REACH`), each
     villager felling, chopping up a felled tree or at a mine's or quarry's face adds 1 to its unrest
@@ -876,7 +896,12 @@ other castle-building games; the rules are our own.
   where they lie an hour later (`BITE_TICKS`, 300 ticks) - an exception to "every enemy rises on the
   border" - unless a soldier is within 100 px of the body then (`BITE_GUARD`), when it is laid to
   rest for good. The risen goes for the living near, then on to the hall as any straggler. Fallen
-  soldiers do not rise; a necromancer may still raise a body first, on the edge as before.
+  soldiers do not rise; a necromancer may still raise a body first, on the edge as before. **Not
+  those killed by a lair's dead** - asleep, out wandering, a free band, riled by noise
+  (`strike`'s `wild`): built first for all, on a 2048 map a wanderer's six kills out past the
+  safe circle on day 5 rose, walked into the town and took 67 more by day 7, a town of 72 down to
+  16 - the safe circle (2026-12-05) broken. Those of the raids, the parties, the summoner camps'
+  marches and the risen themselves do rise.
 - **The armoured dead** (since 2026-11-19): from the tenth raid (counted as above) skeletons in rusted
   iron come on top of the plain ones - a tenth as many, a fiftieth more each raid, up to half. Wooden
   arrows glance off them; an iron arrow bites one time in three; swords and bolts harm them as any

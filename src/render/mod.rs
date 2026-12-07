@@ -727,6 +727,7 @@ impl Renderer {
         }
         frame.after = self.gpu_fog;
         frame.fog = if self.gpu_fog { fog::FogAt::of(game, cam, frame.w, frame.h).map(Box::new) } else { None };
+        summoners_pass(game, cam, self.time, frame);
         if self.war_map {
             war_map_pass(game, cam, frame);
             return;
@@ -2054,6 +2055,44 @@ fn kilns_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 let (x, y) = b.pose.world(u, v - 17.0);
                 let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
                 frame.put(fx, fy, colour);
+            }
+        }
+    }
+}
+
+/// The summoner camps (danger-plan.md, the owner, 2026-12-07: "a marker
+/// for these summoner camps so that they can be detected"), over the fog:
+/// a ring of the necromancers' green round each, slowly pulsing, and each
+/// necromancer's staff light - asleep at the camp or up - so the camp
+/// shows from the first day wherever it lies.
+fn summoners_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    const GREEN: Rgb = [150, 255, 160];
+    let z = cam.zoom.max(1) as f32;
+    let pulse = (0.5 + 0.5 * (time * 2.0).sin()) * 0.4 + 0.6;
+    for l in game.lairs.iter().filter(|l| l.summoner) {
+        let (cx, cy) = cam.to_frame(frame.w, frame.h, l.at.0, l.at.1);
+        let r = (40.0 / z).max(5.0);
+        if (cx as f32) < -r || (cy as f32) < -r || cx as f32 > frame.w as f32 + r || cy as f32 > frame.h as f32 + r {
+            continue;
+        }
+        // (Dashed: twelve arcs, a gap between each.)
+        let steps = (r * 6.0) as i32;
+        for k in 0..steps {
+            let a = k as f32 / steps as f32 * std::f32::consts::TAU;
+            if (k * 24 / steps) % 2 == 1 {
+                continue;
+            }
+            frame.blend(cx + (a.cos() * r).round() as i32, cy + (a.sin() * r).round() as i32, GREEN, (256.0 * pulse) as u32);
+        }
+        let awake = game.skeletons.iter().filter(|s| l.awake.contains(&s.id));
+        for s in l.asleep.iter().chain(awake).filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer) {
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, s.x, s.y - 5.0);
+            frame.glow(fx, fy, GREEN);
+            // (Near, a small cross of it.)
+            if z <= 2.0 {
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    frame.blend(fx + dx, fy + dy, GREEN, (160.0 * pulse) as u32);
+                }
             }
         }
     }

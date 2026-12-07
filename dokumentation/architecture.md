@@ -2771,7 +2771,9 @@ pixels 107 and 108, not to be used again - are laid back as bare ground (`world:
 `save::decode`).
 
 **The bitten turn** (since 2026-12-07, [danger-plan.md](danger-plan.md)): a villager the dead
-strike down is laid out by `Game::lay_bitten`, its `Body::bitten` set (false in an older save).
+strike down is laid out by `Game::lay_bitten`, its `Body::bitten` set (false in an older save) -
+but by `lay_out`, at rest, when a lair's dead struck (`dead::strike`'s `wild`, from
+`step_skeleton`'s `lair`).
 Every 60 ticks, before `fade_bones`, `Game::turn_bitten` takes each bitten body `BITE_TICKS` (300,
 an hour) old: with a visible soldier within `BITE_GUARD` (100 px) it is laid to rest (`bitten`
 false), else it is taken out of `bodies` and a plain `dead::Skeleton` pushed where it lay - no
@@ -2968,7 +2970,17 @@ work for, none in the safe circle) and gives each lair what is within `NOISE_REA
 near, `Lair::riled` set on that building. `lair_members` makes `Arrays::lairs`: a riled lair's
 dead keep to the building in place of the lair's middle, so they go for the living round it, and
 with no one to go for go to it (`by_its_way`, else straight), set it alight and batter it. Once
-it is alight or gone `riled` is cleared, and they go home and sleep as before. Till then the
+it is alight or gone `riled` is cleared, and they go home and sleep as before. **Summoner camps**
+(2026-12-07): `place_lairs` lays them after the camps (`Lair::summoner`, `found` from the start);
+in `keep_lairs` each takes its turn in `summon`: from `raids_sent` 1, `summoning` grows by 20 a
+living necromancer every look, and each `SUMMON_DAYS * DAY_TICKS * SUMMONERS / size` of it one more
+of the mass is laid asleep beside a necromancer (`Lair::mass`, by id; awake at once with the camp
+up). At its size, with the camp asleep, the mass is taken out of `asleep`, given new ids in a run
+- a party is a run of ids (`Game::parties`) - and its aim (the nearest built building that burns)
+and pushed into `skeletons`: from there it is a raiding party's (`step_skeleton`). `send_out`
+sends none of it out, `hear_noise` gives it none. It is cleared in `keep_lairs` once `necros_of`
+finds none, the rest woken and a free band. `render::summoners_pass`, after the fog, draws its
+ring and staff lights; `Session::draw_minimap` its plate. Till then the
 skeletons went by the people. `Game::years_in` is the dead's years: 0 at the start of the founding
 year, `wave_later` days later with the first wave later (`first_raid` and `raids_year2` move by as
 much). From Y2, `giants_in` and `necros_in` bring what the field is short of `giants_wanted` / the

@@ -4901,6 +4901,14 @@ impl Session {
             art::sign_plate(frame, px, py, size, LOSS);
             art::pic(frame, art::Pic::Skull, px + 2, py + 2);
         }
+        // The summoner camps (danger-plan.md), known from the start: a
+        // skull on a plate of the necromancers' green.
+        for l in self.game.lairs.iter().filter(|l| l.summoner) {
+            let ((px, py), size) = (to(l.at.0, l.at.1), art::TOP_ICON + 4);
+            let (px, py) = ((px - size / 2).clamp(x, x + w - size), (py - size / 2).clamp(y, y + h - size));
+            art::sign_plate(frame, px, py, size, [110, 210, 120]);
+            art::pic(frame, art::Pic::Skull, px + 2, py + 2);
+        }
         // Where a notice points while it is up: a ring closing on it.
         for (at, left) in self.notes.iter().filter(|n| n.warn).filter_map(|n| Some((n.at?, n.left?))) {
             let (px, py) = to(at.0, at.1);

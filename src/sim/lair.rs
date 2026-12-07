@@ -40,6 +40,18 @@ pub struct Lair {
     /// gone.
     #[serde(default)]
     pub riled: Option<u16>,
+    /// A summoner camp (danger-plan.md): its necromancers summon a mass
+    /// that marches on the town (`Game::summon`). Known from the start.
+    #[serde(default)]
+    pub summoner: bool,
+    /// The summoning done toward the next of its mass: a tick of it for
+    /// each necromancer living.
+    #[serde(default)]
+    pub summoning: u32,
+    /// Those summoned, by id, waiting to march: with the camp, asleep or
+    /// awake.
+    #[serde(default)]
+    pub mass: Vec<u32>,
 }
 
 impl Lair {
@@ -128,6 +140,23 @@ impl Game {
             spots.push(((x, y), RaidMix { skeletons: 20 + (20.0 * out) as u32, hounds: 2 + (4.0 * out) as u32, necros: 1, ..Default::default() }));
             camps += 1;
         }
+        // Summoner camps (danger-plan.md), in clearings as the camps are.
+        let summoners = spots.len()..spots.len() + ((n / 1024.0) * (n / 1024.0) / SUMMONER_AREA).round().max(1.0) as usize;
+        for k in 0..20_000u32 {
+            if spots.len() == summoners.end {
+                break;
+            }
+            let (x, y) = (hash01(seed, k, 0x5C3A) * n, hash01(seed, k, 0x5C3B) * n);
+            if edge(x, y) < NODE_EDGE || !may(x, y) || spots.iter().any(|s| apart(s.0, (x, y)) < LAIR_APART) || self.world.nodes.iter().any(|k| apart((k.0, k.1), (x, y)) < LAIR_APART) {
+                continue;
+            }
+            let clear = (-4i32..=4).flat_map(|j| (-4i32..=4).map(move |i| (x + i as f32 * 10.0, y + j as f32 * 10.0)));
+            if clear.filter(|&(px, py)| self.dead_may_stand(px, py) && self.world.canopy[self.world.idx(px as usize, py as usize)] == 0).count() < 70 {
+                continue;
+            }
+            spots.push(((x, y), RaidMix { skeletons: SUMMON_GUARD, necros: SUMMONERS, ..Default::default() }));
+        }
+        let summoners = summoners.start..spots.len();
         // Small groups all over the map, in the woods too, off the ore left
         // free: the farther from the start, the larger.
         let want = spots.len() + ((n / 1024.0) * (n / 1024.0) * LAIR_SCATTER) as usize;
@@ -160,6 +189,10 @@ impl Game {
         }
         for (k, (at, mix)) in spots.into_iter().enumerate() {
             self.lay_lair(at, mix);
+            if summoners.contains(&k) {
+                let camp = self.lairs.last_mut().expect("laid");
+                (camp.summoner, camp.found) = (true, true);
+            }
             if k >= lairs {
                 let band = self.lairs.last_mut().expect("laid");
                 (band.band, band.loot) = (true, [0; 3]);
@@ -178,7 +211,7 @@ impl Game {
         if l.to == (0.0, 0.0) || (self.clock.tick + phase) % ROAM_TICKS < 20 {
             l.to = self.roam_spot(l).unwrap_or(l.to);
         }
-        let share = if self.debug.still_lairs || l.to == (0.0, 0.0) { 0.0 } else if l.band { 1.0 } else if night { ROAM_NIGHT } else { ROAM_DAY };
+        let share = if self.debug.still_lairs || l.summoner || l.to == (0.0, 0.0) { 0.0 } else if l.band { 1.0 } else if night { ROAM_NIGHT } else { ROAM_DAY };
         let all = l.asleep.len() + l.awake.len();
         // (A lair never sends its last one out: it would leave its ground
         // to nobody, and be cleared without a fight.)
@@ -247,6 +280,72 @@ impl Game {
         })
     }
 
+    /// Where lair `l`'s necromancers stand, asleep or awake.
+    fn necros_of(&self, l: &Lair) -> Vec<(f32, f32)> {
+        let awake = self.skeletons.iter().filter(|s| l.awake.contains(&s.id));
+        l.asleep.iter().chain(awake).filter(|s| s.kind == DeadKind::Necromancer).map(|s| (s.x, s.y)).collect()
+    }
+
+    /// A summoner camp's turn (danger-plan.md; every 20 ticks): from the
+    /// main army's first wave each necromancer of it living summons; one
+    /// more of its mass rises beside one of them whenever enough is done -
+    /// a giant last, from Y2. At its mass, and asleep, the mass marches as
+    /// a raiding party (`Game::parties`) for the town's building nearest
+    /// the camp - by the dead's way, then straight for it - the guard and
+    /// the necromancers staying home.
+    fn summon(&mut self, l: &mut Lair) {
+        let necros = self.necros_of(l);
+        if !self.raids || self.raids_sent == 0 || self.hall.is_none() || necros.is_empty() {
+            return;
+        }
+        l.mass.retain(|id| l.asleep.iter().any(|s| s.id == *id) || l.awake.contains(id));
+        let giant = self.years_in(self.clock.day()) >= 1.0;
+        let size = ((self.raid_size(self.raids_sent) as f32 * SUMMON_SHARE).round() as u32).max(SUMMON_LEAST) + giant as u32;
+        if (l.mass.len() as u32) < size {
+            l.summoning += 20 * necros.len() as u32;
+            let each = SUMMON_DAYS * DAY_TICKS * SUMMONERS / size;
+            if l.summoning < each {
+                return;
+            }
+            l.summoning -= each;
+            let id = self.next_skeleton;
+            self.next_skeleton += 1;
+            let by = necros[l.mass.len() % necros.len()];
+            let roll = |k: u32| 2.0 * hash01(id, k, self.world.seed ^ 0x5C3C) - 1.0;
+            let (x, y) = (0..8).map(|k| (by.0 + roll(2 * k) * 16.0, by.1 + roll(2 * k + 1) * 16.0)).find(|&p| self.dead_may_stand(p.0, p.1)).unwrap_or(by);
+            let mut s = Skeleton::new(id, x, y, if giant && l.mass.len() as u32 + 1 == size { DeadKind::Giant } else { DeadKind::Skeleton });
+            s.look = by;
+            l.mass.push(id);
+            self.hear(super::noise::Noise::Bones, x, y);
+            // (With the camp awake, it is up and fighting at once.)
+            if l.awake.is_empty() {
+                l.asleep.push(s);
+            } else {
+                l.awake.push(id);
+                self.skeletons.push(s);
+            }
+            return;
+        }
+        // (Asleep, and with the dead's way made: a party walks it.)
+        if !l.awake.is_empty() || self.dead_far.is_none() {
+            return;
+        }
+        let burns = |b: &Building| b.built && b.burning == 0 && super::dead::burns(b.kind());
+        let near = |b: &Building| apart((b.pose.x, b.pose.y), l.at);
+        let Some((aim, to)) = self.buildings.iter().enumerate().filter_map(|(i, b)| Some((i as u16, b.as_ref().filter(|b| burns(b))?))).min_by(|a, b| near(a.1).total_cmp(&near(b.1))).map(|(i, b)| (i, (b.pose.x, b.pose.y))) else { return };
+        // (A party is a run of ids: the mass numbered anew.)
+        let first = self.next_skeleton;
+        let (mass, home): (Vec<Skeleton>, Vec<Skeleton>) = std::mem::take(&mut l.asleep).into_iter().partition(|s| l.mass.contains(&s.id));
+        l.asleep = home;
+        for mut s in mass {
+            (s.id, s.aim, s.look) = (self.next_skeleton, aim, to);
+            self.next_skeleton += 1;
+            self.skeletons.push(s);
+        }
+        self.parties.push((first, self.next_skeleton - 1));
+        l.mass.clear();
+    }
+
     /// Where noise is made now (danger-plan.md): villagers felling, chopping
     /// up a felled tree or at a mine's face, with the building they work
     /// for (NOISE_WORK each); and the shots heard since the last look
@@ -275,7 +374,7 @@ impl Game {
     /// free band, and a lair riled already or with none asleep, hears none;
     /// nor any with the lairs kept still (`debug.still_lairs`).
     fn hear_noise(&self, l: &mut Lair, loud: &[((f32, f32), Option<u16>, f32)]) -> bool {
-        if self.debug.still_lairs || l.band || l.riled.is_some() || l.asleep.is_empty() {
+        if self.debug.still_lairs || l.band || l.summoner || l.riled.is_some() || l.asleep.is_empty() {
             return false;
         }
         let near = loud.iter().filter(|n| apart(n.0, l.at) < NOISE_REACH);
@@ -364,12 +463,24 @@ impl Game {
             if l.band || l.home() > 0 {
                 self.send_out(l, night);
             }
+            if l.summoner {
+                self.summon(l);
+            }
         }
         self.lairs_out = lairs.iter().map(|l| l.awake.len()).sum();
         for mut l in lairs {
-            if l.home() > 0 || (l.band && !l.awake.is_empty()) {
+            // (A summoner camp is cleared once its necromancers have fallen,
+            // whoever of it is left: a free band from then on.)
+            let summoned = l.summoner && !self.necros_of(&l).is_empty();
+            if (l.home() > 0 && (!l.summoner || summoned)) || (l.band && !l.awake.is_empty()) {
                 self.lairs.push(l);
                 continue;
+            }
+            if l.summoner {
+                l.awake.extend(l.asleep.iter().map(|s| s.id));
+                self.skeletons.append(&mut l.asleep);
+                (l.out, l.summoner) = (l.awake.clone(), false);
+                l.mass.clear();
             }
             let mut goods = [0; GOODS];
             for (c, n) in [Cargo::Food, Cargo::Wood, Cargo::Iron].into_iter().zip(l.loot) {

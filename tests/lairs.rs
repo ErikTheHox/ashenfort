@@ -50,6 +50,11 @@ fn lairs_lie_out_by_the_edge_and_off_the_roads() {
                 });
                 assert!(!road, "{} {size}: off the roads: {:?}", layout.name(), l.at);
             }
+            // (The summoner camps, danger-plan.md: their number by the map's
+            // size, each its three necromancers and known from the start.)
+            let summoners: Vec<_> = game.lairs.iter().filter(|l| l.summoner).collect();
+            assert_eq!(summoners.len(), ((n / 1024.0) * (n / 1024.0) / SUMMONER_AREA).round().max(1.0) as usize, "{} {size}: summoner camps", layout.name());
+            assert!(summoners.iter().all(|l| l.found && l.asleep.iter().filter(|s| s.kind == DeadKind::Necromancer).count() == SUMMONERS as usize), "{} {size}: found, three necromancers", layout.name());
             let dead: usize = game.lairs.iter().map(|l| l.asleep.len()).sum();
             let camps = game.lairs.iter().filter(|l| l.asleep.iter().any(|s| s.kind == DeadKind::Necromancer)).count();
             println!("{} {size}: {} lairs, {camps} of them camps, {dead} dead", layout.name(), game.lairs.len());
@@ -279,4 +284,55 @@ fn felling_near_a_lair_riles_it_onto_the_hut() {
         assert_eq!((riled, burnt), (!safe, !safe), "safe circle {safe}: riled at the hut, and it set it alight");
         assert!(!far, "the lair beyond the noise is never riled");
     }
+}
+
+/// Summoner camps (danger-plan.md, the owner, 2026-12-07): nothing summoned
+/// before the main army's first wave; then half that wave gathers in three
+/// days and marches - a raiding party for the town's building nearest the
+/// camp, which it sets alight - the guard and the necromancers staying home.
+/// With its necromancers fallen the camp is cleared and leaves a stack.
+#[test]
+fn a_summoner_camp_gathers_a_mass_that_marches_on_the_town() {
+    let mut game = Game::with_world(World::blank(2048), 7);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    let near = game.place_built(pose(Kind::House, 720.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::House, 500.0, 1024.0, 0.0, 1.0)).unwrap();
+    game.lay_lair((1500.0, 1024.0), RaidMix { skeletons: SUMMON_GUARD, necros: SUMMONERS, ..Default::default() });
+    game.lairs[0].summoner = true;
+    game.raids = true;
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+    }
+    assert!(game.lairs[0].mass.is_empty() && game.dead_far.is_some(), "nothing summoned before the first wave");
+    game.raids_sent = 1;
+    let size = ((game.raid_size(1) as f32 * SUMMON_SHARE).round() as u32).max(SUMMON_LEAST);
+    let mut marched = None;
+    for t in 0..4 * DAY_TICKS {
+        game.tick();
+        if let Some(&(a, b)) = game.parties.last() {
+            marched = Some((t, b - a + 1));
+            break;
+        }
+    }
+    let (t, n) = marched.expect("the mass marched");
+    let days = t as f32 / DAY_TICKS as f32;
+    assert!(n == size && (2.9..=3.1).contains(&days), "{n} of {size} marched after {days:.2} days");
+    assert_eq!(game.lairs[0].asleep.len() as u32, SUMMON_GUARD + SUMMONERS, "the guard and the necromancers stay home");
+    assert!(game.skeletons.iter().filter(|s| game.in_party(s.id)).all(|s| s.aim == near), "for the building nearest the camp");
+    let burning = |game: &Game| game.buildings[near as usize].as_ref().is_none_or(|b| b.burning > 0);
+    for _ in 0..DAY_TICKS {
+        if burning(&game) {
+            break;
+        }
+        game.tick();
+    }
+    assert!(burning(&game), "it set it alight");
+    // Its necromancers fallen: cleared, a stack left, the guard a free band.
+    game.lairs[0].asleep.retain(|s| s.kind != DeadKind::Necromancer);
+    for _ in 0..40 {
+        game.tick();
+    }
+    assert!(game.lairs.iter().all(|l| !l.summoner), "cleared");
+    assert!(game.buildings.iter().flatten().any(|b| b.kind() == Kind::Stack), "its goods left in a stack");
 }

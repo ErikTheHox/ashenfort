@@ -1382,6 +1382,12 @@ pub fn run(args: &Args) {
             if let Some(l) = game.lairs.iter().find(woods) {
                 snap("lair_woods", l.at, 1, (180, 120), 5);
             }
+            // (A summoner camp, danger-plan.md: its ring and its
+            // necromancers' lights over the fog.)
+            if let Some(l) = game.lairs.iter().find(|l| l.summoner) {
+                snap("lair_summoner", l.at, 1, (180, 120), 5);
+                snap("lair_summoner_far", l.at, 2, (240, 160), 3);
+            }
             let mid = game.world.size as f32 / 2.0;
             snap("lairs_map", (mid, mid), 4, (game.world.size / 4, game.world.size / 4), 1);
         }
@@ -4710,6 +4716,13 @@ fn explore(args: &Args) {
     s.game.companies.iter_mut().filter(|c| c.id == company).for_each(|c| c.struck = now);
     s.cam.x = home.0 + 900.0;
     shot(&mut s, "attacked", 1);
+    // A summoner camp in the fog (danger-plan.md): its ring and lights,
+    // and on the minimap its plate.
+    if let Some(at) = s.game.lairs.iter().find(|l| l.summoner).map(|l| l.at) {
+        (s.cam.x, s.cam.y) = at;
+        shot(&mut s, "summoner", 1);
+        shot(&mut s, "summoner_far", 4);
+    }
 }
 
 /// How a wave meets a wall, measured (`dokumentation/horde-plan.md`): on

@@ -1,6 +1,6 @@
 # More danger: summoner camps, noise, the bitten turn (plan, 2026-12-07)
 
-Status: planned 2026-12-07, the owner's answers in. Phases 1 (the bitten turn) and 2 (noise) built the same day.
+Status: planned 2026-12-07, the owner's answers in. All three built the same day: phase 1 (the bitten turn), 2 (noise) and 3 (summoner camps). The rules as built are in [military.md](military.md); where this plan differs, they hold.
 
 The owner asked (2026-12-07) what makes other games more dangerous, with enemies on the map. The
 answer: Ashenfort has many dead on the map already (lairs, camps, scattered groups, wanderers,
@@ -59,6 +59,12 @@ Phases, each its own pull request, smallest first.
 - The risen skeleton is one of the dead as any other (`Game::skeletons`): the town is at war,
   and it goes for the nearest of the living as a raid's straggler does.
 - A necromancer may still raise a body first; then it rises on the edge, as before.
+- **As built, one change:** villagers killed by a lair's dead (sleepers, wanderers, free bands,
+  a lair riled by noise) do not rise. Built first for all, `tests/town.rs` lost its town: on a
+  2048 map a wanderer killed six villagers out past the safe circle on day 5, they rose, walked
+  into the town and took 67 more by day 7 (72 villagers down to 16). That broke the owner's safe
+  circle (2026-12-05: "in the resource circle the player starts in I want it safe"). The raids',
+  the parties', the summoner camps' marches' and the risen's own victims still rise.
 
 ### Phase 2: noise
 
@@ -78,11 +84,12 @@ Phases, each its own pull request, smallest first.
 
 - A new kind of lair (`Lair::summoner`): 3 necromancers and a guard of 10 skeletons that never
   march. They are laid after the camps, 1, 2 or 6 by map size, by the same rules (the band,
-  800 px from the start, off the roads). Each is `found` from the start.
+  800 px from the start, off the roads, in a clearing), and 250 px or more from any ore. Each is
+  `found` from the start. A camp sends nobody wandering and hears no noise.
 - **Summoning.** From the main army's first wave, each living necromancer adds to the camp's
   count every tick. One skeleton is summoned whenever the count is enough for the camp to reach
   its mass in `SUMMON_DAYS` (3) with all three alive. A summoned skeleton rises beside a
-  necromancer, its staff flaring, and stands asleep with the mass.
+  necromancer, with the sound of bones, and stands asleep with the mass.
 - **The march.** At its mass (half the last main wave's plain skeletons, at least 10, plus a
   giant from Y2) the mass sets off as a raiding party:
   - Its aim is the town's building nearest the camp.
@@ -91,9 +98,10 @@ Phases, each its own pull request, smallest first.
   - The guard and the necromancers stay home.
 - **Cleared** when its three necromancers have fallen. Its loot is left as a lair's (a camp's
   share), and any of it left alive becomes a free band.
-- **The marker.** The camp is known from the start, so the war map and the minimap mark it as
-  they do a lair that has been found, in a colour of its own. In the field, the necromancers'
-  green light shows through the fog.
+- **The marker.** The camp is known from the start (`found`), so the war map marks its dead as
+  it does a lair's that has been found. The minimap shows it as a skull on a green plate. In the
+  field, a pulsing dashed green ring round it and its necromancers' staff lights are drawn over
+  the fog (`render::summoners_pass`; pictures in [lairs/](lairs/README.md)).
 
 ## Tests
 

@@ -143,7 +143,10 @@ soldiers clear them, and hunters and foragers keep away from them ([military.md]
 *Lairs*). **Noise** wakes them (since 2026-12-07): felling, mining and quarrying within 300 px
 of one, or gunfire, for a few hours, and the whole lair comes for the works that made it - the
 villagers there and the building, which it sets alight - then goes home. Noise in the safe circle
-round the start is never heard.
+round the start is never heard. **Summoner camps** (since 2026-12-07): 1 to 6 camps of three
+necromancers, marked on the map from the first day, summon from the main army's first wave a mass
+of half its size, which every 3 days or so marches on the town's building nearest the camp; kill
+the three necromancers to clear one.
 
 **The home hills** (since 2026-12-02, the owner: one of each mine "closer to the player spawn
 area, but not directly in his spawn area"): bare grey rock near the start with a node of each ore,
@@ -2026,7 +2029,9 @@ else in the village minds the weather: it is for the eye.
 - **The bitten turn** (since 2026-12-07, the owner's; [danger-plan.md](danger-plan.md)): a
   villager the dead cut down **rises as a skeleton where they lie within the hour** (15 s at
   speed 1) - unless a soldier is within 100 px of the body then, when it is laid to rest for
-  good. One breach in the walls can spread. Fallen soldiers do not rise.
+  good. One breach in the walls can spread. Fallen soldiers do not rise, nor those killed by the
+  map's own dead (a lair's, its wanderers, a free band): they would bring the dead into the safe
+  circle.
 - **Bones and blood.** Where one of the dead is cut down its bones lie **a day** and are gone
   by themselves - nobody carts them off (since 2026-11-29, a play tester's ask and the owner's
   ruling) - and the ground they fell on is stained

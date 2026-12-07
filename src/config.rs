@@ -1649,6 +1649,22 @@ pub const NOISE_WORK: f32 = 1.0;
 pub const NOISE_SHOT: f32 = 5.0;
 pub const NOISE_COOL: f32 = 0.25;
 pub const NOISE_WAKE: f32 = 60.0;
+/// Summoner camps (`dokumentation/danger-plan.md`, the owner, 2026-12-07):
+/// one to SUMMONER_AREA squares of 1024 px of map, at least one (1, 2 and 6
+/// on the three sizes), laid as the camps are, each SUMMONERS necromancers
+/// and a guard of SUMMON_GUARD skeletons that never march, known from the
+/// start. From the main army's first wave its necromancers summon: a mass of
+/// SUMMON_SHARE of the last wave's plain skeletons (SUMMON_LEAST at the
+/// least; from Y2 a giant besides), gathered in SUMMON_DAYS by all of them -
+/// in as much more by each fewer - which then marches, a raiding party for
+/// the town's building nearest the camp. Cleared once its necromancers have
+/// fallen.
+pub const SUMMONER_AREA: f32 = 10.0;
+pub const SUMMONERS: u32 = 3;
+pub const SUMMON_GUARD: u32 = 10;
+pub const SUMMON_SHARE: f32 = 0.5;
+pub const SUMMON_LEAST: u32 = 10;
+pub const SUMMON_DAYS: u32 = 3;
 /// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
 /// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
 /// start of Y2, four by its middle, forty by mid Y3, a hundred and more by
