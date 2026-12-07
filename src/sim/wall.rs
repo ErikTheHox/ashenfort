@@ -776,8 +776,20 @@ impl Game {
         } else if let [first, .., last] = &mut pts[..] {
             (*first, *last) = (self.snap_end(kind, *first, &mut ends[0]), self.snap_end(kind, *last, &mut ends[1]));
         }
-        let (samples, corners) = path(&pts, 0.5);
+        let (samples, mut corners) = path(&pts, 0.5);
         let len = samples.last().map_or(0.0, |p| p.s);
+        // An end joined to another wall is a corner too, with its turret -
+        // but not one that carries straight on from the other's end.
+        for (end, s) in [(ends[0], 0.0), (ends[1], len)] {
+            let End::Line(i) = end else { continue };
+            let Some(l) = self.lines.get(i as usize).and_then(|l| l.as_ref()).filter(|l| l.kind.wall_line() && kind.wall_line()) else { continue };
+            let at = at_s(&samples, s);
+            let Some(q) = l.samples.iter().filter(|q| q.s >= 0.0 && q.s <= l.len).min_by(|a, b| (a.x - at.x).hypot(a.y - at.y).total_cmp(&(b.x - at.x).hypot(b.y - at.y))) else { continue };
+            let on = (q.tx * at.tx + q.ty * at.ty).abs() > WALL_TURRET_COS && (q.s < 1.0 || q.s > l.len - 1.0);
+            if !on {
+                corners.push(Corner { x: at.x, y: at.y, s, swing: 0.0 });
+            }
+        }
         let outside = side.unwrap_or_else(|| self.path_side(&samples, ends));
         self.plan_samples(kind, samples, len, outside, ends, &[], &corners)
     }
@@ -1319,6 +1331,9 @@ impl Game {
 
     /// A tower in hand near a wall is set on it: over the wall's middle where
     /// it is nearest, its door on the inside. (Elsewhere it stays as it is.)
+    /// Where that is on a corner's turret, exactly on the turret (the
+    /// owner, 2026-12-07: "a tower can be placed exactly on top"), its door
+    /// down the middle of the corner's inside.
     pub fn fit_tower(&self, pose: Pose) -> Pose {
         let reach = pose.kind.radius().max(Kind::Tower.radius()) + WALL_WIDTH / 2.0;
         let mut best: Option<(f32, Pose)> = None;
@@ -1327,7 +1342,16 @@ impl Game {
                 let d = (p.x - pose.x).hypot(p.y - pose.y);
                 if d < reach && best.as_ref().is_none_or(|b| d < b.0) {
                     let (nx, ny) = p.normal();
-                    best = Some((d, Pose { x: p.x.floor() + 0.5, y: p.y.floor() + 0.5, dx: -nx * l.outside, dy: -ny * l.outside, ..pose }));
+                    let on = Pose { x: p.x.floor() + 0.5, y: p.y.floor() + 0.5, dx: -nx * l.outside, dy: -ny * l.outside, ..pose };
+                    best = Some((d, l.corners.iter().find(|c| (c.s - p.s).abs() < c.reach()).map_or(on, |c| {
+                        // (The middle of the inside: between the wall's
+                        // two ways there, no angle worked out.)
+                        let (a, b) = (at_s(&l.samples, (c.s - c.swing - 1.0).max(0.0)).normal(), at_s(&l.samples, (c.s + c.swing + 1.0).min(l.len)).normal());
+                        let (mx, my) = (a.0 + b.0, a.1 + b.1);
+                        let m = mx.hypot(my);
+                        let (dx, dy) = if m > 0.2 { (-mx / m * l.outside, -my / m * l.outside) } else { (on.dx, on.dy) };
+                        Pose { x: c.x.floor() + 0.5, y: c.y.floor() + 0.5, dx, dy, ..pose }
+                    })));
                 }
             }
         }

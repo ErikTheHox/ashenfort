@@ -1881,6 +1881,21 @@ pub fn run(args: &Args) {
                 (560.0 + a.sin() * r, 340.0 - a.cos() * r)
             }).collect();
             lay(&star);
+            // Walls joined: a wall met square on (a turret), one run on from
+            // another's end at a sharp turn (a turret) and one carried
+            // straight on (none); and a tower set exactly on a corner's
+            // turret, the wall's and a join's.
+            lay(&[(60.0, 560.0), (340.0, 560.0)]);
+            lay(&[(200.0, 480.0), (200.0, 560.0)]);
+            lay(&[(340.0, 560.0), (300.0, 490.0)]);
+            lay(&[(60.0, 560.0), (20.0, 560.0)]);
+            for at in [(300.0, 240.0), (200.0, 560.0)] {
+                let on = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::Tower, x: at.0 + 6.5, y: at.1 + 4.5, dx: 0.0, dy: 1.0 });
+                match game.place_built(on) {
+                    Ok(t) => println!("  a tower on the turret at {at:?}: at {:.1},{:.1} facing {:.2},{:.2}, its door {:?}", on.x, on.y, on.dx, on.dy, game.buildings[t as usize].as_ref().map(|b| b.door)),
+                    Err(e) => println!("  no tower on the turret at {at:?}: {e}"),
+                }
+            }
             // Wall stairs along each (a wall is laid with none: the player's
             // to set), about one to every 96 px where there is room.
             wall_stairs(&mut game);
@@ -1894,7 +1909,7 @@ pub fn run(args: &Args) {
                 println!("  {:?}: {:.0} px, {} sections, {} corners, {} wall stairs, outside {}", l.kind, l.len, l.sections.len(), l.corners.len(), l.stairs.len(), l.outside);
             }
             let mut frame = Frame::new(350, 190);
-            for (name, x, y) in [("path_zigzag", 185.0, 100.0), ("path_gentle", 555.0, 100.0), ("path_ring", 185.0, 335.0), ("path_star", 560.0, 340.0)] {
+            for (name, x, y) in [("path_zigzag", 185.0, 100.0), ("path_gentle", 555.0, 100.0), ("path_ring", 185.0, 335.0), ("path_star", 560.0, 340.0), ("path_joins", 185.0, 530.0)] {
                 renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
                 save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 4);
             }
