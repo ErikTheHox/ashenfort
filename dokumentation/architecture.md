@@ -3020,7 +3020,10 @@ swordsmen's garrison before), each company of the arm it was hired as (`Company:
 recruits for the first company short of soldiers whose kit is there, by that company's arm; any other's
 company is of its own arm, whatever is asked (`war::arms_of`: a tower's and a ballista's crew bowmen). A
 garrison raises swordsmen and bowmen, the town hall the militia since 2026-12-04 (a garrison's from
-2026-11-30): `war::raises` is wherever soldiers are raised, `war::is_garrison` the same without the hall. The militia's kit (`war::kit`) is a wooden spear and a wooden shield; the
+2026-11-30) and bowmen since 2026-12-07; the hall keeps nothing, so `enlist` takes a hall bowman on the
+arrows in the town's stores (`kit_sources` that keep stock) and he fills his quiver once out (`fight`,
+`quiver_store`), and `Game::found_town` raises a new game's START_MILITIA and START_BOWMEN (full quivers)
+and puts START_KIT arms in the stores: `war::raises` is wherever soldiers are raised, `war::is_garrison` the same without the hall. The militia's kit (`war::kit`) is a wooden spear and a wooden shield; the
 shield is kept as `Soldier::shield`, set as the recruit takes it, so a militiaman of an older save with
 none is counted and handed in without one. `Rally` is a garrison's rally point (`Building::rally`;
 `Game::rally_of` falls back to the spawn point and then to a point out before the door). An order to a
