@@ -3991,7 +3991,7 @@ fn the_armoured_dead_shrug_off_arrows() {
         d.hp = 200;
         game.skeletons.push(d);
         for _ in 0..60 {
-            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX });
+            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX, by: None });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -4018,7 +4018,7 @@ fn arrows_strike_a_hound_a_little_farther_off() {
         for _ in 0..20 {
             game.skeletons[0].step = (0.0, 0.0);
             (game.skeletons[0].x, game.skeletons[0].y) = (256.0, 256.0);
-            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX });
+            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX, by: None });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -16534,6 +16534,39 @@ fn painted_people_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
 
+/// With the painting on (F3), a hauler's horse cart and hand cart at the
+/// nearest view are left for the window to paint (`Renderer::beasts`,
+/// `render::cart`; the owner, 2026-12-06), each with what it carries - logs,
+/// or a heap in the good's colour - and the horse cart's horse: the frame is
+/// as it is without them. With it off, the frame draws them.
+#[test]
+fn painted_carts_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    use ashenfort::sim::npc::{Cargo, Npc};
+    let empty = Game::with_world(World::blank(256), 1);
+    let mut game = Game::with_world(World::blank(256), 1);
+    for (id, y, cart, cargo) in [(1, 120.0, 2, Cargo::Wood), (2, 136.0, 1, Cargo::Food)] {
+        let mut n = Npc::new(id, 140.0, y, -(CHILD_DAYS as i32) - 1, 1_000_000);
+        (n.cart, n.cargo, n.carry) = (cart, cargo, 4);
+        game.npcs.push(n);
+    }
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        (frame.px, r.beasts.iter().map(|b| (b.kind, b.load)).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&game, false));
+    assert!(differ(&bare, &drawn) >= 60 && none.is_empty(), "unpainted, the frame drew {} pixels of them and left {none:?} to the window", differ(&bare, &drawn));
+    let ((bare, _), (left, beasts)) = (draw(&empty, true), draw(&game, true));
+    assert!(beasts.contains(&(figure::WAGON, Some(figure::WOOD_LOAD))) && beasts.contains(&(figure::HORSE, None)), "painted, the window was given {beasts:?}");
+    assert!(beasts.iter().any(|&(k, load)| k == figure::HAND_CART && load.is_some_and(|c| c != figure::WOOD_LOAD)), "painted, the window was given {beasts:?}");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
+}
+
 /// With the painting on (F3), a coal seam and an iron vein are holes in the
 /// frame as the rock beside them is, marked for the window to paint as the
 /// rock with its veins through it (`Renderer::land` 21 and 22, the rock 1).
@@ -16558,6 +16591,38 @@ fn painted_coal_and_iron_are_left_to_the_window() {
     };
     assert_eq!(draw(true), [(0, 21), (0, 1), (0, 22)], "painted");
     assert!(draw(false).iter().all(|&(alpha, _)| alpha != 0), "unpainted: {:?}", draw(false));
+}
+
+/// With the painting on (F3), near, a field's crop is tilled soil for the
+/// window to paint, whatever the crop and however grown (`Renderer::land`
+/// 9): its plants are the window's, one by one. From `FIELD_ZOOM` out it is
+/// its own tiled picture (ripe wheat 11, growing potatoes 14); stubble is
+/// 12 at every zoom.
+#[test]
+fn painted_crops_near_are_tilled_soil_for_the_window() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    let mut game = Game::with_world(World::blank(256), 1);
+    // (Each a patch larger than a far frame pixel.)
+    for (x0, cover) in [(96, WHEAT * 8 + 7), (120, POTATO * 8 + 4), (144, C_STUBBLE)] {
+        for y in 120..136 {
+            for x in x0..x0 + 16 {
+                game.world.set_field(x, y, cover);
+            }
+        }
+    }
+    let draw = |zoom: i32| {
+        let cam = Camera { x: 128.0, y: 128.0, zoom };
+        let mut r = Renderer::new();
+        r.painted = true;
+        let mut frame = Frame::new(96, 96);
+        r.render(&game, &cam, &mut frame, 0.0);
+        let (ox, oy) = cam.origin(96, 96);
+        let at = |x: i32| (((128 - oy) / zoom) * 96 + (x - ox) / zoom) as usize;
+        [104, 128, 152].map(|x| (frame.px[at(x)][3], r.land[at(x)]))
+    };
+    assert_eq!(draw(1), [(0, 9), (0, 9), (0, 12)], "near");
+    assert_eq!(draw(2), [(0, 9), (0, 9), (0, 12)], "a step out");
+    assert_eq!(draw(FIELD_ZOOM), [(0, 11), (0, 14), (0, 12)], "from afar");
 }
 
 /// With the painting on (F3), a site going up is its building's picture as
@@ -16587,4 +16652,130 @@ fn a_painted_site_rises_with_its_work() {
     game.buildings[id].as_mut().unwrap().built = true;
     game.buildings[id].as_mut().unwrap().progress = work;
     assert_eq!(draw(&game).0, Some(1.0), "finished");
+}
+
+/// The line between two farms' land is no ruler's (the owner, 2026-12-06:
+/// "none straight lines close to straight but it it is manual work not
+/// industry"): it wanders, up to the bend either way - and still splits the
+/// land: no pixel two farms', each farm's land in one piece, and the same
+/// asked the short way (`owns`) as the long (`owns_bent`).
+#[test]
+fn the_line_between_two_farms_land_wanders_and_still_splits_it() {
+    use ashenfort::sim::land::owns_bent;
+    let (a, b, c) = ((200.5, 256.5), (290.5, 256.5), (245.5, 330.5));
+    // (A point is moved less than BORDER_BEND along each axis.)
+    let (ruled, reach) = (245.5, BORDER_BEND * 1.42 + 1.0);
+    let (mut least, mut most) = (f32::MAX, f32::MIN);
+    for y in 150..360 {
+        let (mut turns, mut was) = (0, true);
+        for x in 120..370 {
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            let (mine, theirs) = (owns(a.0, a.1, &[b], px, py), owns(b.0, b.1, &[a], px, py));
+            assert!(!(mine && theirs), "({x}, {y}) is both farms'");
+            assert_eq!(mine, owns_bent(a.0, a.1, &[b], px, py), "the short way and the long at ({x}, {y})");
+            assert_eq!(theirs, owns_bent(b.0, b.1, &[a], px, py), "the short way and the long at ({x}, {y})");
+            assert!(if mine { px < ruled + reach } else { px > ruled - reach }, "({x}, {y}): further past the ruler's line than the bend");
+            if mine != was {
+                (turns, was) = (turns + 1, mine);
+                (least, most) = (least.min(px), most.max(px));
+            }
+        }
+        assert_eq!(turns, 1, "row {y}: one farm's land, then the other's - no island of either in the other's");
+    }
+    assert!(most - least >= 4.0, "the line wanders: it crosses the rows between {least} and {most}");
+    // Three farms: still no pixel two farms', and hardly one nobody's.
+    let (farms, mut nobodys) = ([a, b, c], 0);
+    for y in 150..420 {
+        for x in 120..370 {
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            let owners = (0..3).filter(|&k| owns(farms[k].0, farms[k].1, &[farms[(k + 1) % 3], farms[(k + 2) % 3]], px, py)).count();
+            assert!(owners <= 1, "({x}, {y}) is {owners} farms'");
+            nobodys += (owners == 0) as u32;
+        }
+    }
+    assert!(nobodys <= 4, "{nobodys} pixels as near two barns as each other");
+    // A farm alone owns all it is asked about.
+    assert!(owns(a.0, a.1, &[], 900.5, 12.5));
+}
+
+/// A wheat farm's potatoes are sown on one side of its barn, and the line
+/// where its two crops meet wanders as the line between two farms' land
+/// does (`land::bent`): no ruler's, and never further from it than the bend.
+#[test]
+fn a_farms_two_crops_meet_along_a_line_that_wanders() {
+    let mut game = bare_game(2);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::House, 250.0, 220.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::House, 250.0, 290.0, 0.0, -1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
+    // Wheat, and potatoes on the side below the barn - chosen for it.
+    let sweep = game.buildings[farm as usize].as_mut().unwrap().sweep.as_mut().unwrap();
+    (sweep.crop, sweep.second) = (WHEAT, Some((POTATO, 0.0, 1.0)));
+    sweep.chosen(0);
+    run(&mut game, 5 * DAY_TICKS);
+    let w = &game.world;
+    let (mut sown, mut over) = ([0u32; 2], 0);
+    for y in 0..w.size {
+        for x in 0..w.size {
+            let cover = w.cover[w.idx(x, y)];
+            if !is_crop(cover) {
+                continue;
+            }
+            let below = ashenfort::sim::land::bent(x as f32, y as f32).1 > 256.0;
+            assert_eq!(crop_of(cover), if below { POTATO } else { WHEAT }, "at ({x}, {y})");
+            sown[below as usize] += 1;
+            // (On the other side of the ruler's line: no further than the bend.)
+            if below != (y as f32 > 256.0) {
+                over += 1;
+                assert!((y as f32 - 256.0).abs() <= BORDER_BEND + 1.0, "({x}, {y}) is further past the ruler's line than the bend");
+            }
+        }
+    }
+    assert!(sown[0] > 150 && sown[1] > 150, "both crops sown: {sown:?}");
+    assert!(over >= 20, "the line wanders: {over} pixels sown on the other side of the ruler's");
+}
+
+/// A site is staked out (the owner, 2026-12-06: a building going up had no
+/// edge to see): a dashed cord round its footprint, a pixel outside it, in
+/// both looks - painted, the cord's own pixels over the painting - and none
+/// once it stands.
+#[test]
+fn a_site_is_staked_out_till_it_stands() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    let mut game = Game::with_world(World::blank(256), 1);
+    (game.autonomy, game.locks_off) = (false, true);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 60.5, y: 60.5, dx: 0.0, dy: 1.0 }).unwrap();
+    let pose = Pose { mirror: false, span: 0, kind: Kind::Warehouse, x: 128.5, y: 128.5, dx: 0.0, dy: 1.0 };
+    let id = game.place(pose).unwrap() as usize;
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        frame
+    };
+    // The ring a pixel outside the footprint, as the frame has it.
+    let ring = |f: &Frame| {
+        let mut px = Vec::new();
+        pose.pixels(1.0, |x, y, _, _| {
+            if !pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0) {
+                px.push(f.px[((y - 80) * 96 + x - 80) as usize]);
+            }
+        });
+        px
+    };
+    // Painted, the cord lies on the open frame, see-through: two pixels
+    // in three of the ring.
+    let cord = |f: &Frame| ring(f).iter().filter(|p| p[3] == 200).count();
+    let (painted, all) = (draw(&game, true), ring(&draw(&game, true)).len());
+    let n = cord(&painted);
+    assert!(n * 2 >= all && n < all, "a dashed cord round the site, painted: {n} of {all} pixels");
+    // The pixel look: the same pixels changed, against the frame with it built.
+    let site = draw(&game, false);
+    game.buildings[id].as_mut().unwrap().built = true;
+    assert_eq!(cord(&draw(&game, true)), 0, "none once it stands");
+    let built = draw(&game, false);
+    let changed = ring(&site).iter().zip(ring(&built)).filter(|(a, b)| **a != *b).count();
+    assert!(changed * 2 >= all, "a cord round the site in the pixel look: {changed} of {all} pixels of the ring differ");
 }

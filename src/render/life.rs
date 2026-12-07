@@ -6,7 +6,7 @@
 //! blood where someone fell. (Graves are stamped into the world.)
 
 use super::palette::{Pal, Rgb};
-use super::{figure, hand_cart, sprite, wagon, Camera, Frame};
+use super::{cart, figure, sprite, Camera, Frame};
 use crate::config::{DAY_TICKS, REMAINS_DAYS, RUIN_DAYS, SCORCH_DAYS, STAIN_DAYS, STAIN_SQUARE};
 use crate::rng::hash2;
 use crate::sim::building::{Kind, Pose, Shape, CART_YARD_ROWS, CART_YARD_U, RAIL_OUT};
@@ -76,7 +76,9 @@ fn marks(kind: Kind, front: f32) -> Option<((f32, f32), (f32, f32), u32, &'stati
 
 /// Marks on the ground, woodpiles, carts standing at the stores, the
 /// stocks; the shells of burned buildings; bones and blood.
-pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
+/// (Painted, the felled trees and the logs lying are the painting's:
+/// `painted::Painted::draw`.)
+pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, painted: bool, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -131,7 +133,7 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
             let across = p.dy.atan2(p.dx) + std::f32::consts::FRAC_PI_2;
             for (k, &v) in CART_YARD_ROWS.iter().enumerate().take(b.goods[Cargo::HorseCarts as usize] as usize) {
                 let (x, y) = p.world(CART_YARD_U - 4.0 - (k % 2) as f32, v);
-                sprite(frame, cam, x, y, across, 6.0, |u, v| wagon(u, v, false, None));
+                cart(frame, cam, beasts.as_deref_mut(), (x, y, across), figure::WAGON, None);
             }
         } else if b.kind().is_store() {
             let ahead = p.dy.atan2(p.dx);
@@ -141,13 +143,13 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
             for k in 0..hand {
                 let (x, y) = p.world(hw + 5.0, p.front() - 3.0 - k as f32 * 7.0);
                 if bare(w, x, y) && bare(w, x + 3.0, y) && bare(w, x - 3.0, y) {
-                    sprite(frame, cam, x, y, ahead, 4.5, |u, v| hand_cart(u, v, false, None));
+                    cart(frame, cam, beasts.as_deref_mut(), (x, y, ahead), figure::HAND_CART, None);
                 }
             }
             if horse > 0 {
                 let (x, y) = p.world(-hw - 6.0, p.front() - 6.0);
                 if bare(w, x, y) && bare(w, x + 5.0, y) && bare(w, x - 5.0, y) {
-                    sprite(frame, cam, x, y, ahead, 6.0, |u, v| wagon(u, v, false, None));
+                    cart(frame, cam, beasts.as_deref_mut(), (x, y, ahead), figure::WAGON, None);
                 }
             }
         }
@@ -239,7 +241,7 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
     }
     // Logs left lying where a group felled trees to camp: a stack, a row of
     // three for every three, greying as they rot.
-    for (k, l) in game.logs_lying.iter().enumerate() {
+    for (k, l) in game.logs_lying.iter().enumerate().filter(|_| !painted) {
         let Some((fx, fy)) = seen(cam, frame, l.x, l.y, 8) else { continue };
         let rot = (day - l.day) as f32 / crate::config::LOGS_DAYS as f32;
         let tint = |c: [u8; 3]| super::palette::mix(c, [96, 92, 84], rot.min(1.0) * 0.7);
@@ -254,7 +256,7 @@ pub fn clutter_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
     // the trunk from its stump the way it fell, wider near the foot of a big
     // one, its broken crown at the far end - hidden under crowns standing.
     let w = &game.world;
-    for &c in &w.trunks {
+    for &c in w.trunks.iter().filter(|_| !painted) {
         let Some(t) = w.trunk(c as usize) else { continue };
         let len = (t.r() * 2.0).round() as i32;
         if seen(cam, frame, t.cx(), t.cy(), len + 4).is_none() {
@@ -541,6 +543,72 @@ pub fn pen_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) 
                 frame.put(fx, fy, [(r as u32 * 3 / 5) as u8, (g as u32 * 3 / 5) as u8, (b as u32 * 3 / 5) as u8]);
             } else {
                 frame.blend(fx, fy, [206, 194, 158], 110);
+            }
+        }
+    }
+}
+
+/// A site staked out (the owner, 2026-12-06: a building going up had no
+/// edge to see, least of all painted - bare earth among bare earth): a cord
+/// round its footprint, a pixel outside it, dashed, and a stake at every
+/// corner, from the day it is marked out till it stands. On bare ground
+/// only - nothing over a neighbour's wall, or in water. Zoomed out further
+/// than 2 the cord alone, unbroken (as a pen's twine). Not what is laid in
+/// lengths (walls, moats), a bridge, a stack or a camp's pieces.
+pub fn site_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
+    const CORD: [u8; 3] = [226, 214, 176];
+    let w = &game.world;
+    let near = cam.zoom <= 2;
+    let [r, g, b] = pal.mat[M_FRAME as usize];
+    let stake = [(r as u32 * 3 / 5) as u8, (g as u32 * 3 / 5) as u8, (b as u32 * 3 / 5) as u8];
+    for site in game.buildings.iter().flatten().filter(|b| !b.built) {
+        let p = &site.pose;
+        if p.kind.laid() || matches!(p.kind, Kind::Bridge | Kind::Stack | Kind::Tent | Kind::CampFire | Kind::FieldCamp | Kind::WoodPile) {
+            continue;
+        }
+        if seen(cam, frame, p.x, p.y, ((p.radius() + 3.0) / cam.zoom as f32) as i32 + 1).is_none() {
+            continue;
+        }
+        // The cord: the outermost pixels of the footprint grown by one.
+        p.pixels(1.0, |x, y, u, v| {
+            let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let edge = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].iter().any(|d| !p.contains(cx + d.0, cy + d.1, 1.0));
+            if !edge || !bare(w, cx, cy) || (near && (u.floor() as i32 + v.floor() as i32).rem_euclid(3) == 2) {
+                return;
+            }
+            if let Some((fx, fy)) = seen(cam, frame, cx, cy, 0) {
+                frame.blend(fx, fy, CORD, if near { 200 } else { 150 });
+            }
+        });
+        if !near {
+            continue;
+        }
+        // The stakes: at the corners of its outline - a part's corner no
+        // other part holds; round a tower's, eight.
+        let parts = p.parts();
+        let mut at = |u: f32, v: f32| {
+            let (x, y) = p.world(u, v);
+            if bare(w, x, y)
+                && let Some((fx, fy)) = seen(cam, frame, x, y, 0)
+            {
+                frame.put(fx, fy, stake);
+            }
+        };
+        for (k, part) in parts.iter().enumerate() {
+            match part.shape {
+                Shape::Rect(hw, hd) => {
+                    for (su, sv) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                        let (u, v) = (part.u + su * (hw + 1.0), part.v + sv * (hd + 1.0));
+                        if !parts.iter().enumerate().any(|(j, other)| j != k && other.holds(u, v, 0.5)) {
+                            at(u, v);
+                        }
+                    }
+                }
+                Shape::Disc(r) | Shape::Oct(r) => {
+                    for (cu, cv) in [(1.0, 0.0), (0.7071, 0.7071), (0.0, 1.0), (-0.7071, 0.7071), (-1.0, 0.0), (-0.7071, -0.7071), (0.0, -1.0), (0.7071, -0.7071)] {
+                        at(part.u + cu * (r + 1.0), part.v + cv * (r + 1.0));
+                    }
+                }
             }
         }
     }

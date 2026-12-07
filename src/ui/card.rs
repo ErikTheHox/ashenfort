@@ -116,6 +116,10 @@ pub(super) enum Row {
     /// the past year, and the player's minimum target in a field (clicked:
     /// typed in; `typing`: the digits so far).
     Tally { cargo: Cargo, held: u32, days: [u32; 7], year: u32, target: u32, typing: Option<String> },
+    /// A search field over a long list of goods (the owner, 2026-12-06):
+    /// what is typed so far, whether it has the keys (`Session::finding`),
+    /// and the width it keeps for its card whatever is left of the list.
+    Find { text: String, on: bool, w: i32 },
     /// A whole split in parts: a bar, each part its length and colour and
     /// the words for its tip (who is building, carrying, idle).
     Stack(Vec<(u32, [u8; 3], String)>),
@@ -183,6 +187,7 @@ pub(super) fn draw_marks(frame: &mut Frame, x: i32, y: i32, marks: &[MarkItem]) 
             Mark::Good(c) => art::goods_icon_small(frame, c as usize, x, y),
             // (A child stands on the line, as a grown-up's mark does.)
             Mark::Child => art::glyph(frame, &CHILD, x, y + 3, tint),
+            Mark::Rank => draw_star(frame, &RANK_MARK, x, y, true),
             m => {
                 let glyph = mark_glyph(m);
                 art::glyph(frame, glyph, x, y + (7 - glyph.len() as i32).max(0) / 2, tint)
@@ -216,7 +221,30 @@ const ALLOW_MARK: [&str; 7] = [".###.", "#...#", "#...#", "#####", "##.##", "##.
 const ROOF_MARK: [&str; 7] = ["...#...", "..###..", ".#####.", "#######", ".#...#.", ".#...#.", ".#####."];
 /// The roofs' colours: thatch, shingles, tiles.
 const ROOF_COLOURS: [[u8; 3]; 3] = [[0xD8, 0xB0, 0x5A], [0x9A, 0x66, 0x38], [0xC0, 0x48, 0x30]];
-const RANK_MARK: [&str; 7] = ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "##...##"];
+/// A starred site's place in the order: the card's star, seven pixels high
+/// (`draw_star`).
+const RANK_MARK: [&str; 7] = ["...#...", "..#*#..", "###Oo##", "#OOooa#", ".#ooa#.", ".#o#a#.", "##...##"];
+
+/// Draws a star (`STAR`, `RANK_MARK`) from its top left: gold when on,
+/// dark wood when off - outlined, lit and shaded either way.
+fn draw_star(frame: &mut Frame, glyph: &[&str], x: i32, y: i32, on: bool) {
+    for (r, row) in glyph.iter().enumerate() {
+        for (c, ch) in row.chars().enumerate() {
+            let colour = match (ch, on) {
+                ('#', _) => art::pal::EDGE,
+                ('*', true) => [0xFF, 0xFA, 0xDC],
+                ('O', true) => [0xFF, 0xE2, 0x8A],
+                ('o', true) => art::pal::TRIM_LIGHT,
+                ('a', true) => [0xC0, 0x84, 0x34],
+                ('*' | 'O', false) => [0x9B, 0x63, 0x45],
+                ('o', false) => art::pal::WOOD_LIGHT,
+                ('a', false) => [0x6E, 0x3C, 0x28],
+                _ => continue,
+            };
+            frame.put(x + c as i32, y + r as i32, colour);
+        }
+    }
+}
 /// A child, smaller than a grown-up's `PERSON`.
 const CHILD: [&str; 4] = [".#.", "###", ".#.", "#.#"];
 /// A hammer, for a site's `Row::Built`.
@@ -338,6 +366,7 @@ impl Row {
             Row::Pips(..) => LINE,
             Row::Built(_) | Row::Stack(_) => LINE + 3,
             Row::Tally { .. } => LINE + 1,
+            Row::Find { .. } => LINE + 4,
             _ => LINE,
         }
     }
@@ -368,7 +397,8 @@ impl Row {
             Row::Table(_) => TABLE_COLS * (art::TOP_ICON + 2 + text_width("99999") + CHAR_W),
             Row::Pips(groups, _) => groups.iter().map(|&(_, _, most)| most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W).sum(),
             Row::Built(_) | Row::Stack(_) => 20 * CHAR_W,
-            Row::Tally { .. } => art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999") + CHAR_W + target_w(),
+            Row::Tally { .. } => tally_w(),
+            Row::Find { w, .. } => *w,
             Row::Cap { .. } => lock_button_w() + 2 * CHAR_W + 2 * STEP + cap_figure_w() + 6,
             Row::Order { cargo, .. } => art::ICON + 3 + text_width("HORSE CARTS").max(text_width(cargo.name())) + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
@@ -409,6 +439,15 @@ const CELL_H: i32 = art::ICON + 3;
 const LIST_ROW_H: i32 = LINE + 2;
 const LIST_BOX: i32 = 7;
 const LIST_HELD_X: i32 = LIST_BOX + 2 + art::TOP_ICON + 2;
+/// A statistics line's width (`Row::Tally`).
+pub(super) fn tally_w() -> i32 {
+    art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999") + CHAR_W + target_w()
+}
+/// Does a good named `name` pass a search for `find` (in capitals, as the
+/// names are; nothing typed passes all)?
+pub(super) fn found(name: &str, find: &str) -> bool {
+    name.contains(find.trim())
+}
 fn list_w() -> i32 {
     LIST_HELD_X + TALLY_HELD + target_w()
 }
@@ -457,8 +496,11 @@ fn draw_stock(frame: &mut Frame, s: &Stock, x: i32, y: i32, input: bool, full: b
     text(frame, x + art::ICON + 2 + text_width(&per) + CHAR_W, ty, &format!("{}/{}", s.have, s.most), colour);
 }
 
-/// A site's star, seven pixels square.
-const STAR: [&str; 7] = ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "#.....#"];
+/// A site's star, nine pixels square (the owner, 2026-12-06: "make it
+/// stand out"): outlined dark (`#`), lit from the top left - its bright
+/// faces (`O`), its middle (`o`), its faces in shade (`a`) - and a glint at
+/// its top point (`*`). Drawn by `draw_star`.
+const STAR: [&str; 9] = ["....#....", "...#*#...", "...#O#...", "####Oo###", "#OOOoooa#", ".#Oooaa#.", "..#oaa#..", ".#oa#aa#.", "##.....##"];
 /// A workplace's switch beside the star, as large: a power sign, the ring
 /// broken at the top for its bar.
 const POWER: [&str; 7] = ["...#...", ".#.#.#.", "#..#..#", "#..#..#", "#.....#", ".#...#.", "..###.."];
@@ -555,7 +597,9 @@ impl Card {
     /// Where the star is drawn, for a card drawn at (x, y): its top left -
     /// left of the title, clear of the close X at the right.
     fn star_spot(&self, x: i32, y: i32) -> (i32, i32) {
-        (x + self.pad(), y + self.pad())
+        // (A pixel up: nine pixels high, it would touch the rule under the
+        // title.)
+        (x + self.pad(), y + self.pad() - 1)
     }
 
     /// Where the switch is drawn: right of the star.
@@ -700,6 +744,12 @@ impl Card {
             ry += row.height();
         }
         None
+    }
+
+    /// Is (mx, my) on its search field (`Row::Find`), for a card drawn at (x, y)?
+    pub fn find_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
+        let Some((ry, _)) = self.row_top(y, |r| matches!(r, Row::Find { .. })) else { return false };
+        (ry..ry + LINE + 2).contains(&my) && (x + self.pad()..x + self.size().0 - self.pad()).contains(&mx)
     }
 
     /// The good whose minimum target (`Row::Tally`) is at (mx, my), for a
@@ -1013,6 +1063,9 @@ impl Session {
             let barred = cells.iter().filter(|c| c.barred()).count();
             let on = if barred == 0 { 0 } else if barred == cells.len() { 1 } else { 2 };
             rows.push(Row::Choice(["CHECK ALL", "CLEAR"], on));
+            // The list searched: only the goods whose name holds what is typed.
+            rows.push(Row::Find { text: self.find[1].clone(), on: self.finding == Some(1), w: 2 * (list_w() + 2 * CHAR_W) });
+            cells.retain(|c| found(c.cargo.name(), &self.find[1]));
         }
         // (A garrison's pinned card leaves room at the left for its panel.)
         let per_row = if list { 2 } else if !pinned { 5 } else if crate::sim::war::is_garrison(b.kind()) { 4 } else { 6 };
@@ -1616,17 +1669,10 @@ impl Session {
         // The name, centred, and a rule under it.
         text(frame, px + (inner - text_width(&card.title)) / 2, py, &card.title, art::pal::ACCENT);
         py += LINE;
-        // A site's star: gold when starred, faded when not.
+        // A site's star: gold when starred, dark wood when not.
         if let Some(on) = card.star {
             let (sx, sy) = card.star_spot(x, y);
-            let colour = if on { art::pal::TRIM_LIGHT } else { art::pal::WOOD_LIGHT };
-            for (r, row) in STAR.iter().enumerate() {
-                for (c, ch) in row.chars().enumerate() {
-                    if ch == '#' {
-                        frame.put(sx + c as i32, sy + r as i32, colour);
-                    }
-                }
-            }
+            draw_star(frame, &STAR, sx, sy, on);
         }
         // The switch: pale while it works, red switched off.
         if let Some(off) = card.off {
@@ -1650,6 +1696,17 @@ impl Session {
                 }
                 Row::Line(t, colour) => text(frame, px, py, t, *colour),
                 Row::Heading(t) => text(frame, px, py, t, DIM),
+                Row::Find { text: typed, on, .. } => {
+                    art::slot_box(frame, px, py, inner, LINE + 2, if *on { art::Tone::Lit } else { art::Tone::Plain });
+                    if typed.is_empty() && !*on {
+                        text(frame, px + 3, py + 2, "SEARCH (CTRL+F)", DIM);
+                    } else {
+                        text(frame, px + 3, py + 2, typed, INK);
+                        if *on {
+                            text(frame, px + 3 + text_width(typed), py + 2, "_", GOLD);
+                        }
+                    }
+                }
                 Row::Rule => frame.rect(px, py + 2, inner, 1, art::pal::WOOD_LIGHT),
                 Row::Recipe { from, to, work, progress } => {
                     // In > out, in a dark band, the inputs one above the

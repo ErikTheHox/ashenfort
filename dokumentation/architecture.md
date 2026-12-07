@@ -1917,7 +1917,22 @@ sow it (`open_room`, counted once a day). In its down time (`Sweep::idle`: no ot
 within `TIDY_REACH` in six of the eight ways - for its own hands only (`open_places` adds none), giving
 way to sowing, reaping and mowing; in winter `clearing` counts it as the farm's work. A sweep keeps to
 the farm's own land: the pixels nearer its barn than any other farm's (`land::owns`), so farms side by
-side split the ground between them and no pixel is flooded twice. With neighbours within `FIELD_RADIUS`
+side split the ground between them and no pixel is flooded twice. The line between them is bent
+(since 2026-12-06): `owns` asks for the nearest barn not from the pixel but from `land::bent` of it,
+the pixel moved up to `BORDER_BEND` (9 px) along each axis by two value noises (`rng::vnoise`, plain
+arithmetic, the same on every machine) of wave `BORDER_WAVE` (40 px). Every asker bends the same
+point, so the land still partitions; and since the noise climbs at most 1.5 a cell, two points never
+change places while 3 × √2 bends are under a wave (asserted in `config.rs` as four and a quarter),
+which keeps each farm's land in one piece. Further than `BORDER_FAR` (three bends) from being as near two barns,
+`owns` gives the plain answer without the noise - it is asked for every pixel of a farm's reach
+(`open_room`, a sweep's `push`, `farm_potential`, the placing overlay): measured, a reach of 316 px
+square with four neighbours 0.19 ms the plain way, 0.61 ms now, 1.7 ms without the shortcut, and no
+difference in a tick (twelve farms 110 px apart, six tenths of a year: mean 0.10 ms either way). `owns_bent` is
+the long way, for the test that the two agree. The sowing splits a wheat farm's two crops by the
+same bent point (`Sweep::step`, `second`), and `farm_wanting_room` (whose land a felled tree stood
+on) asks by it too. Nothing of it is saved: an older save's fields stay as sown, and a strip that is
+now the neighbour's is reaped by the neighbour as the crop it is (`Step::Reaped` carries the crop
+of the pixel). With neighbours within `FIELD_RADIUS`
 (79 px) a farm's land reaches further, 79 × √(1 + neighbours) up to 158 (`Game::farm_land`); the
 neighbours and the reach are taken anew whenever a sweep begins. Woodcutters, foragers and hunters go
 out into the wild (`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game and
@@ -2220,7 +2235,12 @@ is what a horse farm breeds for. Mines and horse farms first clear the trees fro
 walking a mine's gin while its miners are at work, resting in its pen, going about a horse farm's pen in
 pairs between grazing spots and the bales - is only drawn (`horses_pass`), from the time.
 Every horse is drawn through `steed`: the painting's at the nearest view with it on, else the
-frame's. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
+frame's. So is every cart, through `cart` (since 2026-12-06, `painted-carts-plan.md`): a horse
+cart, the settlers' covered wagon, the fire wagon, a hand cart and the water cart - on the road,
+parked at home, at their buildings and stores, at the mines and passing through - handed to the
+painting as a `figure::Beast` of its kind (`figure::WAGON` on) with what it carries: logs
+(`figure::WOOD_LOAD`), or the load's colour as a whole (`load_tone`), which tints a heap of sacks
+and crates (a horse cart's two). `Painted::people` draws it before its horse. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
 2026-12-06): a pig from spot to spot of its fence, a flock walking together.
 
 ## Stores and carrying
@@ -2584,6 +2604,15 @@ ordered good (skipping one without its metal, leather or rune stone, `metal_for`
 `carpentry_at` (else `armament_of`). `Game::plan_places` gives a workshop with an order it can make all
 its places.
 
+A search field is `card::Row::Find` (2026-12-06): the statistics' first row and the last row above
+a pinned barn's or yard's list, its text `Session::find` (0 the statistics', 1 the list's), the
+one with the keys `Session::finding` - set by a click on it (`Card::find_at`) or Ctrl+F, which
+`app.rs` passes as `'\u{6}'` in `Input::typed` beside the letters typed (none with Ctrl held).
+`stats_card` and `store_card` leave out the goods `card::found` does not pass, so `Card::fields`
+(Tab) and the hits follow by themselves; the row carries the width its card keeps. The keys are
+taken at the top of `Session::frame`: while `finding` is set the text is typed there and the
+rest of the frame reads an input without keys, typed characters, pan, turn, zoom and status.
+
 **Stores against what they serve, lodges in hamlets** (`settle.rs`, 2026-12-01,
 [town-layout-study.md](town-layout-study.md)). `best_scored` builds a storage yard tight too
 (`snug`; it was left loose); `found_warehouse` snugs each spot it looks at. In both a store's
@@ -2789,6 +2818,15 @@ the yard's drill places - drawn drilling (`drilling`), and add `1 / (drill day's
 takes them from where they are (`Duty::Line`). `Soldier::drill` is `TRAIN_MOST` x
 `trained / TRAIN_DAYS` (to 1): `fights_harder` adds it to what they hit for, and `dead.rs`
 `strike` turns a blow aside with a chance of drill / (1 + drill).
+
+Fighting trains too (since 2026-12-06): `Game::drill_tick` is a tick of drill as training, and
+`Soldier::train_for(ticks, drill_tick)` adds that many ticks' worth, to `TRAIN_DAYS`. In
+`step_soldiers`, every `FIGHT_LOOK` ticks (staggered by id), a soldier who is `visible` and not
+`trained_up` gets `FIGHT_LOOK` ticks' worth if they struck or shot within `FIGHT_WITHIN` ticks
+(`Soldier::fought`), else `NEAR_TRAIN` of it if `dead_near` within `NEAR_FIGHT`. A kill adds
+`KILL_TRAIN_TICKS`: `strike_dead` says whether the blow felled; a blade's in `fight`, an arrow's
+in `fly_arrows` to the soldier in `Arrow::by` (set in `loose`; None for tower villagers and
+guards, ballistas, cannon and mortar shells, and villagers' arrows; a save's arrows read None).
 
 Soldiers (`war::Soldier`, in `Game::soldiers`) are no longer villagers. Each belongs to a
 `war::Company` (`Soldier::company`, the company's id; `NO_COMPANY` for one going home to be let
@@ -3177,6 +3215,20 @@ as large).
   painting is the same, byte for byte (the owner's autosave at 1x night and day, 8x, 0.25x).
   `Frame::clear_under` (32 MB at 4K) is cleared on every core. STATS' PAINTING row shows
   `Painted::draw`'s time in the window, its uploads to the graphics card with it.
+- **Beyond the map's edge** (2026-12-06, `painted-far-plan.md`, phase A): from far out most
+  of a frame is the dark beyond the map (on a 4,096 map at 3840 x 2070: 47% at 1:2, 87% at
+  1:4, 97% at 1:8), and it is not worked out pixel by pixel. `render::on_map` gives the
+  frame's columns and rows that lie on the map; `world_pass` copies the dark in beyond them
+  (`Beyond`: a grain of four near-blacks, the same every `BEYOND` = 256 pixels across and
+  down) and zeroes its masks there; `clouds_pass` shades the map's pixels only; `light_pass`
+  compares each run of the dark with the grain and, where nothing was drawn on it and no lamp
+  reaches, copies the lit grain in (`Beyond::lit`) - where something was, it lights pixel by
+  pixel, to the same values (no corner's murk beyond the edge either way; the test
+  `the_dark_beyond_the_map_is_copied_as_it_would_be_lit`); `Painted::draw` works out the
+  light's bytes and the woods' mask on the map and a pixel round it. On the map the picture
+  is the same byte for byte. A `--town 100 --size 4096` painted at 3840 x 2070: the drawing
+  36-38 to 29-30 ms at 1:4, 29 to 24-26 at 1:8 (the machine busy); the rest there is the
+  filling and sending of whole-screen buffers.
 - **Cost:** a 1080p frame at one screen pixel is 16 times the pixels. At 1x the window's
   `--town 100` drew in 20 ms at 1920×1080, 26 ms at 2560×1440 and 56 ms at 3840×2160 on the VM
   (2026-12-06, software OpenGL, the machine busy with other work): a 4K screen at 1x is about
@@ -3401,7 +3453,14 @@ Per frame:
    shells, bones and blood. `pen_stakes_pass` (since 2026-11-23): on an animal farm's
    site, its fence line to come (the `C_FENCE` pixels of `Pose::yard`) on bare ground - a stake every fourth pixel in the building's own terms
    (`Pose::local`, so at any angle), pale twine blended between; zoomed out past 2, the twine
-   only. Render only: nothing is written into the world till the fence goes up. Then horses, carts,
+   only. Render only: nothing is written into the world till the fence goes up. `site_stakes_pass`
+   (since 2026-12-06) stakes out every site the same way: the outermost pixels of its footprint
+   grown by one (`Pose::pixels`, `Pose::contains`) as a pale cord, two pixels in three (by
+   `Pose::local`, so at any angle), on bare ground only, and a dark stake at every corner of the
+   outline - a rectangular part's corner no other part holds, eight round a disc or an octagon;
+   zoomed out past 2 the cord alone, unbroken. Not kinds laid in lengths, bridges, stacks or a
+   camp's pieces. Painted, the cord is blended onto the open frame and shows over the painting,
+   as smoke does. Then horses, carts,
    sails, the piles in the yards, the machines, boats and flags.
    Carts and horses are drawn with `sprite`, which turns every screen pixel back into the
    thing's own terms, so they are solid at any angle; `trail` places a cart along the way its
@@ -3485,7 +3544,30 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   snow 20; a coal seam 21 and an iron vein 22). A crop, stubble, a garden and a work floor (`M_YARD`) are open too; a work floor
   and a kitchen garden's beds are bare earth there (`dirt` 255), the garden's plants drawn
   over it one by one before the buildings' pictures (`PLANTS`, `Painted::plants`, from
-  `garden_plants.png`: rows along each built cottage in view, those on a bed's pixels). **Snow** (part 6): `world_pixel` also says whether the
+  `garden_plants.png`: rows along each built cottage in view, those on a bed's pixels, the
+  rows bent by a noise over the garden, `GARDEN_BEND`, their gaps uneven by `GARDEN_SLACK`,
+  each plant's size by `GARDEN_SIZES`). Nearer than `config::FIELD_ZOOM` a crop is
+  marked as tilled earth (`dirt` as the ground under it, `land` 9, whatever the crop and its
+  stage) and stubble as 12: the window lays the earth's picture there, tinted `SOIL` and
+  `STRAW` (the wheat pass's four textures all the earth's), and over it each farm's plants
+  (`field_rows`, from `field_plants.png`, cut by `tools/field_plants.py`): for each crop the
+  farm grows a grid of rows along its `Pose` (`dx`, `dy`), `CROPS_LAID` apart, every place
+  moved across its row by a slow noise shared with the rows beside it (`ROW_BEND` over
+  `ROW_WAVE`), one of its own row (`ROW_WOBBLE`) and a bow over the field (`ROW_BOW`); a
+  plant where the cover under the moved place is that crop (its stage's picture) or, on the
+  first crop's grid, stubble (a tuft), and the land is the farm's (`sim::land::owns`, as the
+  game splits it); a piece of furrow half a row on. A farm's list is kept (`Painted::rows`)
+  and made again every `ROWS_EVERY` frames, each farm on a frame of its own, on every core
+  (paused too: a site or a wall laid over a field while the game stands still takes its
+  plants within that many frames); drawn as meshes of up to 800 quads, the furrows first (none from zoom 2 out), tinted
+  as the roofs are by the light. Stubble's tufts are left out while snow lies (`Clock::snow`
+  from 0.5): the frame snows stubble over and leaves a standing crop bare, so a crop keeps
+  its plants. Measured on this VM (4 cores, no graphics card, 1280 x 720, the 100-house town
+  with 14 farms and some 8,500 plants and furrows, the game running): this part 0.2 ms a
+  frame, 0.8 at worst; the whole painting 11.4 ms at 1 world pixel to a frame pixel against
+  10.8 with the tiled pictures, 3.5 against 3.2 magnified, the same at 2 (23.5) and at 4
+  (10). From `FIELD_ZOOM` out the fields are their tiled pictures (below),
+  `LAND`'s `blur` taking them `FIELD_BLUR` mip steps coarser. **Snow** (part 6): `world_pixel` also says whether the
   frame would have drawn snow on an open pixel - open ground where `snow_lies` unworn (a
   stone road in its joints only, `cobble`, from `Pal::snow_road`, as the frame's), stubble
   and a garden as the frame whitens them, a cold roof (`takes_snow`, its warmth in the wear
@@ -3585,7 +3667,8 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      and the birch wood are the look before and after the nearest season's first moment
      (`turning`, `LOOK`: spring and summer one look, then autumn, winter), the one after mixed
      in by `turn` over the day round it. The trees
-     one by one (7 and 8) are not drawn there.
+     one by one (7 and 8) are not drawn there. (Since 2026-12-06 only with
+     `--trees-each-frame`: the woods from afar are the kept trees too, below.)
   5. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
      first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
      behind it, and is the frame's to draw wherever it is; a picture painted past its footprint
@@ -3610,6 +3693,44 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      moment (`turning`: not the first spring's, a new game's) it fades to the next over a
      quarter of a day at a moment from a second hash of its place (`fade`): both looks drawn,
      the barer whole and the leafier over it by its share, their shadows each by its share.
+     **Kept on the graphics card** (2026-12-06, `painted/woods.rs`, `painted-far-plan.md`
+     phase B; `--trees-each-frame` draws 7 and 8 a picture a tree each frame as before, and
+     4 from afar): the map in pieces of `WOODS_PIECE` (256) texels at the density of one step
+     of the zoom ladder (`Key`: 64 world pixels across at four screen pixels to a world
+     pixel, 256 at one, 2,048 at 1:8), each a render target the card painted with every tree
+     on it, as 8 draws them. A frame lays the pieces in view, a quad each (`Woods::lay`),
+     one to one; the processor draws a tree only when its piece is painted (`Woods::keep`):
+     - **when** it is missing (first in view), when its trees have changed - each piece in
+       view has its squares of the tree map summed again, `WOODS_LOOKED` squares a frame,
+       on from the piece the last frame stopped in (`in_turn`), and is painted again when
+       the sum differs (felled, grown, built over: nothing in the game or the saves tells
+       it) - and when its look has (`Look`: the season's turn in 64ths of a day while the
+       trees fade, one day in a season's eight - 32nds at 1:2, 16ths from 1:4 out; the snow
+       in 32 steps);
+     - **how much**: `WOODS_PICTURES` (24,000) tree pictures a frame over all pieces, a
+       piece over as many frames as it takes (`Job`), the old one shown meanwhile; first the
+       pieces in view with nothing to show, from the view's middle out (while there are
+       any, those only and `WOODS_BARE`, 240,000, a frame: a loaded game's woods fill in
+       over a few frames - all in one, the game stood still for seconds), then those with a
+       stand-in - another level's piece of the same ground, shrunk or stretched
+       (`stand_ins`: a step of the zoom) - then the stale, and with a quarter of the share
+       the pieces a piece round the view and the next level out (so a step out finds its
+       pieces painted). `WOODS_KEPT` pieces at most, the longest unseen dropped;
+     - **the shadows** turn with the hour and are not in the pieces (painted in, every piece
+       in view was painted again each time the sun moved: at 1:2 the painting never rested).
+       A piece nearer than `FOREST_ZOOM` has a second target, its trees' shapes as dark as
+       their shadows, the trees sorted by size into its four channels (`SIZES`, `SHAPE`);
+       laid before any crown, each piece a shadow's reach beyond its edge (`REACH`), the
+       shader (`SHADOW`) reads each channel its size's radius times the sun's lowness back
+       toward the sun and darkens by all four, as black pictures over each other did. A
+       shadow lies up to 0.6 world pixels times that lowness (0.35 to 0.95) from where a
+       tree of exactly its size cast it (16 sizes, four channels);
+     - **the picture**: at four, two and one screen pixel to a world pixel and at 1:2 as
+       before but for the shadows' edges (the owner's autosave at 3840 x 2070, kept against
+       each frame's: a mean of 0.02 to 0.15 levels of 255 apart, single pixels up to 64 at
+       crowns' and shadows' edges). From 1:4 out the woods are now the same single trees
+       grown small, not `forest_*.png`: no swap of one picture of the woods for another on
+       the way out.
      A spruce's is summer's all year. A crown is `r * PAINTED_CROWN` across.
      The trees are drawn with `TREE`, `OVER` whitened by `Clock::snow` where a picture is
      lit (its brightness, broken by `tone`), as the frame whitens its lit crowns most; a

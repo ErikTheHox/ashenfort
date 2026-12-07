@@ -327,6 +327,27 @@ fn training_line(trained: Option<(f32, f32)>) -> Option<String> {
     trained.map(|(share, more)| format!("TRAINED {:.0}% - +{:.0}% DAMAGE AND DEFENCE", share * 100.0, more * 100.0))
 }
 
+/// How far from the middle one of a company's soldiers still counts as of
+/// its body (`body`).
+const BODY: f32 = 80.0;
+
+/// The middle of the body of soldiers at `at`: of those within BODY of the
+/// middle one (the median each way) - not of all of them, a few gone off
+/// for a meal or arrows, or drilling at home, pulling it their way (the
+/// owner, 2026-12-06: a company's strength bar hung far off it, over a wood,
+/// toward the town). None for none.
+fn body(at: &[(f32, f32)]) -> Option<(f32, f32)> {
+    let mid = |f: fn(&(f32, f32)) -> f32| {
+        let mut v: Vec<f32> = at.iter().map(f).collect();
+        v.sort_by(f32::total_cmp);
+        v.get(v.len() / 2).copied()
+    };
+    let m = (mid(|p| p.0)?, mid(|p| p.1)?);
+    let near: Vec<&(f32, f32)> = at.iter().filter(|p| (p.0 - m.0).hypot(p.1 - m.1) <= BODY).collect();
+    let n = near.len() as f32;
+    Some(if near.is_empty() { m } else { (near.iter().map(|p| p.0).sum::<f32>() / n, near.iter().map(|p| p.1).sum::<f32>() / n) })
+}
+
 impl Session {
     /// The panel of the garrison whose card is pinned, at the top left: a
     /// new company's size, `-` `+` and `HIRE`; what each recruit takes, and
@@ -1053,15 +1074,12 @@ impl Session {
         picked.into_iter().map(|c| self.game.apply(Command::Target(c, dead))).fold(Ok(()), Result::and)
     }
 
-    /// Where a company is now: the middle of its soldiers out of doors, else
-    /// where it stands formed up, else its post.
+    /// Where a company is now: the middle of the body of its soldiers out
+    /// of doors (`body`), else where it stands formed up, else its post.
     fn company_now(&self, id: u32) -> Option<(f32, f32)> {
         let c = self.game.company(id)?;
-        let (mut sum, mut n) = ((0.0, 0.0), 0.0);
-        for s in self.game.soldiers.iter().filter(|s| s.company == id && s.visible()) {
-            (sum, n) = ((sum.0 + s.x, sum.1 + s.y), n + 1.0);
-        }
-        Some(if n > 0.0 { (sum.0 / n, sum.1 / n) } else if c.formed { c.anchor } else { c.post })
+        let out: Vec<(f32, f32)> = self.game.soldiers.iter().filter(|s| s.company == id && s.visible()).map(|s| (s.x, s.y)).collect();
+        Some(body(&out).unwrap_or(if c.formed { c.anchor } else { c.post }))
     }
 
     /// A bar over each company picked or in a fight (no tower's crew): how much of its full
@@ -1172,6 +1190,19 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
+    /// A company's place is its body's (the owner, 2026-12-06: its strength
+    /// bar hung far off it): eight together and two 600 px off toward the
+    /// town, the middle of the eight - not a fifth of the way to the two.
+    #[test]
+    fn a_companys_place_is_its_bodys() {
+        let mut at: Vec<(f32, f32)> = (0..8).map(|k| (1000.0 + (k % 4) as f32 * 5.0, 500.0 + (k / 4) as f32 * 5.0)).collect();
+        let whole = super::body(&at).unwrap();
+        at.extend([(600.0, 950.0), (610.0, 960.0)]);
+        assert_eq!(super::body(&at), Some(whole), "the two gone off count for nothing");
+        assert!((whole.0 - 1007.5).abs() < 0.01 && (whole.1 - 502.5).abs() < 0.01, "{whole:?}");
+        assert_eq!(super::body(&[]), None);
+    }
+
     use super::*;
 
     /// The garrison's panel shows the company's size as set, up to sixty,

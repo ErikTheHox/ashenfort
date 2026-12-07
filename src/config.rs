@@ -1424,6 +1424,20 @@ pub const TRAIN_WOOD: u32 = 40;
 pub const TRAIN_STONE: u32 = 20;
 /// How often each garrison's training ground is looked for (`Game::find_grounds`).
 pub const TRAIN_LOOK_TICKS: u64 = 100;
+/// Fighting trains as drill does (the owner, 2026-12-06: "if any troop
+/// engages an enemy they get skill points automatically like the training
+/// yard, even staying close to combat gives training points ... a slow
+/// progress"; his answers: slow, and the same TRAIN_DAYS as the ground): a
+/// tick in a fight - having struck or shot at the dead within FIGHT_WITHIN
+/// ticks - is a tick of drill; one within NEAR_FIGHT px of the dead
+/// NEAR_TRAIN of one; each of the dead a soldier fells, by blade or arrow,
+/// KILL_TRAIN_TICKS of drill (an hour's). Looked at every FIGHT_LOOK ticks,
+/// for that many.
+pub const FIGHT_WITHIN: u16 = 60;
+pub const NEAR_FIGHT: f32 = 90.0;
+pub const NEAR_TRAIN: f32 = 0.5;
+pub const KILL_TRAIN_TICKS: u32 = DAY_TICKS / 24;
+pub const FIGHT_LOOK: u64 = 20;
 pub const SOLDIER_SPEED: f32 = NPC_SPEED;
 /// While any of the dead are within THREAT_RADIUS of the town hall, nobody
 /// drills. A company stands with its front line
@@ -1587,8 +1601,9 @@ pub const LAIR_SCATTER: f32 = 2.5;
 /// ROAM_MARGIN; they go for the living they see, all but newcomers on their
 /// way in, and never into the safe circle. Free bands besides, BANDS to
 /// 1024 x 1024 px of 1 to 3 skeletons, LAIR_APART from the lairs, always out,
-/// wandering within BAND_RANGE of where they began. A lair cleared, its
-/// wanderers are gone with it; none come anew.
+/// wandering within BAND_RANGE of where they began. A lair is cleared
+/// when none of it is left at home (it never sends its last one out): those
+/// of it still out wander on as a free band; none come anew.
 pub const SAFE_START: f32 = 700.0;
 pub const ROAM_DAY: f32 = 0.15;
 pub const ROAM_NIGHT: f32 = 0.4;
@@ -2725,6 +2740,17 @@ pub const TIDY_REACH: i32 = 6;
 pub const FIELD_CAP: u32 = 7200;
 pub const FIELD_RADIUS: i32 = 79;
 pub const FIELD_RADIUS_MAX: i32 = 158;
+/// The line between two farms' land, and between a farm's two crops, is not
+/// a ruler's (the owner, 2026-12-06: "none straight lines close to straight
+/// but it it is manual work not industry"): it wanders up to BORDER_BEND
+/// world pixels to either side over a stretch of BORDER_WAVE or so
+/// (`land::bent`). Four and a quarter bends must stay under a wave, or the
+/// land could fold and a farm get an island in its neighbour's: the noise
+/// climbs at most 1.5 a wave, so along any way a point is moved back less
+/// than 3 x 1.42 bends a wave walked - less than it has walked.
+pub const BORDER_BEND: f32 = 9.0;
+pub const BORDER_WAVE: f32 = 40.0;
+const _: () = assert!(4.25 * BORDER_BEND < BORDER_WAVE);
 /// Hay for the horses: a farm mows the grass on its land in summer while the
 /// stores hold less than HAY_DAYS of it per horse, at most MOW_DAY_PX pixels
 /// a day, MOW_PX_PER_HAY of them making a unit; and every second unit of
@@ -3209,6 +3235,40 @@ pub const ZOOMS: [i32; 6] = [1, 2, 4, 8, 16, 32];
 /// the frame has crowns, not each tree its own picture - each step out has
 /// four times as many trees in view, and a tree is a few screen pixels.
 pub const FOREST_ZOOM: i32 = 4;
+/// The painted world, from this many world pixels to a frame pixel out: a
+/// field is its crop's tiled picture (`FIELD_TILE`); nearer, every plant is
+/// drawn by itself, in rows along its farm (`painted::field_rows`; the
+/// owner, 2026-12-06: "can we go back to handle more like individual
+/// plants") - a plant is 4 to 6 world pixels.
+pub const FIELD_ZOOM: i32 = 4;
+/// The painted trees are kept on the graphics card in pieces of the map
+/// (`painted/woods.rs`, 2026-12-06; `dokumentation/painted-far-plan.md`,
+/// phase B), each a texture this many texels across at most (fewer where
+/// the screen's pixels to a world pixel do not divide it: a piece is a
+/// whole number of world pixels). Smaller: more pieces to lay a frame, but
+/// less to paint when one comes into view.
+pub const WOODS_PIECE: u32 = 256;
+/// The pieces kept at most (a quarter of a megabyte each on the card, and
+/// as much again for a near piece's shadows: 512 MB at the very most, a
+/// browser's 128); the longest unseen are dropped first. A 3840 x 2070
+/// screen shows about 135 of a level and wants some 190 with those round it.
+pub const WOODS_KEPT: usize = if IN_BROWSER { 256 } else { 1024 };
+/// The tree pictures drawn into pieces in a frame, about (0.2 to 0.3
+/// microseconds each on the processor, one core; up to 1 with the machine
+/// busy) - for pieces in view; a quarter of it for those painted ahead,
+/// round the view and a step of the zoom out.
+pub const WOODS_PICTURES: usize = 24_000;
+/// And in a frame with a piece in view that has nothing to show - not its
+/// own picture nor another level's of its ground: a game just loaded, a
+/// leap across the map. Those pieces only, from the view's middle out: the
+/// woods fill in over a few frames (a 4K screen of forest at 1:2 is 1.9
+/// million pictures: eight frames) rather than the game standing still for
+/// all of them (measured: 1.9 s there, 3.4 s for a 16,384 map straight to
+/// 1:8, the machine busy).
+pub const WOODS_BARE: usize = 240_000;
+/// The squares of the tree map looked over in a frame for trees felled,
+/// grown or built over since their piece was painted.
+pub const WOODS_LOOKED: usize = 120_000;
 /// The painted woods from afar repeat every this many world pixels (512
 /// painted pixels, two to a world pixel).
 pub const FOREST_TILE: f32 = 256.0;
