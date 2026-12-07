@@ -693,12 +693,12 @@ impl Renderer {
         ballistas_pass(game, cam, frame);
         cannons_pass(game, cam, frame);
         kilns_pass(game, cam, self.time, frame);
-        boats_pass(game, cam, self.time, frame);
+        boats_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
         flags_pass(game, cam, self.time, frame);
         snowmen_pass(game, cam, frame);
         self.beats.clear();
         people_pass(game, cam, self.time, dt, &mut self.beats, self.painted.then_some(&mut self.figures), beasts.as_deref_mut(), frame);
-        life::critters_pass(game, cam, &pal, self.time, frame);
+        life::critters_pass(game, cam, &pal, self.time, beasts.as_deref_mut(), frame);
         play_pass(game, cam, self.time, frame);
         soldiers_pass(game, cam, self.time, self.painted.then_some(&mut self.figures), frame);
         dead_pass(game, cam, self.time, self.painted.then_some(&mut self.figures), beasts.as_deref_mut(), frame);
@@ -3300,7 +3300,7 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 
 /// The fishers' boats: one for each fisher out, rowing slowly about the
 /// water off the pier. Only to look at.
-fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+fn boats_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -3316,7 +3316,11 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         crew.sort_by_key(|n| n.id);
     }
     // A boat nine pixels long along its heading, the fisher amidships if manned;
-    // under a bridge, hidden by its deck (the owner, 2026-12-01).
+    // under a bridge, hidden by its deck (the owner, 2026-12-01). At the
+    // nearest view with the painting on, the painting's (`figure::BOAT`;
+    // 2026-12-07), but with its middle under a bridge the frame's still (a
+    // boat moored at a fishery lies across the edge of its deck: painted,
+    // over it).
     let put = |frame: &mut Frame, px: f32, py: f32, c: [u8; 3]| {
         let (px, py) = (px.round() as i32, py.round() as i32);
         let (wx, wy) = cam.to_world(frame.w, frame.h, px, py);
@@ -3324,9 +3328,14 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             frame.put(px, py, c);
         }
     };
-    let boat = |frame: &mut Frame, x: f32, y: f32, a: f32, manned: bool| {
-        let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+    let bridged = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_bridge(w.cover[w.idx(x as usize, y as usize)]);
+    let boat = |frame: &mut Frame, out: Option<&mut Vec<figure::Beast>>, x: f32, y: f32, a: f32, manned: bool| {
         let (hx, hy) = (a.cos(), a.sin());
+        if let Some(out) = out.filter(|_| (-1..=1).all(|k| !bridged(x + hx * k as f32, y + hy * k as f32))) {
+            out.push(figure::Beast { x, y, heading: a, kind: figure::BOAT, pick: manned as u8, scale: 1.0, load: None, lift: 0.0, club: 0.0 });
+            return;
+        }
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
         let (sx, sy) = (-hy, hx);
         for k in -4i32..=4 {
             let (bx, by) = (fx as f32 + hx * k as f32, fy as f32 + hy * k as f32);
@@ -3371,7 +3380,10 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             for k in 0..b.kind().jobs() as usize {
                 let (x, y) = b.pose.world(if k % 2 == 0 { -13.0 } else { 13.0 }, 12.0 + (k / 2) as f32 * 4.0);
                 if land(x, y) {
-                    upturned(frame, cam, x, y, heading);
+                    match beasts.as_deref_mut() {
+                        Some(out) => out.push(figure::Beast { x, y, heading, kind: figure::UPTURNED, pick: 0, scale: 1.0, load: None, lift: 0.0, club: 0.0 }),
+                        None => upturned(frame, cam, x, y, heading),
+                    }
                 }
             }
             // Those fishing stand at the pier's end, each over a hole cut in the
@@ -3387,7 +3399,17 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             }
             continue;
         }
-        for (u, v) in (4..=10).flat_map(|u| (9..=11).map(move |v| (u, v))) {
+        // (Painted, the nets' picture across the rack's middle, its poles at
+        // its ends, where both poles stand on land.)
+        let rack = beasts.as_deref_mut().filter(|_| [4.0, 10.0].iter().all(|&u| {
+            let (x, y) = b.pose.world(u, 10.0);
+            land(x, y)
+        }));
+        if let Some(out) = rack {
+            let ((x, y), (x1, y1)) = (b.pose.world(7.0, 10.0), b.pose.world(7.0, 11.0));
+            out.push(figure::Beast { x, y, heading: (y1 - y).atan2(x1 - x), kind: figure::NETS, pick: 0, scale: 1.0, load: None, lift: 0.0, club: 0.0 });
+        }
+        for (u, v) in (4..=10).flat_map(|u| (9..=11).map(move |v| (u, v))).filter(|_| beasts.is_none()) {
             let (x, y) = b.pose.world(u as f32, v as f32);
             if !land(x, y) {
                 continue;
@@ -3404,7 +3426,18 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         for k in 0..b.kind().jobs() as usize {
             let moor = b.pose.mooring(k);
             let Some(n) = crews[i].get(k).filter(|n| n.state == State::Work) else {
-                boat(frame, moor.0, moor.1, along, false);
+                // (Painted, a moored boat lies just off the deck's edge, out
+                // on the water, its whole length clear of the planks - the
+                // frame's lies under them, its ends showing.)
+                let off = if beasts.is_some() {
+                    let (w0, w1) = (b.pose.world(0.0, 0.0), b.pose.world(0.0, -1.0));
+                    let (ox, oy, ax, ay) = (w1.0 - w0.0, w1.1 - w0.1, along.cos(), along.sin());
+                    (0..=12).map(|s| (moor.0 + ox * s as f32, moor.1 + oy * s as f32)).find(|&(x, y)| (-5..=5).all(|k| !bridged(x + ax * k as f32, y + ay * k as f32)))
+                } else {
+                    None
+                };
+                let (x, y) = off.unwrap_or(moor);
+                boat(frame, beasts.as_deref_mut(), x, y, along, false);
                 continue;
             };
             // Out to the water the boat set out for.
@@ -3423,7 +3456,7 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let at = t >= 1.0;
             let (x, y) = (moor.0 + (sx - moor.0) * t + if at { drift.sin() * 1.5 } else { 0.0 }, moor.1 + (sy - moor.1) * t + if at { (drift * 0.7).cos() } else { 0.0 });
             let heading = if at { 0.0 } else { (sy - moor.1).atan2(sx - moor.0) };
-            boat(frame, x, y, heading, true);
+            boat(frame, beasts.as_deref_mut(), x, y, heading, true);
         }
     }
 }

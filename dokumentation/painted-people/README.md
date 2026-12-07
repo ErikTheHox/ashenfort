@@ -82,6 +82,22 @@ The villagers' tools and loads (2026-12-07, `../npc-fidelity-plan.md`, *Tools an
   a rolled hide, stone; a bucket, a bundle, a smith's bar, a sack of another good, a sack of coal.
   (Stood there by a patch, not kept, as the soldiers were.)
 
+The boats and the animals about the houses (2026-12-07, `../npc-fidelity-plan.md`, *Boats and
+the animals about the houses*):
+
+- `boats_and_animals_parts.png` - the seven pictures: above, each plan; below, as PixelLab
+  painted it. A rowing boat empty and with its fisher, one upturned, the nets on their poles, a
+  hen, a dog standing and one lying curled.
+- `boats.png` - a fishery on a pond at the nearest view, twice enlarged (the headless `docks`
+  scenario's pond and dock, set up in the window by a patch, not kept). From the left: in summer
+  the frame's (its moored boats under the deck, their ends showing) and the painting's (the two
+  boats moored bow out off the deck, the nets before the hut); in winter at midday the frame's
+  and the painting's (the boats upturned on the shore below the hut).
+- `house_animals.png` - a house of the test town at the nearest view, three times enlarged, the
+  frame's beside the painting's: its dog lying curled on the porch, brown hens before the house,
+  crows wheeling over one fallen there (a patch, not kept, laid a body by the camera) - their
+  shadows on the ground, the birds 12 pixels above them.
+
 Made with the selftest on a test town (`--selftest FILE --town 40 --painted`) and a patch,
 not kept, that put the camera on a woodcutter or set six skeletons by the hall (the soldiers': a
 garrison and the hall each raised a company at once, the eighteen stood in rows, the game
