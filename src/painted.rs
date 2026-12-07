@@ -1415,6 +1415,7 @@ impl Painted {
             return;
         }
         // The light. (Where a row starts solid: the ambient light, no lamps.)
+        let span = ashenfort::probe::span("painted: light bytes");
         let pal = Pal::new(&game.clock);
         let fill = pal.ambient.map(|a| (a * 255.0).min(255.0) as u8);
         self.bytes.resize(fw * fh * 4, 0);
@@ -1457,7 +1458,11 @@ impl Painted {
                 out[x * 4 + 3] = (soft / 16) as u8;
             }
         });
+        drop(span);
+        let span = ashenfort::probe::span("painted: light upload");
         upload(&mut self.light, fw, fh, &self.bytes);
+        drop(span);
+        let span = ashenfort::probe::span("painted: land shares and uploads");
         // The land and the water besides the grass and the earth.
         // (Coal and iron's veins thin out over ORE_FADE world pixels.)
         let reach = (ORE_FADE / cam.zoom as f32).ceil().max(1.0) as usize;
@@ -1471,6 +1476,7 @@ impl Painted {
             (made.size, made.reach) = ((fw, fh), reach);
         }
         let shown = made.shown;
+        drop(span);
         let has = |t: usize| (shown >> (1 + 4 * t)) & 15 != 0;
         // (Water 5, 6 and 8, the strips 7; hemp 17 to 19, the snow 20.)
         let (water, strips) = (shown & (0b1011 << 5) != 0, shown & (1 << 7) != 0);
@@ -1526,8 +1532,10 @@ impl Painted {
         // the painting itself is begun.
         let view = woods::View { origin: (ox, oy), zoom: cam.zoom, size: (fw, fh), dots: ((px * dpi).round() as u32).max(1) };
         if kept {
+            let _span = ashenfort::probe::span("painted: woods keep");
             self.pieces.keep(game, &view, &self.trees, &self.tone);
         }
+        let _span = ashenfort::probe::span("painted: laying it out");
         let painting = self.painting.clone();
         set_camera(&Camera2D { render_target: painting.clone(), ..Camera2D::from_display_rect(Rect::new(0.0, 0.0, sw, sh)) });
         clear_background(BLACK);

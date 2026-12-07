@@ -100,6 +100,8 @@ fn main() {
         println!("ashenfort --headless --scenario map|village|settle|look|ui|gallery|pasture|bench [--ticks N] [--out DIR]");
         return;
     }
+    // (`--measure`: where a frame's time goes, `app.rs`.)
+    ashenfort::probe::set(args.iter().any(|a| a == "--measure"));
     let asked = match asked(&args) {
         Ok(asked) => asked,
         // (A page's address may say anything: in a browser, what cannot be

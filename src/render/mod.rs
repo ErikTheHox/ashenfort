@@ -537,10 +537,15 @@ impl Renderer {
             painted_buildings(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.placed);
             painted_strips(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.strips);
         }
+        let span = crate::probe::span("world_pass");
         world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, [&mut self.dirt, &mut self.woods, &mut self.land], &self.cut), frame);
+        drop(span);
+        let span = crate::probe::span("cracks_pass");
         cracks_pass(&game.world, cam, frame);
+        drop(span);
         // (Painted, at the nearest view, the animals and the carts are the
         // painting's: `Painted::beasts`.)
+        let span = crate::probe::span("things and people");
         let mut beasts = (self.painted && cam.zoom == 1).then_some(&mut self.beasts);
         life::clutter_pass(game, cam, &pal, self.painted, beasts.as_deref_mut(), frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
@@ -577,10 +582,18 @@ impl Renderer {
         blasts_pass(game, cam, frame);
         zaps_pass(game, cam, frame);
         flames_pass(game, cam, self.time, frame);
+        drop(span);
+        let span = crate::probe::span("clouds_pass");
         clouds_pass(game, cam, &pal, &self.noise, frame);
+        drop(span);
+        let span = crate::probe::span("particles");
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, &self.noise, gust, self.fine.max(1), frame);
+        drop(span);
+        let span = crate::probe::span("light_pass");
         light::light_pass(game, cam, &pal, flicker, frame);
+        drop(span);
+        let _span = crate::probe::span("fog, war map, bubbles");
         // (Or the window's, by the graphics card: what is drawn from here
         // on is marked, not to be fogged there.)
         if !self.gpu_fog {
