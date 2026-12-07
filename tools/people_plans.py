@@ -264,13 +264,150 @@ def heap():
     return im
 
 
+# The soldiers' parts (2026-12-07, npc-fidelity-plan.md, *The soldiers*): each
+# to the measures of the villager's own parts, so they lie where those do.
+STEEL, STEEL_EDGE, DARK_IRON = (168, 170, 178), (96, 98, 106), (78, 78, 86)
+CLOTH, CLOTH_EDGE, BRASS = (200, 188, 158), (130, 118, 94), (220, 180, 80)
+SHIELD_RED, BOW_WOOD, STRING = (150, 44, 40), (150, 104, 58), (220, 214, 196)
+MAIL, MAIL_EDGE, LEATHER, LEATHER_DARK = (128, 130, 138), (80, 82, 90), (118, 82, 50), (84, 56, 32)
+
+
+def helm():
+    # An iron cap from above, over the head's place: the dome, a ridge from
+    # front to back, the rim, the nasal guard ahead.
+    im, d = canvas()
+    d.ellipse((40, 34, 88, 88), fill=DARK_IRON)
+    d.ellipse((43, 37, 85, 85), fill=STEEL, outline=STEEL_EDGE, width=2)
+    d.line((64, 38, 64, 84), fill=STEEL_EDGE, width=3)
+    d.rectangle((61, 28, 67, 42), fill=DARK_IRON)
+    for a in range(0, 360, 45):
+        x, y = 64 + 22.5 * math.cos(math.radians(a)), 61 + 24.5 * math.sin(math.radians(a))
+        d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=(200, 200, 206))
+    return im
+
+
+def hood():
+    # A cloth hood from above (tinted per arm in the game: pale wool), over
+    # the head's place, its point falling down the back, the face's
+    # opening a shadow ahead.
+    im, d = canvas()
+    d.polygon([(50, 76), (78, 76), (64, 106)], fill=CLOTH, outline=CLOTH_EDGE)
+    d.ellipse((42, 36, 86, 86), fill=CLOTH, outline=CLOTH_EDGE, width=2)
+    d.ellipse((54, 34, 74, 46), fill=(96, 84, 68))
+    d.line((64, 48, 64, 104), fill=CLOTH_EDGE, width=2)
+    return im
+
+
+def sword():
+    # A steel arming sword, its point up the picture, laid out as the
+    # skeleton's blade is (the hilt at the same place).
+    im, d = canvas()
+    d.polygon([(59, 14), (64, 6), (69, 14), (69, 88), (59, 88)], fill=STEEL, outline=STEEL_EDGE)
+    d.line((64, 16, 64, 84), fill=(206, 208, 214), width=2)
+    d.rectangle((46, 88, 82, 94), fill=DARK_IRON)
+    d.rectangle((60, 94, 68, 110), fill=(96, 62, 40))
+    d.ellipse((58, 109, 70, 118), fill=DARK_IRON)
+    return im
+
+
+def shield():
+    # A swordsman's round shield, face on: red, a brass rim, an iron boss.
+    im, d = canvas()
+    d.ellipse((12, 12, 116, 116), fill=BRASS)
+    d.ellipse((19, 19, 109, 109), fill=SHIELD_RED)
+    for x in (42, 64, 86):
+        d.line((x, 22, x, 106), fill=(128, 36, 34), width=2)
+    d.ellipse((52, 52, 76, 76), fill=STEEL, outline=DARK_IRON, width=3)
+    return im
+
+
+def plank_shield():
+    # The militia's shield of planks, face on: boards side by side, two
+    # battens across, a rope rim.
+    im, d = canvas()
+    d.ellipse((14, 14, 114, 114), fill=ROPE)
+    for k, x in enumerate(range(20, 108, 16)):
+        d.rectangle((x, 18, x + 15, 110), fill=PLANK if k % 2 else PLANK_LIGHT)
+    mask = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(mask).ellipse((20, 20, 108, 108), fill=255)
+    rope = Image.new("RGB", (S, S), ROPE)
+    ImageDraw.Draw(rope).ellipse((14, 14, 114, 114), outline=(130, 110, 80), width=2)
+    im = Image.composite(im, rope, mask)
+    white = Image.new("L", (S, S), 255)
+    ImageDraw.Draw(white).ellipse((14, 14, 114, 114), fill=0)
+    im.paste((255, 255, 255), (0, 0), white)
+    d = ImageDraw.Draw(im)
+    for y in (44, 84):
+        d.rectangle((26, y, 102, y + 6), fill=RIM)
+    return im
+
+
+def bow():
+    # A bow held across the front, seen from above: the stave bent forward
+    # (up the picture), the string straight behind it, the grip wrapped.
+    # (The stave thick: drawn some 4 world pixels across, a thinner one
+    # came out under a screen pixel and was lost.)
+    im, d = canvas()
+    d.arc((6, 30, 122, 150), 200, 340, fill=BOW_WOOD, width=16)
+    d.line((12, 70, 116, 70), fill=STRING, width=3)
+    d.rectangle((55, 28, 73, 46), fill=(84, 56, 32))
+    return im
+
+
+def spear():
+    # The militia's wooden spear, its point up the picture: a long shaft,
+    # the point fire-hardened, charred black, a binding below it.
+    im, d = canvas()
+    d.rectangle((61, 20, 67, 124), fill=WOOD, outline=RIM)
+    d.polygon([(60, 26), (64, 2), (68, 26)], fill=(58, 42, 30))
+    d.rectangle((60, 30, 68, 36), fill=ROPE)
+    return im
+
+
+def staff():
+    # A mage's (and the necromancer's) staff, its head up the picture: a
+    # crooked length of wood, a knot at the top.
+    im, d = canvas()
+    pts = [(64 + 3 * math.sin(y / 9.0), y) for y in range(20, 126, 4)]
+    d.line(pts, fill=(104, 76, 50), width=7, joint="curve")
+    d.ellipse((55, 6, 73, 26), fill=(84, 60, 40), outline=(60, 42, 28), width=2)
+    return im
+
+
+def mail():
+    # Mail over the shoulders and back, in the body's shape: iron rings.
+    im, d = canvas()
+    d.ellipse((16, 40, 112, 88), fill=MAIL, outline=MAIL_EDGE, width=3)
+    for y in range(46, 86, 5):
+        for x in range(22 + (y // 5 % 2) * 2, 108, 5):
+            if ((x - 64) / 46) ** 2 + ((y - 64) / 22) ** 2 < 0.9:
+                d.ellipse((x - 2, y - 2, x + 2, y + 2), outline=MAIL_EDGE)
+    d.line((64, 46, 64, 84), fill=MAIL_EDGE, width=2)
+    return im
+
+
+def leather():
+    # Leather armour over the shoulders and back, in the body's shape:
+    # pauldrons over the shoulders, a strap across, stitching.
+    im, d = canvas()
+    d.ellipse((16, 40, 112, 88), fill=LEATHER, outline=LEATHER_DARK, width=3)
+    d.ellipse((12, 44, 44, 82), fill=LEATHER_DARK)
+    d.ellipse((84, 44, 116, 82), fill=LEATHER_DARK)
+    d.line((34, 48, 94, 82), fill=LEATHER_DARK, width=6)
+    for x in range(30, 100, 8):
+        d.line((x, 52, x + 3, 52), fill=(160, 124, 84), width=1)
+    return im
+
+
 PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bones": bones, "skull": skull, "bony_hand": bony_hand, "blade": blade,
          "sheep_0": sheep(WOOL, DARK_FACE), "sheep_1": sheep(CREAM, TAN_FACE),
          "pig_0": pig(PINK, []), "pig_1": pig(PINK, [(52, 60, 9), (76, 88, 11), (60, 100, 6)]),
          "cow_0": cow(RED_BROWN, [(52, 56, 70, 74)], WHITE), "cow_1": cow(WHITE, [(40, 44, 66, 74), (70, 80, 90, 108), (44, 92, 60, 112)], BLACK),
          "horse_0": horse(BAY, MANE, False), "horse_1": horse(CHESTNUT, MANE, True),
          "wagon": wagon(None), "wagon_canvas": wagon("canvas"), "fire_wagon": wagon("fire"),
-         "hand_cart": hand_cart(False), "water_cart": hand_cart(True), "heap": heap}
+         "hand_cart": hand_cart(False), "water_cart": hand_cart(True), "heap": heap,
+         "helm": helm, "hood": hood, "sword": sword, "shield": shield, "plank_shield": plank_shield,
+         "bow": bow, "spear": spear, "staff": staff, "mail": mail, "leather": leather}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."

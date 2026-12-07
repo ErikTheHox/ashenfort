@@ -353,7 +353,8 @@ void main() {
 /// from straight above with its front up the picture. A villager's body,
 /// head, hand, axe and log bundle; a skeleton's shoulders, skull, hand and
 /// rusted blade; then the animals (2026-12-06), two pictures of each: a
-/// sheep, a pig, a cow and a horse (`BEAST`).
+/// sheep, a pig, a cow and a horse (`BEAST`); the carts (`CART`); the
+/// soldiers' parts (`HELM` on).
 const PEOPLE: &str = "people";
 const PART: f32 = 128.0;
 const BODY: usize = 0;
@@ -390,6 +391,23 @@ const CART: usize = 17;
 const CART_SIDE: [f32; 5] = [14.0, 14.0, 14.0, 8.0, 8.0];
 const HEAP: usize = 22;
 const HEAP_OWN: [f32; 3] = [176.0, 163.0, 142.0];
+/// The soldiers' parts (2026-12-07, `figure::Look::Soldier`): an iron cap;
+/// a hood of pale wool, tinted to the figure's head colour as the hair is
+/// (`HOOD_OWN`, its own); a steel sword, laid out as the rusted blade; the
+/// swordsman's red shield and the militia's of planks; a bow; a wooden
+/// spear; a mage's staff; mail and leather over the shoulders, in the
+/// body's shape.
+const HELM: usize = 23;
+const HOOD: usize = 24;
+const SWORD: usize = 25;
+const SHIELD: usize = 26;
+const PLANK_SHIELD: usize = 27;
+const BOW: usize = 28;
+const SPEAR: usize = 29;
+const STAFF: usize = 30;
+const MAIL: usize = 31;
+const LEATHER: usize = 32;
+const HOOD_OWN: [f32; 3] = [182.0, 167.0, 142.0];
 
 /// The trees' pictures (PixelLab, 2026-12-04): by kind - oak, birch, maple,
 /// spruce - each a few of its own; as in summer (and spring). Autumn's and
@@ -1941,7 +1959,7 @@ impl Painted {
     /// one frame into the next; lit by the light where it stands, as the
     /// painting under the frame is. After `draw` (its light).
     pub fn people(&self, cam: &Camera, frame: &Frame, renderer: &Renderer, px: f32, m: usize) {
-        use ashenfort::render::figure::{self, Act, Kit};
+        use ashenfort::render::figure::{self, Act, Head, Kit, Look};
         use std::f32::consts::{FRAC_PI_2, PI};
         let (fw, fh, px) = (frame.w / m, frame.h / m, px * m as f32);
         if self.bytes.len() != fw * fh * 4 {
@@ -2018,11 +2036,37 @@ impl Painted {
             let stride = if f.act == Act::Walk { ((f.step % 2) as f32 + p.t) * PI } else { 0.0 };
             let arm = if f.act == Act::Walk && f.load.is_none() { 0.7 * stride.cos() } else { 0.0 };
             let turn = if f.act == Act::Walk { 0.08 * stride.cos() } else { 0.0 };
-            let (body, head, hand) = if p.bones { (BONES, SKULL, BONY_HAND) } else { (BODY, HEAD, HAND) };
-            let (body_c, head_c) = if p.bones { ([1.0; 3], [1.0; 3]) } else { (tint(f.body, LINEN), tint(f.head, HAIR)) };
+            let bony = p.look == Look::Skeleton;
+            let (body, head, hand) = match p.look {
+                Look::Villager => (BODY, HEAD, HAND),
+                Look::Skeleton => (BONES, SKULL, BONY_HAND),
+                Look::Soldier { head, armour } => (
+                    match armour {
+                        2 => MAIL,
+                        1 => LEATHER,
+                        _ => BODY,
+                    },
+                    match head {
+                        Head::Hair => HEAD,
+                        Head::Helm => HELM,
+                        Head::Hood => HOOD,
+                    },
+                    HAND,
+                ),
+            };
+            // Cloth and hair tinted toward the frame figure's colours; bone,
+            // iron and leather as painted.
+            let body_c = if body == BODY { tint(f.body, LINEN) } else { [1.0; 3] };
+            let head_c = match head {
+                HEAD => tint(f.head, HAIR),
+                HOOD => tint(f.head, HOOD_OWN),
+                _ => [1.0; 3],
+            };
+            // A spear or a staff is held its own way (below), not swung.
+            let long_arm = matches!(f.kit, Kit::Spear(_) | Kit::Staff);
             // The tool: this frame's swing, eased into the next's over the
             // frame's second half.
-            let tool = figure::swing(f.act, f.step).zip(figure::swing(f.act, f.step + 1)).map(|((r0, a0, l0), (r1, a1, l1))| {
+            let tool = figure::swing(f.act, f.step).zip(figure::swing(f.act, f.step + 1)).filter(|_| !long_arm).map(|((r0, a0, l0), (r1, a1, l1))| {
                 let e = ((p.t - 0.5) * 2.0).clamp(0.0, 1.0);
                 let e = e * e * (3.0 - 2.0 * e);
                 let v0 = ((r0 * l0) as f32, (a0 * l0) as f32);
@@ -2054,11 +2098,27 @@ impl Painted {
                     part(cell(HAND), at(0.0, 1.3), (whole * 1.8, whole * 1.8), p.heading, lit(tint(c, SKIN)));
                 }
             }
+            // A shield on the left arm, ahead of it, its face tilted to the
+            // front and out: the swordsman's red, the militia's of planks.
+            let shield = match f.kit {
+                Kit::Sword => Some(SHIELD),
+                Kit::Spear(true) => Some(PLANK_SHIELD),
+                _ => None,
+            };
+            if let Some(k) = shield {
+                part(cell(k), at(left.0 - 0.3, left.1 + 0.6), (3.4, 1.5), p.heading - 0.35, lit([1.0; 3]));
+            }
             part(cell(head), (x, y), (whole, whole), p.heading + turn * 0.5, lit(head_c));
             // A tool from the hand: the axe or the blade its own picture,
             // the hilt at the hand (each 110 of its pixels long, the grip at
             // 116); the rest a wooden haft. Seen end on, shorter.
-            let blade = if f.act == Act::Chop { Some(AXE) } else if f.act == Act::Slash || f.kit == Kit::Sword { Some(BLADE) } else { None };
+            let blade = if f.act == Act::Chop {
+                Some(AXE)
+            } else if f.act == Act::Slash || f.kit == Kit::Sword {
+                Some(if bony { BLADE } else { SWORD })
+            } else {
+                None
+            };
             let held = tool.or((f.kit == Kit::Sword).then_some((0.0, 3.0)));
             if let Some((r, a)) = held.filter(|(r, a)| r.hypot(*a) > 0.05) {
                 let d = r.hypot(a);
@@ -2077,9 +2137,30 @@ impl Painted {
                     }
                 }
             }
-            // A bow across the front, held in the left hand.
+            // A spear or a staff in the right hand, its head ahead and a
+            // little out; thrust out in a fight (a mage's as it casts). Each
+            // picture some 120 of its pixels long, drawn wider than the
+            // whole so its shaft shows.
+            if long_arm {
+                let (k, long, behind) = if f.kit == Kit::Staff { (STAFF, 4.6, 1.2) } else { (SPEAR, 6.6, 2.2) };
+                let out = if f.act == Act::Slash { 1.2 } else { 0.0 };
+                let (r, a): (f32, f32) = (0.25, 1.0);
+                let d = r.hypot(a);
+                let (ux, uy) = ((r * -ay + a * ax) / d, (r * ax + a * ay) / d);
+                let (gx, gy) = at(grip.0, grip.1);
+                let mid = long / 2.0 - behind + out;
+                part(cell(k), (gx + ux * mid, gy + uy * mid), (whole * 1.6, long * PART / 120.0), toward(r, a), lit([1.0; 3]));
+            }
+            // A bow across the front, held at its grip in the left hand (the
+            // picture's grip 27 of its pixels ahead of its middle); drawn, an
+            // arrow on the string.
             if f.kit == Kit::Bow {
-                part(haft, at(left.0 + 0.6, left.1 + 0.6), (8.0 * PART_SCALE, 3.4), toward(1.0, 0.0), lit([1.0; 3]));
+                const BOW_SIDE: f32 = 4.0;
+                let (gr, ga) = (left.0 + 0.6, left.1 + 0.6);
+                part(cell(BOW), at(gr, ga - 27.0 / PART * BOW_SIDE), (BOW_SIDE, BOW_SIDE), p.heading, lit([1.0; 3]));
+                if f.act == Act::Shoot && f.step.is_multiple_of(2) {
+                    part(haft, at(gr, ga - 0.4), (5.0 * PART_SCALE, 2.6), p.heading, lit([1.0; 3]));
+                }
             }
         }
         gl_use_default_material();

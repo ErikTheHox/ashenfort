@@ -5,7 +5,7 @@ best option to handle these we ofcourse what better fidality". Till now (painted
 owner's answer of the same day) villagers, soldiers, animals, the dead and carts stay pixel art
 drawn over the painted world.
 
-**Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`) and waits on the owner's judgement of the look. The pens' and pastures' sheep, pigs and cattle painted the same way since 2026-12-06 (*The animals* below).**
+**Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`). The pens' and pastures' sheep, pigs and cattle painted the same way since 2026-12-06 (*The animals* below), and the horses and carts. On 2026-12-07 the owner went on to the soldiers and the dead ("lets start the renderings for soldiers, and the skeleton army"): the soldiers built (*The soldiers* below); the armoured dead and the necromancer next, then the giant, the hound, the bloated dead and the crow, a pull request each.**
 
 Recommended: **painted cut-out figures seen from straight above** (way A below).
 
@@ -145,9 +145,9 @@ A load of wood is the log bundle across the arms; any other load a sack in its c
 villager's body and hair are the parts tinted toward the frame figure's colours (a trade's,
 an arm's); the tint only darkens.
 
-**Not yet** (the prototype): soldiers, the armoured dead, the necromancer, the giant, hounds,
-crows, horses and wild animals stay pixel art; the watch's lamp is not drawn; helmets, hoods and hats are
-the hair tinted; the other tools and loads have no pictures of their own. Over the frame, a
+**Not yet** (the prototype; the soldiers and horses since painted, below): the armoured dead, the
+necromancer, the giant, hounds, crows and wild animals stay pixel art; the watch's lamp is not
+drawn; a villager's hat is the hair tinted; the other tools and loads have no pictures of their own. Over the frame, a
 figure is over the frame's rain, smoke, fog and speech bubbles too.
 
 **How it looks**: screenshots beside the pixel figures in [painted-people/](painted-people/README.md).
@@ -167,9 +167,56 @@ pushed, not pixels drawn); the frames lost are the drawing of some 3,500 small p
 here in software. On a graphics card that is little: they are one picture's pieces, drawn in
 one batch.
 
-Next, when the owner has judged the look: the soldiers (bodies by arm and armour, a helm, the
-sword, shield, bow and spear), the other trades' tools and the loads, the armoured dead and the
-necromancer, then the giant, the hound, the beasts.
+Next (2026-12-07): the soldiers (built, below), the armoured dead and the necromancer, then the
+giant, the hound, the bloated dead and the crow; the other trades' tools and the loads after.
+
+## The soldiers (built 2026-12-07)
+
+The owner, 2026-12-07: "lets start the renderings for soldiers, and the skeleton army"; his
+answers: all of the dead too, a pull request each (the soldiers first), and armour as painted
+bodies of its own, not the cloth tinted.
+
+**The pictures.** Ten parts, each 128 pixels, seen from straight above with the front up the
+picture, drawn to the villager's parts' measures so they lie where those do: an iron cap (a
+steel dome, a ridge, a riveted rim, the nasal ahead), a hood of pale wool (its point down the
+back), a steel sword (laid out as the skeleton's blade, the hilt at the same place), the
+swordsman's round shield (red, a brass rim, an iron boss) and the militia's of planks (a rope
+rim, two battens), a bow (the stave bent forward), the militia's wooden spear (its point
+charred), a mage's crooked staff, and mail and leather over the shoulders (in the body's
+shape: rings; pauldrons and a strap). Plans in `tools/people_plans.py`, painted by
+`tools/paint_parts.py` ("..., seen from directly overhead, a smooth painting with fine detail,
+not pixel art, plain white background, no shadow"), all good at the first seed: 100
+generations; the bow painted again with a stave twice as thick (10 more) - drawn 4 world pixels
+across, the first one's stave was under a screen pixel and could not be seen. In the atlas's
+cells 23 to 32 (`tools/people_atlas.py`; `people.png` now nine rows), the hood's own colour
+`HOOD_OWN`. 1,037 of the month's generations left after them.
+
+**Who wears what** (`figure::Look::Soldier`: a head and an armour; the frame figure's colours
+as before):
+
+| | Head | Body | In hand |
+|---|---|---|---|
+| A swordsman | the iron cap | the linen tinted red; leather or mail as it has it | the sword, the red shield on the left arm |
+| A bowman | the hood tinted green | the linen tinted green; leather or mail | the bow across the front |
+| The militia | the hair | the linen tinted homespun; leather or mail | the spear, the shield of planks if it has one |
+| A mage | the hood tinted red | the linen tinted to its red robe | the staff |
+| The watch | the iron cap | the linen tinted red | the sword (and the lamp, not drawn) |
+
+A ballista's crew and a recruit not yet armed hold nothing, as in the frame; a villager with a
+bow (on a tower, or their own) holds the painted bow too.
+
+**How they move.** As the villagers (*The prototype*): turned to the very way they go or look,
+knocked back when struck. The sword swings by the frame's tables, the steel sword's picture
+in place of the rusted one. The bow is held across the front at its grip in the left hand; on
+the loosing beat an arrow lies on it. The spear and the staff are held ahead and a little out
+in the right hand, not swung: thrust out a pixel and a bit in a fight (a mage's as it casts).
+The shield is on the left arm, ahead of it, its face tilted to the front and out: the round
+picture drawn three and a half pixels across and one and a half deep.
+
+**Where.** `soldiers_pass` hands every soldier it would draw as a figure (the nearest view) to
+`Renderer::figures` with the painting on, as `people_pass` and `dead_pass` do; further out, and
+with the painting off, the frame draws them as before. Test: `painted_soldiers_are_left_to_the_window`.
+Screenshots: [painted-people/](painted-people/README.md), `soldier_parts.png`, `soldiers.png`.
 
 ## The animals (built 2026-12-06)
 
