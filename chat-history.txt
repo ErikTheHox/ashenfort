@@ -5408,6 +5408,10 @@ lets make the player start with 2 militia and 2 bowmen. bowmen can be hiered lik
   (Asked again: the hall's bows - "Reserve like militia (Recommended)". The arrows left out of that reserve after: their wood put 110 on every young town's plan.)
 make town hall hire +- changes 1. ctr/shift do 5 or 10
   (Answers: "Town hall only" - garrisons keep 5, Shift 10, Ctrl 25; Ctrl+Shift "Keep it (Recommended)", all the way.)
+What does make other games more dangerous, random enemies on the map, waht can we do more?
+  (Answered: the map's dead are many but by the owner's own rules never come to the town - the safe circle, wanderers kept off, lairs that never march. Five ideas: 1 noise, 2 the bitten turn, 3 lairs that grow and raid, 4 raids that skip the wall (the demons in the trees, on hold), 5 horde nights.)
+Lets do 3, we want a marker for these summoner camps so that they can be detected, at leat in the first version. like 3 necomancers summons skeletons, maybe a giant, when a mass have spannwed they wave into toward town, these can go straigt on, or use the same path over and over again. and do 1 and 2. save "hoarde nights" in memory
+  (Answers, all as recommended: camps "Few, from 1st wave" - 1, 2 and 6 by map size, summoning from the main army's first wave, a march about every 3 days of half the last wave, a giant from Y2; "The dead's way" to the town's building nearest the camp; noise "Work and guns, attacks" - felling, mining, quarrying and gunfire within 300 px, none in the safe circle; the bitten "Villagers, where fell" - within the hour unless a soldier is within 100 px. Horde nights kept for later. Plan: dokumentation/danger-plan.md.)
 
 == What came of it: pull requests merged into main ==
 
