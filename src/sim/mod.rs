@@ -2188,7 +2188,11 @@ impl Game {
                 vec![(Cargo::WoodSpears, spare + due(Cargo::WoodSpears)), (Cargo::WoodShields, spare + due(Cargo::WoodShields))]
             }
             Kind::Arrowsmith => {
-                let (free, bowmen) = (kit(room(Kind::Garrison)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
+                // (And kept over for one company of bowmen at the town hall
+                // while it has places free, as the woodwright's for its
+                // militia: the owner, 2026-12-07.)
+                let hall = kit(room(Kind::TownHall)).min(HIRE_SIZE as u32);
+                let (free, bowmen) = (kit(room(Kind::Garrison)) + hall, self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
                 // Iron-headed arrows while there is iron the tools do not
                 // want, else wooden ones (the owner, 2026-12-03: never wooden
                 // while iron-headed can be made; after swords and mail before).
@@ -3387,7 +3391,9 @@ impl Game {
 
     /// A new game's town (the owner, 2026-12-04): the hall stands from the
     /// start, as near the map's start as there is room, with the first
-    /// settlers and START_MILITIA of militia; the rest is to be explored.
+    /// settlers, START_MILITIA of militia and START_BOWMEN bowmen (since
+    /// 2026-12-07), and arms for START_KIT more of each in its stores; the
+    /// rest is to be explored.
     pub fn found_town(&mut self) -> Option<(f32, f32)> {
         let (sx, sy) = self.world.start();
         let ring = |r: i32| (-r..=r).flat_map(move |j| (-r..=r).map(move |i| (i, j))).filter(move |(i, j)| i.abs().max(j.abs()) == r);
@@ -3396,8 +3402,17 @@ impl Game {
             self.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x, y, dx: 0.0, dy: 1.0 }).ok()
         })?;
         self.finish(hall);
-        if self.hire(hall, START_MILITIA, war::Arm::Militia).is_ok() {
+        for (arm, n) in [(war::Arm::Militia, START_MILITIA), (war::Arm::Bow, START_BOWMEN)] {
+            let Ok(id) = self.hire(hall, n, arm) else { continue };
             self.raise_now(self.companies.len() - 1, false);
+            // (The bowmen with a full quiver of wooden arrows.)
+            for s in self.soldiers.iter_mut().filter(|s| s.company == id && s.arm.bow()) {
+                s.arrows = ARROWS_CARRIED as u8;
+            }
+        }
+        let sheaves = START_KIT * ARROWS_CARRIED / ARROW_SHEAF;
+        for (c, n) in [(Cargo::WoodSpears, START_KIT), (Cargo::WoodShields, START_KIT), (Cargo::Bows, START_KIT), (Cargo::WoodArrows, sheaves)] {
+            self.put_whole(hall, c, n);
         }
         self.explored = vec![0; self.world.size.div_ceil(SIGHT_CELL).pow(2)];
         self.explore();

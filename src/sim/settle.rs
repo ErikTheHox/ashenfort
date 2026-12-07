@@ -492,10 +492,16 @@ impl Game {
         // leatherworker's to arm it, and in time an armory to keep the arms in.
         let have_stone = self.stone;
         let stone = |kind: Kind| have_stone >= kind.stone_cost();
-        // (The woodwright's once militia are called for, at the hall.)
-        let militia = self.companies.iter().any(|c| c.arm == super::war::Arm::Militia && c.short());
+        // (The woodwright's once militia are called for, at the hall; the
+        // arrowsmith's once bowmen are there too, since 2026-12-07.)
+        let called = |arm: super::war::Arm| self.companies.iter().any(|c| c.arm == arm && c.short() && Some(c.home) == self.hall);
+        let (militia, bowmen) = (called(super::war::Arm::Militia), called(super::war::Arm::Bow));
         for kind in [Kind::Woodwright, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Leatherworker] {
-            let wanted = (if kind == Kind::Woodwright { militia } else { of(Kind::Garrison) > 0 }) && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
+            let wanted = (match kind {
+                Kind::Woodwright => militia,
+                Kind::Arrowsmith => bowmen || of(Kind::Garrison) > 0,
+                _ => of(Kind::Garrison) > 0,
+            }) && of(kind) == 0 && self.armament(kind).is_some() && (kind != Kind::Leatherworker || self.leather + self.hides > 0);
             if afford(kind) && stone(kind) && wanted && self.seek(kind, |g| g.found_smith(kind, centre)) {
                 return;
             }

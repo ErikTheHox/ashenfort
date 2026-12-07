@@ -475,7 +475,8 @@ impl Session {
         // Hire: - [10] +, then a row for each arm it raises, as a smith's
         // recipe with its HIRE - swordsmen, bowmen and militia at a garrison
         // (one for all three, the owner's: since 2026-11-26 and 2026-11-30).
-        // (The militia at the town hall since 2026-12-04, from the town's stores.)
+        // (The militia at the town hall since 2026-12-04, and bowmen since
+        // 2026-12-07, from the town's stores.)
         let has = |c: Cargo| if b.kind() == Kind::TownHall { game.count(c) } else { game.kit_to_hand(c, g) };
         p.line(&mut y, "HIRE A COMPANY".to_string(), INK);
         y += 2;
@@ -495,8 +496,10 @@ impl Session {
         for &arm in arms_of(b) {
             let mut x = PANEL_PAD;
             let mut takes: Vec<(Cargo, u32)> = kit(arm).iter().map(|&(c, _)| (c, has(c))).collect();
+            // (The hall's bowmen fill their quivers from the town's stores.)
             if arm.bow() {
-                takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| b.goods[c as usize]).sum::<u32>() * ARROW_SHEAF));
+                let arrows = |c: Cargo| if b.kind() == Kind::TownHall { has(c) } else { b.goods[c as usize] };
+                takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| arrows(c)).sum::<u32>() * ARROW_SHEAF));
             }
             let at = y + (row_h - art::ICON) / 2;
             for (c, have) in takes {
