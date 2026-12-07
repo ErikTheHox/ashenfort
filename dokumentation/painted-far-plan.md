@@ -217,18 +217,65 @@ filled 4, cleared 2.3; things, particles, cracks 4; the clouds 2 to 4.6; the lig
 light's bytes 6.6 and their upload 5.8; the frame's upload 5.6; the card catching up on those
 uploads 4.2; the trees 1.3; the interface 1.5.
 
-### Phase C - the light by the card
+### Phase C, built - the light by the card (2026-12-07, `painted/lit.rs`)
 
-The slopes' shading and the heights kept with the pieces; the sun's shadows, the clouds, night
-and the lamps worked out by the window's shader (as the fog since PR #352). Changes the picture
-a little (the dither, the lamps' bands: `performance-plan.md`, *The render on the graphics
-card*): shown to the owner first. After it nothing is worked out per pixel under the painting.
+Kept, the light on the painting is no longer the frame's holes read back and handed over
+(a pass over every pixel and 33 MB a frame at 4K, 13 ms, and 4 more of the card catching up):
 
-### Phase D - what moves
+- **The land's own light** - the slopes' shading, the shadows - is the tiles': a texture laid
+  out as theirs (`Ground::light`; a solid pixel has the light of the nearest hole to its left
+  in its tile, so it shades smoothly up to it; its alpha how bare the ground is, softened).
+- **What changes each frame is the shader's** (`LIGHT`, in `SHADE` and `SOLID`): the clouds'
+  shadows from their noise (a texture, read as `clouds_pass` reads it; the dither another
+  hash), the hour's light, the firelight - every lamp (`light::lamps`) a round patch added
+  into a render target a pixel to a frame pixel (`Lit::glow`, 1.2 as 1) - and the corners' murk.
+- The figures' light (`Painted::people`) is worked out the same way for where each stands.
+- The status overlay dims the painting through `Renderer::dim`.
 
-What stands over the painting (people from 1:2 out, carts, smoke, sites, the unpainted) is
-still the processor's frame, 32 MB sent each frame at 4K. Sent only where something is, or
-drawn as pictures by the card. By what STATS shows is left after C.
+The picture is the frame's within a rounding (`--shots`, against `--ground-each-frame`, at
+night, noon and in winter: under 0.2% of the pixels more than 16 of 255 apart, the clouds'
+dither on snow).
+
+### Phase D, built - what moves (2026-12-07)
+
+Kept, the standing world is not in the frame at all:
+
+- **Its solid pixels** - what is not painted: a wall's stones, embers, the dark beyond the
+  map - are the tiles' pixels on the card (`Ground::base`), drawn over the painting by `SOLID`:
+  lit as `light_pass` lights a pixel (the firelight and the murk in its dithered bands,
+  `light::BAYER` as a texture; a pixel that shines by its own light not) and fogged as the
+  frame is.
+- **The frame is a tracked layer** (`Frame::marks`), clear but for what `Renderer::render`
+  draws after the standing world: people, carts, smoke, rain, sites' stakes, the war map. It is
+  cleared, shaded by the clouds, lit and handed to the card only in the squares drawn on, and
+  of those only the ones whose pixels are not what the card has (`Sparse::sent`) - a pile of
+  crates is the same each frame. What is blended on lies see-through over what the card drew.
+- A tile made again in its turn that comes out as it was (most do) keeps its stamp: no masks
+  made for it, nothing handed over.
+
+In rain or snow every square is drawn on: the frame is then lit and handed over whole, as
+before - what is saved is the standing world only. The far steps gain the most: nothing
+moves there but the war map's marks.
+
+**Measured** (the owner's Windows, 3840 x 2160, his town; ms a frame, still and gliding 6
+frame pixels a frame):
+
+| view | before (2026-12-07) | step 2 (ground kept) | C and D | noon | winter |
+|---|---|---|---|---|---|
+| 4:1 | 24 | 14, 16 | 7.4, 8.1 | 7.4, 9.0 | 7.7, 8.4 |
+| 1:1 | 101 to 117, 145 | 56, 58 | 15.3, 16.3 | 16.6, 19.3 | 18.7, 21.9 |
+| 1:2 | 94, 124 | 52 | 12.3, 13.8 | 14.2, 14.7 | 13.6, 15.5 |
+| 1:8 | 47, 104 | 39 | 7.0, 7.8 | 6.0, 7.1 | 6.1, 6.7 |
+
+What a 4K frame at 1:1 still takes (15.3): the ticks 0.5; 20 tiles made in their turn 3 (on
+every core: as long as one or two take) and the 5 of them that changed their masks 2.3; cracks
+0.9, things 0.8, particles 1.1, the light 0.7; the interface 2; the trees 1; the frame's
+upload 0.8; the card 1.
+
+**Still open**: gliding, a row of tiles comes into view at once - 30 made and 60 masks in one
+frame, 12 ms more every twentieth frame at 6 pixels a frame (the slowest in a hundred 28 to
+46). Tiles a ring round the view made ahead, a few a frame, would spread it. A step of the
+zoom makes every tile of the view at once.
 
 ### Phase E - fields as single plants (after draft #319)
 

@@ -246,6 +246,7 @@ impl Kept {
         let (px, dirt, land) = (Raw(self.px.as_mut_ptr()), Raw(self.dirt.as_mut_ptr()), Raw(self.land.as_mut_ptr()));
         let places: Vec<usize> = todo.iter().map(|&tile| self.slot(tile)).collect();
         let tiles_across = self.tiles.0;
+        let held: Vec<Option<(i32, i32)>> = self.slots.iter().map(|s| s.key).collect();
         let began = crate::clock::seconds();
         // (A view of one tile alone: its first pixel the tile's.)
         let span = T as i32 * z;
@@ -264,7 +265,7 @@ impl Kept {
             .collect();
         let world = &game.world;
         crate::probe::add("kept: the tiles' buildings and strips", (crate::clock::seconds() - began) * 1000.0);
-        let made: Vec<(bool, u32)> = todo
+        let made: Vec<(bool, u32, bool)> = todo
             .par_iter()
             .zip(places.par_iter())
             .zip(cuts.par_iter())
@@ -274,7 +275,15 @@ impl Kept {
                     m.frame.hollow = true;
                     world_pass(world, &cam_of(tile), pal, noise, flicker, gust, shadow, (true, [&mut m.dirt, &mut m.woods, &mut m.land], cut), &mut m.frame);
                     let first = (place / tiles_across) * T * w + (place % tiles_across) * T;
-                    for y in 0..T {
+                    // (Made the same as it was - most are, made again in
+                    // their turn: nothing of it for the window to make anew.)
+                    let same = held[place] == Some(tile)
+                        && (0..T).all(|y| unsafe {
+                            m.frame.px[y * T..][..T] == *std::slice::from_raw_parts(px.get().add(first + y * w), T)
+                                && m.dirt[y * T..][..T] == *std::slice::from_raw_parts(dirt.get().add(first + y * w), T)
+                                && m.land[y * T..][..T] == *std::slice::from_raw_parts(land.get().add(first + y * w), T)
+                        });
+                    for y in (0..T).filter(|_| !same) {
                         // (No two tiles share a place: `places` are the slots
                         // of different tiles of one view, fewer across and
                         // down than the buffers hold.)
@@ -293,14 +302,20 @@ impl Kept {
                             world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] == M_EMBER
                         }
                     });
-                    (lively, m.land.iter().fold(0u32, |a, &c| a | 1 << c) & !1)
+                    (lively, m.land.iter().fold(0u32, |a, &c| a | 1 << c) & !1, same)
                 },
             )
             .collect();
-        for ((&tile, &place), (lively, shown)) in todo.iter().zip(&places).zip(made) {
-            self.made = self.made.wrapping_add(1);
-            self.slots[place] = Slot { key: Some(tile), urgent: false, lively, shown, stamp: self.made };
+        let mut changed = 0;
+        for ((&tile, &place), (lively, shown, same)) in todo.iter().zip(&places).zip(made) {
+            if !same {
+                self.made = self.made.wrapping_add(1);
+                changed += 1;
+            }
+            let stamp = if same { self.slots[place].stamp } else { self.made };
+            self.slots[place] = Slot { key: Some(tile), urgent: false, lively, shown, stamp };
         }
+        crate::probe::add("kept: of them not as they were", changed as f64);
     }
 
     /// The tiles in view copied into `frame` (of the size `keep` was told),

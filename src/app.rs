@@ -24,7 +24,7 @@ use macroquad::input::{get_last_key_pressed, is_key_down, is_key_pressed, is_mou
 use macroquad::material::gl_use_default_material;
 use macroquad::math::vec2;
 use macroquad::shapes::draw_line;
-use macroquad::texture::{draw_texture_ex, get_screen_data, DrawTextureParams, FilterMode, Texture2D};
+use macroquad::texture::{draw_texture_ex, get_screen_data, DrawTextureParams};
 use macroquad::time::{get_frame_time, get_time};
 use macroquad::window::{clear_background, next_frame, screen_dpi_scale, screen_height, screen_width, set_fullscreen, Conf};
 /// A frame's share of a second: no frame begins sooner after the last (not

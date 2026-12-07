@@ -3513,7 +3513,16 @@ frames) and fills the frame from them; the land's masks are made a tile at a tim
 (`painted/ground.rs`, `Ground`) into textures laid out the same way, read by the shaders at the
 uniform `kept`. The interface's layer is a tracked frame (`Frame::track`, `marks`, `wiped`):
 `Frame::clear` clears only the squares of `MARK` pixels drawn on and the window's `Sparse`
-(`src/sparse.rs`) hands the card only those. `src/probe.rs` times the stretches of a frame for
+(`src/sparse.rs`) hands the card only those that differ from what it has. Kept
+(`Renderer::keeps`: painted, asked for, the window fogging the frame), **the world's frame is
+such a layer too** and holds only what is drawn after the standing world - what moves;
+`clouds_pass` and `light_pass` go through the squares drawn on only. The standing world's
+solid pixels are the tiles' on the card (`Ground::base`), drawn over the painting by
+`painted.rs`'s `SOLID`; the light on both is the card's (`painted/lit.rs`, `LIGHT`: the tiles'
+own light `Ground::light`, the clouds from their noise, the hour's light, the lamps
+`light::lamps` added up in `Lit::glow`, the murk; phases C and D of the plan). The magnified
+view's doubled frame (`Session::frame`) is written whole and not tracked. A pixel drawn after
+the fog (`Frame::after`) is marked whatever was under it. `src/probe.rs` times the stretches of a frame for
 `--measure` (`running.md`).
 
 The ground, the roads and the trees painted, drawn by the graphics card under the frame
