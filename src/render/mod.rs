@@ -570,7 +570,7 @@ impl Renderer {
         people_pass(game, cam, self.time, dt, &mut self.beats, self.painted.then_some(&mut self.figures), beasts.as_deref_mut(), frame);
         life::critters_pass(game, cam, &pal, self.time, frame);
         play_pass(game, cam, self.time, frame);
-        soldiers_pass(game, cam, self.time, frame);
+        soldiers_pass(game, cam, self.time, self.painted.then_some(&mut self.figures), frame);
         dead_pass(game, cam, self.time, self.painted.then_some(&mut self.figures), frame);
         hurt_pass(game, cam, frame);
         arrows_pass(game, cam, frame);
@@ -2090,7 +2090,7 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<
             let fig = Figure { face, act, step, head, body, load: None, lamp: false, kit: Kit::None };
             // (Painted, a plain skeleton's own parts, turned to where it looks.)
             match painted.as_deref_mut().filter(|_| s.kind == crate::sim::dead::DeadKind::Skeleton) {
-                Some(out) => out.push(figure::Painted { x: s.x + back.0 as f32, y: s.y + back.1 as f32, heading: if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) }, t: at.fract(), bones: true, fig }),
+                Some(out) => out.push(figure::Painted { x: s.x + back.0 as f32, y: s.y + back.1 as f32, heading: if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) }, t: at.fract(), look: figure::Look::Skeleton, fig }),
                 None => figure::draw(frame, fx, fy, &fig),
             }
         } else {
@@ -2596,8 +2596,11 @@ fn flames_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 }
 
 /// The soldiers out of doors: swordsmen in iron caps and red, with
-/// sword and shield; bowmen hooded in green, with the bow.
-fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+/// sword and shield; bowmen hooded in green, with the bow. With the
+/// painting on, at the nearest view, each is handed to it instead
+/// (`figure::Painted`, `Look::Soldier`), turned to the very way it goes.
+fn soldiers_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<figure::Painted>>, frame: &mut Frame) {
+    use figure::{Head, Look};
     use crate::sim::war::Arm;
     let w = &game.world;
     let z = cam.zoom;
@@ -2629,6 +2632,13 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
             let back = recoil(game, s.hurt, face);
             let (fx, fy) = (fx + back.0, fy + back.1);
+            // Painted: where it stands, knocked back as the frame's, and
+            // turned to where it goes (or looks).
+            let heading = if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) };
+            let mut put = |fig: Figure, head: Head, armour: u8, t: f32| match painted.as_deref_mut() {
+                Some(out) => out.push(figure::Painted { x: s.x + back.0 as f32, y: s.y + back.1 as f32, heading, t, look: Look::Soldier { head, armour }, fig }),
+                None => figure::draw(frame, fx, fy, &fig),
+            };
             let fighting = s.fought < 16;
             // At a ballista: winding its windlass while it has an aim, no bow.
             let ballista = game.ballista_at(s.x, s.y);
@@ -2639,7 +2649,7 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 let act = if cast { Act::Slash } else { Act::Stand };
                 let step = if cast { 1 } else { 0 };
                 let robe = [134 + tint, 34 + tint / 2, 36];
-                figure::draw(frame, fx, fy, &Figure { face, act, step, head: [96, 26, 30], body: robe, load: None, lamp: false, kit: Kit::Spear(false) });
+                put(Figure { face, act, step, head: [96, 26, 30], body: robe, load: None, lamp: false, kit: Kit::Staff }, Head::Hood, 0, 0.0);
                 continue;
             }
             // (Nor a weapon in hand till a recruit has fetched it.)
@@ -2659,8 +2669,14 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             };
             let (frames, fps) = act.frames();
             // In a fight the blow lands on the beat: the thrust out, the arrow loosed.
-            let step = if fighting { 1 } else { ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps) as u32 % frames };
-            figure::draw(frame, fx, fy, &Figure { face, act, step, head, body, load: None, lamp: false, kit });
+            let at = (time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps;
+            let (step, t) = if fighting { (1, 0.0) } else { (at as u32 % frames, at.fract()) };
+            let cap = match s.arm {
+                Arm::Bow => Head::Hood,
+                Arm::Sword => Head::Helm,
+                Arm::Militia => Head::Hair,
+            };
+            put(Figure { face, act, step, head, body, load: None, lamp: false, kit }, cap, s.armour, t);
         } else {
             frame.put(fx, fy - 1, head);
             frame.put(fx, fy, body);
@@ -2847,7 +2863,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                     // walk and work.)
                     let (dx, dy) = if up || shooting { (n.look.0 - n.x, n.look.1 - n.y) } else { aim.unwrap_or((0.0, 0.0)) };
                     let heading = if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) };
-                    out.push(figure::Painted { x: n.x + sway - (ox * 4) as f32, y: n.y - sway * 0.5 - (oy * 4) as f32, heading, t: at.fract(), bones: false, fig });
+                    // (The watch under an iron cap, as the swordsmen.)
+                    let look = if watch { figure::Look::Soldier { head: figure::Head::Helm, armour: 0 } } else { figure::Look::Villager };
+                    out.push(figure::Painted { x: n.x + sway - (ox * 4) as f32, y: n.y - sway * 0.5 - (oy * 4) as f32, heading, t: at.fract(), look, fig });
                 }
                 None => figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig),
             }

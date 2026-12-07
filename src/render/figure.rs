@@ -55,6 +55,9 @@ pub enum Kit {
     /// A wooden spear held upright, and a wooden shield if there is one
     /// (the militia's, 2026-11-26).
     Spear(bool),
+    /// A mage's staff: drawn by the frame as a spear without its shield;
+    /// painted, a staff of its own.
+    Staff,
 }
 
 impl Act {
@@ -148,16 +151,38 @@ pub fn forward(face: u8) -> (i32, i32) {
 
 /// A figure the painted window draws over the frame (`painted.rs`,
 /// `Painted::people`) instead of the frame: at world (x, y), turned to
-/// `heading` (radians, 0 east, y down), `t` how far into its frame. `bones`:
-/// a skeleton's parts.
+/// `heading` (radians, 0 east, y down), `t` how far into its frame, `look`
+/// which parts it is made of.
 #[derive(Clone, Copy)]
 pub struct Painted {
     pub x: f32,
     pub y: f32,
     pub heading: f32,
     pub t: f32,
-    pub bones: bool,
+    pub look: Look,
     pub fig: Figure,
+}
+
+/// Which painted parts a figure is made of (`painted.rs`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Look {
+    /// A villager, a militiaman too: the linen body tinted to the figure's
+    /// body colour, the hair to its head's.
+    Villager,
+    /// A plain skeleton: bone, a rusted blade.
+    Skeleton,
+    /// A soldier, the watch or a mage: `head` the hair, an iron cap or a
+    /// hood (tinted to the figure's head colour); over the body (tinted to
+    /// its body colour) `armour` 1 leather, 2 mail, as `war::Soldier`'s.
+    Soldier { head: Head, armour: u8 },
+}
+
+/// A painted soldier's head (`Look::Soldier`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Head {
+    Hair,
+    Helm,
+    Hood,
 }
 
 /// A sheep, pig or cow of a pen or pasture, a horse, or a cart, handed to
@@ -305,10 +330,10 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
                 }
             }
         }
-        Kit::Spear(shield) => {
+        Kit::Spear(_) | Kit::Staff => {
             // The shield of planks on the left arm; the spear upright in
             // the right hand, its point blackened in the fire.
-            if shield {
+            if f.kit == Kit::Spear(true) {
                 let (lx, ly) = hand(b'h');
                 frame.put(lx - rx, ly - ry, BOW);
                 frame.put(lx - rx + fx, ly - ry + fy, SHAFT);
