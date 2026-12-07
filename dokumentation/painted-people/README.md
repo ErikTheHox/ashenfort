@@ -101,6 +101,16 @@ the animals about the houses*):
   below, a bakery, twice enlarged, its piles full (a patch, not kept, filled every workshop's
   piles): the painting's loaves on the cooling rack and flour sacks by the oven, beside the
   frame's coloured pixels.
+- `yard_things_parts.png` - the things by the doors' 11 new pictures (2026-12-07,
+  `../npc-fidelity-plan.md`, *Yard things*): above, each plan; below, as PixelLab painted it. A
+  bench, a washing line, a hay bale, a trough, a woodpile, a chopping block, a hive, an alehouse's
+  table, a log seat, a smoking rack, an anvil.
+- `yard_things.png` - the test towns at the nearest view (four screen pixels a world pixel), each
+  pair the frame's pixels beside the painting's, twice enlarged. Left: a woodcutter's woodpile and
+  its chopping block; an alehouse's tables; a cottage's barrel, its crates behind it and its
+  washing line; a smithy's anvil. Right: a fire pit's seats (two whole; one on its door's side
+  stays pixels); a farm's hay bales, its water barrel and a barrel; a hunter's smoking rack, its
+  embers the frame's; a forager's basket (the other, cut by the door's cell, pixels).
 - `house_animals.png` - a house of the test town at the nearest view, three times enlarged, the
   frame's beside the painting's: its dog lying curled on the porch, brown hens before the house,
   crows wheeling over one fallen there (a patch, not kept, laid a body by the camera) - their

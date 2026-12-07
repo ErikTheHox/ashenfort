@@ -1959,6 +1959,40 @@ impl Kind {
     }
 }
 
+/// A thing by a door (or a smithy's anvil) the painted window draws as a
+/// picture at the nearest view (`Pose::yard_things`, `Pose::anvil`; the
+/// owner, 2026-12-07: `npc-fidelity-plan.md`, *Yard things*).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Thing {
+    Barrel,
+    WaterBarrel,
+    Crate,
+    StoneCrate,
+    Basket,
+    Bench,
+    DarkBench,
+    WashingLine,
+    HayBale,
+    Trough,
+    Woodpile,
+    ChoppingBlock,
+    Hive,
+    AleTable,
+    LogSeat,
+    SmokingRack,
+    Anvil,
+}
+
+/// Which thing a pixel of a yard is part of (`Pose::yard_things`): `n` the
+/// same for all its pixels, which come one after another; `across` if its
+/// long side lies along the building's v, not its u.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Piece {
+    pub n: u16,
+    pub thing: Thing,
+    pub across: bool,
+}
+
 /// Where a building stands and which way its door faces. (dx, dy) is a unit vector.
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Pose {
@@ -3963,6 +3997,17 @@ impl Pose {
     /// logs to sit on round a fire pit. A home's things
     /// stay within its width, so the next house in the row can stand close.
     pub fn yard(&self, mut f: impl FnMut(i32, i32, u8)) {
+        self.yard_things(|x, y, m, _| f(x, y, m));
+    }
+
+    /// `yard`, each pixel with the thing it is part of if the painted window
+    /// draws that thing as a picture at the nearest view (`Piece`): the
+    /// barrels, crates and baskets, the benches, a washing line, hay bales,
+    /// troughs, a woodpile and its chopping block, a fire pit's log seats, a
+    /// hunter's smoking rack (not its embers), an alehouse's tables. The rest
+    /// - fences, rails, a pig's or a horse gin's trough, pit props, spoil,
+    /// boards - is the frame's.
+    pub fn yard_things(&self, mut f: impl FnMut(i32, i32, u8, Option<Piece>)) {
         // A barrel from above, its rim lit on the side toward the light; a
         // crate of pale boards round a dark middle.
         const BARREL: [(f32, f32, u8); 4] = [(0.0, 0.0, M_BARREL + 1), (1.0, 0.0, M_BARREL), (0.0, 1.0, M_BARREL), (1.0, 1.0, M_BARREL)];
@@ -3973,37 +4018,53 @@ impl Pose {
         ];
         let h = hash2(self.x as u32, self.y as u32, 64);
         let front = (self.front() + 1.0).floor();
+        // (What is stamped between `thing(Some(..))` and `thing(None)` is
+        // one thing: `Piece`.)
+        let (piece, count) = (std::cell::Cell::new(None::<Piece>), std::cell::Cell::new(0u16));
+        let thing = |t: Option<(Thing, bool)>| {
+            count.set(count.get() + 1);
+            piece.set(t.map(|(thing, across)| Piece { n: count.get(), thing, across }));
+        };
         let mut put = |u: f32, v: f32, m: u8| {
             let (x, y) = self.world(u, v);
-            f(x.floor() as i32, y.floor() as i32, m);
+            f(x.floor() as i32, y.floor() as i32, m, piece.get());
         };
         // A bench outside, for the workers' breaks.
         if let Some(u) = self.kind.bench() {
+            thing(Some((Thing::Bench, false)));
             for du in 0..4 {
                 put(u + du as f32, front, M_FRAME);
             }
+            thing(None);
         }
         match self.kind {
             Kind::House | Kind::TownHouse => {
                 // The bench is dark wood, to stand out on the planks of the porch.
+                thing(Some((Thing::DarkBench, false)));
                 for u in [-7.0, -6.0, -5.0] {
                     put(u, front, M_BARREL);
                 }
+                thing(None);
                 if h % 2 == 0 {
+                    thing(Some((Thing::Barrel, false)));
                     for (du, dv, m) in BARREL {
                         put(8.0 + du, front + dv, m);
                     }
+                    thing(None);
                 }
                 // Crates stacked behind some cottages, by the woodbox.
                 if self.kind == Kind::House && h % 4 == 3 {
                     for (u, v) in [(-9.0, -12.0), (-5.0, -12.0), (-9.0, -16.0)] {
+                        thing(Some((Thing::Crate, false)));
                         for (du, dv, m) in CRATE {
                             put(u + du, v + dv, m);
                         }
+                        thing(None);
                     }
                 }
                 if self.kind == Kind::House && h % 3 != 0 {
                     let v = (-self.front() - 11.0).floor();
+                    thing(Some((Thing::WashingLine, false)));
                     for k in 0..9u32 {
                         let m = if k == 0 || k == 8 {
                             M_FRAME
@@ -4014,19 +4075,26 @@ impl Pose {
                         };
                         put(-8.0 + k as f32, v, m);
                     }
+                    thing(None);
                 }
             }
             Kind::TownHall => {
-                for u in [-8.0, -7.0, -6.0, -5.0, 5.0, 6.0, 7.0, 8.0] {
-                    put(u, front, M_BARREL);
+                for u in [-8.0, 5.0] {
+                    thing(Some((Thing::DarkBench, false)));
+                    for du in 0..4 {
+                        put(u + du as f32, front, M_BARREL);
+                    }
+                    thing(None);
                 }
             }
             Kind::Farm => {
                 // Each bale lies end on to the barn, its far end in its own shadow.
                 for u in [-12.0, -8.0, -4.0] {
+                    thing(Some((Thing::HayBale, false)));
                     for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (0.0, 2.0), (1.0, 2.0)] {
                         put(u + du, front + dv, if dv == 2.0 { M_SILO + 1 } else { M_HAY });
                     }
+                    thing(None);
                 }
                 // By the shed, what a farm keeps about it: a water barrel
                 // always, and crates and barrels, a few or more, in an order
@@ -4046,57 +4114,74 @@ impl Pose {
                     let (u, v) = (shed.u + du, shed.v + dv);
                     if k == water {
                         // A water barrel: a ring of staves round dark water.
+                        thing(Some((Thing::WaterBarrel, false)));
                         for (a, b) in [(-1.0, -1.0), (0.0, -1.0), (1.0, -1.0), (-1.0, 0.0), (1.0, 0.0), (-1.0, 1.0), (0.0, 1.0), (1.0, 1.0)] {
                             put(u + a + 1.0, v + b + 1.0, M_BARREL);
                         }
                         put(u + 1.0, v + 1.0, M_WELL);
+                        thing(None);
                     } else if (h >> (4 + k)) & 1 == 0 {
+                        thing(Some((Thing::Crate, false)));
                         for (du, dv, m) in CRATE {
                             put(u + du, v + dv, m);
                         }
+                        thing(None);
                     } else {
+                        thing(Some((Thing::Barrel, false)));
                         for (du, dv, m) in BARREL {
                             put(u + du, v + dv, m);
                         }
+                        thing(None);
                     }
                 }
             }
             Kind::Warehouse => {
                 for u in [6.0, 10.0] {
+                    thing(Some((Thing::Crate, false)));
                     for (du, dv, m) in CRATE {
                         put(u + du, front + dv, m);
                     }
+                    thing(None);
                 }
                 for u in [-9.0, -12.0] {
+                    thing(Some((Thing::Barrel, false)));
                     for (du, dv, m) in BARREL {
                         put(u + du, front + dv, m);
                     }
+                    thing(None);
                 }
             }
             Kind::Woodcutter => {
                 // The woodpile behind the cabin, split logs stacked along it.
                 let back = -(self.front() + 4.0).floor();
+                thing(Some((Thing::Woodpile, false)));
                 for k in 0..36 {
                     put(-7.0 + (k % 12) as f32 + 1.0, back + (k / 12) as f32, if k % 12 == 0 || k % 12 == 11 { M_FRAME } else { M_LOGS });
                 }
+                thing(None);
                 // And before it, the round chopping block, its cut top pale.
+                thing(Some((Thing::ChoppingBlock, false)));
                 for (du, dv) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
                     put(4.0 + du, front + 2.0 + dv, if du == 0.0 && dv == 0.0 { M_BARREL + 1 } else { M_BARREL });
                 }
+                thing(None);
             }
             Kind::Forager => {
                 // Two baskets of wicker by the door: berries, and mushrooms.
                 for (u, inside) in [(-7.0, M_BANNER), (-3.0, M_SPOIL)] {
+                    thing(Some((Thing::Basket, false)));
                     for du in 0..3 {
                         for dv in 0..3 {
                             put(u + du as f32, front + dv as f32, if du == 1 && dv == 1 { inside } else { M_HAY });
                         }
                     }
+                    thing(None);
                 }
             }
             Kind::Hunter => {
                 // A rack of meat smoking over a low fire, beside the door:
                 // strips hung on a pole between two posts, the embers below.
+                thing(Some((Thing::SmokingRack, false)));
                 for u in 3..=9 {
                     let post = u == 3 || u == 9;
                     put(u as f32, front + 1.0, if post { M_FRAME } else if u % 2 == 0 { M_BANNER } else { M_CLOTH + 2 });
@@ -4104,6 +4189,7 @@ impl Pose {
                         put(u as f32, front + 2.0, if u % 2 == 0 { M_CLOTH + 2 } else { M_BANNER });
                     }
                 }
+                thing(None);
                 for u in 5..=7 {
                     put(u as f32, front + 3.0, if u == 6 { M_EMBER } else { M_ASH });
                 }
@@ -4114,28 +4200,36 @@ impl Pose {
                 // of them pushed back a little at some.
                 let back = -(self.front() + 4.0).floor();
                 for u in [-4.0, 1.0] {
+                    thing(Some((Thing::Crate, false)));
                     for (du, dv, m) in CRATE {
                         put(u + du, back + dv, m);
                     }
+                    thing(None);
                 }
                 for (u, dv) in [(-7.0, if h % 2 == 0 { 0.0 } else { -1.0 }), (5.0, if h % 3 == 0 { -1.0 } else { 1.0 })] {
+                    thing(Some((Thing::Barrel, false)));
                     for (du, ddv, m) in BARREL {
                         put(u + du, back + dv + ddv, m);
                     }
+                    thing(None);
                 }
             }
             Kind::Dock => {
                 // Barrels for the catch along the hut's side, and crates of
                 // nets and gear by its door.
                 for v in [-4.0, -1.0, 2.0] {
+                    thing(Some((Thing::Barrel, false)));
                     for (du, dv, m) in BARREL {
                         put(10.0 + du, v + dv, m);
                     }
+                    thing(None);
                 }
                 for u in [-9.0, -5.0] {
+                    thing(Some((Thing::Crate, false)));
                     for (du, dv, m) in CRATE {
                         put(u + du, front + dv, m);
                     }
+                    thing(None);
                 }
             }
             Kind::PigFarm => {
@@ -4157,12 +4251,14 @@ impl Pose {
                     put(pu - 6.0 + du as f32, pv + 13.0, M_HAY);
                     put(pu - 6.0 + du as f32, pv + 14.0, M_FRAME);
                 }
+                thing(Some((Thing::Trough, false)));
                 for du in 0..6 {
                     for dv in 0..3 {
                         let inside = (1..5).contains(&du) && dv == 1;
                         put(-10.0 + du as f32, front + dv as f32, if inside { M_WELL } else { M_FRAME });
                     }
                 }
+                thing(None);
             }
             Kind::Stable => {
                 // The pen behind the stable, fenced, with hay set out in it.
@@ -4170,28 +4266,37 @@ impl Pose {
                 let (pu, pv) = STABLE_PEN;
                 STABLE_PEN_BOX.fence(&mut put);
                 for &(bu, bv) in &BALES {
+                    thing(Some((Thing::HayBale, false)));
                     for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
                         put(pu + bu + du, pv + bv + dv, M_HAY);
                     }
+                    thing(None);
                 }
                 // A water trough and hay before the stable.
+                thing(Some((Thing::Trough, false)));
                 for du in 0..6 {
                     for dv in 0..3 {
                         let inside = (1..5).contains(&du) && dv == 1;
                         put(-10.0 + du as f32, front + dv as f32, if inside { M_WELL } else { M_FRAME });
                     }
                 }
+                thing(None);
+                thing(Some((Thing::HayBale, false)));
                 for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (0.0, 2.0), (1.0, 2.0)] {
                     put(5.0 + du, front + dv, if dv == 2.0 { M_SILO + 1 } else { M_HAY });
                 }
+                thing(None);
             }
             Kind::FirePit => {
                 // Four benches round the fire.
-                for k in -3..=3 {
-                    let k = k as f32;
-                    for (u, v) in [(k, 11.0), (k, -11.0), (11.0, k), (-11.0, k)] {
+                for side in 0..4 {
+                    thing(Some((Thing::LogSeat, side >= 2)));
+                    for k in -3..=3 {
+                        let k = k as f32;
+                        let (u, v) = [(k, 11.0), (k, -11.0), (11.0, k), (-11.0, k)][side];
                         put(u, v, M_FRAME);
                     }
+                    thing(None);
                 }
             }
             Kind::Logistics => {
@@ -4212,9 +4317,11 @@ impl Pose {
             Kind::Carpenter | Kind::Woodwright => {
                 // Barrels made, a cart's frame and wheel before the door, and boards.
                 for u in [3.0, 6.0] {
+                    thing(Some((Thing::Barrel, false)));
                     for (du, dv, m) in BARREL {
                         put(u + du, front + dv, m);
                     }
+                    thing(None);
                 }
                 for k in 0..10 {
                     put(-26.0 + (k % 2) as f32, -6.0 + (k / 2) as f32 * 2.0, M_BARREL + 1);
@@ -4222,9 +4329,11 @@ impl Pose {
             }
             Kind::Brewery => {
                 for u in [-9.0, -6.0, -3.0] {
+                    thing(Some((Thing::Barrel, false)));
                     for (du, dv, m) in BARREL {
                         put(u + du, front + dv, m);
                     }
+                    thing(None);
                 }
             }
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => {
@@ -4249,9 +4358,11 @@ impl Pose {
                 }
                 // Crates of stone by the shaft house.
                 for v in [-6.0, -2.0].into_iter().filter(|_| !self.kind.pit_quarry() && self.kind != Kind::Mine) {
+                    thing(Some((Thing::StoneCrate, false)));
                     for (du, dv, m) in CRATE {
                         put(19.0 + du, v + dv, if m == M_BARREL { M_STONE } else { m });
                     }
+                    thing(None);
                 }
                 // The horse gin past the shed: a fenced ring round the
                 // capstan's pole, which a pair of horses walks.
@@ -4283,6 +4394,7 @@ impl Pose {
                     put(u, v, M_LANTERN);
                 }
                 for (u, v) in tables {
+                    thing(Some((Thing::AleTable, false)));
                     for du in 0..4 {
                         let u = u + du as f32;
                         put(u, v, M_BARREL);
@@ -4290,10 +4402,27 @@ impl Pose {
                         put(u, v + 2.0, M_BARREL + 1);
                         put(u, v + 3.0, M_BARREL);
                     }
+                    thing(None);
                 }
             }
             _ => {}
         }
+    }
+
+    /// Calls `f(x, y)` for the two pixels of a smithy's (or a weaponsmith's)
+    /// anvil, in the middle of its work floor (`material`).
+    pub fn anvil(&self, mut f: impl FnMut(i32, i32)) {
+        if !matches!(self.kind, Kind::Smithy | Kind::Weaponsmith) {
+            return;
+        }
+        let floor = self.parts()[2];
+        self.pixels(0.0, |x, y, u, v| {
+            let (pu, pv) = (u - floor.u, v - floor.v);
+            let (pu, pv) = if self.yard_turned() { (-pv, pu) } else { (pu, pv) };
+            if floor.holds(u, v, -1.0) && matches!((pu.round() as i32, pv.round() as i32), (-1 | 0, 0)) {
+                f(x, y);
+            }
+        });
     }
 
     /// Calls `f(x, y)` for every pixel of the porch: the planks before a
