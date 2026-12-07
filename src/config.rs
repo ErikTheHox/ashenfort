@@ -3182,6 +3182,15 @@ pub const PEOPLE_PER_HUNTER: usize = 8;
 /// A woodcutter or forager remembers this many of the places worked lately.
 pub const TRAIL_LENGTH: usize = 40;
 
+/// Painted, in the window: the standing world is kept from frame to frame in
+/// tiles this many frame pixels a side (`render::kept`), and each tile in
+/// view is made again every so many frames, in turn - what changes on the
+/// ground without a building changing (wear, crops, a felled tree, snow,
+/// the hour's shadows) shows that late at the most: half a second at 60
+/// frames a second.
+pub const KEPT_TILE: usize = 128;
+pub const KEPT_ROUND: usize = 30;
+
 // --- Rendering -------------------------------------------------------------
 /// In a browser, if drawing the world at the finest pixels the window
 /// allows takes more than DRAW_SLOW_MS a frame (on average), it doubles its

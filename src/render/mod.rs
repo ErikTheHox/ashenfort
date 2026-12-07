@@ -7,9 +7,10 @@ mod font_atlas;
 mod font_glyphs;
 mod bubbles;
 pub mod fog;
+pub mod kept;
 mod herd;
 mod life;
-mod light;
+pub mod light;
 pub mod palette;
 mod particles;
 pub mod pictures;
@@ -70,11 +71,24 @@ pub struct Frame {
     /// (`fog::FogAt`): a pixel blended onto after the fog is fogged first,
     /// as `fog::fog_pass` would have.
     pub fog: Option<Box<fog::FogAt>>,
+    /// Which squares of `MARK` finer pixels a side have been drawn on since
+    /// the last `clear` (1), a row of squares after another - while it is
+    /// tracked (`track`: the window's layers, since 2026-12-07); empty
+    /// while not. A layer mostly clear - the interface, what moves in the
+    /// painted world - is then cleared only where it was drawn on, and the
+    /// window hands the graphics card only those squares and the ones
+    /// cleared (`wiped`): a 4K layer is 33 MB, and to touch all of it once
+    /// takes a millisecond and a half.
+    pub marks: Vec<u8>,
+    pub wiped: Vec<u8>,
 }
+
+/// A square of a tracked frame's marks (`Frame::marks`), in finer pixels.
+pub const MARK: usize = 64;
 
 impl Frame {
     pub fn new(w: usize, h: usize) -> Frame {
-        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None }
+        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None, marks: Vec::new(), wiped: Vec::new() }
     }
 
     /// No light kept under any pixel (`under`): sized to the frame while
@@ -92,20 +106,80 @@ impl Frame {
 
     /// A clear layer to draw over another frame, `detail` finer pixels to a pixel.
     pub fn layer(w: usize, h: usize, detail: usize) -> Frame {
-        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None }
+        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None, marks: Vec::new(), wiped: Vec::new() }
     }
 
     pub fn resize(&mut self, w: usize, h: usize) {
         if w != self.w || h != self.h {
-            let hollow = self.hollow;
+            let (hollow, tracked) = (self.hollow, !self.marks.is_empty());
             *self = if self.detail == 1 { Frame::new(w, h) } else { Frame::layer(w, h, self.detail) };
             self.hollow = hollow;
+            if tracked {
+                self.track();
+            }
         }
     }
 
-    /// Clears a layer.
+    /// How many squares of marks across and down (`marks`).
+    pub fn squares(&self) -> (usize, usize) {
+        (self.pw().div_ceil(MARK), self.ph().div_ceil(MARK))
+    }
+
+    /// From now on what is drawn on is marked (`marks`); it begins clear,
+    /// all of it marked as cleared. Nothing, if it is tracked already.
+    pub fn track(&mut self) {
+        if self.marks.is_empty() {
+            let (across, down) = self.squares();
+            self.px.fill([0; 4]);
+            self.marks = vec![0; across * down];
+            self.wiped = vec![1; across * down];
+        }
+    }
+
+    /// No longer tracked.
+    pub fn untrack(&mut self) {
+        self.marks = Vec::new();
+        self.wiped = Vec::new();
+    }
+
+    /// The finer pixel (fx, fy) is drawn on.
+    #[inline]
+    fn mark(&mut self, fx: usize, fy: usize) {
+        if !self.marks.is_empty() {
+            let across = self.pw().div_ceil(MARK);
+            self.marks[(fy / MARK) * across + fx / MARK] = 1;
+        }
+    }
+
+    /// All of it is drawn on: by something that writes its pixels itself.
+    pub fn mark_all(&mut self) {
+        self.marks.fill(1);
+    }
+
+    /// Clears a layer: tracked, only the squares drawn on since the last
+    /// time - `wiped` says which they were, `marks` begins empty again.
     pub fn clear(&mut self) {
-        self.px.fill([0; 4]);
+        // (Most of it drawn on - rain, snow: all of it, on every core.)
+        if self.marks.iter().filter(|&&m| m != 0).count() * 2 > self.marks.len() {
+            self.marks.fill(0);
+            self.wiped.fill(1);
+        } else if !self.marks.is_empty() {
+            let (pw, ph, across) = (self.pw(), self.ph(), self.pw().div_ceil(MARK));
+            for k in (0..self.marks.len()).filter(|&k| self.marks[k] != 0) {
+                let (x, y) = ((k % across) * MARK, (k / across) * MARK);
+                for row in y..(y + MARK).min(ph) {
+                    self.px[row * pw + x..row * pw + (x + MARK).min(pw)].fill([0; 4]);
+                }
+            }
+            // (Added to those the window has not been handed yet.)
+            for (wiped, mark) in self.wiped.iter_mut().zip(&mut self.marks) {
+                *wiped |= std::mem::take(mark);
+            }
+            return;
+        }
+        // (On every core: a 4K screen's layer is 33 MB.)
+        let row = self.pw().max(1);
+        self.px.par_chunks_mut(row).with_min_len(rows_at_once(row)).for_each(|row| row.fill([0; 4]));
     }
 
     /// Size in finer pixels.
@@ -137,14 +211,19 @@ impl Frame {
         let (x0, y0, x1, y1) = self.clip;
         if x >= x0 && y >= y0 && x < x1 && y < y1 {
             let d = self.detail;
+            self.mark(x as usize * d, y as usize * d);
             if d == 1 {
                 let p = &mut self.px[y as usize * self.w + x as usize];
-                if self.after && p[3] == 255 {
+                if self.after {
                     // (Fogged as `fog_pass` would have, before it is drawn over.)
-                    if let Some(fog) = &self.fog {
+                    if let (255, Some(fog)) = (p[3], &self.fog) {
                         fog.fog(x, y, p);
                     }
                     f(p);
+                    // (Whatever was there: on a pixel drawn after the fog
+                    // already - a war map's mark on its ring - and on a
+                    // clear one of a tracked frame too. Till 2026-12-07 only
+                    // on one not yet marked, so a mark's middle was fogged.)
                     if p[3] == 255 {
                         p[3] = AFTER_FOG;
                     }
@@ -188,6 +267,7 @@ impl Frame {
             let (x0, y0, x1, y1) = self.clip;
             if x >= x0 && y >= y0 && x < x1 && y < y1 {
                 let i = y as usize * self.w + x as usize;
+                self.mark(x as usize, y as usize);
                 let p = &mut self.px[i];
                 if p[3] == 0 {
                     self.under[i] = [p[0], p[1], p[2], 1];
@@ -243,6 +323,7 @@ impl Frame {
         let (d, (x0, y0, x1, y1)) = (self.detail as i32, self.clip);
         if fx >= x0 * d && fy >= y0 * d && fx < x1 * d && fy < y1 * d {
             let at = fy as usize * self.pw() + fx as usize;
+            self.mark(fx as usize, fy as usize);
             over(&mut self.px[at], c);
         }
     }
@@ -261,6 +342,9 @@ impl Frame {
             let y = fy + v as i32;
             if y >= y0 * d && y < y1 * d {
                 let at = y as usize * pw + (fx + from) as usize;
+                for x in ((fx + from) as usize / MARK * MARK..(fx + to) as usize).step_by(MARK) {
+                    self.mark(x, y as usize);
+                }
                 self.px[at..at + (to - from) as usize].copy_from_slice(&row[from as usize..to as usize]);
             }
         }
@@ -444,7 +528,7 @@ pub struct Renderer {
     /// wind of each frame times its `dt`, added up - real time, whatever
     /// the game's speed. Kept under GUST_WRAP, where the noise repeats.
     gust: (f32, f32),
-    noise: Vec<u8>,
+    pub noise: Vec<u8>,
     particles: particles::Particles,
     /// For each mine, how far its horses have walked from the pen to the gin
     /// (0 in the pen, 1 at the gin): they walk over, not jump.
@@ -471,6 +555,18 @@ pub struct Renderer {
     /// unfogged, and what is drawn after the fog is marked (`Frame::after`).
     /// Off for the headless pictures and the tests, which have no window.
     pub gpu_fog: bool,
+    /// Painted, the standing world is kept from frame to frame in tiles
+    /// (`ground`, `kept::Kept`), not worked out each frame: the window's,
+    /// since 2026-12-07. Then `dirt`, `woods` and `land` are empty - the
+    /// window reads `ground`'s.
+    pub kept: bool,
+    pub ground: kept::Kept,
+    /// The lights in the frame last drawn (`light::lamps`).
+    pub lamps: Vec<light::Lamp>,
+    /// How much of the world's light is left under the status overlay's
+    /// signs, of 1 (`Session::frame`): for the window's painting, which the
+    /// card lights (`painted::lit`).
+    pub dim: f32,
     /// Painted, how worn each frame pixel's ground is, 0 grass to 255 bare
     /// earth (`dirt_of`): where the window paints a road. A row of the frame
     /// to a row.
@@ -509,11 +605,18 @@ pub enum Strip {
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), beasts: Vec::new(), cut: Vec::new(), gpu_fog: false }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), beasts: Vec::new(), cut: Vec::new(), gpu_fog: false, kept: false, ground: kept::Kept::default(), lamps: Vec::new(), dim: 1.0 }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
     /// seconds: it moves smoke and flicker, and is zero while paused.
+    /// Whether the standing world is kept in tiles and drawn by the
+    /// window's card (`kept`), not worked out into the frame: painted, when
+    /// the window asks for it and fogs the frame itself.
+    pub fn keeps(&self) -> bool {
+        self.painted && self.kept && self.gpu_fog
+    }
+
     pub fn render(&mut self, game: &Game, cam: &Camera, frame: &mut Frame, dt: f32) {
         self.time += dt;
         let flicker = (self.time * 9.0) as u32;
@@ -522,13 +625,30 @@ impl Renderer {
         let (wx, wy) = particles::wind(game);
         self.gust = ((self.gust.0 + wx * dt * GUST_SPEED).rem_euclid(GUST_WRAP), (self.gust.1 + wy * dt * GUST_SPEED).rem_euclid(GUST_WRAP));
         let gust = self.gust;
+        let span = crate::probe::span("masks cleared, buildings' and strips' pixels");
         frame.hollow = self.painted;
         frame.after = false;
-        frame.clear_under();
-        self.dirt.resize(frame.w * frame.h, 0);
-        self.woods.resize(frame.w * frame.h, 0);
-        self.land.resize(frame.w * frame.h, 0);
-        self.cut.resize(frame.w * frame.h, 0);
+        // (Kept, the standing world is not worked out a frame at a time:
+        // no masks of the frame's size, `kept::Kept` - and it is not in the
+        // frame: the window's card draws it from the tiles, lit and fogged
+        // (`painted::Painted::draw`), and the frame is a tracked layer, clear
+        // but for what is drawn from here on: what moves.)
+        let keep = self.keeps();
+        if keep {
+            frame.track();
+            frame.clear();
+            // (The light under what is blended on is not read: not cleared.)
+            if frame.under.len() != frame.w * frame.h {
+                frame.under = vec![[0; 4]; frame.w * frame.h];
+            }
+        } else {
+            frame.untrack();
+            frame.clear_under();
+        }
+        let masks = if keep { 0 } else { frame.w * frame.h };
+        for mask in [&mut self.dirt, &mut self.woods, &mut self.land, &mut self.cut] {
+            mask.resize(masks, 0);
+        }
         self.placed.clear();
         self.strips.clear();
         self.figures.clear();
@@ -537,10 +657,20 @@ impl Renderer {
             painted_buildings(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.placed);
             painted_strips(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.strips);
         }
-        world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, [&mut self.dirt, &mut self.woods, &mut self.land], &self.cut), frame);
+        drop(span);
+        let span = crate::probe::span("world_pass");
+        if keep {
+            self.ground.keep(game, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (frame.w, frame.h));
+        } else {
+            world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, [&mut self.dirt, &mut self.woods, &mut self.land], &self.cut), frame);
+        }
+        drop(span);
+        let span = crate::probe::span("cracks_pass");
         cracks_pass(&game.world, cam, frame);
+        drop(span);
         // (Painted, at the nearest view, the animals and the carts are the
         // painting's: `Painted::beasts`.)
+        let span = crate::probe::span("things and people");
         let mut beasts = (self.painted && cam.zoom == 1).then_some(&mut self.beasts);
         life::clutter_pass(game, cam, &pal, self.painted, beasts.as_deref_mut(), frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
@@ -577,10 +707,19 @@ impl Renderer {
         blasts_pass(game, cam, frame);
         zaps_pass(game, cam, frame);
         flames_pass(game, cam, self.time, frame);
+        drop(span);
+        let span = crate::probe::span("clouds_pass");
         clouds_pass(game, cam, &pal, &self.noise, frame);
+        drop(span);
+        let span = crate::probe::span("particles");
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, &self.noise, gust, self.fine.max(1), frame);
-        light::light_pass(game, cam, &pal, flicker, frame);
+        drop(span);
+        let span = crate::probe::span("light_pass");
+        self.lamps = light::lamps(game, cam, &pal, flicker, (frame.w, frame.h));
+        light::light_pass(game, cam, &pal, &self.lamps, frame);
+        drop(span);
+        let _span = crate::probe::span("fog, war map, bubbles");
         // (Or the window's, by the graphics card: what is drawn from here
         // on is marked, not to be fogged there.)
         if !self.gpu_fog {
@@ -1233,6 +1372,10 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
             continue;
         }
         placed.push(p);
+        // (Kept, a tile's own masks say where: `kept::Kept`.)
+        if cut.is_empty() {
+            continue;
+        }
         // (Its work floor - a yard - stays the frame's, with what stands on
         // it; a site's is site.)
         let site = p.built < 1.0;
@@ -1259,6 +1402,9 @@ fn painted_strips(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut
     let z = cam.zoom;
     let (x0, y0, x1, y1) = (ox as f32 - 16.0, oy as f32 - 16.0, (ox + fw as i32 * z) as f32 + 16.0, (oy + fh as i32 * z) as f32 + 16.0);
     let mut mark = |x: i32, y: i32| {
+        if cut.is_empty() {
+            return;
+        }
         let (fx, fy) = ((x - ox).div_euclid(z), (y - oy).div_euclid(z));
         if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh && cut[fy as usize * fw + fx as usize] == 0 {
             cut[fy as usize * fw + fx as usize] = 2;
@@ -1544,28 +1690,52 @@ const CLOUD_DRIFT: (f32, f32) = (0.06, 0.024);
 /// The shadows of clouds drifting over the land: soft-edged patches of shade
 /// on everything, in a pattern laid over the whole world that moves on with
 /// the clock. The more cloud, the more shade; none at night or in the rain.
-fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut Frame) {
+/// The clouds' shadows, if any fall in this view: how far they have
+/// drifted (x, y), where in the noise their edge is and how deep their shade.
+pub fn clouds(game: &Game, cam: &Camera, pal: &Pal) -> Option<[f32; 4]> {
     if cam.zoom > 4 || pal.cloud < 0.02 || pal.daylight < 0.05 {
-        return;
+        return None;
     }
     // The whole pattern glides one way, as a piece: a cloud keeps its shape
     // and moves on across the land, out of sight and off the map.
-    let (drift_x, drift_y) = (game.clock.tick as f32 * CLOUD_DRIFT.0, game.clock.tick as f32 * CLOUD_DRIFT.1);
+    Some([game.clock.tick as f32 * CLOUD_DRIFT.0, game.clock.tick as f32 * CLOUD_DRIFT.1, 250.0 - pal.cloud * 130.0, 0.2 * pal.daylight])
+}
+
+/// How much of the light the clouds leave at world (wx, wy), of 1
+/// (`clouds`' drift, edge and depth; as `clouds_pass`, not dithered).
+pub fn cloud_shade(noise: &[u8], [drift_x, drift_y, edge, depth]: [f32; 4], wx: f32, wy: f32) -> f32 {
+    let cell = |v: f32| (v as i32 & (NOISE as i32 - 1)) as usize;
+    let (cx, cy) = (wx - drift_x, wy - drift_y);
+    let v = noise[cell(cy * 0.25) * NOISE + cell(cx * 0.25)] as f32 * 0.6 + noise[cell(cy * 0.1) * NOISE + cell(cx * 0.1)] as f32 * 0.4;
+    1.0 - depth * crate::rng::smoothstep(edge - 14.0, edge + 14.0, v)
+}
+
+/// The clouds' noise (`NOISE` across, tiling), for the window's shader.
+pub const CLOUD_NOISE: usize = NOISE;
+
+fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut Frame) {
+    let Some([drift_x, drift_y, edge, depth]) = clouds(game, cam, pal) else { return };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom as f32;
-    let edge = 250.0 - pal.cloud * 130.0;
-    let depth = 0.2 * pal.daylight;
     let fw = frame.w;
+    // (A tracked frame: only what is drawn on it, in the squares drawn on.)
+    let (across, marks) = (frame.squares().0, frame.marks.clone());
     // (The noise's place for a coordinate: it tiles, NOISE across.)
     let cell = |v: f32| (v as i32 & (NOISE as i32 - 1)) as usize;
     // (No shadow falls on the dark beyond the map's edges: `Beyond`.)
     let (xs, ys) = on_map(cam, game.world.size, fw, frame.h);
     frame.px.par_chunks_mut(fw).enumerate().skip(ys.start).take(ys.len()).with_min_len(rows_at_once(fw)).for_each(|(fy, row)| {
+        if !marks.is_empty() && marks[(fy / MARK) * across..][..across].iter().all(|&m| m == 0) {
+            return;
+        }
         let wy = oy as f32 + (fy as f32 + 0.5) * z;
         // (The two rows of the noise this row of the frame runs along.)
         let cy = wy - drift_y;
         let (fine, broad) = (&noise[cell(cy * 0.25) * NOISE..][..NOISE], &noise[cell(cy * 0.1) * NOISE..][..NOISE]);
         for (fx, p) in (xs.start as u32..).zip(row[xs.clone()].iter_mut()) {
+            if !marks.is_empty() && p[3] == 0 {
+                continue;
+            }
             let wx = ox as f32 + (fx as f32 + 0.5) * z;
             let cx = wx - drift_x;
             let v = fine[cell(cx * 0.25)] as f32 * 0.6 + broad[cell(cx * 0.1)] as f32 * 0.4;
@@ -3860,6 +4030,26 @@ fn animals_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Ve
 mod tests {
     use super::*;
 
+    /// A tracked layer cleared is clear, and all drawn on it lies in
+    /// marked squares - at a square's edge too.
+    #[test]
+    fn a_tracked_layer_is_cleared_where_it_was_drawn_on() {
+        let mut f = Frame::layer(40, 40, 4);
+        f.track();
+        let edge = (MARK / 4) as i32;
+        f.rect(edge - 2, edge - 2, 4, 4, [9, 9, 9]);
+        f.paint_fine(MARK as i32 * 2 - 1, 3, [1, 2, 3, 255]);
+        f.blit_fine(MARK as i32 - 3, 100, 6, &[[5, 5, 5, 255]; 12]);
+        let across = f.squares().0;
+        for (k, p) in f.px.iter().enumerate().filter(|(_, p)| p[3] != 0) {
+            let (x, y) = (k % f.pw(), k / f.pw());
+            assert_eq!(f.marks[(y / MARK) * across + x / MARK], 1, "{x}, {y} drawn on ({p:?}), its square not marked");
+        }
+        assert!(f.px.iter().any(|p| p[3] != 0));
+        f.clear();
+        assert!(f.px.iter().all(|p| *p == [0; 4]) && f.marks.iter().all(|&m| m == 0) && f.wiped.iter().any(|&m| m == 1));
+    }
+
     /// A stone road's cobbles are tight (the owner, 2026-12-06: "tighter
     /// ... less dirt"): fewer joint pixels than a third (the round cobbles
     /// had 36%), but more than a fifth, so the stones stay apart.
@@ -3944,7 +4134,7 @@ mod tests {
                     *p = [200, 120, 40, 255];
                 }
             }
-            light::light_pass(&game, &away, &pal, 0, &mut frame);
+            light::light_pass(&game, &away, &pal, &light::lamps(&game, &away, &pal, 0, (frame.w, frame.h)), &mut frame);
             frame.px
         };
         let (plain, specked) = (lit(false), lit(true));

@@ -5374,6 +5374,10 @@ the new game has issue rendring buildings under construction, we need outlined b
   The issue: Hard to see only
 the helth marker of the soldiers are way wayt way of [Image #1]
 
+== Session f7ac7244 (2026-12-07) ==
+
+lets continue looking into ashenfort performance [a picture: the owner's 4,096 map at 1X on a 3840 X 2070 screen, STATS showing 10 frames a second, 96.2 ms, ticks 0.8 ms, drawing 39.7 ms, painting 20.2 ms, 205 people]. by the new rendering method, we got interupted earlier think it was here but not sure but in wsl at leat. but try to improve the perofrmance try to actuall run the game not in wsl but directly on the windows machine to get real performance data. go ahead and do everything you need to do, reserch if you need new methotds or better understanding how other games done it. i pre aprove you recomendations
+
 == Session dfc5da19 (2026-12-07) ==
 now lets llokinto the cobblestone branch merge it in check it and give me an artifact for how it looks
   (Asked: the branch was a draft waiting for the owner's pick of three painted candidates, only "tight" in the repository and no PixelLab key on this machine - merge with tight, or hold for small or edgy. Merge with tight, as recommended.)
@@ -6252,4 +6256,5 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 10:02 UTC  PR #377: Painted soldiers: iron caps, hoods, mail and leather, swords, shields, bows, spears, staffs
 2026-12-07 10:19 UTC  PR #378: Painted dead: the armoured in rusted helm and plate, the necromancer robed with its light
 2026-12-07 10:32 UTC  PR #379: A faster test run - every test file's tests in one pool across the cores (cargo-nextest; 543 s to 352 s on the 4-core VM), and four slow tests made lighter: one seed a map size for the home hills, two towns of seven days for the blocks, hunters and foragers in one town on a smaller map, a year of households
+2026-12-07 11:00 UTC  PR #381: The painted world fast at 4K - the standing world kept in tiles, lit and drawn by the graphics card, the frame only what moves (a 4K frame at 1:1 from 101 ms to 13, measured on the owner's Windows; --measure)
 2026-12-07 11:09 UTC  PR #382: The painted stone road's cobbles half the size, twice as dense - about 2.5 world pixels, two or so across a road; the plain look keeps its 5 px cobbles
