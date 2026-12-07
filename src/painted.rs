@@ -408,6 +408,20 @@ const STAFF: usize = 30;
 const MAIL: usize = 31;
 const LEATHER: usize = 32;
 const HOOD_OWN: [f32; 3] = [182.0, 167.0, 142.0];
+/// The dead's parts (2026-12-07, `figure::Look::Armoured` and
+/// `Necromancer`): a rusted helm, rusted plate over a skeleton's shoulders,
+/// and a ragged robe of pale wool, tinted to the figure's body colour as the
+/// linen is (`ROBE_OWN`, its own).
+const RUSTY_HELM: usize = 33;
+const RUSTY_PLATE: usize = 34;
+const ROBE: usize = 35;
+const ROBE_OWN: [f32; 3] = [203.0, 190.0, 168.0];
+/// The necromancer's light at its staff's head: its colour, and how many
+/// world pixels across, flaring while it raises the fallen; a pale core a
+/// world pixel and a bit across in its middle (the frame's bright pixel).
+const NECRO_LIGHT: [f32; 3] = [150.0 / 255.0, 1.0, 160.0 / 255.0];
+const NECRO_GLOW: f32 = 3.4;
+const NECRO_FLARE: f32 = 5.6;
 
 /// The trees' pictures (PixelLab, 2026-12-04): by kind - oak, birch, maple,
 /// spruce - each a few of its own; as in summer (and spring). Autumn's and
@@ -550,6 +564,9 @@ pub struct Painted {
     buildings: Vec<Texture2D>,
     /// The people's parts (`PEOPLE`).
     people: Texture2D,
+    /// A soft round light, white, fading to nothing at its edge: the
+    /// necromancer's at its staff.
+    glow: Texture2D,
     /// The kitchen gardens' plants (`garden_plants`, `tools/garden_plants.py`):
     /// a row of `PLANT_CELL` pictures each for cabbages, berry bushes, greens
     /// and tomato bushes, `PLANT_VARIANTS` of each.
@@ -1393,6 +1410,18 @@ impl Painted {
                 let img = png(file(PEOPLE));
                 smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
             },
+            glow: {
+                const SIDE: usize = 32;
+                let bytes: Vec<u8> = (0..SIDE * SIDE)
+                    .flat_map(|i| {
+                        let (x, y) = ((i % SIDE) as f32 + 0.5 - SIDE as f32 / 2.0, (i / SIDE) as f32 + 0.5 - SIDE as f32 / 2.0);
+                        let d = (x.hypot(y) / (SIDE as f32 / 2.0)).min(1.0);
+                        let a = (1.0 - d) * (1.0 - d);
+                        [255, 255, 255, (a * 255.0) as u8]
+                    })
+                    .collect();
+                smooth(Texture2D::from_rgba8(SIDE as u16, SIDE as u16, &bytes), false)
+            },
             plants: {
                 let img = bled(png(file("garden_plants")));
                 smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
@@ -2036,10 +2065,12 @@ impl Painted {
             let stride = if f.act == Act::Walk { ((f.step % 2) as f32 + p.t) * PI } else { 0.0 };
             let arm = if f.act == Act::Walk && f.load.is_none() { 0.7 * stride.cos() } else { 0.0 };
             let turn = if f.act == Act::Walk { 0.08 * stride.cos() } else { 0.0 };
-            let bony = p.look == Look::Skeleton;
+            let bony = matches!(p.look, Look::Skeleton | Look::Armoured | Look::Necromancer);
             let (body, head, hand) = match p.look {
                 Look::Villager => (BODY, HEAD, HAND),
                 Look::Skeleton => (BONES, SKULL, BONY_HAND),
+                Look::Armoured => (RUSTY_PLATE, RUSTY_HELM, BONY_HAND),
+                Look::Necromancer => (ROBE, HOOD, BONY_HAND),
                 Look::Soldier { head, armour } => (
                     match armour {
                         2 => MAIL,
@@ -2056,7 +2087,11 @@ impl Painted {
             };
             // Cloth and hair tinted toward the frame figure's colours; bone,
             // iron and leather as painted.
-            let body_c = if body == BODY { tint(f.body, LINEN) } else { [1.0; 3] };
+            let body_c = match body {
+                BODY => tint(f.body, LINEN),
+                ROBE => tint(f.body, ROBE_OWN),
+                _ => [1.0; 3],
+            };
             let head_c = match head {
                 HEAD => tint(f.head, HAIR),
                 HOOD => tint(f.head, HOOD_OWN),
@@ -2150,6 +2185,17 @@ impl Painted {
                 let (gx, gy) = at(grip.0, grip.1);
                 let mid = long / 2.0 - behind + out;
                 part(cell(k), (gx + ux * mid, gy + uy * mid), (whole * 1.6, long * PART / 120.0), toward(r, a), lit([1.0; 3]));
+                // The necromancer's light at the staff's head, unlit by the
+                // world's: a light of its own.
+                if p.look == Look::Necromancer {
+                    let tip = long - behind + out;
+                    let side = if f.act == Act::Slash { NECRO_FLARE } else { NECRO_GLOW };
+                    let (sx, sy, w) = ((gx + ux * tip - ox) * unit, (gy + uy * tip - oy) * unit, side * unit);
+                    let [r, g, b] = NECRO_LIGHT;
+                    draw_texture_ex(&self.glow, sx - w / 2.0, sy - w / 2.0, Color::new(r, g, b, 0.9), DrawTextureParams { dest_size: Some(vec2(w, w)), ..Default::default() });
+                    let w = 1.3 * unit;
+                    draw_texture_ex(&self.glow, sx - w / 2.0, sy - w / 2.0, Color::new(0.85, 1.0, 0.85, 1.0), DrawTextureParams { dest_size: Some(vec2(w, w)), ..Default::default() });
+                }
             }
             // A bow across the front, held at its grip in the left hand (the
             // picture's grip 27 of its pixels ahead of its middle); drawn, an

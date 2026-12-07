@@ -399,6 +399,55 @@ def leather():
     return im
 
 
+# The dead's (2026-12-07, npc-fidelity-plan.md, *The dead*): the armoured
+# dead's rusted iron, the necromancer's robe (pale, tinted in the game).
+RUSTY, RUSTY_EDGE, RUST_SPOT = (128, 96, 72), (78, 56, 40), (156, 86, 44)
+ROBE, ROBE_EDGE = (196, 186, 166), (120, 108, 90)
+
+
+def rusty_helm():
+    # A rusted iron helm over the skull's place: a dented dome, a broken rim,
+    # rust running down it.
+    im, d = canvas()
+    d.ellipse((40, 34, 88, 88), fill=RUSTY_EDGE)
+    d.ellipse((43, 37, 85, 85), fill=RUSTY)
+    d.line((64, 38, 64, 84), fill=RUSTY_EDGE, width=3)
+    d.chord((40, 34, 88, 88), 300, 340, fill=(255, 255, 255))
+    for (x, y, r) in ((54, 50, 5), (74, 66, 4), (58, 74, 3), (70, 46, 3)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=RUST_SPOT)
+    d.ellipse((66, 56, 76, 64), fill=(104, 78, 58))
+    return im
+
+
+def rusty_plate():
+    # Rusted plate over a skeleton's shoulders: a pauldron on each, a back
+    # plate between, the spine's bones showing at the gaps.
+    im, d = canvas()
+    for y in range(44, 94, 7):
+        d.ellipse((60, y, 68, y + 6), fill=BONE, outline=BONE_EDGE)
+    d.ellipse((12, 42, 48, 86), fill=RUSTY, outline=RUSTY_EDGE, width=3)
+    d.ellipse((80, 42, 116, 86), fill=RUSTY, outline=RUSTY_EDGE, width=3)
+    d.rounded_rectangle((46, 46, 82, 80), radius=8, fill=RUSTY, outline=RUSTY_EDGE, width=3)
+    for (x, y, r) in ((26, 56, 5), (100, 70, 5), (58, 58, 4), (72, 72, 3), (34, 74, 3)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=RUST_SPOT)
+    for (x, y) in ((30, 50), (98, 50), (52, 52), (76, 52)):
+        d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=(170, 150, 120))
+    return im
+
+
+def robe():
+    # A robe over the shoulders, seen from above (pale: tinted in the game),
+    # ragged where it hangs, a seam down the back.
+    im, d = canvas()
+    d.ellipse((14, 38, 114, 92), fill=ROBE, outline=ROBE_EDGE, width=3)
+    teeth = [(18, 76)] + [(x, 92 + (6 if k % 2 else -2)) for k, x in enumerate(range(24, 108, 8))] + [(110, 76)]
+    d.polygon(teeth, fill=ROBE, outline=ROBE_EDGE)
+    d.line((64, 44, 64, 96), fill=ROBE_EDGE, width=2)
+    for x in (36, 92):
+        d.line((x, 50, x + (4 if x < 64 else -4), 86), fill=ROBE_EDGE, width=2)
+    return im
+
+
 PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bones": bones, "skull": skull, "bony_hand": bony_hand, "blade": blade,
          "sheep_0": sheep(WOOL, DARK_FACE), "sheep_1": sheep(CREAM, TAN_FACE),
          "pig_0": pig(PINK, []), "pig_1": pig(PINK, [(52, 60, 9), (76, 88, 11), (60, 100, 6)]),
@@ -407,7 +456,8 @@ PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bo
          "wagon": wagon(None), "wagon_canvas": wagon("canvas"), "fire_wagon": wagon("fire"),
          "hand_cart": hand_cart(False), "water_cart": hand_cart(True), "heap": heap,
          "helm": helm, "hood": hood, "sword": sword, "shield": shield, "plank_shield": plank_shield,
-         "bow": bow, "spear": spear, "staff": staff, "mail": mail, "leather": leather}
+         "bow": bow, "spear": spear, "staff": staff, "mail": mail, "leather": leather,
+         "rusty_helm": rusty_helm, "rusty_plate": rusty_plate, "robe": robe}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."

@@ -175,6 +175,14 @@ pub enum Look {
     /// hood (tinted to the figure's head colour); over the body (tinted to
     /// its body colour) `armour` 1 leather, 2 mail, as `war::Soldier`'s.
     Soldier { head: Head, armour: u8 },
+    /// One of the armoured dead: bone under a rusted helm and rusted
+    /// plate, a rusted blade.
+    Armoured,
+    /// The necromancer: a dark hood and a ragged robe (tinted to the
+    /// figure's head and body colours), bony hands, a staff with a pale
+    /// green light at its head, flaring while it raises the fallen (its
+    /// act then `Slash`, the staff thrust out).
+    Necromancer,
 }
 
 /// A painted soldier's head (`Look::Soldier`).
