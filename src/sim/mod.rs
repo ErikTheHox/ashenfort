@@ -416,6 +416,10 @@ pub struct Game {
     /// (`keep_lairs`): no war (`Game::raiders`).
     #[serde(skip)]
     pub lairs_out: usize,
+    /// Where shots were heard since the lairs last listened (`noise`,
+    /// `Game::keep_lairs`): noise that riles them.
+    #[serde(skip)]
+    pub shots: Vec<(f32, f32)>,
     /// How many waves have risen, the raids' and those spawned by hand: a
     /// wave's bodies carry its number (`dead::Muster::wave`).
     #[serde(default)]
@@ -979,6 +983,7 @@ impl Game {
             hall_fell: false,
             raid_spots: Vec::new(),
             lairs_out: 0,
+            shots: Vec::new(),
             waves_risen: 0,
             path_rests: Vec::new(),
             musters: Vec::new(),
@@ -1294,6 +1299,7 @@ impl Game {
         }
         if tick % 60 == 37 {
             self.keep_score();
+            self.turn_bitten();
             self.fade_bones();
         }
         // (A damaged building mends by the hour: `dead::mend`.)

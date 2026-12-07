@@ -4901,6 +4901,14 @@ impl Session {
             art::sign_plate(frame, px, py, size, LOSS);
             art::pic(frame, art::Pic::Skull, px + 2, py + 2);
         }
+        // The summoner camps (danger-plan.md), known from the start: a
+        // skull on a plate of the necromancers' green.
+        for l in self.game.lairs.iter().filter(|l| l.summoner) {
+            let ((px, py), size) = (to(l.at.0, l.at.1), art::TOP_ICON + 4);
+            let (px, py) = ((px - size / 2).clamp(x, x + w - size), (py - size / 2).clamp(y, y + h - size));
+            art::sign_plate(frame, px, py, size, [110, 210, 120]);
+            art::pic(frame, art::Pic::Skull, px + 2, py + 2);
+        }
         // Where a notice points while it is up: a ring closing on it.
         for (at, left) in self.notes.iter().filter(|n| n.warn).filter_map(|n| Some((n.at?, n.left?))) {
             let (px, py) = to(at.0, at.1);
@@ -7505,7 +7513,7 @@ mod tests {
         }
         assert_eq!(titles(&s), ["1ST SWORDSMEN UNDER ATTACK"], "the one out of view, told once");
         assert_eq!(s.notes[0].at, Some(s.game.companies[0].anchor), "a click takes the view to it");
-        s.game.lairs.push(crate::sim::lair::Lair { at: (1500.0, 300.0), asleep: vec![crate::sim::dead::Skeleton::new(90_000, 1500.0, 300.0, crate::sim::dead::DeadKind::Skeleton)], awake: Vec::new(), loot: [0; 3], found: true, out: Vec::new(), to: (0.0, 0.0), band: false });
+        s.game.lairs.push(crate::sim::lair::Lair { at: (1500.0, 300.0), asleep: vec![crate::sim::dead::Skeleton::new(90_000, 1500.0, 300.0, crate::sim::dead::DeadKind::Skeleton)], found: true, ..Default::default() });
         for _ in 0..2 {
             s.frame(&Input::default(), 0.1, &mut world, &mut ui);
         }
