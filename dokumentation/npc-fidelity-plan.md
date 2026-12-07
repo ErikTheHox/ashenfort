@@ -5,7 +5,7 @@ best option to handle these we ofcourse what better fidality". Till now (painted
 owner's answer of the same day) villagers, soldiers, animals, the dead and carts stay pixel art
 drawn over the painted world.
 
-**Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`). The pens' and pastures' sheep, pigs and cattle painted the same way since 2026-12-06 (*The animals* below), and the horses and carts. On 2026-12-07 the owner went on to the soldiers and the dead ("lets start the renderings for soldiers, and the skeleton army"): the soldiers built (*The soldiers* below); the armoured dead and the necromancer next, then the giant, the hound, the bloated dead and the crow, a pull request each.**
+**Status: the owner chose painted parts seen from straight above; the prototype is built (villagers and plain skeletons, with the painting on, `F3`). The pens' and pastures' sheep, pigs and cattle painted the same way since 2026-12-06 (*The animals* below), and the horses and carts. On 2026-12-07 the owner went on to the soldiers and the dead ("lets start the renderings for soldiers, and the skeleton army"): the soldiers built (*The soldiers* below), the armoured dead and the necromancer (*The dead* below); the giant, the hound, the bloated dead and the crow next.**
 
 Recommended: **painted cut-out figures seen from straight above** (way A below).
 
@@ -145,8 +145,8 @@ A load of wood is the log bundle across the arms; any other load a sack in its c
 villager's body and hair are the parts tinted toward the frame figure's colours (a trade's,
 an arm's); the tint only darkens.
 
-**Not yet** (the prototype; the soldiers and horses since painted, below): the armoured dead, the
-necromancer, the giant, hounds, crows and wild animals stay pixel art; the watch's lamp is not
+**Not yet** (the prototype; the soldiers, the armoured dead, the necromancer and the horses since
+painted, below): the giant, hounds, the bloated dead, crows and wild animals stay pixel art; the watch's lamp is not
 drawn; a villager's hat is the hair tinted; the other tools and loads have no pictures of their own. Over the frame, a
 figure is over the frame's rain, smoke, fog and speech bubbles too.
 
@@ -167,7 +167,7 @@ pushed, not pixels drawn); the frames lost are the drawing of some 3,500 small p
 here in software. On a graphics card that is little: they are one picture's pieces, drawn in
 one batch.
 
-Next (2026-12-07): the soldiers (built, below), the armoured dead and the necromancer, then the
+Next (2026-12-07): the soldiers and the armoured dead and the necromancer (built, below), then the
 giant, the hound, the bloated dead and the crow; the other trades' tools and the loads after.
 
 ## The soldiers (built 2026-12-07)
@@ -217,6 +217,32 @@ picture drawn three and a half pixels across and one and a half deep.
 `Renderer::figures` with the painting on, as `people_pass` and `dead_pass` do; further out, and
 with the painting off, the frame draws them as before. Test: `painted_soldiers_are_left_to_the_window`.
 Screenshots: [painted-people/](painted-people/README.md), `soldier_parts.png`, `soldiers.png`.
+
+## The dead (built 2026-12-07)
+
+The first of the dead's two pull requests (the owner's "skeleton army", 2026-12-07): the
+armoured dead and the necromancer. The giant, the hound, the bloated dead and the crow follow.
+
+**The pictures.** Three parts, as the soldiers' were (plans in `tools/people_plans.py`, painted
+by `tools/paint_parts.py`, all good at the first seed, 30 generations; cells 33 to 35, 1,007 of
+the month's left): a rusted iron helm (a dented dome, a broken rim, rust running down it), rusted
+plate over a skeleton's shoulders (a pauldron on each, a back plate, the spine's bones below
+it), and a ragged robe of pale wool, tinted in the game as the linen is (`ROBE_OWN`, its own).
+
+**Who wears what** (`figure::Look::Armoured`, `Look::Necromancer`):
+- **One of the armoured dead:** the rusted helm and plate, the skeleton's bony hands, its rusted
+  blade swung by the frame's tables as a plain skeleton's.
+- **The necromancer:** the hood tinted a purple darker than its robe, the robe tinted its purple
+  (the frame's), bony hands, the staff held ahead as a mage's, and at the staff's head its pale
+  green light - a soft round light 3.4 world pixels across with a pale core, unlit by the world's
+  light (it is a light); while it raises the fallen the staff is thrust out and the light flares
+  to 5.6. The frame's pale head is the hood: from above a robed caster reads better than a
+  skull, which every plain skeleton has.
+
+**Where.** `dead_pass` hands a plain skeleton, one of the armoured and the necromancer to
+`Renderer::figures` at the nearest view with the painting on - the necromancer's staff and light
+too, which the frame draws only without it. Test: `painted_dead_are_left_to_the_window`.
+Screenshots: `dead_parts.png`, `dead.png`.
 
 ## The animals (built 2026-12-06)
 

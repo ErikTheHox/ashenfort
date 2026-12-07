@@ -52,6 +52,15 @@ The soldiers (2026-12-07, `../npc-fidelity-plan.md`, *The soldiers*):
   leather, mail), the last three fighting. Under them the dead in a row (the plain skeletons
   painted, the rest still pixel art).
 
+The armoured dead and the necromancer (2026-12-07, `../npc-fidelity-plan.md`, *The dead*):
+
+- `dead_parts.png` - the three parts: above, each plan; below, as PixelLab painted it. A rusted
+  helm, rusted plate over the bones, a ragged robe of pale wool (tinted purple in the game).
+- `dead.png` - a row of the dead at the nearest view, four times enlarged; above the frame's,
+  below the painting's. From the left two plain skeletons (beside the hand carts), two of the
+  armoured (the second striking), the necromancer (its light at the staff's head), the hound
+  and the bloated dead (still pixel art).
+
 Made with the selftest on a test town (`--selftest FILE --town 40 --painted`) and a patch,
 not kept, that put the camera on a woodcutter or set six skeletons by the hall (the soldiers': a
 garrison and the hall each raised a company at once, the eighteen stood in rows, the game

@@ -2,7 +2,7 @@
 """Lays the people's painted parts (`paint_parts.py`) into one atlas for the
 game, `assets/painted/people.png`: 512 px wide, 128-pixel cells four to a row, in
 `painted.rs`'s order. Prints the average colour of the body, head, hand and a
-cart's load heap, for `painted.rs`'s LINEN, HAIR, SKIN, HEAP and HOOD_OWN. A part not in PAINTED_DIR keeps its cell
+cart's load heap, for `painted.rs`'s LINEN, HAIR, SKIN, HEAP, HOOD_OWN and ROBE_OWN. A part not in PAINTED_DIR keeps its cell
 from OUT.png as it is (the people's own painted parts are not kept here: the
 animals were laid in beside them so, 2026-12-06).
 
@@ -16,7 +16,8 @@ from PIL import Image
 ORDER = ["body", "head", "hand", "axe", "logs", "bones", "skull", "bony_hand", "blade",
          "sheep_0", "sheep_1", "pig_0", "pig_1", "cow_0", "cow_1", "horse_0", "horse_1",
          "wagon", "wagon_canvas", "fire_wagon", "hand_cart", "water_cart", "heap",
-         "helm", "hood", "sword", "shield", "plank_shield", "bow", "spear", "staff", "mail", "leather"]
+         "helm", "hood", "sword", "shield", "plank_shield", "bow", "spear", "staff", "mail", "leather",
+         "rusty_helm", "rusty_plate", "robe"]
 CELL = 128
 
 
@@ -39,7 +40,7 @@ def main():
             continue
         im = Image.open(path).convert("RGBA").resize((CELL, CELL), Image.LANCZOS)
         atlas.alpha_composite(im, at)
-        if name in ("body", "head", "hand", "heap", "hood"):
+        if name in ("body", "head", "hand", "heap", "hood", "robe"):
             print(name, average(im))
     atlas.save(out, optimize=True)
     print(out, os.path.getsize(out), "bytes")

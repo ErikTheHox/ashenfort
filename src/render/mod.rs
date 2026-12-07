@@ -2057,6 +2057,15 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<
             continue;
         }
         let necro = s.kind == crate::sim::dead::DeadKind::Necromancer;
+        // Painted at the nearest view: a plain skeleton, one of the armoured
+        // dead and the necromancer, each its own parts (`figure::Look`).
+        let look = match s.kind {
+            crate::sim::dead::DeadKind::Skeleton => Some(figure::Look::Skeleton),
+            crate::sim::dead::DeadKind::Armoured => Some(figure::Look::Armoured),
+            crate::sim::dead::DeadKind::Necromancer => Some(figure::Look::Necromancer),
+            _ => None,
+        }
+        .filter(|_| painted.is_some() && 4 / z >= 4);
         let (head, body): (Rgb, Rgb) = match s.kind {
             _ if necro => ([206, 200, 182], [78, 52, 98]),
             // Rusted iron: a grey helm, a plate gone brown.
@@ -2065,7 +2074,7 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<
         };
         if necro && 4 / z < 4 {
             frame.put(fx, fy - 2, [150, 255, 160]);
-        } else if necro {
+        } else if necro && look.is_none() {
             // Its staff beside it, a pale green light at the head, flaring
             // while it raises the fallen.
             let (sx, sy) = (fx + if face == 3 { -2 } else { 2 }, fy);
@@ -2088,10 +2097,15 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<
             let at = (time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps * 0.6;
             let step = at as u32 % frames;
             let fig = Figure { face, act, step, head, body, load: None, lamp: false, kit: Kit::None };
-            // (Painted, a plain skeleton's own parts, turned to where it looks.)
-            match painted.as_deref_mut().filter(|_| s.kind == crate::sim::dead::DeadKind::Skeleton) {
-                Some(out) => out.push(figure::Painted { x: s.x + back.0 as f32, y: s.y + back.1 as f32, heading: if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) }, t: at.fract(), look: figure::Look::Skeleton, fig }),
-                None => figure::draw(frame, fx, fy, &fig),
+            // (Painted, its own parts, turned to where it looks: the
+            // necromancer in a hood darker than its robe, its staff held
+            // out while it raises the fallen.)
+            match (painted.as_deref_mut(), look) {
+                (Some(out), Some(look)) => {
+                    let fig = if necro { Figure { act: if s.striking { Act::Slash } else { act }, head: [62, 42, 80], kit: Kit::Staff, ..fig } } else { fig };
+                    out.push(figure::Painted { x: s.x + back.0 as f32, y: s.y + back.1 as f32, heading: if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) }, t: at.fract(), look, fig });
+                }
+                _ => figure::draw(frame, fx, fy, &fig),
             }
         } else {
             // Pale against the forest even far off.

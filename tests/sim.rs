@@ -16578,6 +16578,37 @@ fn painted_soldiers_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
 
+/// With the painting on (F3), the dead at the nearest view are left for the
+/// window to paint, each its own parts (`figure::Look`; the owner,
+/// 2026-12-07): a plain skeleton, one of the armoured dead and the
+/// necromancer - its staff and its light too, which the frame draws without
+/// the painting. The frame is as it is without them.
+#[test]
+fn painted_dead_are_left_to_the_window() {
+    use ashenfort::render::figure::Look;
+    use ashenfort::render::{Camera, Frame, Renderer};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    let empty = Game::with_world(World::blank(256), 1);
+    let mut game = Game::with_world(World::blank(256), 1);
+    for (id, kind) in [DeadKind::Skeleton, DeadKind::Armoured, DeadKind::Necromancer].into_iter().enumerate() {
+        game.skeletons.push(Skeleton::new(id as u32 + 1, 116.0 + 12.0 * id as f32, 128.0, kind));
+    }
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        (frame.px, r.figures.iter().map(|f| f.look).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&game, false));
+    assert!(differ(&bare, &drawn) >= 24 && none.is_empty(), "unpainted, the frame drew {} pixels of them and left {} to the window", differ(&bare, &drawn), none.len());
+    let ((bare, _), (left, looks)) = (draw(&empty, true), draw(&game, true));
+    assert_eq!(looks, [Look::Skeleton, Look::Armoured, Look::Necromancer], "painted, the window was given {looks:?}");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
+}
+
 /// With the painting on (F3), a hauler's horse cart and hand cart at the
 /// nearest view are left for the window to paint (`Renderer::beasts`,
 /// `render::cart`; the owner, 2026-12-06), each with what it carries - logs,
