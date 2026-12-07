@@ -2,7 +2,7 @@
 """Lays the people's painted parts (`paint_parts.py`) into one atlas for the
 game, `assets/painted/people.png`: 512 px wide, 128-pixel cells four to a row, in
 `painted.rs`'s order. Prints the average colour of the body, head, hand and a
-cart's load heap, for `painted.rs`'s LINEN, HAIR, SKIN, HEAP, HOOD_OWN, ROBE_OWN and SACK_OWN. A part not in PAINTED_DIR keeps its cell
+cart's load heap, for `painted.rs`'s LINEN, HAIR, HEAP, HOOD_OWN, ROBE_OWN and SACK_OWN (the hand's is not used). A part not in PAINTED_DIR keeps its cell
 from OUT.png as it is (the people's own painted parts are not kept here: the
 animals were laid in beside them so, 2026-12-06).
 
