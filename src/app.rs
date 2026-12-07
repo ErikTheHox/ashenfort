@@ -436,41 +436,73 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
 }
 
 /// `--measure` (`running.md`): the game stepped through every view of the
-/// ladder, fullscreen, each for `MEASURE_WARM` frames unmeasured and
-/// `MEASURE_FRAMES` measured; a table of where a frame's time went
-/// (`ashenfort::probe`) printed for each, then the window closes.
+/// ladder, fullscreen: at each, `MEASURE_WARM` frames unmeasured, then
+/// `MEASURE_FRAMES` with the view still and as many with it gliding
+/// `MEASURE_GLIDE` frame pixels a frame, there and back; for each a table of
+/// where a frame's time went (`ashenfort::probe`), then the window closes.
+/// With `--shots DIR` the game stands paused and a picture of the window is
+/// written at each view (to lay one build's beside another's).
 #[derive(Default)]
 struct Measure {
     frames: u32,
-    began: f64,
+    /// When the last frame began, and each measured frame's milliseconds.
+    last: f64,
+    took: Vec<f64>,
+    shots: Option<String>,
+    /// A picture of the window to write as this frame ends.
+    shoot: Option<String>,
 }
 
-const MEASURE_WARM: u32 = 150;
-const MEASURE_FRAMES: u32 = 200;
+const MEASURE_WARM: u32 = 120;
+const MEASURE_FRAMES: u32 = 150;
+const MEASURE_GLIDE: i32 = 6;
 
 impl Measure {
+    /// The frames measured since the last table: their table.
+    fn table(&mut self, what: &str, (scale, zoom): (u32, i32), frame: (usize, usize), people: usize) {
+        let n = self.took.len().max(1) as f64;
+        let mean = self.took.iter().sum::<f64>() / n;
+        self.took.sort_by(f64::total_cmp);
+        let (most, worst) = (self.took[self.took.len() * 99 / 100], self.took[self.took.len() - 1]);
+        println!("view {scale}:{zoom} {what}; frame {} x {}; {people} people; {mean:.1} ms a frame ({:.0} a second), the slowest in a hundred {most:.1}, the slowest {worst:.1}", frame.0, frame.1, 1000.0 / mean);
+        for (name, ms) in ashenfort::probe::take() {
+            println!("  {:<44}{:>7.2}", name, ms / n);
+        }
+        self.took.clear();
+    }
+
     /// Before a frame of the game: sets its view. False when all is measured.
     fn step(&mut self, session: &mut Session, frame: (usize, usize)) -> bool {
         let ladder = ashenfort::render::view_ladder(session.pixel, 1);
-        let each = MEASURE_WARM + MEASURE_FRAMES;
+        let each = MEASURE_WARM + 2 * MEASURE_FRAMES;
         let (k, at) = ((self.frames / each) as usize, self.frames % each);
         let now = ashenfort::clock::seconds();
-        // A step measured: its table.
+        if at > MEASURE_WARM || (at == 0 && k > 0) {
+            self.took.push((now - self.last) * 1000.0);
+        }
+        self.last = now;
+        let people = session.game.npcs.len();
         if at == 0 && k > 0 {
-            let (scale, zoom) = ladder[k - 1];
-            let n = MEASURE_FRAMES as f64;
-            println!("view {scale} screen px to a frame px, {zoom} world px to a frame px; frame {} x {}; {} people; {:.1} ms a frame ({:.0} a second)", frame.0, frame.1, session.game.npcs.len(), (now - self.began) * 1000.0 / n, n / (now - self.began));
-            for (name, ms) in ashenfort::probe::take() {
-                println!("  {:<44}{:>7.2}", name, ms / n);
-            }
+            self.table("gliding", ladder[k - 1], frame, people);
         }
         if k >= ladder.len() {
             return false;
         }
-        (session.scale, session.cam.zoom, session.magnified) = (ladder[k].0, ladder[k].1, false);
         if at == MEASURE_WARM {
             ashenfort::probe::take();
-            self.began = now;
+            // (Taken as the frame ends: `main_loop`.)
+            self.shoot = self.shots.as_ref().map(|dir| format!("{dir}/view_{k}.png"));
+        }
+        if at == MEASURE_WARM + MEASURE_FRAMES {
+            self.table("still", ladder[k], frame, people);
+        }
+        (session.scale, session.cam.zoom, session.magnified) = (ladder[k].0, ladder[k].1, false);
+        session.paused = self.shots.is_some();
+        // (Gliding: out for half the frames, back for the other half.)
+        if at >= MEASURE_WARM + MEASURE_FRAMES {
+            let back = at >= MEASURE_WARM + MEASURE_FRAMES * 3 / 2;
+            let by = (MEASURE_GLIDE * ladder[k].1) as f32 * if back { -1.0 } else { 1.0 };
+            (session.cam.x, session.cam.y) = (session.cam.x + by, session.cam.y + by * 0.5);
         }
         self.frames += 1;
         true
@@ -519,7 +551,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     let mut scene: Option<Scene> = None;
     // (`--measure --save FILE`: that save rather than a town or a new game.)
     let measured_save = std::env::args().skip_while(|a| a != "--save").nth(1).filter(|_| ashenfort::probe::on());
-    let mut measure = Measure::default();
+    let mut measure = Measure { shots: std::env::args().skip_while(|a| a != "--shots").nth(1), ..Default::default() };
     let mut screen = match town {
         _ if measured_save.is_some() => {
             let path = measured_save.clone().unwrap_or_default();
@@ -737,6 +769,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 let input = tools.take(&input, &mut session.game, ui.w as i32, ui.h as i32, now);
                 session.painted = settings.painted && crate::painted::ready();
                 session.renderer.gpu_fog = !cpu_fog;
+                session.renderer.kept = crate::painted::ground_kept();
                 if ashenfort::probe::on() && !measure.step(session, (frame.w, frame.h)) {
                     return;
                 }
@@ -832,6 +865,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
                 session.painted = settings.painted && crate::painted::ready();
                 session.renderer.gpu_fog = !cpu_fog;
+                session.renderer.kept = crate::painted::ground_kept();
                 session.frame(&still, 0.0, &mut frame, &mut ui);
                 session.game.sounds.clear();
                 dim(&mut ui);
@@ -1030,6 +1064,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 macroquad::logging::info!("{}", line);
                 measured = (0, [0.0; 3], now);
             }
+        }
+        if let Some(path) = measure.shoot.take() {
+            get_screen_data().export_png(&path);
         }
         let span = ashenfort::probe::span("next_frame (the card's work, the swap)");
         next_frame().await;

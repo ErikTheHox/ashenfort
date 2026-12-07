@@ -7,6 +7,7 @@ mod font_atlas;
 mod font_glyphs;
 mod bubbles;
 pub mod fog;
+pub mod kept;
 mod herd;
 mod life;
 mod light;
@@ -471,6 +472,12 @@ pub struct Renderer {
     /// unfogged, and what is drawn after the fog is marked (`Frame::after`).
     /// Off for the headless pictures and the tests, which have no window.
     pub gpu_fog: bool,
+    /// Painted, the standing world is kept from frame to frame in tiles
+    /// (`ground`, `kept::Kept`), not worked out each frame: the window's,
+    /// since 2026-12-07. Then `dirt`, `woods` and `land` are empty - the
+    /// window reads `ground`'s.
+    pub kept: bool,
+    pub ground: kept::Kept,
     /// Painted, how worn each frame pixel's ground is, 0 grass to 255 bare
     /// earth (`dirt_of`): where the window paints a road. A row of the frame
     /// to a row.
@@ -509,7 +516,7 @@ pub enum Strip {
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), beasts: Vec::new(), cut: Vec::new(), gpu_fog: false }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), beasts: Vec::new(), cut: Vec::new(), gpu_fog: false, kept: false, ground: kept::Kept::default() }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -522,13 +529,17 @@ impl Renderer {
         let (wx, wy) = particles::wind(game);
         self.gust = ((self.gust.0 + wx * dt * GUST_SPEED).rem_euclid(GUST_WRAP), (self.gust.1 + wy * dt * GUST_SPEED).rem_euclid(GUST_WRAP));
         let gust = self.gust;
+        let span = crate::probe::span("masks cleared, buildings' and strips' pixels");
         frame.hollow = self.painted;
         frame.after = false;
         frame.clear_under();
-        self.dirt.resize(frame.w * frame.h, 0);
-        self.woods.resize(frame.w * frame.h, 0);
-        self.land.resize(frame.w * frame.h, 0);
-        self.cut.resize(frame.w * frame.h, 0);
+        // (Kept, the standing world is not worked out a frame at a time:
+        // no masks of the frame's size, `kept::Kept`.)
+        let keep = self.painted && self.kept;
+        let masks = if keep { 0 } else { frame.w * frame.h };
+        for mask in [&mut self.dirt, &mut self.woods, &mut self.land, &mut self.cut] {
+            mask.resize(masks, 0);
+        }
         self.placed.clear();
         self.strips.clear();
         self.figures.clear();
@@ -537,8 +548,14 @@ impl Renderer {
             painted_buildings(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.placed);
             painted_strips(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.strips);
         }
+        drop(span);
         let span = crate::probe::span("world_pass");
-        world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, [&mut self.dirt, &mut self.woods, &mut self.land], &self.cut), frame);
+        if keep {
+            self.ground.keep(game, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (frame.w, frame.h));
+            self.ground.fill(frame);
+        } else {
+            world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, [&mut self.dirt, &mut self.woods, &mut self.land], &self.cut), frame);
+        }
         drop(span);
         let span = crate::probe::span("cracks_pass");
         cracks_pass(&game.world, cam, frame);
@@ -1231,6 +1248,10 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
             continue;
         }
         placed.push(p);
+        // (Kept, a tile's own masks say where: `kept::Kept`.)
+        if cut.is_empty() {
+            continue;
+        }
         // (Its work floor - a yard - stays the frame's, with what stands on
         // it; a site's is site.)
         let site = p.built < 1.0;
@@ -1257,6 +1278,9 @@ fn painted_strips(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut
     let z = cam.zoom;
     let (x0, y0, x1, y1) = (ox as f32 - 16.0, oy as f32 - 16.0, (ox + fw as i32 * z) as f32 + 16.0, (oy + fh as i32 * z) as f32 + 16.0);
     let mut mark = |x: i32, y: i32| {
+        if cut.is_empty() {
+            return;
+        }
         let (fx, fy) = ((x - ox).div_euclid(z), (y - oy).div_euclid(z));
         if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh && cut[fy as usize * fw + fx as usize] == 0 {
             cut[fy as usize * fw + fx as usize] = 2;

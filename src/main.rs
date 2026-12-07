@@ -77,6 +77,7 @@ fn asked(args: &[String]) -> Result<Asked, String> {
         cpu_fog: {
             // (The painted trees as before 2026-12-06, to compare.)
             painted::EACH_FRAME.store(flag("--trees-each-frame"), std::sync::atomic::Ordering::Relaxed);
+            painted::GROUND_EACH_FRAME.store(flag("--ground-each-frame"), std::sync::atomic::Ordering::Relaxed);
             flag("--cpu-fog")
         },
     })
