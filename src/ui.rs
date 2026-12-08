@@ -1269,6 +1269,10 @@ pub struct Session {
     /// Those lines this frame, as (x0, y0, x1, y1) on the world's frame,
     /// drawn one screen pixel thin over it by the window (`app.rs`).
     pub links: Vec<[f32; 4]>,
+    /// Painted, the footprints marked this frame (in hand, a site, the
+    /// buildings of a kind): smooth, drawn by the window at the screen's own
+    /// pixels over the world's frame (`app.rs`), not a world pixel at a time.
+    pub smooth: std::cell::RefCell<crate::render::Smooth>,
     /// The company picked out (its id): its soldiers marked, its order menu
     /// at the bottom left.
     pub picked: Vec<u32>,
@@ -1605,6 +1609,7 @@ impl Session {
             watched: None,
             linked: None,
             links: Vec::new(),
+            smooth: Default::default(),
             picked: Vec::new(),
             debug: false,
             hire_size: HIRE_SIZE,
@@ -3281,6 +3286,7 @@ impl Session {
         self.keep_pinned(&open);
         // The world, and over it what the land offers and the ghost of what
         // is being placed - drawn at the world's own scale.
+        *self.smooth.borrow_mut() = Default::default();
         let mut zoomed = std::mem::replace(&mut self.zoomed, Frame::new(1, 1));
         let hovered = if over_ui { None } else { self.game.building_at(wx, wy) };
         let hovered_building = hovered.and_then(|i| self.game.buildings[i as usize].as_ref());
@@ -5634,6 +5640,9 @@ impl Session {
         if cx + r < 0 || cy + r < 0 || cx - r >= fw as i32 || cy - r >= fh as i32 {
             return;
         }
+        if self.smooth_footprint(pose, frame, pose.radius() + 1.0, [240, 222, 170], 28, (220, true), |u, v| pose.parts().iter().any(|p| p.holds(u, v, 0.0))) {
+            return;
+        }
         let inside = |fx: i32, fy: i32| {
             let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
             pose.contains(wx, wy, 0.0)
@@ -5651,6 +5660,51 @@ impl Session {
                 }
             }
         }
+    }
+
+    /// Painted, a footprint (`inside`, in its own u and v, no further than
+    /// `reach` from its middle either way) handed to the
+    /// window to draw smooth (`render::Smooth`): filled `fill` strong, its
+    /// edge `edge` strong (none at 0), half a frame pixel thick, dashed or
+    /// not as the frame's were. False when not painted: the caller draws it
+    /// into the frame.
+    fn smooth_footprint(&self, pose: &Pose, frame: &Frame, reach: f32, colour: [u8; 3], fill: u32, edge: (u32, bool), inside: impl Fn(f32, f32) -> bool) -> bool {
+        if !self.renderer.painted {
+            return false;
+        }
+        let (ox, oy) = self.cam.origin(frame.w, frame.h);
+        let (z, m) = (self.cam.zoom as f32, if self.magnified { 2.0 } else { 1.0 });
+        let at = |(u, v): (f32, f32)| {
+            let (x, y) = pose.world(u, v);
+            ((x - ox as f32) / z, (y - oy as f32) / z)
+        };
+        // (Off the frame: nothing.)
+        let (cx, cy) = at((0.0, 0.0));
+        let r = (reach + 2.0) / z;
+        if cx + r < 0.0 || cy + r < 0.0 || cx - r > frame.w as f32 || cy - r > frame.h as f32 {
+            return true;
+        }
+        let mut smooth = self.smooth.borrow_mut();
+        let crate::render::Smooth { fills, edges } = &mut *smooth;
+        // (Half a frame pixel apart: two screen pixels at the nearest view.)
+        let step = 0.5 * z / m;
+        crate::render::smooth_shape(
+            reach,
+            step,
+            inside,
+            |t| {
+                let [a, b, c] = t.map(at);
+                fills.push(([a.0, a.1, b.0, b.1, c.0, c.1], colour, fill));
+            },
+            |a, b| {
+                let (a, b) = (at(a), at(b));
+                // (Dashed: on for two frame pixels, off for two, along x + y.)
+                if edge.0 > 0 && !(edge.1 && ((a.0 + b.0 + a.1 + b.1) / 2.0).floor().rem_euclid(4.0) >= 2.0) {
+                    edges.push(([a.0, a.1, b.0, b.1], colour, edge.0, 0.5));
+                }
+            },
+        );
+        true
     }
 
     fn draw_ghost(&self, pose: &Pose, ok: bool, frame: &mut Frame) {
@@ -5671,6 +5725,20 @@ impl Session {
         let front = pose.front();
         let r = ((pose.radius() + 6.0) / z).ceil() as i32 + 1;
         let (cx, cy) = self.cam.to_frame(fw, fh, pose.x, pose.y);
+        // (Painted: smooth, by the window - the door's stub too.)
+        let parts = pose.parts();
+        let held = |u: f32, v: f32| {
+            let some = if pose.kind == Kind::Farm && !whole { &parts[..1] } else if pose.kind == Kind::Logistics { &parts[..2] } else { &parts[..] };
+            some.iter().any(|p| p.holds(u, v, 0.0))
+        };
+        let smooth = self.smooth_footprint(pose, frame, pose.radius() + 1.0, color, 120, (0, false), held);
+        if smooth && !matches!(pose.kind, Kind::FirePit | Kind::Bridge | Kind::PowderMine) && !pose.kind.is_yard() {
+            let w = z.max(1.0);
+            let stub = |u: f32, v: f32| u.abs() < w && v > front && v < front + 5.0 && !held(u, v);
+            self.smooth_footprint(pose, frame, front + 6.0, [255, 240, 200], 170, (0, false), stub);
+        }
+        // (Not painted: a world pixel at a time, into the frame.)
+        let r = if smooth { -1 } else { r };
         for fy in cy - r..=cy + r {
             for fx in cx - r..=cx + r {
                 let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);

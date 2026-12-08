@@ -3557,8 +3557,22 @@ Per frame:
    `Pose::local`, so at any angle), on bare ground only, and a dark stake at every corner of the
    outline - a rectangular part's corner no other part holds, eight round a disc or an octagon;
    zoomed out past 2 the cord alone, unbroken. Not kinds laid in lengths, bridges, stacks or a
-   camp's pieces. Painted, the cord is blended onto the open frame and shows over the painting,
-   as smoke does. Then horses, carts,
+   camp's pieces. Painted (since 2026-12-08, the owner: "borders of buildings are still low
+   poly ... when it being build / placed"; before, the cord was blended onto the open frame a
+   world pixel at a time and stair-stepped round a turned site), none of it is the frame's: the
+   cord and the stakes go to `Renderer::smooth` (`render::Smooth`) - the cord as short lines
+   along the footprint grown by half a pixel (`render::smooth_shape`, below), `CORD_WIDE` thick,
+   dashed by `Pose::local` as before, a stake as a small square turned with the building, both
+   in the hour's light (`Pal::ambient`) - and the window draws them at the screen's own pixels.
+   The same for the interface's marks (`ui::Session::smooth`): a building in hand, the buildings
+   marked (its kind's while one is in hand, a card's, the demolish tool's), the door's stub, and
+   a site's outline under the trees, filled and edged smooth instead of blended into the frame
+   (`Session::smooth_footprint`); not painted, all of it is drawn into the frame as before.
+   `smooth_shape` walks marching squares half a frame pixel apart (a quarter of a world pixel at
+   the nearest view) over the shape in the building's own u and v, finds each crossing by
+   halving the square's side (so a straight edge comes out straight however the building is
+   turned), fills each square's inside and joins a row's run of whole squares into one piece.
+   The window draws both lists after the frame, before the painted people. Then horses, carts,
    sails, the piles in the yards, the machines, boats and flags.
    Carts and horses are drawn with `sprite`, which turns every screen pixel back into the
    thing's own terms, so they are solid at any angle; `trail` places a cart along the way its

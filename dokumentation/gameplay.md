@@ -427,7 +427,7 @@ to the other side, mirrored), and pressing and dragging aims the door (a drag of
 more from where the mouse went down; a click that slips, or the view moving, turns nothing).
 Nothing is turned for you but a house beside others, which settles into their row (`J` turns that off,
 Shift while it is held), and a tower set on a wall. Villagers build it in stages, using up wood as they
-go; with no wood the work stops. **A site is staked out** from the moment it is marked till it stands (the owner, 2026-12-06: a building going up had no edge to see, least of all painted): a pale dashed cord round its footprint and a stake at every corner, in both looks; from far off the cord alone. Trees felled to clear a site count toward its timber. Building takes
+go; with no wood the work stops. **A site is staked out** from the moment it is marked till it stands (the owner, 2026-12-06: a building going up had no edge to see, least of all painted): a pale dashed cord round its footprint and a stake at every corner, in both looks; from far off the cord alone. In the painted world (since 2026-12-08) the cord, the stakes and the marks of a building in hand are drawn smooth, straight along a turned building, not in steps of the world's pixels. Trees felled to clear a site count toward its timber. Building takes
 time: a house is under half a day's work for three people, and the trades' buildings, stores and bridges
 take two to four times as long.
 

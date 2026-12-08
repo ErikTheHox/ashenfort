@@ -19,11 +19,11 @@ use ashenfort::ui::scroll::Hit as ScrollHit;
 use ashenfort::ui::sounds::SoundList;
 use ashenfort::ui::tools::{Figures, Tools};
 use ashenfort::ui::{Input, Key, Session};
-use macroquad::color::{BLACK, WHITE};
+use macroquad::color::{Color, BLACK, WHITE};
 use macroquad::input::{get_last_key_pressed, is_key_down, is_key_pressed, is_mouse_button_down, is_mouse_button_pressed, is_mouse_button_released, mouse_position, mouse_wheel, KeyCode, MouseButton};
 use macroquad::material::gl_use_default_material;
 use macroquad::math::vec2;
-use macroquad::shapes::draw_line;
+use macroquad::shapes::{draw_line, draw_triangle};
 use macroquad::texture::{draw_texture_ex, get_screen_data, DrawTextureParams};
 use macroquad::time::{get_frame_time, get_time};
 use macroquad::window::{clear_background, next_frame, screen_dpi_scale, screen_height, screen_width, set_fullscreen, Conf};
@@ -1073,6 +1073,23 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             _ => draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() }),
         }
         gl_use_default_material();
+        // Painted, what is drawn smooth at the screen's own pixels
+        // (`render::Smooth`): a site's cord and stakes, a footprint in hand or
+        // marked - under the people, as the frame's were.
+        if let Screen::Playing { session, .. } = &screen
+            && session.renderer.painted
+        {
+            let s = scale / dpi * if session.magnified { 2.0 } else { 1.0 };
+            let colour = |c: [u8; 3], a: u32| Color::from_rgba(c[0], c[1], c[2], a.min(255) as u8);
+            for smooth in [&session.renderer.smooth, &*session.smooth.borrow()] {
+                for &(t, c, a) in &smooth.fills {
+                    draw_triangle(vec2(t[0] * s, t[1] * s), vec2(t[2] * s, t[3] * s), vec2(t[4] * s, t[5] * s), colour(c, a));
+                }
+                for &(l, c, a, wide) in &smooth.edges {
+                    draw_line(l[0] * s, l[1] * s, l[2] * s, l[3] * s, (wide * s).max(1.5 / dpi), colour(c, a));
+                }
+            }
+        }
         // The people, painted, over the frame where it left them out.
         if let Screen::Playing { session, .. } = &screen
             && let Some(painter) = painter.as_ref().filter(|_| session.renderer.painted)

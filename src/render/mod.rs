@@ -454,6 +454,104 @@ pub fn view_ladder(pixel: u32, finest: u32) -> [(u32, i32); ZOOMS.len()] {
     })
 }
 
+/// Painted, what is drawn smooth over the world's frame by the window at the
+/// screen's own pixels, not a world pixel at a time (the owner, 2026-12-08:
+/// "borders of buildings are still low poly ... when it being build /
+/// placed"): a site's cord and stakes (`life::site_stakes_pass`), a
+/// footprint in hand or marked (`ui::Session::smooth`). Triangles filled and
+/// lines (their width), on the frame as drawn before it is magnified, each
+/// with its colour and how strong (0 to 256, as `Frame::blend`).
+#[derive(Default)]
+pub struct Smooth {
+    pub fills: Vec<([f32; 6], [u8; 3], u32)>,
+    pub edges: Vec<([f32; 4], [u8; 3], u32, f32)>,
+}
+
+/// A shape (`inside`, in a building's own u and v) as smooth pieces, for
+/// the window to draw at the screen's own pixels (the painted world: a
+/// footprint marked or in hand, the owner, 2026-12-08: "borders of
+/// buildings are still low poly ... when it being build / placed"): its
+/// inside as triangles (`fill`) and its edge as short lines (`edge`), over
+/// the square `reach` round its middle, by marching squares `step` apart,
+/// each crossing found by halving the side it lies on, so a straight edge
+/// comes out straight however the building is turned. A row's run of
+/// squares wholly inside is one piece.
+pub fn smooth_shape(reach: f32, step: f32, inside: impl Fn(f32, f32) -> bool, mut fill: impl FnMut([(f32, f32); 3]), mut edge: impl FnMut((f32, f32), (f32, f32))) {
+    let n = ((2.0 * reach / step).ceil() as usize).clamp(1, 1024);
+    let at = |i: usize| -reach + i as f32 * step;
+    // (The same crossing from either square beside it: from its lower end.)
+    let cross = |a: (f32, f32), b: (f32, f32)| {
+        let (a, b) = if (a.1, a.0) <= (b.1, b.0) { (a, b) } else { (b, a) };
+        let ia = inside(a.0, a.1);
+        let (mut lo, mut hi) = (0.0f32, 1.0f32);
+        for _ in 0..10 {
+            let t = (lo + hi) / 2.0;
+            if inside(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t) == ia {
+                lo = t;
+            } else {
+                hi = t;
+            }
+        }
+        let t = (lo + hi) / 2.0;
+        (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+    };
+    let mut above: Vec<bool> = (0..=n).map(|i| inside(at(i), at(0))).collect();
+    let mut below = vec![false; n + 1];
+    for j in 0..n {
+        let (v0, v1) = (at(j), at(j + 1));
+        for (i, b) in below.iter_mut().enumerate() {
+            *b = inside(at(i), v1);
+        }
+        let mut run: Option<usize> = None;
+        for i in 0..=n {
+            let whole = i < n && above[i] && above[i + 1] && below[i] && below[i + 1];
+            if whole {
+                run.get_or_insert(i);
+                continue;
+            }
+            if let Some(r) = run.take() {
+                let (u0, u1) = (at(r), at(i));
+                fill([(u0, v0), (u1, v0), (u1, v1)]);
+                fill([(u0, v0), (u1, v1), (u0, v1)]);
+            }
+            if i == n || !(above[i] || above[i + 1] || below[i] || below[i + 1]) {
+                continue;
+            }
+            // (Round the square, the corners inside and the crossings.)
+            let (u0, u1) = (at(i), at(i + 1));
+            let corners = [((u0, v0), above[i]), ((u1, v0), above[i + 1]), ((u1, v1), below[i + 1]), ((u0, v1), below[i])];
+            let mut poly: Vec<(f32, f32)> = Vec::with_capacity(8);
+            let mut crossings: Vec<(f32, f32)> = Vec::with_capacity(4);
+            for k in 0..4 {
+                let (p, inp) = corners[k];
+                let (q, inq) = corners[(k + 1) % 4];
+                if inp {
+                    poly.push(p);
+                }
+                if inp != inq {
+                    let c = cross(p, q);
+                    poly.push(c);
+                    crossings.push(c);
+                }
+            }
+            for k in 1..poly.len().saturating_sub(1) {
+                fill([poly[0], poly[k], poly[k + 1]]);
+            }
+            // (Two corners across from each other inside: the edges either
+            // side of the square's middle, which the inside joins.)
+            if crossings.len() == 4 && !corners[0].1 {
+                edge(crossings[1], crossings[2]);
+                edge(crossings[3], crossings[0]);
+            } else {
+                for pair in crossings.chunks_exact(2) {
+                    edge(pair[0], pair[1]);
+                }
+            }
+        }
+        std::mem::swap(&mut above, &mut below);
+    }
+}
+
 /// The frame's pixels that lie on the map, across and down, for a frame
 /// `fw` x `fh` over a map `size` across: from far out most of a frame is the
 /// dark beyond the map's edges, which no pass works out pixel by pixel
@@ -550,6 +648,9 @@ pub struct Renderer {
     /// ground and the trees' crowns are left as holes in the frame
     /// (`Frame::hollow`), for the window to paint under it.
     pub painted: bool,
+    /// Painted, a site's cord and stakes this frame, drawn smooth by the
+    /// window (`Smooth`).
+    pub smooth: Smooth,
     /// The fog of war is drawn by the window's graphics card (`fog_shade.rs`,
     /// since 2026-12-06), not by `fog::fog_pass`: the frame is left
     /// unfogged, and what is drawn after the fog is marked (`Frame::after`).
@@ -605,7 +706,7 @@ pub enum Strip {
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), beasts: Vec::new(), cut: Vec::new(), gpu_fog: false, kept: false, ground: kept::Kept::default(), lamps: Vec::new(), dim: 1.0 }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, smooth: Smooth::default(), dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), beasts: Vec::new(), cut: Vec::new(), gpu_fog: false, kept: false, ground: kept::Kept::default(), lamps: Vec::new(), dim: 1.0 }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
@@ -653,6 +754,7 @@ impl Renderer {
         self.strips.clear();
         self.figures.clear();
         self.beasts.clear();
+        self.smooth = Smooth::default();
         if self.painted {
             painted_buildings(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.placed);
             painted_strips(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.strips);
@@ -674,7 +776,7 @@ impl Renderer {
         let mut beasts = (self.painted && cam.zoom == 1).then_some(&mut self.beasts);
         life::clutter_pass(game, cam, &pal, self.painted, beasts.as_deref_mut(), frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
-        life::site_stakes_pass(game, cam, &pal, frame);
+        life::site_stakes_pass(game, cam, &pal, self.painted.then_some(&mut self.smooth), frame);
         animals_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
         horses_pass(game, cam, self.time, dt, &mut self.gin, beasts.as_deref_mut(), frame);
         camps_pass(game, cam, flicker, frame);
