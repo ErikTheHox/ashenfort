@@ -303,6 +303,16 @@ pub const THING_ANVIL: u8 = 24;
 pub const THING_MUSHROOM_RACKS: u8 = 25;
 pub const THING_KILN_WOOD: u8 = 26;
 pub const THING_KILN_MOUND: u8 = 27;
+/// `THING` too (2026-12-08): on a smithy's work floor the rack of tools, on
+/// a weaponsmith's its grindstone and its stand of mail.
+pub const THING_TOOL_RACK: u8 = 28;
+pub const THING_GRINDSTONE: u8 = 29;
+pub const THING_MAIL_STAND: u8 = 30;
+/// `Beast::kind`: a straight side of a yard's rail of planks (`pick` 0) or
+/// of a work floor's split rail (1), a painted strip laid along `heading`
+/// from its middle: `lift` world pixels long, `scale` across (2026-12-08,
+/// `render::whole_rails`).
+pub const RAIL: u8 = 20;
 
 /// The heading (radians, 0 east, y down) of a facing.
 pub fn heading(face: u8) -> f32 {

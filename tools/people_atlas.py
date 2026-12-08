@@ -24,7 +24,8 @@ ORDER = ["body", "head", "hand", "axe", "logs", "bones", "skull", "bony_hand", "
          "boat", "boat_manned", "upturned", "nets", "hen", "dog", "dog_lying",
          "open_crate", "crate", "loose_heap", "barrel_top", "loaves", "ingots",
          "bench", "washing_line", "hay_bale", "trough", "woodpile", "chopping_block", "hive", "ale_table",
-         "log_seat", "smoking_rack", "anvil", "kiln_wood", "kiln_mound", "mushroom_racks"]
+         "log_seat", "smoking_rack", "anvil", "kiln_wood", "kiln_mound", "mushroom_racks",
+         "tool_rack", "grindstone", "mail_stand", "plank_rail", "split_rail"]
 CELL = 128
 
 

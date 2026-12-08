@@ -1423,6 +1423,17 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
                 }
             }
         });
+        // (A rail's sides painted whole, `whole_rails`: their pixels open.)
+        let mut whole = [true; 5];
+        b.pose.rails(|x, y, _, _, side, _| {
+            whole[side as usize] &= game.world.inside(x, y) && RAIL_COVER.contains(&game.world.cover[game.world.idx(x as usize, y as usize)]);
+        });
+        b.pose.rails(|x, y, _, _, side, _| {
+            let (fx, fy) = (x - ox, y - oy);
+            if whole[side as usize] && fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
+                cut[fy as usize * fw + fx as usize] = 5;
+            }
+        });
     }
 }
 
@@ -1450,6 +1461,7 @@ fn whole_things(w: &World, pose: &Pose, mut f: impl FnMut(Thing, bool, &[(i32, i
     }
     pose.anvil(|x, y| all.push((u16::MAX, Thing::Anvil, pose.yard_turned(), (x, y), stamped(x, y, &[M_ORE]))));
     pose.mushroom_racks(|x, y| all.push((u16::MAX - 5, Thing::MushroomRacks, false, (x, y), stamped(x, y, &[M_FRAME, M_LOGS, M_LIME, M_RUST, M_YARD]))));
+    pose.floor_things(|x, y, n, thing, across, m| all.push((u16::MAX - 20 + n, thing, across, (x, y), stamped(x, y, m))));
     let mut px = Vec::new();
     for run in all.chunk_by(|a, b| a.0 == b.0) {
         if run.iter().all(|p| p.4) {
@@ -1502,11 +1514,55 @@ fn things_pass(game: &Game, cam: &Camera, (fw, fh): (usize, usize), out: &mut Ve
                 Thing::SmokingRack => (figure::THING_RACK, 7.0, 120.0, PI, None),
                 Thing::Anvil => (figure::THING_ANVIL, 2.0, 120.0, 0.0, None),
                 Thing::MushroomRacks => (figure::THING_MUSHROOM_RACKS, 13.0, 117.0, PI, None),
+                Thing::Quench => (figure::THING_TROUGH, 4.0, 120.0, 0.0, None),
+                Thing::Coal => (figure::GOOD_HEAP, 2.0, 112.0, 0.0, Some(load_tone(Cargo::Coal))),
+                Thing::ToolRack => (figure::THING_TOOL_RACK, 5.0, 120.0, 0.0, None),
+                Thing::Grindstone => (figure::THING_GRINDSTONE, 3.0, 112.0, 0.0, None),
+                Thing::MailStand => (figure::THING_MAIL_STAND, 1.0, 100.0, 0.0, None),
+                Thing::OreHeap => (figure::GOOD_HEAP, 2.0, 112.0, 0.0, Some(load_tone(Cargo::IronOre))),
+                Thing::Slag => (figure::GOOD_HEAP, 2.0, 112.0, 0.0, Some([104, 98, 92])),
             };
             let heading = p.dy.atan2(p.dx) - if across { FRAC_PI_2 } else { 0.0 } + turn;
             let scale = (long + 0.3) * 128.0 / wide;
             out.push(figure::Beast { x: sx / n, y: sy / n, heading, kind: figure::THING, pick, scale, load, lift: 0.0, club: 0.0 });
         });
+        // Its rails (`whole_rails`): a painted strip along each straight
+        // side, as long and as thick as the frame's pixels of it.
+        whole_rails(&game.world, p, |split, (u0, u1), (v0, v1)| {
+            let (along_u, (along, across)) = if u1 - u0 >= v1 - v0 { (true, (u1 - u0, v1 - v0)) } else { (false, (v1 - v0, u1 - u0)) };
+            let (x, y) = p.world((u0 + u1) / 2.0, (v0 + v1) / 2.0);
+            let (ax, ay) = if along_u { p.world(1.0, 0.0) } else { p.world(0.0, 1.0) };
+            let heading = (ay - p.y).atan2(ax - p.x);
+            out.push(figure::Beast { x, y, heading, kind: figure::RAIL, pick: split as u8, scale: across + 1.0, load: None, lift: along + 1.0, club: 0.0 });
+        });
+    }
+}
+
+/// What the frame stamps as a rail of a yard or a work floor
+/// (`Pose::rails`).
+const RAIL_COVER: [u8; 6] = [M_PLANK, M_PLANK + 1, M_PLANK + 2, M_FRAME, M_LOGS, M_STAKE];
+
+/// Calls `f(split, (u0, u1), (v0, v1))` for each straight side of a yard's
+/// or a work floor's rail (`Pose::rails`) whose pixels all lie on the map
+/// as stamped (none charred or under another building): which rail, and
+/// how far its pixels' middles reach in the building's terms.
+fn whole_rails(w: &World, pose: &Pose, mut f: impl FnMut(bool, (f32, f32), (f32, f32))) {
+    let mut sides: [(bool, bool, [f32; 4]); 5] = [(true, false, [f32::MAX, f32::MIN, f32::MAX, f32::MIN]); 5];
+    let mut any = false;
+    pose.rails(|x, y, u, v, side, split| {
+        let s = &mut sides[side as usize];
+        s.0 &= w.inside(x, y) && RAIL_COVER.contains(&w.cover[y as usize * w.size + x as usize]);
+        s.1 = split;
+        s.2 = [s.2[0].min(u), s.2[1].max(u), s.2[2].min(v), s.2[3].max(v)];
+        any = true;
+    });
+    if !any {
+        return;
+    }
+    for &(whole, split, [u0, u1, v0, v1]) in &sides {
+        if whole && u0 <= u1 {
+            f(split, (u0, u1), (v0, v1));
+        }
     }
 }
 

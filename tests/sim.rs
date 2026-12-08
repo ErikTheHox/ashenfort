@@ -17349,3 +17349,49 @@ fn painted_kilns_are_left_to_the_window() {
         assert_ne!(plain[i], left[i], "{state}: the frame drew the kiln over the painting");
     }
 }
+
+/// With the painting on (F3), at the nearest view, a yard's rail of planks
+/// and a work floor's split rail are left to the window side by side
+/// (`figure::RAIL`), and what stands on a smithy's, a weaponsmith's and a
+/// smelter's work floor (`figure::THING`; 2026-12-08): the frame leaves
+/// their pixels open. With the painting off it draws them.
+#[test]
+fn painted_rails_and_work_floors_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    let cases = [
+        (Kind::Yard, 4, false, vec![]),
+        (Kind::StorageYard, 4, false, vec![]),
+        (Kind::Smithy, 2, true, vec![figure::THING_TROUGH, figure::THING_TOOL_RACK, figure::GOOD_HEAP]),
+        (Kind::Weaponsmith, 2, true, vec![figure::THING_TROUGH, figure::THING_GRINDSTONE, figure::THING_MAIL_STAND]),
+        (Kind::Smelter, 2, true, vec![figure::GOOD_HEAP]),
+        (Kind::Carpenter, 2, true, vec![]),
+    ];
+    for (kind, sides, split, want) in cases {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.place_built(pose(Kind::TownHall, 40.0, 40.0, 0.0, 1.0)).unwrap();
+        let at = game.place_built(pose(kind, 128.5, 128.5, 0.0, 1.0)).unwrap();
+        let draw = |painted: bool| {
+            let mut r = Renderer::new();
+            r.painted = painted;
+            let mut frame = Frame::new(128, 128);
+            r.render(&game, &Camera { x: 128.0, y: 128.0, zoom: 1 }, &mut frame, 0.0);
+            (frame.px, r.beasts.clone())
+        };
+        let ((plain, none), (left, given)) = (draw(false), draw(true));
+        assert!(none.is_empty(), "{kind:?}: unpainted, the window was given some");
+        let rails: Vec<_> = given.iter().filter(|b| b.kind == figure::RAIL).collect();
+        assert_eq!(rails.len(), sides, "{kind:?}: its rail's sides");
+        assert!(rails.iter().all(|b| (b.pick == 1) == split && b.lift > 3.0), "{kind:?}: a rail the wrong kind or short");
+        let things: Vec<u8> = given.iter().filter(|b| b.kind == figure::THING).map(|b| b.pick).collect();
+        assert!(want.iter().all(|w| things.contains(w)), "{kind:?}: the window was given {things:?}, not all of {want:?}");
+        let p = game.buildings[at as usize].as_ref().unwrap().pose;
+        let mut shut = Vec::new();
+        p.rails(|x, y, _, _, _, _| {
+            let i = (y - 64) as usize * 128 + (x - 64) as usize;
+            if !(plain[i][3] == 255 && left[i][3] < 200) {
+                shut.push((x, y));
+            }
+        });
+        assert!(shut.is_empty(), "{kind:?}: the frame did not leave its rail open at {shut:?}");
+    }
+}
