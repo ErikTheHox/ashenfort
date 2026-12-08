@@ -5454,6 +5454,9 @@ pull latest and build it
   (The Windows build of main with PR #403, cross-built here (tools/build.sh windows-x64) and laid over ashenfort.exe in the repository's root; the main checkout left as it was, on another session's branch)
 build me a new oen even if is old
   (Built again from main as it stood - nothing in the game changed since PR #403 - and laid over ashenfort.exe)
+what is a "laier" in this game i found one an anhilalated it?
+  (Told: a group of the dead asleep on the map - on ore, in camps, small groups in the woods - woken by soldiers near or by noise; cleared, gone for good, its ground free to build on and a stack of goods left)
+drop the system message for it it is to low level
 
 == Session dc97f12b (2026-12-08) ==
 in ashenfort, make house farm slowly die during the fall and completely be gone during winter as nothing grows
@@ -6343,3 +6346,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-08 20:00 UTC  PR #404: Chat history - pull latest and build it: the Windows build of main with PR #403, made here
 2026-12-08 20:07 UTC  PR #405: Chat history - a new build asked for even if old: main built again here, nothing new in the game since PR #403
 2026-12-08 20:10 UTC  PR #406: Kitchen gardens follow the year - coming up one by one through spring, browning, shrivelling and gone through autumn, bare earth all winter; their food unchanged
+2026-12-08 20:23 UTC  PR #407: No notice for a lair found - A LAIR FOUND taken out, too small a thing for a notice

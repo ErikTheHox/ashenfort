@@ -282,7 +282,8 @@ other castle-building games; the rules are our own.
     after each blow it fights as one sent with Ctrl, and goes on after (`Company::struck`). Its
     bows still shoot in passing.
     **Notices** (since 2026-12-05): a company struck out of the view - "1ST MILITIA UNDER ATTACK",
-    again only after 30 s unstruck - and a lair found ("A LAIR FOUND"); a click on one takes the
+    again only after 30 s unstruck (a lair found was told of too, "A LAIR FOUND", till 2026-12-08:
+    taken out, the owner's - "to low level"); a click on one takes the
     view there, and while it is up a red ring marks the place on the minimap, as for the dead's
     raid notice (`Session::war_notes`). As Age of Empires and StarCraft: told when attacked, not
     for every one of the dead seen.
