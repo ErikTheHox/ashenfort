@@ -5443,6 +5443,8 @@ now we need to handle a long wall then the player decided to add a prtrusion to 
   (The save is on the owner's PC, not on the VM. Asked: 1 rebuild the I with a U here or wait for the save; 2 walls already built in a save too, or only new joins; 3 which overlaps. Answers: rebuild it here; built walls too; where a wall's end sits on another wall and where two ends meet at a sharp turn, not crossings.)
 build it
   (The Windows build of main with PR #400, made by GitHub by hand - Actions > Build, run 48002369464: this session is on the VM, which has no way to put a file on the owner's PC; no tag, no release, the site untouched)
+pull latest and build it
+  (Pulled: nothing in the game had changed since the build of an hour before - only the chat history and the token count - so no second build was made; the owner was pointed to run 48002369464 again)
 
 == What came of it: pull requests merged into main ==
 
@@ -6323,3 +6325,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-07 23:22 UTC  PR #399: Walls, a tower on a turret - a tower in hand over a corner's turret is set exactly on it, its door in the corner's inside; a turret where a wall runs on from another's end at a sharp turn; the painted window shows the turrets
 2026-12-08 00:01 UTC  PR #400: Walls, a small tower where a wall is added onto another - a whole turret where a wall's end sits on another wall (a long wall with a U added: one at each foot), the standing wall never opened and left as it was when the added wall is pulled down; joined walls of an older save get theirs on loading
 2026-12-08 06:33 UTC  PR #401: Chat history - the build of main asked for after PR #400, made by GitHub by hand
+2026-12-08 16:43 UTC  PR #402: Chat history - pull latest and build it: nothing new in the game since the last build, none made
