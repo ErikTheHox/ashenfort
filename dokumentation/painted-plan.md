@@ -221,7 +221,22 @@ Screenshots in [painted/](painted/README.md).
   the painting (people, animals, boats, the goods on yards and the things by the doors painted
   since: `npc-fidelity-plan.md`).
 
-## Where it shows
+## Kilns, racks, rails and work floors (2026-12-08)
+
+The owner, 2026-12-08: "lets fix "charcol burner" its texture is not up to date, we need high
+resolution and we need it also for the "mushroom farms" outside area ... yard has also some low
+resolution and smiths outdoors area as well". What still lay as the frame's pixels over the
+painting there is painted at the nearest view, as the goods and the things by the doors are
+(`npc-fidelity-plan.md`; pictures in `people.png`, plans in `tools/people_plans.py`):
+
+- **A charcoal kiln** (`kilns_pass`): its wood stacked - billets on end in rings round a flue -
+  as wide as the frame's stack as it fills; earthed over and burning, a dome of earth and turf
+  sods with embers in its vents and a dull glow at night (a lamp, `light.rs`); burnt out, its coal
+  a loose heap tinted to coal, as wide as the frame's. Each casts its shadow.
+- **A mushroom farm's racks** (`Pose::mushroom_racks`, `Thing::MushroomRacks`): both racks one
+  picture - the poles behind, seven logs leaned on each, white and brown caps - laid over the 13
+  by 7 pixels the frame stamps, which it leaves open (`whole_things`).
+
 
 At every zoom step, and magnified (since 2026-12-05). Close in each standing tree is its own
 picture; from `config::FOREST_ZOOM` (4 world pixels to a frame pixel: at pixel size 4 the last

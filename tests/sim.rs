@@ -16867,6 +16867,7 @@ fn painted_yard_things_are_left_to_the_window() {
         (Kind::Stable, vec![figure::THING_TROUGH, figure::THING_HAY]),
         (Kind::Farm, vec![figure::THING_HAY, figure::GOOD_BARREL]),
         (Kind::Warehouse, vec![figure::GOOD_CRATE, figure::GOOD_BARREL]),
+        (Kind::MushroomFarm, vec![figure::THING_MUSHROOM_RACKS]),
     ];
     for (kind, want) in cases {
         let mut game = Game::with_world(World::blank(256), 1);
@@ -16901,11 +16902,15 @@ fn painted_yard_things_are_left_to_the_window() {
         });
         pieces.push((0, Vec::new(), true));
         p.anvil(|x, y| pieces.last_mut().unwrap().1.push((y - 64) as usize * 128 + (x - 64) as usize));
+        p.mushroom_racks(|x, y| pieces.last_mut().unwrap().1.push((y - 64) as usize * 128 + (x - 64) as usize));
         let open: Vec<usize> = pieces.iter().filter(|l| l.2).flat_map(|l| l.1.iter().copied()).collect();
         let ((plain, none), (left, looks)) = (draw(false), draw(true));
         assert!(none.is_empty(), "{kind:?}: unpainted, {none:?} were left to the window");
         assert!(want.iter().all(|w| looks.contains(w)), "{kind:?}: painted, the window was given {looks:?}, not all of {want:?}");
-        assert!(!open.is_empty() && open.iter().all(|&i| plain[i][3] == 255 && left[i][3] == 0), "{kind:?}: the frame did not leave its things' {} pixels open", open.len());
+        // (Open: a hole, or one with a shade blended onto it - a mushroom
+        // farm's hut casts its shadow on a rack's corner - never solid.)
+        let shut: Vec<_> = open.iter().filter(|&&i| !(plain[i][3] == 255 && left[i][3] < 200)).map(|&i| (i % 128, i / 128, plain[i][3], left[i][3])).collect();
+        assert!(!open.is_empty() && shut.is_empty(), "{kind:?}: the frame did not leave its things' {} pixels open: {shut:?}", open.len());
     }
 }
 
@@ -17308,5 +17313,39 @@ fn painted_fires_are_the_pictures_own() {
         game.world.cover[i] = M_ASH;
         let charred = draw(&game, true);
         assert_ne!(charred[(y - 64) as usize * 128 + (x - 64) as usize][3], 0, "{kind:?}: charred ash left open");
+    }
+}
+
+/// With the painting on (F3), at the nearest view, a charcoal kiln is left
+/// to the window (2026-12-08): its wood stacked, earthed over and burning,
+/// and its coal a loose heap tinted to it - none of it the frame's pixels;
+/// with the painting off the frame draws it.
+#[test]
+fn painted_kilns_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    for (state, want) in [(0, figure::THING_KILN_WOOD), (1, figure::THING_KILN_MOUND), (2, figure::GOOD_HEAP)] {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.place_built(pose(Kind::TownHall, 40.0, 40.0, 0.0, 1.0)).unwrap();
+        let at = game.place_built(pose(Kind::CharcoalBurner, 128.5, 140.5, 0.0, 1.0)).unwrap();
+        let b = game.buildings[at as usize].as_mut().unwrap();
+        match state {
+            0 => b.input = KILN_WOOD as u8,
+            1 => b.kiln = 500,
+            _ => b.stored = KILN_COAL as u8,
+        }
+        let (kx, ky) = b.pose.world(0.0, -17.0);
+        let draw = |painted: bool| {
+            let mut r = Renderer::new();
+            r.painted = painted;
+            let mut frame = Frame::new(128, 128);
+            r.render(&game, &Camera { x: 128.0, y: 128.0, zoom: 1 }, &mut frame, 0.0);
+            (frame.px, r.beasts.iter().filter(|b| b.kind == figure::GOOD).map(|b| (b.pick, b.x, b.y)).collect::<Vec<_>>())
+        };
+        let ((plain, none), (left, given)) = (draw(false), draw(true));
+        assert!(none.is_empty(), "{state}: unpainted, {none:?} were given the window");
+        assert!(given.iter().any(|&(p, x, y)| p == want && (x - kx).abs() < 0.5 && (y - ky).abs() < 0.5), "{state}: painted, the window was given {given:?}");
+        // (Its middle: the frame's pixel unpainted, left as it lies painted.)
+        let i = (ky as usize - 64) * 128 + (kx as usize - 64);
+        assert_ne!(plain[i], left[i], "{state}: the frame drew the kiln over the painting");
     }
 }

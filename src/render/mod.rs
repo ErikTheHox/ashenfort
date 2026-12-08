@@ -695,7 +695,7 @@ impl Renderer {
         stacks_pass(game, cam, beasts.as_deref_mut(), frame);
         ballistas_pass(game, cam, frame);
         cannons_pass(game, cam, frame);
-        kilns_pass(game, cam, self.time, frame);
+        kilns_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
         boats_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
         snowmen_pass(game, cam, frame);
         self.beats.clear();
@@ -1449,6 +1449,7 @@ fn whole_things(w: &World, pose: &Pose, mut f: impl FnMut(Thing, bool, &[(i32, i
         });
     }
     pose.anvil(|x, y| all.push((u16::MAX, Thing::Anvil, pose.yard_turned(), (x, y), stamped(x, y, &[M_ORE]))));
+    pose.mushroom_racks(|x, y| all.push((u16::MAX - 5, Thing::MushroomRacks, false, (x, y), stamped(x, y, &[M_FRAME, M_LOGS, M_LIME, M_RUST, M_YARD]))));
     let mut px = Vec::new();
     for run in all.chunk_by(|a, b| a.0 == b.0) {
         if run.iter().all(|p| p.4) {
@@ -1500,6 +1501,7 @@ fn things_pass(game: &Game, cam: &Camera, (fw, fh): (usize, usize), out: &mut Ve
                 Thing::LogSeat => (figure::THING_SEAT, n, 120.0, 0.0, None),
                 Thing::SmokingRack => (figure::THING_RACK, 7.0, 120.0, PI, None),
                 Thing::Anvil => (figure::THING_ANVIL, 2.0, 120.0, 0.0, None),
+                Thing::MushroomRacks => (figure::THING_MUSHROOM_RACKS, 13.0, 117.0, PI, None),
             };
             let heading = p.dy.atan2(p.dx) - if across { FRAC_PI_2 } else { 0.0 } + turn;
             let scale = (long + 0.3) * 128.0 / wide;
@@ -2140,8 +2142,12 @@ fn yards_pass(game: &Game, cam: &Camera, painted: bool, mut beasts: Option<&mut 
 
 /// A charcoal kiln, drawn over its bare earth: the wood stacked as high as
 /// it is filled; once lit, a dark mound of earth over it with embers
-/// breathing through; burned out, a heap of coal waiting for carts.
-fn kilns_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+/// breathing through; burned out, a heap of coal waiting for carts. At the
+/// nearest view with the painting on (`beasts`), the painting's - the wood
+/// stack's and the mound's pictures, the coal a loose heap tinted to it, as
+/// wide as the frame's (2026-12-08, the owner: "charcol burner its texture
+/// is not up to date").
+fn kilns_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -2155,6 +2161,20 @@ fn kilns_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             (8.5 * (b.input as f32 / KILN_WOOD as f32).sqrt(), false)
         };
         if r < 1.0 {
+            continue;
+        }
+        if let Some(out) = beasts.as_deref_mut() {
+            let (x, y) = b.pose.world(0.0, -17.0);
+            let (pick, load) = if burning {
+                (figure::THING_KILN_MOUND, None)
+            } else if b.stored > 0 {
+                (figure::GOOD_HEAP, Some(load_tone(Cargo::Coal)))
+            } else {
+                (figure::THING_KILN_WOOD, None)
+            };
+            // (Each its own way round, as the building stands.)
+            let heading = b.pose.dy.atan2(b.pose.dx);
+            out.push(figure::Beast { x, y, heading, kind: figure::GOOD, pick, scale: 2.0 * r + 0.6, load, lift: 0.0, club: 0.0 });
             continue;
         }
         let ri = r.ceil() as i32;

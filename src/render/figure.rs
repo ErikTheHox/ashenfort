@@ -297,6 +297,12 @@ pub const THING_TABLE: u8 = 21;
 pub const THING_SEAT: u8 = 22;
 pub const THING_RACK: u8 = 23;
 pub const THING_ANVIL: u8 = 24;
+/// `Beast::kind` `THING` too (2026-12-08): a mushroom farm's two racks of
+/// logs; and a charcoal kiln - its wood stacked, earthed over and burning
+/// (`kilns_pass`). A kiln's coal is a loose heap, `GOOD_HEAP`.
+pub const THING_MUSHROOM_RACKS: u8 = 25;
+pub const THING_KILN_WOOD: u8 = 26;
+pub const THING_KILN_MOUND: u8 = 27;
 
 /// The heading (radians, 0 east, y down) of a facing.
 pub fn heading(face: u8) -> f32 {

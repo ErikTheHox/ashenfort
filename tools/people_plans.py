@@ -980,6 +980,123 @@ def anvil():
     return im
 
 
+# The charcoal kiln and the mushroom farm's racks (2026-12-08, painted-plan.md,
+# *Kilns and racks*): seen from straight above, the kiln round, filling the
+# picture; a rack with its long side across the picture, as a yard thing.
+def kiln_wood():
+    # A charcoal burner's stack before it is covered: billets stood on end
+    # close together in rings round a dark flue in the middle.
+    im, d = canvas()
+    d.ellipse((6, 6, 122, 122), fill=BARK, outline=(80, 60, 40), width=3)
+    for ring, (r, n) in enumerate(((50, 26), (38, 20), (26, 14), (15, 8))):
+        for k in range(n):
+            a = (k + ring * 0.5) / n * math.tau
+            x, y = 64 + r * math.cos(a), 64 + r * math.sin(a)
+            e = 6 if ring < 2 else 5
+            d.ellipse((x - e, y - e, x + e, y + e), fill=CUT if (k + ring) % 3 else (170, 130, 86), outline=(120, 90, 60), width=1)
+    d.ellipse((56, 56, 72, 72), fill=(40, 30, 24))
+    return im
+
+
+def kiln_mound():
+    # The stack earthed over and burning: a low dome of dark earth and turf
+    # sods, a vent at its top with embers glowing in it, a few small vents
+    # round it smoking red.
+    im, d = canvas()
+    d.ellipse((6, 6, 122, 122), fill=(78, 64, 50), outline=(50, 40, 32), width=3)
+    for (x, y, r) in ((40, 36, 12), (86, 40, 13), (32, 80, 12), (92, 84, 12), (62, 98, 11), (60, 30, 9)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(70, 86, 52), outline=(56, 66, 42), width=2)
+    d.ellipse((52, 52, 76, 76), fill=(36, 28, 24))
+    d.ellipse((57, 57, 71, 71), fill=(220, 100, 40))
+    for (x, y) in ((30, 58), (98, 62), (64, 20), (66, 112)):
+        d.ellipse((x - 4, y - 4, x + 4, y + 4), fill=(190, 70, 36))
+    return im
+
+
+def mushroom_racks():
+    # A mushroom farm's two racks side by side, as the frame stamps them
+    # (13 world pixels along, 7 deep: 9 of the picture's to a world pixel):
+    # each a pole on two posts, seven short logs leaned against it with a
+    # gap between each, white and brown caps growing out of them.
+    im, d = canvas()
+    for top in (33, 69):
+        for x in (6, 114):
+            d.rectangle((x, top - 2, x + 8, top + 10), fill=WOOD)
+        d.rectangle((8, top, 120, top + 7), fill=WOOD, outline=(80, 60, 40), width=1)
+        for k in range(7):
+            x = 64 + (k * 2 - 6) * 9 - 4
+            d.rectangle((x, top + 8, x + 9, top + 26), fill=BARK, outline=(80, 60, 40), width=1)
+            for j, y in enumerate((top + 12, top + 20)):
+                c = (232, 226, 210) if (k + j) % 2 else (150, 100, 64)
+                side = x - 3 if (k + j) % 2 else x + 7
+                d.ellipse((side, y - 3, side + 5, y + 2), fill=c, outline=(110, 90, 70), width=1)
+    return im
+
+
+# The yards' and the work floors' rails and what stands on a smithy's floor
+# (2026-12-08, painted-plan.md, *Rails and work floors*). A rail is a band
+# across the middle of the picture, laid end to end along a side (painted.rs
+# `RAILS`): the plank rail 8 world pixels along by 2 across (rows 48 to 80),
+# the split rail 8 by 1 (rows 56 to 72), each its ends alike so they join.
+def plank_rail():
+    # A yard's low rail of planks, seen from above: two boards along it, a
+    # post every four world pixels.
+    im, d = canvas()
+    for y0 in (48, 64):
+        d.rectangle((0, y0, 127, y0 + 15), fill=PALE_WOOD, outline=PALE_EDGE, width=2)
+    for x in (0, 64):
+        d.rectangle((x, 46, x + 10, 82), fill=WOOD, outline=(80, 60, 40), width=2)
+    return im
+
+
+def split_rail():
+    # A work floor's rail: a split log along it on posts, bark on its edges.
+    im, d = canvas()
+    d.rectangle((0, 57, 127, 71), fill=PALE_WOOD, outline=BARK, width=3)
+    d.line((0, 64, 127, 64), fill=PALE_EDGE, width=1)
+    for x in (2, 66):
+        d.rectangle((x, 55, x + 8, 73), fill=BARK, outline=(80, 60, 40), width=1)
+    return im
+
+
+def tool_rack():
+    # A smith's rack along the front of the floor: a plank, tongs, hammers
+    # and a file laid on it.
+    im, d = canvas()
+    d.rectangle((4, 52, 124, 76), fill=PALE_WOOD, outline=PALE_EDGE, width=2)
+    for x, kind in ((14, "tongs"), (40, "hammer"), (62, "tongs"), (88, "hammer"), (108, "file")):
+        if kind == "tongs":
+            d.line((x, 55, x + 6, 73), fill=IRON, width=3)
+            d.line((x + 10, 55, x + 4, 73), fill=IRON, width=3)
+        elif kind == "hammer":
+            d.line((x + 6, 58, x + 6, 74), fill=WOOD, width=3)
+            d.rectangle((x, 54, x + 12, 60), fill=(80, 80, 88))
+        else:
+            d.rectangle((x, 56, x + 4, 72), fill=(90, 90, 98))
+    return im
+
+
+def grindstone():
+    # A grindstone in its frame: the round stone, its axle across, a crank.
+    im, d = canvas()
+    d.rectangle((8, 56, 120, 72), fill=WOOD, outline=(80, 60, 40), width=2)
+    d.ellipse((34, 30, 94, 98), fill=(150, 146, 136), outline=(100, 96, 90), width=3)
+    d.ellipse((58, 58, 70, 70), fill=(90, 86, 80))
+    d.line((94, 64, 116, 64), fill=IRON, width=4)
+    d.rectangle((112, 56, 120, 72), fill=IRON)
+    return im
+
+
+def mail_stand():
+    # A stand with a shirt of mail hung on it, its arms out.
+    im, d = canvas()
+    d.rectangle((14, 58, 114, 70), fill=WOOD, outline=(80, 60, 40), width=2)
+    d.rounded_rectangle((34, 30, 94, 98), radius=14, fill=(120, 122, 128), outline=(70, 70, 76), width=3)
+    for y in range(38, 96, 8):
+        d.line((38, y, 90, y), fill=(96, 98, 104), width=1)
+    d.ellipse((56, 56, 72, 72), fill=WOOD)
+    return im
+
 PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bones": bones, "skull": skull, "bony_hand": bony_hand, "blade": blade,
          "sheep_0": sheep(WOOL, DARK_FACE), "sheep_1": sheep(CREAM, TAN_FACE),
          "pig_0": pig(PINK, []), "pig_1": pig(PINK, [(52, 60, 9), (76, 88, 11), (60, 100, 6)]),
@@ -997,7 +1114,9 @@ PARTS = {"body": body, "head": head, "hand": hand, "axe": axe, "logs": logs, "bo
          "open_crate": open_crate, "crate": crate, "loose_heap": loose_heap, "barrel_top": barrel_top, "loaves": loaves, "ingots": ingots,
          "bench": bench, "washing_line": washing_line, "hay_bale": hay_bale, "trough": trough, "woodpile": woodpile,
          "chopping_block": chopping_block, "hive": hive, "ale_table": ale_table, "log_seat": log_seat,
-         "smoking_rack": smoking_rack, "anvil": anvil}
+         "smoking_rack": smoking_rack, "anvil": anvil,
+         "kiln_wood": kiln_wood, "kiln_mound": kiln_mound, "mushroom_racks": mushroom_racks,
+         "plank_rail": plank_rail, "split_rail": split_rail, "tool_rack": tool_rack, "grindstone": grindstone, "mail_stand": mail_stand}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."

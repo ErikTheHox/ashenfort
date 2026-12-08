@@ -598,6 +598,11 @@ const ALE_TABLE: usize = 79;
 const LOG_SEAT: usize = 80;
 const RACK: usize = 81;
 const ANVIL: usize = 82;
+/// A charcoal kiln's wood stacked, and earthed over burning; a mushroom
+/// farm's two racks of logs (2026-12-08).
+const KILN_WOOD: usize = 83;
+const KILN_MOUND: usize = 84;
+const MUSHROOM_RACKS: usize = 85;
 const BENCH_OWN: [f32; 3] = [127.0, 105.0, 81.0];
 const TABLE_OWN: [f32; 3] = [143.0, 127.0, 109.0];
 /// The necromancer's light at its staff's head: its colour, and how many
@@ -2362,6 +2367,9 @@ impl Painted {
                     figure::THING_SEAT => (LOG_SEAT, None),
                     figure::THING_RACK => (RACK, None),
                     figure::THING_ANVIL => (ANVIL, None),
+                    figure::THING_MUSHROOM_RACKS => (MUSHROOM_RACKS, None),
+                    figure::THING_KILN_WOOD => (KILN_WOOD, None),
+                    figure::THING_KILN_MOUND => (KILN_MOUND, None),
                     _ => (CRATE, None),
                 };
                 let tinted = |own: [f32; 3]| {

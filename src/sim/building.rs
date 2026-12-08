@@ -1987,6 +1987,8 @@ pub enum Thing {
     LogSeat,
     SmokingRack,
     Anvil,
+    /// A mushroom farm's two racks of logs, as one (`Pose::mushroom_racks`).
+    MushroomRacks,
 }
 
 /// Which thing a pixel of a yard is part of (`Pose::yard_things`): `n` the
@@ -4432,6 +4434,22 @@ impl Pose {
             let (pu, pv) = (u - floor.u, v - floor.v);
             let (pu, pv) = if self.yard_turned() { (-pv, pu) } else { (pu, pv) };
             if floor.holds(u, v, -1.0) && matches!((pu.round() as i32, pv.round() as i32), (-1 | 0, 0)) {
+                f(x, y);
+            }
+        });
+    }
+
+    /// Calls `f(x, y)` for every pixel of a mushroom farm's two racks of logs,
+    /// side by side on its yard (`material`): each a pole and the logs
+    /// leaned on it, a pixel of the yard between the racks.
+    pub fn mushroom_racks(&self, mut f: impl FnMut(i32, i32)) {
+        if self.kind != Kind::MushroomFarm {
+            return;
+        }
+        let yard = self.parts()[1];
+        self.pixels(0.0, |x, y, u, v| {
+            let (au, av) = ((u - yard.u).round() as i32, (v - yard.v).round() as i32);
+            if yard.holds(u, v, -1.0) && au.abs() <= 6 && (-6..=0).contains(&av) {
                 f(x, y);
             }
         });
