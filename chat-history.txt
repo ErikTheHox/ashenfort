@@ -5450,6 +5450,8 @@ pull latest and build it
 now in ashenfort lets fix "charcol burner" its texture is not up to date, we need high resolution and we need it also for the "mushroom farms" outside area needs higehr resolution. what is the flag on top of buildings? (tell me but if i igore you remove it, i dont know what it is then it might be pointless) as the flag lacks resolution. fire in bakery lacks resolution, increase it do something, plan how to solve it. yard has also some low resolution and smiths outdoors area as well
   (Found from the code and window pictures: the charcoal kiln's wood stack, earthed mound and coal heap, the mushroom farm's log racks, the fires (an oven's, a forge's, a fire pit's embers) and a fire bed's ash, the yards' plank rail and the smithy's work floor are the frame's pixels over the painting. The flag: a 5-pixel pole and cloth flown two days over a building just finished. Asked: three pull requests (fires and the flag; the kiln and the racks; the yards and the smithy's floor), the racks as things or the farm's picture repainted, the burning buildings' flames too, about 250 generations.)
 yes do all this, burn the tokens
+pull latest and build it
+  (The Windows build of main with PR #403, cross-built here (tools/build.sh windows-x64) and laid over ashenfort.exe in the repository's root; the main checkout left as it was, on another session's branch)
 
 == What came of it: pull requests merged into main ==
 
@@ -6332,3 +6334,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-08 06:33 UTC  PR #401: Chat history - the build of main asked for after PR #400, made by GitHub by hand
 2026-12-08 16:43 UTC  PR #402: Chat history - pull latest and build it: nothing new in the game since the last build, none made
 2026-12-08 17:54 UTC  PR #403: The painted world, sharper - a painted building's fire its picture's own (an oven's, a forge's, a fire pit's), a charcoal kiln's wood stack, burning mound and coal, a mushroom farm's racks, a yard's and a work floor's rails and what stands on a smith's and a smelter's floor painted; the flag over a building just finished taken out
+2026-12-08 20:00 UTC  PR #404: Chat history - pull latest and build it: the Windows build of main with PR #403, made here
