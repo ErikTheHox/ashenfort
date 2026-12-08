@@ -741,7 +741,12 @@ other castle-building games; the rules are our own.
   - **Cleared when none are left at home** (the owner, 2026-12-06: an iron seam stayed held,
     nothing on it, by its lair's one wanderer 380 px off): a lair whose sleepers and those awake
     on its ground have all fallen is cleared at once - its goods left in a stack, its ground free
-    to build on - and those of it still out wandering are a free band from then on, round where
+    to build on. **The haulers fetch the stack only once it is clear** (since 2026-12-08, the
+    owner: "let the player clear before looting, always"): while any of the dead are within 220 px
+    of it or of the way to it from the town hall (`STACK_SAFE`), or a lair's sleepers within 120
+    (`LAIR_SHY`), it waits - a lair's wanderers still about, another lair by it or by the way
+    home (`Game::stack_safe`, looked at every 20 ticks and at once for a new stack); any stack,
+    a building's pulled down in town too - and those of it still out wandering are a free band from then on, round where
     it lay, till they fall. A lair never sends its last one out (one alone stays at home).
   - **None come anew:** a lair or band cleared, no more come of it, so cleared land stays clear
     (but for wanderers of a lair near it, and its own still out). The summoner camps' are the

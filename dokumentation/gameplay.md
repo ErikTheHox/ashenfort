@@ -142,7 +142,9 @@ all over the map, none near the start; nothing is built by them till
 soldiers clear them, and hunters and foragers keep away from them ([military.md](military.md),
 *Lairs*). **Noise** wakes them (since 2026-12-07): felling, mining and quarrying within 300 px
 of one, or gunfire, for a few hours, and the whole lair comes for the works that made it - the
-villagers there and the building, which it sets alight - then goes home. Noise in the safe circle
+villagers there and the building, which it sets alight - then goes home. A cleared lair's
+stack of goods is fetched only once none of the dead are near it or the way to it (since
+2026-12-08: the player clears them first). Noise in the safe circle
 round the start is never heard. **Summoner camps** (since 2026-12-07): 1 to 6 camps of three
 necromancers, marked on the map from the first day, summon from the main army's first wave a mass
 of half its size, which every 3 days or so marches on the town's building nearest the camp; kill
