@@ -792,6 +792,14 @@ pub struct Game {
     /// anew each tick by `take_stock`.
     #[serde(skip)]
     pub(crate) stacks: Vec<u16>,
+    /// The stacks left on the ground till the player has cleared the dead
+    /// from round them and their way (`stack_safe`), and the stacks as they
+    /// were when last looked at: looked at again every STACK_LOOK ticks, and
+    /// at once when one is new.
+    #[serde(skip)]
+    pub(crate) stacks_unsafe: Vec<u16>,
+    #[serde(skip)]
+    stacks_looked: Vec<u16>,
     /// The damaged buildings (`Building::hurt`), as of the last stocktake.
     #[serde(skip)]
     pub(crate) hurt: Vec<u16>,
@@ -1143,6 +1151,8 @@ impl Game {
             hauls: Vec::new(),
             layout: (usize::MAX, 0),
             pickups: Vec::new(),
+            stacks_unsafe: Vec::new(),
+            stacks_looked: Vec::new(),
             stacks: Vec::new(),
             hurt: Vec::new(),
             rooms: [0; GOODS],
@@ -1439,6 +1449,18 @@ impl Game {
             }
         }
         self.tool_demand = tools_short;
+        // A stack with the dead near it, or near its way from the hall,
+        // waits till the player has cleared them (the owner, 2026-12-08:
+        // "let the player clear before looting, always").
+        if self.stacks_looked != self.stacks || self.clock.tick.is_multiple_of(STACK_LOOK) {
+            self.stacks_looked.clone_from(&self.stacks);
+            self.stacks_unsafe = self.stacks.iter().copied().filter(|&s| !self.stack_safe(s)).collect();
+        }
+        if !self.stacks_unsafe.is_empty() {
+            let away = std::mem::take(&mut self.stacks_unsafe);
+            self.pickups.retain(|p| !away.contains(p));
+            self.stacks_unsafe = away;
+        }
         // A stack carried off to the last is gone - once nobody is on the
         // way to it, or at it.
         if self.clock.tick.is_multiple_of(20) {

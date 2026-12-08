@@ -280,6 +280,30 @@ impl Game {
         })
     }
 
+    /// Is a stack on the ground cleared to fetch (the owner, 2026-12-08:
+    /// "let the player clear before looting, always")? None of the dead
+    /// within STACK_SAFE of it, nor of the way to it from the town hall's
+    /// door; no lair's sleepers within LAIR_SHY of either. (With no way
+    /// there from the hall, or no hall, the stack itself alone.)
+    pub(super) fn stack_safe(&self, stack: u16) -> bool {
+        let Some(b) = self.buildings.get(stack as usize).and_then(|b| b.as_ref()) else { return true };
+        let at = (b.pose.x, b.pose.y);
+        let sleepers = self.lairs.iter().filter(|l| !l.band).flat_map(|l| l.asleep.iter()).map(|s| ((s.x, s.y), LAIR_SHY));
+        let dead: Vec<((f32, f32), f32)> = self.skeletons.iter().map(|s| ((s.x, s.y), STACK_SAFE)).chain(sleepers).collect();
+        if dead.is_empty() {
+            return true;
+        }
+        let door = self.hall.and_then(|h| self.buildings[h as usize].as_ref()).map(|h| h.door_px());
+        let mut path = Vec::new();
+        if !door.zip(self.far.as_ref()).is_some_and(|(door, far)| self.nav.route(far, at, door, false, 0, 0.0, &mut path)) {
+            path.clear();
+        }
+        dead.iter().all(|&(p, keep)| {
+            let mut a = at;
+            apart(p, at) >= keep && path.iter().all(|&q| from_line(p, std::mem::replace(&mut a, q), q) >= keep)
+        })
+    }
+
     /// Where lair `l`'s necromancers stand, asleep or awake.
     fn necros_of(&self, l: &Lair) -> Vec<(f32, f32)> {
         let awake = self.skeletons.iter().filter(|s| l.awake.contains(&s.id));

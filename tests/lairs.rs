@@ -336,3 +336,44 @@ fn a_summoner_camp_gathers_a_mass_that_marches_on_the_town() {
     assert!(game.lairs.iter().all(|l| !l.summoner), "cleared");
     assert!(game.buildings.iter().flatten().any(|b| b.kind() == Kind::Stack), "its goods left in a stack");
 }
+
+/// A cleared lair's stack is left on the ground while the dead are near it
+/// or its way from the hall - here another lair asleep beside it - and
+/// carried off once the player has cleared them (the owner, 2026-12-08:
+/// "let the player clear before looting, always").
+#[test]
+fn a_stack_by_the_dead_waits_till_they_are_cleared() {
+    let mut game = Game::with_world(World::blank(2048), 5);
+    game.autonomy = false;
+    game.camping = false;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    game.place_built(pose(Kind::TownHall, 600.0, 1024.0, 0.0, 1.0)).unwrap();
+    for y in [930.0, 960.0, 990.0, 1060.0, 1090.0] {
+        game.place_built(pose(Kind::House, 540.0, y, 1.0, 0.0)).unwrap();
+    }
+    game.add_settlers(20);
+    game.set_stock(Cargo::Food, 4_000);
+    game.debug.still_lairs = true;
+    let mix = RaidMix { skeletons: 4, ..Default::default() };
+    game.lay_lair((1100.0, 1024.0), mix);
+    game.lay_lair((1190.0, 1024.0), mix);
+    // The near one falls: its stack is left, 90 px from the other.
+    game.lairs[0].asleep.clear();
+    let stack_wood = |game: &Game| game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Stack).map(|b| b.goods[Cargo::Wood as usize]).sum::<u32>();
+    for _ in 0..100 {
+        game.tick();
+    }
+    let left = stack_wood(&game);
+    assert!(left > 0 && game.lairs.len() == 1, "one cleared, its stack left: {left}");
+    for _ in 0..DAY_TICKS {
+        game.tick();
+    }
+    assert_eq!(stack_wood(&game), left, "untouched beside the sleepers");
+    assert!(game.npcs.iter().all(|n| (n.x - 1100.0).hypot(n.y - 1024.0) > 150.0), "nobody went out to it");
+    // The other cleared too: both stacks carried off.
+    game.lairs[0].asleep.clear();
+    for _ in 0..2 * DAY_TICKS {
+        game.tick();
+    }
+    assert_eq!(stack_wood(&game), 0, "carried off once cleared");
+}

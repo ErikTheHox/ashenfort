@@ -1640,6 +1640,13 @@ pub const LAIR_LEASH: f32 = 300.0;
 pub const LAIR_REST: f32 = 40.0;
 pub const LAIR_HOLDS: f32 = 80.0;
 pub const LAIR_SHY: f32 = 120.0;
+/// A stack on the ground is fetched only once none of the dead are within
+/// STACK_SAFE of it or of the way there from the hall (LAIR_SIGHT and a
+/// margin), nor a lair's sleepers within LAIR_SHY - the player clears them
+/// first: looked at every STACK_LOOK ticks (`Game::stack_safe`; the owner,
+/// 2026-12-08).
+pub const STACK_SAFE: f32 = 220.0;
+pub const STACK_LOOK: u64 = 20;
 /// Noise (`dokumentation/danger-plan.md`, the owner, 2026-12-07: "do 1",
 /// noise is provocation): within NOISE_REACH px of a lair, each villager
 /// felling, chopping up a felled tree or at a mine's face adds NOISE_WORK
