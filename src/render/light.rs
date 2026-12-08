@@ -125,6 +125,11 @@ pub fn lamps(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, (fw, fh): (usiz
                 Kind::FirePit if b.heat > 0 => (b.pose.x, b.pose.y, 92.0, 1.15),
                 // A camp fire burning, and the kitchen tent's pot fire.
                 Kind::CampFire if b.heat > 0 => (b.pose.x, b.pose.y, 56.0, 1.0),
+                // A charcoal kiln burning: a dull glow through its vents.
+                Kind::CharcoalBurner if b.kiln > 0 => {
+                    let (x, y) = b.pose.world(0.0, -17.0);
+                    (x, y, 22.0, 0.45)
+                }
                 Kind::FieldCamp => {
                     let (x, y) = b.pose.world(4.5, 0.0);
                     (x, y, 24.0, 0.7)
@@ -158,7 +163,7 @@ pub fn lamps(game: &Game, cam: &Camera, pal: &Pal, flicker: u32, (fw, fh): (usiz
             let f = 0.86 + (hash2(i as u32, flicker, 41) & 255) as f32 / 255.0 * 0.14;
             lamps.push(Lamp::new(fw, fh, fx as f32 + 0.5, fy as f32 + 0.5, r, strength * f * dark.powf(0.7)));
             // Light spills out of an open door, a little way down the path.
-            if !matches!(b.kind(), Kind::FirePit | Kind::Bakery | Kind::Smithy) {
+            if !matches!(b.kind(), Kind::FirePit | Kind::Bakery | Kind::Smithy | Kind::CharcoalBurner) {
                 let (sx, sy) = (fx as f32 + 0.5 + b.pose.dx * 6.0 / z, fy as f32 + 0.5 + b.pose.dy * 6.0 / z);
                 lamps.push(Lamp::new(fw, fh, sx, sy, r * 0.8, strength * f * dark.powf(0.7) * 0.7));
             }

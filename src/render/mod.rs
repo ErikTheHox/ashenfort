@@ -695,9 +695,8 @@ impl Renderer {
         stacks_pass(game, cam, beasts.as_deref_mut(), frame);
         ballistas_pass(game, cam, frame);
         cannons_pass(game, cam, frame);
-        kilns_pass(game, cam, self.time, frame);
+        kilns_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
         boats_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
-        flags_pass(game, cam, self.time, frame);
         snowmen_pass(game, cam, frame);
         self.beats.clear();
         people_pass(game, cam, self.time, dt, &mut self.beats, self.painted.then_some(&mut self.figures), beasts.as_deref_mut(), frame);
@@ -783,10 +782,12 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     let mut peak = false;
     // Painted, a tree's crown, open ground and what stands up of a painted
     // building (`cut`: its roofs and walls and a stone quarry's pit, not its
-    // beds or yards; but a door, a window or a rune lit at night, embers and
-    // where a fire has burnt it to ash), what stands finished of a wall,
+    // beds or yards; but a door, a window or a rune lit at night, and where a
+    // fire has burnt it to ash - its fire, embers, is a hole too since
+    // 2026-12-08: the picture's own fire, `ember_hole`), what stands finished of a wall,
     // stakes, a moat's water or a bridge in view (`cut` 2, `strip_cover`), a
-    // thing by a door painted at the nearest view (`cut` 4, `things_pass`), a
+    // thing by a door painted at the nearest view (`cut` 4, `things_pass`),
+    // ash of a painted building's own plan (`cut` 5: a fire pit's bed), a
     // field's crop or stubble, a kitchen garden and a work floor are holes in
     // the frame, white but for the shading of the slopes and the shadows on
     // them: the light that falls on the painting there. (Water drawn bright,
@@ -797,9 +798,10 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
             || (cut == 2 && strip_cover(cov))
             || is_crop(cov)
             || matches!(cov, M_YARD | C_STUBBLE | C_GARDEN | M_GARDEN)
-            || (cut == 1 && stands_up(cov) && (!floor(cov) || is_quarry(cov)) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
+            || (cut == 1 && stands_up(cov) && (!floor(cov) || is_quarry(cov)) && cov != M_ASH && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
             || (cut == 3 && stands_up(cov) && !matches!(cov, M_EMBER | M_ASH))
             || cut == 4
+            || cut == 5
             || (cov == C_NONE
                 && painted_ground(w.ground[i])
                 && (!matches!(w.ground[i], G_WATER | G_DEEP | G_SEA) || glint(scene, x, y, w.ground[i], 0).is_none())));
@@ -824,7 +826,11 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     let c: Rgb = if hollow {
         // (Trodden snow greyer, as on a stone road.)
         (f, alpha) = (if snowed && cov == C_NONE && (wear >= WEAR_TRAMPLED || w.ground[i] == G_PAVED) { 210 } else { 256 }, 0);
-        [255; 3]
+        if cov == M_EMBER && can == 0 {
+            ember_hole(w.wear[i], x, y, flicker, &mut f)
+        } else {
+            [255; 3]
+        }
     } else if can != 0 {
         if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
     } else {
@@ -1387,13 +1393,17 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
         // it; a site's is site.)
         let site = p.built < 1.0;
         let yard = b.pose.floor_part().map(|k| b.pose.parts()[k]).filter(|_| !site);
+        let slots = b.slots();
         b.pose.pixels(0.0, |x, y, u, v| {
             if yard.is_some_and(|f| f.holds(u, v, 0.0)) {
                 return;
             }
             let (fx, fy) = ((x - ox).div_euclid(z), (y - oy).div_euclid(z));
             if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
-                cut[fy as usize * fw + fx as usize] = if site { 3 } else { 1 };
+                // (Ash of its own plan - a fire's bed, a forge's soot - is
+                // the picture's, 5; ash a fire has left stays the frame's.)
+                let own_ash = !site && game.world.inside(x, y) && game.world.cover[game.world.idx(x as usize, y as usize)] == M_ASH && b.pose.own_ash(b.style, slots, u, v);
+                cut[fy as usize * fw + fx as usize] = if site { 3 } else if own_ash { 5 } else { 1 };
             }
         });
     }
@@ -1411,6 +1421,17 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
                 if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
                     cut[fy as usize * fw + fx as usize] = 4;
                 }
+            }
+        });
+        // (A rail's sides painted whole, `whole_rails`: their pixels open.)
+        let mut whole = [true; 5];
+        b.pose.rails(|x, y, _, _, side, _| {
+            whole[side as usize] &= game.world.inside(x, y) && RAIL_COVER.contains(&game.world.cover[game.world.idx(x as usize, y as usize)]);
+        });
+        b.pose.rails(|x, y, _, _, side, _| {
+            let (fx, fy) = (x - ox, y - oy);
+            if whole[side as usize] && fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
+                cut[fy as usize * fw + fx as usize] = 5;
             }
         });
     }
@@ -1439,6 +1460,8 @@ fn whole_things(w: &World, pose: &Pose, mut f: impl FnMut(Thing, bool, &[(i32, i
         });
     }
     pose.anvil(|x, y| all.push((u16::MAX, Thing::Anvil, pose.yard_turned(), (x, y), stamped(x, y, &[M_ORE]))));
+    pose.mushroom_racks(|x, y| all.push((u16::MAX - 5, Thing::MushroomRacks, false, (x, y), stamped(x, y, &[M_FRAME, M_LOGS, M_LIME, M_RUST, M_YARD]))));
+    pose.floor_things(|x, y, n, thing, across, m| all.push((u16::MAX - 20 + n, thing, across, (x, y), stamped(x, y, m))));
     let mut px = Vec::new();
     for run in all.chunk_by(|a, b| a.0 == b.0) {
         if run.iter().all(|p| p.4) {
@@ -1490,11 +1513,56 @@ fn things_pass(game: &Game, cam: &Camera, (fw, fh): (usize, usize), out: &mut Ve
                 Thing::LogSeat => (figure::THING_SEAT, n, 120.0, 0.0, None),
                 Thing::SmokingRack => (figure::THING_RACK, 7.0, 120.0, PI, None),
                 Thing::Anvil => (figure::THING_ANVIL, 2.0, 120.0, 0.0, None),
+                Thing::MushroomRacks => (figure::THING_MUSHROOM_RACKS, 13.0, 117.0, PI, None),
+                Thing::Quench => (figure::THING_TROUGH, 4.0, 120.0, 0.0, None),
+                Thing::Coal => (figure::GOOD_HEAP, 2.0, 112.0, 0.0, Some(load_tone(Cargo::Coal))),
+                Thing::ToolRack => (figure::THING_TOOL_RACK, 5.0, 120.0, 0.0, None),
+                Thing::Grindstone => (figure::THING_GRINDSTONE, 3.0, 112.0, 0.0, None),
+                Thing::MailStand => (figure::THING_MAIL_STAND, 1.0, 100.0, 0.0, None),
+                Thing::OreHeap => (figure::GOOD_HEAP, 2.0, 112.0, 0.0, Some(load_tone(Cargo::IronOre))),
+                Thing::Slag => (figure::GOOD_HEAP, 2.0, 112.0, 0.0, Some([104, 98, 92])),
             };
             let heading = p.dy.atan2(p.dx) - if across { FRAC_PI_2 } else { 0.0 } + turn;
             let scale = (long + 0.3) * 128.0 / wide;
             out.push(figure::Beast { x: sx / n, y: sy / n, heading, kind: figure::THING, pick, scale, load, lift: 0.0, club: 0.0 });
         });
+        // Its rails (`whole_rails`): a painted strip along each straight
+        // side, as long and as thick as the frame's pixels of it.
+        whole_rails(&game.world, p, |split, (u0, u1), (v0, v1)| {
+            let (along_u, (along, across)) = if u1 - u0 >= v1 - v0 { (true, (u1 - u0, v1 - v0)) } else { (false, (v1 - v0, u1 - u0)) };
+            let (x, y) = p.world((u0 + u1) / 2.0, (v0 + v1) / 2.0);
+            let (ax, ay) = if along_u { p.world(1.0, 0.0) } else { p.world(0.0, 1.0) };
+            let heading = (ay - p.y).atan2(ax - p.x);
+            out.push(figure::Beast { x, y, heading, kind: figure::RAIL, pick: split as u8, scale: across + 1.0, load: None, lift: along + 1.0, club: 0.0 });
+        });
+    }
+}
+
+/// What the frame stamps as a rail of a yard or a work floor
+/// (`Pose::rails`).
+const RAIL_COVER: [u8; 6] = [M_PLANK, M_PLANK + 1, M_PLANK + 2, M_FRAME, M_LOGS, M_STAKE];
+
+/// Calls `f(split, (u0, u1), (v0, v1))` for each straight side of a yard's
+/// or a work floor's rail (`Pose::rails`) whose pixels all lie on the map
+/// as stamped (none charred or under another building): which rail, and
+/// how far its pixels' middles reach in the building's terms.
+fn whole_rails(w: &World, pose: &Pose, mut f: impl FnMut(bool, (f32, f32), (f32, f32))) {
+    let mut sides: [(bool, bool, [f32; 4]); 5] = [(true, false, [f32::MAX, f32::MIN, f32::MAX, f32::MIN]); 5];
+    let mut any = false;
+    pose.rails(|x, y, u, v, side, split| {
+        let s = &mut sides[side as usize];
+        s.0 &= w.inside(x, y) && RAIL_COVER.contains(&w.cover[y as usize * w.size + x as usize]);
+        s.1 = split;
+        s.2 = [s.2[0].min(u), s.2[1].max(u), s.2[2].min(v), s.2[3].max(v)];
+        any = true;
+    });
+    if !any {
+        return;
+    }
+    for &(whole, split, [u0, u1, v0, v1]) in &sides {
+        if whole && u0 <= u1 {
+            f(split, (u0, u1), (v0, v1));
+        }
     }
 }
 
@@ -2130,8 +2198,12 @@ fn yards_pass(game: &Game, cam: &Camera, painted: bool, mut beasts: Option<&mut 
 
 /// A charcoal kiln, drawn over its bare earth: the wood stacked as high as
 /// it is filled; once lit, a dark mound of earth over it with embers
-/// breathing through; burned out, a heap of coal waiting for carts.
-fn kilns_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+/// breathing through; burned out, a heap of coal waiting for carts. At the
+/// nearest view with the painting on (`beasts`), the painting's - the wood
+/// stack's and the mound's pictures, the coal a loose heap tinted to it, as
+/// wide as the frame's (2026-12-08, the owner: "charcol burner its texture
+/// is not up to date").
+fn kilns_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -2145,6 +2217,20 @@ fn kilns_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             (8.5 * (b.input as f32 / KILN_WOOD as f32).sqrt(), false)
         };
         if r < 1.0 {
+            continue;
+        }
+        if let Some(out) = beasts.as_deref_mut() {
+            let (x, y) = b.pose.world(0.0, -17.0);
+            let (pick, load) = if burning {
+                (figure::THING_KILN_MOUND, None)
+            } else if b.stored > 0 {
+                (figure::GOOD_HEAP, Some(load_tone(Cargo::Coal)))
+            } else {
+                (figure::THING_KILN_WOOD, None)
+            };
+            // (Each its own way round, as the building stands.)
+            let heading = b.pose.dy.atan2(b.pose.dx);
+            out.push(figure::Beast { x, y, heading, kind: figure::GOOD, pick, scale: 2.0 * r + 0.6, load, lift: 0.0, club: 0.0 });
             continue;
         }
         let ri = r.ceil() as i32;
@@ -3843,29 +3929,18 @@ fn grazer(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast
     }
 }
 
-/// A flag flies for a while from a building the villagers have just
-/// finished: a pole at its middle, the cloth streaming, never still.
-fn flags_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
-    if cam.zoom > 2 {
-        return;
+/// The light on a painted building's fire (its picture's own: an oven's, a
+/// forge's, a fire pit's), where the frame would draw its embers: alight,
+/// the whole fire brightening and dimming together with the flicker (one
+/// beat to each 8 world pixels, so no pixel's step shows on the painting);
+/// gone out (no wood: `wear` 0), the picture's flames dulled to dark
+/// coals, as the frame's dull red.
+fn ember_hole(wear: u8, x: usize, y: usize, flicker: u32, f: &mut u32) -> Rgb {
+    if wear == 0 {
+        return [104, 86, 80];
     }
-    let tick = game.clock.tick;
-    for (i, b) in game.buildings.iter().enumerate() {
-        let Some(b) = b.as_ref().filter(|b| b.raised > 0 && tick < b.raised + crate::config::FLAG_TICKS) else { continue };
-        let (fx, fy) = cam.to_frame(frame.w, frame.h, b.pose.x, b.pose.y);
-        if fx < -8 || fy < -8 || fx > frame.w as i32 + 8 || fy > frame.h as i32 + 8 {
-            continue;
-        }
-        for dy in 0..5 {
-            frame.put(fx, fy - dy, [60, 46, 36]);
-        }
-        let wave = ((time * 4.0) as u32 + i as u32) % 2;
-        for dx in 1..=4i32 {
-            let lift = ((dx as u32 + wave) % 2) as i32;
-            frame.put(fx + dx, fy - 4 + lift, [214, 60, 48]);
-            frame.put(fx + dx, fy - 3 + lift, [236, 220, 190]);
-        }
-    }
+    *f = (*f * (206 + hash2((x >> 3) as u32, (y >> 3) as u32, flicker) % 50)) >> 8;
+    [255; 3]
 }
 
 /// Draws something lying along `heading` (radians) at world point (x, y),

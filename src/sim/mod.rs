@@ -5015,7 +5015,7 @@ impl Game {
         }
     }
 
-    /// A building just finished: a flag goes up, and whoever built it or is
+    /// A building just finished: whoever built it or is
     /// standing near - children too - stops to look at it for a moment.
     fn celebrate(&mut self) {
         let tick = self.clock.tick;

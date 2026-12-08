@@ -598,6 +598,20 @@ const ALE_TABLE: usize = 79;
 const LOG_SEAT: usize = 80;
 const RACK: usize = 81;
 const ANVIL: usize = 82;
+/// A charcoal kiln's wood stacked, and earthed over burning; a mushroom
+/// farm's two racks of logs (2026-12-08).
+const KILN_WOOD: usize = 83;
+const KILN_MOUND: usize = 84;
+const MUSHROOM_RACKS: usize = 85;
+/// On the work floors a smith's rack of tools, a grindstone, a stand of
+/// mail; a yard's rail of planks and a work floor's split rail, each a band
+/// across its picture's middle (`RAILS`) laid end to end (2026-12-08).
+const TOOL_RACK: usize = 86;
+const GRINDSTONE: usize = 87;
+const MAIL_STAND: usize = 88;
+/// A rail's picture, the first of its band's rows and how many there are
+/// (`tools/people_plans.py`: 8 world pixels along, 2 or 1 across).
+const RAILS: [(usize, f32, f32); 2] = [(89, 48.0, 32.0), (90, 56.0, 16.0)];
 const BENCH_OWN: [f32; 3] = [127.0, 105.0, 81.0];
 const TABLE_OWN: [f32; 3] = [143.0, 127.0, 109.0];
 /// The necromancer's light at its staff's head: its colour, and how many
@@ -2333,6 +2347,27 @@ impl Painted {
             let Some(light) = light_at(b.x, b.y) else { continue };
             let lit = Color::new(light[0], light[1], light[2], 1.0);
             let shade = Color::new(0.0, 0.0, 0.0, 0.3);
+            // A rail's side: its picture's band laid end to end along it, as
+            // thick as the frame's rail, each piece lit where it lies, over
+            // a faint shadow.
+            if b.kind == figure::RAIL {
+                let (k, top, rows) = RAILS[(b.pick as usize).min(1)];
+                let (len, thick) = (b.lift, b.scale);
+                let piece = thick * PART / rows;
+                let (ax, ay) = (b.heading.cos(), b.heading.sin());
+                let mut from = -len / 2.0;
+                while from < len / 2.0 - 0.01 {
+                    let l = piece.min(len / 2.0 - from);
+                    let (x, y) = (b.x + ax * (from + l / 2.0), b.y + ay * (from + l / 2.0));
+                    let c = cell(k);
+                    let source = Rect::new(c.x, c.y + top, PART * l / piece, rows);
+                    let light = light_at(x, y).unwrap_or(light);
+                    part(source, (x + 0.3, y + 0.3), (l, thick), b.heading - FRAC_PI_2, Color::new(0.0, 0.0, 0.0, 0.25));
+                    part(source, (x, y), (l, thick), b.heading - FRAC_PI_2, Color::new(light[0], light[1], light[2], 1.0));
+                    from += l;
+                }
+                continue;
+            }
             // A good lying out: its picture, `scale` world pixels across, a
             // sack, a heap or a crate's contents tinted to it. A thing by a
             // door the same, with no shadow: the frame's falls round it.
@@ -2362,6 +2397,12 @@ impl Painted {
                     figure::THING_SEAT => (LOG_SEAT, None),
                     figure::THING_RACK => (RACK, None),
                     figure::THING_ANVIL => (ANVIL, None),
+                    figure::THING_MUSHROOM_RACKS => (MUSHROOM_RACKS, None),
+                    figure::THING_KILN_WOOD => (KILN_WOOD, None),
+                    figure::THING_KILN_MOUND => (KILN_MOUND, None),
+                    figure::THING_TOOL_RACK => (TOOL_RACK, None),
+                    figure::THING_GRINDSTONE => (GRINDSTONE, None),
+                    figure::THING_MAIL_STAND => (MAIL_STAND, None),
                     _ => (CRATE, None),
                 };
                 let tinted = |own: [f32; 3]| {

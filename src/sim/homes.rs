@@ -138,7 +138,7 @@ impl Game {
     }
 
     /// A house's tier up, its new roof done: the stone or bricks used, the
-    /// house drawn again under it, a flag up.
+    /// house drawn again under it.
     pub(super) fn roofed(&mut self, h: u16) {
         // (A join is done after the villagers' pass, `finish_joins`: this is
         // called from within it, where `Game::npcs` is empty, and the second
