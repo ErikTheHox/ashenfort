@@ -6336,3 +6336,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-08 06:33 UTC  PR #401: Chat history - the build of main asked for after PR #400, made by GitHub by hand
 2026-12-08 16:43 UTC  PR #402: Chat history - pull latest and build it: nothing new in the game since the last build, none made
 2026-12-08 17:54 UTC  PR #403: The painted world, sharper - a painted building's fire its picture's own (an oven's, a forge's, a fire pit's), a charcoal kiln's wood stack, burning mound and coal, a mushroom farm's racks, a yard's and a work floor's rails and what stands on a smith's and a smelter's floor painted; the flag over a building just finished taken out
+2026-12-08 20:10 UTC  PR #406: Kitchen gardens follow the year - coming up one by one through spring, browning, shrivelling and gone through autumn, bare earth all winter; their food unchanged
