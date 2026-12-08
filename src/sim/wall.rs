@@ -633,8 +633,12 @@ pub struct Line {
     /// stair in `stairs` that is its.
     pub ramparts: Vec<(u16, f32)>,
     /// The corners of its path, a turret on each (`wall::path`; none on a
-    /// wall laid as one length, nor in a save from before 2026-12-07).
+    /// wall laid as one length, nor in a save from before 2026-12-07) -
+    /// and one where an end of it sits on another wall (`swing` 0).
     pub corners: Vec<Corner>,
+    /// The stones of other walls its turrets took in, and what each was
+    /// made of before: laid back so when the turret goes (`lower_turrets`).
+    pub taken: Vec<(u16, u16, u8)>,
 }
 
 /// A line worked out but not yet placed: what the ghost shows and what is
@@ -653,6 +657,9 @@ pub struct Plan {
     pub corners: Vec<Corner>,
     /// Pixels in the way (a building, a bridge), shown red.
     pub bad: Vec<(u16, u16)>,
+    /// Stones of a wall already standing that a turret of this one takes
+    /// in: theirs still, laid anew as the turret's (`raise_turret`).
+    pub taken: Vec<(u16, u16)>,
     pub error: Option<&'static str>,
 }
 
@@ -778,25 +785,189 @@ impl Game {
         }
         let (samples, mut corners) = path(&pts, 0.5);
         let len = samples.last().map_or(0.0, |p| p.s);
-        // An end run on from another wall's end at a sharp turn is a
-        // corner too, with its turret (what of it lies outside the wall
-        // standing there: that wall's stones stay as they are). Not one
-        // that carries on straight, nor one that meets a wall along its
-        // length: there the two walls close on each other as they are.
+        // An end joined onto another wall is a corner too, with its turret
+        // (`joined`, the owner, 2026-12-07: "small towers on those
+        // overlaps"); `place_line` makes the turret whole (`raise_turret`).
         for (end, s) in [(ends[0], 0.0), (ends[1], len)] {
             let End::Line(i) = end else { continue };
-            let Some(l) = self.lines.get(i as usize).and_then(|l| l.as_ref()).filter(|l| l.kind.wall_line() && kind.wall_line()) else { continue };
             let at = at_s(&samples, s);
-            let Some(q) = l.samples.iter().filter(|q| q.s >= 0.0 && q.s <= l.len).min_by(|a, b| (a.x - at.x).hypot(a.y - at.y).total_cmp(&(b.x - at.x).hypot(b.y - at.y))) else { continue };
-            let (start, end) = (q.s < 1.0, q.s > l.len - 1.0);
-            // (The cosine of the turn from the one wall into the other.)
-            let cos = (q.tx * at.tx + q.ty * at.ty) * if (s == 0.0) == end { 1.0 } else { -1.0 };
-            if (start || end) && cos < WALL_TURRET_COS {
+            if kind.wall_line() && self.joined(i, &at, s == 0.0).is_some() {
                 corners.push(Corner { x: at.x, y: at.y, s, swing: 0.0 });
             }
         }
         let outside = side.unwrap_or_else(|| self.path_side(&samples, ends));
         self.plan_samples(kind, samples, len, outside, ends, &[], &corners)
+    }
+
+    /// Where the end `at` of a wall (`first`: its start) is joined onto wall
+    /// `onto` in a way that gets a turret: met along its length, at any
+    /// angle, or run on from its end at a turn sharper than
+    /// WALL_TURRET_COS (not carried straight on). The sample of `onto`
+    /// nearest it.
+    fn joined(&self, onto: u16, at: &Sample, first: bool) -> Option<Sample> {
+        let l = self.lines.get(onto as usize)?.as_ref().filter(|l| l.kind.wall_line())?;
+        let far = |q: &Sample| (q.x - at.x).hypot(q.y - at.y);
+        let q = *l.samples.iter().filter(|q| q.s >= 0.0 && q.s <= l.len).min_by(|a, b| far(a).total_cmp(&far(b)))?;
+        // (A wall laid since in the place of the one it joined, gone: no
+        // join unless it stands there too.)
+        if far(&q) > WALL_WIDTH / 2.0 + 2.0 {
+            return None;
+        }
+        let (start, end) = (q.s < 1.0, q.s > l.len - 1.0);
+        // (The cosine of the turn from the one wall into the other.)
+        let cos = (q.tx * at.tx + q.ty * at.ty) * if first == end { 1.0 } else { -1.0 };
+        (!(start || end) || cos < WALL_TURRET_COS).then_some(q)
+    }
+
+    /// Makes the turret at corner `c` of wall `id` whole. Where it lies on
+    /// a wall already there, that wall keeps its stones - a wall is never
+    /// opened for a turret, not while the new one is going up either - and
+    /// they are laid anew as the turret's (its section's own pixels, their
+    /// material changed; stairs are left). What of it lies on open ground
+    /// and is no section's yet goes to this wall's section nearest it.
+    pub(super) fn raise_turret(&mut self, id: u16, c: Corner) {
+        let near: Vec<u16> = self.lines.iter().flatten().filter(|l| l.kind.wall_line()).flat_map(|l| l.sections.iter().copied())
+            .filter(|&b| self.buildings.get(b as usize).and_then(|b| b.as_ref()).is_some_and(|b| (b.pose.x - c.x).abs() < 80.0 && (b.pose.y - c.y).abs() < 80.0 && b.line.is_some()))
+            .collect();
+        let at = |p: &Piece, x: u16, y: u16| p.px.binary_search_by(|&(px, py, ..)| (py, px).cmp(&(y, x))).ok();
+        let r = TURRET_R.ceil() as i32 + 1;
+        let mut open: Vec<(u16, u16, u8)> = Vec::new();
+        for y in c.y as i32 - r..=c.y as i32 + r {
+            for x in c.x as i32 - r..=c.x as i32 + r {
+                if !self.world.inside(x, y) {
+                    continue;
+                }
+                let Some(m) = turret_material(x as f32 + 0.5 - c.x, y as f32 + 0.5 - c.y) else { continue };
+                let (x, y) = (x as u16, y as u16);
+                let i = self.world.idx(x as usize, y as usize);
+                let holder = near.iter().copied().find_map(|b| Some((b, at(self.buildings[b as usize].as_ref()?.line.as_deref()?, x, y)?)));
+                match holder {
+                    Some((b, k)) => {
+                        let Some(p) = self.buildings[b as usize].as_mut().and_then(|b| b.line.as_mut()) else { continue };
+                        let (was, theirs) = (p.px[k].2, p.line != id);
+                        if is_stone_wall(was) {
+                            p.px[k].2 = m;
+                            if is_stone_wall(self.world.cover[i]) {
+                                self.world.cover[i] = m;
+                            }
+                            // (Another wall's: remembered as it was.)
+                            if let Some(l) = self.lines[id as usize].as_mut().filter(|l| theirs && was != m && !l.taken.iter().any(|t| (t.0, t.1) == (x, y))) {
+                                l.taken.push((x, y, was));
+                            }
+                        }
+                    }
+                    None => {
+                        let (g, cov) = (self.world.ground[i], self.world.cover[i]);
+                        if passable(g) && !laid(cov) && cov != M_GATE && cov != M_TRENCH && !is_bridge(cov) && cov < C_BUILDING && cov != C_FENCE {
+                            open.push((x, y, m));
+                        }
+                    }
+                }
+            }
+        }
+        // What is no section's yet: this wall's section nearest the turret
+        // takes it, going up with the stones it has there.
+        let own: Vec<u16> = self.lines.get(id as usize).and_then(|l| l.as_ref()).map_or(Vec::new(), |l| l.sections.clone());
+        let far = |&(x, y, ..): &(u16, u16, u8, u8)| (x as f32 + 0.5 - c.x).hypot(y as f32 + 0.5 - c.y);
+        let nearest = own.iter().filter_map(|&b| {
+            let p = self.buildings.get(b as usize)?.as_ref()?.line.as_deref()?;
+            let k = p.px.iter().min_by(|a, b| far(a).total_cmp(&far(b)))?;
+            Some((b, far(k), k.3))
+        }).min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((b, _, along)) = nearest.filter(|_| !open.is_empty())
+            && let Some(building) = self.buildings[b as usize].as_mut()
+        {
+            let built = building.built;
+            if let Some(p) = building.line.as_mut() {
+                p.px.extend(open.iter().map(|&(x, y, m)| (x, y, m, along)));
+                p.px.sort_by_key(|&(x, y, ..)| (y, x));
+            }
+            for &(x, y, m) in &open {
+                let i = self.world.idx(x as usize, y as usize);
+                (self.world.cover[i], self.world.wear[i]) = (if built { m } else { M_TRENCH }, 0);
+            }
+        }
+        for (dx, dy) in [(-r, -r), (r, -r), (-r, r), (r, r), (0, 0)] {
+            let (x, y) = (c.x as i32 + dx, c.y as i32 + dy);
+            if self.world.inside(x, y) {
+                self.world.touch(x as usize, y as usize);
+            }
+        }
+        self.nav.rebuild_rect(&self.world, c.x as i32 - r - 4, c.y as i32 - r - 4, c.x as i32 + r + 4, c.y as i32 + r + 4);
+        self.nav_dirty = true;
+    }
+
+    /// A section of wall `id` gone: a turret of it where an end sat on
+    /// another wall, with none of its own stones left by it, goes too - the
+    /// other wall's stones it took in laid back as they were.
+    pub(super) fn lower_turrets(&mut self, id: u16) {
+        let Some(l) = self.lines.get(id as usize).and_then(|l| l.as_ref()) else { return };
+        let own: Vec<u16> = l.sections.clone();
+        let stands = |c: &Corner| own.iter().any(|&b| self.buildings.get(b as usize).and_then(|b| b.as_ref()).and_then(|b| b.line.as_deref()).is_some_and(|p| p.px.iter().any(|&(x, y, ..)| (x as f32 + 0.5 - c.x).hypot(y as f32 + 0.5 - c.y) <= TURRET_R + 1.0)));
+        let gone: Vec<Corner> = l.corners.iter().copied().filter(|c| c.swing == 0.0 && !stands(c)).collect();
+        if gone.is_empty() {
+            return;
+        }
+        let of = |x: u16, y: u16| gone.iter().any(|c| (x as f32 + 0.5 - c.x).hypot(y as f32 + 0.5 - c.y) <= TURRET_R + 1.0);
+        let back: Vec<(u16, u16, u8)> = l.taken.iter().copied().filter(|&(x, y, _)| of(x, y)).collect();
+        if let Some(l) = self.lines[id as usize].as_mut() {
+            l.corners.retain(|c| !gone.contains(c));
+            l.taken.retain(|&(x, y, _)| !of(x, y));
+        }
+        let walls: Vec<u16> = self.lines.iter().flatten().filter(|l| l.kind.wall_line()).flat_map(|l| l.sections.iter().copied()).collect();
+        for (x, y, was) in back {
+            let i = self.world.idx(x as usize, y as usize);
+            for &b in &walls {
+                let Some(p) = self.buildings.get_mut(b as usize).and_then(|b| b.as_mut()).and_then(|b| b.line.as_mut()) else { continue };
+                if let Ok(k) = p.px.binary_search_by(|&(px, py, ..)| (py, px).cmp(&(y, x))) {
+                    if is_stone_wall(p.px[k].2) {
+                        p.px[k].2 = was;
+                        if is_stone_wall(self.world.cover[i]) {
+                            self.world.cover[i] = was;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+        for c in gone {
+            self.world.touch(c.x as usize, c.y as usize);
+        }
+    }
+
+    /// A save's walls joined before a join had its turret (2026-12-07): each
+    /// end of a wall that sits on another wall (`joined`) and has no turret
+    /// gets one - not under a gatehouse or a tower, nor where a turret
+    /// stands already, nor where the wall under the end is broken. How
+    /// many it raised.
+    pub(super) fn raise_join_turrets(&mut self) -> usize {
+        let mut raised = 0;
+        for id in 0..self.lines.len() as u16 {
+            for end in 0..2 {
+                let Some(l) = self.lines[id as usize].as_ref().filter(|l| l.kind.wall_line() && !l.sections.is_empty()) else { continue };
+                let End::Line(onto) = l.ends[end] else { continue };
+                let s = if end == 0 { 0.0 } else { l.len };
+                let at = at_s(&l.samples, s);
+                if onto == id || self.joined(onto, &at, end == 0).is_none() {
+                    continue;
+                }
+                let turret = self.lines.iter().flatten().filter(|l| l.kind.wall_line()).flat_map(|l| l.corners.iter()).any(|c| (c.x - at.x).hypot(c.y - at.y) < TURRET_R);
+                let under = self.buildings.iter().flatten().any(|b| (b.kind() == Kind::Gate || b.kind().sits_on_wall()) && b.pose.contains(at.x, at.y, 2.0));
+                // (Wall under the end, standing or going up: a turret
+                // does not fill a breach.)
+                let cover = self.world.inside(at.x as i32, at.y as i32).then(|| self.world.cover[self.world.idx(at.x as usize, at.y as usize)]);
+                if turret || under || !cover.is_some_and(|c| is_stone_wall(c) || c == M_TRENCH) {
+                    continue;
+                }
+                let c = Corner { x: at.x, y: at.y, s, swing: 0.0 };
+                if let Some(l) = self.lines[id as usize].as_mut() {
+                    l.corners.push(c);
+                }
+                self.raise_turret(id, c);
+                raised += 1;
+            }
+        }
+        raised
     }
 
     /// Which side of a path faces the dead when the player has not said
@@ -880,7 +1051,7 @@ impl Game {
     fn plan_samples(&self, kind: Kind, mut samples: Vec<Sample>, len: f32, outside: f32, mut ends: [End; 2], gaps: &[f32], corners: &[Corner]) -> Plan {
         let w = &self.world;
         let wid = width(kind);
-        let mut plan = Plan { kind, samples: Vec::new(), len, outside, ends, sections: Vec::new(), gates: Vec::new(), corners: if kind.wall_line() { corners.to_vec() } else { Vec::new() }, bad: Vec::new(), error: None };
+        let mut plan = Plan { kind, samples: Vec::new(), len, outside, ends, sections: Vec::new(), gates: Vec::new(), corners: if kind.wall_line() { corners.to_vec() } else { Vec::new() }, bad: Vec::new(), taken: Vec::new(), error: None };
         if samples.len() < 2 {
             plan.error = Some("TOO SHORT");
             return plan;
@@ -1006,6 +1177,11 @@ impl Game {
             // (In a ford, the river under it too.)
             let ford = is_water(g) && g != G_SEA && fords.iter().any(|&(a, b)| s >= a - wid && s <= b + wid);
             if (!passable(g) && !ford) || laid(c) || c == M_GATE || c == M_TRENCH {
+                // (A turret's pixel on a wall that stands: that wall's
+                // still, to be laid anew as the turret's.)
+                if made.is_some() && is_stone_wall(c) {
+                    plan.taken.push((x, y));
+                }
                 return;
             }
             if gaps.iter().any(|&g| (s - g).abs() < GATEHOUSE_LEN / 2.0 + 4.0) && !kind.wall_line() {
@@ -1098,7 +1274,7 @@ impl Game {
                 self.lines.len() - 1
             }
         } as u16;
-        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new(), towers: Vec::new(), stairs: Vec::new(), flights: Vec::new(), ramparts: Vec::new(), corners: plan.corners };
+        let mut line = Line { kind: plan.kind, samples: plan.samples, len: plan.len, outside: plan.outside, ends: plan.ends, gate_s: Vec::new(), sections: Vec::new(), gates: Vec::new(), towers: Vec::new(), stairs: Vec::new(), flights: Vec::new(), taken: Vec::new(), ramparts: Vec::new(), corners: plan.corners };
         for (pose, door, px) in plan.sections {
             let idx = self.place_with(pose, Some(door), Some(Box::new(Piece { line: id, px })))?;
             line.sections.push(idx);
@@ -1114,7 +1290,12 @@ impl Game {
                 self.finish(i);
             }
         }
+        let corners = line.corners.clone();
         self.lines[id as usize] = Some(line);
+        // (A turret that takes in a wall already there: made whole.)
+        for c in corners {
+            self.raise_turret(id, c);
+        }
         Ok(id)
     }
 
@@ -1358,11 +1539,33 @@ impl Game {
         let Some((l, c)) = turret else { return on };
         // A corner along a wall: the middle of its inside, between the
         // wall's two ways there (no angle worked out). Where a wall's end
-        // meets another wall, as on the wall it was nearest.
+        // sits on another wall: that wall's inside (else as it was) - or,
+        // the wall that ends there standing on that inside, the wider of
+        // the two corners beside it, down its middle.
         let (a, b) = (at_s(&l.samples, (c.s - c.swing - 1.0).max(0.0)).normal(), at_s(&l.samples, (c.s + c.swing + 1.0).min(l.len)).normal());
         let (mx, my) = (a.0 + b.0, a.1 + b.1);
         let m = mx.hypot(my);
-        let (dx, dy) = if c.swing > 0.0 && m > 0.2 { (-mx / m * l.outside, -my / m * l.outside) } else { (on.dx, on.dy) };
+        let onto = |end: End| {
+            let End::Line(j) = end else { return None };
+            let o = self.lines.get(j as usize)?.as_ref()?;
+            let q = o.samples.iter().filter(|q| q.s >= 0.0 && q.s <= o.len).min_by(|a, b| (a.x - c.x).hypot(a.y - c.y).total_cmp(&(b.x - c.x).hypot(b.y - c.y)))?;
+            let (ix, iy) = (-q.normal().0 * o.outside, -q.normal().1 * o.outside);
+            // (The way this wall leaves the join.)
+            let e = at_s(&l.samples, c.s);
+            let (vx, vy) = if c.s == 0.0 { (e.tx, e.ty) } else { (-e.tx, -e.ty) };
+            if vx * ix + vy * iy < 0.3 {
+                return Some((ix, iy));
+            }
+            let turn = if vx * q.tx + vy * q.ty <= 0.0 { 1.0 } else { -1.0 };
+            let (bx, by) = (vx + q.tx * turn, vy + q.ty * turn);
+            let b = bx.hypot(by).max(1e-6);
+            Some((bx / b, by / b))
+        };
+        let (dx, dy) = if c.swing > 0.0 && m > 0.2 {
+            (-mx / m * l.outside, -my / m * l.outside)
+        } else {
+            onto(l.ends[if c.s == 0.0 { 0 } else { 1 }]).unwrap_or((on.dx, on.dy))
+        };
         Pose { x: c.x.floor() + 0.5, y: c.y.floor() + 0.5, dx, dy, ..on }
     }
 

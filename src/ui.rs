@@ -3346,7 +3346,8 @@ impl Session {
                 // (Red all over only when the fault is the whole line's; else
                 // only the pixels in the way.)
                 let colour = if ok || !plan.bad.is_empty() { [120, 220, 120] } else { [230, 80, 70] };
-                for (x, y) in plan.pixels() {
+                // (And the stones of a standing wall a turret of it takes in.)
+                for (x, y) in plan.pixels().chain(plan.taken.iter().copied()) {
                     let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32 + 0.5, y as f32 + 0.5);
                     target.blend(fx, fy, colour, if faint { 70 } else { 120 });
                 }

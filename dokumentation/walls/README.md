@@ -29,10 +29,16 @@ From the headless `walls` scenario (`--scenario walls`), 2026-11-18, 6x.
   of its sharp corners; a gentle run, every point rounded, a moat dug along all of it at one
   click; a ring, facing outward; a star, one wall. The stone flights along their inner faces are
   wall stairs, set on them after (a wall is laid with none).
-- `path_joins.png` - walls joined (the `wallpath` scenario, 4x): a wall met along its length
-  and one carried straight on from its end, no turret; one run on from its other end at a
-  sharp turn, a turret rounding the corner. In `path_ring.png` a tower stands exactly on the
-  ring's lower right turret, its door inside.
+- `path_joins.png` - walls joined (the `wallpath` scenario, 4x; the owner, 2026-12-07: a long
+  wall, then a U added onto it): a small tower where each foot of the U sits on the long
+  wall and on the U's own corners, one where a wall runs on from the long wall's end at a
+  sharp turn, none where one carries straight on (the left end). In `path_ring.png` a tower
+  stands exactly on the ring's lower right turret, its door inside.
+- `path_joins_old_before.png`, `path_joins_old.png` - the same long wall and U as a save from
+  before 2026-12-07 has them, each length a wall of its own, no turret; and after loading:
+  a turret on every join.
+- `painted_join_turrets.png` - the painted window, a U added onto a wall (a throwaway line
+  in `app.rs`, cut out and enlarged): the joins' turrets whole.
 - `painted_turret.png`, `painted_turret_before.png` - the painted window (`--painted`, a
   town with a wall laid by a throwaway line in `app.rs`, cut out and enlarged): a corner's
   turret is the frame's own since 2026-12-07; before, the painted wall ran round the corner

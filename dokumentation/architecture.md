@@ -784,13 +784,27 @@ corner is a `Corner` (`Line::corners`, `Plan::corners`: place, `s`, and `swing`,
 length the turn takes); `plan_samples` lays `turret_material` over every pixel within `TURRET_R`
 of it, the turret's pixels joining the section at the corner's `s`, moves a gatehouse off a
 corner (`Corner::reach`) and sets no stair there. `Game::plan_path` snaps the two ends as
-`plan_line` does - and an end run on from another wall's end at a turn sharper than
-`WALL_TURRET_COS` is a `Corner` too (`swing` 0): its turret is what lies outside the wall
-standing there, whose pixels are not touched; none where the wall carries straight on or
-meets another along its length. `fit_tower` sets a tower in hand whose place on the wall is
+`plan_line` does - and an end that sits on another wall (`Game::joined`: along its length,
+at any angle, or run on from its end at a turn sharper than `WALL_TURRET_COS`; not carried
+straight on) is a `Corner` too, `swing` 0, on the wall that ends there. Its turret is made
+whole by `raise_turret` (`place_line` calls it for every corner): a pixel of the turret
+that another wall's section holds stays that section's - a standing wall is never opened,
+since `Piece::stamp` digs a trench for whatever is not yet up - and only its material in the
+section's `px` (and the cover, where stone stands) becomes the turret's; stairs are left;
+what the turret took in is kept in `Line::taken` with what it was. A pixel no section holds,
+on open ground, goes to the nearest section of the wall the corner is on (`px` kept in
+`(y, x)` order for `Piece::holds`). The plan lists the standing stones a turret will take
+(`Plan::taken`), which the ghost draws with the rest. `lower_turrets` (from `pull_down`, a
+wall section gone): a join's corner with none of its own wall's stones left by it goes, and
+`taken` is laid back as it was. `raise_join_turrets` (`after_load`) gives a save's joined
+ends their corners and turrets: where `End::Line` still names a wall standing at that end,
+no turret stands within `TURRET_R` already, no gatehouse or tower is over it and the wall
+under the end stands or is going up (a turret fills no breach); a second
+load finds nothing to do. `fit_tower` sets a tower in hand whose place on the wall is
 within `TURRET_R` of a corner (any wall's) exactly on it, facing down the middle of the
-corner's inside (the two normals either side of the turn, added); at a join's corner as on
-the wall it was nearest. The door is `find_door`'s as ever, up to 16 px out: posted bowmen
+corner's inside (the two normals either side of the turn, added); at a join's corner, the
+inside of the wall joined onto - or, the wall that ends there standing on that inside, down
+the middle of the wider corner beside it. The door is `find_door`'s as ever, up to 16 px out: posted bowmen
 walk from it straight in toward the tower's middle and, once on it, to their corners
 (`war::to_place`: till 2026-12-07 only from within 7 px of the door, which a door far out in
 a corner is not). `plan_line` (one length, the older command) makes no corners; a path closed on itself starts and ends halfway along its first length, so
@@ -3684,8 +3698,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   `Renderer::strips` each line (`Game::lines`: a wall's, stakes') with a sample in view, and
   each finished bridge (`Strip::Line`, `Strip::Bridge`), and marks the pixels of their
   finished sections' pieces (`Building::line`) and of the moats in view 2 in `cut`, where no
-  picture has marked it 1. A corner's turret is not marked (since 2026-12-07): the strip is
-  only as wide as the wall, so the turret stays the frame's, as wall stairs do.
+  picture has marked it 1. A corner's turret is not marked (since 2026-12-07; any wall's
+  corner, for a join's turret lies mostly on the other wall): the strip is only as wide as
+  the wall, so the turret stays the frame's, as wall stairs do.
 - **Buildings** (`render/pictures.rs`, since 2026-12-05): `PICTURES` lists each building
   picture - its kind, its form (a cottage's shape, `Pose::house_shape`; any other kind's
   layout, `Pose::layout`) and a home's roof (`Building::style`, the tier less one), how many

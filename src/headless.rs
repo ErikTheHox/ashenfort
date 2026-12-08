@@ -1881,13 +1881,14 @@ pub fn run(args: &Args) {
                 (560.0 + a.sin() * r, 340.0 - a.cos() * r)
             }).collect();
             lay(&star);
-            // Walls joined: a wall met along its length and one carried
-            // straight on from its end (no turret), one run on from its
-            // other end at a sharp turn (a turret); and a tower set exactly
-            // on a corner's turret.
+            // Walls joined (the owner, 2026-12-07: a long wall, then a U
+            // added onto it): a small tower where each foot of the U sits
+            // on the long wall, and on the U's own corners; one where a
+            // wall runs on from the long wall's end at a sharp turn; none
+            // where one carries straight on.
             lay(&[(110.0, 560.0), (340.0, 560.0)]);
-            lay(&[(200.0, 480.0), (200.0, 560.0)]);
-            lay(&[(340.0, 560.0), (300.0, 490.0)]);
+            lay(&[(170.0, 560.0), (170.0, 490.0), (270.0, 490.0), (270.0, 560.0)]);
+            lay(&[(340.0, 560.0), (315.0, 490.0)]);
             lay(&[(110.0, 560.0), (50.0, 560.0)]);
             for at in [(320.0, 400.0)] {
                 let on = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::Tower, x: at.0 + 6.5, y: at.1 + 4.5, dx: 0.0, dy: 1.0 });
@@ -1913,6 +1914,25 @@ pub fn run(args: &Args) {
                 renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
                 save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 4);
             }
+            // The same long wall and U as a save from before 2026-12-07 has
+            // them: each length a wall of its own, joined, no turret - and
+            // what loading that save makes of them.
+            use crate::sim::Command;
+            for (a, b) in [((450.0, 560.0), (700.0, 560.0)), ((520.0, 560.0), (520.0, 490.0)), ((520.0, 490.0), (630.0, 490.0)), ((630.0, 490.0), (630.0, 560.0))] {
+                if let Err(e) = game.apply(Command::PlaceLine(Kind::StoneWall, a, None, b, false)) {
+                    println!("  could not lay {a:?} to {b:?}: {e}");
+                }
+            }
+            let sites: Vec<u16> = game.lines.iter().flatten().flat_map(|l| l.sections.clone()).collect();
+            for i in sites {
+                game.finish(i);
+            }
+            renderer.render(&game, &Camera { x: 575.0, y: 530.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("path_joins_old_before.png"), 4);
+            game.after_load(&[], false);
+            println!("  after loading: {} corners on the old walls", game.lines.iter().flatten().skip(8).map(|l| l.corners.len()).sum::<usize>());
+            renderer.render(&game, &Camera { x: 575.0, y: 530.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("path_joins_old.png"), 4);
         }
         "walls" => {
             // Walls as lines: one straight with a gatehouse cut in, villagers

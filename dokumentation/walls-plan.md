@@ -604,7 +604,7 @@ walls), always faces the same way, with a button in its window to swap the side;
 curves all the way, corner towers where it cannot; a right click in the middle of a placed wall
 adds a new square to shape it by; the squares pulse a few pixels and stand full size and bold
 under the cursor; the "ramparts" go, a stone wall access in their place, a small building of the
-same size. **Status: research and prototype done; the owner answered the questions the same day (10.6); phases 1 and 2 built and merged 2026-12-07 (PR #397: one wall per drawn path, one facing, turrets; the tool's squares, right click, pulse and FLIP); phase 3 built 2026-12-07 (wall stairs: a stone flight lying along the wall, 5 stone, set only by the player - a wall is laid with none; `F` turns it), phase 4 built 2026-12-07 (a tower in hand goes exactly onto a turret; a turret where walls meet end to end at a sharp turn; the painted window shows the turrets). The rework is done but for what 10.4 lists as left out.**
+same size. **Status: research and prototype done; the owner answered the questions the same day (10.6); phases 1 and 2 built and merged 2026-12-07 (PR #397: one wall per drawn path, one facing, turrets; the tool's squares, right click, pulse and FLIP); phase 3 built 2026-12-07 (wall stairs: a stone flight lying along the wall, 5 stone, set only by the player - a wall is laid with none; `F` turns it), phase 4 built 2026-12-07 (a tower in hand goes exactly onto a turret; a turret where walls meet end to end at a sharp turn; the painted window shows the turrets). 2026-12-07, later, at the owner's word ("a long wall, then a U added to it: small towers on those overlaps"): a whole turret wherever a wall's end sits on another wall, on walls already built too when a save loads - built the same day. Left out still: what 10.4 lists.**
 
 ### 10.1 What is wrong today, and why
 
@@ -700,14 +700,18 @@ along all of it at one click.
      the wall" was read as "the door may lie in the corner between the walls". A way in from
      the walkway was **not** built: it would be a new way for villagers (the town's guards)
      to move. Say if that is what was meant.
-   - A wall run on from another's **end** at a turn sharper than 60 degrees gets a turret
-     there: the part of it outside the wall already standing (that wall's stones stay as
-     they are, so what the tool shows is still what is built). Carried straight on: none.
-   - **Left out, each one open:** a turret where a wall meets another along its length (a
-     T-join; only slivers of it would show beside the standing wall, a whole one needs the
-     new wall to take over the old wall's stones there, which opens a gap in the old wall
-     while the new one is going up); piers at free ends; the walkway walked from one wall
-     onto another at a join (each wall is still walked by itself).
+   - **Joins** (the owner asked for them by name later the same day, a long wall with a U
+     added onto it; his answers: walls already built too, ends on a wall and sharp end
+     joins, not crossings): a wall's end that sits on another wall - along its length at
+     any angle, or on its end at a turn sharper than 60 degrees - gets a whole turret. The
+     standing wall keeps its stones and is never opened; they are laid anew as the turret's
+     and laid back when the added wall is pulled down. Carried straight on: none. A save's
+     joined walls get theirs on loading.
+   - **Left out, each one open:** a turret where a wall is drawn right across another (a
+     crossing: the owner's answer); piers at free ends; the walkway walked from one wall
+     onto another at a join (each wall is still walked by itself); the gatehouse and
+     wall-stairs checks of the wall joined onto do not know the join's turret (a gatehouse
+     cut there takes the turret's stones under it; stairs find the turret in their way).
    - The painted window: a corner's turret is the frame's own (`painted_strips` marks no
      turret pixel), as wall stairs are. Before, the painted wall showed no turret at all.
 5. *(If wanted.)* **Walls already built:** FLIP on a built wall's card, and reshaping one.
