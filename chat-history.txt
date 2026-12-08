@@ -5452,6 +5452,8 @@ now in ashenfort lets fix "charcol burner" its texture is not up to date, we nee
 yes do all this, burn the tokens
 pull latest and build it
   (The Windows build of main with PR #403, cross-built here (tools/build.sh windows-x64) and laid over ashenfort.exe in the repository's root; the main checkout left as it was, on another session's branch)
+build me a new oen even if is old
+  (Built again from main as it stood - nothing in the game changed since PR #403 - and laid over ashenfort.exe)
 
 == What came of it: pull requests merged into main ==
 
@@ -6335,3 +6337,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-08 16:43 UTC  PR #402: Chat history - pull latest and build it: nothing new in the game since the last build, none made
 2026-12-08 17:54 UTC  PR #403: The painted world, sharper - a painted building's fire its picture's own (an oven's, a forge's, a fire pit's), a charcoal kiln's wood stack, burning mound and coal, a mushroom farm's racks, a yard's and a work floor's rails and what stands on a smith's and a smelter's floor painted; the flag over a building just finished taken out
 2026-12-08 20:00 UTC  PR #404: Chat history - pull latest and build it: the Windows build of main with PR #403, made here
+2026-12-08 20:07 UTC  PR #405: Chat history - a new build asked for even if old: main built again here, nothing new in the game since PR #403
