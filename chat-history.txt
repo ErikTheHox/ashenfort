@@ -5458,6 +5458,10 @@ build me a new oen even if is old
 == Session dc97f12b (2026-12-08) ==
 in ashenfort, make house farm slowly die during the fall and completely be gone during winter as nothing grows
   (Asked: spring - "Regrow over spring (Recommended)"; the look of dying - "Brown, shrink, thin out (Recommended)"; the garden's food - "Keep as is (Recommended)".)
+borders of buildings are still low poly
+  (Asked which: "The pixel bits round it (Recommended)" - the porch, woodbox, crates, barrel, washing line and fence posts.)
+when it being build / placed
+  (So a site's cord and stakes and the green and red marks of a building in hand, drawn a world pixel at a time and stair-stepped round a turned building.)
 
 == What came of it: pull requests merged into main ==
 

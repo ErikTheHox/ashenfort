@@ -586,9 +586,15 @@ pub fn pen_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) 
 /// corner, from the day it is marked out till it stands. On bare ground
 /// only - nothing over a neighbour's wall, or in water. Zoomed out further
 /// than 2 the cord alone, unbroken (as a pen's twine). Not what is laid in
-/// lengths (walls, moats), a bridge, a stack or a camp's pieces.
-pub fn site_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame) {
+/// lengths (walls, moats), a bridge, a stack or a camp's pieces. Painted
+/// (`smooth`), the cord and the stakes are the window's, drawn smooth along
+/// the footprint however it is turned (the owner, 2026-12-08: "borders of
+/// buildings are still low poly ... when it being build / placed"): the
+/// cord CORD_WIDE world pixels thick, a stake STAKE_SIDE across.
+pub fn site_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, mut smooth: Option<&mut super::Smooth>, frame: &mut Frame) {
     const CORD: [u8; 3] = [226, 214, 176];
+    const CORD_WIDE: f32 = 0.4;
+    const STAKE_SIDE: f32 = 0.9;
     let w = &game.world;
     let near = cam.zoom <= 2;
     let [r, g, b] = pal.mat[M_FRAME as usize];
@@ -601,8 +607,32 @@ pub fn site_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame)
         if seen(cam, frame, p.x, p.y, ((p.radius() + 3.0) / cam.zoom as f32) as i32 + 1).is_none() {
             continue;
         }
-        // The cord: the outermost pixels of the footprint grown by one.
-        p.pixels(1.0, |x, y, u, v| {
+        // (Painted: the frame's place of a world point, and a colour in the
+        // light of the hour, as the frame's own are lit.)
+        let (ox, oy) = cam.origin(frame.w, frame.h);
+        let z = cam.zoom as f32;
+        let place = |(u, v): (f32, f32)| {
+            let (x, y) = p.world(u, v);
+            ((x - ox as f32) / z, (y - oy as f32) / z)
+        };
+        let lit = |c: [u8; 3]| [0, 1, 2].map(|k| (c[k] as f32 * pal.ambient[k]).min(255.0) as u8);
+        if let Some(smooth) = smooth.as_deref_mut() {
+            // The cord: the footprint's edge grown by half a pixel, where
+            // the frame's lies; near, dashed as there.
+            let parts = p.parts();
+            let (cord, strength) = (lit(CORD), if near { 200 } else { 150 });
+            crate::render::smooth_shape(p.radius() + 2.0, 0.25 * z, |u, v| parts.iter().any(|q| q.holds(u, v, 0.5)), |_| {}, |a, b| {
+                let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+                let (x, y) = p.world(mid.0, mid.1);
+                if !bare(w, x, y) || (near && (mid.0.floor() as i32 + mid.1.floor() as i32).rem_euclid(3) == 2) {
+                    return;
+                }
+                let (a, b) = (place(a), place(b));
+                smooth.edges.push(([a.0, a.1, b.0, b.1], cord, strength, CORD_WIDE / z));
+            });
+        } else {
+            // The cord: the outermost pixels of the footprint grown by one.
+            p.pixels(1.0, |x, y, u, v| {
             let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
             let edge = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].iter().any(|d| !p.contains(cx + d.0, cy + d.1, 1.0));
             if !edge || !bare(w, cx, cy) || (near && (u.floor() as i32 + v.floor() as i32).rem_euclid(3) == 2) {
@@ -611,7 +641,8 @@ pub fn site_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame)
             if let Some((fx, fy)) = seen(cam, frame, cx, cy, 0) {
                 frame.blend(fx, fy, CORD, if near { 200 } else { 150 });
             }
-        });
+            });
+        }
         if !near {
             continue;
         }
@@ -620,9 +651,17 @@ pub fn site_stakes_pass(game: &Game, cam: &Camera, pal: &Pal, frame: &mut Frame)
         let parts = p.parts();
         let mut at = |u: f32, v: f32| {
             let (x, y) = p.world(u, v);
-            if bare(w, x, y)
-                && let Some((fx, fy)) = seen(cam, frame, x, y, 0)
-            {
+            if !bare(w, x, y) {
+                return;
+            }
+            if let Some(smooth) = smooth.as_deref_mut() {
+                // (A small square, turned with the building.)
+                let h = STAKE_SIDE / 2.0;
+                let [a, b, c, d] = [(-h, -h), (h, -h), (h, h), (-h, h)].map(|(du, dv)| place((u + du, v + dv)));
+                let colour = lit(stake);
+                smooth.fills.push(([a.0, a.1, b.0, b.1, c.0, c.1], colour, 256));
+                smooth.fills.push(([a.0, a.1, c.0, c.1, d.0, d.1], colour, 256));
+            } else if let Some((fx, fy)) = seen(cam, frame, x, y, 0) {
                 frame.put(fx, fy, stake);
             }
         };

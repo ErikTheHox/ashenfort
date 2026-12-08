@@ -17222,7 +17222,8 @@ fn a_farms_two_crops_meet_along_a_line_that_wanders() {
 
 /// A site is staked out (the owner, 2026-12-06: a building going up had no
 /// edge to see): a dashed cord round its footprint, a pixel outside it, in
-/// both looks - painted, the cord's own pixels over the painting - and none
+/// both looks - painted, smooth lines and stakes handed to the window
+/// (`render::Smooth`, since 2026-12-08), none of it in the frame - and none
 /// once it stands.
 #[test]
 fn a_site_is_staked_out_till_it_stands() {
@@ -17233,13 +17234,17 @@ fn a_site_is_staked_out_till_it_stands() {
     let pose = Pose { mirror: false, span: 0, kind: Kind::Warehouse, x: 128.5, y: 128.5, dx: 0.0, dy: 1.0 };
     let id = game.place(pose).unwrap() as usize;
     let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
-    let draw = |game: &Game, painted: bool| {
+    // (The frame, and painted, how long the cord handed to the window is
+    // in frame pixels and how many pieces its stakes are.)
+    let draws = |game: &Game, painted: bool| {
         let mut r = Renderer::new();
         r.painted = painted;
         let mut frame = Frame::new(96, 96);
         r.render(game, &cam, &mut frame, 0.0);
-        frame
+        let cord: f32 = r.smooth.edges.iter().map(|(l, ..)| (l[2] - l[0]).hypot(l[3] - l[1])).sum();
+        (frame, cord, r.smooth.fills.len())
     };
+    let draw = |game: &Game, painted: bool| draws(game, painted).0;
     // The ring a pixel outside the footprint, as the frame has it.
     let ring = |f: &Frame| {
         let mut px = Vec::new();
@@ -17250,16 +17255,18 @@ fn a_site_is_staked_out_till_it_stands() {
         });
         px
     };
-    // Painted, the cord lies on the open frame, see-through: two pixels
-    // in three of the ring.
+    // Painted, the cord is the window's, smooth: none of it in the frame,
+    // and dashed round the ring - two pixels in three - with a stake (two
+    // triangles) at each of its corners.
     let cord = |f: &Frame| ring(f).iter().filter(|p| p[3] == 200).count();
-    let (painted, all) = (draw(&game, true), ring(&draw(&game, true)).len());
-    let n = cord(&painted);
-    assert!(n * 2 >= all && n < all, "a dashed cord round the site, painted: {n} of {all} pixels");
+    let ((painted, length, stakes), all) = (draws(&game, true), ring(&draw(&game, true)).len());
+    assert_eq!(cord(&painted), 0, "painted, no cord in the frame");
+    assert!(length * 2.0 >= all as f32 && length < all as f32, "a dashed cord round the site, painted: {length:.0} pixels long, the ring {all}");
+    assert!(stakes >= 8, "a stake at each corner, painted: {stakes} pieces");
     // The pixel look: the same pixels changed, against the frame with it built.
     let site = draw(&game, false);
     game.buildings[id].as_mut().unwrap().built = true;
-    assert_eq!(cord(&draw(&game, true)), 0, "none once it stands");
+    assert_eq!(draws(&game, true).1, 0.0, "none once it stands");
     let built = draw(&game, false);
     let changed = ring(&site).iter().zip(ring(&built)).filter(|(a, b)| **a != *b).count();
     assert!(changed * 2 >= all, "a cord round the site in the pixel look: {changed} of {all} pixels of the ring differ");
