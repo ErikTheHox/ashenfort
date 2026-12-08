@@ -3665,7 +3665,12 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   over it one by one before the buildings' pictures (`PLANTS`, `Painted::plants`, from
   `garden_plants.png`: rows along each built cottage in view, those on a bed's pixels, the
   rows bent by a noise over the garden, `GARDEN_BEND`, their gaps uneven by `GARDEN_SLACK`,
-  each plant's size by `GARDEN_SIZES`). Nearer than `config::FIELD_ZOOM` a crop is
+  each plant's size by `GARDEN_SIZES`; through the year by `Clock::garden` - how far the
+  gardens stand, 0 to 1 up through spring and down through autumn, none in winter - and
+  `time::garden_plant`, each plant's own stage from a hash of it: not there at 0, its side
+  down to `GARDEN_SMALLEST`, and dying back, browned toward `GARDEN_WITHERED`; the frame's
+  garden pixels the same way, bare earth, `Pal::withered` or the green, fruit only on a
+  full plant). Nearer than `config::FIELD_ZOOM` a crop is
   marked as tilled earth (`dirt` as the ground under it, `land` 9, whatever the crop and its
   stage) and stubble as 12: the window lays the earth's picture there, tinted `SOIL` and
   `STRAW` (the wheat pass's four textures all the earth's), and over it each farm's plants
