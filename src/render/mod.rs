@@ -896,12 +896,19 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
             pal.mat[M_FRAME as usize]
         } else if cov == C_GARDEN || cov == M_GARDEN {
             // Rows of green on dark earth, with something red or yellow
-            // ripening here and there; bare under the snow.
+            // ripening here and there; bare under the snow. Through spring
+            // the green comes up pixel by pixel, through autumn it browns
+            // and is gone, and all winter the beds lie bare
+            // (`Clock::garden`).
+            let (grown, dying) = pal.garden;
+            let stage = crate::time::garden_plant(grown, ((h >> 8) & 255) as f32 / 255.0);
             if snow_roll < pal.snow_wall {
                 snow
-            } else if (x + y).is_multiple_of(3) {
+            } else if (x + y).is_multiple_of(3) || stage <= 0.0 {
                 pal.soil
-            } else if h & 7 == 0 {
+            } else if dying {
+                palette::mix(pal.crop[POTATO as usize][5], pal.withered, 1.0 - stage)
+            } else if h & 7 == 0 && stage >= 1.0 {
                 [[190, 60, 44], [214, 178, 84]][((h >> 4) & 1) as usize]
             } else {
                 pal.crop[POTATO as usize][5]

@@ -18,7 +18,7 @@ use ashenfort::render::{on_map, palette, rows_at_once, Camera, Frame, Renderer, 
 use ashenfort::sim::building::{Kind, Pose, BRIDGE_HALF_WIDE};
 use ashenfort::sim::wall;
 use ashenfort::rng::{hash2, smoothstep, vnoise};
-use ashenfort::time::Clock;
+use ashenfort::time::{garden_plant, Clock};
 use ashenfort::sim::Game;
 use ashenfort::sim::land::owns;
 use ashenfort::world::{crop_of, is_crop, Tree, CATTLE, CROPS, C_GARDEN, C_STUBBLE, M_GARDEN, POTATO};
@@ -853,6 +853,10 @@ const GARDEN_BEND: f32 = 1.6;
 const GARDEN_WAVE: f32 = 9.0;
 const GARDEN_SLACK: f32 = 0.35;
 const GARDEN_SIZES: f32 = 0.3;
+/// A garden plant just come up, or about to go, is this share of its full
+/// side; withered, its picture's colour is multiplied by this (brown).
+const GARDEN_SMALLEST: f32 = 0.35;
+const GARDEN_WITHERED: [f32; 3] = [0.95, 0.66, 0.36];
 
 /// The fields' plant pictures (`Painted::crops`): each one's side in the
 /// atlas, how many of each, and the rows of stubble's tufts and of the
@@ -2102,7 +2106,11 @@ impl Painted {
         // things individualy do lines of them, scale the cabbage down 50%").
         drop(span);
         let span = ashenfort::probe::span("painted: gardens' plants");
-        if game.clock.snow() < 0.5 {
+        // (Through spring each plant comes up, small at first; through
+        // autumn it browns, shrivels and is gone, each at its own moment:
+        // `Clock::garden`.)
+        let (grown, dying) = game.clock.garden();
+        if grown > 0.0 {
             let (x0, y0, x1, y1) = (ox as f32 - 30.0, oy as f32 - 30.0, ox as f32 + fw as f32 * z + 30.0, oy as f32 + fh as f32 * z + 30.0);
             for b in game.buildings.iter().flatten().filter(|b| b.built && b.pose.kind == Kind::House) {
                 let p = b.pose;
@@ -2127,12 +2135,19 @@ impl Painted {
                         if !w.inside(x as i32, y as i32) || !matches!(w.cover[w.idx(x as usize, y as usize)], C_GARDEN | M_GARDEN) {
                             continue;
                         }
-                        let d = size * (1.0 + jitter(18) * GARDEN_SIZES) / z * px;
+                        let stage = garden_plant(grown, (hash2(p.x as u32 ^ (k as u32) << 20, p.y as u32 ^ (i as u32) << 20, 0x6A80) & 255) as f32 / 255.0);
+                        if stage <= 0.0 {
+                            continue;
+                        }
+                        let d = size * (1.0 + jitter(18) * GARDEN_SIZES) * (GARDEN_SMALLEST + (1.0 - GARDEN_SMALLEST) * stage) / z * px;
+                        let brown = if dying { 1.0 - stage } else { 0.0 };
+                        let tint = |c: f32, k: f32| c * (1.0 - brown * (1.0 - k));
+                        let colour = Color { r: tint(roofs.r, GARDEN_WITHERED[0]), g: tint(roofs.g, GARDEN_WITHERED[1]), b: tint(roofs.b, GARDEN_WITHERED[2]), a: roofs.a };
                         let (sx, sy) = to_screen(x, y);
                         let cell = PLANT_CELL as f32;
                         let source = Rect::new(((h >> 16) as usize % PLANT_VARIANTS) as f32 * cell, row * cell, cell, cell);
                         let params = DrawTextureParams { dest_size: Some(vec2(d, d)), source: Some(source), rotation: turn + jitter(24) * 0.3, flip_x: h & 1 << 31 != 0, ..Default::default() };
-                        draw_texture_ex(&self.plants, sx - d / 2.0, sy - d / 2.0, roofs, params);
+                        draw_texture_ex(&self.plants, sx - d / 2.0, sy - d / 2.0, colour, params);
                     }
                 }
             }

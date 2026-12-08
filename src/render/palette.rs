@@ -40,6 +40,10 @@ pub struct Pal {
     /// Stubble: a pixel uses [1] when its hash byte is below the threshold.
     pub stubble: [Rgb; 2],
     pub stubble_thr: u32,
+    /// The kitchen gardens (`Clock::garden`): how far they stand and
+    /// whether they are dying back; and a withered plant's brown.
+    pub garden: (f32, bool),
+    pub withered: Rgb,
     /// 1 = full daylight, 0 = deep night.
     pub daylight: f32,
     /// Light multiplier applied to everything that is not lit by a fire.
@@ -366,6 +370,8 @@ impl Pal {
             soil,
             stubble,
             stubble_thr,
+            garden: clock.garden(),
+            withered: [124, 92, 52],
             daylight: day,
             ambient,
             // Shadows are deepest under a high sun and gone by night - and
