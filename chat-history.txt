@@ -5446,6 +5446,11 @@ build it
 pull latest and build it
   (Pulled: nothing in the game had changed since the build of an hour before - only the chat history and the token count - so no second build was made; the owner was pointed to run 48002369464 again)
 
+== Session 9b66dd10 (2026-12-08) ==
+now in ashenfort lets fix "charcol burner" its texture is not up to date, we need high resolution and we need it also for the "mushroom farms" outside area needs higehr resolution. what is the flag on top of buildings? (tell me but if i igore you remove it, i dont know what it is then it might be pointless) as the flag lacks resolution. fire in bakery lacks resolution, increase it do something, plan how to solve it. yard has also some low resolution and smiths outdoors area as well
+  (Found from the code and window pictures: the charcoal kiln's wood stack, earthed mound and coal heap, the mushroom farm's log racks, the fires (an oven's, a forge's, a fire pit's embers) and a fire bed's ash, the yards' plank rail and the smithy's work floor are the frame's pixels over the painting. The flag: a 5-pixel pole and cloth flown two days over a building just finished. Asked: three pull requests (fires and the flag; the kiln and the racks; the yards and the smithy's floor), the racks as things or the farm's picture repainted, the burning buildings' flames too, about 250 generations.)
+yes do all this, burn the tokens
+
 == Session dc97f12b (2026-12-08) ==
 in ashenfort, make house farm slowly die during the fall and completely be gone during winter as nothing grows
   (Asked: spring - "Regrow over spring (Recommended)"; the look of dying - "Brown, shrink, thin out (Recommended)"; the garden's food - "Keep as is (Recommended)".)
@@ -6330,3 +6335,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-08 00:01 UTC  PR #400: Walls, a small tower where a wall is added onto another - a whole turret where a wall's end sits on another wall (a long wall with a U added: one at each foot), the standing wall never opened and left as it was when the added wall is pulled down; joined walls of an older save get theirs on loading
 2026-12-08 06:33 UTC  PR #401: Chat history - the build of main asked for after PR #400, made by GitHub by hand
 2026-12-08 16:43 UTC  PR #402: Chat history - pull latest and build it: nothing new in the game since the last build, none made
+2026-12-08 17:54 UTC  PR #403: The painted world, sharper - a painted building's fire its picture's own (an oven's, a forge's, a fire pit's), a charcoal kiln's wood stack, burning mound and coal, a mushroom farm's racks, a yard's and a work floor's rails and what stands on a smith's and a smelter's floor painted; the flag over a building just finished taken out

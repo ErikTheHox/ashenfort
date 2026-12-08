@@ -207,7 +207,12 @@ Screenshots in [painted/](painted/README.md).
   top as far down as the share of the work done, a faint band of what comes next ahead of it
   - and whole when finished; a site of a building with no picture yet, or a wall's, stakes'
   or a gatehouse's, is pixel art. At night its lit windows and door glow over the picture; its shadow
-  on the ground is the frame's, as before. A burning building chars in the frame's ash, pixel by
+  on the ground is the frame's, as before. **Its fire** (since 2026-12-08, the owner: "fire in
+  bakery lacks resolution") is its picture's own - an oven's, a forge's, a smelter's, a fire
+  pit's, a camp fire's: the frame leaves its embers open, alight the whole fire brightening and
+  dimming with the flicker (`ember_hole`), gone out the picture dulled to dark coals; and the ash
+  of its plan (a fire's bed, a forge's soot bands) too (`cut` 5, `Pose::own_ash`). Till then the
+  frame's ember pixels lay over the painted fire, an orange square. A burning building chars in the frame's ash, pixel by
   pixel, over its picture. The towers' weapons - the ballista, the cannon, the thunder mortar -
   turn on their painted platforms, drawn by the frame as before.
 - **The rest:** mountains (their relief, tarns and streams are the frame's own, lit by their
@@ -216,7 +221,34 @@ Screenshots in [painted/](painted/README.md).
   the painting (people, animals, boats, the goods on yards and the things by the doors painted
   since: `npc-fidelity-plan.md`).
 
-## Where it shows
+## Kilns, racks, rails and work floors (2026-12-08)
+
+The owner, 2026-12-08: "lets fix "charcol burner" its texture is not up to date, we need high
+resolution and we need it also for the "mushroom farms" outside area ... yard has also some low
+resolution and smiths outdoors area as well". What still lay as the frame's pixels over the
+painting there is painted at the nearest view, as the goods and the things by the doors are
+(`npc-fidelity-plan.md`; pictures in `people.png`, plans in `tools/people_plans.py`):
+
+- **A charcoal kiln** (`kilns_pass`): its wood stacked - billets on end in rings round a flue -
+  as wide as the frame's stack as it fills; earthed over and burning, a dome of earth and turf
+  sods with embers in its vents and a dull glow at night (a lamp, `light.rs`); burnt out, its coal
+  a loose heap tinted to coal, as wide as the frame's. Each casts its shadow.
+- **A mushroom farm's racks** (`Pose::mushroom_racks`, `Thing::MushroomRacks`): both racks one
+  picture - the poles behind, seven logs leaned on each, white and brown caps - laid over the 13
+  by 7 pixels the frame stamps, which it leaves open (`whole_things`).
+- **Rails** (`Pose::rails`, `whole_rails`, `figure::RAIL`): a yard's and a large yard's rail of
+  planks, and the split rail on posts along a work floor's outer sides (a smithy's, a
+  weaponsmith's, a smelter's, a carpenter's, a woodwright's, a leatherworker's), each straight
+  side a painted strip - the band across a rail picture's middle (8 world pixels along, 2 or 1
+  across) laid end to end along it, as long and as thick as the frame's pixels of it, each piece
+  lit where it lies. A side with a pixel charred or under another building stays the frame's.
+  The split rail's picture darkened to 0.6, as pale as the frame's timber.
+- **Work floors** (`Pose::floor_things`): on a smithy's and a weaponsmith's floor the quenching
+  trough (the trough's picture), the coal by the forge (a loose heap tinted to coal) and the
+  rack of tools along its front (a plank with tongs, hammers and a file); a weaponsmith's
+  grindstone and its stand of mail; on a smelter's its heaps of ore and coal and its slag. The
+  anvil was painted before (`npc-fidelity-plan.md`).
+
 
 At every zoom step, and magnified (since 2026-12-05). Close in each standing tree is its own
 picture; from `config::FOREST_ZOOM` (4 world pixels to a frame pixel: at pixel size 4 the last
@@ -234,7 +266,7 @@ there.
 
 - **Buildings:** every one with something standing. The training ground, the yard and the
   large yard are painted earth, as a work floor is (`M_YARD`), what stands and lies on them
-  pixel art; so is the garrison's drill yard, darker than the frame's. A powder mine is the
+  pixel art (a yard's rail painted since 2026-12-08, *Kilns, racks, rails and work floors*); so is the garrison's drill yard, darker than the frame's. A powder mine is the
   frame's churned earth, as stakes half raised are.
 - **Walls:** a wall's painted strip is its 16 world pixels across, straight-edged, where the
   frame's band steps; at a join of two lines each lays its own strip, the later over the

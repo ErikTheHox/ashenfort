@@ -116,8 +116,9 @@ pub const CHAT_ODDS: u32 = 12;
 pub const CHAT_TICKS: (u32, u32) = (60, 160);
 pub const CHAT_REST: u64 = 900;
 /// When villagers finish a building, whoever is within CHEER_REACH of it
-/// stops to look for CHEER_TICKS, and a flag flies from it for FLAG_TICKS;
-/// the first to move into a house so new carries a bundle in.
+/// stops to look for CHEER_TICKS; the first to move into a house finished
+/// within FLAG_TICKS carries a bundle in. (Till 2026-12-08 a flag flew from
+/// it for FLAG_TICKS: taken out, the owner's.)
 pub const CHEER_REACH: f32 = 50.0;
 pub const CHEER_TICKS: u64 = 100;
 pub const FLAG_TICKS: u64 = 2 * DAY_TICKS as u64;

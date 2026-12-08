@@ -2171,7 +2171,8 @@ barn beside the hall.
   play gather by a site in their patch every other time their gang moves on.
 - **A building finished:** when villagers finish a building, everyone within 50 px of it who is
   building there, standing about or at play stops for five seconds and turns to it, hearts and
-  exclamation marks over their heads, and a flag flies from its roof for two days. The first to
+  exclamation marks over their heads. (A flag flew from its roof for two days till 2026-12-08:
+  taken out, the owner's - a few pixels that looked out of place in the painted world.) The first to
   be given a bed in a house so new carries a bundle home. (A building put up whole - at the start
   of a scenario - gets neither.)
 - **Children after dark:** from sunset children at play keep to their own porch, until they are
@@ -2270,7 +2271,7 @@ barn beside the hall.
   100 stone and 30 bricks kept for the town (the player's minimum targets, if more). The haulers carry it
   there - all of it - and a free
   villager comes as roofer - one to a house, by day - and works on it a while (1,200 ticks). Then
-  the house is a tier up, drawn again under its new roof, and a flag flies over it. Its card shows
+  the house is a tier up, drawn again under its new roof. Its card shows
   the new roof coming (the stone or bricks so far, then the roofing); the town screen how many
   houses are under thatch, shingles and tiles. A tier once reached stays. A damaged house is mended before its
   next roof.

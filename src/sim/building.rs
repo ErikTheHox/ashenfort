@@ -1987,6 +1987,19 @@ pub enum Thing {
     LogSeat,
     SmokingRack,
     Anvil,
+    /// A mushroom farm's two racks of logs, as one (`Pose::mushroom_racks`).
+    MushroomRacks,
+    /// What stands on a smithy's, a weaponsmith's and a smelter's work floor
+    /// (`Pose::floor_things`): the quenching trough, the coal by the forge,
+    /// the rack of tools along the front, a weaponsmith's grindstone and its
+    /// stand of mail; a smelter's heaps of ore and coal and its slag.
+    Quench,
+    Coal,
+    ToolRack,
+    Grindstone,
+    MailStand,
+    OreHeap,
+    Slag,
 }
 
 /// Which thing a pixel of a yard is part of (`Pose::yard_things`): `n` the
@@ -2537,6 +2550,12 @@ impl Pose {
         }
         let grain = hash2((self.x + u * 7.0) as u32, (self.y + v * 7.0) as u32, 75) % 8;
         if grain == 0 { M_QUARRY + 3 } else { M_QUARRY + 4 }
+    }
+
+    /// Is (u, v) ash by the building's own plan - a fire's bed, an oven's
+    /// mouth, a forge's soot - not where a fire has charred it?
+    pub fn own_ash(&self, style: u8, slots: u8, u: f32, v: f32) -> bool {
+        self.material(style, slots, u, v) == M_ASH
     }
 
     fn material(&self, style: u8, slots: u8, u: f32, v: f32) -> u8 {
@@ -4431,6 +4450,98 @@ impl Pose {
         });
     }
 
+    /// Calls `f(x, y, n, thing, across, materials)` for every pixel of what
+    /// stands on a smithy's, a weaponsmith's or a smelter's work floor
+    /// (`material`), thing by thing (`n` the same for all of a thing's
+    /// pixels, which come one after another): `across` if its long side lies
+    /// along the building's v, `materials` what the frame stamps it in.
+    pub fn floor_things(&self, mut f: impl FnMut(i32, i32, u16, Thing, bool, &'static [u8])) {
+        let smith = matches!(self.kind, Kind::Smithy | Kind::Weaponsmith);
+        if !smith && self.kind != Kind::Smelter {
+            return;
+        }
+        let floor = self.parts()[2];
+        let turned = self.yard_turned();
+        // (Each thing: its cells on the floor, in the floor's own terms.)
+        type Cells = fn(i32, i32) -> bool;
+        let mut things: Vec<(Thing, bool, &'static [u8], Cells)> = Vec::new();
+        if smith {
+            things.push((Thing::Quench, !turned, &[M_WELL, M_FRAME], |u, v| (4..=5).contains(&u) && (0..=3).contains(&v)));
+            things.push((Thing::Coal, false, &[M_ASH], |u, v| (4..=5).contains(&u) && (-4..=-3).contains(&v)));
+            things.push((Thing::ToolRack, turned, &[M_FRAME], |u, v| (-5..=-1).contains(&u) && v == 4));
+        }
+        if self.kind == Kind::Weaponsmith {
+            things.push((Thing::Grindstone, turned, &[M_STONE, M_FRAME], |u, v| (-5..=-3).contains(&u) && v == -4));
+            things.push((Thing::MailStand, false, &[M_ORE], |u, v| u == 1 && v == 4));
+        }
+        if self.kind == Kind::Smelter {
+            things.push((Thing::OreHeap, false, &[M_ORE], |u, v| (-5..=-4).contains(&u) && (3..=4).contains(&v)));
+            things.push((Thing::Coal, false, &[M_ASH], |u, v| (4..=5).contains(&u) && (-3..=-2).contains(&v)));
+            things.push((Thing::Slag, false, &[M_SPOIL], |u, v| (4..=5).contains(&u) && (2..=3).contains(&v)));
+        }
+        for (n, &(thing, across, materials, cells)) in things.iter().enumerate() {
+            self.pixels(0.0, |x, y, u, v| {
+                let (pu, pv) = (u - floor.u, v - floor.v);
+                let (pu, pv) = if turned { (-pv, pu) } else { (pu, pv) };
+                if floor.holds(u, v, -1.0) && cells(pu.round() as i32, pv.round() as i32) {
+                    f(x, y, n as u16, thing, across, materials);
+                }
+            });
+        }
+    }
+
+    /// Calls `f(x, y, u, v, side, split)` for every pixel of the rail round a
+    /// yard (planks, `yard_plank`) or along a work floor's outer sides (a
+    /// split rail on posts: a smithy's, a weaponsmith's, a smelter's, a
+    /// carpenter's, a woodwright's, a leatherworker's), as `material` lays
+    /// them: `side` which of its straight sides it is on, `split` which rail.
+    pub fn rails(&self, mut f: impl FnMut(i32, i32, f32, f32, u8, bool)) {
+        let parts = self.parts();
+        if self.kind.is_yard() {
+            let Shape::Rect(_, hd) = parts[0].shape else { return };
+            self.pixels(0.0, |x, y, u, v| {
+                if !parts[0].holds(u, v, -2.0) {
+                    let side = if v.abs() > hd - 2.0 { 1 + (v > 0.0) as u8 } else { 3 + (u > 0.0) as u8 };
+                    f(x, y, u, v, side, false);
+                }
+            });
+            return;
+        }
+        if !matches!(self.kind, Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker) {
+            return;
+        }
+        let Some(k) = self.floor_part() else { return };
+        self.pixels(0.0, |x, y, u, v| {
+            // (The floor's rim, as `material` finds it.)
+            if parts.iter().any(|p| p.holds(u, v, -1.0)) || !parts[k].holds(u, v, 0.0) || parts.iter().enumerate().any(|(j, p)| j != k && !self.walked_part(j) && p.holds(u, v, 0.0)) {
+                return;
+            }
+            let (yu, yv) = (u - parts[k].u, v - parts[k].v);
+            let (yu, yv) = if self.yard_turned() { (-yv, yu) } else { (yu, yv) };
+            let toward_door = if self.yard_turned() { yu } else { yu * parts[k].u.signum() };
+            if toward_door < -5.5 || yv < -4.5 {
+                return;
+            }
+            f(x, y, u, v, (toward_door <= 5.5) as u8, true);
+        });
+    }
+
+    /// Calls `f(x, y)` for every pixel of a mushroom farm's two racks of logs,
+    /// side by side on its yard (`material`): each a pole and the logs
+    /// leaned on it, a pixel of the yard between the racks.
+    pub fn mushroom_racks(&self, mut f: impl FnMut(i32, i32)) {
+        if self.kind != Kind::MushroomFarm {
+            return;
+        }
+        let yard = self.parts()[1];
+        self.pixels(0.0, |x, y, u, v| {
+            let (au, av) = ((u - yard.u).round() as i32, (v - yard.v).round() as i32);
+            if yard.holds(u, v, -1.0) && au.abs() <= 6 && (-6..=0).contains(&av) {
+                f(x, y);
+            }
+        });
+    }
+
     /// Calls `f(x, y)` for every pixel of the porch: the planks before a
     /// house door, where people sit out the evening. Other kinds have none.
     pub fn porch(&self, mut f: impl FnMut(i32, i32)) {
@@ -5008,7 +5119,7 @@ pub struct Building {
     /// or horses that came with a wagon, at a logistics center or the hall.
     pub horses: u8,
     /// The tick at which villagers finished building it (0: it was not
-    /// built by them): a flag flies from it for a while after.
+    /// built by them): its first tenant carries a bundle in for a while after.
     pub raised: u64,
     /// A garrison: where its new companies meet (else the spawn point, or
     /// out before its door).

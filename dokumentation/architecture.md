@@ -554,7 +554,7 @@ the town house's roof follows `style` too. Daily, `Game::plan_roofs` sets `roofi
 `TILES_KEEP`; `homes::next_roof` is the price. A damaged one's is called off (`hurt`) till it is mended. `haul::supplies` asks for it; `claim_errand` sends one
 free villager to a roofing house with it all in (as to a site, `ToBuild`); `build` hands over to
 `roof`, which counts `roof_work` to `ROOF_WORK` and calls `Game::roofed`: the goods used, the tier
-up, the house restamped, a flag (`cheers`).
+up, the house restamped, a cheer (`cheers`).
 `plan_hauls` keeps a
 roofing house's supply full rather than topping it up at half. `Game::tiles_wanted` (`still_wanted`,
 recounted every 20 ticks) is what roofing houses and sites still lack; a `TileKiln` (recipe 2 `Clay` -> 2
@@ -2465,7 +2465,7 @@ things, so walkers go round them - which is why a seat is the open pixel beside 
 
 `Npc::build` notes a finished building in `Game::cheers` (the villagers are out of `Game::npcs`
 while they are stepped); `Game::celebrate` handles it at the start of the next tick: it sets
-`Building::raised` (the flag is drawn from it for `FLAG_TICKS`) and puts those near into
+`Building::raised` (a new house's first tenant carries a bundle in for `FLAG_TICKS`) and puts those near into
 `State::Cheer`, which ends like a talk. `Game::site_at_work` finds a site being built near a
 point, for the watchers (`watch_site`) and the children's gangs (`pick_play_spot`).
 `Npc::bundle` is set by `assign` and cleared on the porch.
