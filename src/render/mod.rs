@@ -697,7 +697,6 @@ impl Renderer {
         cannons_pass(game, cam, frame);
         kilns_pass(game, cam, self.time, frame);
         boats_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
-        flags_pass(game, cam, self.time, frame);
         snowmen_pass(game, cam, frame);
         self.beats.clear();
         people_pass(game, cam, self.time, dt, &mut self.beats, self.painted.then_some(&mut self.figures), beasts.as_deref_mut(), frame);
@@ -783,10 +782,12 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     let mut peak = false;
     // Painted, a tree's crown, open ground and what stands up of a painted
     // building (`cut`: its roofs and walls and a stone quarry's pit, not its
-    // beds or yards; but a door, a window or a rune lit at night, embers and
-    // where a fire has burnt it to ash), what stands finished of a wall,
+    // beds or yards; but a door, a window or a rune lit at night, and where a
+    // fire has burnt it to ash - its fire, embers, is a hole too since
+    // 2026-12-08: the picture's own fire, `ember_hole`), what stands finished of a wall,
     // stakes, a moat's water or a bridge in view (`cut` 2, `strip_cover`), a
-    // thing by a door painted at the nearest view (`cut` 4, `things_pass`), a
+    // thing by a door painted at the nearest view (`cut` 4, `things_pass`),
+    // ash of a painted building's own plan (`cut` 5: a fire pit's bed), a
     // field's crop or stubble, a kitchen garden and a work floor are holes in
     // the frame, white but for the shading of the slopes and the shadows on
     // them: the light that falls on the painting there. (Water drawn bright,
@@ -797,9 +798,10 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
             || (cut == 2 && strip_cover(cov))
             || is_crop(cov)
             || matches!(cov, M_YARD | C_STUBBLE | C_GARDEN | M_GARDEN)
-            || (cut == 1 && stands_up(cov) && (!floor(cov) || is_quarry(cov)) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
+            || (cut == 1 && stands_up(cov) && (!floor(cov) || is_quarry(cov)) && cov != M_ASH && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
             || (cut == 3 && stands_up(cov) && !matches!(cov, M_EMBER | M_ASH))
             || cut == 4
+            || cut == 5
             || (cov == C_NONE
                 && painted_ground(w.ground[i])
                 && (!matches!(w.ground[i], G_WATER | G_DEEP | G_SEA) || glint(scene, x, y, w.ground[i], 0).is_none())));
@@ -824,7 +826,11 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     let c: Rgb = if hollow {
         // (Trodden snow greyer, as on a stone road.)
         (f, alpha) = (if snowed && cov == C_NONE && (wear >= WEAR_TRAMPLED || w.ground[i] == G_PAVED) { 210 } else { 256 }, 0);
-        [255; 3]
+        if cov == M_EMBER && can == 0 {
+            ember_hole(w.wear[i], x, y, flicker, &mut f)
+        } else {
+            [255; 3]
+        }
     } else if can != 0 {
         if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
     } else {
@@ -1387,13 +1393,17 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
         // it; a site's is site.)
         let site = p.built < 1.0;
         let yard = b.pose.floor_part().map(|k| b.pose.parts()[k]).filter(|_| !site);
+        let slots = b.slots();
         b.pose.pixels(0.0, |x, y, u, v| {
             if yard.is_some_and(|f| f.holds(u, v, 0.0)) {
                 return;
             }
             let (fx, fy) = ((x - ox).div_euclid(z), (y - oy).div_euclid(z));
             if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
-                cut[fy as usize * fw + fx as usize] = if site { 3 } else { 1 };
+                // (Ash of its own plan - a fire's bed, a forge's soot - is
+                // the picture's, 5; ash a fire has left stays the frame's.)
+                let own_ash = !site && game.world.inside(x, y) && game.world.cover[game.world.idx(x as usize, y as usize)] == M_ASH && b.pose.own_ash(b.style, slots, u, v);
+                cut[fy as usize * fw + fx as usize] = if site { 3 } else if own_ash { 5 } else { 1 };
             }
         });
     }
@@ -3843,29 +3853,18 @@ fn grazer(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast
     }
 }
 
-/// A flag flies for a while from a building the villagers have just
-/// finished: a pole at its middle, the cloth streaming, never still.
-fn flags_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
-    if cam.zoom > 2 {
-        return;
+/// The light on a painted building's fire (its picture's own: an oven's, a
+/// forge's, a fire pit's), where the frame would draw its embers: alight,
+/// the whole fire brightening and dimming together with the flicker (one
+/// beat to each 8 world pixels, so no pixel's step shows on the painting);
+/// gone out (no wood: `wear` 0), the picture's flames dulled to dark
+/// coals, as the frame's dull red.
+fn ember_hole(wear: u8, x: usize, y: usize, flicker: u32, f: &mut u32) -> Rgb {
+    if wear == 0 {
+        return [104, 86, 80];
     }
-    let tick = game.clock.tick;
-    for (i, b) in game.buildings.iter().enumerate() {
-        let Some(b) = b.as_ref().filter(|b| b.raised > 0 && tick < b.raised + crate::config::FLAG_TICKS) else { continue };
-        let (fx, fy) = cam.to_frame(frame.w, frame.h, b.pose.x, b.pose.y);
-        if fx < -8 || fy < -8 || fx > frame.w as i32 + 8 || fy > frame.h as i32 + 8 {
-            continue;
-        }
-        for dy in 0..5 {
-            frame.put(fx, fy - dy, [60, 46, 36]);
-        }
-        let wave = ((time * 4.0) as u32 + i as u32) % 2;
-        for dx in 1..=4i32 {
-            let lift = ((dx as u32 + wave) % 2) as i32;
-            frame.put(fx + dx, fy - 4 + lift, [214, 60, 48]);
-            frame.put(fx + dx, fy - 3 + lift, [236, 220, 190]);
-        }
-    }
+    *f = (*f * (206 + hash2((x >> 3) as u32, (y >> 3) as u32, flicker) % 50)) >> 8;
+    [255; 3]
 }
 
 /// Draws something lying along `heading` (radians) at world point (x, y),

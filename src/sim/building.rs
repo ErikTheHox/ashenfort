@@ -2539,6 +2539,12 @@ impl Pose {
         if grain == 0 { M_QUARRY + 3 } else { M_QUARRY + 4 }
     }
 
+    /// Is (u, v) ash by the building's own plan - a fire's bed, an oven's
+    /// mouth, a forge's soot - not where a fire has charred it?
+    pub fn own_ash(&self, style: u8, slots: u8, u: f32, v: f32) -> bool {
+        self.material(style, slots, u, v) == M_ASH
+    }
+
     fn material(&self, style: u8, slots: u8, u: f32, v: f32) -> u8 {
         use std::f32::consts::FRAC_1_SQRT_2;
         const L: (f32, f32) = (-FRAC_1_SQRT_2, -FRAC_1_SQRT_2);
@@ -5008,7 +5014,7 @@ pub struct Building {
     /// or horses that came with a wagon, at a logistics center or the hall.
     pub horses: u8,
     /// The tick at which villagers finished building it (0: it was not
-    /// built by them): a flag flies from it for a while after.
+    /// built by them): its first tenant carries a bundle in for a while after.
     pub raised: u64,
     /// A garrison: where its new companies meet (else the spawn point, or
     /// out before its door).

@@ -207,7 +207,12 @@ Screenshots in [painted/](painted/README.md).
   top as far down as the share of the work done, a faint band of what comes next ahead of it
   - and whole when finished; a site of a building with no picture yet, or a wall's, stakes'
   or a gatehouse's, is pixel art. At night its lit windows and door glow over the picture; its shadow
-  on the ground is the frame's, as before. A burning building chars in the frame's ash, pixel by
+  on the ground is the frame's, as before. **Its fire** (since 2026-12-08, the owner: "fire in
+  bakery lacks resolution") is its picture's own - an oven's, a forge's, a smelter's, a fire
+  pit's, a camp fire's: the frame leaves its embers open, alight the whole fire brightening and
+  dimming with the flicker (`ember_hole`), gone out the picture dulled to dark coals; and the ash
+  of its plan (a fire's bed, a forge's soot bands) too (`cut` 5, `Pose::own_ash`). Till then the
+  frame's ember pixels lay over the painted fire, an orange square. A burning building chars in the frame's ash, pixel by
   pixel, over its picture. The towers' weapons - the ballista, the cannon, the thunder mortar -
   turn on their painted platforms, drawn by the frame as before.
 - **The rest:** mountains (their relief, tarns and streams are the frame's own, lit by their

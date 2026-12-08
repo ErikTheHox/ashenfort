@@ -25,7 +25,7 @@
 //! (`painted/ground.rs`) take only the tiles made anew.
 
 use super::palette::Pal;
-use super::{painted_buildings, painted_strips, world_pass, Camera, Frame, EMISSIVE};
+use super::{painted_buildings, painted_strips, world_pass, Camera, Frame};
 use crate::world::M_EMBER;
 use crate::config::{IN_BROWSER, KEPT_ROUND, KEPT_TILE};
 use crate::sim::Game;
@@ -322,13 +322,15 @@ impl Kept {
                             std::ptr::copy_nonoverlapping(m.land[y * T..].as_ptr(), land.get().add(first + y * w), T);
                         }
                     }
-                    // (What glows by the flicker: embers alight. A lit
-                    // window glows too, but steadily.)
+                    // (What glows by the flicker: embers alight - the frame's,
+                    // or a painted fire's light, a hole. A lit window glows
+                    // too, but steadily.)
                     let (ox, oy) = (tile.0 * span + z / 2, tile.1 * span + z / 2);
-                    let lively = m.frame.px.iter().enumerate().any(|(k, p)| {
-                        p[3] == EMISSIVE && {
-                            let (x, y) = (ox + (k % T) as i32 * z, oy + (k / T) as i32 * z);
-                            world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] == M_EMBER
+                    let lively = (0..m.frame.px.len()).any(|k| {
+                        let (x, y) = (ox + (k % T) as i32 * z, oy + (k / T) as i32 * z);
+                        world.inside(x, y) && {
+                            let i = world.idx(x as usize, y as usize);
+                            world.cover[i] == M_EMBER && world.wear[i] != 0
                         }
                     });
                     (lively, m.land.iter().fold(0u32, |a, &c| a | 1 << c) & !1, same)

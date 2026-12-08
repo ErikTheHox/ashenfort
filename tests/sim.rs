@@ -5976,7 +5976,7 @@ fn villagers_sit_by_the_fire_and_take_breaks() {
 }
 
 /// People standing about go and watch others build; when the building is
-/// finished those near by stop to look, and a flag goes up; and after dark
+/// finished those near by stop to look; and after dark
 /// children at play keep to their own porch.
 #[test]
 fn a_finished_building_draws_a_crowd() {
@@ -17258,4 +17258,55 @@ fn a_site_is_staked_out_till_it_stands() {
     let built = draw(&game, false);
     let changed = ring(&site).iter().zip(ring(&built)).filter(|(a, b)| **a != *b).count();
     assert!(changed * 2 >= all, "a cord round the site in the pixel look: {changed} of {all} pixels of the ring differ");
+}
+
+/// With the painting on (F3), a painted building's fire - a fire pit's, a
+/// forge's, a smelter's, an oven's - is its picture's own: the frame leaves
+/// its embers and the ash of its plan (a fire's bed, a forge's soot) open,
+/// where it drew them as pixels before 2026-12-08. Ash a fire has charred a
+/// building to stays the frame's. With the painting off it draws them all.
+#[test]
+fn painted_fires_are_the_pictures_own() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    use ashenfort::world::{M_ASH, M_EMBER};
+    for kind in [Kind::FirePit, Kind::Smithy, Kind::Smelter, Kind::Bakery] {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.place_built(pose(Kind::TownHall, 40.0, 40.0, 0.0, 1.0)).unwrap();
+        let at = game.place_built(pose(kind, 128.5, 128.5, 0.0, -1.0)).unwrap();
+        let draw = |game: &Game, painted: bool| {
+            let mut r = Renderer::new();
+            r.painted = painted;
+            let mut frame = Frame::new(128, 128);
+            r.render(game, &Camera { x: 128.0, y: 128.0, zoom: 1 }, &mut frame, 0.0);
+            frame.px
+        };
+        let p = game.buildings[at as usize].as_ref().unwrap().pose;
+        // (Not its work floor's: a smithy's coal by the forge is the yard's.)
+        let floor = p.floor_part().map(|k| p.parts()[k]);
+        let mut fire = Vec::new();
+        p.pixels(0.0, |x, y, u, v| {
+            let m = game.world.cover[game.world.idx(x as usize, y as usize)];
+            if (m == M_EMBER || m == M_ASH) && !floor.is_some_and(|f| f.holds(u, v, 0.0)) {
+                fire.push(((y - 64) as usize * 128 + (x - 64) as usize, (x, y)));
+            }
+        });
+        assert!(!fire.is_empty(), "{kind:?}: no embers or ash in its plan");
+        let (plain, left) = (draw(&game, false), draw(&game, true));
+        // (Open: a hole, or one with a shade blended onto it - never solid.)
+        let shut: Vec<_> = fire.iter().filter(|&&(i, _)| !(plain[i][3] == 255 && left[i][3] < 200)).map(|&(i, (x, y))| (x, y, game.world.cover[game.world.idx(x as usize, y as usize)], plain[i][3], left[i][3])).collect();
+        assert!(shut.is_empty(), "{kind:?}: the frame did not leave its fire open: {shut:?} of {}", fire.len());
+        // (Charred: a pixel of its roof turned to ash stays the frame's.)
+        let mut roof = None;
+        p.pixels(0.0, |x, y, _, _| {
+            let i = game.world.idx(x as usize, y as usize);
+            if roof.is_none() && game.world.cover[i] != M_EMBER && game.world.cover[i] != M_ASH && ashenfort::world::stands_up(game.world.cover[i]) {
+                roof = Some((x, y));
+            }
+        });
+        let (x, y) = roof.unwrap();
+        let i = game.world.idx(x as usize, y as usize);
+        game.world.cover[i] = M_ASH;
+        let charred = draw(&game, true);
+        assert_ne!(charred[(y - 64) as usize * 128 + (x - 64) as usize][3], 0, "{kind:?}: charred ash left open");
+    }
 }
