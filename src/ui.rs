@@ -1403,9 +1403,7 @@ pub struct Session {
     /// The minimap as last drawn (fine pixels, a row at a time) and when.
     minimap: std::cell::RefCell<(u64, Vec<[u8; 4]>)>,
     raids_seen: u32,
-    /// The lairs told of, by where they are, and each company's last
-    /// strike told of or let pass (`war_notes`).
-    lairs_told: Vec<(f32, f32)>,
+    /// Each company's last strike told of or let pass (`war_notes`).
     attacks_told: Vec<(u32, u64)>,
     detail_rows: std::cell::RefCell<Vec<(i32, i32, i32, i32, u16)>>,
     /// The left edge of the top bar figure whose "where it is made" panel
@@ -1597,7 +1595,6 @@ impl Session {
     /// A session on a game made or loaded, the camera where given.
     pub fn with_game(game: Game, cam: Camera) -> Session {
         Session {
-            lairs_told: game.lairs.iter().filter(|l| l.found && !l.band).map(|l| l.at).collect(),
             attacks_told: Vec::new(),
             game,
             cam,
@@ -1858,9 +1855,10 @@ impl Session {
     }
 
     /// Notices of the war (the owner, 2026-12-05): a company struck out of
-    /// the view - told again only after ATTACK_NOTE_GAP unstruck - and a
-    /// lair found. A click on one takes the view there; the minimap marks
-    /// it while it is up. (`fw` x `fh`: the UI's frame.)
+    /// the view - told again only after ATTACK_NOTE_GAP unstruck. A click on
+    /// one takes the view there; the minimap marks it while it is up. (A
+    /// lair found was told of too till 2026-12-08: taken out, the owner's -
+    /// too small a thing for a notice.) (`fw` x `fh`: the UI's frame.)
     fn war_notes(&mut self, fw: usize, fh: usize) {
         let now = self.game.clock.tick;
         let (hw, hh) = (fw as f32 * self.view() / 2.0, fh as f32 * self.view() / 2.0);
@@ -1876,13 +1874,6 @@ impl Session {
             };
             if new && unseen {
                 notes.push((format!("{} UNDER ATTACK", c.name()), c.anchor));
-            }
-        }
-        let told = &mut self.lairs_told;
-        for l in self.game.lairs.iter().filter(|l| l.found && !l.band) {
-            if !told.contains(&l.at) {
-                told.push(l.at);
-                notes.push(("A LAIR FOUND".to_string(), l.at));
             }
         }
         for (title, at) in notes {
@@ -7712,10 +7703,11 @@ mod tests {
     }
 
     /// A company struck out of the view is told of, once while the fight
-    /// lasts; one struck in view is not; a lair found is told of once. A
-    /// notice's place is ringed on the minimap (the owner, 2026-12-05).
+    /// lasts; one struck in view is not; a lair found is not (since
+    /// 2026-12-08). A notice's place is ringed on the minimap (the owner,
+    /// 2026-12-05).
     #[test]
-    fn a_company_struck_out_of_view_and_a_lair_found_are_told_of() {
+    fn a_company_struck_out_of_view_is_told_of() {
         use crate::sim::building::{Kind, Pose};
         let mut game = Game::with_world(crate::world::World::blank(2048), 3);
         game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 300.5, y: 300.5, dx: 0.0, dy: 1.0 }).unwrap();
@@ -7742,7 +7734,7 @@ mod tests {
         for _ in 0..2 {
             s.frame(&Input::default(), 0.1, &mut world, &mut ui);
         }
-        assert_eq!(titles(&s), ["1ST SWORDSMEN UNDER ATTACK", "A LAIR FOUND"]);
+        assert_eq!(titles(&s), ["1ST SWORDSMEN UNDER ATTACK"], "a lair found: no notice");
     }
 
     /// The notice that the dead have come closes by itself after
