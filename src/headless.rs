@@ -4554,7 +4554,7 @@ fn gallery(args: &Args) {
     for (act, who) in [(Act::Chop, woodcutter), (Act::Hammer, builder), (Act::Slash, guard)] {
         poses.extend((0..act.frames().0).map(|step| (act, step, who)));
     }
-    for (name, w, h, x, y, scale) in [("gallery_people", 240, 135, 120.0, 640.0, 6), ("gallery_poses", 200, 72, 600.0, 600.0, 7)] {
+    for (name, w, h, x, y, scale) in [("gallery_people", 260, 135, 120.0, 640.0, 6), ("gallery_poses", 260, 72, 600.0, 600.0, 7)] {
         let mut frame = Frame::new(w, h);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
         let top = h as i32 - 66;

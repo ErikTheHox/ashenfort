@@ -3582,7 +3582,10 @@ Per frame:
    walks or works (south, east, north or west), the arms swinging in turn as it walks (one hand forward
    and the other back, then the other way round), a load held in
    front, and a tool swung in frames for the work in hand (`figure::Act`: an axe at a tree, a hammer
-   on a site, a scythe, a saw); a soldier carries his kit (`figure::Kit`). Children, and everyone once
+   on a site, a scythe, a saw); a soldier carries his kit (`figure::Kit`). The axe's (and a pick's)
+   frames are `figure::chop` stepped to the nearest eighth of a turn (`CHOP`, eight frames at 10 a
+   second): turned about the right hand from behind the right shoulder to straight ahead (since
+   2026-12-09, [axe-swing-plan.md](axe-swing-plan.md)); the painted figure is turned by `chop` itself. Children, and everyone once
    zoomed out, are a head and a body. Hidden under tree canopy, except a woodcutter at a tree, who is
    drawn standing back from the trunk, facing it.
    Then hens, dogs, cats' eyes and crows (`critters_pass`) and what the children play with

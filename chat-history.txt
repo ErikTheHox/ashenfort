@@ -5480,6 +5480,13 @@ the yards wooden perimiter is to thick, make it 30% of the width.
   (Asked which: "Both (Recommended)" - the yards' plank rail and the work floors' split rail.)
 Also drop guards, they are not needed in the current game
 
+== Session 10f4c9f7 (2026-12-08) ==
+what does a green skull mean in ashenfort?
+or a border of green on the map
+  (Told: a summoner camp - on the minimap a skull on a green plate, in the field a pulsing dashed green ring and the necromancers' staff lights, over the fog; three necromancers and a guard of ten; from the first wave it raises a mass and sends it at the town; cleared once its three necromancers fall, the marks gone with it)
+the ax swing animation make it a rotation for behind right axel and to stright forward, make it axelerate, then repeat it
+  (Asked: the way back - "Lift back slowly (Recommended)"; the start - "Back-right, 135° (Recommended)"; which - "Axe and pick, both views (Recommended)".)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -6369,3 +6376,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-08 21:30 UTC  PR #409: Loot only once cleared - a stack on the ground waits while the dead are near it or its way from the hall
 2026-12-09 16:33 UTC  PR #410: Chat history - pull latest and build it: main with PR #409 built here
 2026-12-09 16:37 UTC  PR #411: Painted rails 30% as thick - a yard's plank rail and a work floor's split rail, their planks as long as before
+2026-12-09 18:56 UTC  PR #412: The axe's swing turned from behind the right shoulder to straight ahead, gathering speed, then lifted back - the pick's too, painted and in pixels

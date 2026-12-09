@@ -2331,12 +2331,14 @@ impl Painted {
         gl_use_material(&self.over);
         let tint = |c: [u8; 3], own: [f32; 3]| [0, 1, 2].map(|k| (c[k] as f32 / own[k]).min(1.0));
         // Draws `source` of the parts, `w` x `h` world pixels, its middle at
-        // world (x, y), the top of the picture turned to `toward`.
-        let part = |source: Rect, (x, y): (f32, f32), (w, h): (f32, f32), toward: f32, colour: Color| {
+        // world (x, y), the top of the picture turned to `toward` (`flip`,
+        // mirrored side to side).
+        let part_with = |source: Rect, (x, y): (f32, f32), (w, h): (f32, f32), toward: f32, colour: Color, flip: bool| {
             let (sx, sy, w, h) = ((x - ox) * unit, (y - oy) * unit, w * unit, h * unit);
-            let params = DrawTextureParams { dest_size: Some(vec2(w, h)), source: Some(source), rotation: toward + FRAC_PI_2, ..Default::default() };
+            let params = DrawTextureParams { dest_size: Some(vec2(w, h)), source: Some(source), rotation: toward + FRAC_PI_2, flip_x: flip, ..Default::default() };
             draw_texture_ex(&self.people, sx - w / 2.0, sy - h / 2.0, colour, params);
         };
+        let part = |source: Rect, at: (f32, f32), size: (f32, f32), toward: f32, colour: Color| part_with(source, at, size, toward, colour, false);
         // The light where (x, y) stands; none well off the view.
         let light_at = |x: f32, y: f32| {
             let (lx, ly) = (((x - ox) / z) as i32, ((y - oy) / z) as i32);
@@ -2562,14 +2564,20 @@ impl Painted {
             // A spear or a staff is held its own way (below), not swung.
             let long_arm = matches!(f.kit, Kit::Spear(_) | Kit::Staff);
             // The tool: this frame's swing, eased into the next's over the
-            // frame's second half.
-            let tool = figure::swing(f.act, f.step).zip(figure::swing(f.act, f.step + 1)).filter(|_| !long_arm).map(|((r0, a0, l0), (r1, a1, l1))| {
-                let e = ((p.t - 0.5) * 2.0).clamp(0.0, 1.0);
-                let e = e * e * (3.0 - 2.0 * e);
-                let v0 = ((r0 * l0) as f32, (a0 * l0) as f32);
-                let v1 = ((r1 * l1) as f32, (a1 * l1) as f32);
-                (v0.0 + (v1.0 - v0.0) * e, v0.1 + (v1.1 - v0.1) * e)
-            });
+            // frame's second half; the axe and the pick turned about the
+            // hand all through the stroke instead (`figure::chop`).
+            let tool = if f.act == Act::Chop {
+                Some(figure::chop((f.step as f32 + p.t) / f.act.frames().0 as f32))
+            } else {
+                figure::swing(f.act, f.step).zip(figure::swing(f.act, f.step + 1)).map(|((r0, a0, l0), (r1, a1, l1))| {
+                    let e = ((p.t - 0.5) * 2.0).clamp(0.0, 1.0);
+                    let e = e * e * (3.0 - 2.0 * e);
+                    let v0 = ((r0 * l0) as f32, (a0 * l0) as f32);
+                    let v1 = ((r1 * l1) as f32, (a1 * l1) as f32);
+                    (v0.0 + (v1.0 - v0.0) * e, v0.1 + (v1.1 - v0.1) * e)
+                })
+            }
+            .filter(|_| !long_arm);
             // The right hand holds it; a sword's follows the blade round.
             let grip = match tool {
                 Some((r, a)) if f.act == Act::Slash => {
@@ -2648,7 +2656,9 @@ impl Painted {
                     Some(k) => {
                         let sy = long / 110.0;
                         let reach = (116.0 - 64.0) * sy;
-                        part(cell(k), (gx + ux * reach, gy + uy * reach), (whole, PART * sy), aim, lit([1.0; 3]));
+                        // (Chopping, the axe's edge leads round the turn:
+                        // the picture's is on its other side.)
+                        part_with(cell(k), (gx + ux * reach, gy + uy * reach), (whole, PART * sy), aim, lit([1.0; 3]), f.act == Act::Chop);
                     }
                     None => {
                         part(haft, (gx + ux * long / 2.0, gy + uy * long / 2.0), (8.0 * PART_SCALE, long), aim, lit([1.0; 3]));

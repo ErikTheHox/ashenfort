@@ -35,7 +35,9 @@ A row for each facing: south, east, north, west. The columns, left to right:
 - standing
 - walking, two frames
 - carrying a load
-- axe chop, four frames: wind-up, overhead, strike, hold
+- axe chop, eight frames: the blow straight ahead, lifted out to the right, held behind the
+  right shoulder for four, then right and ahead-right as it speeds up (since 2026-12-09:
+  [axe-swing-plan.md](../axe-swing-plan.md); four till then: wind-up, overhead, strike, hold)
 - hammer, two frames
 - sword slash, five frames: right side to left side
 
