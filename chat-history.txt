@@ -5463,6 +5463,8 @@ i want them to collect it if it is safe, if there si safe path let them pick it 
 so plan a safe path in and a safe path out not margins to talk on or just wait
 better to let the player clear before looting
 always
+pull latest and build it
+  (main with PR #409 built for Windows here and laid over ashenfort.exe)
 what is a "laier" in this game i found one an anhilalated it?
   (Told: a group of the dead asleep on the map - on ore, in camps, small groups in the woods - woken by soldiers near or by noise; cleared, gone for good, its ground free to build on and a stack of goods left)
 drop the system message for it it is to low level
@@ -6362,3 +6364,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-08 20:23 UTC  PR #407: No notice for a lair found - A LAIR FOUND taken out, too small a thing for a notice
 2026-12-08 20:56 UTC  PR #408: Painted, a site's cord and stakes and the marks of a building in hand drawn smooth at the screen's own pixels - straight along a turned building, not in steps of the world's pixels
 2026-12-08 21:30 UTC  PR #409: Loot only once cleared - a stack on the ground waits while the dead are near it or its way from the hall
+2026-12-09 16:33 UTC  PR #410: Chat history - pull latest and build it: main with PR #409 built here
