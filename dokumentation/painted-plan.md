@@ -240,8 +240,10 @@ painting there is painted at the nearest view, as the goods and the things by th
   planks, and the split rail on posts along a work floor's outer sides (a smithy's, a
   weaponsmith's, a smelter's, a carpenter's, a woodwright's, a leatherworker's), each straight
   side a painted strip - the band across a rail picture's middle (8 world pixels along, 2 or 1
-  across) laid end to end along it, as long and as thick as the frame's pixels of it, each piece
-  lit where it lies. A side with a pixel charred or under another building stays the frame's.
+  across) laid end to end along it, as long as the frame's pixels of it and 30% as thick
+  (`RAIL_THICK`, since 2026-12-09, the owner: "the yards wooden perimiter is to thick, make it
+  30% of the width"; each piece as long as at the full thickness, the painted ground showing
+  either side), each piece lit where it lies. A side with a pixel charred or under another building stays the frame's.
   The split rail's picture darkened to 0.6, as pale as the frame's timber.
 - **Work floors** (`Pose::floor_things`): on a smithy's and a weaponsmith's floor the quenching
   trough (the trough's picture), the coal by the forge (a loose heap tinted to coal) and the

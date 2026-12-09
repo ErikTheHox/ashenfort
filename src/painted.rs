@@ -612,6 +612,10 @@ const MAIL_STAND: usize = 88;
 /// A rail's picture, the first of its band's rows and how many there are
 /// (`tools/people_plans.py`: 8 world pixels along, 2 or 1 across).
 const RAILS: [(usize, f32, f32); 2] = [(89, 48.0, 32.0), (90, 56.0, 16.0)];
+/// A rail drawn this share as thick as the frame's pixels of it, its planks
+/// and poles as long as ever (the owner, 2026-12-09: "the yards wooden
+/// perimiter is to thick, make it 30% of the width").
+const RAIL_THICK: f32 = 0.3;
 const BENCH_OWN: [f32; 3] = [127.0, 105.0, 81.0];
 const TABLE_OWN: [f32; 3] = [143.0, 127.0, 109.0];
 /// The necromancer's light at its staff's head: its colour, and how many
@@ -2362,13 +2366,14 @@ impl Painted {
             let Some(light) = light_at(b.x, b.y) else { continue };
             let lit = Color::new(light[0], light[1], light[2], 1.0);
             let shade = Color::new(0.0, 0.0, 0.0, 0.3);
-            // A rail's side: its picture's band laid end to end along it, as
-            // thick as the frame's rail, each piece lit where it lies, over
-            // a faint shadow.
+            // A rail's side: its picture's band laid end to end along it,
+            // RAIL_THICK as thick as the frame's rail (each piece as long as
+            // at its full thickness), each piece lit where it lies, over a
+            // faint shadow.
             if b.kind == figure::RAIL {
                 let (k, top, rows) = RAILS[(b.pick as usize).min(1)];
-                let (len, thick) = (b.lift, b.scale);
-                let piece = thick * PART / rows;
+                let (len, thick) = (b.lift, b.scale * RAIL_THICK);
+                let piece = b.scale * PART / rows;
                 let (ax, ay) = (b.heading.cos(), b.heading.sin());
                 let mut from = -len / 2.0;
                 while from < len / 2.0 - 0.01 {
