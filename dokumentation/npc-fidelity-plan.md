@@ -144,7 +144,9 @@ the painting off, the frame draws them as before.
 four. Walking, the hands swing in turn and the shoulders turn with them. A tool is swung by
 the frame figure's own tables (`figure::swing`, shared): its direction and length from the
 hand each frame, eased into the next frame's over the second half of each, so a stroke
-passes through the hand as it is raised (seen from above, shorter). The axe, the blade and
+passes through the hand as it is raised (seen from above, shorter). The axe and the pick
+instead turn about the hand all through the stroke (`figure::chop`, since 2026-12-09:
+[axe-swing-plan.md](axe-swing-plan.md)), the axe's picture mirrored so its edge leads. The axe, the blade and
 each trade's tool are their own pictures, stretched along their length (*Tools and loads*); a
 pump's or a crank's handle, sowing and kneading a wooden haft (the axe's). A load of wood is the
 log bundle across the arms; the others each their own picture. A

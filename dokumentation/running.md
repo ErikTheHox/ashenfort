@@ -1337,6 +1337,10 @@ Run by hand:
 
 - `sentence_case_keeps_keys_and_figures`: The UI's font: PixelLab's bold 12-pixel font (`font_atlas`, cut from `assets/ui/font/a_bold12.png` by `tools/font_atlas.py`), each letter its own width, drawn in the UI layer's finer pixels at two screen pixels a font pixel.
 
+### `src/render/figure.rs` (1)
+
+- `the_axe_turns_from_behind_the_shoulder_gathering_speed`: The axe turns about the hand through the right side, as long all the way: ahead at the blow, behind the right shoulder at the top, each step of the swing down longer than the last; and the frame's steps (`CHOP`) are that turn to the nearest eighth.
+
 ### `src/render/herd.rs` (1)
 
 - `sheep_flock_and_pigs_wander_inside_the_pen_smoothly`: A pen's flock and pigs stay inside its fence, none of them jumps or turns at once from one frame to the next, walking or grazing, and the flock does go about the pen.

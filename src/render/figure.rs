@@ -11,7 +11,8 @@ pub enum Act {
     Stand,
     /// Arms swinging: one hand forward, then the other.
     Walk,
-    /// An axe raised behind the head and brought down in front: a woodcutter at a tree.
+    /// An axe turned from behind the right shoulder to straight ahead,
+    /// gathering speed, and lifted back: a woodcutter at a tree (`chop`).
     Chop,
     /// A short hammer: a builder on a site.
     Hammer,
@@ -70,7 +71,7 @@ impl Act {
         match self {
             Act::Stand => (1, 1.0),
             Act::Walk => (2, 5.0),
-            Act::Chop => (CHOP.len() as u32, 5.0),
+            Act::Chop => (CHOP.len() as u32, 10.0),
             Act::Hammer => (HAMMER.len() as u32, 4.0),
             Act::Slash => (SLASH.len() as u32, 10.0),
             Act::Shoot => (2, 2.0),
@@ -118,7 +119,11 @@ const FORWARD: [(i32, i32); 4] = [(0, 1), (1, 0), (0, -1), (-1, 0)];
 /// Each frame of a swing: the tool's direction in the villager's own terms
 /// (to their right, forward: each -1, 0 or 1) and its length in pixels. The
 /// last pixel is the axe's or hammer's head.
-const CHOP: [(i32, i32, i32); 4] = [(0, -1, 3), (0, -1, 1), (0, 1, 3), (0, 1, 3)];
+///
+/// The axe's: `chop` at the start of each of its eight frames, to the nearest
+/// eighth of a turn (a diagonal a pixel shorter, so as long) - the blow, the
+/// lift, the top held, then right, ahead-right and the blow again.
+const CHOP: [(i32, i32, i32); 8] = [(0, 1, 3), (1, 0, 3), (1, -1, 2), (1, -1, 2), (1, -1, 2), (1, -1, 2), (1, 0, 3), (1, 1, 2)];
 const HAMMER: [(i32, i32, i32); 2] = [(0, -1, 1), (0, 1, 2)];
 const SLASH: [(i32, i32, i32); 5] = [(1, 0, 4), (1, 1, 3), (0, 1, 4), (-1, 1, 3), (-1, 0, 4)];
 const SOW: [(i32, i32, i32); 3] = [(0, 1, 1), (1, 1, 2), (1, 0, 2)];
@@ -320,6 +325,31 @@ pub fn heading(face: u8) -> f32 {
     (y as f32).atan2(x as f32)
 }
 
+/// Where the axe's stroke starts: behind the right shoulder, 135 degrees
+/// from ahead (the owner, 2026-12-09).
+const CHOP_TOP: f32 = 0.75 * std::f32::consts::PI;
+/// The share of a stroke spent lifting the axe back to the top (0.3 of its
+/// 0.8 s); the rest is the swing down.
+const CHOP_LIFT: f32 = 0.375;
+/// The axe's length from the hand, as `CHOP`'s straight frames.
+const CHOP_LONG: f32 = 3.0;
+
+/// The axe's (and a pick's) direction and length from the hand (to the
+/// right, ahead), `u` of the way through a stroke (0 to 1; the blow at 0,
+/// as the stroke is heard): turned about the hand through the right side,
+/// never drawn in. Lifted back to the top behind the right shoulder,
+/// slowing into it, then swung down to straight ahead gathering speed, its
+/// angle by the square of the time (the owner, 2026-12-09: "a rotation
+/// from behind right shoulder to straight forward, make it accelerate,
+/// then repeat it"). The painted figure is turned by it smoothly; the
+/// frame's steps through `CHOP`.
+pub fn chop(u: f32) -> (f32, f32) {
+    let u = u.rem_euclid(1.0);
+    let rest = if u < CHOP_LIFT { u / CHOP_LIFT - 1.0 } else { (u - CHOP_LIFT) / (1.0 - CHOP_LIFT) };
+    let angle = CHOP_TOP * (1.0 - rest * rest);
+    (CHOP_LONG * angle.sin(), CHOP_LONG * angle.cos())
+}
+
 /// The tool's direction and length at a frame of a swing (to the right,
 /// forward, pixels), if the act swings one.
 pub fn swing(act: Act, step: u32) -> Option<(i32, i32, i32)> {
@@ -455,6 +485,36 @@ pub fn draw(frame: &mut Frame, x: i32, y: i32, f: &Figure) {
                 frame.put(bx + fx, by + fy, STEEL);
                 frame.put(bx, by, STRING);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The axe turns about the hand through the right side, as long all the
+    /// way: ahead at the blow, behind the right shoulder at the top, each
+    /// step of the swing down longer than the last; and the frame's steps
+    /// (`CHOP`) are that turn to the nearest eighth.
+    #[test]
+    fn the_axe_turns_from_behind_the_shoulder_gathering_speed() {
+        let angle = |u: f32| {
+            let (r, a) = chop(u);
+            assert!((r.hypot(a) - CHOP_LONG).abs() < 1e-4, "as long at {u}");
+            assert!(r > -1e-4, "on the right at {u}");
+            r.atan2(a)
+        };
+        assert!(angle(0.0).abs() < 1e-4 && angle(1.0).abs() < 1e-4, "the blow ahead");
+        assert!((angle(CHOP_LIFT) - CHOP_TOP).abs() < 1e-4, "the top behind the shoulder");
+        let n = 40;
+        let down: Vec<f32> = (0..=n).map(|k| angle(CHOP_LIFT + (1.0 - CHOP_LIFT) * k as f32 / n as f32)).collect();
+        let steps: Vec<f32> = down.windows(2).map(|w| w[0] - w[1]).collect();
+        assert!(steps.iter().all(|&d| d > 0.0), "always toward ahead");
+        assert!(steps.windows(2).all(|w| w[1] > w[0]), "faster every step");
+        for (k, &(r, a, _)) in CHOP.iter().enumerate() {
+            let eighth = (angle(k as f32 / CHOP.len() as f32) / std::f32::consts::FRAC_PI_4).round();
+            assert!(((r as f32).atan2(a as f32) / std::f32::consts::FRAC_PI_4 - eighth).abs() < 1e-4, "frame {k}");
         }
     }
 }
