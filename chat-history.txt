@@ -5476,6 +5476,9 @@ borders of buildings are still low poly
   (Asked which: "The pixel bits round it (Recommended)" - the porch, woodbox, crates, barrel, washing line and fence posts.)
 when it being build / placed
   (So a site's cord and stakes and the green and red marks of a building in hand, drawn a world pixel at a time and stair-stepped round a turned building.)
+the yards wooden perimiter is to thick, make it 30% of the width.
+  (Asked which: "Both (Recommended)" - the yards' plank rail and the work floors' split rail.)
+Also drop guards, they are not needed in the current game
 
 == What came of it: pull requests merged into main ==
 
