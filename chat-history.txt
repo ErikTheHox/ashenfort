@@ -6368,3 +6368,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-08 20:56 UTC  PR #408: Painted, a site's cord and stakes and the marks of a building in hand drawn smooth at the screen's own pixels - straight along a turned building, not in steps of the world's pixels
 2026-12-08 21:30 UTC  PR #409: Loot only once cleared - a stack on the ground waits while the dead are near it or its way from the hall
 2026-12-09 16:33 UTC  PR #410: Chat history - pull latest and build it: main with PR #409 built here
+2026-12-09 16:37 UTC  PR #411: Painted rails 30% as thick - a yard's plank rail and a work floor's split rail, their planks as long as before
