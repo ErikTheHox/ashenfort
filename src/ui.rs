@@ -4164,7 +4164,7 @@ impl Session {
             Kind::SheepFarm => format!("{workers} - {} SHEEP{held}", b.flock),
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
             Kind::Alehouse => format!("ALEHOUSE - {} SEATS", b.pose.seats().len()),
-            Kind::TownHall => format!("TOWN HALL - {} GUARDS", b.workers),
+            Kind::TownHall => "TOWN HALL".to_string(),
             Kind::Warehouse | Kind::StorageYard | Kind::Yard => kind.name().to_string(),
             Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
             Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", recipes(kind).iter().map(|r| b.to_work_on(r.0)).sum::<u32>()),
@@ -4849,7 +4849,6 @@ impl Session {
             Row::Table(vec![
                 mark(Mark::Pic(art::Pic::NoWork), c.free.to_string(), warn_if(c.free as u32), format!("FREE HANDS {} - WITH NO WORKPLACE OF THEIR OWN", c.free)),
                 mark(Mark::Pic(art::Pic::Market), job(Kind::Market).to_string(), INK, format!("AT THE MARKET {}", job(Kind::Market))),
-                mark(Mark::Good(Cargo::Shields), job(Kind::TownHall).to_string(), INK, format!("GUARDS {}", job(Kind::TownHall))),
             ]),
             Row::Stack(vec![
                 (c.building as u32, art::pal::TRIM, format!("BUILDING {}", c.building)),
@@ -6424,7 +6423,6 @@ impl Session {
                     // words: the owner, 2026-11-29 - the card says the rest.)
                     Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => String::new(),
                     k if k.is_home() => format!("HOUSES {} ADULTS", k.beds().1),
-                    Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}"),
                     k if k.jobs() > 0 => format!("WORK FOR {}", k.jobs()),
                     _ => String::new(),
                 };

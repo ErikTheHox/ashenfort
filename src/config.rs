@@ -2247,13 +2247,10 @@ pub const IRON_SEARCH: f32 = 1600.0;
 pub const SMELTER_COAL_NEAR: f32 = 300.0;
 
 // --- Guards and evenings -------------------------------------------------------
-/// The town hall keeps a guard for every GUARD_PER_PEOPLE people (at least
-/// one, at most GUARD_MAX), taken from the workers. They cost no gold (since
-/// 2026-11-19); when the town shrinks, the last hired go back to ordinary work.
-/// Half the guards are on duty by day and half by night, changing over every
-/// day. By day they walk the streets; by night, with a lamp, they walk between the
-/// alehouses and the fire pits.
-pub const GUARD_PER_PEOPLE: usize = 25;
+/// No town guards (the owner, 2026-12-09: "drop guards, they are not needed
+/// in the current game"): the town hall hires none (`Game::guards_wanted`).
+/// Till then it kept one for every 25 people, one to twelve, on day and night
+/// shifts, walking the streets and manning the towers.
 /// Villagers raise two garrisons (a swordsmen's and a bowmen's before
 /// 2026-11-26) from GARRISON_PEOPLE people, the workshops that arm them once
 /// a garrison wants kit, and an
@@ -2400,7 +2397,6 @@ pub const STAIR_PACE: f32 = 0.5;
 pub const STAIR_WIDTH: f32 = 6.0;
 pub const STAIR_DEPTH: f32 = 6.0;
 pub const WALL_FILE: f32 = 4.0;
-pub const GUARD_MAX: usize = 12;
 /// Of an evening people wander over to a neighbouring fire, alehouse or market
 /// within STROLL_REACH pixels: a chance of one in STROLL_ODDS each second.
 pub const STROLL_ODDS: u32 = 30;
