@@ -5479,6 +5479,9 @@ when it being build / placed
 the yards wooden perimiter is to thick, make it 30% of the width.
   (Asked which: "Both (Recommended)" - the yards' plank rail and the work floors' split rail.)
 Also drop guards, they are not needed in the current game
+how is it going
+do the recomendation
+  (The recommendation: switch the guards off - the town hall hires none, an older save's go back to ordinary work, their UI text and docs go; the guard code itself stays, unreached.)
 
 == Session 10f4c9f7 (2026-12-08) ==
 what does a green skull mean in ashenfort?

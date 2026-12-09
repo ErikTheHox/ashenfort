@@ -4005,9 +4005,12 @@ impl Game {
         c
     }
 
-    /// How many guards the town keeps: one for so many people.
+    /// How many guards the town keeps: none since 2026-12-09 (the owner:
+    /// "drop guards, they are not needed in the current game"; one for every
+    /// 25 people, one to twelve, till then). Those of an older save go back
+    /// to ordinary work (`pay_guards`).
     pub fn guards_wanted(&self) -> u8 {
-        (self.pop / GUARD_PER_PEOPLE).clamp(1, GUARD_MAX) as u8
+        0
     }
 
     /// Guards cost nothing; but if the town keeps fewer now, the last hired

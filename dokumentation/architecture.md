@@ -2028,9 +2028,11 @@ hides, as at a farm) for haulers to fetch (`Game::waiting`).
 Workshops (`npc::recipe`: mill, bakery) turn one good into another. Their workers carry both ways: a
 sack of input from a store into `Building::input`, a batch per so many ticks into `Building::stored`,
 and the output back to the store on the way to the next sack. Fishers row out from the pier and land a
-catch every so often. A market stall is a job for a farm family's child (`Game::assign`). Guards are a
+catch every so often. A market stall is a job for a farm family's child (`Game::assign`). Guards were a
 job at the town hall (`Game::guards_wanted`; those too many let go in `Game::pay_guards`), on a day or
-night shift (`npc::night_shift`).
+night shift (`npc::night_shift`). Since 2026-12-09 `guards_wanted` is 0 (the owner: "drop guards, they
+are not needed in the current game"): none are hired, an older save's are let go, and the guard code
+elsewhere (rounds, night watch, guards up a tower) is left in place but never reached.
 
 ## Crops
 

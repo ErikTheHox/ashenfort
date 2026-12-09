@@ -85,7 +85,7 @@ to `TOWER_ARCHERS` guards on top. A tower has no tie to walls.
 - `walls_are_laid_whole_straight_or_curved` (the bend passes the dragged point, the pieces run
   end to end, nav is closed along the line);
 - `a_moat_follows_its_wall_with_a_gap_at_the_gate`;
-- `guards_man_the_towers` (towers only).
+- `guards_man_the_towers` (towers only; gone with the guards, 2026-12-09).
 
 `tests/valley.rs` `the_valley_has_three_ways_in` **does not place walls**. It shuts a 250 px disc
 round each `World::ways_in` middle and floods 4 px cells. It tests the world generator, not walls.
