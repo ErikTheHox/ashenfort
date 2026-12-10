@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A war film of the painted world, with its sound, and the short loop cut from it:
 #
-#   tools/film.sh NAME [OUT] [GAME]     NAME: war-star, war-giants (`ashenfort --film`)
+#   tools/film.sh NAME [OUT] [GAME]     NAME: war-star, war-giants, war-siege (`ashenfort --film`)
 #                                       OUT: default shots/film; GAME: the built game
 #
 #   1. The game films itself in its window, off screen (needs xvfb-run):
@@ -21,7 +21,7 @@
 # prints what the town lost: a take that is not a victory is thrown away.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NAME="${1:?which film: war-star, war-giants}"
+NAME="${1:?which film: war-star, war-giants, war-siege}"
 OUT="${2:-shots/film}"
 GAME="${3:-$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')/release/ashenfort}"
 command -v ffmpeg >/dev/null || { echo "ffmpeg not found" >&2; exit 1; }
@@ -65,9 +65,9 @@ printf '%s' "$sfx
   [a1][a2][a3]$(printf '%s' "${heard[@]}")amix=inputs=$((3 + ${#heard[@]})):normalize=0:duration=longest,alimiter=limit=0.9[a]" > "$OUT/$NAME-filter.txt"
 "${FF[@]}" -i "$OUT/$NAME-silent.mp4" -i $M/title.ogg -i $M/battle.ogg -i $M/town_day.ogg -i assets/audio/sfx/cannon.ogg -i assets/audio/sfx/blast.ogg \
   -filter_complex_script "$OUT/$NAME-filter.txt" \
-  -map 0:v -map "[a]" -c:v libx264 -preset slow -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -t "$END" -movflags +faststart "$OUT/$NAME.mp4"
+  -map 0:v -map "[a]" -c:v libx264 -preset slow -crf 24 -pix_fmt yuv420p -c:a aac -b:a 160k -t "$END" -movflags +faststart "$OUT/$NAME.mp4"
 rm -f "$OUT/$NAME-filter.txt"
-"${FF[@]}" -i "$OUT/$NAME.mp4" -c:v libvpx-vp9 -crf 33 -b:v 0 -row-mt 1 -c:a libopus -b:a 96k "$OUT/$NAME.webm"
+"${FF[@]}" -i "$OUT/$NAME.mp4" -c:v libvpx-vp9 -crf 36 -b:v 0 -row-mt 1 -c:a libopus -b:a 96k "$OUT/$NAME.webm"
 
 "${FF[@]}" -ss "$(calc "$(start fortress) + 2.5")" -i "$OUT/$NAME-silent.mp4" -frames:v 1 -q:v 3 "$OUT/$NAME-poster.jpg"
 

@@ -926,7 +926,9 @@ fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str,
     // 3. The killing ground: from afar (the star's tips on either side; the
     // whole star when the dead come from every side); close on those nearest
     // the wall; then the giants (of a siege, the north's).
+    // (No further out than the map goes: beyond its edge there is nothing to see.)
     let at = front(&session.game, east, 250.0);
+    let at = (at.0.min(session.game.world.size as f32 - W as f32 / 2.0), at.1);
     if many {
         film.shot(stage, "far", &mut session, far, pace.0, Zoom::Out(2), |_, _| hall, &[], (true, true))?;
     } else {
