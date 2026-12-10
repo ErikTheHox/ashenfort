@@ -17395,3 +17395,88 @@ fn a_home_load_carried_by_day_goes_home() {
     assert!(n.carry == 0 && !n.home_load, "still carrying {} {:?} home ({:?})", n.carry, n.cargo, n.state);
     assert!(game.buildings[house as usize].as_ref().unwrap().input > 0, "the wood in the house");
 }
+
+/// A neighbour's loose things - its barrels, crates and stacks - are built
+/// over, not in the way (the owner, 2026-12-10: "boxes should be buildable
+/// areas still"); its body never is. Pulled down again, the new building
+/// gives the things back; the old one pulled down leaves no hole in the
+/// new.
+#[test]
+fn loose_things_are_built_over_and_given_back() {
+    let mut game = bare_game(92);
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    let mut found = None;
+    'kinds: for kind in [Kind::Carpenter, Kind::Bakery, Kind::Brewery, Kind::Tannery, Kind::Smithy, Kind::Weaver] {
+        let mut g = bare_game(92);
+        g.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+        let old = g.place_built(pose(kind, 300.5, 300.5, 0.0, 1.0)).unwrap();
+        let body = g.buildings[old as usize].as_ref().unwrap().pose;
+        for dy in -50..=50 {
+            for dx in -50..=50 {
+                for (ux, uy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
+                    let p = pose(Kind::Market, 300.5 + dx as f32, 300.5 + dy as f32, ux, uy);
+                    let loose = p.clutter_round(&g.world, &g.buildings);
+                    let mut on_loose = None;
+                    let mut on_body = false;
+                    p.pixels(0.0, |x, y, _, _| {
+                        on_body |= body.contains(x as f32 + 0.5, y as f32 + 0.5, 1.0);
+                        if loose.contains(&(x, y)) {
+                            on_loose = Some((x, y));
+                        }
+                    });
+                    if let (Some(px), false) = (on_loose, on_body) {
+                        if g.check_place(&p).is_ok() {
+                            found = Some((kind, p, px));
+                            game = g;
+                            break 'kinds;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let (kind, p, (x, y)) = found.expect("a market fits over some building's loose things");
+    let i = game.world.idx(x as usize, y as usize);
+    let thing = game.world.cover[i];
+    let new = game.place_built(p).unwrap();
+    assert!(game.world.cover[i] >= C_BUILDING && game.world.cover[i] != thing || p.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0), "{kind:?}'s thing built over");
+    let held: Vec<(i32, i32)> = {
+        let mut v = Vec::new();
+        p.pixels(0.0, |x, y, _, _| if game.world.cover[game.world.idx(x as usize, y as usize)] >= C_BUILDING { v.push((x, y)) });
+        v
+    };
+    // The market pulled down: the thing back.
+    game.apply(Command::Bulldoze(p.x, p.y)).unwrap();
+    run(&mut game, 1);
+    assert!(game.buildings[new as usize].as_ref().is_none_or(|b| b.kind() != Kind::Market), "pulled down");
+    assert_eq!(game.world.cover[i], thing, "{kind:?}'s thing given back");
+    // Built over again, and the old one pulled down: the market whole.
+    game.place_built(p).unwrap();
+    let old = game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.kind() == kind)).unwrap();
+    let at = game.buildings[old].as_ref().unwrap().pose;
+    game.apply(Command::Bulldoze(at.x, at.y)).unwrap();
+    run(&mut game, 1);
+    let holes: Vec<_> = held.iter().filter(|&&(x, y)| game.world.cover[game.world.idx(x as usize, y as usize)] < C_BUILDING).collect();
+    assert!(holes.is_empty(), "the market holed at {holes:?}");
+}
+
+/// A building may stand on part of a neighbour's door cell, so long as the
+/// door's step stays open and the cell walkable (the owner, 2026-12-10);
+/// on the step itself it may not.
+#[test]
+fn a_building_may_come_up_to_a_door_but_not_onto_its_step() {
+    let mut game = bare_game(93);
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    let h = game.place_built(pose(Kind::House, 300.5, 300.5, 0.0, 1.0)).unwrap();
+    let door = game.buildings[h as usize].as_ref().unwrap().door;
+    let (dx, dy) = (door.0 as f32, door.1 as f32);
+    let cell = |x: f32| (x as i32 / CELL as i32 * CELL as i32) as f32;
+    // A fire pit (round, 7 px across) to the door's side: its edge on the
+    // door cell's far column, then on the step.
+    let r = pose(Kind::FirePit, 0.0, 0.0, 0.0, 1.0).radius();
+    let near = pose(Kind::FirePit, cell(dx) + CELL as f32 - 0.5 + r, dy, 0.0, 1.0);
+    assert!(near.contains(cell(dx) + CELL as f32 - 0.5, dy, 0.0) || near.contains(cell(dx) + CELL as f32 - 0.5, dy + 1.0, 0.0), "the pit reaches onto the door cell");
+    assert_ne!(game.check_place(&near), Err("BLOCKS A DOOR"), "on the cell's far column: allowed");
+    let onto = pose(Kind::FirePit, dx, dy + r - 0.5, 0.0, 1.0);
+    assert_eq!(game.check_place(&onto), Err("BLOCKS A DOOR"), "on its step: refused");
+}

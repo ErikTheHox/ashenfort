@@ -2335,6 +2335,93 @@ impl Pose {
     /// animal farm's pen and the lane to its gate, from the day they are
     /// marked out (since 2026-11-22, the owner's: their fences go up only
     /// when they are finished).
+    /// The pixels of the loose things round the buildings near this one
+    /// (`yard`, `woodbox`) as they lie stamped - a barrel, a crate, a stack,
+    /// a box of firewood - that are no part of any building's own body:
+    /// built over, not in the way (`can_place_over`).
+    pub fn clutter_round(&self, world: &World, buildings: &[Option<Building>]) -> std::collections::HashSet<(i32, i32)> {
+        let near: Vec<&Pose> = buildings.iter().flatten().map(|b| &b.pose).filter(|p| {
+            let d = p.reach_all() + self.reach_all() + 8.0;
+            p.kind != Kind::Stack && !p.kind.laid() && (p.x - self.x).abs() <= d && (p.y - self.y).abs() <= d
+        }).collect();
+        let mut out = std::collections::HashSet::new();
+        let body = |x: i32, y: i32| near.iter().any(|p| p.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0));
+        for p in &near {
+            p.yard(|x, y, m| {
+                if world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] == m && !body(x, y) {
+                    out.insert((x, y));
+                }
+            });
+            p.woodbox(|x, y| {
+                if world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] == M_LOGS && !body(x, y) {
+                    out.insert((x, y));
+                }
+            });
+        }
+        out
+    }
+
+    /// What stops this building being placed where it is, as pixels to
+    /// mark under its ghost (the owner, 2026-12-10: "something strange is
+    /// in the way"): its pixels on another building, on ground another
+    /// keeps clear, on water or a mountain; and the step of each
+    /// neighbour's door it would shut. (`over`: the sites that give way.)
+    pub fn blockers(&self, world: &World, buildings: &[Option<Building>], over: &[Pose]) -> Vec<(i32, i32)> {
+        let mut out = Vec::new();
+        if self.kind.laid() || matches!(self.kind, Kind::Bridge | Kind::Dock) {
+            return out;
+        }
+        let gone = |x: i32, y: i32| over.iter().any(|o| o.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0));
+        let others: Vec<&Pose> = buildings.iter().flatten().map(|b| &b.pose).filter(|p| p.kind.keeps_ground() && !(p.x == self.x && p.y == self.y && p.kind == self.kind)).collect();
+        let clutter = std::cell::OnceCell::new();
+        self.pixels(0.0, |x, y, _, _| {
+            if !world.inside(x, y) {
+                return;
+            }
+            let i = world.idx(x as usize, y as usize);
+            let c = world.cover[i];
+            let on_built = c >= C_BUILDING && !gone(x, y) && !clutter.get_or_init(|| self.clutter_round(world, buildings)).contains(&(x, y));
+            let kept = others.iter().any(|p| p.owns(x as f32 + 0.5, y as f32 + 0.5));
+            if on_built || kept || is_bridge(c) || is_water(world.ground[i]) || world.ground[i] == G_MOUNTAIN || !can_build(world.ground[i]) {
+                out.push((x, y));
+            }
+        });
+        for b in buildings.iter().flatten() {
+            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || b.kind() == Kind::Stack || b.kind().laid() {
+                continue;
+            }
+            if self.shuts_door(world, b.door) {
+                let (dx, dy) = (b.door.0 as i32, b.door.1 as i32);
+                out.extend((dy - 1..=dy + 1).flat_map(|y| (dx - 1..=dx + 1).map(move |x| (x, y))));
+            }
+        }
+        out
+    }
+
+    /// Would this building, placed, shut the door at `door`? Its step and
+    /// the pixels round it must stay open, the cell it opens onto
+    /// walkable (fewer than BLOCK_PIXELS of its pixels built on), and one
+    /// cell beside that too - so a building may stand closer than the
+    /// door's whole cell (the owner, 2026-12-10: till then nothing of it
+    /// on the door's cell at all).
+    pub fn shuts_door(&self, world: &World, door: (u16, u16)) -> bool {
+        let (dx, dy) = (door.0 as i32, door.1 as i32);
+        let on = |x: i32, y: i32| self.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0);
+        if (dy - 1..=dy + 1).any(|y| (dx - 1..=dx + 1).any(|x| on(x, y))) {
+            return true;
+        }
+        // (Shut by this building, not shut already: a door hemmed in before
+        // is no reason to refuse every building near it.)
+        let c = CELL as i32;
+        let shut = |cx: i32, cy: i32, with: bool| {
+            let n = (cy * c..cy * c + c).flat_map(|y| (cx * c..cx * c + c).map(move |x| (x, y))).filter(|&(x, y)| !world.inside(x, y) || world.cover[world.idx(x as usize, y as usize)] >= C_BUILDING || (with && on(x, y))).count();
+            n as u32 >= BLOCK_PIXELS
+        };
+        let (cx, cy) = (dx / c, dy / c);
+        let beside = |with: bool| [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().all(|&(ox, oy)| shut(cx + ox, cy + oy, with));
+        (shut(cx, cy, true) && !shut(cx, cy, false)) || (beside(true) && !beside(false))
+    }
+
     pub fn owns(&self, px: f32, py: f32) -> bool {
         let (u, v) = self.local(px, py);
         let front = self.front();
@@ -3707,6 +3794,13 @@ impl Pose {
         // another): its posts, piers and stone are no building in the way.
         let spans: Vec<&Pose> = if bridge { buildings.iter().flatten().map(|b| &b.pose).filter(|p| p.kind == Kind::Bridge && near(p)).collect() } else { Vec::new() };
         let spanned = |x: i32, y: i32| spans.iter().any(|p| p.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0));
+        // A neighbour's loose things - its barrels, crates and stacks, its
+        // box of firewood - are built over, not in the way (the owner,
+        // 2026-12-10: "boxes should be buildable areas still"); never its
+        // walls, roof, work floor or garden. (Looked for only once a pixel
+        // is found built on.)
+        let clutter = std::cell::OnceCell::new();
+        let loose = |x: i32, y: i32| clutter.get_or_init(|| self.clutter_round(world, buildings)).contains(&(x, y));
         self.pixels(0.0, |x, y, u, v| {
             // (A footprint reaching off the map, however near its middle is.)
             if !world.inside(x, y) {
@@ -3731,7 +3825,7 @@ impl Pose {
             } else {
                 keepers.iter().any(|p| p.owns(x as f32 + 0.5, y as f32 + 0.5))
             };
-            if (world.cover[i] >= C_BUILDING && !ours && !gone(x, y) && !spanned(x, y)) || (is_bridge(world.cover[i]) && !bridge) || kept {
+            if (world.cover[i] >= C_BUILDING && !ours && !gone(x, y) && !spanned(x, y) && (fort || !loose(x, y))) || (is_bridge(world.cover[i]) && !bridge) || kept {
                 reason = Some(if kept { "THAT GROUND IS KEPT CLEAR" } else { "SOMETHING IS IN THE WAY" });
             } else if pier || bridge {
             } else if is_water(world.ground[i]) {
@@ -3835,20 +3929,14 @@ impl Pose {
             .or_else(|| if self.kind.laid() { flipped.find_door(world) } else { None })
             .ok_or("NO ROOM FOR THE DOOR")?;
         // Do not wall in a neighbour's door.
-        let c = CELL as i32;
         for b in buildings.iter().flatten() {
             // (A wall's "door" is only where its builders stand; a stack's
             // is where it lies, and may be built over: `Kind::Stack`.)
             if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && b.kind().laid()) || (self.kind.sits_on_wall() && b.kind().wall_line()) || b.kind() == Kind::Stack || (self.kind == Kind::PowderMine && b.kind() == Kind::PowderMine) {
                 continue;
             }
-            let (cx, cy) = (b.door.0 as i32 / c * c, b.door.1 as i32 / c * c);
-            for yy in cy..cy + c {
-                for xx in cx..cx + c {
-                    if self.contains(xx as f32 + 0.5, yy as f32 + 0.5, 0.0) {
-                        return Err("BLOCKS A DOOR");
-                    }
-                }
+            if self.shuts_door(world, b.door) {
+                return Err("BLOCKS A DOOR");
             }
         }
         Ok(door)
@@ -3930,6 +4018,17 @@ impl Pose {
             world.wear[i] = 0;
         });
         if progress >= 1.0 {
+            self.stamp_dressing(world);
+        }
+    }
+
+    /// What stands about a building finished, on the ground still free
+    /// round it: its porch, its box of firewood, its yard's things (the
+    /// barrels, crates, stacks: `yard`) and a cottage's kitchen garden.
+    /// (Stamped again when a neighbour that stood over some of it is pulled
+    /// down: `Game::pull_down`.)
+    pub fn stamp_dressing(&self, world: &mut World) {
+        {
             self.porch(|x, y| {
                 let i = world.idx(x as usize, y as usize);
                 if world.cover[i] < C_BUILDING {

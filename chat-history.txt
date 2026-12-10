@@ -5473,6 +5473,10 @@ build the latest version
   (main with PR #416 built for Windows here and laid over ashenfort.exe)
 build the latest version
   (Built again: nothing new in the game since PR #416)
+can you find out why this is not possible even it visualy would be. it is on my latest save [Image #1]
+  (The ghost by the armory: on the armory's door cell - its door's step 6 px out from its east wall, the painting showing no door - and against the unfinished tannery's edge; red only, the reason told on a click alone)
+Also when you are on it check why some buildins cant be placed on town, there is so many places i think is possibe but is not. there is slike soemthing strange is in the way. i mean i is better to work from the foot prints of the buildings + farm area placed later but in genaral patios and otehr wooden structure or boxes should be buildable areas still
+  (Answers: show why while hovering; build over loose clutter; smaller door spot - not the pens' lanes)
 what is a "laier" in this game i found one an anhilalated it?
   (Told: a group of the dead asleep on the map - on ore, in camps, small groups in the woods - woken by soldiers near or by noise; cleared, gone for good, its ground free to build on and a stack of goods left)
 drop the system message for it it is to low level
