@@ -275,7 +275,7 @@ impl Film {
     /// The battle run on unseen till its tick `till`, or till none of the
     /// dead are left.
     pub fn run(&mut self, game: &mut Game, till: u32) {
-        while self.battle.is_some_and(|n| n < till) && !game.skeletons.is_empty() {
+        while self.battle.is_some_and(|n| n < till) && dead(game).0 > 0 {
             self.tick(game);
         }
     }
@@ -293,7 +293,10 @@ impl Film {
                 owed -= 1.0;
                 self.tick(&mut session.game);
             }
+            // (No further out than the map goes: beyond its edge there is nothing to see.)
+            let (size, half) = (session.game.world.size as f32, zoom.across() / 2.0);
             let at = view(&session.game, k as f32 / frames.max(1) as f32);
+            let at = (at.0.clamp(half.min(size / 2.0), (size - half).max(size / 2.0)), at.1.clamp((half * H as f32 / W as f32).min(size / 2.0), (size - half * H as f32 / W as f32).max(size / 2.0)));
             self.note_heard(&mut session.game, at, zoom);
             let px = stage.frame(session, at, zoom, 1.0 / FPS as f32, true)?;
             if k >= frames - hold {
@@ -367,6 +370,14 @@ pub struct War {
     pub tips: Vec<P>,
     pub inner: Vec<P>,
     pub line: u16,
+    /// What the town had lost before its wall stood (a town that grew has
+    /// had its losses): buildings burnt, villagers killed, soldiers fallen;
+    /// and the dead it had slain.
+    pub before: (u32, u32, u32),
+    pub slain: u32,
+    /// The wall an arc, not all round the town: the way out to its middle
+    /// (a unit way), where the dead are to come from.
+    pub arc: Option<P>,
 }
 
 /// What a fortress is made of.
@@ -380,8 +391,7 @@ pub struct Works {
     pub moat: bool,
     pub stakes: bool,
     /// On each length of a star's wall, so many works set evenly along it,
-    /// ballistas and bowmen's towers in turn (a ring's lengths are short:
-    /// one ballista each).
+    /// ballistas and bowmen's towers in turn.
     pub works: u32,
     /// Companies of bowmen up on each length beside a tip (a ring: by every
     /// third point), and how many bowmen in each.
@@ -392,21 +402,63 @@ pub struct Works {
     pub mortars: u32,
     /// The trees felled this far out beyond the wall: open ground to shoot over.
     pub glacis: f32,
+    /// Not all round the town but an arc of so many degrees (0: all
+    /// round), a length to every ten: on the side where the town reaches
+    /// the least far out (`AF_FROM`: toward that point of the compass, in
+    /// degrees), every building on that side behind it.
+    pub arc: f32,
 }
 
 /// The fortress `works` asks for, on the first plains map (4,096 px): the
 /// session and what stands where; None if the town or its wall found no room.
 pub fn fortress(works: Works) -> Option<(Box<Session>, War)> {
-    use crate::sim::building::{Kind, Pose};
-    use crate::sim::npc::Cargo;
-    use crate::sim::war::Arm;
-    use crate::sim::Command;
     use crate::world::{Layout, MapKind, World};
     const SIZE: usize = 4096;
     let kind = MapKind::named("plains")?;
     let seed = (1..).find(|&s| MapKind::of(s).key == kind.key)?;
     let mut game = Game::with_world(World::generate_laid(SIZE, seed, kind, Layout::Open), seed);
     let (hall, _) = crate::headless::ready_town(&mut game, works.houses, true)?;
+    let war = wall(&mut game, hall, works)?;
+    // A clear morning: the first of the next twenty days with no rain and
+    // the least cloud from its morning to its evening.
+    let today = game.clock.day();
+    let day = (today + 1..today + 21).min_by(|&a, &b| sky(a).total_cmp(&sky(b))).unwrap_or(today + 1);
+    game.clock.tick = day as u64 * DAY_TICKS as u64 + (DAY_TICKS as f32 * 0.30) as u64;
+    println!("day {day}: the sky's cloud at most {:.2}", sky(day));
+    let session = Session::with_game(game, Camera { x: hall.0, y: hall.1, zoom: 1 });
+    Some((Box::new(session), war))
+}
+
+/// How bad a day's sky is from its morning to its evening: its most cloud,
+/// rain and wet ground counted tenfold.
+fn sky(day: u32) -> f32 {
+    (7..=19).map(|k| crate::time::Clock { tick: day as u64 * DAY_TICKS as u64 + (k as f32 * 0.04 * DAY_TICKS as f32) as u64 }.weather()).fold(0.0f32, |a, w| a.max(w.cloud + w.rain * 10.0 + w.wet * 10.0))
+}
+
+/// The town that grew by itself (`promo::town`, saved on its eve as `eve`)
+/// walled as `works` asks, and lived on to the clearest morning of its next
+/// three days (the season the same); None if its wall found no room.
+pub fn walled(eve: &[u8], works: Works) -> Option<(Box<Session>, War)> {
+    let mut session = Box::new(crate::save::decode(eve).ok()?);
+    let hall = session.game.buildings.iter().flatten().find(|b| b.kind() == crate::sim::building::Kind::TownHall).map(|b| (b.pose.x, b.pose.y))?;
+    let mut war = wall(&mut session.game, hall, works)?;
+    let today = session.game.clock.day();
+    let day = (today + 1..today + 4).min_by(|&a, &b| sky(a).total_cmp(&sky(b))).unwrap_or(today + 1);
+    promo::until(&mut session.game, day, 0.30);
+    let game = &session.game;
+    (war.before, war.slain) = ((game.burnt, game.killed, game.fallen), game.slain);
+    println!("day {day}: the sky's cloud at most {:.2}; {} villagers, {} soldiers", sky(day), session.game.villagers(), session.game.soldiers.len());
+    Some((session, war))
+}
+
+/// A town walled by itself, in a ring or a star, with all that the game
+/// has to hold a wall: `works` on the town of `game` round `hall`. None if
+/// the wall found no room.
+pub fn wall(game: &mut Game, hall: P, works: Works) -> Option<War> {
+    use crate::sim::building::{Kind, Pose};
+    use crate::sim::npc::Cargo;
+    use crate::sim::war::Arm;
+    use crate::sim::Command;
     // (How far out the town reaches: its farms too, which lie beyond its houses.)
     let reach = game.buildings.iter().flatten().map(|b| (b.pose.x - hall.0).hypot(b.pose.y - hall.1) + b.pose.radius()).fold(0.0f32, f32::max);
     (game.debug.instant_build, game.debug.instant_garrison, game.debug.no_fog, game.locks_off) = (true, true, true, true);
@@ -419,25 +471,55 @@ pub fn fortress(works: Works) -> Option<(Box<Session>, War)> {
     // The wall: nearer than 50 px beyond the town nothing; further out by
     // 20 px at a time till it finds room.
     let star = works.tips > 0;
-    let (line, pts, far) = (0..10).map(|k| reach + 50.0 + k as f32 * 20.0).find_map(|r| {
-        let pts = if star { around(works.tips * 2, &|k| if k % 2 == 0 { r + works.deep } else { r }, 0.0) } else { around(24, &|_| r, 0.5) };
-        let mut closed = pts.clone();
-        closed.push(pts[0]);
-        let plan = game.plan_path(Kind::StoneWall, &closed, None);
-        game.place_line(plan, true).ok().map(|l| (l, pts, r + if star { works.deep } else { 0.0 }))
+    // (An arc: toward each of 36 points of the compass, how far out the
+    // buildings reach that the arc is to stand before - those within its
+    // half and 8 degrees more; the nearest such way first.)
+    let half = (works.arc / 2.0).to_radians();
+    let ways: Vec<(f32, f32)> = if works.arc > 0.0 {
+        let asked: Option<f32> = std::env::var("AF_FROM").ok().and_then(|v| v.parse().ok());
+        let mut ways: Vec<(f32, f32)> = (0..36).map(|k| asked.unwrap_or(k as f32 * 10.0).to_radians()).map(|a| {
+            let to = (a.sin(), -a.cos());
+            let out = game.buildings.iter().flatten().filter(|b| !b.kind().laid()).map(|b| ((b.pose.x - hall.0, b.pose.y - hall.1), b.pose.radius())).filter(|&((x, y), _)| x * to.0 + y * to.1 >= x.hypot(y) * (half + 8.0f32.to_radians()).cos()).map(|((x, y), r)| x.hypot(y) + r).fold(250.0f32, f32::max);
+            (a, out)
+        }).collect();
+        ways.sort_by(|a, b| a.1.total_cmp(&b.1));
+        ways
+    } else {
+        vec![(0.0, reach)]
+    };
+    let (line, pts, far, way) = ways.iter().flat_map(|&(a, out)| (0..if works.arc > 0.0 { 3 } else { 10 }).map(move |k| (a, out + 50.0 + k as f32 * 20.0))).find_map(|(a, r)| {
+        let (pts, path) = if works.arc > 0.0 {
+            let n = (works.arc / 10.0).round().max(2.0) as u32;
+            let pts: Vec<P> = (0..=n).map(|k| a - half + 2.0 * half * k as f32 / n as f32).map(|a| (hall.0 + a.sin() * r, hall.1 - a.cos() * r)).collect();
+            (pts.clone(), pts)
+        } else {
+            let pts = if star { around(works.tips * 2, &|k| if k % 2 == 0 { r + works.deep } else { r }, 0.0) } else { around(24, &|_| r, 0.5) };
+            let mut closed = pts.clone();
+            closed.push(pts[0]);
+            (pts, closed)
+        };
+        let plan = game.plan_path(Kind::StoneWall, &path, None);
+        game.place_line(plan, true).map_err(|why| println!("  no wall {r:.0} px out toward {:.0} degrees: {why}", a.to_degrees())).ok().map(|l| (l, pts, r + if star { works.deep } else { 0.0 }, (a.sin(), -a.cos())))
     })?;
-    // Open ground before it: the trees felled and gone.
-    let felled: Vec<usize> = (0..game.world.trees.len()).filter(|&c| game.world.tree(c).is_some_and(|t| (t.cx() - hall.0).hypot(t.cy() - hall.1) < far + works.glacis)).collect();
+    let arc = (works.arc > 0.0).then_some(way);
+    // Open ground before it: the trees felled and gone (before an arc; a
+    // wall all round, within it too).
+    let felled: Vec<usize> = (0..game.world.trees.len()).filter(|&c| game.world.tree(c).is_some_and(|t| {
+        let (x, y) = (t.cx() - hall.0, t.cy() - hall.1);
+        x.hypot(y) < far + works.glacis && arc.is_none_or(|to| x.hypot(y) > far - 60.0 && x * to.0 + y * to.1 >= x.hypot(y) * (half + 12.0f32.to_radians()).cos())
+    })).collect();
     for c in felled {
         game.world.fell_tree(c, None);
     }
     let (tips, inner): (Vec<P>, Vec<P>) = if star { (pts.iter().copied().step_by(2).collect(), pts.iter().copied().skip(1).step_by(2).collect()) } else { (pts.clone(), Vec::new()) };
     // Four gatehouses, in the lengths nearest the four winds - a star's
     // by its inner corners, out of the way of what comes at its tips.
-    let n = pts.len();
+    // (Its lengths: an arc's one fewer than its points.)
+    let (n, lens) = (pts.len(), pts.len() - arc.is_some() as usize);
     let on = |k: usize, t: f32| (pts[k % n].0 + (pts[(k + 1) % n].0 - pts[k % n].0) * t, pts[k % n].1 + (pts[(k + 1) % n].1 - pts[k % n].1) * t);
-    let gate_at: Vec<P> = (0..n).map(|k| on(k, if !star { 0.5 } else if k % 2 == 0 { 0.9 } else { 0.1 })).collect();
-    for wind in [(1.0f32, 0.0f32), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)] {
+    // (An arc has those its roads make: the town walks round it.)
+    let gate_at: Vec<P> = (0..lens).map(|k| on(k, if !star { 0.5 } else if k % 2 == 0 { 0.9 } else { 0.1 })).collect();
+    for wind in [(1.0f32, 0.0f32), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)].into_iter().filter(|_| arc.is_none()) {
         if let Some(m) = gate_at.iter().max_by(|a, b| ((a.0 - hall.0) * wind.0 + (a.1 - hall.1) * wind.1).total_cmp(&((b.0 - hall.0) * wind.0 + (b.1 - hall.1) * wind.1))) {
             let _ = game.apply(Command::CutGate(m.0, m.1));
         }
@@ -467,20 +549,21 @@ pub fn fortress(works: Works) -> Option<(Box<Session>, War)> {
     };
     let (big, small): (Vec<P>, Vec<P>) = if star { (tips.clone(), inner.clone()) } else { (tips.iter().copied().step_by(3).collect(), tips.iter().copied().enumerate().filter(|(k, _)| k % 3 != 0).map(|(_, p)| p).collect()) };
     for &p in &big {
-        stand(&mut game, if crate::config::BLACK_POWDER { Kind::CannonTower } else { Kind::Tower }, p);
+        stand(game, if crate::config::BLACK_POWDER { Kind::CannonTower } else { Kind::Tower }, p);
     }
     for &p in &small {
-        stand(&mut game, Kind::Tower, p);
+        stand(game, Kind::Tower, p);
     }
-    for k in 0..n {
-        let m = if star { works.works } else { 1 };
+    for k in 0..lens {
+        let m = works.works;
         for j in 0..m {
-            stand(&mut game, if j % 2 == 0 { Kind::Ballista } else { Kind::Tower }, on(k, (j + 1) as f32 / (m + 1) as f32));
+            stand(game, if j % 2 == 0 { Kind::Ballista } else { Kind::Tower }, on(k, (j + 1) as f32 / (m + 1) as f32));
         }
     }
     // (Stairs, moat and stakes after the towers: a tower stands proud of
     // the wall, where a moat dug first would be in its way.)
-    game.stairs_along(line, 96.0);
+    // (An arc's works stand close: stairs to every stretch between two.)
+    game.stairs_along(line, if arc.is_some() { 40.0 } else { 96.0 });
     for (kind, wanted) in [(Kind::Moat, works.moat), (Kind::Stakes, works.stakes)] {
         if wanted && let Err(why) = game.plan_along(kind, line).ok_or("no plan").and_then(|plan| game.place_line(plan, true)) {
             println!("  no {kind:?} along the wall: {why}");
@@ -514,11 +597,16 @@ pub fn fortress(works: Works) -> Option<(Box<Session>, War)> {
         let at = if star { 2 * k } else { 3 * k };
         for j in 0..works.companies {
             let t = (j as f32 + 0.5) / works.companies as f32;
-            for m in [on(at, t), on(at + n - 1, 1.0 - t)] {
+            // (The lengths on either side of it: an arc's ends have but one.)
+            let beside = [(at < lens).then(|| on(at, t)), (arc.is_none() || at > 0).then(|| on(at + n - 1, 1.0 - t))];
+            for m in beside.into_iter().flatten() {
                 if game.apply(Command::Hire(g, works.bows, Arm::Bow)).is_ok() {
                     let company = game.companies.last().map_or(0, |c| c.id);
                     let along = (pts[(at + 1) % n].0 - pts[at % n].0, pts[(at + 1) % n].1 - pts[at % n].1);
-                    posted += [0.0f32, 0.03, -0.03, 0.06, -0.06].iter().any(|&d| game.apply(Command::Move(company, (m.0 + along.0 * d, m.1 + along.1 * d))).is_ok() && game.companies.iter().any(|c| c.id == company && c.wall.is_some())) as u32;
+                    // (An arc's lengths are short, a work every few steps: further along too, to find wall between two.)
+                    let len = along.0.hypot(along.1).max(1.0);
+                    let tries: Vec<f32> = [0.0f32, 0.03, -0.03, 0.06, -0.06].into_iter().chain([12.0f32, -12.0, 18.0, -18.0, 24.0, -24.0].into_iter().filter(|_| arc.is_some()).map(|px| px / len)).collect();
+                    posted += tries.iter().any(|&d| game.apply(Command::Move(company, (m.0 + along.0 * d, m.1 + along.1 * d))).is_ok() && game.companies.iter().any(|c| c.id == company && c.wall.is_some())) as u32;
                 }
             }
         }
@@ -528,17 +616,9 @@ pub fn fortress(works: Works) -> Option<(Box<Session>, War)> {
     for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 900 {
         game.tick();
     }
-    // A clear morning: the first of the next twenty days with no rain and
-    // the least cloud from its morning to its evening.
-    let sky = |d: u32| (7..=19).map(|k| crate::time::Clock { tick: d as u64 * DAY_TICKS as u64 + (k as f32 * 0.04 * DAY_TICKS as f32) as u64 }.weather()).fold(0.0f32, |a, w| a.max(w.cloud + w.rain * 10.0 + w.wet * 10.0));
-    let today = game.clock.day();
-    let day = (today + 1..today + 21).min_by(|&a, &b| sky(a).total_cmp(&sky(b))).unwrap_or(today + 1);
-    game.clock.tick = day as u64 * DAY_TICKS as u64 + (DAY_TICKS as f32 * 0.30) as u64;
-    println!("day {day}: the sky's cloud at most {:.2}", sky(day));
     let count = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).count();
     println!("the fortress: {} people, {} houses, the town reaching {reach:.0} px; a wall of {} points out to {far:.0} px, {} gatehouses, {} cannon towers, {} towers, {} ballistas, {} thunder mortars; {} soldiers, {} up on the wall ({posted} companies sent)", game.pop, count(Kind::House), pts.len(), game.lines[line as usize].as_ref().map_or(0, |l| l.gates.len()), count(Kind::CannonTower), count(Kind::Tower), count(Kind::Ballista), count(Kind::ThunderMortar), game.soldiers.len(), game.soldiers.iter().filter(|s| s.up.is_some()).count());
-    let session = Session::with_game(game, Camera { x: hall.0, y: hall.1, zoom: 1 });
-    Some((Box::new(session), War { hall, reach, far, tips, inner, line }))
+    Some(War { hall, reach, far, tips, inner, line, before: (game.burnt, game.killed, game.fallen), slain: game.slain, arc })
 }
 
 /// A host of the dead risen `out` px from the hall toward `to` (a unit
@@ -568,8 +648,13 @@ pub fn host(game: &mut Game, hall: P, to: P, out: f32, wide: u32, ranks: u32, gi
 
 /// The dead by kind: (all, giants).
 pub fn dead(game: &Game) -> (usize, usize) {
-    (game.skeletons.len(), game.skeletons.iter().filter(|s| s.kind == crate::sim::dead::DeadKind::Giant).count())
+    let host = || game.skeletons.iter().filter(|s| s.id >= HOST);
+    (host().count(), host().filter(|s| s.kind == crate::sim::dead::DeadKind::Giant).count())
 }
+
+/// The hosts' ids are from here up (the map's own dead, asleep in their
+/// lairs round a town that grew, are not the battle's).
+const HOST: u32 = 100_000;
 
 /// What a battle has cost the town: the wall's sections, gatehouses and
 /// towers standing, buildings burnt, villagers killed, soldiers fallen.
@@ -581,6 +666,10 @@ pub fn within(game: &Game, war: &War) -> usize {
         let d = dx.hypot(dy).max(1.0);
         (p.0 + dx / d * 24.0, p.1 + dy / d * 24.0)
     };
+    if war.arc.is_some() {
+        // (Behind an arc: nearer the hall than its wall, whichever way round.)
+        return game.skeletons.iter().filter(|s| (s.x - war.hall.0).hypot(s.y - war.hall.1) < war.far - 30.0).count();
+    }
     let ring: Vec<P> = if war.inner.is_empty() { war.tips.iter().map(|&p| pull(p)).collect() } else { war.tips.iter().zip(&war.inner).flat_map(|(&a, &b)| [pull(a), pull(b)]).collect() };
     let inside = |x: f32, y: f32| {
         let mut odd = false;
@@ -597,13 +686,16 @@ pub fn within(game: &Game, war: &War) -> usize {
 
 pub fn harm(game: &Game, war: &War) -> (usize, u32, u32, u32) {
     let standing = game.lines[war.line as usize].as_ref().map_or(0, |l| l.sections.iter().chain(&l.gates).chain(&l.towers).filter(|&&i| game.buildings.get(i as usize).is_some_and(|b| b.is_some())).count());
-    (standing, game.burnt, game.killed, game.fallen)
+    (standing, game.burnt - war.before.0, game.killed - war.before.1, game.fallen - war.before.2)
 }
 
 /// A battle of the war films: the fortress, and the hosts that come at
 /// it - each the way it comes from (a unit way from the hall), how far out
 /// beyond the wall's tips it rises, how wide, how many ranks, how many giants.
 pub struct Battle {
+    /// Its town the one that grew by itself (`promo::town`), not a
+    /// ready-made one.
+    pub grown: bool,
     pub works: Works,
     pub hosts: Vec<(P, f32, u32, u32, u32)>,
 }
@@ -611,7 +703,8 @@ pub struct Battle {
 /// The battles by name. `AF_HOUSES`, `AF_TIPS`, `AF_DEEP`, `AF_WORKS`,
 /// `AF_COMPANIES`, `AF_MORTARS`, `AF_WIDE`, `AF_RANKS`, `AF_GIANTS`,
 /// `AF_OUT` and `AF_SIDES` set one's figures otherwise, to try it
-/// (`--scenario war`).
+/// (`--scenario war`); of the town that grew, `AF_ARC` and `AF_GLACIS` too
+/// (and `AF_FROM`, `AF_EVE`: `Works::arc`, `eve`).
 pub fn battle(name: &str) -> Option<Battle> {
     let env = |key: &str, or: u32| std::env::var(key).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
     let (east, south, west, north) = ((1.0f32, 0.0f32), (0.0f32, 1.0f32), (-1.0f32, 0.0f32), (0.0f32, -1.0f32));
@@ -619,25 +712,42 @@ pub fn battle(name: &str) -> Option<Battle> {
     let (houses, tips, deep, works, companies, mortars, wide, ranks, giants, out, sides) = match name {
         // A star with a moat and stakes, the dead from the east.
         "star" => (100, 6, 260, 9, 3, 6, 160, 12, 12, 500, 1),
-        // A ring with its towers, come at from all four sides.
-        "ring" => (300, 0, 0, 1, 1, 1, 60, 10, 8, 500, 4),
-        // The star come at from all four sides at once.
-        "siege" => (100, 6, 260, 9, 3, 6, 100, 8, 6, 500, 4),
+        // The town that grew by itself, an arc of wall before it with a moat and stakes.
+        // (One work to a length: its lengths are short, and stairs and bowmen want wall between.)
+        "town" => (0, 0, 0, 1, 2, 3, 160, 14, 20, 500, 1),
         // Giants above all: a hundred of them behind a thin screen.
         "giants" => (100, 6, 260, 9, 3, 6, 60, 4, 100, 500, 1),
         _ => return None,
     };
     let (houses, tips, deep, works, companies, mortars) = (env("AF_HOUSES", houses), env("AF_TIPS", tips), env("AF_DEEP", deep), env("AF_WORKS", works), env("AF_COMPANIES", companies), env("AF_MORTARS", mortars));
     let (wide, ranks, giants, out, sides) = (env("AF_WIDE", wide), env("AF_RANKS", ranks), env("AF_GIANTS", giants), env("AF_OUT", out), env("AF_SIDES", sides));
-    let works = Works { houses, tips, deep: deep as f32, moat: true, stakes: true, works, companies, bows: 60, mortars, glacis: out as f32 + 300.0 };
+    let grown = name == "town";
+    let works = Works { houses, tips, deep: deep as f32, moat: true, stakes: true, works, companies, bows: 60, mortars, glacis: if grown { env("AF_GLACIS", 350) as f32 } else { out as f32 + 300.0 }, arc: if grown { env("AF_ARC", 100) as f32 } else { 0.0 } };
     let hosts = [east, south, west, north].into_iter().take(sides as usize).map(|to| (to, out as f32, wide, ranks, giants)).collect();
-    Some(Battle { works, hosts })
+    Some(Battle { grown, works, hosts })
+}
+
+/// The town that grew by itself on its eve, the morning of its day 19,
+/// saved. (`AF_EVE=FILE`: read from there, written there once made - to
+/// try a battle again without the nineteen days before it.)
+pub fn eve() -> Vec<u8> {
+    let kept = std::env::var("AF_EVE").ok();
+    if let Some(bytes) = kept.as_ref().and_then(|p| std::fs::read(p).ok()) {
+        return bytes;
+    }
+    let (mut session, _) = promo::town();
+    promo::until(&mut session.game, 19, 0.30);
+    let bytes = crate::save::encode(&session);
+    if let Some(p) = kept {
+        let _ = std::fs::write(p, &bytes);
+    }
+    bytes
 }
 
 impl Battle {
     /// The fortress made and the hosts risen.
     pub fn begin(&self) -> Option<(Box<Session>, War)> {
-        let (mut session, war) = fortress(self.works)?;
+        let (mut session, war) = if self.grown { walled(&eve(), self.works)? } else { fortress(self.works)? };
         self.rise(&mut session.game, &war);
         Some((session, war))
     }
@@ -645,12 +755,14 @@ impl Battle {
     /// The hosts risen before the fortress (on the clear morning `fortress` left it at).
     pub fn rise(&self, game: &mut Game, war: &War) {
         for (k, &(to, out, wide, ranks, giants)) in self.hosts.iter().enumerate() {
-            host(game, war.hall, to, war.far + out, wide, ranks, giants, 100_000 + k as u32 * 20_000, 99 + k as u32);
+            // (Before an arc: the way its middle lies.)
+            let to = war.arc.unwrap_or(to);
+            host(game, war.hall, to, war.far + out, wide, ranks, giants, HOST + k as u32 * 20_000, 99 + k as u32);
         }
     }
 }
 
-/// `--scenario war` (`AF_BATTLE`: star, ring, giants): a battle of the war
+/// `--scenario war` (`AF_BATTLE`: star, giants, town): a battle of the war
 /// films run with no window, to see that the town wins it before it is
 /// filmed - every 200 ticks the dead and the giants left, the soldiers,
 /// and what the town has lost; `--ticks` long (6,000). The towers' stores
@@ -660,7 +772,16 @@ pub fn tune(args: &crate::headless::Args) {
     let Some((mut session, war)) = battle(&name).and_then(|b| b.begin()) else { return println!("no such battle, or no room for its fortress: {name}") };
     let game = &mut session.game;
     let (whole, t0) = (harm(game, &war).0, std::time::Instant::now());
-    println!("{name}: {} of the dead, {} giants; the wall {whole} parts", dead(game).0, dead(game).1);
+    println!("{name}: {} of the dead, {} giants; the wall {whole} parts; before it {} burnt, {} killed, {} fallen", dead(game).0, dead(game).1, war.before.0, war.before.1, war.before.2);
+    if std::env::var("AF_SHOTS").is_ok() {
+        // (The town and its wall from afar, a pixel to four of the world's; and the wall's middle.)
+        let to = war.arc.unwrap_or((1.0, 0.0));
+        for (name, cam) in [("war_town.png", Camera { x: war.hall.0, y: war.hall.1, zoom: 4 }), ("war_wall.png", Camera { x: war.hall.0 + to.0 * war.far, y: war.hall.1 + to.1 * war.far, zoom: 2 })] {
+            let mut frame = Frame::new(960, 540);
+            crate::render::Renderer::new().render(game, &cam, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join(name), 1);
+        }
+    }
     for tick in 0..if args.ticks > 0 { args.ticks } else { 6000 } {
         if tick % 100 == 0 {
             game.fill_tower_ammo();
@@ -668,11 +789,11 @@ pub fn tune(args: &crate::headless::Args) {
         game.tick();
         if tick % 200 == 199 {
             let ((all, giants), (standing, burnt, killed, fallen)) = (dead(game), harm(game, &war));
-            let near = game.skeletons.iter().map(|s| (s.x - war.hall.0).hypot(s.y - war.hall.1)).fold(f32::MAX, f32::min);
-            println!("  {:>5}: {all:>5} dead, {giants:>3} giants, the nearest {near:>5.0} px from the hall; {} soldiers, {fallen} fallen; the wall {standing} of {whole}, {burnt} burnt, {killed} killed, {} of the dead inside; {} slain; {:.1} ms a tick", tick + 1, game.soldiers.len(), within(game, &war), game.slain, t0.elapsed().as_secs_f64() * 1000.0 / (tick + 1) as f64);
+            let near = game.skeletons.iter().filter(|s| s.id >= HOST).map(|s| (s.x - war.hall.0).hypot(s.y - war.hall.1)).fold(f32::MAX, f32::min);
+            println!("  {:>5}: {all:>5} dead, {giants:>3} giants, the nearest {near:>5.0} px from the hall; {} soldiers, {fallen} fallen; the wall {standing} of {whole}, {burnt} burnt, {killed} killed, {} of the dead inside; {} slain; {:.1} ms a tick", tick + 1, game.soldiers.len(), within(game, &war), game.slain - war.slain, t0.elapsed().as_secs_f64() * 1000.0 / (tick + 1) as f64);
             // (`AF_SHOTS=1`: a picture of the middle of the dead every 400 ticks, a pixel to two of the world's.)
             if std::env::var("AF_SHOTS").is_ok() && tick % 400 == 399 && all > 0 {
-                let (x, y) = game.skeletons.iter().fold((0.0, 0.0), |a, s| (a.0 + s.x / all as f32, a.1 + s.y / all as f32));
+                let (x, y) = game.skeletons.iter().filter(|s| s.id >= HOST).fold((0.0, 0.0), |a, s| (a.0 + s.x / all as f32, a.1 + s.y / all as f32));
                 let mut frame = Frame::new(960, 540);
                 crate::render::Renderer::new().render(game, &Camera { x, y, zoom: 2 }, &mut frame, 0.0);
                 save_png(&frame, &Path::new(&args.out).join(format!("war_{:04}.png", tick + 1)), 1);
@@ -694,8 +815,8 @@ fn run(name: &str, stage: &mut Stage) -> std::io::Result<()> {
         "promo-war" => stills(stage, false, true),
         "war-star" => war(stage, "war-star", "star", "The dead are coming", (2.0, 1.0, 1.0)),
         "war-giants" => war(stage, "war-giants", "giants", "A hundred giants", (1.0, 1.0, 1.5)),
-        "war-siege" => war(stage, "war-siege", "siege", "From every side", (2.0, 1.0, 1.0)),
-        _ => Err(std::io::Error::other("no such film (check, parts, promo, promo-town, promo-war, war-star, war-giants, war-siege)")),
+        "war-town" => war(stage, "war-town", "town", "The dead are coming", (1.5, 1.0, 1.0)),
+        _ => Err(std::io::Error::other("no such film (check, parts, promo, promo-town, promo-war, war-star, war-giants, war-town)")),
     }
 }
 
@@ -860,13 +981,13 @@ fn war_stills(stage: &mut Stage) -> std::io::Result<()> {
             session.game.tick();
             let (all, giants) = dead(&session.game);
             if tick % 200 == 0 && tick >= 400 && all > 0 {
-                last = session.game.skeletons.iter().fold((0.0, 0.0), |a, s| (a.0 + s.x / all as f32, a.1 + s.y / all as f32));
+                last = session.game.skeletons.iter().filter(|s| s.id >= HOST).fold((0.0, 0.0), |a, s| (a.0 + s.x / all as f32, a.1 + s.y / all as f32));
                 stage.picture(&mut session, last, Zoom::Out(1), &format!("{name}-{tick:04}"))?;
                 // (Close: on the one of them nearest the town.)
-                let front = session.game.skeletons.iter().min_by(|a, b| (a.x - war.hall.0).hypot(a.y - war.hall.1).total_cmp(&(b.x - war.hall.0).hypot(b.y - war.hall.1))).map_or(last, |s| (s.x + 120.0, s.y));
+                let front = session.game.skeletons.iter().filter(|s| s.id >= HOST).min_by(|a, b| (a.x - war.hall.0).hypot(a.y - war.hall.1).total_cmp(&(b.x - war.hall.0).hypot(b.y - war.hall.1))).map_or(last, |s| (s.x + 120.0, s.y));
                 stage.picture(&mut session, front, Zoom::Close, &format!("{name}-{tick:04}-close"))?;
                 let (standing, burnt, killed, fallen) = harm(&session.game, &war);
-                println!("{name}-{tick:04}: {all} of the dead, {giants} giants, {} slain; {fallen} soldiers fallen, the wall {standing} of {whole}, {burnt} burnt, {killed} killed, {} of the dead inside", session.game.slain, within(&session.game, &war));
+                println!("{name}-{tick:04}: {all} of the dead, {giants} giants, {} slain; {fallen} soldiers fallen, the wall {standing} of {whole}, {burnt} burnt, {killed} killed, {} of the dead inside", session.game.slain - war.slain, within(&session.game, &war));
             }
             if all == 0 {
                 break;
@@ -888,11 +1009,35 @@ fn war_stills(stage: &mut Stage) -> std::io::Result<()> {
 fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str, pace: (f32, f32, f32)) -> std::io::Result<()> {
     let none = || std::io::Error::other("no such battle, or no room for its fortress");
     let battle = battle(fight).ok_or_else(none)?;
-    let (mut session, war) = fortress(battle.works).ok_or_else(none)?;
-    let (whole, hall) = (harm(&session.game, &war).0, war.hall);
-    let (wide, wall, march, far, close, giants, field, end) = (secs(4.5), secs(4.5), secs(4.0), secs(5.0), secs(7.0), secs(5.0), secs(3.5), secs(5.5));
+    let (wide, wall, march, far, close, giants, field, end) = if battle.grown { (secs(4.0), secs(4.0), secs(3.5), secs(5.0), secs(7.0), secs(4.5), secs(3.5), secs(5.5)) } else { (secs(4.5), secs(4.5), secs(4.0), secs(5.0), secs(7.0), secs(5.0), secs(3.5), secs(5.5)) };
     const DISSOLVE: u32 = secs(1.5);
-    let mut film = Film::new(stage, name, wide + wall + march + far + close + giants + field + end - DISSOLVE)?;
+    // (Of the town that grew, four looks first: the day and its hour, from how far, the shot's name and length.)
+    let looks = [(2, 0.46, Zoom::Close, "town", secs(4.0)), (5, 0.46, Zoom::Close, "grow-2", secs(2.0)), (10, 0.50, Zoom::Out(1), "grow-3", secs(2.0)), (18, 0.50, Zoom::Out(1), "grow-4", secs(2.5))];
+    let grow: u32 = if battle.grown { looks.iter().map(|l| l.4).sum() } else { 0 };
+    let mut film = Film::new(stage, name, grow + wide + wall + march + far + close + giants + field + end - DISSOLVE)?;
+    let title = [("Ashenfort", 270, 8, GOLD), ("The end of the world, and a town", 560, 3, PAPER)];
+    let (mut session, war) = if battle.grown {
+        // 0. The town from its first days, the villagers building it; then
+        // the same town on its eve, walled (`walled`).
+        let (town, hall) = promo::town();
+        let mut town = Box::new(town);
+        let loose = caption("Let the villagers loose");
+        for (k, &(day, frac, zoom, shot, frames)) in looks.iter().enumerate() {
+            promo::until(&mut town.game, day, frac);
+            let lines: &[Line] = if k == 0 { &title } else { &loose };
+            film.shot(stage, shot, &mut town, frames, 3.0, zoom, |_, _| hall, lines, (k < 2, k == 0 || k == 3))?;
+        }
+        promo::until(&mut town.game, 19, 0.30);
+        let eve = crate::save::encode(&town);
+        drop(town);
+        walled(&eve, battle.works).ok_or_else(none)?
+    } else {
+        fortress(battle.works).ok_or_else(none)?
+    };
+    let (whole, hall) = (harm(&session.game, &war).0, war.hall);
+    // (Where the dead come from: before an arc, its middle.)
+    let east = war.arc.unwrap_or((1.0, 0.0));
+    let before = (hall.0 + east.0 * war.far * 0.5, hall.1 + east.1 * war.far * 0.5);
     // The host rises as the film begins, so the battle filmed is tick for
     // tick the one `--scenario war` tried (the same ticks run before the
     // host rose, and some of the dead got over the wall).
@@ -900,35 +1045,41 @@ fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str,
     film.battle = Some(0);
     // 1. The fortress whole, the view drifting east, the dead coming on at
     // its edge; then along its wall by the east's northern tip.
-    film.shot(stage, "fortress", &mut session, wide, 1.0, Zoom::Out(2), |_, t| (hall.0 - 150.0 + 300.0 * t, hall.1), &[("Ashenfort", 270, 8, GOLD), ("The end of the world, and a town", 560, 3, PAPER)], (true, true))?;
-    let (a, b) = (war.tips[1], war.inner[1]);
-    film.shot(stage, "wall", &mut session, wall, 1.0, Zoom::Close, |_, t| (a.0 + (b.0 - a.0) * (0.15 + 0.6 * t) + 60.0, a.1 + (b.1 - a.1) * (0.15 + 0.6 * t)), &caption("Moats, stakes and black powder"), (true, true))?;
+    // (Of the town that grew: the town and its arc of wall, the dead far
+    // out before it; then along the arc's middle.)
+    let (a, b) = if battle.grown {
+        film.shot(stage, "walled", &mut session, wide, 1.0, Zoom::Out(1), |_, _| before, &caption("You hold the wall"), (true, true))?;
+        (war.tips[war.tips.len() / 2 - 2], war.tips[war.tips.len() / 2 + 1])
+    } else {
+        film.shot(stage, "fortress", &mut session, wide, 1.0, Zoom::Out(2), |_, t| (hall.0 - 150.0 + 300.0 * t, hall.1), &title, (true, true))?;
+        (war.tips[1], war.inner[1])
+    };
+    film.shot(stage, "wall", &mut session, wall, 1.0, Zoom::Close, |_, t| (a.0 + (b.0 - a.0) * (0.15 + 0.6 * t) + east.0 * 60.0, a.1 + (b.1 - a.1) * (0.15 + 0.6 * t) + east.1 * 60.0), &caption("Moats, stakes and black powder"), (true, true))?;
     // 2. The host on its way, close: its ranks, its giants behind.
     // (Of the dead on one side of the town - `d` the way out to it - their
     // middle, or that of their giants while any stand; and the one of them
     // nearest the hall: where the fight is.)
     let many = battle.hosts.len() > 1;
-    let (east, north) = ((1.0, 0.0), (0.0, -1.0));
+    let north = (0.0, -1.0);
     let on = move |x: f32, y: f32, d: P| (x - hall.0) * d.0 + (y - hall.1) * d.1 > 0.7 * (x - hall.0).hypot(y - hall.1);
     let middle = |g: &Game, giants: bool, d: P| {
         let of = |giants: bool| {
-            let those = || g.skeletons.iter().filter(move |s| on(s.x, s.y, d) && (!giants || s.kind == crate::sim::dead::DeadKind::Giant));
+            let those = || g.skeletons.iter().filter(|s| s.id >= HOST).filter(move |s| on(s.x, s.y, d) && (!giants || s.kind == crate::sim::dead::DeadKind::Giant));
             let n = those().count() as f32;
             (n > 0.0).then(|| those().fold((0.0, 0.0), |a, s| (a.0 + s.x / n, a.1 + s.y / n)))
         };
         of(giants).or_else(|| of(false)).unwrap_or((hall.0 + d.0 * war.far, hall.1 + d.1 * war.far))
     };
     let front = |g: &Game, d: P, out: f32| {
-        let near = g.skeletons.iter().filter(|s| on(s.x, s.y, d)).min_by(|a, b| (a.x - hall.0).hypot(a.y - hall.1).total_cmp(&(b.x - hall.0).hypot(b.y - hall.1)));
+        let near = g.skeletons.iter().filter(|s| s.id >= HOST).filter(|s| on(s.x, s.y, d)).min_by(|a, b| (a.x - hall.0).hypot(a.y - hall.1).total_cmp(&(b.x - hall.0).hypot(b.y - hall.1)));
         near.map_or((hall.0 + d.0 * war.far, hall.1 + d.1 * war.far), |s| (s.x + d.0 * out, s.y + d.1 * out))
     };
     film.shot(stage, "march", &mut session, march, 1.0, Zoom::Close, |g, _| middle(g, false, east), &caption(coming), (true, true))?;
     // 3. The killing ground: from afar (the star's tips on either side; the
     // whole star when the dead come from every side); close on those nearest
-    // the wall; then the giants (of a siege, the north's).
-    // (No further out than the map goes: beyond its edge there is nothing to see.)
-    let at = front(&session.game, east, 250.0);
-    let at = (at.0.min(session.game.world.size as f32 - W as f32 / 2.0), at.1);
+    // the wall; then the giants (those to the north, when the dead come from every side).
+    // (Before an arc: its middle and the ground before it.)
+    let at = if battle.grown { (hall.0 + east.0 * (war.far + 200.0), hall.1 + east.1 * (war.far + 200.0)) } else { front(&session.game, east, 250.0) };
     if many {
         film.shot(stage, "far", &mut session, far, pace.0, Zoom::Out(2), |_, _| hall, &[], (true, true))?;
     } else {
@@ -941,14 +1092,15 @@ fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str,
     film.shot(stage, "giants", &mut session, giants, pace.2, Zoom::Close, |g, _| middle(g, true, third), &[], (true, true))?;
     inside = inside.max(within(&session.game, &war));
     // 4. The field after, and the fortress whole: nothing of it lost.
-    while !session.game.skeletons.is_empty() && film.battle.is_some_and(|n| n < 8000) {
+    while dead(&session.game).0 > 0 && film.battle.is_some_and(|n| n < 8000) {
         film.run(&mut session.game, film.battle.map_or(0, |n| n + 100));
         inside = inside.max(within(&session.game, &war));
     }
     film.hold = DISSOLVE;
     film.shot(stage, "field", &mut session, field, 1.0, Zoom::Close, |_, _| at, &[], (true, true))?;
-    film.shot(stage, "end", &mut session, end, 1.0, Zoom::Out(2), |_, t| (hall.0 + 150.0 - 100.0 * t, hall.1), &[("Free. Open source.", 330, 6, GOLD), ("ashenfort.com", 580, 4, PAPER)], (true, false))?;
+    let last = if battle.grown { before } else { (hall.0 + 150.0, hall.1) };
+    film.shot(stage, "end", &mut session, end, 1.0, if battle.grown { Zoom::Out(1) } else { Zoom::Out(2) }, |_, t| (last.0 - 100.0 * t, last.1), &[("Free. Open source.", 330, 6, GOLD), ("ashenfort.com", 580, 4, PAPER)], (true, false))?;
     let ((left, _), (standing, burnt, killed, fallen)) = (dead(&session.game), harm(&session.game, &war));
-    println!("{name}: {} slain, {left} of the dead left; {fallen} soldiers fallen, the wall {standing} of {whole}, {burnt} burnt, {killed} killed, at most {inside} of the dead inside{}", session.game.slain, if standing < whole || burnt > 0 || killed > 0 || left > 0 || inside > 0 { " - NOT A VICTORY: THROW THE TAKE AWAY" } else { "" });
+    println!("{name}: {} slain, {left} of the dead left; {fallen} soldiers fallen, the wall {standing} of {whole}, {burnt} burnt, {killed} killed, at most {inside} of the dead inside{}", session.game.slain - war.slain, if standing < whole || burnt > 0 || killed > 0 || left > 0 || inside > 0 { " - NOT A VICTORY: THROW THE TAKE AWAY" } else { "" });
     film.end(stage)
 }

@@ -5521,6 +5521,8 @@ we need to update the ashenfort website now. a new release/tag v0.4.0 is on the 
   Multiple versions of the video: Candidates, you pick (Recommended)
   When the pictures go live: PR, you merge (Recommended)
 for this project auto merged i allowed
+lets drop the sige lets make i smaller scale again, start with a town, make it grow, then war
+the war can be larger scale, attacked on a larged curved wall, with tmoat and spikes infront
 
 == What came of it: pull requests merged into main ==
 
@@ -6422,3 +6424,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-10 13:39 UTC  PR #422: Version 0.4.0 - tagged v0.4.0, released with its notes
 2026-12-10 14:59 UTC  PR #424: The painted world always - its switch (F3, the setting, --painted) gone; the pixel drawing kept for the headless pictures, the tests and the far zoom
 2026-12-10 20:56 UTC  PR #427: Films and pictures of the painted world - --film (the website's pictures, the star fortress, three war films: star, giants, siege), tools/film.sh
+2026-12-10 22:20 UTC  PR #428: A film of a town, its growth, then war - --film war-town (the grown town behind an arc of wall with moat and stakes, 2,240 dead and 20 giants); the siege film dropped
