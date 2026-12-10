@@ -6,7 +6,7 @@ the goods' tables are tighter.
 
 | File | What it shows |
 |---|---|
-| `people_card.png` | The people's card, opened by a click (`ui_losses`): everyone, the children and the soldiers; yesterday's change, at work, free beds; travellers and those on their way; one starved, by a loaf; the line that takes the view to where the latest was lost. The loss's skull floats up on the map. |
+| `people_card.png` | The people's card (`ui_losses`; opened by a click when the shot was taken, shown on hover since 2026-12-10 - while its figure or the card is pointed at): everyone, the children and the soldiers; yesterday's change, at work, free beds; travellers and those on their way; one starved, by a loaf; the line that takes the view to where the latest was lost. The loss's skull floats up on the map. |
 | `contentment_card.png` | The contentment's card (`ui_contentment`): 80, up 8 since yesterday; the happy, content and unhappy houses as faces; every need met. |
 | `goods_table.png` | The other goods pointed at (`ui_top_goods`): a line a good with the top bar's icons - one column now, two before; on top (2026-11-30) the storage yards' picture and how full they are. |
 | `arms_table.png` | The arms pointed at (`ui_top_arms`, 2026-11-30): on top the storage yards' fill - no armory stands - then the arms. |

@@ -5502,6 +5502,12 @@ or a border of green on the map
 the ax swing animation make it a rotation for behind right axel and to stright forward, make it axelerate, then repeat it
   (Asked: the way back - "Lift back slowly (Recommended)"; the start - "Back-right, 135° (Recommended)"; which - "Axe and pick, both views (Recommended)".)
 
+== Session 009cc341 (2026-12-10) ==
+in ashenfort make "people" modal the one you click from top left cluicking on population. make that one just a hover screen
+  Hover range: Figure or card (Recommended)
+  Soldiers: Leave on click (Recommended)
+lets change the main menusbackground video or scene. i mean it is using the old style. its the first menu when starting the game i mean, with the village in the background i want an updated version of it
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
