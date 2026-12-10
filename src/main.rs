@@ -6,7 +6,7 @@ mod app;
 mod audio;
 #[cfg(target_arch = "wasm32")]
 mod browser;
-// (The painted world, a test: F3.)
+// (The painted world: the game's look, always on since 2026-12-10.)
 mod painted;
 // (The fog of war, drawn by the graphics card.)
 mod fog_shade;
@@ -28,8 +28,6 @@ struct Asked {
     out: String,
     selftest: Option<String>,
     town: Option<u32>,
-    /// The painted world on from the start (F3 in the game).
-    painted: bool,
     /// The fog of war drawn by the processor, as before 2026-12-06, not by
     /// the graphics card: to compare the two.
     cpu_fog: bool,
@@ -75,7 +73,6 @@ fn asked(args: &[String]) -> Result<Asked, String> {
         out: value("--out").unwrap_or_else(|| "shots".into()),
         selftest: value("--selftest"),
         town,
-        painted: flag("--painted"),
         cpu_fog: {
             // (The painted trees as before 2026-12-06, to compare.)
             painted::EACH_FRAME.store(flag("--trees-each-frame"), std::sync::atomic::Ordering::Relaxed);
@@ -99,7 +96,7 @@ fn main() {
     if args.iter().any(|a| a == "--help") {
         println!("ashenfort [--seed N] [--size PIXELS] [--map fjord|highlands|lakes|plains] [--layout valley|passes|open]   (no --seed: a new map every game)");
         println!("ashenfort --town HOUSES [--size PIXELS] [--seed N]   (the window on a town ready made, its frame times printed)");
-        println!("ashenfort --selftest FILE.png [--town HOUSES] [--painted]   (a picture of the window after 240 frames; --painted: the painted world, F3)");
+        println!("ashenfort --selftest FILE.png [--town HOUSES]   (a picture of the window after 240 frames)");
         println!("ashenfort --headless --scenario map|village|settle|look|ui|gallery|pasture|bench [--ticks N] [--out DIR]");
         return;
     }
@@ -127,5 +124,5 @@ fn main() {
         ashenfort::headless::run(&ashenfort::headless::Args { scenario: asked.scenario, seed: asked.setup.seed, ticks: asked.ticks, out: asked.out, size: asked.setup.size, layout: asked.setup.layout });
         return;
     }
-    app::run(asked.setup, asked.fixed, asked.selftest, asked.town, asked.painted, asked.cpu_fog);
+    app::run(asked.setup, asked.fixed, asked.selftest, asked.town, asked.cpu_fog);
 }

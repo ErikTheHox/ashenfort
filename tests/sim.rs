@@ -16677,7 +16677,7 @@ fn the_head_count_tells_free_hands_from_idle_workers() {
     assert_eq!((game.workless(), game.census().free), (0, 3));
 }
 
-/// With the painting on (F3), a villager and a plain skeleton at the nearest
+/// Painted, a villager and a plain skeleton at the nearest
 /// view are left for the window to paint (`Renderer::figures`,
 /// `Painted::people`): the frame is as it is without them. With it off, the
 /// frame draws them.
@@ -16706,7 +16706,7 @@ fn painted_people_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
 
-/// With the painting on (F3), a quarryman cutting at the face is handed to
+/// Painted, a quarryman cutting at the face is handed to
 /// the window swinging a pick (`figure::Kit::Pick`), not a woodcutter's axe,
 /// and a villager carrying stone holds a block of it (`figure::STONE_LOAD`;
 /// the owner, 2026-12-07: the villagers' tools and loads painted).
@@ -16735,7 +16735,7 @@ fn painted_quarrymen_swing_a_pick() {
     assert!(figs.iter().any(|f| f.2 == Some(figure::STONE_LOAD)), "no one carrying stone among {figs:?}");
 }
 
-/// With the painting on (F3), a dock's boats and its nets drying on their
+/// Painted, a dock's boats and its nets drying on their
 /// poles are left for the window to paint (`figure::BOAT`, `figure::NETS`;
 /// the owner, 2026-12-07); in winter its boats upturned on the shore
 /// (`figure::UPTURNED`). A moored boat lies off the fishery's deck, clear
@@ -16779,7 +16779,7 @@ fn painted_boats_are_left_to_the_window() {
     assert_eq!((of(figure::UPTURNED, &winter).len(), of(figure::BOAT, &winter).len()), (2, 0), "winter: the window was given {winter:?}");
 }
 
-/// With the painting on (F3), the goods in a storage yard are left for the
+/// Painted, the goods in a storage yard are left for the
 /// window to paint (`figure::GOOD`; the owner, 2026-12-07): its coal tipped
 /// out in a loose heap, its tools in open crates. The frame is as it is
 /// with the yard empty; with the painting off it draws them.
@@ -16813,7 +16813,7 @@ fn painted_goods_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew the goods");
 }
 
-/// With the painting on (F3), the things by the doors are left for the
+/// Painted, the things by the doors are left for the
 /// window to paint at the nearest view (`figure::THING`; the owner,
 /// 2026-12-07): each kind's own - a woodpile, a
 /// forager's baskets, a smoking rack, an anvil, a fire pit's seats, an
@@ -16879,7 +16879,7 @@ fn painted_yard_things_are_left_to_the_window() {
     }
 }
 
-/// With the painting on (F3), soldiers at the nearest view are left for the
+/// Painted, soldiers at the nearest view are left for the
 /// window to paint (`Renderer::figures`, `figure::Look::Soldier`; the owner,
 /// 2026-12-07), each with its own head and armour: a swordsman under an iron
 /// cap in mail, a bowman hooded with none, a militiaman bare-headed in
@@ -16923,7 +16923,7 @@ fn painted_soldiers_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
 
-/// With the painting on (F3), the dead at the nearest view are left for the
+/// Painted, the dead at the nearest view are left for the
 /// window to paint, each its own parts (`figure::Look`; the owner,
 /// 2026-12-07): a plain skeleton, one of the armoured dead and the
 /// necromancer - its staff and its light too, which the frame draws without
@@ -16954,7 +16954,7 @@ fn painted_dead_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
 
-/// With the painting on (F3), the dead's beasts at the nearest view are
+/// Painted, the dead's beasts at the nearest view are
 /// left for the window to paint, each its picture (`figure::Beast`; the
 /// owner, 2026-12-07): a hound, one of the bloated dead, a crow over its
 /// shadow and a giant with its club. The frame is as it is without them;
@@ -16984,7 +16984,7 @@ fn painted_beasts_of_the_dead_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
 
-/// With the painting on (F3), a hauler's horse cart and hand cart at the
+/// Painted, a hauler's horse cart and hand cart at the
 /// nearest view are left for the window to paint (`Renderer::beasts`,
 /// `render::cart`; the owner, 2026-12-06), each with what it carries - logs,
 /// or a heap in the good's colour - and the horse cart's horse: the frame is
@@ -17017,7 +17017,7 @@ fn painted_carts_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
 
-/// With the painting on (F3), a coal seam and an iron vein are holes in the
+/// Painted, a coal seam and an iron vein are holes in the
 /// frame as the rock beside them is, marked for the window to paint as the
 /// rock with its veins through it (`Renderer::land` 21 and 22, the rock 1).
 /// With it off, the frame draws all three.
@@ -17043,7 +17043,7 @@ fn painted_coal_and_iron_are_left_to_the_window() {
     assert!(draw(false).iter().all(|&(alpha, _)| alpha != 0), "unpainted: {:?}", draw(false));
 }
 
-/// With the painting on (F3), near, a field's crop is tilled soil for the
+/// Painted, near, a field's crop is tilled soil for the
 /// window to paint, whatever the crop and however grown (`Renderer::land`
 /// 9): its plants are the window's, one by one. From `FIELD_ZOOM` out it is
 /// its own tiled picture (ripe wheat 11, growing potatoes 14); stubble is
@@ -17075,7 +17075,7 @@ fn painted_crops_near_are_tilled_soil_for_the_window() {
     assert_eq!(draw(FIELD_ZOOM), [(0, 11), (0, 14), (0, 12)], "from afar");
 }
 
-/// With the painting on (F3), a site going up is its building's picture as
+/// Painted, a site going up is its building's picture as
 /// far as the work has come (`Placed::built`), over bare earth: the frame
 /// leaves the whole site open and marks it bare. Finished, it is the whole
 /// picture, its footprint open as before.
@@ -17237,7 +17237,7 @@ fn a_site_is_staked_out_till_it_stands() {
     assert!(changed * 2 >= all, "a cord round the site in the pixel look: {changed} of {all} pixels of the ring differ");
 }
 
-/// With the painting on (F3), a painted building's fire - a fire pit's, a
+/// Painted, a painted building's fire - a fire pit's, a
 /// forge's, a smelter's, an oven's - is its picture's own: the frame leaves
 /// its embers and the ash of its plan (a fire's bed, a forge's soot) open,
 /// where it drew them as pixels before 2026-12-08. Ash a fire has charred a
@@ -17288,7 +17288,7 @@ fn painted_fires_are_the_pictures_own() {
     }
 }
 
-/// With the painting on (F3), at the nearest view, a charcoal kiln is left
+/// Painted, at the nearest view, a charcoal kiln is left
 /// to the window (2026-12-08): its wood stacked, earthed over and burning,
 /// and its coal a loose heap tinted to it - none of it the frame's pixels;
 /// with the painting off the frame draws it.
@@ -17322,7 +17322,7 @@ fn painted_kilns_are_left_to_the_window() {
     }
 }
 
-/// With the painting on (F3), at the nearest view, a yard's rail of planks
+/// Painted, at the nearest view, a yard's rail of planks
 /// and a work floor's split rail are left to the window side by side
 /// (`figure::RAIL`), and what stands on a smithy's, a weaponsmith's and a
 /// smelter's work floor (`figure::THING`; 2026-12-08): the frame leaves

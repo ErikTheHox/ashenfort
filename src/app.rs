@@ -46,7 +46,7 @@ pub fn fresh_seed() -> u64 {
 /// the game is a town of so many houses ready made on `setup`'s map
 /// (`headless::ready_town`), and every few seconds how long its frames take
 /// is printed - in a browser, to the page's console.
-pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, painted: bool, cpu_fog: bool) {
+pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, cpu_fog: bool) {
     let conf = Conf {
         window_title: "Ashenfort".to_string(),
         window_width: 1280,
@@ -60,7 +60,7 @@ pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32
         platform: macroquad::miniquad::conf::Platform { swap_interval: (ashenfort::probe::on() && !as_played()).then_some(0), ..Default::default() },
         ..Default::default()
     };
-    macroquad::Window::from_config(conf, main_loop(setup, fixed, selftest, town, painted, cpu_fog));
+    macroquad::Window::from_config(conf, main_loop(setup, fixed, selftest, town, cpu_fog));
 }
 
 /// The keys that can be bound, by the names `settings.txt` uses. (Esc is
@@ -340,7 +340,6 @@ fn shared_page(page: &mut Page, ui: &mut Frame, input: &Input, settings: &mut Se
                     set_fullscreen(settings.fullscreen);
                 }
                 Some(SetHit::Row(AUTOSAVE, _)) if click => settings.autosave = !settings.autosave,
-                Some(SetHit::Row(PAINTED, _)) if click => settings.painted = !settings.painted,
                 // A volume: set where the slider is pressed, and follows the mouse while held.
                 Some(SetHit::Row(k, level)) if input.left_down && (MASTER..=MUSIC).contains(&k) => {
                     let v = match k {
@@ -572,18 +571,19 @@ impl Measure {
     }
 }
 
-async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, painted: bool, cpu_fog: bool) {
+async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, cpu_fog: bool) {
     // A selftest leaves the player's settings and saves alone - and so does
     // a ready-made town; a page has nowhere to keep them.
     let store = selftest.is_none() && town.is_none() && !IN_BROWSER && !ashenfort::probe::on();
     let mut settings = if store { Settings::load() } else { Settings::default() };
-    settings.painted |= painted;
     // The painted world's textures and shaders, made the first time it shows.
+    // (Always the game's look since 2026-12-10, the owner: "we are not gonna
+    // keep that in the game any more" - its switch, F3 and a setting, gone.)
     let mut painter: Option<crate::painted::Painted> = None;
     // (The fog of war's sight squares and shader, made the first time they are wanted.)
     let mut fog_shade: Option<crate::fog_shade::FogShade> = None;
-    // In a browser its pictures are fetched first (`painted::fetch`), the
-    // first time it is switched on; till they have come the frame draws all.
+    // In a browser its pictures are fetched first (`painted::fetch`), at
+    // the start; till they have come the frame draws all.
     let mut fetching = false;
     // Screen pixels to a world pixel at the view's nearest step: NEAREST, or
     // in a browser as few as the window is small enough for (BROWSER_FRAME_PX).
@@ -667,13 +667,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             full = now;
         }
         let picking = matches!(screen, Screen::Title { page: Page::Keys(_, Some(_), _), .. } | Screen::Playing { menu: Some(Page::Keys(_, Some(_), _)), .. });
-        if !picking && pressed(&settings, Action::Painted) {
-            settings.painted = !settings.painted;
-            if store {
-                let _ = settings.store();
-            }
-        }
-        if settings.painted && !fetching && !crate::painted::ready() {
+        if !fetching && !crate::painted::ready() {
             fetching = true;
             macroquad::experimental::coroutines::start_coroutine(crate::painted::fetch());
         }
@@ -754,9 +748,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 let s = scene.get_or_insert_with(|| Scene::new(fresh_seed() % 2 == 0));
                 let dt = get_frame_time().min(0.1);
                 s.step(dt);
-                // Painted as a game is, with the painted world on (the owner,
+                // Painted as a game is (the owner,
                 // 2026-12-10: "rebuild the homescreen with the new graphic").
-                s.renderer.painted = settings.painted && crate::painted::ready();
+                s.renderer.painted = crate::painted::ready();
                 s.renderer.gpu_fog = !cpu_fog;
                 s.renderer.kept = crate::painted::ground_kept();
                 s.draw(&mut frame, dt);
@@ -839,7 +833,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 // (A press on the debug tools is theirs, and the keys while a figure is typed there.)
                 let now = get_time();
                 let input = tools.take(&input, &mut session.game, ui.w as i32, ui.h as i32, now);
-                session.painted = settings.painted && crate::painted::ready();
+                session.painted = crate::painted::ready();
                 session.renderer.gpu_fog = !cpu_fog;
                 session.renderer.kept = crate::painted::ground_kept();
                 if ashenfort::probe::on() && !measure.step(session, (frame.w, frame.h)) {
@@ -937,7 +931,7 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 let input = menu_input;
                 // The game drawn, still, under the menu (no input reaches it).
                 let still = Input { mx: -1000, my: -1000, world_mouse: Some((-1000, -1000)), ..Default::default() };
-                session.painted = settings.painted && crate::painted::ready();
+                session.painted = crate::painted::ready();
                 session.renderer.gpu_fog = !cpu_fog;
                 session.renderer.kept = crate::painted::ground_kept();
                 session.frame(&still, 0.0, &mut frame, &mut ui);
