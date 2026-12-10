@@ -3644,6 +3644,12 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
 ([painted-plan.md](painted-plan.md)). `Settings::painted` (F3, the settings page) goes to
 `Session::painted` every frame, and on to `Renderer::painted`: at every zoom and magnified
 (the window passes `Painted::draw` how many of its pixels a world frame pixel is, 2 magnified).
+The title's town is painted the same way (since 2026-12-10, [painted-title-plan.md](painted-title-plan.md)):
+`main_loop` sets the scene's renderer as a game's (`painted`, `gpu_fog`, `kept`), and draws the fog's
+squares, the painting and the painted people for `world` - a game's game, view and renderer, or the
+title scene's (never magnified; no sight squares, so no fog). Going from the title to a game
+leaves nothing of its town behind: a kept tile's stamp is counted over every `Kept` there has
+been, and the woods' pieces are made again for another seed or size.
 - **Holes in the frame:** with `Renderer::painted` the frame is `hollow`. `world_pixel` leaves a
   pixel open (alpha 0) where the painting shows: canopy; grass, dry grass, dirt, road, rock
   (coal and iron too, since 2026-12-05), sand, gravel and paving with no cover

@@ -3891,14 +3891,15 @@ fn ui_shots(game: Game, args: &Args) {
         session.pinned = None;
     }
     // A loss: its skull on the map, a third of its way up, and the people's
-    // card listing it (opened by a click since 2026-11-29).
+    // card listing it (shown on hover since 2026-12-10: the first frame
+    // finds the figure pointed at, the second shows the card).
     let (cx, cy) = (session.cam.x, session.cam.y);
     let lost = crate::sim::remember::Lost { cause: crate::sim::remember::Loss::Starved, tick: session.game.clock.tick - LOSS_MARK_TICKS / 3, x: cx + 30.0, y: cy + 20.0 };
     session.game.losses.push(lost);
     session.game.starved += 1;
-    session.top_card = Some(crate::ui::TopCard::People);
-    snap(&mut session, Input { mx: 14, my: 6, ..Default::default() }, "losses");
-    session.top_card = None;
+    for _ in 0..2 {
+        snap(&mut session, Input { mx: 14, my: 6, ..Default::default() }, "losses");
+    }
     session.game.losses.pop();
     session.game.starved -= 1;
     // The build menu's tip: costs by icon, what it makes as its card's band.

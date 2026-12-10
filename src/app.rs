@@ -754,6 +754,11 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 let s = scene.get_or_insert_with(|| Scene::new(fresh_seed() % 2 == 0));
                 let dt = get_frame_time().min(0.1);
                 s.step(dt);
+                // Painted as a game is, with the painted world on (the owner,
+                // 2026-12-10: "rebuild the homescreen with the new graphic").
+                s.renderer.painted = settings.painted && crate::painted::ready();
+                s.renderer.gpu_fog = !cpu_fog;
+                s.renderer.kept = crate::painted::ground_kept();
                 s.draw(&mut frame, dt);
                 audio.hear(&mut s.game.sounds, &s.cam, frame.w, frame.h, 1.0);
                 audio.life(&s.game, &s.renderer.beats, &s.cam, frame.w, frame.h, 1.0, dt, Some("tavern"));
@@ -1044,32 +1049,39 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         clear_background(BLACK);
         // The sight squares over the view, for the fog of war: the painting's,
         // and the frame's when the graphics card draws it (`--cpu-fog` not).
-        let fog = match &screen {
-            Screen::Playing { session, .. } if session.renderer.painted || session.renderer.gpu_fog => {
+        // The world drawn under it: a game's, or the title's town (its game,
+        // view, renderer, and whether the nearest view is magnified).
+        let world = match &screen {
+            Screen::Playing { session, .. } => Some((&session.game, &session.cam, &session.renderer, session.magnified)),
+            Screen::Title { .. } => scene.as_ref().map(|s| (&s.game, &s.cam, &s.renderer, false)),
+            _ => None,
+        };
+        let m = |magnified: bool| if magnified { 2 } else { 1 };
+        let fog = match world {
+            Some((game, cam, renderer, magnified)) if renderer.painted || renderer.gpu_fog => {
                 let fog = fog_shade.get_or_insert_with(crate::fog_shade::FogShade::new);
-                let m = if session.magnified { 2 } else { 1 };
-                let (vw, vh) = (frame.w / m, frame.h / m);
-                let z = session.cam.zoom as f32;
-                fog.look_out(&session.game, session.cam.origin(vw, vh), (vw as f32 * z, vh as f32 * z));
+                let (vw, vh) = (frame.w / m(magnified), frame.h / m(magnified));
+                let z = cam.zoom as f32;
+                fog.look_out(game, cam.origin(vw, vh), (vw as f32 * z, vh as f32 * z));
                 Some(&*fog)
             }
             _ => None,
         };
         // The painted world under the frame, where it left holes for it.
         painting_ms = None;
-        if let (Screen::Playing { session, .. }, Some(fog)) = (&screen, fog)
-            && session.renderer.painted
+        if let (Some((game, cam, renderer, magnified)), Some(fog)) = (world, fog)
+            && renderer.painted
         {
             let started = ashenfort::clock::seconds();
             let painter = painter.get_or_insert_with(crate::painted::Painted::new);
-            painter.draw(&session.game, &session.cam, &frame, &session.renderer, scale / dpi, if session.magnified { 2 } else { 1 }, fog);
+            painter.draw(game, cam, &frame, renderer, scale / dpi, m(magnified), fog);
             painter.over();
             ashenfort::probe::add("painted (all)", (ashenfort::clock::seconds() - started) * 1000.0);
             painting_ms = Some(((ashenfort::clock::seconds() - started) * 1000.0) as f32);
         }
         let dest = vec2(fw as f32 * scale / dpi, fh as f32 * scale / dpi);
         match fog {
-            Some(fog) if matches!(&screen, Screen::Playing { session, .. } if session.renderer.gpu_fog) => fog.draw(tex, dest),
+            Some(fog) if world.is_some_and(|(_, _, renderer, _)| renderer.gpu_fog) => fog.draw(tex, dest),
             _ => draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() }),
         }
         gl_use_default_material();
@@ -1091,11 +1103,11 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             }
         }
         // The people, painted, over the frame where it left them out.
-        if let Screen::Playing { session, .. } = &screen
-            && let Some(painter) = painter.as_ref().filter(|_| session.renderer.painted)
+        if let Some((_, cam, renderer, magnified)) = world
+            && let Some(painter) = painter.as_ref().filter(|_| renderer.painted)
         {
             let _span = ashenfort::probe::span("painted people");
-            painter.people(&session.cam, &frame, &session.renderer, scale / dpi, if session.magnified { 2 } else { 1 });
+            painter.people(cam, &frame, renderer, scale / dpi, m(magnified));
         }
         // The lines from what was clicked on to its people (or a villager's
         // home and work): one screen pixel thin, under the interface.
