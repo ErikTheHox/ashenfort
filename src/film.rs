@@ -293,7 +293,10 @@ impl Film {
                 owed -= 1.0;
                 self.tick(&mut session.game);
             }
+            // (No further out than the map goes: beyond its edge there is nothing to see.)
+            let (size, half) = (session.game.world.size as f32, zoom.across() / 2.0);
             let at = view(&session.game, k as f32 / frames.max(1) as f32);
+            let at = (at.0.clamp(half.min(size / 2.0), (size - half).max(size / 2.0)), at.1.clamp((half * H as f32 / W as f32).min(size / 2.0), (size - half * H as f32 / W as f32).max(size / 2.0)));
             self.note_heard(&mut session.game, at, zoom);
             let px = stage.frame(session, at, zoom, 1.0 / FPS as f32, true)?;
             if k >= frames - hold {
@@ -1033,7 +1036,7 @@ fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str,
     let (whole, hall) = (harm(&session.game, &war).0, war.hall);
     // (Where the dead come from: before an arc, its middle.)
     let east = war.arc.unwrap_or((1.0, 0.0));
-    let before = (hall.0 + east.0 * war.far * 0.6, hall.1 + east.1 * war.far * 0.6);
+    let before = (hall.0 + east.0 * war.far * 0.5, hall.1 + east.1 * war.far * 0.5);
     // The host rises as the film begins, so the battle filmed is tick for
     // tick the one `--scenario war` tried (the same ticks run before the
     // host rose, and some of the dead got over the wall).
@@ -1044,7 +1047,7 @@ fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str,
     // (Of the town that grew: the town and its arc of wall, the dead far
     // out before it; then along the arc's middle.)
     let (a, b) = if battle.grown {
-        film.shot(stage, "walled", &mut session, wide, 1.0, Zoom::Out(2), |_, _| before, &caption("You hold the wall"), (true, true))?;
+        film.shot(stage, "walled", &mut session, wide, 1.0, Zoom::Out(1), |_, _| before, &caption("You hold the wall"), (true, true))?;
         (war.tips[war.tips.len() / 2 - 2], war.tips[war.tips.len() / 2 + 1])
     } else {
         film.shot(stage, "fortress", &mut session, wide, 1.0, Zoom::Out(2), |_, t| (hall.0 - 150.0 + 300.0 * t, hall.1), &title, (true, true))?;
@@ -1074,9 +1077,8 @@ fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str,
     // 3. The killing ground: from afar (the star's tips on either side; the
     // whole star when the dead come from every side); close on those nearest
     // the wall; then the giants (of a siege, the north's).
-    // (No further out than the map goes: beyond its edge there is nothing to see.)
-    let at = front(&session.game, east, 250.0);
-    let at = (at.0.min(session.game.world.size as f32 - W as f32 / 2.0), at.1);
+    // (Before an arc: its middle and the ground before it.)
+    let at = if battle.grown { (hall.0 + east.0 * (war.far + 200.0), hall.1 + east.1 * (war.far + 200.0)) } else { front(&session.game, east, 250.0) };
     if many {
         film.shot(stage, "far", &mut session, far, pace.0, Zoom::Out(2), |_, _| hall, &[], (true, true))?;
     } else {
@@ -1096,7 +1098,7 @@ fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str,
     film.hold = DISSOLVE;
     film.shot(stage, "field", &mut session, field, 1.0, Zoom::Close, |_, _| at, &[], (true, true))?;
     let last = if battle.grown { before } else { (hall.0 + 150.0, hall.1) };
-    film.shot(stage, "end", &mut session, end, 1.0, Zoom::Out(2), |_, t| (last.0 - 100.0 * t, last.1), &[("Free. Open source.", 330, 6, GOLD), ("ashenfort.com", 580, 4, PAPER)], (true, false))?;
+    film.shot(stage, "end", &mut session, end, 1.0, if battle.grown { Zoom::Out(1) } else { Zoom::Out(2) }, |_, t| (last.0 - 100.0 * t, last.1), &[("Free. Open source.", 330, 6, GOLD), ("ashenfort.com", 580, 4, PAPER)], (true, false))?;
     let ((left, _), (standing, burnt, killed, fallen)) = (dead(&session.game), harm(&session.game, &war));
     println!("{name}: {} slain, {left} of the dead left; {fallen} soldiers fallen, the wall {standing} of {whole}, {burnt} burnt, {killed} killed, at most {inside} of the dead inside{}", session.game.slain - war.slain, if standing < whole || burnt > 0 || killed > 0 || left > 0 || inside > 0 { " - NOT A VICTORY: THROW THE TAKE AWAY" } else { "" });
     film.end(stage)
