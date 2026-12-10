@@ -488,6 +488,58 @@ prints what its first frames took (every tile made at once); `--ground-each-fram
 handed over whole, as before it was kept (`painted-far-plan.md`, phases B to D): the picture
 to compare with.
 
+### Films of the painted world (since 2026-12-10)
+
+The painted world is drawn by the window, on the graphics card, so the headless scenarios
+(`promo`, `trailer`) show the pixel art only. `ashenfort --film NAME --out DIR` opens the
+window at 1920 x 1080 and has it draw what a script asks for (`src/film.rs`): the game as a
+player has it with the painting on, the interface left out, no fog of war. The script runs on a
+thread of its own, steps its games itself (the same every run) and hands each frame's session
+to the window (`film::Stage::frame`); a frame is a sixtieth of a second of film however long it
+took to draw. Nothing is stored: no settings, no autosave. It needs no graphics card and no
+screen - from WSL or the VM:
+
+`xvfb-run -a -s "-screen 0 1920x1080x24" ./target/release/ashenfort --film promo --out DIR`
+
+(several frames a second; a picture takes 60 frames first, for the painting to have all its
+pieces.) Films are handed to `ffmpeg` frame by frame, as the trailer is
+(`DIR/NAME-silent.mp4`, with `NAME-shots.txt` and `NAME-sounds.txt` as `trailer` writes them).
+
+| `--film` | What |
+|---|---|
+| `check` | A look at the filming itself: the promotion town on its fifth day close and from afar, walled and come at, in four pictures and three seconds of film |
+| `parts` | The star fortress of the war films whole, a tip of it close, its host before it and the fight in pictures 300 ticks apart |
+| `promo` | The promotion pictures for the website, painted, 1920 x 1080 each (about 25 minutes): `promo`'s town through its year (`grow-1` to `grow-4`, `farm`, `market`, `night`, `autumn`, `valley`), walled and manned (`wall`, `wall-close`), in snow (`winter`, `winter-night`), as it is played (`play`, the interface over it), the title's town (`title`), the card (`card`, 1200 x 628); and of the dead only victory (the owner, 2026-11-30) - the war films' star fortress (`fortress`, `fortress-tip`, `fortress-east`) and its two battles, a picture every 200 ticks from afar and close (`star-NNNN`, `giants-NNNN`, `-close`) with the field after (`star-field`, `giants-field`), to choose from; each printed with what the town had lost by then. The maps stay `--scenario promo`'s (`map-*`): the game's map |
+
+**The war films' fortress** (`film::fortress`, the owner, 2026-12-10: "large scale war auto
+genrated wit hdefenses and even star defenses with moats and pikes, with massive army attack
+and alot alot of giants"): a ready-made town (`headless::ready_town`) on the first plains map,
+4,096 px, walled by itself beyond its farms - a star of so many tips (one wall through all
+its points, `plan_path`) or a ring of 24 lengths - with four gatehouses, a cannon tower on
+every tip, a bowmen's tower on every corner between, ballistas and towers in turn along each
+length, stairs, a moat and stakes along all of it (laid after the towers: a tower stands proud
+of the wall, where a moat dug first is in its way), thunder mortars inside the corners, a
+garrison inside each tip with companies of 60 bowmen (sent up where the wall has room), and
+the trees felled out to where the dead rise. The towers' stores are kept full
+(`Game::fill_tower_ammo`). `film::host` raises a host in ranks, its giants behind;
+`film::battle` names the battles:
+
+| Battle | The fortress | The dead |
+|---|---|---|
+| `star` | 100 houses; a star of 6 tips 260 px deep; 9 works a length, 6 mortars a corner | 1,260 in 14 ranks and 12 giants from the east |
+| `giants` | the same | 240 in 4 ranks and 100 giants from the east |
+| `ring` | 300 houses; a ring | 600 and 8 giants from each of the four sides |
+
+`--headless --scenario war` (`AF_BATTLE=star`, `--ticks` 6,000) runs one with no window, to see
+that the town wins it before it is filmed: every 200 ticks the dead and giants left, the
+soldiers and the fallen, the wall's parts standing, buildings burnt and villagers killed;
+`AF_SHOTS=1` a picture every 400 ticks. `AF_HOUSES`, `AF_TIPS`, `AF_DEEP`, `AF_WORKS`,
+`AF_COMPANIES`, `AF_MORTARS`, `AF_WIDE`, `AF_RANKS`, `AF_GIANTS`, `AF_OUT`, `AF_SIDES` set its
+figures otherwise. Measured 2026-12-10: `star` 1,272 slain in 2,600 ticks, the wall whole,
+nothing burnt, no villager killed, 34 soldiers fallen; `giants` all 340 slain in 2,200, the
+wall whole, 6 fallen. (With 7 works a length and 3 mortars both lost a part of the wall to a
+giant.)
+
 ### The peaceful town (since 2026-11-29, the owner's)
 
 A town left to itself for two years with no raids, to try defences and waves on with the debug

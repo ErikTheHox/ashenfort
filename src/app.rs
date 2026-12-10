@@ -49,15 +49,15 @@ pub fn fresh_seed() -> u64 {
 pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, painted: bool, cpu_fog: bool) {
     let conf = Conf {
         window_title: "Ashenfort".to_string(),
-        window_width: 1280,
-        window_height: 720,
+        window_width: if film_asked().is_some() { ashenfort::film::W as i32 } else { 1280 },
+        window_height: if film_asked().is_some() { ashenfort::film::H as i32 } else { 720 },
         // (In a browser the page's own pixels: a screen that packs two or
         // three to each would have the one thread draw four or nine times as much.)
         high_dpi: !IN_BROWSER,
         // (Measuring, a frame is not held back for the screen: `Measure`.)
         fullscreen: ashenfort::probe::on(),
         // (`--as-played`: held back as in play, to see what the screen gets.)
-        platform: macroquad::miniquad::conf::Platform { swap_interval: (ashenfort::probe::on() && !as_played()).then_some(0), ..Default::default() },
+        platform: macroquad::miniquad::conf::Platform { swap_interval: ((ashenfort::probe::on() && !as_played()) || film_asked().is_some()).then_some(0), ..Default::default() },
         ..Default::default()
     };
     macroquad::Window::from_config(conf, main_loop(setup, fixed, selftest, town, painted, cpu_fog));
@@ -463,6 +463,15 @@ struct Measure {
 const MEASURE_WARM: u32 = 120;
 const MEASURE_FRAMES: u32 = 150;
 
+/// `--film NAME`: the film or set of pictures to make (`ashenfort::film`),
+/// written into `--out DIR` (`film`).
+fn film_asked() -> Option<String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return std::env::args().skip_while(|a| a != "--film").nth(1);
+    #[cfg(target_arch = "wasm32")]
+    None
+}
+
 /// `--measure --as-played`: vsync and the frame cap left on.
 fn as_played() -> bool {
     std::env::args().any(|a| a == "--as-played")
@@ -574,8 +583,8 @@ impl Measure {
 
 async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, painted: bool, cpu_fog: bool) {
     // A selftest leaves the player's settings and saves alone - and so does
-    // a ready-made town; a page has nowhere to keep them.
-    let store = selftest.is_none() && town.is_none() && !IN_BROWSER && !ashenfort::probe::on();
+    // a ready-made town, and a film; a page has nowhere to keep them.
+    let store = selftest.is_none() && town.is_none() && !IN_BROWSER && !ashenfort::probe::on() && film_asked().is_none();
     let mut settings = if store { Settings::load() } else { Settings::default() };
     settings.painted |= painted;
     // The painted world's textures and shaders, made the first time it shows.
@@ -615,7 +624,25 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     // (`--measure --save FILE`: that save rather than a town or a new game.)
     let measured_save = std::env::args().skip_while(|a| a != "--save").nth(1).filter(|_| ashenfort::probe::on());
     let mut measure = Measure { shots: std::env::args().skip_while(|a| a != "--shots").nth(1), ..Default::default() };
+    // A film (`--film NAME`): its script on a thread of its own, the window
+    // drawing what it is handed, painted, with no interface.
+    #[cfg(not(target_arch = "wasm32"))]
+    let (film, mut screen) = match film_asked() {
+        Some(name) => {
+            settings.painted = true;
+            let out = std::env::args().skip_while(|a| a != "--out").nth(1).unwrap_or_else(|| "film".into());
+            let (booth, session) = ashenfort::film::start(name, out);
+            (Some(booth), Some(Screen::Playing { session, saved_day: 0, menu: None, note: String::new(), was_paused: false }))
+        }
+        None => (None, None),
+    };
+    #[cfg(target_arch = "wasm32")]
+    let (film, mut screen): (Option<()>, Option<Screen>) = (None, None);
+    // (The frame of it in hand: what the script asked for.)
+    #[cfg(not(target_arch = "wasm32"))]
+    let mut take: Option<ashenfort::film::Take> = None;
     let mut screen = match town {
+        _ if screen.is_some() => screen.take().unwrap_or_else(|| title("")),
         _ if measured_save.is_some() => {
             let path = measured_save.clone().unwrap_or_default();
             loading(move || ashenfort::save::read_file(std::path::Path::new(&path)))
@@ -656,6 +683,13 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     #[cfg(target_arch = "wasm32")]
     let (mut full, mut apart) = (crate::browser::fullscreen(), 0u32);
     loop {
+        // A film's next frame: its session in the window's place till it is drawn.
+        #[cfg(not(target_arch = "wasm32"))]
+        if let (Some(booth), Screen::Playing { session, .. }) = (&film, &mut screen) {
+            let Ok(mut asked) = booth.takes.recv() else { return };
+            std::mem::swap(session, &mut asked.session);
+            take = Some(asked);
+        }
         let started = ashenfort::clock::seconds();
         #[cfg(target_arch = "wasm32")]
         {
@@ -699,7 +733,10 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         let finest = ((screen_width().max(screen_height()) * dpi / FRAME_MAX as f32).ceil() as u32).max(1).max(coarse);
         let scale = match &mut screen {
             Screen::Playing { session, .. } => {
-                session.set_view(pixel, finest);
+                // (A film's view is its script's.)
+                if film.is_none() {
+                    session.set_view(pixel, finest);
+                }
                 session.scale
             }
             // (The title no finer than shows more than its town: TITLE_FRAME.)
@@ -834,8 +871,9 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             }
             Screen::Playing { session, saved_day, menu: None, note, was_paused } => {
                 // (In the window a tick never waits for the background work.)
-                session.game.never_wait = true;
-                session.game.lod = true;
+                // (Filmed, it is stepped by the film's script, the same every run.)
+                session.game.never_wait = film.is_none();
+                session.game.lod = film.is_none();
                 // (A press on the debug tools is theirs, and the keys while a figure is typed there.)
                 let now = get_time();
                 let input = tools.take(&input, &mut session.game, ui.w as i32, ui.h as i32, now);
@@ -848,6 +886,12 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 let span = ashenfort::probe::span("session.frame (ticks, world, interface)");
                 // (For pictures every frame is a sixtieth of a second: the same each run.)
                 let dt = if measure.shots.is_some() { 1.0 / 60.0 } else { get_frame_time().min(0.1) };
+                // (A film's frame: its own time, and no hand on the game.)
+                #[cfg(not(target_arch = "wasm32"))]
+                let (dt, input) = match &take {
+                    Some(t) => (t.dt, Input { mx: -1000, my: -1000, ..Default::default() }),
+                    None => (dt, input),
+                };
                 session.frame(&input, dt, &mut frame, &mut ui);
                 drop(span);
                 ashenfort::probe::add("  ticks", session.ticked_ms as f64);
@@ -1122,7 +1166,30 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
         let tex = ui_texture.update(&mut ui);
         drop(span);
         let dest = vec2(uw as f32 * UI_SCALE as f32 / dpi, uh as f32 * UI_SCALE as f32 / dpi);
-        draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() });
+        // (A film has no interface over it, but where it asks for it.)
+        #[cfg(not(target_arch = "wasm32"))]
+        let bare = take.as_ref().is_some_and(|t| !t.ui);
+        #[cfg(target_arch = "wasm32")]
+        let bare = false;
+        if !bare {
+            draw_texture_ex(tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(dest), ..Default::default() });
+        }
+        // A film's frame drawn: the picture read back (its rows from the top)
+        // and the session handed back to the script.
+        #[cfg(not(target_arch = "wasm32"))]
+        if let (Some(booth), Some(mut asked), Screen::Playing { session, .. }) = (&film, take.take(), &mut screen) {
+            let mut px = Vec::new();
+            if asked.keep {
+                let shot = get_screen_data();
+                let (w, h) = (shot.width as usize, shot.height as usize);
+                assert_eq!((w, h), (ashenfort::film::W, ashenfort::film::H), "a film wants a window of 1920 x 1080 (xvfb-run -a -s \"-screen 0 1920x1080x24\")");
+                px = shot.bytes.chunks_exact(w * 4).rev().flatten().copied().collect();
+            }
+            std::mem::swap(session, &mut asked.session);
+            if booth.taken.send(ashenfort::film::Taken { session: asked.session, px }).is_err() {
+                return;
+            }
+        }
 
         if let Some(path) = &selftest
             && frames == 240

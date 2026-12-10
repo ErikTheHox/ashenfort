@@ -116,7 +116,7 @@ pub(crate) fn spot(game: &Game, of: Of, hall: P) -> P {
 
 /// The pictures of a stretch of the town's year: (day, part of the day,
 /// name, of what, zoom).
-type Moment = (u32, f32, &'static str, Of, i32);
+pub(crate) type Moment = (u32, f32, &'static str, Of, i32);
 
 fn moments(game: &mut Game, renderer: &mut Renderer, hall: P, list: &[Moment], out: &str) {
     for &(day, frac, name, of, zoom) in list {
@@ -128,7 +128,7 @@ fn moments(game: &mut Game, renderer: &mut Renderer, hall: P, list: &[Moment], o
 
 /// From the town hall alone to the eve of the dead's first coming: the same
 /// view four times as the town grows (`grow-1` to `grow-4`), and its life.
-const YEAR: [Moment; 10] = [
+pub(crate) const YEAR: [Moment; 10] = [
     (2, 0.45, "first-days", Of::Hall, 1),
     (2, 0.46, "grow-1", Of::Hall, 2),
     (5, 0.46, "grow-2", Of::Hall, 2),
@@ -142,7 +142,7 @@ const YEAR: [Moment; 10] = [
 ];
 
 /// The same town left alone, in snow.
-const WINTER: [Moment; 2] = [(26, 0.51, "winter", Of::Homes, 1), (26, 0.93, "winter-night", Of::Homes, 1)];
+pub(crate) const WINTER: [Moment; 2] = [(26, 0.51, "winter", Of::Homes, 1), (26, 0.93, "winter-night", Of::Homes, 1)];
 
 /// The town's defence, as `fortify` set it up.
 pub(crate) struct Fort {

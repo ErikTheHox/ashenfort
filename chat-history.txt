@@ -5512,6 +5512,13 @@ in ashenfort make "people" modal the one you click from top left cluicking on po
   Soldiers: Leave on click (Recommended)
 lets change the main menusbackground video or scene. i mean it is using the old style. its the first menu when starting the game i mean, with the village in the background i want an updated version of it
 
+== Session f664125f (2026-12-10) ==
+we need to update the ashenfort website now. a new release/tag v0.4.0 is on the way out i want to upd the images first. then the videos, but videos i want multiple versions, large scale war auto genrated wit hdefenses and even star defenses with moats and pikes, with massive army attack and alot alot of giants
+  The site's fires and dead at the wall: Replace them (Recommended)
+  Which look: The pixel art is going away, so the high res version
+  Multiple versions of the video: Candidates, you pick (Recommended)
+  When the pictures go live: PR, you merge (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

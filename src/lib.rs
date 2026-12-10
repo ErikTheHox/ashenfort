@@ -3,6 +3,9 @@
 
 pub mod clock;
 pub mod config;
+// (Films hand their frames to ffmpeg, as the trailer does: not in a browser.)
+#[cfg(not(target_arch = "wasm32"))]
+pub mod film;
 pub mod headless;
 pub mod lenient;
 pub mod peaks;
