@@ -5523,6 +5523,8 @@ we need to update the ashenfort website now. a new release/tag v0.4.0 is on the 
 for this project auto merged i allowed
 lets drop the sige lets make i smaller scale again, start with a town, make it grow, then war
 the war can be larger scale, attacked on a larged curved wall, with tmoat and spikes infront
+yes "1. war-town - a town, its growth, then war" this one is good, how about the promotion video we already have on https://ashenfort.com/sv/ can you try to remake somehting similar again with the new textures
+the one behind the banner i am thinkin of noe
 
 == What came of it: pull requests merged into main ==
 

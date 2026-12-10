@@ -214,6 +214,8 @@ pub struct Film {
     /// stores are filled every hundredth, in a shot as between shots, as
     /// `--scenario war` fills them (the battle seen is the battle tried).
     pub battle: Option<u32>,
+    /// A loop, not a film: not darkened at its two ends.
+    pub bare: bool,
     name: &'static str,
 }
 
@@ -227,7 +229,7 @@ impl Film {
             .arg(Path::new(&stage.out).join(format!("{name}-silent.mp4")))
             .stdin(Stdio::piped())
             .spawn()?;
-        Ok(Film { ffmpeg, large: Frame::new(W, H), frames: 0, length, shots: Vec::new(), heard: Vec::new(), hold: 0, held: Vec::new(), battle: None, name })
+        Ok(Film { ffmpeg, large: Frame::new(W, H), frames: 0, length, shots: Vec::new(), heard: Vec::new(), hold: 0, held: Vec::new(), battle: None, bare: false, name })
     }
 
     /// The picture in `large` into the film: `lines` over it as strongly as
@@ -244,7 +246,7 @@ impl Film {
             }
         }
         let light = (self.frames as f32 / OPEN as f32).min((self.length.saturating_sub(self.frames + 1)) as f32 / CLOSE as f32).clamp(0.0, 1.0);
-        if light < 1.0 {
+        if light < 1.0 && !self.bare {
             let l = (light * 256.0) as u32;
             for p in &mut self.large.px {
                 *p = [(p[0] as u32 * l / 256) as u8, (p[1] as u32 * l / 256) as u8, (p[2] as u32 * l / 256) as u8, 255];
@@ -815,8 +817,9 @@ fn run(name: &str, stage: &mut Stage) -> std::io::Result<()> {
         "promo-war" => stills(stage, false, true),
         "war-star" => war(stage, "war-star", "star", "The dead are coming", (2.0, 1.0, 1.0)),
         "war-giants" => war(stage, "war-giants", "giants", "A hundred giants", (1.0, 1.0, 1.5)),
+        "loop-dusk" => dusk(stage),
         "war-town" => war(stage, "war-town", "town", "The dead are coming", (1.5, 1.0, 1.0)),
-        _ => Err(std::io::Error::other("no such film (check, parts, promo, promo-town, promo-war, war-star, war-giants, war-town)")),
+        _ => Err(std::io::Error::other("no such film (check, parts, promo, promo-town, promo-war, war-star, war-giants, war-town, loop-dusk)")),
     }
 }
 
@@ -843,6 +846,52 @@ fn check(stage: &mut Stage) -> std::io::Result<()> {
     let mut film = Film::new(stage, "check", secs(3.0))?;
     film.shot(stage, "fight", &mut session, secs(3.0), 2.0, Zoom::Close, |g, _| promo::fight_view(g, &fort, first), &caption("The dead are coming"), (true, true))?;
     film.end(stage)
+}
+
+/// The dusk attack, for the loop behind the website's top (`--film
+/// loop-dusk`; the owner, 2026-12-11, of the loop of the pixel trailer's
+/// dusk attack: "remake somehting similar again with the new textures"):
+/// the battle `town` of the town film - the town that grew by itself
+/// behind its arc of wall - begun in the afternoon, so that its killing
+/// falls in the evening's last light: seven seconds close on the dead
+/// before the wall, not darkened at its ends. Victory only, which the pixel
+/// loop was not (its dead got in and the town burnt): what the town lost
+/// is printed, to throw the take away by.
+///
+/// (The evening's light, looked at in pictures 2026-12-11: day till 0.84
+/// of the day, dusk to 0.89, then night too dark to see the dead in. The
+/// battle's killing is at its height from its tick 1,140 to 1,560: so the
+/// host rises at 0.662 of the day (at 0.677 the last second is too dark,
+/// and that battle lost a part of the wall). Tried first on the pixel trailer's own
+/// wall by the houses east of the river, with twelve cannon towers: the
+/// dead cross pale rock there and are hardly seen, and 56 of 406 got round
+/// the wall's ends.)
+fn dusk(stage: &mut Stage) -> std::io::Result<()> {
+    let none = || std::io::Error::other("no such battle, or no room for its wall");
+    let env = |key: &str, or: f32| std::env::var(key).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
+    let battle = battle("town").ok_or_else(none)?;
+    let (mut session, mut war) = walled(&eve(), battle.works).ok_or_else(none)?;
+    let game = &mut session.game;
+    promo::until(game, game.clock.day(), env("AF_DUSK", 0.662));
+    (war.before, war.slain) = ((game.burnt, game.killed, game.fallen), game.slain);
+    let (whole, hall, to) = (harm(game, &war).0, war.hall, war.arc.unwrap_or((1.0, 0.0)));
+    battle.rise(game, &war);
+    let mut film = Film::new(stage, "loop-dusk", secs(7.0))?;
+    (film.battle, film.bare) = (Some(0), true);
+    film.run(&mut session.game, env("AF_FROM_TICK", 1140.0) as u32);
+    // (Close on those of the dead nearest the wall, as the town film's `slaughter`.)
+    let near = session.game.skeletons.iter().filter(|s| s.id >= HOST).min_by(|a, b| (a.x - hall.0).hypot(a.y - hall.1).total_cmp(&(b.x - hall.0).hypot(b.y - hall.1)));
+    let at = near.map_or((hall.0 + to.0 * war.far, hall.1 + to.1 * war.far), |s| (s.x + to.0 * 150.0, s.y + to.1 * 150.0));
+    let mut inside = within(&session.game, &war);
+    film.shot(stage, "dusk", &mut session, secs(7.0), env("AF_PACE", 1.0), Zoom::Close, |_, _| at, &[], (true, true))?;
+    while dead(&session.game).0 > 0 && film.battle.is_some_and(|n| n < 8000) {
+        film.run(&mut session.game, film.battle.map_or(0, |n| n + 100));
+        inside = inside.max(within(&session.game, &war));
+    }
+    film.end(stage)?;
+    let ((left, _), (standing, burnt, killed, fallen)) = (dead(&session.game), harm(&session.game, &war));
+    println!("loop-dusk: {} slain, {left} of the dead left; {fallen} soldiers fallen, the wall {standing} of {whole}, {burnt} burnt, {killed} killed, at most {inside} of the dead inside{}", session.game.slain - war.slain, if standing < whole || burnt > 0 || killed > 0 || left > 0 || inside > 0 { " - NOT A VICTORY: THROW THE TAKE AWAY" } else { "" });
+    Ok(())
 }
 
 /// A look at what the war films are made of: the star fortress whole and a
