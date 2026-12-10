@@ -5471,6 +5471,8 @@ i have an npc rotating round in the yard like headless chicken close to the iron
   (A villager still carrying the evening's firewood for home come morning was sent to a store with it; a store takes no home load, so at the storage yard's middle it was sent there again, every tick. Now a home load carried by day goes home first)
 build the latest version
   (main with PR #416 built for Windows here and laid over ashenfort.exe)
+build the latest version
+  (Built again: nothing new in the game since PR #416)
 what is a "laier" in this game i found one an anhilalated it?
   (Told: a group of the dead asleep on the map - on ore, in camps, small groups in the woods - woken by soldiers near or by noise; cleared, gone for good, its ground free to build on and a stack of goods left)
 drop the system message for it it is to low level
@@ -6390,3 +6392,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-10 08:31 UTC  PR #415: Chat history - pull latest and build it: main with PR #413 built here
 2026-12-10 09:20 UTC  PR #416: A home load carried by day goes home - no more circling at a storage yard's middle
 2026-12-10 10:09 UTC  PR #417: Chat history - build the latest version: main with PR #416 built here
+2026-12-10 10:11 UTC  PR #418: Chat history - build the latest version: main built again, nothing new since PR #416
