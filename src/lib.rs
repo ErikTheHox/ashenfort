@@ -3,7 +3,8 @@
 
 pub mod clock;
 pub mod config;
-// (Films are made from the command line, `--film`: a browser never asks for one.)
+// (Films hand their frames to ffmpeg, as the trailer does: not in a browser.)
+#[cfg(not(target_arch = "wasm32"))]
 pub mod film;
 pub mod headless;
 pub mod lenient;

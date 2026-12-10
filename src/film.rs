@@ -210,6 +210,10 @@ pub struct Film {
     /// shot after dissolves out of them.
     pub hold: u32,
     held: Vec<Vec<u8>>,
+    /// A battle's ticks so far, once it has begun: from then on the towers'
+    /// stores are filled every hundredth, in a shot as between shots, as
+    /// `--scenario war` fills them (the battle seen is the battle tried).
+    pub battle: Option<u32>,
     name: &'static str,
 }
 
@@ -223,7 +227,7 @@ impl Film {
             .arg(Path::new(&stage.out).join(format!("{name}-silent.mp4")))
             .stdin(Stdio::piped())
             .spawn()?;
-        Ok(Film { ffmpeg, large: Frame::new(W, H), frames: 0, length, shots: Vec::new(), heard: Vec::new(), hold: 0, held: Vec::new(), name })
+        Ok(Film { ffmpeg, large: Frame::new(W, H), frames: 0, length, shots: Vec::new(), heard: Vec::new(), hold: 0, held: Vec::new(), battle: None, name })
     }
 
     /// The picture in `large` into the film: `lines` over it as strongly as
@@ -257,6 +261,25 @@ impl Film {
     /// across the cut). With `hold` set its last so many frames are held
     /// back and the next shot dissolves out of them.
     #[allow(clippy::too_many_arguments)]
+    /// A tick of the film's game (a battle's: `battle`).
+    fn tick(&mut self, game: &mut Game) {
+        if let Some(n) = &mut self.battle {
+            if n.is_multiple_of(100) {
+                game.fill_tower_ammo();
+            }
+            *n += 1;
+        }
+        game.tick();
+    }
+
+    /// The battle run on unseen till its tick `till`, or till none of the
+    /// dead are left.
+    pub fn run(&mut self, game: &mut Game, till: u32) {
+        while self.battle.is_some_and(|n| n < till) && !game.skeletons.is_empty() {
+            self.tick(game);
+        }
+    }
+
     pub fn shot(&mut self, stage: &mut Stage, name: &'static str, session: &mut Box<Session>, frames: u32, pace: f32, zoom: Zoom, view: impl Fn(&Game, f32) -> P, lines: &[Line], ends: (bool, bool)) -> std::io::Result<()> {
         let (hold, from) = (std::mem::take(&mut self.hold).min(frames), std::mem::take(&mut self.held));
         println!("{:>6.2} s  {name} ({:.1} s)", self.frames as f32 / FPS as f32, (frames - hold) as f32 / FPS as f32);
@@ -268,7 +291,7 @@ impl Film {
             owed += pace;
             while owed >= 1.0 {
                 owed -= 1.0;
-                session.game.tick();
+                self.tick(&mut session.game);
             }
             let at = view(&session.game, k as f32 / frames.max(1) as f32);
             self.note_heard(&mut session.game, at, zoom);
@@ -864,23 +887,17 @@ fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str)
     let (wide, wall, march, far, close, giants, field, end) = (secs(4.5), secs(4.5), secs(4.0), secs(5.0), secs(7.0), secs(5.0), secs(3.5), secs(5.5));
     const DISSOLVE: u32 = secs(1.5);
     let mut film = Film::new(stage, name, wide + wall + march + far + close + giants + field + end - DISSOLVE)?;
-    // 1. The fortress whole, the view drifting east; then along its wall
-    // by the east's northern tip.
+    // The host rises as the film begins, so the battle filmed is tick for
+    // tick the one `--scenario war` tried (the same ticks run before the
+    // host rose, and some of the dead got over the wall).
+    battle.rise(&mut session.game, &war);
+    film.battle = Some(0);
+    // 1. The fortress whole, the view drifting east, the dead coming on at
+    // its edge; then along its wall by the east's northern tip.
     film.shot(stage, "fortress", &mut session, wide, 1.0, Zoom::Out(2), |_, t| (hall.0 - 150.0 + 300.0 * t, hall.1), &[("Ashenfort", 270, 8, GOLD), ("The end of the world, and a town", 560, 3, PAPER)], (true, true))?;
     let (a, b) = (war.tips[1], war.inner[1]);
     film.shot(stage, "wall", &mut session, wall, 1.0, Zoom::Close, |_, t| (a.0 + (b.0 - a.0) * (0.15 + 0.6 * t) + 60.0, a.1 + (b.1 - a.1) * (0.15 + 0.6 * t)), &caption("Moats, stakes and black powder"), (true, true))?;
     // 2. The host on its way, close: its ranks, its giants behind.
-    battle.rise(&mut session.game, &war);
-    let mut ticks = 0u32;
-    let mut run = |session: &mut Box<Session>, till: u32| {
-        while ticks < till && !session.game.skeletons.is_empty() {
-            if ticks.is_multiple_of(100) {
-                session.game.fill_tower_ammo();
-            }
-            session.game.tick();
-            ticks += 1;
-        }
-    };
     // (The middle of the dead, or of their giants while any stand.)
     let middle = |g: &Game, giants: bool| {
         let of = |giants: bool| {
@@ -892,11 +909,10 @@ fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str)
     };
     // (Those of the dead nearest the hall: where the fight is.)
     let front = |g: &Game| g.skeletons.iter().min_by(|a, b| (a.x - hall.0).hypot(a.y - hall.1).total_cmp(&(b.x - hall.0).hypot(b.y - hall.1))).map_or(hall, |s| (s.x, s.y));
-    run(&mut session, 350);
     film.shot(stage, "march", &mut session, march, 1.0, Zoom::Close, |g, _| middle(g, false), &caption(coming), (true, true))?;
     // 3. The killing ground: from afar, the star's tips on either side; close
     // on those nearest the wall; then the giants.
-    run(&mut session, 900);
+    film.run(&mut session.game, 900);
     let at = front(&session.game);
     let at = (at.0 + 250.0, at.1);
     film.shot(stage, "far", &mut session, far, 2.0, Zoom::Out(1), |_, _| at, &[], (true, true))?;
@@ -907,14 +923,8 @@ fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str)
     film.shot(stage, "giants", &mut session, giants, 1.0, Zoom::Close, |g, _| middle(g, true), &[], (true, true))?;
     inside = inside.max(within(&session.game, &war));
     // 4. The field after, and the fortress whole: nothing of it lost.
-    for _ in 0..3000 {
-        if session.game.skeletons.is_empty() {
-            break;
-        }
-        session.game.fill_tower_ammo();
-        for _ in 0..100 {
-            session.game.tick();
-        }
+    while !session.game.skeletons.is_empty() && film.battle.is_some_and(|n| n < 8000) {
+        film.run(&mut session.game, film.battle.map_or(0, |n| n + 100));
         inside = inside.max(within(&session.game, &war));
     }
     film.hold = DISSOLVE;

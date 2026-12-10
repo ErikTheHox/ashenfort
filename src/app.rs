@@ -49,8 +49,8 @@ pub fn fresh_seed() -> u64 {
 pub fn run(setup: Setup, fixed: bool, selftest: Option<String>, town: Option<u32>, painted: bool, cpu_fog: bool) {
     let conf = Conf {
         window_title: "Ashenfort".to_string(),
-        window_width: if film_asked().is_some() { ashenfort::film::W as i32 } else { 1280 },
-        window_height: if film_asked().is_some() { ashenfort::film::H as i32 } else { 720 },
+        window_width: if film_asked().is_some() { 1920 } else { 1280 }, // (a film's: `film::W`, `H`)
+        window_height: if film_asked().is_some() { 1080 } else { 720 },
         // (In a browser the page's own pixels: a screen that packs two or
         // three to each would have the one thread draw four or nine times as much.)
         high_dpi: !IN_BROWSER,

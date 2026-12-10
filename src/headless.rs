@@ -103,6 +103,7 @@ pub fn run(args: &Args) {
         "swords" => return swords(args),
         "wave" => return wave(args),
         "promo" => return crate::promo::run(args),
+        #[cfg(not(target_arch = "wasm32"))]
         "war" => return crate::film::tune(args),
         #[cfg(not(target_arch = "wasm32"))]
         "trailer" => return crate::trailer::run(args),
