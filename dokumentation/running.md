@@ -510,7 +510,7 @@ pieces.) Films are handed to `ffmpeg` frame by frame, as the trailer is
 | `check` | A look at the filming itself: the promotion town on its fifth day close and from afar, walled and come at, in four pictures and three seconds of film |
 | `parts` | The star fortress of the war films whole, a tip of it close, its host before it and the fight in pictures 300 ticks apart |
 | `promo` | The promotion pictures for the website, painted, 1920 x 1080 each (about 30 minutes; `promo-town` and `promo-war` make its two halves alone): `promo`'s town through its year (`grow-1` to `grow-4`, `farm`, `market`, `night`, `autumn`, `valley`), walled and manned (`wall`, `wall-close`), in snow (`winter`, `winter-night`), as it is played (`play`, the interface over it), the title's town (`title`), the card (`card`, 1200 x 628); and of the dead only victory (the owner, 2026-11-30) - the war films' star fortress (`fortress`, `fortress-tip`, `fortress-east`) and its two battles, a picture every 200 ticks from the 400th, from afar and close (`star-NNNN`, `giants-NNNN`, `-close`) with the field after (`star-field`, `giants-field`), to choose from; each printed with what the town had lost by then. The maps stay `--scenario promo`'s (`map-*`): the game's map |
-| `war-star`, `war-giants` | The war films, about 38 seconds each (some 12 minutes to make): the fortress whole and its wall close, the host on its way, the killing ground from afar and close, the giants, the field after and the fortress whole again. The host rises as the film begins and the towers' stores are filled on `--scenario war`'s ticks, so the battle filmed is tick for tick the one tried there (with the opening shots' 540 ticks run before the host rose, the same star lost a part of its wall and 22 of the dead got over it). The film prints what the town lost: a take that is not a victory is thrown away. `tools/film.sh NAME OUT` makes one with its sound - the game's music, the cannon and the bursts where they are seen - as `NAME.mp4` and `.webm`, with a poster and a silent loop of the shot `slaughter` |
+| `war-star`, `war-giants`, `war-siege` | The war films, about 38 seconds each (some 18 minutes to make): the fortress whole and its wall close, the host on its way, the killing ground from afar (of the siege the whole star, the dead closing from every side) and close, the giants, the field after and the fortress whole again; each film's three shots of the fight at a pace of their own, to show its battle at its height. The host rises as the film begins and the towers' stores are filled on `--scenario war`'s ticks, so the battle filmed is tick for tick the one tried there (with the opening shots' 540 ticks run before the host rose, the same star lost a part of its wall and 22 of the dead got over it). The film prints what the town lost: a take that is not a victory is thrown away. `tools/film.sh NAME OUT` makes one with its sound - the game's music, the cannon and the bursts where they are seen - as `NAME.mp4` and `.webm`, with a poster and a silent loop of the shot `slaughter` |
 
 **The war films' fortress** (`film::fortress`, the owner, 2026-12-10: "large scale war auto
 genrated wit hdefenses and even star defenses with moats and pikes, with massive army attack
@@ -531,6 +531,7 @@ dead in. `film::host` raises a host in ranks, its giants behind;
 |---|---|---|
 | `star` | 100 houses; a star of 6 tips 260 px deep; 9 works a length, 6 mortars a corner | 1,920 in 12 ranks and 12 giants from the east |
 | `giants` | the same | 240 in 4 ranks and 100 giants from the east |
+| `siege` | the same | 800 in 8 ranks and 6 giants from each of the four sides: 3,224 |
 | `ring` | 300 houses; a ring | 600 and 8 giants from each of the four sides |
 
 `--headless --scenario war` (`AF_BATTLE=star`, `--ticks` 6,000) runs one with no window, to see
@@ -541,7 +542,7 @@ soldiers and the fallen, the wall's parts standing, buildings burnt and villager
 figures otherwise. Every line also counts the dead inside the wall
 (`film::within`). Measured 2026-12-10: `star` all 1,932 slain in 2,600 ticks, the wall whole,
 nothing burnt, no villager killed, none of the dead inside; `giants` all 340 slain in 2,200, the
-same. That is the most the star holds cleanly: with 24 giants a giant breaks a part of the wall,
+same; `siege` all 3,224 slain in 2,200, the same (with 960 a side five of the dead get over the wall, with 720 a side a villager is killed: the outcome is not even in the host's size, so try a battle before it is filmed). That is the most the star holds cleanly: with 24 giants a giant breaks a part of the wall,
 with 16 ranks (2,560) some forty of the dead get over it before they are cut down - more works
 (11 a length, 8 mortars a corner) do not help. (With 7 works a length and 3 mortars the giants'
 battle lost a part of the wall too.)

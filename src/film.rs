@@ -621,6 +621,8 @@ pub fn battle(name: &str) -> Option<Battle> {
         "star" => (100, 6, 260, 9, 3, 6, 160, 12, 12, 500, 1),
         // A ring with its towers, come at from all four sides.
         "ring" => (300, 0, 0, 1, 1, 1, 60, 10, 8, 500, 4),
+        // The star come at from all four sides at once.
+        "siege" => (100, 6, 260, 9, 3, 6, 100, 8, 6, 500, 4),
         // Giants above all: a hundred of them behind a thin screen.
         "giants" => (100, 6, 260, 9, 3, 6, 60, 4, 100, 500, 1),
         _ => return None,
@@ -690,9 +692,10 @@ fn run(name: &str, stage: &mut Stage) -> std::io::Result<()> {
         "promo" => stills(stage, true, true),
         "promo-town" => stills(stage, true, false),
         "promo-war" => stills(stage, false, true),
-        "war-star" => war(stage, "war-star", "star", "The dead are coming"),
-        "war-giants" => war(stage, "war-giants", "giants", "A hundred giants"),
-        _ => Err(std::io::Error::other("no such film (check, parts, promo, promo-town, promo-war, war-star, war-giants)")),
+        "war-star" => war(stage, "war-star", "star", "The dead are coming", (2.0, 1.0, 1.0)),
+        "war-giants" => war(stage, "war-giants", "giants", "A hundred giants", (1.0, 1.0, 1.5)),
+        "war-siege" => war(stage, "war-siege", "siege", "From every side", (2.0, 1.0, 1.0)),
+        _ => Err(std::io::Error::other("no such film (check, parts, promo, promo-town, promo-war, war-star, war-giants, war-siege)")),
     }
 }
 
@@ -879,7 +882,10 @@ fn war_stills(stage: &mut Stage) -> std::io::Result<()> {
 /// over it), the killing ground from afar and close, the field after, and
 /// the fortress whole again with the site's address - about 35 s. Victory
 /// only: what the town lost is printed at the end, to throw the take away by.
-fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str) -> std::io::Result<()> {
+/// A war film: `fight` the battle, `coming` the words over the host, `pace`
+/// the game's ticks a frame in the three shots of the fight (from afar, close,
+/// the giants), so each shows its battle at its height.
+fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str, pace: (f32, f32, f32)) -> std::io::Result<()> {
     let none = || std::io::Error::other("no such battle, or no room for its fortress");
     let battle = battle(fight).ok_or_else(none)?;
     let (mut session, war) = fortress(battle.works).ok_or_else(none)?;
@@ -898,29 +904,39 @@ fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str)
     let (a, b) = (war.tips[1], war.inner[1]);
     film.shot(stage, "wall", &mut session, wall, 1.0, Zoom::Close, |_, t| (a.0 + (b.0 - a.0) * (0.15 + 0.6 * t) + 60.0, a.1 + (b.1 - a.1) * (0.15 + 0.6 * t)), &caption("Moats, stakes and black powder"), (true, true))?;
     // 2. The host on its way, close: its ranks, its giants behind.
-    // (The middle of the dead, or of their giants while any stand.)
-    let middle = |g: &Game, giants: bool| {
+    // (Of the dead on one side of the town - `d` the way out to it - their
+    // middle, or that of their giants while any stand; and the one of them
+    // nearest the hall: where the fight is.)
+    let many = battle.hosts.len() > 1;
+    let (east, north) = ((1.0, 0.0), (0.0, -1.0));
+    let on = move |x: f32, y: f32, d: P| (x - hall.0) * d.0 + (y - hall.1) * d.1 > 0.7 * (x - hall.0).hypot(y - hall.1);
+    let middle = |g: &Game, giants: bool, d: P| {
         let of = |giants: bool| {
-            let those = || g.skeletons.iter().filter(move |s| !giants || s.kind == crate::sim::dead::DeadKind::Giant);
+            let those = || g.skeletons.iter().filter(move |s| on(s.x, s.y, d) && (!giants || s.kind == crate::sim::dead::DeadKind::Giant));
             let n = those().count() as f32;
             (n > 0.0).then(|| those().fold((0.0, 0.0), |a, s| (a.0 + s.x / n, a.1 + s.y / n)))
         };
-        of(giants).or_else(|| of(false)).unwrap_or(hall)
+        of(giants).or_else(|| of(false)).unwrap_or((hall.0 + d.0 * war.far, hall.1 + d.1 * war.far))
     };
-    // (Those of the dead nearest the hall: where the fight is.)
-    let front = |g: &Game| g.skeletons.iter().min_by(|a, b| (a.x - hall.0).hypot(a.y - hall.1).total_cmp(&(b.x - hall.0).hypot(b.y - hall.1))).map_or(hall, |s| (s.x, s.y));
-    film.shot(stage, "march", &mut session, march, 1.0, Zoom::Close, |g, _| middle(g, false), &caption(coming), (true, true))?;
-    // 3. The killing ground: from afar, the star's tips on either side; close
-    // on those nearest the wall; then the giants.
-    film.run(&mut session.game, 900);
-    let at = front(&session.game);
-    let at = (at.0 + 250.0, at.1);
-    film.shot(stage, "far", &mut session, far, 2.0, Zoom::Out(1), |_, _| at, &[], (true, true))?;
-    let at = front(&session.game);
-    let at = (at.0 + 150.0, at.1);
-    film.shot(stage, "slaughter", &mut session, close, 1.5, Zoom::Close, |_, _| at, &[], (true, true))?;
+    let front = |g: &Game, d: P, out: f32| {
+        let near = g.skeletons.iter().filter(|s| on(s.x, s.y, d)).min_by(|a, b| (a.x - hall.0).hypot(a.y - hall.1).total_cmp(&(b.x - hall.0).hypot(b.y - hall.1)));
+        near.map_or((hall.0 + d.0 * war.far, hall.1 + d.1 * war.far), |s| (s.x + d.0 * out, s.y + d.1 * out))
+    };
+    film.shot(stage, "march", &mut session, march, 1.0, Zoom::Close, |g, _| middle(g, false, east), &caption(coming), (true, true))?;
+    // 3. The killing ground: from afar (the star's tips on either side; the
+    // whole star when the dead come from every side); close on those nearest
+    // the wall; then the giants (of a siege, the north's).
+    let at = front(&session.game, east, 250.0);
+    if many {
+        film.shot(stage, "far", &mut session, far, pace.0, Zoom::Out(2), |_, _| hall, &[], (true, true))?;
+    } else {
+        film.shot(stage, "far", &mut session, far, pace.0, Zoom::Out(1), |_, _| at, &[], (true, true))?;
+    }
+    let at = front(&session.game, east, 150.0);
+    film.shot(stage, "slaughter", &mut session, close, pace.1, Zoom::Close, |_, _| at, &[], (true, true))?;
     let mut inside = within(&session.game, &war);
-    film.shot(stage, "giants", &mut session, giants, 1.0, Zoom::Close, |g, _| middle(g, true), &[], (true, true))?;
+    let third = if many { north } else { east };
+    film.shot(stage, "giants", &mut session, giants, pace.2, Zoom::Close, |g, _| middle(g, true, third), &[], (true, true))?;
     inside = inside.max(within(&session.game, &war));
     // 4. The field after, and the fortress whole: nothing of it lost.
     while !session.game.skeletons.is_empty() && film.battle.is_some_and(|n| n < 8000) {
