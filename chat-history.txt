@@ -6410,3 +6410,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-10 11:00 UTC  PR #419: Placing - why it is refused shown on the ghost, what is in the way marked yellow; loose things built over; a door keeps only its step
 2026-12-10 13:20 UTC  PR #421: The title's town painted, as the painted world setting says - ground, woods, lake, buildings and people, the same view
 2026-12-10 13:39 UTC  PR #422: Version 0.4.0 - tagged v0.4.0, released with its notes
+2026-12-10 14:57 UTC  PR #424: The painted world always - its switch (F3, the setting, --painted) gone; the pixel drawing kept for the headless pictures, the tests and the far zoom
