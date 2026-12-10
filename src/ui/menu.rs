@@ -479,16 +479,16 @@ fn nth(n: usize) -> String {
 }
 
 /// The settings page's rows, by place. (The pixel size, the first, gone
-/// since 2026-12-06: `config::NEAREST`.)
+/// since 2026-12-06: `config::NEAREST`; the painted world's switch since
+/// 2026-12-10, the world always painted.)
 pub const FULLSCREEN: usize = 0;
 pub const AUTOSAVE: usize = 1;
-pub const PAINTED: usize = 2;
-pub const MASTER: usize = 3;
-pub const EFFECTS: usize = 4;
-pub const AMBIENCE: usize = 5;
-pub const MUSIC: usize = 6;
-const SETTING_ROWS: usize = 7;
-const SETTING_NAMES: [&str; SETTING_ROWS] = ["FULLSCREEN", "AUTOSAVE EACH MIDNIGHT", "PAINTED WORLD (TEST)", "MASTER VOLUME", "SOUND EFFECTS", "AMBIENCE", "MUSIC"];
+pub const MASTER: usize = 2;
+pub const EFFECTS: usize = 3;
+pub const AMBIENCE: usize = 4;
+pub const MUSIC: usize = 5;
+const SETTING_ROWS: usize = 6;
+const SETTING_NAMES: [&str; SETTING_ROWS] = ["FULLSCREEN", "AUTOSAVE EACH MIDNIGHT", "MASTER VOLUME", "SOUND EFFECTS", "AMBIENCE", "MUSIC"];
 
 /// What is under the mouse on the settings page: a row's widget (and, on a
 /// slider, the level 0 to 10 at the mouse), or a button.
@@ -502,8 +502,8 @@ pub enum SetHit {
 }
 
 /// The settings, as the library's settings dialog: each row its name and a
-/// widget - fullscreen a checkbox, the autosave and the painted world
-/// toggles, the volumes - all of them, then each - sliders - and DEFAULTS
+/// widget - fullscreen a checkbox, the autosave a
+/// toggle, the volumes - all of them, then each - sliders - and DEFAULTS
 /// and BACK under them.
 pub struct SettingsPage<'a> {
     pub s: &'a Settings,
@@ -531,7 +531,7 @@ impl SettingsPage<'_> {
                 let y = top + k * SET_ROW;
                 match k as usize {
                     FULLSCREEN => (wx, y + 3, 10, 10),
-                    AUTOSAVE | PAINTED => (wx, y + 3, 18, 9),
+                    AUTOSAVE => (wx, y + 3, 18, 9),
                     _ => (wx + 3, y + 2, SET_WIDGET_W - 22, 11),
                 }
             })
@@ -566,12 +566,11 @@ impl SettingsPage<'_> {
         let s = self.s;
         for (k, &(x, y, w, h)) in widgets.iter().enumerate() {
             let lit = matches!(over, Some(SetHit::Row(r, _)) if r == k);
-            let row_y = y - (if k == FULLSCREEN || k == AUTOSAVE || k == PAINTED { 3 } else { 2 });
+            let row_y = y - (if k == FULLSCREEN || k == AUTOSAVE { 3 } else { 2 });
             text(frame, px + PAD, row_y + (SET_ROW - CHAR_H) / 2, SETTING_NAMES[k], WRITING);
             match k {
                 FULLSCREEN => art::checkbox(frame, x, y, s.fullscreen, lit),
                 AUTOSAVE => art::toggle(frame, x, y, s.autosave, lit),
-                PAINTED => art::toggle(frame, x, y, s.painted, lit),
                 _ => {
                     let v = [s.master, s.effects, s.ambience, s.music][k - MASTER];
                     art::slider(frame, x, y, w, v as f32 / 10.0, lit);

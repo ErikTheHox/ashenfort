@@ -5482,6 +5482,8 @@ what is a "laier" in this game i found one an anhilalated it?
 drop the system message for it it is to low level
 pull latest test it then create me a new release tag v0.4.0
   (Version 0.4.0, the full test suite run, the tag v0.4.0 pushed and its release notes written)
+also we can disable the old design the low pixel world, we are not gonna keep that in the game any more
+  (Answers: strip the code, and painted in the browser too; told the painting is drawn only by the window and the headless pictures, promo, trailer and tests use the pixel look - then: the switch only, now)
 
 == Session dc97f12b (2026-12-08) ==
 in ashenfort, make house farm slowly die during the fall and completely be gone during winter as nothing grows
@@ -6416,3 +6418,5 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-10 10:11 UTC  PR #418: Chat history - build the latest version: main built again, nothing new since PR #416
 2026-12-10 11:00 UTC  PR #419: Placing - why it is refused shown on the ghost, what is in the way marked yellow; loose things built over; a door keeps only its step
 2026-12-10 13:20 UTC  PR #421: The title's town painted, as the painted world setting says - ground, woods, lake, buildings and people, the same view
+2026-12-10 13:39 UTC  PR #422: Version 0.4.0 - tagged v0.4.0, released with its notes
+2026-12-10 14:59 UTC  PR #424: The painted world always - its switch (F3, the setting, --painted) gone; the pixel drawing kept for the headless pictures, the tests and the far zoom
