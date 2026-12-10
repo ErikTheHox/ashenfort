@@ -233,7 +233,7 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
     another once the game runs** (the owner, 2026-11-29): the 74 effects from the start, four
     at a time (5.2 MB), a tune when it is to play (1.6 to 2.3 MB each, played as it arrives
     through an `<audio>` element, never unpacked whole). Their addresses carry the build's
-    version (`?v=0.3.2`), so a browser may keep them.
+    version (`?v=0.4.0`), so a browser may keep them.
   - *Till an effect has come it is not heard:* `Device::secs` says None, and `play_on` takes
     only takes that are there. Effects are unpacked as they arrive (124 s of sound, 47 MB
     unpacked at 48 kHz); the eleven beds only when first to be heard (20 s each, 7.7 MB).
