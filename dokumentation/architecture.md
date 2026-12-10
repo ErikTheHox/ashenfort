@@ -257,8 +257,8 @@ things are done otherwise there - each behind `#[cfg(target_arch = "wasm32")]` o
 - **The painted world's pictures** (since 2026-12-05) are not in the program either: `build.rs`
   writes `$OUT_DIR/painted.rs`, `PAINTED_FILES`, every `assets/painted/` PNG's name (and
   `buildings/NAME`) with its bytes on the desktop and none in a browser. `tools/build.sh web`
-  copies them to `painted/` beside the page. The first time the painted world is switched on,
-  the window starts `painted::fetch` (a macroquad coroutine: `load_file`, one after another, the
+  copies them to `painted/` beside the page. At the start (since 2026-12-10; till then
+  the first time the painted world was switched on) the window starts `painted::fetch` (a macroquad coroutine: `load_file`, one after another, the
   build's version on each) and keeps them (`FETCHED`); till all 132 (16 MB) have come,
   `painted::ready` says no, `Session::painted` stays off and the frame draws everything. One
   missing, and it never shows (an error in the page's console). Measured 2026-12-05 in headless
@@ -294,7 +294,7 @@ another every `WHEEL_REPEAT` while it goes on, a pause of `WHEEL_QUIET` or a tur
 new burst. Desktop wheels send an event a notch and keep a step a frame.
 ## Settings and key bindings (`settings.rs`)
 
-`Settings`: fullscreen, the autosave, the painted world (a test, since 2026-12-05: *The painted world* under *Renderer*), the four volumes (master, effects, ambience,
+`Settings`: fullscreen, the autosave (the painted world's switch too from 2026-12-05 till 2026-12-10, when the world was painted always: *The painted world* under *Renderer*), the four volumes (master, effects, ambience,
 music), the minimap's side, and every rebindable action (`Action`: a game `Key`, or one the window
 reads - fullscreen, the debug tools, the status signs, moving the view, the zoom, turning) with the
 names of its two keys, main and second (`SLOTS`; "" for none; "H", "F4", "SPACE", "PERIOD",
@@ -3617,7 +3617,7 @@ Per frame:
    the path in front), a baker's oven and the watch's lamps, cut into dithered bands, plus a vignette. Embers and lit doors ignore darkness.
 7. **HUD** — drawn last, in PixelLab's bold font (*UI art*).
 
-### The painted world (`src/painted.rs`, a test, since 2026-12-05)
+### The painted world (`src/painted.rs`, since 2026-12-05; the game's one look since 2026-12-10)
 
 **The standing world kept** (since 2026-12-07, `painted-far-plan.md` phase B step 2; not with
 `--ground-each-frame`, never in the unpainted look): while painted, `Renderer::render` does not
@@ -3641,8 +3641,8 @@ the fog (`Frame::after`) is marked whatever was under it. `src/probe.rs` times t
 `--measure` (`running.md`).
 
 The ground, the roads and the trees painted, drawn by the graphics card under the frame
-([painted-plan.md](painted-plan.md)). `Settings::painted` (F3, the settings page) goes to
-`Session::painted` every frame, and on to `Renderer::painted`: at every zoom and magnified
+([painted-plan.md](painted-plan.md)). Always on in the window since 2026-12-10 (the owner; F3,
+the settings row and `--painted` gone): `painted::ready` goes to `Session::painted` every frame, and on to `Renderer::painted`: at every zoom and magnified
 (the window passes `Painted::draw` how many of its pixels a world frame pixel is, 2 magnified).
 The title's town is painted the same way (since 2026-12-10, [painted-title-plan.md](painted-title-plan.md)):
 `main_loop` sets the scene's renderer as a game's (`painted`, `gpu_fog`, `kept`), and draws the fog's

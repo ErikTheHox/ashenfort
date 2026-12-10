@@ -5482,6 +5482,8 @@ what is a "laier" in this game i found one an anhilalated it?
 drop the system message for it it is to low level
 pull latest test it then create me a new release tag v0.4.0
   (Version 0.4.0, the full test suite run, the tag v0.4.0 pushed and its release notes written)
+also we can disable the old design the low pixel world, we are not gonna keep that in the game any more
+  (Answers: strip the code, and painted in the browser too; told the painting is drawn only by the window and the headless pictures, promo, trailer and tests use the pixel look - then: the switch only, now)
 
 == Session dc97f12b (2026-12-08) ==
 in ashenfort, make house farm slowly die during the fall and completely be gone during winter as nothing grows

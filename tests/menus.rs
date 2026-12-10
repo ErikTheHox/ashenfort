@@ -64,15 +64,15 @@ fn a_rebound_key_is_swapped_and_kept() {
     s.rebind(row(&s, homes), 0, "SHIFT+KP1");
     assert!(s.game_keys().contains(&(Key::Category(0), "SHIFT+NUM 1".to_string())), "with Shift held, as the menus show it");
     s.autosave = false;
-    s.painted = true;
     s.master = 4;
     s.minimap = 120;
     let back = Settings::from_text(&s.to_text());
     assert!(back == s, "read back as written:\n{}", s.to_text());
-    // (A pixel size and its key, from before 2026-12-06, passed over.)
-    let odd = Settings::from_text("key layout = 4\nkey BUILD NOTHING = Q\npixel size = 2\nkey PIXEL SIZE = F3\nnonsense\nkey PAUSE =\n");
+    // (A pixel size and its key, from before 2026-12-06, and the painted
+    // world's switch and key, from before 2026-12-10, passed over.)
+    let odd = Settings::from_text("key layout = 4\nkey BUILD NOTHING = Q\npixel size = 2\nkey PIXEL SIZE = F3\npainted world = off\nkey PAINTED WORLD (TEST) = F3\nnonsense\nkey PAUSE =\n");
     assert!(odd == Settings::default());
-    assert!(!s.to_text().contains("pixel"), "no pixel size kept:\n{}", s.to_text());
+    assert!(!s.to_text().contains("pixel") && !s.to_text().contains("painted"), "no pixel size nor painted switch kept:\n{}", s.to_text());
     let one = Settings::from_text("key layout = 4\nkey MOVE THE VIEW UP = I\n");
     assert_eq!(keys(&one, Action::Pan(0)), ["I", "UP"], "a one-key line keeps the second");
     let old = Settings::from_text("key layout = 2\nmusic volume = 3\nkey REMOVE A BUILDING = X, DELETE\nkey WAR MAP = M\n");

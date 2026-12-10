@@ -1141,7 +1141,7 @@ const HELP: [&str; 22] = [
     "T                            THE WAR MAP: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
     "SPACE  PAUSE                 1-4  SPEED X1 X2 X4 X8 (NO BUILD LIST OPEN)",
-    "F3  PAINTED WORLD     F11  FULLSCREEN     F1  CLOSE HELP",
+    "F11  FULLSCREEN     F1  CLOSE HELP",
     "POINT AT A BUILDING TO SEE WHO LIVES OR WORKS THERE",
 ];
 
@@ -1321,7 +1321,7 @@ pub struct Session {
     drawn_avg: f32,
     /// Where the world is drawn while magnified.
     zoomed: Frame,
-    /// The painted world asked for (the setting, F3).
+    /// The painted world shown (its pictures here: always, once fetched in a browser).
     pub painted: bool,
     /// Whether a house in hand settles into the plot beside a house (J toggles).
     snap: bool,
