@@ -2288,7 +2288,9 @@ The top bar is three plaques with the world between them, each figure a picture 
 **Since 2026-11-29** (the owner's) its first figures - the people, the available workers and the
 soldiers - open on a click, not on hover: the people and the
 soldiers each a card under the figure, in pictures with their words in tips, and the
-available workers the work order. The people's card (flush with the bar's left edge when it ends
+available workers the work order. **Since 2026-12-10** (the owner's) the people's card shows on
+hover instead: while its figure is pointed at, and while the mouse goes on down onto the card
+(its tips and its last line still in reach); a click on the figure does nothing. The people's card (flush with the bar's left edge when it ends
 above the left-hand buttons, as on a tall screen; beside them otherwise - since 2026-12-02, the
 owner's: "looks strange on high resolutions"): the grown-ups, the children and the soldiers;
 yesterday's change, the free beds; those on their way; who works (since 2026-12-03); what

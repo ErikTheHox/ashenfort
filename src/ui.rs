@@ -1057,9 +1057,10 @@ enum Tip {
     Click,
 }
 
-/// The cards the top bar's first figures open on a click, under the figure
-/// (the owner, 2026-11-29: on a click, not on hover; in pictures, the words
-/// in their tips): the people, the soldiers.
+/// The cards the top bar's first figures open, under the figure (in
+/// pictures, the words in their tips): the soldiers' on a click (the owner,
+/// 2026-11-29), the people's on hover (the owner, 2026-12-10: shown while
+/// its figure or the card itself is pointed at).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum TopCard {
     People,
@@ -1316,6 +1317,8 @@ pub struct Session {
     /// and its box.
     pub(crate) top_card: Option<TopCard>,
     top_card_hover: std::cell::Cell<Option<TopCard>>,
+    /// The people's card shown on hover (`TopCard`), over the one open.
+    people_hover: bool,
     top_card_x: std::cell::Cell<i32>,
     top_card_box: std::cell::Cell<Option<(i32, i32, i32, i32)>>,
     /// The people's card's last line clicked: the view to where the latest
@@ -1587,6 +1590,7 @@ impl Session {
             top_necro: Default::default(),
             top_card: None,
             top_card_hover: Default::default(),
+            people_hover: false,
             top_card_x: Default::default(),
             top_card_box: Default::default(),
             loss_turn: 0,
@@ -2467,8 +2471,15 @@ impl Session {
         let on_counts = input.status && input.my < TOP_BAR + 4 + art::SIGN_ICON + 6;
         let on_wave = (self.game.next_raid().is_some() && inside(wave_plaque(fw as i32))) || inside(war_map_button(fw as i32));
         let on_wall_box = self.wall_box.get().is_some_and(|(x, y, w, h)| (x..x + w).contains(&input.mx) && (y..y + h).contains(&input.my));
-        let top_card_box = self.top_card_box.get().filter(|_| self.top_card.is_some());
+        let shown_card = self.shown_card();
+        let top_card_box = self.top_card_box.get().filter(|_| shown_card.is_some());
         let on_top_card = top_card_box.is_some_and(|r| inside(r));
+        // The people's card while its figure, or the card shown under it
+        // (from the bar's foot down, and left to the figure's edge, for the
+        // card may stand right of it, beside the left-hand buttons), is
+        // pointed at.
+        let on_people_card = shown_card == Some(TopCard::People) && top_card_box.is_some_and(|(x, y, w, h)| (x.min(self.top_card_x.get())..x + w).contains(&input.mx) && (2 + PLAQUE_H..y + h).contains(&input.my));
+        self.people_hover = (self.top_card_hover.get() == Some(TopCard::People) && input.my < 2 + PLAQUE_H) || on_people_card;
         let over_ui = on_wall_box || on_top_card || on_stats || hover.is_some() || input.my < TOP_BAR || on_wave || on_counts || on_people || on_orders || bands.iter().any(|&b| over(b)) || self.card_grab.is_some() || on_war || on_army || on_detail || on_note.is_some() || on_side.is_some() || on_mini;
         // A town plan slider held and dragged follows the mouse.
         if let (true, false, Some(act @ (army::ArmyAct::Share(..) | army::ArmyAct::Roads(..) | army::ArmyAct::Zone(..) | army::ArmyAct::Crew(..)))) = (input.left_down, input.left_pressed, army_hit) {
@@ -2476,12 +2487,13 @@ impl Session {
         }
         if input.left_pressed {
             // A top bar card's figure clicked: its card opened, or shut; a
-            // click anywhere else shuts it - on the people's last line, after
-            // taking the view to where the latest loss was, again to the one
+            // click anywhere else shuts it. The people's last line clicked
+            // takes the view to where the latest loss was, again to the one
             // before.
             let was = self.top_card.take();
-            // (What was pointed at when last drawn, if the mouse is still in the bar.)
-            match self.top_card_hover.get().filter(|_| input.my < 2 + PLAQUE_H) {
+            // (What was pointed at when last drawn, if the mouse is still in
+            // the bar; the people's card is on hover.)
+            match self.top_card_hover.get().filter(|&c| c != TopCard::People && input.my < 2 + PLAQUE_H) {
                 Some(c) => {
                     self.top_card = (was != Some(c)).then_some(c);
                     // (One thing open under the bar at a time.)
@@ -2492,7 +2504,7 @@ impl Session {
                 None if on_top_card => {
                     self.top_card = was;
                     let losses = &self.game.losses;
-                    if let (Some(TopCard::People), Some((_, y, ..)), false) = (was, top_card_box, losses.is_empty()) {
+                    if let (Some(TopCard::People), Some((_, y, ..)), false) = (shown_card, top_card_box, losses.is_empty()) {
                         let card = self.top_card_of(TopCard::People);
                         if card.row_at(y, input.my) == Some(card.rows.len() - 1) {
                             let l = losses[losses.len() - 1 - self.loss_turn % losses.len()];
@@ -4428,6 +4440,11 @@ impl Session {
         }
     }
 
+    /// The top bar's card shown: the people's while pointed at, else the one open.
+    fn shown_card(&self) -> Option<TopCard> {
+        if self.people_hover { Some(TopCard::People) } else { self.top_card }
+    }
+
     /// A card of the top bar's (`TopCard`), in pictures, the words in their
     /// tips (the owner, 2026-11-29: "with icons as much as possible").
     fn top_card_of(&self, which: TopCard) -> card::Card {
@@ -5651,7 +5668,7 @@ impl Session {
         let d = &g.daily;
         // The first four open a card of their own on a click, not on hover
         // (the owner, 2026-11-29: `TopCard`) - the available workers the
-        // work order. (The grown-ups, the soldiers among them: one who joins
+        // work order; the people's on hover since 2026-12-10. (The grown-ups, the soldiers among them: one who joins
         // the army is not lost - the owner, 2026-11-26; the children in the
         // card alone since 2026-12-03.)
         let mut people = vec![(TopPic::Pic(art::Pic::People), (census.adults + g.soldiers.len()).to_string(), by_change(d.adults_change as i64), Tip::Card(TopCard::People))];
@@ -5827,7 +5844,7 @@ impl Session {
                 // bright while what it opens is open (the owner, 2026-11-29,
                 // later: only on hover).
                 let open = match item_tip {
-                    Tip::Card(c) => self.top_card == Some(*c),
+                    Tip::Card(c) => self.shown_card() == Some(*c),
                     Tip::Goods(goods) => self.detail.as_ref() == Some(goods),
                     Tip::Click => self.orders,
                     Tip::Lines(_) => false,
@@ -6156,7 +6173,7 @@ impl Session {
     fn draw_top_tips(&self, frame: &mut Frame, tips: TopTips) {
         let (fw, fh) = (frame.w as i32, frame.h as i32);
         // The top bar's card open, under its figure, and its marks' tips.
-        let open = self.top_card.map(|c| {
+        let open = self.shown_card().map(|c| {
             let card = self.top_card_of(c);
             let (w, h) = card.size();
             // (Clear of the left-hand buttons, as the goods' tables - unless
@@ -6831,12 +6848,12 @@ mod tests {
         assert!(town(&s).is_some() && s.people, "clicked: kept open");
     }
 
-    /// The people figure at the top bar's left opens its card on a click,
-    /// not on hover (the owner, 2026-11-29); its last line clicked takes the
-    /// view to where the latest loss was; Esc closes it, and so does a click
-    /// anywhere else.
+    /// The people figure at the top bar's left shows its card on hover (the
+    /// owner, 2026-12-10; on a click till then): kept while the mouse moves
+    /// onto the card, whose last line clicked takes the view to where the
+    /// latest loss was; gone once neither is pointed at.
     #[test]
-    fn the_people_open_their_card_on_a_click() {
+    fn the_people_show_their_card_on_hover() {
         use crate::sim::building::Pose;
         use crate::sim::remember::{Loss, Lost};
         let mut game = Game::with_world(crate::world::World::blank(512), 3);
@@ -6856,21 +6873,23 @@ mod tests {
             s.top_card_hover.get() == Some(TopCard::People)
         });
         let people = people.expect("the people in the top bar");
-        assert!(s.top_card.is_none() && s.top_goods.borrow().is_none(), "nothing on hover");
+        go(&mut s, people, false, vec![]);
+        assert_eq!(s.shown_card(), Some(TopCard::People), "shown on hover");
         go(&mut s, people, true, vec![]);
         go(&mut s, people, false, vec![]);
-        assert_eq!(s.top_card, Some(TopCard::People), "a click opens it");
+        assert!(s.top_card.is_none() && s.shown_card() == Some(TopCard::People), "a click pins nothing");
         let (x, y, cw, ch) = s.top_card_box.get().expect("drawn");
         assert!(x >= beside_side_buttons(), "clear of the left-hand buttons");
         let card = s.top_card_of(TopCard::People);
         let last = (y..y + ch).find(|&my| card.row_at(y, my) == Some(card.rows.len() - 1)).expect("its last line");
+        go(&mut s, (people.0, y + 4), false, vec![]);
+        assert_eq!(s.shown_card(), Some(TopCard::People), "kept straight under the figure");
+        go(&mut s, (x + cw / 2, last), false, vec![]);
+        assert_eq!(s.shown_card(), Some(TopCard::People), "kept on the card");
         go(&mut s, (x + cw / 2, last), true, vec![]);
-        assert_eq!(((s.cam.x, s.cam.y), s.top_card), ((100.0, 400.0), Some(TopCard::People)), "the view at the loss, the card open");
-        go(&mut s, (x + cw / 2, last), false, vec![Key::Cancel]);
-        assert!(s.top_card.is_none(), "Esc closes it");
-        go(&mut s, people, true, vec![]);
-        go(&mut s, (300, 200), true, vec![]);
-        assert!(s.top_card.is_none(), "a click elsewhere too");
+        assert_eq!(((s.cam.x, s.cam.y), s.shown_card()), ((100.0, 400.0), Some(TopCard::People)), "the view at the loss, the card shown");
+        go(&mut s, (300, 200), false, vec![]);
+        assert!(s.shown_card().is_none(), "gone off it");
         // On a tall screen (a 4K one's UI) it ends above those buttons:
         // flush with the bar's left edge (the owner, 2026-12-02).
         let (mut world, mut ui) = (Frame::new(960, 540), Frame::layer(960, 540, crate::config::UI_DETAIL));
