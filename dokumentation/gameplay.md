@@ -2634,7 +2634,9 @@ burns only the fuel its own people have carried home: it keeps up to 30 logs' wo
 enough for autumn and winter, and from summer on, while there is room for a load, its grown-ups - and its
 children past half their childhood - bring a load home from a store of an evening, wood while
 the store has any, else coal (a lump of coal heats like two logs, three till 2026-12-03; since 2026-11-19 the coal is
-left for the furnaces and forges first). Its card, when it is clicked, shows its fuel. A heated
+left for the furnaces and forges first). A load for the house still carried come morning - the walk
+home cut short - goes home first (since 2026-12-10: sent to a store with it, which takes no home
+load, one turned round at a storage yard's middle all day). Its card, when it is clicked, shows its fuel. A heated
 house keeps its roof clear of snow and its chimney smoking; an empty or unheated one is dusted
 white - lightly, so the roof's colour and the shading of its faces still show. A fire pit without wood goes dark.
 

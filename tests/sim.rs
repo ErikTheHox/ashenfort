@@ -17367,3 +17367,31 @@ fn painted_rails_and_work_floors_are_left_to_the_window() {
         assert!(shut.is_empty(), "{kind:?}: the frame did not leave its rail open at {shut:?}");
     }
 }
+
+/// Fuel for the house still carried by day - the evening's walk home cut
+/// short - goes home and into the house; before (the owner's save,
+/// 2026-12-10) a store would not take it and the villager was sent to one
+/// with it over and over, turning round at its door all day.
+#[test]
+fn a_home_load_carried_by_day_goes_home() {
+    let mut game = bare_game(91);
+    game.clock.tick = (DAY_TICKS as f32 * 0.45) as u64;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let yard = game.place_built(pose(Kind::StorageYard, 330.0, 300.0, 0.0, -1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 160.0, 320.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(2);
+    game.set_stock(Cargo::Food, 200);
+    run(&mut game, 1);
+    let door = game.buildings[yard as usize].as_ref().unwrap().door_px();
+    let k = game.npcs.iter().position(|n| n.adult(game.clock.day())).expect("a grown-up");
+    game.npcs[k].home = house;
+    game.buildings[house as usize].as_mut().unwrap().input = 0;
+    let n = &mut game.npcs[k];
+    (n.x, n.y, n.at, n.dest, n.state, n.timer) = (door.0, door.1, yard, yard, ashenfort::sim::npc::State::Wait, 0);
+    (n.cargo, n.carry, n.home_load, n.drop) = (Cargo::Wood, 10, true, u16::MAX);
+    n.path.clear();
+    run(&mut game, DAY_TICKS / 6);
+    let n = &game.npcs[k];
+    assert!(n.carry == 0 && !n.home_load, "still carrying {} {:?} home ({:?})", n.carry, n.cargo, n.state);
+    assert!(game.buildings[house as usize].as_ref().unwrap().input > 0, "the wood in the house");
+}

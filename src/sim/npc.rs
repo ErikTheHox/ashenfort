@@ -2502,6 +2502,15 @@ impl Game {
                         }
                     }
                 } else
+                // Fuel or food for the house still carried by day - the
+                // evening's walk home cut short - goes home: a store will
+                // not take it (`unload` leaves a home load be), and one sent
+                // to a store with it walked to the door and back for good
+                // (the owner's save, 2026-12-10).
+                if n.home_load && n.carry > 0 {
+                    n.reason = super::explain::Reason::HomeLoad;
+                    Want::Home
+                } else
                 // A hauler carries a load on to where it is wanted. Else, to a
                 // store: with a load, or for a sack the workshop is out of.
                 if n.carry > 0 && n.drop != NONE {
