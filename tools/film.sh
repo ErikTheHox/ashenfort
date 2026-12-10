@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A war film of the painted world, with its sound, and the short loop cut from it:
 #
-#   tools/film.sh NAME [OUT] [GAME]     NAME: war-star, war-giants, war-siege (`ashenfort --film`)
+#   tools/film.sh NAME [OUT] [GAME]     NAME: war-star, war-giants, war-town (`ashenfort --film`)
 #                                       OUT: default shots/film; GAME: the built game
 #
 #   1. The game films itself in its window, off screen (needs xvfb-run):
@@ -21,7 +21,7 @@
 # prints what the town lost: a take that is not a victory is thrown away.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NAME="${1:?which film: war-star, war-giants, war-siege}"
+NAME="${1:?which film: war-star, war-giants, war-town}"
 OUT="${2:-shots/film}"
 GAME="${3:-$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')/release/ashenfort}"
 command -v ffmpeg >/dev/null || { echo "ffmpeg not found" >&2; exit 1; }
@@ -69,7 +69,7 @@ printf '%s' "$sfx
 rm -f "$OUT/$NAME-filter.txt"
 "${FF[@]}" -i "$OUT/$NAME.mp4" -c:v libvpx-vp9 -crf 36 -b:v 0 -row-mt 1 -c:a libopus -b:a 96k "$OUT/$NAME.webm"
 
-"${FF[@]}" -ss "$(calc "$(start fortress) + 2.5")" -i "$OUT/$NAME-silent.mp4" -frames:v 1 -q:v 3 "$OUT/$NAME-poster.jpg"
+"${FF[@]}" -ss 2.5 -i "$OUT/$NAME-silent.mp4" -frames:v 1 -q:v 3 "$OUT/$NAME-poster.jpg"
 
 "${FF[@]}" -ss "$(start slaughter)" -t "$(len slaughter)" -i "$OUT/$NAME-silent.mp4" -an \
   -vf "scale=960:540:flags=lanczos,fps=30" -c:v libx264 -preset slow -crf 25 -pix_fmt yuv420p -movflags +faststart "$OUT/$NAME-loop.mp4"
