@@ -1,6 +1,6 @@
 # Token usage
 
-Counted 2026-12-10 11:59 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
+Counted 2026-12-10 12:00 by `token-usage.py` from `token-usage.csv`: every model request of the Claude Code
 sessions that worked in a `ashenfort-place` folder, on every machine that has run the script,
 covering 2026-12-06T08:49:14.760Z to 2026-12-10T10:59:35.387Z (UTC).
 Each model request is counted once (by message id). The request still in progress when this

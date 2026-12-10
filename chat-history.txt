@@ -6397,3 +6397,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-10 09:20 UTC  PR #416: A home load carried by day goes home - no more circling at a storage yard's middle
 2026-12-10 10:09 UTC  PR #417: Chat history - build the latest version: main with PR #416 built here
 2026-12-10 10:11 UTC  PR #418: Chat history - build the latest version: main built again, nothing new since PR #416
+2026-12-10 11:00 UTC  PR #419: Placing - why it is refused shown on the ghost, what is in the way marked yellow; loose things built over; a door keeps only its step
