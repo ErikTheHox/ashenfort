@@ -509,7 +509,8 @@ pieces.) Films are handed to `ffmpeg` frame by frame, as the trailer is
 |---|---|
 | `check` | A look at the filming itself: the promotion town on its fifth day close and from afar, walled and come at, in four pictures and three seconds of film |
 | `parts` | The star fortress of the war films whole, a tip of it close, its host before it and the fight in pictures 300 ticks apart |
-| `promo` | The promotion pictures for the website, painted, 1920 x 1080 each (about 25 minutes): `promo`'s town through its year (`grow-1` to `grow-4`, `farm`, `market`, `night`, `autumn`, `valley`), walled and manned (`wall`, `wall-close`), in snow (`winter`, `winter-night`), as it is played (`play`, the interface over it), the title's town (`title`), the card (`card`, 1200 x 628); and of the dead only victory (the owner, 2026-11-30) - the war films' star fortress (`fortress`, `fortress-tip`, `fortress-east`) and its two battles, a picture every 200 ticks from afar and close (`star-NNNN`, `giants-NNNN`, `-close`) with the field after (`star-field`, `giants-field`), to choose from; each printed with what the town had lost by then. The maps stay `--scenario promo`'s (`map-*`): the game's map |
+| `promo` | The promotion pictures for the website, painted, 1920 x 1080 each (about 30 minutes; `promo-town` and `promo-war` make its two halves alone): `promo`'s town through its year (`grow-1` to `grow-4`, `farm`, `market`, `night`, `autumn`, `valley`), walled and manned (`wall`, `wall-close`), in snow (`winter`, `winter-night`), as it is played (`play`, the interface over it), the title's town (`title`), the card (`card`, 1200 x 628); and of the dead only victory (the owner, 2026-11-30) - the war films' star fortress (`fortress`, `fortress-tip`, `fortress-east`) and its two battles, a picture every 200 ticks from the 400th, from afar and close (`star-NNNN`, `giants-NNNN`, `-close`) with the field after (`star-field`, `giants-field`), to choose from; each printed with what the town had lost by then. The maps stay `--scenario promo`'s (`map-*`): the game's map |
+| `war-star`, `war-giants` | The war films, about 38 seconds each (some 12 minutes to make): the fortress whole and its wall close, the host on its way, the killing ground from afar and close, the giants, the field after and the fortress whole again. The film prints what the town lost: a take that is not a victory is thrown away. `tools/film.sh NAME OUT` makes one with its sound - the game's music, the cannon and the bursts where they are seen - as `NAME.mp4` and `.webm`, with a poster and a silent loop of the shot `slaughter` |
 
 **The war films' fortress** (`film::fortress`, the owner, 2026-12-10: "large scale war auto
 genrated wit hdefenses and even star defenses with moats and pikes, with massive army attack
@@ -521,12 +522,14 @@ length, stairs, a moat and stakes along all of it (laid after the towers: a towe
 of the wall, where a moat dug first is in its way), thunder mortars inside the corners, a
 garrison inside each tip with companies of 60 bowmen (sent up where the wall has room), and
 the trees felled out to where the dead rise. The towers' stores are kept full
-(`Game::fill_tower_ammo`). `film::host` raises a host in ranks, its giants behind;
+(`Game::fill_tower_ammo`). The clock is left at the morning of the clearest of the next twenty
+days (no rain, the least cloud): under a heavy sky the painted world is too dark to see the
+dead in. `film::host` raises a host in ranks, its giants behind;
 `film::battle` names the battles:
 
 | Battle | The fortress | The dead |
 |---|---|---|
-| `star` | 100 houses; a star of 6 tips 260 px deep; 9 works a length, 6 mortars a corner | 1,260 in 14 ranks and 12 giants from the east |
+| `star` | 100 houses; a star of 6 tips 260 px deep; 9 works a length, 6 mortars a corner | 2,560 in 16 ranks and 24 giants from the east |
 | `giants` | the same | 240 in 4 ranks and 100 giants from the east |
 | `ring` | 300 houses; a ring | 600 and 8 giants from each of the four sides |
 

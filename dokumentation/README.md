@@ -140,7 +140,7 @@ src/scene.rs           the title screen's scene
 src/headless.rs        scripted scenarios that write PNG screenshots
 src/promo.rs           the promotion pictures for the website (`--scenario promo`)
 src/trailer.rs         the trailer: the game filming itself (`--scenario trailer`, `tools/trailer.sh`)
-src/film.rs            films and pictures of the painted world, drawn by the window (`--film NAME`); the war films' fortress and battles (`--scenario war`)
+src/film.rs            films and pictures of the painted world, drawn by the window (`--film NAME`); the war films' fortress and battles (`--scenario war`, `tools/film.sh`)
 
 src/sim/mod.rs         game state, tick, placing buildings, stores
 src/sim/building.rs    building kinds, footprints, costs, staged construction

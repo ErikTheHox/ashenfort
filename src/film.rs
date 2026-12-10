@@ -505,6 +505,13 @@ pub fn fortress(works: Works) -> Option<(Box<Session>, War)> {
     for _ in 0..FAR_REFRESH_TICKS + FAR_INSTALL_DELAY + 900 {
         game.tick();
     }
+    // A clear morning: the first of the next twenty days with no rain and
+    // the least cloud from its morning to its evening.
+    let sky = |d: u32| (7..=19).map(|k| crate::time::Clock { tick: d as u64 * DAY_TICKS as u64 + (k as f32 * 0.04 * DAY_TICKS as f32) as u64 }.weather()).fold(0.0f32, |a, w| a.max(w.cloud + w.rain * 10.0 + w.wet * 10.0));
+    let today = game.clock.day();
+    let day = (today + 1..today + 21).min_by(|&a, &b| sky(a).total_cmp(&sky(b))).unwrap_or(today + 1);
+    game.clock.tick = day as u64 * DAY_TICKS as u64 + (DAY_TICKS as f32 * 0.30) as u64;
+    println!("day {day}: the sky's cloud at most {:.2}", sky(day));
     let count = |kind: Kind| game.buildings.iter().flatten().filter(|b| b.built && b.kind() == kind).count();
     println!("the fortress: {} people, {} houses, the town reaching {reach:.0} px; a wall of {} points out to {far:.0} px, {} gatehouses, {} cannon towers, {} towers, {} ballistas, {} thunder mortars; {} soldiers, {} up on the wall ({posted} companies sent)", game.pop, count(Kind::House), pts.len(), game.lines[line as usize].as_ref().map_or(0, |l| l.gates.len()), count(Kind::CannonTower), count(Kind::Tower), count(Kind::Ballista), count(Kind::ThunderMortar), game.soldiers.len(), game.soldiers.iter().filter(|s| s.up.is_some()).count());
     let session = Session::with_game(game, Camera { x: hall.0, y: hall.1, zoom: 1 });
@@ -543,6 +550,28 @@ pub fn dead(game: &Game) -> (usize, usize) {
 
 /// What a battle has cost the town: the wall's sections, gatehouses and
 /// towers standing, buildings burnt, villagers killed, soldiers fallen.
+/// How many of the dead are inside the wall: within its points, each drawn
+/// 24 px in towards the hall (one on the wall itself is not inside yet).
+pub fn within(game: &Game, war: &War) -> usize {
+    let pull = |p: P| {
+        let (dx, dy) = (war.hall.0 - p.0, war.hall.1 - p.1);
+        let d = dx.hypot(dy).max(1.0);
+        (p.0 + dx / d * 24.0, p.1 + dy / d * 24.0)
+    };
+    let ring: Vec<P> = if war.inner.is_empty() { war.tips.iter().map(|&p| pull(p)).collect() } else { war.tips.iter().zip(&war.inner).flat_map(|(&a, &b)| [pull(a), pull(b)]).collect() };
+    let inside = |x: f32, y: f32| {
+        let mut odd = false;
+        for (k, &(ax, ay)) in ring.iter().enumerate() {
+            let (bx, by) = ring[(k + 1) % ring.len()];
+            if (ay > y) != (by > y) && x < ax + (bx - ax) * (y - ay) / (by - ay) {
+                odd = !odd;
+            }
+        }
+        odd
+    };
+    game.skeletons.iter().filter(|s| inside(s.x, s.y)).count()
+}
+
 pub fn harm(game: &Game, war: &War) -> (usize, u32, u32, u32) {
     let standing = game.lines[war.line as usize].as_ref().map_or(0, |l| l.sections.iter().chain(&l.gates).chain(&l.towers).filter(|&&i| game.buildings.get(i as usize).is_some_and(|b| b.is_some())).count());
     (standing, game.burnt, game.killed, game.fallen)
@@ -566,7 +595,7 @@ pub fn battle(name: &str) -> Option<Battle> {
     // (houses, tips, deep, works, companies, mortars; wide, ranks, giants, out beyond the wall, sides)
     let (houses, tips, deep, works, companies, mortars, wide, ranks, giants, out, sides) = match name {
         // A star with a moat and stakes, the dead from the east.
-        "star" => (100, 6, 260, 9, 3, 6, 90, 14, 12, 500, 1),
+        "star" => (100, 6, 260, 9, 3, 6, 160, 12, 12, 500, 1),
         // A ring with its towers, come at from all four sides.
         "ring" => (300, 0, 0, 1, 1, 1, 60, 10, 8, 500, 4),
         // Giants above all: a hundred of them behind a thin screen.
@@ -581,16 +610,15 @@ pub fn battle(name: &str) -> Option<Battle> {
 }
 
 impl Battle {
-    /// The fortress made and the hosts risen, at mid-morning.
+    /// The fortress made and the hosts risen.
     pub fn begin(&self) -> Option<(Box<Session>, War)> {
         let (mut session, war) = fortress(self.works)?;
         self.rise(&mut session.game, &war);
         Some((session, war))
     }
 
-    /// The hosts risen before the fortress, at mid-morning.
+    /// The hosts risen before the fortress (on the clear morning `fortress` left it at).
     pub fn rise(&self, game: &mut Game, war: &War) {
-        game.clock.tick = (game.clock.day() as u64 + 1) * DAY_TICKS as u64 + (DAY_TICKS as f32 * 0.40) as u64;
         for (k, &(to, out, wide, ranks, giants)) in self.hosts.iter().enumerate() {
             host(game, war.hall, to, war.far + out, wide, ranks, giants, 100_000 + k as u32 * 20_000, 99 + k as u32);
         }
@@ -616,7 +644,7 @@ pub fn tune(args: &crate::headless::Args) {
         if tick % 200 == 199 {
             let ((all, giants), (standing, burnt, killed, fallen)) = (dead(game), harm(game, &war));
             let near = game.skeletons.iter().map(|s| (s.x - war.hall.0).hypot(s.y - war.hall.1)).fold(f32::MAX, f32::min);
-            println!("  {:>5}: {all:>5} dead, {giants:>3} giants, the nearest {near:>5.0} px from the hall; {} soldiers, {fallen} fallen; the wall {standing} of {whole}, {burnt} burnt, {killed} killed; {} slain; {:.1} ms a tick", tick + 1, game.soldiers.len(), game.slain, t0.elapsed().as_secs_f64() * 1000.0 / (tick + 1) as f64);
+            println!("  {:>5}: {all:>5} dead, {giants:>3} giants, the nearest {near:>5.0} px from the hall; {} soldiers, {fallen} fallen; the wall {standing} of {whole}, {burnt} burnt, {killed} killed, {} of the dead inside; {} slain; {:.1} ms a tick", tick + 1, game.soldiers.len(), within(game, &war), game.slain, t0.elapsed().as_secs_f64() * 1000.0 / (tick + 1) as f64);
             // (`AF_SHOTS=1`: a picture of the middle of the dead every 400 ticks, a pixel to two of the world's.)
             if std::env::var("AF_SHOTS").is_ok() && tick % 400 == 399 && all > 0 {
                 let (x, y) = game.skeletons.iter().fold((0.0, 0.0), |a, s| (a.0 + s.x / all as f32, a.1 + s.y / all as f32));
@@ -636,8 +664,12 @@ fn run(name: &str, stage: &mut Stage) -> std::io::Result<()> {
     match name {
         "check" => check(stage),
         "parts" => parts(stage),
-        "promo" => stills(stage),
-        _ => Err(std::io::Error::other("no such film (check, parts, promo)")),
+        "promo" => stills(stage, true, true),
+        "promo-town" => stills(stage, true, false),
+        "promo-war" => stills(stage, false, true),
+        "war-star" => war(stage, "war-star", "star", "The dead are coming"),
+        "war-giants" => war(stage, "war-giants", "giants", "A hundred giants"),
+        _ => Err(std::io::Error::other("no such film (check, parts, promo, promo-town, promo-war, war-star, war-giants)")),
     }
 }
 
@@ -701,7 +733,17 @@ fn parts(stage: &mut Stage) -> std::io::Result<()> {
 /// (`fortress`, whole and close) and its two battles, a row of pictures of
 /// each to choose from (`star-NNNN`, `giants-NNNN`, each also `-close`) and
 /// the field after (`-field`). The maps are `promo`'s still: the game's map.
-fn stills(stage: &mut Stage) -> std::io::Result<()> {
+fn stills(stage: &mut Stage, town: bool, war: bool) -> std::io::Result<()> {
+    if town {
+        town_stills(stage)?;
+    }
+    if war {
+        war_stills(stage)?;
+    }
+    Ok(())
+}
+
+fn town_stills(stage: &mut Stage) -> std::io::Result<()> {
     use promo::Of;
     // (`promo`'s views were of a frame 480 px across: its 1 and 2 are both
     // the nearest the painted world shows, 960 px; its valley from twice as far.)
@@ -765,12 +807,16 @@ fn stills(stage: &mut Stage) -> std::io::Result<()> {
     stage.played(&mut shown, at, Zoom::Close, "play")?;
     drop(shown);
     moments(stage, &mut session, hall, &promo::WINTER)?;
-    drop(session);
+    Ok(())
+}
+
+fn war_stills(stage: &mut Stage) -> std::io::Result<()> {
     // The war: a fortress made by itself, a star with its moat and stakes
     // (`fortress`), whole and close; then its battle (`battle`), a picture
-    // every 200 ticks from where the dead are thickest, and the field after;
-    // and the giants' battle the same.
-    for name in ["star", "giants"] {
+    // every 200 ticks from the 400th from where the dead are thickest, and the field after;
+    // and the giants' battle the same (`AF_BATTLE`: that one alone).
+    let only = std::env::var("AF_BATTLE").ok();
+    for name in ["star", "giants"].into_iter().filter(|n| only.as_deref().is_none_or(|o| o == *n)) {
         let Some(battle) = battle(name) else { continue };
         let Some((mut session, war)) = fortress(battle.works) else { continue };
         if name == "star" {
@@ -787,14 +833,14 @@ fn stills(stage: &mut Stage) -> std::io::Result<()> {
             }
             session.game.tick();
             let (all, giants) = dead(&session.game);
-            if tick % 200 == 0 && tick >= 1000 && all > 0 {
+            if tick % 200 == 0 && tick >= 400 && all > 0 {
                 last = session.game.skeletons.iter().fold((0.0, 0.0), |a, s| (a.0 + s.x / all as f32, a.1 + s.y / all as f32));
                 stage.picture(&mut session, last, Zoom::Out(1), &format!("{name}-{tick:04}"))?;
                 // (Close: on the one of them nearest the town.)
                 let front = session.game.skeletons.iter().min_by(|a, b| (a.x - war.hall.0).hypot(a.y - war.hall.1).total_cmp(&(b.x - war.hall.0).hypot(b.y - war.hall.1))).map_or(last, |s| (s.x + 120.0, s.y));
                 stage.picture(&mut session, front, Zoom::Close, &format!("{name}-{tick:04}-close"))?;
                 let (standing, burnt, killed, fallen) = harm(&session.game, &war);
-                println!("{name}-{tick:04}: {all} of the dead, {giants} giants, {} slain; {fallen} soldiers fallen, the wall {standing} of {whole}, {burnt} burnt, {killed} killed", session.game.slain);
+                println!("{name}-{tick:04}: {all} of the dead, {giants} giants, {} slain; {fallen} soldiers fallen, the wall {standing} of {whole}, {burnt} burnt, {killed} killed, {} of the dead inside", session.game.slain, within(&session.game, &war));
             }
             if all == 0 {
                 break;
@@ -803,4 +849,78 @@ fn stills(stage: &mut Stage) -> std::io::Result<()> {
         stage.picture(&mut session, last, Zoom::Out(1), &format!("{name}-field"))?;
     }
     Ok(())
+}
+
+/// A war film (`war-star`, `war-giants`): the fortress of the battle
+/// `fight` from afar and along its wall, its host on the march (`coming`
+/// over it), the killing ground from afar and close, the field after, and
+/// the fortress whole again with the site's address - about 35 s. Victory
+/// only: what the town lost is printed at the end, to throw the take away by.
+fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str) -> std::io::Result<()> {
+    let none = || std::io::Error::other("no such battle, or no room for its fortress");
+    let battle = battle(fight).ok_or_else(none)?;
+    let (mut session, war) = fortress(battle.works).ok_or_else(none)?;
+    let (whole, hall) = (harm(&session.game, &war).0, war.hall);
+    let (wide, wall, march, far, close, giants, field, end) = (secs(4.5), secs(4.5), secs(4.0), secs(5.0), secs(7.0), secs(5.0), secs(3.5), secs(5.5));
+    const DISSOLVE: u32 = secs(1.5);
+    let mut film = Film::new(stage, name, wide + wall + march + far + close + giants + field + end - DISSOLVE)?;
+    // 1. The fortress whole, the view drifting east; then along its wall
+    // by the east's northern tip.
+    film.shot(stage, "fortress", &mut session, wide, 1.0, Zoom::Out(2), |_, t| (hall.0 - 150.0 + 300.0 * t, hall.1), &[("Ashenfort", 270, 8, GOLD), ("The end of the world, and a town", 560, 3, PAPER)], (true, true))?;
+    let (a, b) = (war.tips[1], war.inner[1]);
+    film.shot(stage, "wall", &mut session, wall, 1.0, Zoom::Close, |_, t| (a.0 + (b.0 - a.0) * (0.15 + 0.6 * t) + 60.0, a.1 + (b.1 - a.1) * (0.15 + 0.6 * t)), &caption("Moats, stakes and black powder"), (true, true))?;
+    // 2. The host on its way, close: its ranks, its giants behind.
+    battle.rise(&mut session.game, &war);
+    let mut ticks = 0u32;
+    let mut run = |session: &mut Box<Session>, till: u32| {
+        while ticks < till && !session.game.skeletons.is_empty() {
+            if ticks.is_multiple_of(100) {
+                session.game.fill_tower_ammo();
+            }
+            session.game.tick();
+            ticks += 1;
+        }
+    };
+    // (The middle of the dead, or of their giants while any stand.)
+    let middle = |g: &Game, giants: bool| {
+        let of = |giants: bool| {
+            let those = || g.skeletons.iter().filter(move |s| !giants || s.kind == crate::sim::dead::DeadKind::Giant);
+            let n = those().count() as f32;
+            (n > 0.0).then(|| those().fold((0.0, 0.0), |a, s| (a.0 + s.x / n, a.1 + s.y / n)))
+        };
+        of(giants).or_else(|| of(false)).unwrap_or(hall)
+    };
+    // (Those of the dead nearest the hall: where the fight is.)
+    let front = |g: &Game| g.skeletons.iter().min_by(|a, b| (a.x - hall.0).hypot(a.y - hall.1).total_cmp(&(b.x - hall.0).hypot(b.y - hall.1))).map_or(hall, |s| (s.x, s.y));
+    run(&mut session, 350);
+    film.shot(stage, "march", &mut session, march, 1.0, Zoom::Close, |g, _| middle(g, false), &caption(coming), (true, true))?;
+    // 3. The killing ground: from afar, the star's tips on either side; close
+    // on those nearest the wall; then the giants.
+    run(&mut session, 900);
+    let at = front(&session.game);
+    let at = (at.0 + 250.0, at.1);
+    film.shot(stage, "far", &mut session, far, 2.0, Zoom::Out(1), |_, _| at, &[], (true, true))?;
+    let at = front(&session.game);
+    let at = (at.0 + 150.0, at.1);
+    film.shot(stage, "slaughter", &mut session, close, 1.5, Zoom::Close, |_, _| at, &[], (true, true))?;
+    let mut inside = within(&session.game, &war);
+    film.shot(stage, "giants", &mut session, giants, 1.0, Zoom::Close, |g, _| middle(g, true), &[], (true, true))?;
+    inside = inside.max(within(&session.game, &war));
+    // 4. The field after, and the fortress whole: nothing of it lost.
+    for _ in 0..3000 {
+        if session.game.skeletons.is_empty() {
+            break;
+        }
+        session.game.fill_tower_ammo();
+        for _ in 0..100 {
+            session.game.tick();
+        }
+        inside = inside.max(within(&session.game, &war));
+    }
+    film.hold = DISSOLVE;
+    film.shot(stage, "field", &mut session, field, 1.0, Zoom::Close, |_, _| at, &[], (true, true))?;
+    film.shot(stage, "end", &mut session, end, 1.0, Zoom::Out(2), |_, t| (hall.0 + 150.0 - 100.0 * t, hall.1), &[("Free. Open source.", 330, 6, GOLD), ("ashenfort.com", 580, 4, PAPER)], (true, false))?;
+    let ((left, _), (standing, burnt, killed, fallen)) = (dead(&session.game), harm(&session.game, &war));
+    println!("{name}: {} slain, {left} of the dead left; {fallen} soldiers fallen, the wall {standing} of {whole}, {burnt} burnt, {killed} killed, at most {inside} of the dead inside{}", session.game.slain, if standing < whole || burnt > 0 || killed > 0 || left > 0 || inside > 0 { " - NOT A VICTORY: THROW THE TAKE AWAY" } else { "" });
+    film.end(stage)
 }
