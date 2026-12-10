@@ -6386,3 +6386,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-09 18:56 UTC  PR #412: The axe's swing turned from behind the right shoulder to straight ahead, gathering speed, then lifted back - the pick's too, painted and in pixels
 2026-12-09 19:34 UTC  PR #413: No town guards: the town hall hires none, an older save's go back to ordinary work
 2026-12-10 08:31 UTC  PR #415: Chat history - pull latest and build it: main with PR #413 built here
+2026-12-10 09:20 UTC  PR #416: A home load carried by day goes home - no more circling at a storage yard's middle
