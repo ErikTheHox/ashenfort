@@ -189,6 +189,8 @@ pub(crate) fn fortify_at(game: &mut Game, hall: P, beyond: bool) -> Option<Fort>
     for g in gates {
         game.finish(g);
     }
+    // (Its wall stairs: a wall is laid with none.)
+    game.stairs_along(line, 96.0);
     for south in [-HALF * 0.45, HALF * 0.45] {
         let p = at(r - BOW * 0.25, south);
         let tower = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::Tower, x: p.0, y: p.1, dx: -1.0, dy: 0.0 });

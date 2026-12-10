@@ -38,7 +38,7 @@ Status: design, agreed piece by piece in conversation on 2026-11-16. Built in th
 |---|---|
 | Woodwright | Since 2026-11-26 (the owner): the militia's wooden spears (1 wood) and wooden shields (2 wood), a spear and a shield for each of the militia hired and waiting for them, and kept over for one company more (10) while the town hall has places free (a garrison till 2026-12-04; since 2026-11-30, the owner: a smaller reserve - for every free place in the garrisons that day, which drained a young town's wood; the militia halls' places till then). Open with a forester; the weaponsmith waits for one |
 | Weaponsmith | Shields (2 wood + 1 iron), swords (2 iron + 1 coal), iron armour (2 iron + 1 coal + 2 leather), each 4 hours of work (since 2026-12-02, the owner's: mail's leather new, a shield 1.6 hours and a sword or mail 3 before; a shield's leather that day was taken off again) - the iron arms only since 2026-11-26 (the wooden spears and shields went to the woodwright). Needs a woodwright and a brick kiln, and 30 bricks (`ARMS_BRICKS` 20, +30%, up to the next 5). Open as soon as what it needs stands - a smelter built, since 2026-11-29 (the iron step by step); no day waited for since 2026-12-01 (gameplay.md, *No building waits for a day*; from the first wave's day 2026-11-27 till then); mail from the start since 2026-12-01 (from the third wave's day till then) |
-| Fletcher (the arrowsmith; by name since 2026-11-26) | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time, and which are given iron heads once there is iron (since 2026-12-03, the owner's: 1 iron a sheaf, no wood). Bowmen shoot the iron-headed ones first. The arrowsmiths keep three quivers' worth in store for every bowman and every free place in the garrisons (no more places than a tenth of the people, or 10; `QUIVERS_IN_STORE`; one until 2026-11-21, when a long game ran out of arrows in its second autumn of raids), and another arrowsmith is founded while the stores hold under half of that. In war (`Game::at_war`) the town plan fills the war workshops' places first and shares the other hands by the plan (2026-11-21: five arrowsmiths stood empty for days while quivers ran dry). Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
+| Fletcher (the arrowsmith; by name since 2026-11-26) | Bows (2 wood), arrows in sheaves of 20 (1 iron + 1 wood) - with no iron, wooden arrows (1 wood), whose hits do harm only half the time, and which are given iron heads once there is iron (since 2026-12-03, the owner's: 1 iron a sheaf, no wood). Bowmen shoot the iron-headed ones first. The arrowsmiths keep three quivers' worth in store for every bowman and every free place in the garrisons, and bows for one company (10) at the town hall while it has places free (since 2026-12-07, as the woodwright's for the militia, so the villagers leave them be - not its arrows, whose wood put 110 on every young town's plan; an arrowsmith is founded once bowmen are called for at the hall, as without a garrison) (no more places than a tenth of the people, or 10; `QUIVERS_IN_STORE`; one until 2026-11-21, when a long game ran out of arrows in its second autumn of raids), and another arrowsmith is founded while the stores hold under half of that. In war (`Game::at_war`) the town plan fills the war workshops' places first and shares the other hands by the plan (2026-11-21: five arrowsmiths stood empty for days while quivers ran dry). Bolts for the ballistas (1 wood + 1 iron each), while there are ballistas: twice what their stores hold |
 | Leatherworker | Leather armour (2 leather, tanned from hides at the tannery) |
 | Armory | A large store for weapons, armour and arrows only; garrisons draw their kit from it first. Pulls arms and armour by default |
 | Arrow supply | A small store, as big as a market stall, for arrows only; pulls arrows by default |
@@ -120,8 +120,8 @@ building, lives there, and goes out and fights as one body. The idea of the feel
 other castle-building games; the rules are our own.
 
 - **Hiring a company:** in a garrison's own panel (click a garrison) set
-  the company's size with `-` and `+`, five at a click, up to 60, and press the `HIRE` on the
-  row of the troop wanted - swords and shields `> SWORDSMEN`, bows and arrows `> BOWMEN`; wooden spears and wooden shields `> MILITIA` on the town hall's ARMY tab, from the town's stores (since 2026-12-04; a
+  the company's size with `-` and `+`, five at a click (Shift ten, Ctrl 25, both all the way; on the town hall's ARMY tab one at a click, Ctrl five, Shift ten - since 2026-12-07, the owner's: "make town hall hire +- changes 1. ctr/shift do 5 or 10"), up to 60, and press the `HIRE` on the
+  row of the troop wanted - swords and shields `> SWORDSMEN`, bows and arrows `> BOWMEN`; wooden spears and wooden shields `> MILITIA` and bows and arrows `> BOWMEN` (since 2026-12-07, the owner's) on the town hall's ARMY tab, from the town's stores - the hall's bowmen are enlisted while the stores hold a quiver of arrows and fill theirs there once out (since 2026-12-04; a
   garrison's row from 2026-11-30, a militia hall's before; one `HIRE` before 2026-11-26, then `HIRE SWORDSMEN` and `HIRE
   BOWMEN` buttons for a while that day). Since 2026-11-24 (the owner's: "49 of 60 max - I want to set 60") a company
   can be 60 however many soldiers the garrison has out already - before, no more than the room
@@ -243,8 +243,15 @@ other castle-building games; the rules are our own.
     keeps its order there (an attack is called off: it holds there), facing the way it came.
     On the way it turns aside for none of the dead (since 2026-11-26, the owner's: raiders on
     guard rode on after flyers over a lake): its blades keep their places, striking only what
-    comes within reach, its bows shoot in passing; once there, its order again
-    (`Company::marching`).
+    comes within reach, its bows shoot in passing - stopping to (below); once there, its order
+    again (`Company::marching`).
+    **Bowmen stop to shoot** (since 2026-12-07, the owner's: "run stop shot, run stop shoot and so
+    on"), in every order: a company of bowmen that would walk on with the dead within a bow's reach
+    of its middle stands `BOW_HALT_TICKS` (20) for its bows to loose, then walks the rest of
+    `SHOOT_TICKS` (30), reloading on the way, and stands again (`Game::halts_to_shoot`). A bowman on
+    the ground walking - more than half a step that tick - does not shoot; shuffling in his place
+    as the line turns is standing (`fight`). Up on a wall or a tower as before. Chasing a giant
+    walking away, 15 bowmen loosed 447 arrows in 1,500 ticks against 450 shooting on the move.
     **With Ctrl held** (click or line; since 2026-12-04, the owner's) it fights what it meets on
     the way - the dead within a bow's reach (90 px) that it can walk straight to - and then goes on
     (`Company::sweeping`, `Command::Sweep`); onto a wall it only marches.
@@ -275,7 +282,8 @@ other castle-building games; the rules are our own.
     after each blow it fights as one sent with Ctrl, and goes on after (`Company::struck`). Its
     bows still shoot in passing.
     **Notices** (since 2026-12-05): a company struck out of the view - "1ST MILITIA UNDER ATTACK",
-    again only after 30 s unstruck - and a lair found ("A LAIR FOUND"); a click on one takes the
+    again only after 30 s unstruck (a lair found was told of too, "A LAIR FOUND", till 2026-12-08:
+    taken out, the owner's - "to low level"); a click on one takes the
     view there, and while it is up a red ring marks the place on the minimap, as for the dead's
     raid notice (`Session::war_notes`). As Age of Empires and StarCraft: told when attacked, not
     for every one of the dead seen.
@@ -314,9 +322,9 @@ other castle-building games; the rules are our own.
     or an order pressed calls the attack off (`Company::hunt`, `Game::keep_hunt`). A right drag that
     starts on one of the dead still draws a line.
   - A move onto a built wall puts the company **up on the wall**. It marches to the foot of the
-    nearest stair to where the wall was clicked (on the same unbroken stretch of wall), and its
-    soldiers climb the stair one after another, at half their pace, and walk along the walkway
-    to their places. They stand in files 4 px apart along the walkway, centred on the clicked
+    nearest stairs to where the wall was clicked (on the same unbroken stretch of wall), and its
+    soldiers climb them one after another, at half their pace - along the wall, from the flight's
+    foot to its head - and walk along the walkway to their places. They stand in files 4 px apart along the walkway, centred on the clicked
     point: on the walkway behind the battlements, the front line in the two rows nearest them, bowmen
     in the two behind (a company of only swordsmen or only bowmen stands four deep). They hold there
     whatever the order: they never climb down to chase. `ATTACK` or a move elsewhere brings them down
@@ -327,15 +335,15 @@ other castle-building games; the rules are our own.
     - **Further:** a bowman up on a wall shoots 1.25 times as far (112 px).
     - **Out of arrows** they come down for more to a store close behind the wall while the way
       is clear, and go back up (*Refilling*, since 2026-12-02; before, they stood empty).
-    - **Stairs** stand on the inside of every wall: one each side of a gatehouse put in as the
-      wall is laid, one near each end, and more between, so none is 96 px from the next (160
-      until 2026-11-26, the owner: "tighter" - about 66% more stairs on a long wall). Each
-      is 6 px along the wall and 6 px deep. A stair is left out where its steps or its foot would
-      be on a building, a fence, a bridge, an old road, water or rock. A gatehouse cut in by hand
-      takes out a stair where it goes and gets none of its own. Where a wall has none, **ramparts**
-      (`. 1`, 10 wood, since 2026-11-29) set one onto it where the wall is clicked:
-      the same stair, built by the villagers, used as the wall's own are
-      ([gameplay.md](gameplay.md), the building table).
+    - **Wall stairs** (`. 1`, 5 stone) are the way up, and the player sets every one (the
+      owner, 2026-12-07: "let all stairs be placed by the player to give him max freedom"): a
+      wall is laid with none. A flight of stone steps 14 px long lying along the wall's inner
+      face, where the wall is clicked; `F` turns it to rise the other way. A gatehouse or a
+      tower set over a flight takes it out. A wall with no stairs on a stretch cannot be manned
+      there ([gameplay.md](gameplay.md), the building table). (Till 2026-12-07 a wall was laid
+      with timber stairs of its own - one each side of a gatehouse, near each end, none 96 px
+      from the next - and ramparts, 10 wood, added one where it had none; an older save keeps
+      them, and they are climbed as they were.)
     - **Broken walkway:** only standing wall is walked - a gatehouse counts, a length going up or
       a broken section does not. A soldier whose place is beyond a gap comes down and goes up again
       by the company's stair. A soldier on a section that falls or is pulled down is on the ground
@@ -424,7 +432,7 @@ other castle-building games; the rules are our own.
       enough for it). While another company's camp stands, the haulers carry what the old one
       holds to that camp's kitchen tent or wood pile first (to the stores if none wants it)
       and take the old pieces down once empty; after the 6 days it all goes to the stores, and
-      what it still holds when it has rotted is set down in the stores, over their room if need be (since 2026-11-24, gameplay.md "The count": before, what no store had room for was lost two days on).
+      what it still holds when it has rotted is set down in the stores, over their room if need be (since 2026-11-24, gameplay.md "The count": before, what no store had room for was lost two days on). While it is kept it holds what it held: nothing is brought to it and no barn or yard gathering a good draws it from there - an errand that takes from any store with some (a market's, a workshop's) may still fetch a load (since 2026-12-06: before, a barn drew the meals out of an old kitchen tent and the haulers brought them straight back, to and fro for good).
     - **A camp that stays grows**, only for the look (nobody is stopped by it): on its third day
       a fence of stakes round it, with a gap toward the company's post; on its fifth a little
       watchtower of four posts and a platform at each watch post, where the watch stands at
@@ -556,7 +564,7 @@ other castle-building games; the rules are our own.
     with a spark on them for `HURT_TICKS` (5) - red on a soldier, gold on one of the dead. A bar over a
     company picked or fighting (within the last 5 seconds) says how much of its full strength it has
     (`Game::company_strength`): the blows its soldiers can still take, those fallen and not replaced
-    counted in. It stays down after a fight till its wounds heal: a soldier fed at midnight and
+    counted in. It hangs over the middle of the company's body - those within 80 px of its middle soldier - whoever has gone off for a meal or arrows (since 2026-12-06: over the middle of them all before, it hung far off a company with a few away). It stays down after a fight till its wounds heal: a soldier fed at midnight and
     resting - in the garrison, or asleep in a camp tent; not on watch - loses a wound a night (since
     2026-12-05, [genre-comparison.md](genre-comparison.md), item 4; they never healed before).
   - In the field the front line of swords and shields holds; the bowmen stand behind it and
@@ -572,7 +580,8 @@ other castle-building games; the rules are our own.
     One with ten wooden arrows changes them for iron-headed at any store they come by that has
     them, and leaves the wooden ones there (since 2026-12-03, the owner's).
   - **Soldiers first:** a villager takes a bow only while the town holds more than the garrisons'
-    reserve of bows wants (and those recruits are on their way to fetch). The arrowsmith makes bows
+    reserve of bows wants - and the town hall's, ten for a company of its bowmen while it has places
+    free (since 2026-12-07) - (and those recruits are on their way to fetch). The arrowsmith makes bows
     for the villagers once the garrisons' bows are all there: every other batch while the
     garrisons still want arrows (a large aim, seldom met), and all its time once they want
     nothing; and arrows to refill each villager's quiver once, over what the garrisons want.
@@ -687,6 +696,25 @@ other castle-building games; the rules are our own.
     and iron are free (the iron's 8 skeletons went on 2026-12-05: it lies in the safe circle).
   - **Camps** in clearings: a necromancer, 20 to 40 skeletons and 2 to 6 hounds, the more the
     nearer the edge; 3 on the smallest map, 5 on the normal, 21 on the largest.
+  - **Summoner camps** (since 2026-12-07, the owner: "we want a marker for these summoner camps so
+    that they can be detected, at leat in the first version. like 3 necomancers summons skeletons,
+    maybe a giant, when a mass have spannwed they wave into toward town"; as recommended;
+    [danger-plan.md](danger-plan.md)): one to ten squares of 1024 px of map, at least one - 1, 2 and
+    6 on the three sizes (`SUMMONER_AREA`) - in clearings in the band as the camps, 250 px and more
+    from the ore: three necromancers (`SUMMONERS`) and a guard of 10 skeletons (`SUMMON_GUARD`).
+    **Known from the start**: on the minimap a skull on a green plate, and in the field a pulsing
+    green ring round the camp and its necromancers' staff lights, over the fog. From the main army's
+    first wave they **summon**: a mass of half the last wave's plain skeletons (`SUMMON_SHARE`; 10
+    at the least, `SUMMON_LEAST`; 10 after the first wave, 75 after Y2's last), and from Y2 a giant
+    with it, gathered in 3 days by all three (`SUMMON_DAYS`) - each fallen necromancer makes it a
+    third slower - one at a time beside a necromancer, standing asleep with the camp. At its mass
+    the mass **marches**, a raiding party (`Game::parties`) for the town's building nearest the
+    camp that will burn: the dead's way, the same every time but for what the walls change, then
+    straight for it from 300 px, and on to the least defended once it is alight. The guard and the
+    necromancers stay home: a camp just emptied is the time to strike it. A camp wakes and fights
+    as a lair does, but sends nobody wandering and hears no noise. **Cleared once its three
+    necromancers have fallen**, whoever of it is left (those a free band from then on), its stack
+    a camp's.
   - **Small groups all over the map** (`LAIR_SCATTER`, since 2026-12-04, the owner: "enemies
     scattered across the map in clusters, avoid around the player"): 2 to 15 skeletons (5 to 15 and
     1.5 to 1024 x 1024 px till 2026-12-05; 2.5 since), the more the farther from the start, in the
@@ -710,14 +738,37 @@ other castle-building games; the rules are our own.
     850 px and more from the start, always out, wandering within 300 px of where they began
     (`BAND_RANGE`). No lair to the player: not marked, no notice, nothing left when they fall
     (`Lair::band`).
-  - **None come anew:** a lair or band cleared, its wanderers are gone with it, so cleared land
-    stays clear (but for wanderers of a lair near it).
+  - **Cleared when none are left at home** (the owner, 2026-12-06: an iron seam stayed held,
+    nothing on it, by its lair's one wanderer 380 px off): a lair whose sleepers and those awake
+    on its ground have all fallen is cleared at once - its goods left in a stack, its ground free
+    to build on. **The haulers fetch the stack only once it is clear** (since 2026-12-08, the
+    owner: "let the player clear before looting, always"): while any of the dead are within 220 px
+    of it or of the way to it from the town hall (`STACK_SAFE`), or a lair's sleepers within 120
+    (`LAIR_SHY`), it waits - a lair's wanderers still about, another lair by it or by the way
+    home (`Game::stack_safe`, looked at every 20 ticks and at once for a new stack); any stack,
+    a building's pulled down in town too - and those of it still out wandering are a free band from then on, round where
+    it lay, till they fall. A lair never sends its last one out (one alone stays at home).
+  - **None come anew:** a lair or band cleared, no more come of it, so cleared land stays clear
+    (but for wanderers of a lair near it, and its own still out). The summoner camps' are the
+    dead that do (since 2026-12-07).
+  - **Noise** (since 2026-12-07, the owner: "do 1" of the dangers offered, as recommended - noise is
+    provocation; [danger-plan.md](danger-plan.md)): within 300 px of a lair (`NOISE_REACH`), each
+    villager felling, chopping up a felled tree or at a mine's or quarry's face adds 1 to its unrest
+    every 20 ticks (`NOISE_WORK`), each shot heard there 5 (`NOISE_SHOT`: a cannon, a mortar, a shell
+    or powder bursting, a crystal mine's blast); a quiet look cools it by a quarter (`NOISE_COOL`).
+    At 60 (`NOISE_WAKE`: one woodcutter at it for four hours, a dozen shots) the whole lair wakes,
+    **riled**: it goes for the building of the noise nearest it (for a shot, the building nearest
+    where it was heard) - the living within 300 px of that, then the building, which it sets alight
+    and tears at - and once that is alight or gone, goes home and sleeps. Noise made in the safe
+    circle, or for a building in it, is not heard. Free bands hear nothing. A crowd is loud: twenty
+    felling at once wake a lair within a minute.
   - **Asleep** they stand still, are no war, and let villagers by. Towers and bows do not shoot at
     them. A soldier within 100 px of any of them wakes the whole lair. It goes for anyone within 300
     px of it, then home to sleep; it never comes on to the town. Its necromancer raises the fallen
     where they lie.
-  - **Nothing is built within 80 px** of one (THE DEAD HOLD THIS GROUND), by the player or the
-    villagers, and no newcomers camp there.
+  - **Nothing is built within 80 px** of a lair (THE DEAD HOLD THIS GROUND), by the player or the
+    villagers, and no newcomers camp there. A free band holds no ground (since 2026-12-06: till
+    then the 80 px round where one began were held, with nothing to show why).
   - **Hunters and foragers keep 120 px off** (`LAIR_SHY`, the owner, the same day), out and back: a
     spot in the woods whose way leads nearer is passed over. A hut that stands nearer itself works
     the woods no nearer than it stands. Other villagers walk by.
@@ -853,6 +904,17 @@ other castle-building games; the rules are our own.
   stood up where the body lay - 13 to 18 a game in three games measured, up to 300 px into the map and
   in the town itself). It steps away from any soldier within 70 px, fights no one and burns nothing,
   and takes 10 blows.
+- **The bitten turn** (since 2026-12-07, the owner: "do 1 and 2" of the dangers offered, as
+  recommended; [danger-plan.md](danger-plan.md)): a villager the dead cut down rises as a skeleton
+  where they lie an hour later (`BITE_TICKS`, 300 ticks) - an exception to "every enemy rises on the
+  border" - unless a soldier is within 100 px of the body then (`BITE_GUARD`), when it is laid to
+  rest for good. The risen goes for the living near, then on to the hall as any straggler. Fallen
+  soldiers do not rise; a necromancer may still raise a body first, on the edge as before. **Not
+  those killed by a lair's dead** - asleep, out wandering, a free band, riled by noise
+  (`strike`'s `wild`): built first for all, on a 2048 map a wanderer's six kills out past the
+  safe circle on day 5 rose, walked into the town and took 67 more by day 7, a town of 72 down to
+  16 - the safe circle (2026-12-05) broken. Those of the raids, the parties, the summoner camps'
+  marches and the risen themselves do rise.
 - **The armoured dead** (since 2026-11-19): from the tenth raid (counted as above) skeletons in rusted
   iron come on top of the plain ones - a tenth as many, a fiftieth more each raid, up to half. Wooden
   arrows glance off them; an iron arrow bites one time in three; swords and bolts harm them as any

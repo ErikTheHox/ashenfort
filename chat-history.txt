@@ -5092,6 +5092,17 @@ shift + right click creates a new paths, under no circumstandes do we want to lo
 why does militia when placed in town on day 2 go out to the edge of town, like they hit the farm or they hit the forest limit. i want them to stay on the line i drew if they are in service, if there is a reason tell me
 its when they are on "guard"
 Town halls northen edge look strange. i is like it is cut, would be nice with stone on that side as well
+sheeps and pigs in the game needs a better texture
+Answered:
+  Look: Painted, like the people (Recommended)
+  Animals: Sheep, pigs and cattle (Recommended)
+continue
+move "hay cutter" from "Resources" to "harvest" now there is space there
+I like the bridges, but make the thinner like 30% thinner
+I want the armies to get "skill" when they kill. if any tropp enggeas an enmy they get skill point automatically like the trainging yard, even stayin close to combat gives training points so the close comant or swordsmane get exp even not playing i want this to be a slowe progress
+Answered:
+  Pace: Slow (Recommended)
+  Cap: Shared cap (Recommended)
 
 == Session dbbd04f4 (2026-12-03) ==
 Lets rework the storage yard and barn. i want the inventory menu to be like the "statistics", but we can have 2 columns instead of one. I think a cechkbox  left of the icon (this is if the building recives the resource). in the top we want a button "check all" and "clear". like statistics we have a number field with +- on the side. 0 is no target. but if you set 100, haulers will want to fill up to that number of that resource. if a building does not accept a resource and there is it haulers will remove it, if there is space. We are gonna remove the flag we hade before if the building is taking or sending out. everything above target is free to move to any other building for any reason. if a hauler can pick resources to that exist above limit in one storage it shold prefer it, but it is still gonna be a weighted decision so he does not travvel across the world just to pick 5 leather. If material is targeting a producing building, then there is no restiction on where to pick the resource(target value is ignored). so workers/haulers can pick resources from closes storage to fill a building to produce new items. Haulers if they dont have "priority" work or any other real work (we still want a minimum of like 10% of all work trip to be moving goods to fill yards with targets if there is posibility to move from one storage that has more resources than they have targeted.
@@ -5147,6 +5158,18 @@ the foresters long roof or the small building give it also chingles have the roo
   (Asked: the edge wood - a raised rail on posts; the carpenter too, sharing the woodwright's plan - both; the roofs - in the plan and the painting; the yards - planks all round. The owner took the rail, the roofs and the planks as recommended, and the carpenter changed as well.)
 smaller troops like the spawn army should not be building large camps if <20 soldiers then never build a perimitor just do tents and fire
   (Asked: the kitchen tent and wood pile - kept, as they feed the soldiers; under 20, nothing grows round the camp: no fence, no watchtowers, no crates and barrels. Both as recommended.)
+The brigdes needs rework. lets make a drag feature instead where i drag from on side to the other. i also want it to be grand and big, first bridge will be wood, i mean  grand design is nice. then it shall be upgradeable for stone for a faster walk speed
+  (Asked: the drag - bank to bank, straight, both ends on dry land, up to about 160 px of water, wood by length; the look - a 25 px deck, a railing on posts, timber piers in the water, a pair of tall posts with lanterns at each end; stone - wood walks at 1.7x grass as now, stone 2.0x as a stone road, upgraded from the card like a mine; the town's own - it lays the new wooden ones, stone only ever the player's. All as recommended.)
+make bridges adjustable like walls, i want the grand feal, make the corners always touch the banks on each side, but we want it to feal like it can be built anywjere. allow bridges on small "streams" of water
+  (Asked: drafted like a wall - dragged bank to bank, a marker at each end to grab and move, Enter or a right click builds it, Esc drops it; the ends snap both ways - each lands just onto its bank wherever let go, pushed out of the water or pulled back from far up the land, both corners on the bank. Both as recommended.)
+make it a standing order that if i spell something wrokng you will tell me instantly, make it the first thing after each prompt i do, tell me all words i spelled wrong, and after if the sentence was mangled
+  (Asked how bridges count to the paths: as a road - people use one as gladly as a road, a stream's too. As recommended.)
+then you will continue your taks, it is for me to learn spelling
+Make the stone texture to be more "cut stone" i mean the texture for the stone road, it feals of nboe so redo it with a slighly mroe cut stone instead.
+  (Asked: which view - both, the painted texture and the pixel art, so they match; the cut - setts in rows, squared stones about twice as long as wide, each row offset like brickwork, the lengths a little uneven, tight joints. Both as recommended.)
+give me a artifact for it
+i want the pictures to be in the high end pixel version of the game, right of the bat the old texture looked better, can we try to get cobble stone that is tighter in the textyure,. less dirt,maybe even a lightly edgy
+  (Asked: the pictures - the painted view only; the pixel art - tight, slightly angular cobbles to match; the way - three painted candidates in the artifact to pick from. All as recommended.)
 
 == Session 39372640 (2026-12-03) ==
 Lets introduce a new building, "masonry" or "builder" or something give me 4 options this building will host 4 workers, there main objective will be to repair, they will have a small yard of items they can store like 50 wood, 100 stone, 50 bricks, 20 iron ignots + hay for there horses this is gonna be availabe for construction and repair. they will repair first, then build last fallback to be an available hand. they can have 2 horses with carts to haul materials to work sites. they will have a 30% construction speed bouns compared to normal workers if they have tools.
@@ -5239,6 +5262,26 @@ what is left on the texture rework?
 do the gaps you think is ther, then implement it, remeber to tell on git
 continue if you got interupoted
   (Questions asked went unanswered; going ahead with the recommended picks: the code-only gaps, the painting toward the pixel art's colours, an in-progress pull request up front.)
+tell me do you have anything left
+did you have a ny questions
+do your recomentdation and continue
+  (Recommended: the painted world stays off by default until measured on the owner's PC; the ripe potatoes left to #319, which re-grades every crop.)
+the stone quary mine are not distinc enough anymore, can we make them have like a more quary like stone that someone already have quarried from there. maybe even redesinging it into a "quarry" open pit like design for stone. have npc work on fixed sites
+Answered:
+  Design: Squared stepped pit (Recommended)
+  Workers: Four fixed jobs (Recommended)
+  Painted: Repaint it with PixelLab (Recommended)
+  Footprint: Same size, same rules (Recommended)
+we need a picture for felled trees, still uses the old design
+Answered:
+  Which: Lying trees + log stacks (Recommended)
+  Art: Crown reused, trunk painted (Recommended)
+the start for "max effort" i mean the star, can we make it nice make it more stronger shading whatver make it stand out
+Answered:
+  Look: Bevelled gold, outlined (Recommended)
+  Where: The card's star + small stars (Recommended)
+remove the entrence from yard it is not needed as you can enter from every angle! but we want it on the walls, the ramparts need an entrence
+give a soft outline line the alehouse has. but to it for the "hauler"
 
 == Session 57aa458b (2026-12-04) ==
 pull latest and build
@@ -5265,6 +5308,20 @@ it is the higher out world zooms i think on, tell me if you need a graphic card 
 when tabbing in the stats menu i want the next menu item to be selected. i mean next number input benth it. lets make this for all inputs in the game like yards, barns, producing buildings
   Tab sets: Set it, then move (Recommended)
   Direction: Both (Recommended)
+the smoke still have some artifact of shadow like properties before disaperaing
+tell me tegh wustion again
+do toyr recomendations and continue
+continue
+the white in the checkboxes feals wrong can you change the border to have the smae border color as the buttons
+  Checkbox: Bronze, gold on hover (Recommended)
+check out why the potato farm is farming 2 potatos every day during spring and summer?
+The farms are strange, they look like I-frame that the farm fields are not part of this world. can we go back to handle more like individual plants or how does the houses do it, this is starting to look good still the farm patches are a little to strict, we want the "flow" feal of things that the things are not linear rules.
+we want it to be dynamic, none straight lines close to straight but it it is manual work not industry
+same goes for hoses farms
+  Scope: Painted look only (Recommended)
+  Which farms: Houses' kitchen gardens (Recommended)
+  Borders: Yes, as a second step (Recommended)
+  Plant art: Cut from today's field pictures (Recommended)
 
 == Session 094745f8 (2026-12-05) ==
 pull latest and build it
@@ -5284,6 +5341,166 @@ lets make the game pixel perfect drop the pixel from the resolution setting.i st
   Far zoom: Keep 0.25x and 0.125x (Recommended)
   Slow PC: Drop it on PC (Recommended)
   F8 stats: New STATS tab (Recommended)
+pull the latest and build it
+high zoom of the game has still horrible performance, reserch test, how this can be imnproved. can we use the graphic card for it?
+build what you have pull latest
+build what you have pull latest
+build me the latest version of ashenfort
+also check your shell it is stuck i think
+still some shadow artifact on the running game [Image #3]. this is the frame rate on a high zoom right now [Image #4] continue with the improvments you can think of
+FOr the performance waht if we use the graphic card to render the game, using the same falt 2d world but we just do textures for trees/houses on multiple levels, will this increse render speed?
+lets say it like this i want the high resolution perfect pixel look for everything. i want  to render textures like the farms as induvidual crops, same for trees. but it should still stay pixel graphic the high resolution kind. right now it colapses on the higher zooms, yes we wmight need somthing like "LOD" levels to handkle it and i am totaly in for it to minimize the sprites. but the limit now is high zoom levels.
+rotating picutres of trees and crops, i want the 2d top down look we have now
+  (Answers: the painted world is the game's one look, the far-zoom speed done for it only, the pixel art left at today's speed; the far zooms' frame rate first, single crop plants after; draft #319, painted-colour, lands before the crops' code is touched.)
+how to solve it i mean 3d games exist?
+  (Answer to the plan, A nothing worked out beyond the map's edge, B the standing world kept on the graphics card in pieces, C the light by the card, D what moves, E fields as single plants: go, A then B.)
+go all out, you are quite good at this so do anything you feal is the right goal i pre approve it all
+how is it going?, can we build a test version?
+
+== Session 25ce22bb (2026-12-06) ==
+right now i have people running back and forth between an old kitchen tent and to a barn in myu city center. they just move things back and forth, find out why and fix it
+We want a search field for the statistics/yard/barn anything with a large set of items need serch fields
+  Which lists: Statistics, Barn and yard lists
+  Behaviour: Filter rows (Recommended)
+  Focus: Click field or Ctrl+F (Recommended)
+I have an iron mine that i want to build on in my current save but "the dead holds this ground" but i killed them all, find out why, it is just by the coal mine the town has
+  Lair held: Cleared when none at home (Recommended)
+build me a new version of the game we have
+whu can i still not build on my iron mine in my save?
+build a new version
+the new game has issue rendring buildings under construction, we need outlined borders makrkers thnink what is the best way to mark a building
+  Site marker: Stakes and cord (Recommended)
+  Which looks: Both looks (Recommended)
+  The issue: Hard to see only
+the helth marker of the soldiers are way wayt way of [Image #1]
+
+== Session f7ac7244 (2026-12-07) ==
+
+lets continue looking into ashenfort performance [a picture: the owner's 4,096 map at 1X on a 3840 X 2070 screen, STATS showing 10 frames a second, 96.2 ms, ticks 0.8 ms, drawing 39.7 ms, painting 20.2 ms, 205 people]. by the new rendering method, we got interupted earlier think it was here but not sure but in wsl at leat. but try to improve the perofrmance try to actuall run the game not in wsl but directly on the windows machine to get real performance data. go ahead and do everything you need to do, reserch if you need new methotds or better understanding how other games done it. i pre aprove you recomendations
+pull latest and build
+build it again place the exe in the roof of ashenfort
+i mean /mnt/f/dev/ashenfort
+my trops attack some enemies in the north, its the 10 bowmen, they attack a giant and little more but the enemy got stock on the small stream crossing
+make the bowmen stand still when kite attacking, i mean run stop shot, run stop shoot and so on
+  (Asked: stop to shoot only, or back off too - and in which orders. Answer: stop to shoot only, every order.)
+check why my tanner is not producing leather, it states it does not need to, everything i see it should produce it i mean the target is set to 100 and all needed reources are meat.
+  (Found: every yard taking leather full, mostly of hemp; the one with room has leather barred. Asked: change the text, look into the hemp over a yard's room.)
+yes change the text. but why did it not produce untill the building it self where filled 15/15 leather?. 2: take a look and see if you can find it. 3: yes full yard is logical.
+check also if we have similar text issues for all aother buildings that produce. think for all buildings
+
+== Session dfc5da19 (2026-12-07) ==
+now lets llokinto the cobblestone branch merge it in check it and give me an artifact for how it looks
+  (Asked: the branch was a draft waiting for the owner's pick of three painted candidates, only "tight" in the repository and no PixelLab key on this machine - merge with tight, or hold for small or edgy. Merge with tight, as recommended.)
+how is it going stuck?
+half the size of the cobble stone, i mean so it gets 2x dense, so the texture repeast ofthe i want the stone size smaller. like the "Small, not used: about 4.5 px, thinner joints" because of its smaller stone size.
+  (Told: small is only about 10% smaller, half is about 2.5 px. Asked: the way - the tight painting shrunk to half and laid 2 by 2, no PixelLab; the pixel art - kept at 5 px. Both as recommended.)
+you can kill the shell it must be stuck
+make a release with the new cobbles
+  (Asked: the version - v0.3.2 as Cargo.toml has it, or v0.4.0. Answer: "lets skip releasing a new tag rightn ow".)
+is ther anything more in re texturing missing
+yes do 1 to 3, give me artifact if you want feadback
+  (Found: from afar fine; under snow the painted road shows mostly bare stone. Asked: A leave it, B patchy snow across the painted road.)
+Painted: 5 px stones against half size. Right now: halved, about 2.5 px is the bettwer looking one. Right now: halved, about 2.5 px
+A leave it
+
+== Session 1c73e538 (2026-12-07) ==
+lets work on ashenfort, how is the credit line for the pixel lab
+  (PixelLab is credited in the README, ASSETS.md and the website's footer; not in the game itself, nor beside the release builds.)
+okey we have left. like 77% used. now what assets are not generated for the new higher pixel style
+  (1,147 generations left. Not painted: soldiers, the dead but plain skeletons, other tools and loads, boats, wild animals; yards' contents, stacks, powder mines, ramparts, fences.)
+lets start the renderings for soldiers, and the skeleton army
+  (Answers: the dead - "All of the dead (Recommended)": soldiers, then the armoured skeleton and the necromancer, then the giant, the hound, the bloated dead and the crow, a PR each; armour - "Own painted bodies (Recommended)", mail and leather.)
+lets start texturing wild animals, fishing boats, vilagers tools and loads. also do the small things on yards and work areas
+  (Told: no wild animals but hens, dogs, cats' eyes at night and crows; yards and work floors some 50 kinds of thing, about 700 generations of 947. Answers: "Goods + top 15 (Recommended)" - the goods on yards and stores, then the 15 most-seen things; "Stop at 500 (Recommended)" generations. Four PRs: tools and loads; boats and animals; the goods; the 15.)
+  (Before the fourth: the door-side things are pixels the building code stamps, so it records each where it stamps it. Answer: "Door-side + anvil (Recommended)" - barrel, crate and basket from pictures made, benches, the washing line, hay bale, trough, woodpile, chopping block, beehive, alehouse table, fire pit's log seats, smoking rack, and the smithy's anvil; some 11 pictures.)
+
+== Session bcc64763 (2026-12-07) ==
+now look into the test suit, how can we improve performance of the test for ashenfort?
+lets do 1. for 2: - use one seed per size. - for the house test, we should be able to run that less times, and even with fewer run days. - the hunter test we should be able to runt that with fewer runs i think. - house holds have children, should be enough with 1 year instead of 2 yers. look into how to optimize the last 2 tests
+  (Asked: 1. cargo-nextest, the binaries' tests in one pool; 2. the heaviest tests do less. Both.)
+
+== Session 537e0f9e (2026-12-07) ==
+in ashenfort how many militia does a player start wiht?
+  (4: START_MILITIA in config.rs, raised at the town hall by found_town.)
+lets make the player start with 2 militia and 2 bowmen. bowmen can be hiered like in the town hall as well. give the town a full set for 4 miltia and 4 bowmen on the start.
+  (Answers: the kit "On top (Recommended)" of the four who start armed; a full set "Arms + arrows (Recommended)": 4 wooden spears, 4 wooden shields, 4 bows and 12 sheaves of wooden arrows; the starting bowmen "Full wooden quiver (Recommended)".)
+  (Asked again: the hall's bows - "Reserve like militia (Recommended)". The arrows left out of that reserve after: their wood put 110 on every young town's plan.)
+make town hall hire +- changes 1. ctr/shift do 5 or 10
+  (Answers: "Town hall only" - garrisons keep 5, Shift 10, Ctrl 25; Ctrl+Shift "Keep it (Recommended)", all the way.)
+What does make other games more dangerous, random enemies on the map, waht can we do more?
+  (Answered: the map's dead are many but by the owner's own rules never come to the town - the safe circle, wanderers kept off, lairs that never march. Five ideas: 1 noise, 2 the bitten turn, 3 lairs that grow and raid, 4 raids that skip the wall (the demons in the trees, on hold), 5 horde nights.)
+Lets do 3, we want a marker for these summoner camps so that they can be detected, at leat in the first version. like 3 necomancers summons skeletons, maybe a giant, when a mass have spannwed they wave into toward town, these can go straigt on, or use the same path over and over again. and do 1 and 2. save "hoarde nights" in memory
+  (Answers, all as recommended: camps "Few, from 1st wave" - 1, 2 and 6 by map size, summoning from the main army's first wave, a march about every 3 days of half the last wave, a giant from Y2; "The dead's way" to the town's building nearest the camp; noise "Work and guns, attacks" - felling, mining, quarrying and gunfire within 300 px, none in the safe circle; the bitten "Villagers, where fell" - within the hour unless a soldier is within 100 px. Horde nights kept for later. Plan: dokumentation/danger-plan.md.)
+
+== Session 92fc7a34 (2026-12-07) ==
+In ashenfort. we are gonna talk on the wall. I build a tower wall multiple stops, all faces should be the same direction, we can add a button in the modal to swap it. I mean i build it in many strange directyion lik  i render a star of walls, i want the wall to allways face the same direction. reserch how we can make the corners look nicer. even a small stone tower for the corners can be nice. think how to do it in the best way. multiple clicks creats different segmetns can we some how make it continues for a segment line? reserch if this is possible this would be the best, like beiser curves all the way on continues line, the fall back would be to have tower corners again in these positions wher the player clicked like 5 times to create so many segment. one more feature would be nice is to right click in the middle of a placed wall to add a new square for shaping the wall. also make the square pulsate a little a few pixels and when hoverd full size maybe add a pixel like makie it bold that this is what the player is working with. also remove the "ramparts" make it a wall acces a stone structure, can be a small building same size. think waht you think would work what can be improved. reserch waht we can do and come back and ask quetions on this new large feature rework.
+  (Researched, with a throwaway prototype: each length picks its own outside, hence the flipping faces; one wall for a whole drawn path can be done on the samples a wall already keeps. Recorded in walls-plan.md, section 10, with pictures; seven questions asked.)
+
+Q1: 3. Q2: lets just do loock, a tower can be placed exactly on top, entrence can be done thre the wall Q3: only on the drawn wall Q4: only drawn walls. Q5: wall starirs, 5 stones as cost Q6: lets all staris be placed by the player to give him max freedom.staris up on the wall can be along the wall preferably. Q7: yes do recomendation.
+  (Asked: 1 shape - picture 3, rounded with a turret past 60 degrees, recommended; 2 the turret for the look or mannable; 3 FLIP on built walls too; 4 the right click's square on built walls too; 5 the access's name and stone cost; 6 the wall's own stairs kept; 7 a right click takes a square away.)
+
+now we need to handle a long wall then the player decided to add a prtrusion to the wall like have a I wall then add a U to it for more defenses. have a version of it in my latest save. check it out. we need to add small towers on those overlaps
+  (The save is on the owner's PC, not on the VM. Asked: 1 rebuild the I with a U here or wait for the save; 2 walls already built in a save too, or only new joins; 3 which overlaps. Answers: rebuild it here; built walls too; where a wall's end sits on another wall and where two ends meet at a sharp turn, not crossings.)
+build it
+  (The Windows build of main with PR #400, made by GitHub by hand - Actions > Build, run 48002369464: this session is on the VM, which has no way to put a file on the owner's PC; no tag, no release, the site untouched)
+pull latest and build it
+  (Pulled: nothing in the game had changed since the build of an hour before - only the chat history and the token count - so no second build was made; the owner was pointed to run 48002369464 again)
+
+== Session 9b66dd10 (2026-12-08) ==
+now in ashenfort lets fix "charcol burner" its texture is not up to date, we need high resolution and we need it also for the "mushroom farms" outside area needs higehr resolution. what is the flag on top of buildings? (tell me but if i igore you remove it, i dont know what it is then it might be pointless) as the flag lacks resolution. fire in bakery lacks resolution, increase it do something, plan how to solve it. yard has also some low resolution and smiths outdoors area as well
+  (Found from the code and window pictures: the charcoal kiln's wood stack, earthed mound and coal heap, the mushroom farm's log racks, the fires (an oven's, a forge's, a fire pit's embers) and a fire bed's ash, the yards' plank rail and the smithy's work floor are the frame's pixels over the painting. The flag: a 5-pixel pole and cloth flown two days over a building just finished. Asked: three pull requests (fires and the flag; the kiln and the racks; the yards and the smithy's floor), the racks as things or the farm's picture repainted, the burning buildings' flames too, about 250 generations.)
+yes do all this, burn the tokens
+pull latest and build it
+  (The Windows build of main with PR #403, cross-built here (tools/build.sh windows-x64) and laid over ashenfort.exe in the repository's root; the main checkout left as it was, on another session's branch)
+build me a new oen even if is old
+  (Built again from main as it stood - nothing in the game changed since PR #403 - and laid over ashenfort.exe)
+what is a "laier" in this game i found one an anhilalated it?
+  (Told: a group of the dead asleep on the map - on ore, in camps, small groups in the woods - woken by soldiers near or by noise; cleared, gone for good, its ground free to build on and a stack of goods left)
+drop the system message for it it is to low level
+why did the person explore further than my soliders by free will in my current save he is still far out?
+  (Not exploring: two haulers fetching the cleared lair's stack 1,030 px out - no limit on how far or check for the dead; one hid at it from the lair's last wanderer, the other carried wood home the long way round water, past another lair's wanderers. The save had no soldiers)
+i want them to collect it if it is safe, if there si safe path let them pick it if ther is some saftey amrgin. then it is no issue. it is just i am in dev i am concerned might be a fake one but i am
+so plan a safe path in and a safe path out not margins to talk on or just wait
+better to let the player clear before looting
+always
+pull latest and build it
+  (main with PR #409 built for Windows here and laid over ashenfort.exe)
+pull latest and build it
+  (main with PRs #411-#413 built for Windows here and laid over ashenfort.exe)
+i have an npc rotating round in the yard like headless chicken close to the iron mine in center of scren. find out why and fix it and test it
+  (A villager still carrying the evening's firewood for home come morning was sent to a store with it; a store takes no home load, so at the storage yard's middle it was sent there again, every tick. Now a home load carried by day goes home first)
+build the latest version
+  (main with PR #416 built for Windows here and laid over ashenfort.exe)
+build the latest version
+  (Built again: nothing new in the game since PR #416)
+can you find out why this is not possible even it visualy would be. it is on my latest save [Image #1]
+  (The ghost by the armory: on the armory's door cell - its door's step 6 px out from its east wall, the painting showing no door - and against the unfinished tannery's edge; red only, the reason told on a click alone)
+Also when you are on it check why some buildins cant be placed on town, there is so many places i think is possibe but is not. there is slike soemthing strange is in the way. i mean i is better to work from the foot prints of the buildings + farm area placed later but in genaral patios and otehr wooden structure or boxes should be buildable areas still
+  (Answers: show why while hovering; build over loose clutter; smaller door spot - not the pens' lanes)
+what is a "laier" in this game i found one an anhilalated it?
+  (Told: a group of the dead asleep on the map - on ore, in camps, small groups in the woods - woken by soldiers near or by noise; cleared, gone for good, its ground free to build on and a stack of goods left)
+drop the system message for it it is to low level
+
+== Session dc97f12b (2026-12-08) ==
+in ashenfort, make house farm slowly die during the fall and completely be gone during winter as nothing grows
+  (Asked: spring - "Regrow over spring (Recommended)"; the look of dying - "Brown, shrink, thin out (Recommended)"; the garden's food - "Keep as is (Recommended)".)
+borders of buildings are still low poly
+  (Asked which: "The pixel bits round it (Recommended)" - the porch, woodbox, crates, barrel, washing line and fence posts.)
+when it being build / placed
+  (So a site's cord and stakes and the green and red marks of a building in hand, drawn a world pixel at a time and stair-stepped round a turned building.)
+the yards wooden perimiter is to thick, make it 30% of the width.
+  (Asked which: "Both (Recommended)" - the yards' plank rail and the work floors' split rail.)
+Also drop guards, they are not needed in the current game
+how is it going
+do the recomendation
+  (The recommendation: switch the guards off - the town hall hires none, an older save's go back to ordinary work, their UI text and docs go; the guard code itself stays, unreached.)
+
+== Session 10f4c9f7 (2026-12-08) ==
+what does a green skull mean in ashenfort?
+or a border of green on the map
+  (Told: a summoner camp - on the minimap a skull on a green plate, in the field a pulsing dashed green ring and the necromancers' staff lights, over the fog; three necromancers and a guard of ten; from the first wave it raises a mass and sends it at the town; cleared once its three necromancers fall, the marks gone with it)
+the ax swing animation make it a rotation for behind right axel and to stright forward, make it axelerate, then repeat it
+  (Asked: the way back - "Lift back slowly (Recommended)"; the start - "Back-right, 135° (Recommended)"; which - "Axe and pick, both views (Recommended)".)
 
 == Session 009cc341 (2026-12-10) ==
 in ashenfort make "people" modal the one you click from top left cluicking on population. make that one just a hover screen
@@ -6110,8 +6327,80 @@ lets change the main menusbackground video or scene. i mean it is using the old 
 2026-12-06 08:45 UTC  PR #339: Painted: the light under smoke kept, no shadow streaks under its fading tail; a selected building's green shows through smoke
 2026-12-06 08:57 UTC  PR #337: A building under construction opens its site's card - progress and what it needs - not its finished panel (a paving yard's and a town planner's site, their panel a tab away; a town hall's site its card, not the town plan)
 2026-12-06 08:53 UTC  PR #341: Newcomers light nothing on the way in, till they reach the town hall
+2026-12-06 08:53 UTC  PR #340: The town hall's north arm ends in stone, no longer cut off by the trim to its footprint
 2026-12-06 09:38 UTC  PR #343: Pixel perfect - the pixel size setting gone; the zoom 8x, 4x, 2x, 1x, 0.5x, 0.25x, 0.125x screen pixels to a world pixel, a game opening at 1x, real pixels on any PC screen (wider than 2048 too) and never made coarser on a slow one; F8 opens on STATS (the zoom, frame, screen, frame times, threads, the town and the map); the sound hears 1x as close
 2026-12-06 09:55 UTC  PR #342: The yards edged with planks laid on their earth; the carpenter's and woodwright's work floor with a sawhorse, a box in its corner and its rail on posts; the barn under one shingled gable (no beams) and the forester's cutting line under a long shingled roof, both repainted; a save's standing ones drawn anew on loading
 2026-12-06 10:16 UTC  PR #344: A company of fewer than 20 soldiers camps in tents round its fire with its kitchen tent and wood pile: no fence, watchtowers or crates grow round it
 2026-12-06 10:20 UTC  PR #347: Tab in a typed figure sets it and types the next field below (Shift+Tab the one above, round): the statistics' min targets, barns' and yards' targets, workshops' orders, the debug tools' wave
 2026-12-06 10:19 UTC  PR #346: Painted kitchen gardens - the plants drawn one by one, in rows along the cottage, the cabbages at half size
+2026-12-06 10:52 UTC  PR #345: Painted sheep, pigs and cattle in pens and pastures at 1x and nearer with the painting on, each turned the way it wanders; zoomed in to 8x with the painting on no longer crashes
+2026-12-06 11:19 UTC  PR #349: Smoke fades to a pale grey, a haze over the ground rather than a shadow, in both looks
+2026-12-06 11:59 UTC  PR #350: A small frame drawn on a few threads; the cracks drawn coarser from afar
+2026-12-06 12:14 UTC  PR #348: Grand bridges - dragged bank to bank like a wall, ends snapped onto both banks, over rivers, lakes and streams; 25 px wide with railing posts, lantern posts lit at night and piers; walked as a road; upgraded on its card to stone (stone by length and 40 bricks), walked as a stone road
+2026-12-06 12:29 UTC  PR #351: The tower's painted picture whole within its footprint, its corner turrets and three middle merlons no longer cut off: painted again over its plan, its old roof kept
+2026-12-06 12:54 UTC  PR #352: The fog of war drawn by the graphics card (the window's shader; what is drawn after it unfogged, blends over fogged ground; --cpu-fog to compare): 1.5 to 2.5 ms off the processor far out on 4 cores
+2026-12-06 18:30 UTC  PR #353: The hay cutter in HARVEST, last (Z 5), back from RESOURCES now there is room; the sheep farm C 8
+2026-12-06 18:39 UTC  PR #356: Checkboxes rimmed in the buttons' bronze, warm gold when pointed at (the pale gold read as white)
+2026-12-06 19:01 UTC  PR #357: Bridges 30% thinner - 17 px wide (25 for an afternoon), rails, lanterns and piers with them; a save's wider bridges laid anew at 17, no old rails left beside them
+2026-12-06 19:10 UTC  PR #355: The stone road in cut setts - squared stones in rows offset as brickwork, tight dark joints - in the pixel art and a new painted texture (tools/paint_paving.py)
+tell me do you have anything left
+lets make pigs and sheep move, sheep can stay close to eachother like a flock the horses also needs a rerender with the new system. we will need this for all scenarios with horses
+  (Answers: sheep and pigs in the farms' pens and in fenced pastures, the sheep as a flock; every horse painted, those in a wagon's shafts too, the wagons left pixel art.)
+2026-12-06 19:33 UTC  PR #358: Sheep go about their pens and pastures as a flock and pigs wander one by one; every horse painted (a bay and a chestnut), those in a cart's shafts too
+2026-12-06 19:34 UTC  PR #354: The stone quarry is an open pit - squared and cut in two steps, pale fresh faces, blocks on the ledges, a derrick lifting a block out - its quarrymen each at a fixed place all day (two cutting, one at the windlass, one dressing); repainted
+2026-12-06 19:43 UTC  PR #361: The painted world at 4K: the land's textures worked out faster and kept while the view stands still, STATS' PAINTING row; no puff-shaped shadows from smoke in its last moment (a blend at no alpha laid its grey as the light on the painting)
+2026-12-06 20:02 UTC  PR #360: A camp left behind is brought no meals and, while kept, holds what it held - no more haulers to and fro between an old kitchen tent and a barn
+2026-12-06 20:08 UTC  PR #359: Painted felled trees - the trunk lying from its stump the way it fell (a broadleaf's or a spruce's), its crown at the end the tree's own picture in the season's look; the log stacks at camps and at buildings painted too
+2026-12-06 20:28 UTC  PR #363: A lair with none left at home is cleared - its ground free to build on, its stack left, its wanderers a free band; a lair never sends its last one out; a free band holds no ground
+2026-12-06 20:39 UTC  PR #364: Search fields - the statistics and a barn's or yard's list show only the goods typed for (click the field or Ctrl+F; Enter leaves it, Escape clears it)
+2026-12-06 20:57 UTC  PR #367: The star stands out - a card's star nine pixels, outlined dark, lit and shaded in golds with a glint at its point (dark wood when off); the small star by a starred site's place in the order the same
+2026-12-06 20:57 UTC  PR #368: Painted fields plant by plant - near, each farm's crop is its plants in rows along the barn that wander, on tilled earth, stubble strewn where it is reaped; from afar the tiled pictures blurred to their colour; the kitchen gardens' rows hand-planted; a standing crop keeps its plants in the snow
+2026-12-06 21:25 UTC  PR #370: A company's strength bar hangs over its body - those within 80 px of its middle soldier - not toward the few gone off
+2026-12-06 21:31 UTC  PR #366: Every cart painted - the horse carts, the settlers' covered wagon, the fire wagon, the hand carts and the water cart, at the nearest view with the painting on; a load in the bed as logs or a heap of sacks and crates in the good's colour
+2026-12-06 21:38 UTC  PR #371: Placing outlines - a yard's without a door stub, walked into from any side (ramparts keep theirs at their stair's foot); a hauler's cart yard dotted, as an alehouse's drinking yard
+2026-12-06 21:53 UTC  PR #373: The painted world far out - the plan (painted-far-plan.md: the standing world kept on the graphics card in pieces, far levels from the same pictures, the light by the card, fields as single plants) and its first phase: nothing worked out beyond the map's edge (on a 4,096 map a 4K screen is 87% dark at 1:4), the picture on the map the same byte for byte
+2026-12-06 21:58 UTC  PR #374: A site is staked out - a pale dashed cord round its footprint and a stake at every corner till it stands, in both looks
+2026-12-06 22:12 UTC  PR #375: The lines between farms' land wander - up to 9 px to either side of the straight line between two barns, over 40 px or so, and a wheat farm's potatoes meet its wheat the same way; the land still fits together, and the unsown lines down the middle between two farms are gone (both looks)
+2026-12-06 23:37 UTC  PR #376: The painted trees kept on the graphics card - the map in pieces painted by the card, a set to each step of the zoom, a tree drawn only when its piece changes (28 to 140 ms of a 4K frame to 2); the shadows cast by the card as the pieces are laid; from 1:4 out the woods are the same single trees grown small, not a tiled picture; --trees-each-frame the old way
+2026-12-07 09:05 UTC  PR #362: The stone road in tight, slightly angular cobbles - thin dark joints, no earth between, straight edges where the stones meet, the same along every road - in the pixel art and painted (the tight one of three paintings); the setts of the afternoon before are gone
+2026-12-07 10:02 UTC  PR #377: Painted soldiers: iron caps, hoods, mail and leather, swords, shields, bows, spears, staffs
+2026-12-07 10:19 UTC  PR #378: Painted dead: the armoured in rusted helm and plate, the necromancer robed with its light
+2026-12-07 10:32 UTC  PR #379: A faster test run - every test file's tests in one pool across the cores (cargo-nextest; 543 s to 352 s on the 4-core VM), and four slow tests made lighter: one seed a map size for the home hills, two towns of seven days for the blocks, hunters and foragers in one town on a smaller map, a year of households
+2026-12-07 10:46 UTC  PR #380: Painted dead's beasts: the giant and its club, the hound, the bloated dead, the crow
+2026-12-07 11:00 UTC  PR #381: The painted world fast at 4K - the standing world kept in tiles, lit and drawn by the graphics card, the frame only what moves (a 4K frame at 1:1 from 101 ms to 13, measured on the owner's Windows; --measure)
+2026-12-07 11:09 UTC  PR #382: The painted stone road's cobbles half the size, twice as dense - about 2.5 world pixels, two or so across a road; the plain look keeps its 5 px cobbles
+2026-12-07 11:45 UTC  PR #384: A new game starts with 2 militia and 2 bowmen (full quivers) and arms for 4 more of each in store; bowmen hired at the town hall too; the arrowsmith keeps 10 bows for the hall
+2026-12-07 11:45 UTC  PR #383: Panning the painted world at the keys' speed - the measure glides as fast as the keys pan and says what its slowest frame went on; the trees' pieces and the tiles round the view made ahead (the slowest frame in a hundred at 4K 1:1 from 31 ms to 24-28)
+2026-12-07 12:07 UTC  PR #386: The town hall's hire - and + step 1, Ctrl 5, Shift 10 (garrisons keep 5, Shift 10, Ctrl 25)
+2026-12-07 12:18 UTC  PR #385: Painted tools and loads: a pick, a hammer, a scythe, a saw, a paddle, knives, a peel, a pitchfork; a sack, a basket, meat, fish, a hide, stone, a bucket, a bundle
+2026-12-07 12:29 UTC  PR #387: Painted boats and the animals about the houses: rowing boats, upturned hulls, nets, hens, dogs, crows
+2026-12-07 12:53 UTC  PR #388: Painted goods: yard crates open with their goods, loose heaps of coal and ore, salvaged stacks, the work floors' piles
+2026-12-07 14:06 UTC  PR #389: The painted paving pictures taken again - the half-size cobbles by day and under snow, plain and painted
+2026-12-07 14:46 UTC  PR #391: More danger: summoner camps whose summoned mass marches on the town, marked from the start; noise that riles a lair onto the works; villagers cut down rising where they fell
+2026-12-07 14:47 UTC  PR #392: The painted stone road's winter look left as is (mostly bare stone, a walked road), and the half-size painted stones kept - the owner's answers recorded
+2026-12-07 19:51 UTC  PR #393: The dead and soldiers wade a stream too thin to shut its cells - a lair's giants and skeletons chasing the owner's bowmen stood in a heap on the bank of a stream a pixel across rock
+2026-12-07 20:28 UTC  PR #394: Bowmen stop to shoot - run, stop, shoot: a company of bowmen walking on with the dead in reach stands for its bows to loose, a bowman walking does not shoot
+2026-12-07 20:32 UTC  PR #395: Walls rework researched - why a drawn wall's faces flip, a prototype of one continuous wall per drawn path with rounded corners and corner turrets, and the questions for the owner (walls-plan.md, section 10)
+2026-12-07 21:44 UTC  PR #396: No room in the stores, said so - NO ROOM IN THE STORES FOR X in place of NOT NEEDED NOW or FULL when the stores cannot take a workplace's goods; a tannery counts the room the hides it takes free
+2026-12-07 21:57 UTC  PR #397: Walls, one wall through all its points - a wall drawn through many clicks is one wall facing one way from end to end, each point rounded and a round stone turret on every turn sharper than 60 degrees, soldiers walking the whole of it; the tool's squares breathe and the one in hand is thick, a right click adds or takes a square, a diamond dragged becomes a square, FLIP or F turns the whole wall
+2026-12-07 22:33 UTC  PR #398: Wall stairs - the ramparts gone: a flight of stone steps lying along the wall's inner face for 5 stone, every one set by the player (a wall is laid with none), F turns the flight, the foot marked in the tool; older saves keep their timber stairs
+2026-12-07 23:22 UTC  PR #399: Walls, a tower on a turret - a tower in hand over a corner's turret is set exactly on it, its door in the corner's inside; a turret where a wall runs on from another's end at a sharp turn; the painted window shows the turrets
+2026-12-08 00:01 UTC  PR #400: Walls, a small tower where a wall is added onto another - a whole turret where a wall's end sits on another wall (a long wall with a U added: one at each foot), the standing wall never opened and left as it was when the added wall is pulled down; joined walls of an older save get theirs on loading
+2026-12-08 06:33 UTC  PR #401: Chat history - the build of main asked for after PR #400, made by GitHub by hand
+2026-12-08 16:43 UTC  PR #402: Chat history - pull latest and build it: nothing new in the game since the last build, none made
+2026-12-08 17:54 UTC  PR #403: The painted world, sharper - a painted building's fire its picture's own (an oven's, a forge's, a fire pit's), a charcoal kiln's wood stack, burning mound and coal, a mushroom farm's racks, a yard's and a work floor's rails and what stands on a smith's and a smelter's floor painted; the flag over a building just finished taken out
+2026-12-08 20:00 UTC  PR #404: Chat history - pull latest and build it: the Windows build of main with PR #403, made here
+2026-12-08 20:07 UTC  PR #405: Chat history - a new build asked for even if old: main built again here, nothing new in the game since PR #403
+2026-12-08 20:10 UTC  PR #406: Kitchen gardens follow the year - coming up one by one through spring, browning, shrivelling and gone through autumn, bare earth all winter; their food unchanged
+2026-12-08 20:23 UTC  PR #407: No notice for a lair found - A LAIR FOUND taken out, too small a thing for a notice
+2026-12-08 20:56 UTC  PR #408: Painted, a site's cord and stakes and the marks of a building in hand drawn smooth at the screen's own pixels - straight along a turned building, not in steps of the world's pixels
+2026-12-08 21:30 UTC  PR #409: Loot only once cleared - a stack on the ground waits while the dead are near it or its way from the hall
+2026-12-09 16:33 UTC  PR #410: Chat history - pull latest and build it: main with PR #409 built here
+2026-12-09 16:37 UTC  PR #411: Painted rails 30% as thick - a yard's plank rail and a work floor's split rail, their planks as long as before
+2026-12-09 18:56 UTC  PR #412: The axe's swing turned from behind the right shoulder to straight ahead, gathering speed, then lifted back - the pick's too, painted and in pixels
+2026-12-09 19:34 UTC  PR #413: No town guards: the town hall hires none, an older save's go back to ordinary work
+2026-12-10 08:31 UTC  PR #415: Chat history - pull latest and build it: main with PR #413 built here
+2026-12-10 09:20 UTC  PR #416: A home load carried by day goes home - no more circling at a storage yard's middle
+2026-12-10 10:09 UTC  PR #417: Chat history - build the latest version: main with PR #416 built here
+2026-12-10 10:11 UTC  PR #418: Chat history - build the latest version: main built again, nothing new since PR #416
+2026-12-10 11:00 UTC  PR #419: Placing - why it is refused shown on the ghost, what is in the way marked yellow; loose things built over; a door keeps only its step

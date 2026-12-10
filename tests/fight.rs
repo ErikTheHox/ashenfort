@@ -228,3 +228,104 @@ fn a_patrol_goes_round_its_stops() {
     let co = game.company(c).unwrap();
     assert!(!co.patrol && co.stops.is_empty(), "another order ends it");
 }
+
+/// Fighting trains, slowly (the owner, 2026-12-06: "if any troop engages an
+/// enemy they get skill points automatically like the training yard, even
+/// staying close to combat gives training points ... a slow progress"): a
+/// company on HOLD that beats 40 of the dead has every swordsman learnt
+/// something - the front, who struck and felled them, more than the rows
+/// behind, who stood near - and none a whole day's drill.
+#[test]
+fn soldiers_learn_by_fighting() {
+    let (mut game, _) = battle(Order::Hold);
+    // (Hired here they come trained up: untrained, they have it to learn.)
+    for s in game.soldiers.iter_mut() {
+        s.trained = 0.0;
+    }
+    for _ in 0..1_200 {
+        game.tick();
+    }
+    assert!(game.skeletons.is_empty(), "the dead beaten: {} left", game.skeletons.len());
+    let mut days: Vec<f32> = game.soldiers.iter().map(|s| s.trained).collect();
+    days.sort_by(f32::total_cmp);
+    let (least, most) = (days[0], days[days.len() - 1]);
+    println!("training from the fight: {least:.3} to {most:.3} days");
+    assert!(least > 0.0, "the rows behind learnt by being near");
+    assert!(most > 2.0 * least, "those who fought learnt more: {most} against {least}");
+    assert!(most < 1.0, "slow: less than a day's drill ({most})");
+}
+
+/// A bowman's arrow that fells one of the dead is a kill to them:
+/// KILL_TRAIN_TICKS of drill.
+#[test]
+fn a_bowmans_kill_trains_them() {
+    let mut game = Game::with_world(World::blank(2048), 5);
+    (game.autonomy, game.locks_off, game.camping) = (false, true, false);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 1000.5, y: 1024.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.debug.instant_garrison = true;
+    let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 920.5, y: 1124.5, dx: 0.0, dy: -1.0 }).unwrap();
+    game.apply(Command::Hire(g, 1, Arm::Bow)).unwrap();
+    game.tick();
+    let id = game.soldiers[0].id;
+    // (Far from the bowman: no training from being near.)
+    let mut d = Skeleton::new(10_000, 1600.0, 1024.0, DeadKind::Skeleton);
+    d.hp = 1;
+    game.skeletons.push(d);
+    game.arrows_flying.push(ashenfort::sim::war::Arrow { x: 1600.0, y: 1024.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX, by: Some(id) });
+    game.soldiers[0].trained = 0.0;
+    game.tick();
+    assert!(game.skeletons.iter().all(|d| d.hp == 0) || game.skeletons.is_empty(), "felled");
+    let gained = game.soldiers[0].trained;
+    let kill = KILL_TRAIN_TICKS as f32 * game.drill_tick();
+    assert!((gained - kill).abs() < 1e-4, "a kill's training: {gained} (one is {kill})");
+}
+
+/// Bowmen stop to shoot (the owner, 2026-12-07: "make the bowmen stand
+/// still when kite attacking, i mean run stop shot, run stop shoot and so
+/// on"): 15 of them on attack after a giant walking away east, kept from
+/// falling, go after it by turns - standing, walking on, standing again -
+/// and every arrow is loosed by one standing, none on the move.
+#[test]
+fn bowmen_stop_to_shoot() {
+    let mut game = Game::with_world(World::blank(2048), 5);
+    (game.autonomy, game.locks_off, game.camping) = (false, true, false);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 1000.5, y: 1024.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.debug.instant_garrison = true;
+    let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 920.5, y: 1124.5, dx: 0.0, dy: -1.0 }).unwrap();
+    game.apply(Command::Hire(g, 15, Arm::Bow)).unwrap();
+    let c = game.companies[0].id;
+    game.apply(Command::Form(c, (1200.0, 1024.0), (1.0, 0.0), 5)).unwrap();
+    for _ in 0..1_500 {
+        game.tick();
+    }
+    game.apply(Command::Order(c, Order::Attack)).unwrap();
+    game.skeletons.push(Skeleton::new(10_000, 1280.0, 1024.0, DeadKind::Giant));
+    let (mut loosed, mut on_the_move, mut stops, mut stood) = (0, Vec::new(), 0, false);
+    let mut was: Vec<(u32, f32, f32, u8)> = game.soldiers.iter().map(|s| (s.id, s.x, s.y, s.arrows)).collect();
+    let mut anchor = game.company(c).unwrap().anchor;
+    for t in 0..1_500 {
+        for d in game.skeletons.iter_mut() {
+            (d.x, d.y, d.hp, d.wait) = (1280.0 + t as f32 * 0.25, 1024.0, 40, u16::MAX);
+        }
+        game.tick();
+        for s in &game.soldiers {
+            let Some(&(_, x, y, arrows)) = was.iter().find(|w| w.0 == s.id) else { continue };
+            if s.arrows < arrows {
+                loosed += 1;
+                if (s.x - x).hypot(s.y - y) > s.pace() * 0.5 {
+                    on_the_move.push((t, s.id));
+                }
+            }
+        }
+        let now = game.company(c).unwrap().anchor;
+        let still = now == anchor;
+        stops += (still && !stood) as u32;
+        (stood, anchor) = (still, now);
+        was = game.soldiers.iter().map(|s| (s.id, s.x, s.y, s.arrows)).collect();
+    }
+    println!("{loosed} arrows, {} on the move, {stops} stops, the company at {:?}", on_the_move.len(), game.company(c).unwrap().anchor);
+    assert!(game.company(c).unwrap().anchor.0 > 1400.0, "went after it: at {:?}", game.company(c).unwrap().anchor);
+    assert!(loosed >= 150, "shot at it all the way: {loosed} arrows");
+    assert!(on_the_move.is_empty(), "{} of {loosed} arrows loosed on the move (tick, soldier): {:?}", on_the_move.len(), &on_the_move[..on_the_move.len().min(10)]);
+    assert!(stops >= 8, "stood to shoot again and again: {stops} stops");
+}

@@ -22,14 +22,14 @@ impl Kind {
 impl Building {
     /// Damaged, and still standing: not on fire, not fallen.
     pub fn hurt(&self) -> bool {
-        self.built && self.burning == 0 && self.progress > 0 && self.progress < self.kind().build_work()
+        self.built && self.burning == 0 && self.progress > 0 && self.progress < self.pose.build_work()
     }
 
     /// How much more of its material mending it takes, besides what has been
     /// set down for it; 0 for any other good.
     pub fn mend_needs(&self, cargo: Cargo) -> u32 {
         let Some((_, cost)) = self.kind().mended_with().filter(|&(c, _)| c == cargo && self.hurt()) else { return 0 };
-        let work = self.kind().build_work();
+        let work = self.pose.build_work();
         ((work - self.progress).saturating_sub(self.mend) * cost).div_ceil(work)
     }
 
@@ -50,7 +50,7 @@ impl Game {
         let Some(Some(b)) = self.buildings.get_mut(i as usize) else { return 0 };
         let put = n.min(b.mend_needs(cargo));
         if let Some((_, cost)) = b.kind().mended_with().filter(|_| put > 0) {
-            b.mend += put * b.kind().build_work() / cost;
+            b.mend += put * b.pose.build_work() / cost;
             self.tally(cargo, 0, put);
         }
         put

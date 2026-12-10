@@ -287,7 +287,32 @@ pub const M_LID: u8 = 135;
 /// two shades, and the joints between them. Walked over as the floor it
 /// edges (`floor`), and lying flat, it throws no shadow.
 pub const M_PLANK: u8 = 136;
-pub const MATERIALS: usize = 139;
+/// A stone bridge's deck (the owner, 2026-12-06): flagstones in two shades,
+/// and the joints between them. Walked over (`floor`), a bridge's
+/// (`is_bridge`), at a stone road's pace (`World::pace_at`).
+pub const M_DECK_STONE: u8 = 139;
+/// A stone quarry's open pit (the owner, 2026-12-06: "a "quarry" open pit
+/// like design for stone"): its floor at the bottom, its cut faces lit and
+/// in shade, the ledges stepped down to it and the worked ground round the
+/// lip; a block lying where it was cut, lit and shaded; the derrick's boom
+/// overhead. A floor (`floor`): it throws no shadow, and its quarrymen walk
+/// all of it, round the blocks and under the boom.
+pub const M_QUARRY: u8 = 142;
+/// Dressed stone stacked in a stone quarry's yard and on its banker stones,
+/// and its shaded edge.
+pub const M_CUT_STONE: u8 = 150;
+/// Wall stairs (since 2026-12-07): a stone step's tread, and the shade of
+/// its riser and of the kerb along the flight. Of the wall (`is_wall`),
+/// but no masonry of its band (`is_stone_wall`): climbed by the living
+/// and, as the timber stairs were, by the dead.
+pub const M_STEP: u8 = 152;
+pub const MATERIALS: usize = 154;
+
+/// A stone bridge's deck?
+#[inline]
+pub fn stone_deck(c: u8) -> bool {
+    (M_DECK_STONE..M_DECK_STONE + 3).contains(&c)
+}
 
 /// Part of a trap: stakes, or a powder mine?
 #[inline]
@@ -301,6 +326,12 @@ pub fn is_pit(c: u8) -> bool {
     (M_PIT..M_PIT + 5).contains(&c) || (M_CRYSTAL_PIT..M_CRYSTAL_PIT + 5).contains(&c)
 }
 
+/// Part of a stone quarry's pit?
+#[inline]
+pub fn is_quarry(c: u8) -> bool {
+    (M_QUARRY..M_QUARRY + 8).contains(&c)
+}
+
 /// Part of a stone wall, which the dead cannot climb?
 #[inline]
 pub fn is_stone_wall(c: u8) -> bool {
@@ -310,14 +341,15 @@ pub fn is_stone_wall(c: u8) -> bool {
 /// Part of a wall or a gate? Pieces of wall may overlap one another.
 #[inline]
 pub fn is_wall(c: u8) -> bool {
-    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE) || is_stone_wall(c)
+    matches!(c, M_STAKE | M_STAKE_LIT | M_WALK | M_GATE) || is_stone_wall(c) || c == M_STEP || c == M_STEP + 1
 }
 
-/// A yard's or work floor's trodden ground, or a yard's low rail, or a trap:
+/// A yard's or work floor's trodden ground, or a yard's low rail, or a trap,
+/// or a stone quarry's pit:
 /// stood on, but dear to walk across.
 #[inline]
 pub fn floor(c: u8) -> bool {
-    c == M_YARD || c == M_RAIL || (M_PLANK..M_PLANK + 3).contains(&c) || is_trap(c)
+    c == M_YARD || c == M_RAIL || (M_PLANK..M_PLANK + 3).contains(&c) || is_trap(c) || stone_deck(c) || is_quarry(c)
 }
 
 /// Does this cover stand up from the ground - a building, not its garden,
@@ -352,7 +384,7 @@ pub fn crop_of(c: u8) -> u8 {
 
 #[inline]
 pub fn is_bridge(c: u8) -> bool {
-    c == C_BRIDGE || c == C_RAIL
+    c == C_BRIDGE || c == C_RAIL || stone_deck(c)
 }
 
 #[inline]
@@ -2674,6 +2706,9 @@ impl World {
             // Wading a moat (since 2026-11-30, the owner's), a cart too; and
             // picking a way through stakes.
             MOAT_WADE_PACE
+        } else if stone_deck(self.cover[i]) {
+            // (A stone bridge as a stone road: the owner, 2026-12-06.)
+            PAVED_PACE
         } else if is_bridge(self.cover[i]) {
             ROAD_PACE
         } else if self.ground[i] == G_PAVED {

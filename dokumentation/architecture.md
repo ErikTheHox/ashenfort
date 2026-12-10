@@ -459,7 +459,8 @@ measures keep it from degenerating into grid staircases or a star of separate li
   close together merge into one - a cell's own wear counting in full beside it.
 - Worn ground is at most five times as cheap as grass: people go round by road unless the way
   round is five times as long.
-- A bridge costs ten times ordinary ground, so people cross one only when they must.
+- A bridge costs as a road (`COST_BRIDGE`, since 2026-12-06; ten times ordinary ground before,
+  so people crossed one only when they must).
 - Grid paths are replaced by straight chords wherever the chord costs at most 5% more (string pulling),
   and each walker strays up to three pixels (`STRAY`, passed to `Nav::route`), so busy roads
   widen to some ten pixels instead of becoming a thin line. A hauler with a cart strays one
@@ -553,7 +554,7 @@ the town house's roof follows `style` too. Daily, `Game::plan_roofs` sets `roofi
 `TILES_KEEP`; `homes::next_roof` is the price. A damaged one's is called off (`hurt`) till it is mended. `haul::supplies` asks for it; `claim_errand` sends one
 free villager to a roofing house with it all in (as to a site, `ToBuild`); `build` hands over to
 `roof`, which counts `roof_work` to `ROOF_WORK` and calls `Game::roofed`: the goods used, the tier
-up, the house restamped, a flag (`cheers`).
+up, the house restamped, a cheer (`cheers`).
 `plan_hauls` keeps a
 roofing house's supply full rather than topping it up at half. `Game::tiles_wanted` (`still_wanted`,
 recounted every 20 ticks) is what roofing houses and sites still lack; a `TileKiln` (recipe 2 `Clay` -> 2
@@ -721,7 +722,7 @@ winding (`Act::Crank`, no bow) while it has an aim.
 
 ## Walls as lines
 
-**Drawing one out** (`ui::Draft`): the lengths drawn so far are planned each frame (`plan_line`); with the cursor within half the line's width of one of their samples, or on a marker, no next length is planned and a click ends none (`on_drawn`; `Session::wall_offered` says whether one was offered, for the tests).
+**Drawing one out** (`ui::Draft`: its points, and its side once FLIP or F has said): the wall drawn so far is planned as one line (`plan_path`; kept from frame to frame, `Session::drawn_plan`, till its points or side change or the game has run a quarter of a second on - a ring round a town, 2 700 px, is 6 ms to plan on a 4-core VM), and each frame the wall as the next click would make it, fainter under it; with the cursor within half the line's width of one of its samples, or on a marker, no next length is planned and a click ends none (`on_drawn`; `Session::wall_offered` says whether one was offered, for the tests). A press on a diamond inserts its place as a point and takes hold of it; `Draft::right_click` (from `move_camera`'s click that did not drag) takes the point under the cursor away or puts one on the line's nearest sample. `Session::wall_hover` is the marker drawn thick; the squares' beat is `clock::seconds`. BUILD sends `Command::PlaceWall(kind, points, side)`, the side that was shown.
 
 **Only stone since 2026-11-23** (the owner took the wooden wall out): `Kind::StoneWall` is the wall.
 The dead climb a wall's timber - its stairs - at `WALL_CLIMB_PACE` (`climb_pace`). The stone stops
@@ -771,15 +772,57 @@ refreshed with `far`), wading a moat at `MOAT_WADE_PACE` (`dead.rs` `climb_pace`
 them, and they strike it. The rest is planned in
 [walls-plan.md](walls-plan.md).
 
-**Stairs pulled down alone (2026-11-30).** A wall's own stairs are pixels of its sections
-(laid with it, `plan_samples`), ramparts a building of their own; both are in `Line::stairs`.
+**One wall through many points (2026-12-07, `wall::path`).** A wall drawn through several
+points is one `Line`: `path` makes its samples - straight between the points, each point
+between the ends rounded by a quadratic bend from up to `WALL_ROUND` before it to as far after,
+the point its control; or, at a corner (`turn`: sharper than `WALL_TURRET_COS`, or the rounding
+tighter than `WALL_MIN_RADIUS`), run straight to the point and turned on the spot - samples that
+stay at the point while their tangent swings round, by way of the direction halfway, half the
+wall's width of `s` to each unit turned. So the band has no wedge missing on the outside of a
+corner, and (s, d) on the walkway moves no further than `s` does: a soldier walks round it. Each
+corner is a `Corner` (`Line::corners`, `Plan::corners`: place, `s`, and `swing`, half the
+length the turn takes); `plan_samples` lays `turret_material` over every pixel within `TURRET_R`
+of it, the turret's pixels joining the section at the corner's `s`, moves a gatehouse off a
+corner (`Corner::reach`) and sets no stair there. `Game::plan_path` snaps the two ends as
+`plan_line` does - and an end that sits on another wall (`Game::joined`: along its length,
+at any angle, or run on from its end at a turn sharper than `WALL_TURRET_COS`; not carried
+straight on) is a `Corner` too, `swing` 0, on the wall that ends there. Its turret is made
+whole by `raise_turret` (`place_line` calls it for every corner): a pixel of the turret
+that another wall's section holds stays that section's - a standing wall is never opened,
+since `Piece::stamp` digs a trench for whatever is not yet up - and only its material in the
+section's `px` (and the cover, where stone stands) becomes the turret's; stairs are left;
+what the turret took in is kept in `Line::taken` with what it was. A pixel no section holds,
+on open ground, goes to the nearest section of the wall the corner is on (`px` kept in
+`(y, x)` order for `Piece::holds`). The plan lists the standing stones a turret will take
+(`Plan::taken`), which the ghost draws with the rest. `lower_turrets` (from `pull_down`, a
+wall section gone): a join's corner with none of its own wall's stones left by it goes, and
+`taken` is laid back as it was. `raise_join_turrets` (`after_load`) gives a save's joined
+ends their corners and turrets: where `End::Line` still names a wall standing at that end,
+no turret stands within `TURRET_R` already, no gatehouse or tower is over it and the wall
+under the end stands or is going up (a turret fills no breach); a second
+load finds nothing to do. `fit_tower` sets a tower in hand whose place on the wall is
+within `TURRET_R` of a corner (any wall's) exactly on it, facing down the middle of the
+corner's inside (the two normals either side of the turn, added); at a join's corner, the
+inside of the wall joined onto - or, the wall that ends there standing on that inside, down
+the middle of the wider corner beside it. The door is `find_door`'s as ever, up to 16 px out: posted bowmen
+walk from it straight in toward the tower's middle and, once on it, to their corners
+(`war::to_place`: till 2026-12-07 only from within 7 px of the door, which a door far out in
+a corner is not). `plan_line` (one length, the older command) makes no corners; a path closed on itself starts and ends halfway along its first length, so
+its first point is turned as the others. One `outside` for the whole line: the side given
+(`Command::PlaceWall`), or `path_side` - the facing of a line an end runs on from, a ring's
+outward, else the side away from `centre()` for most of the samples. `raster` keeps its grid in
+32 px tiles, only those the band touches: a wall round a town is long, not wide.
+`plan_line` and `Command::PlaceLine` stay for the tests and scenarios.
+
+**Stairs pulled down alone (2026-11-30).** Wall stairs are a building of their own
+(`Kind::Rampart`); an older save's own stairs are pixels of its wall's sections (laid with
+it till 2026-12-07); both are in `Line::stairs`.
 `Game::stairs_at` finds the stair with a step at a point (`stair_pixels` at each `st`, its place
 as a rampart's pose, `stair_pose`), and `Command::Bulldoze` asks it first:
-`pull_down_stairs` demolishes ramparts, or takes the wall's own steps out of their section's
+`pull_down_stairs` salvages wall stairs, or takes an old wall's own steps out of their section's
 `Piece` and unstamps them, drops `st` from `stairs` and rebuilds the nav round them. The
 Clear tool's hover marks the stair, not the wall. The gatehouse's corner stones are four more
-parts of `GATEHOUSE` (`GATE_CORNER`); the stairs a wall lays beside a gatehouse stand clear of
-them (`stair_spots`' `by_gate`).
+parts of `GATEHOUSE` (`GATE_CORNER`).
 
 **Moats waded by the living (2026-11-30).** A cell shut by a moat alone - its water (`M_MOAT`)
 and its banks' earth (`M_SITE`), no wall or trench in it, too little else to shut it - is open
@@ -803,7 +846,9 @@ marked `WADE_MARK` in its wear. `Nav::wade` is `cost` with such a cell at
 `COST_WADE`, kept by `reblock_cells`; the rough grid's blocks, `Nav::search` (only soldiers and
 the dead search) and a company's field (`advance`) go by it, and `dead_costs` gives the cell
 `COST_WADE` too. Villagers' fields still go by `cost`. On the pixels, `Game::wades` (shallow water
-in a stream's cell or beside one) opens water to a soldier's `step_to` and `open_line` and to
+in a stream's cell or beside one, or in a cell left open - a stream too thin to shut it, a pixel
+or two across rock, since 2026-12-07: the grid led the dead over one and the pixels stopped them
+on its bank) opens water to a soldier's `step_to` and `open_line` and to
 the dead's `barred`; `off_the_way` goes by `wade_at`. In water (`in_water`, not under a bridge)
 soldiers (`pace_here`, a company's anchor) and the dead (`climb_pace`) go at `MOAT_WADE_PACE`.
 Formation places (`near_side`, `open_ground`) and `standable` still go by `cost`: nobody is set
@@ -849,7 +894,19 @@ the node, keeping its turn; `check_place` refuses one whose middle is off its pi
 and tool shed round it; `Kind::gin` and `Kind::track` give its gin and track their places
 (`SULPHUR_GIN`, `SULPHUR_TRACK`), and `SULPHUR_SPOTS` its miners' round.
 
-**Towers on walls.** `Game::fit_tower` (the build ghost's, like `fit_bridge`) sets a tower near
+**A stone quarry's pit** (2026-12-06). The stone quarry keeps the mines' footprint (`MINE`,
+`MINE_UPGRADED`), its parts drawn its own way: part 0 the pit (`Pose::quarry`), part 2 the
+derrick's ground (`Pose::derrick`), the boom over both (`Pose::boom`, `DERRICK_MAST`,
+`DERRICK_TIP`, `DERRICK_LEGS`), all in the `M_QUARRY` materials but the mast and legs: no
+outline, a floor (`world::floor`, by way of `world::is_quarry`), so walked and without a
+shadow - and painted, unlike a floor (`render` `hollow`; `tests/painted_plans.rs` puts them in the
+plan). Its yard's dressed stone is `M_CUT_STONE`. It has no track (`yards_pass`). Its workers
+keep one spot each (`Kind::fixed_places`): `walk_spots` takes the spot of their rank
+(`QUARRY_SPOTS`, eight for the upgraded quarry's crew) instead of going round, with no round to
+fall back along when the walk there is blocked. It is not a `pit_quarry`: its gin, its node and
+the save's mined-stone check stay the mines'.
+
+**Towers on walls.** `Game::fit_tower` (the build ghost's) sets a tower near
 a wall onto its centre line, facing in. `can_place` lets a tower stand on wall pixels, and
 `place_with` cuts them away first (`wall_under`, `cut_wall` - shared with `cut_gate`, a stair
 reaching under it going too) and records the tower in `Line::towers`; `walkway::on_wall` counts a
@@ -888,24 +945,43 @@ gains a tick in every `TOWER_ARCHERS` for each of them (`tick % 10 < crew`), nev
 `TRAIN_MOST` x its share of a year, the `Arrow::more` of the guards' arrows from it, and in `loose` a soldier on a
 tower (`tower_under`) gets `fights_harder` plus whatever the tower's is above their own `drill`.
 
-**The walkway** (`src/sim/walkway.rs`). `plan_line` also places the stairs (`stair_spots`, then
-`stair_pixels` on the inside, kept only where steps and foot are on open ground); their pixels
-join the section they stand in, and `Line::stairs` keeps where they are. **Ramparts**
-(`Kind::Rampart`, since 2026-11-29) are a stair the player sets: `Game::rampart_at(x, y)` finds
-the wall's section within a stair's depth of the point, the sample of its line nearest it, and
-answers the line, how far along, the pose, the foot (the door) and the pixels (`stair_pixels`
-less the wall's own, each with how far out from the face it is - the order they go up in) or
-why not; `add_rampart` (`Command::Rampart`) places them with `place_with` as a building with a
-`Piece` of its own, as a wall's section is, and writes the stair into `Line::stairs` and
-`Line::ramparts` (building, stair). Nothing else knows them apart: `stair_open` asks for wall
-cover on the steps, so the stair counts once they are built. `pull_down` takes the stair out
-of the line with the building, and with a wall's section the ramparts whose place on the wall
+**The walkway** (`src/sim/walkway.rs`). A wall is laid with no stairs (since 2026-12-07, the
+owner's: `plan_samples` set them till then, `stair_spots`): `Line::stairs` keeps where each
+stands along it, and every one is **wall stairs** (`Kind::Rampart`, ramparts from 2026-11-29
+till then) the player sets. `Game::rampart_at(x, y, rise)` finds
+the wall's section within the flight's depth of the point, the sample of its line nearest it, and
+answers the line, how far along, the pose, the foot (the door) and the pixels (`flight_pixels`
+less the wall's own, each with how far up the flight it is - the order they go up in) or
+why not (by the flight's span: the wall's ends, its corners' `reach`, the other stairs, a
+gatehouse or tower at its foot, middle or head, a bend that squeezes it, the steps, the foot,
+the ground from the foot in to the wall, and the foot's cell of the walking grid, which must be
+open); `add_rampart` (`Command::Rampart(x, y, back)`) places them with `place_with` as a building with a
+`Piece` of its own, as a wall's section is, and writes the stair into `Line::stairs`,
+`Line::flights` (stair, which way it rises: ±1) and `Line::ramparts` (building, stair).
+**A stair's shape** is asked of the line, one way for both kinds: `Line::rise(st)` (±1 a
+flight lying along the wall; 0 - no entry in `flights` - a timber stair of an older save,
+straight out from the wall), `lane(st)` (how far across the steps are walked), `foot(st)` (s
+and d of the foot on the ground: `STAIR_FOOT` out from the face, and for a flight
+`FLIGHT_FOOT` before its lowest step - not against the face, where the wall and the first
+step together shut the walking grid's cell and no soldier could step in), `head(st)` (where
+it meets the walkway) and `stair_by(s)` (the stair whose steps or foot are at `s`). An old
+stair is the case foot s = head s = `st`. `stair_open` asks for wall
+cover on the steps (`M_STEP`, `is_wall` but not `is_stone_wall`: to the nav and the dead what
+the timber stairs were, and left to the frame by the painted window), so the stair counts
+once they are built. `Game::stairs_along(line, every)` sets built ones along a wall for the
+scenes, scenarios and tests. `pull_down` takes the stair out
+of the line with the building, and with a wall's section the wall stairs whose middle or head
 that section held; `cut_wall` those whose stair it cut. The kind is not `laid` (it has a door,
 the foot, that others keep clear, and a card of its own) and does not burn. A soldier up on a wall
 is `Soldier::up = Some(Up { line, s, d })`: their x and y are always `Line::point(s, d)`
 (`wall::at_s` interpolates the samples by length), and `Game::step_up` moves s or d by at most
 their pace (half on a stair; along a bend the step is scaled so the outer side is no faster) -
-off the stair onto the walkway, along it, across to the place. Only standing wall is walked
+from a flight's foot in to its lane, up the lane to its head (s moves, d stays), across the
+face onto the walkway, along it, across to the place. `come_down` is the same way back, and
+ends a tick after the step that reaches the foot, so no step across the ground follows it
+in the same tick. One on a flight's steps has their way along the wall measured from the
+flight's head (`war::to_place`): the foot lies before the wall the flight leads up, which
+may be down there. Only standing wall is walked
 (`walkable`: the centre pixel is a wall pixel, or inside a built gatehouse of the line);
 `stretch` is the unbroken run round a point. A company moved onto a wall (`move_company`,
 `wall_at`) gets `Company::wall = Some(WallPost)`: its post is the foot of the stair nearest the
@@ -960,7 +1036,12 @@ glow), and handles camps left behind (`leave_camp`: their stores' policies set t
 `haul.rs` never sends off for being nearly full; `keep_camps` turns them to `Empty` once
 another company's camp has a kitchen tent or after `CAMP_ROT_DAYS`, and the emptying in
 `plan_hauls` sends a camp store's goods to the nearest pulling camp store first - to the last
-unit - taking the pieces down when empty or once it has rotted, `CAMP_ROT_DAYS`: what they still hold then is set down in the stores, `pull_down`). A left
+unit - taking the pieces down when empty or once it has rotted, `CAMP_ROT_DAYS`: what they still hold then is set down in the stores, `pull_down`; the soldiers' meal top-up in
+`plan_hauls` brings a meal only where the store's flow for it is `Pull`, a pulling town store
+draws on a camp's stores only once they empty, and neither an emptying store nor a nearly full
+keeping one sends to a camp store that keeps - so a camp left behind and kept holds what it
+held; till 2026-12-06 a barn drew the meals from an old kitchen tent and the top-up brought
+them back, to and fro for good). A left
 camp is remembered while `rot < 1`; `plan_camps` asks `camp_to_reuse` (no company, within
 `CAMP_REACH` of the post, tents enough) before `plan_camp`, and `reuse_camp` gives it to the
 company: unbuilt pieces' `done` cleared to be pitched again, the standing ones' policies back
@@ -1899,7 +1980,22 @@ sow it (`open_room`, counted once a day). In its down time (`Sweep::idle`: no ot
 within `TIDY_REACH` in six of the eight ways - for its own hands only (`open_places` adds none), giving
 way to sowing, reaping and mowing; in winter `clearing` counts it as the farm's work. A sweep keeps to
 the farm's own land: the pixels nearer its barn than any other farm's (`land::owns`), so farms side by
-side split the ground between them and no pixel is flooded twice. With neighbours within `FIELD_RADIUS`
+side split the ground between them and no pixel is flooded twice. The line between them is bent
+(since 2026-12-06): `owns` asks for the nearest barn not from the pixel but from `land::bent` of it,
+the pixel moved up to `BORDER_BEND` (9 px) along each axis by two value noises (`rng::vnoise`, plain
+arithmetic, the same on every machine) of wave `BORDER_WAVE` (40 px). Every asker bends the same
+point, so the land still partitions; and since the noise climbs at most 1.5 a cell, two points never
+change places while 3 × √2 bends are under a wave (asserted in `config.rs` as four and a quarter),
+which keeps each farm's land in one piece. Further than `BORDER_FAR` (three bends) from being as near two barns,
+`owns` gives the plain answer without the noise - it is asked for every pixel of a farm's reach
+(`open_room`, a sweep's `push`, `farm_potential`, the placing overlay): measured, a reach of 316 px
+square with four neighbours 0.19 ms the plain way, 0.61 ms now, 1.7 ms without the shortcut, and no
+difference in a tick (twelve farms 110 px apart, six tenths of a year: mean 0.10 ms either way). `owns_bent` is
+the long way, for the test that the two agree. The sowing splits a wheat farm's two crops by the
+same bent point (`Sweep::step`, `second`), and `farm_wanting_room` (whose land a felled tree stood
+on) asks by it too. Nothing of it is saved: an older save's fields stay as sown, and a strip that is
+now the neighbour's is reaped by the neighbour as the crop it is (`Step::Reaped` carries the crop
+of the pixel). With neighbours within `FIELD_RADIUS`
 (79 px) a farm's land reaches further, 79 × √(1 + neighbours) up to 158 (`Game::farm_land`); the
 neighbours and the reach are taken anew whenever a sweep begins. Woodcutters, foragers and hunters go
 out into the wild (`sim/wild.rs`): the nearest tree is found along sixteen rays from the hut; game and
@@ -1932,9 +2028,11 @@ hides, as at a farm) for haulers to fetch (`Game::waiting`).
 Workshops (`npc::recipe`: mill, bakery) turn one good into another. Their workers carry both ways: a
 sack of input from a store into `Building::input`, a batch per so many ticks into `Building::stored`,
 and the output back to the store on the way to the next sack. Fishers row out from the pier and land a
-catch every so often. A market stall is a job for a farm family's child (`Game::assign`). Guards are a
+catch every so often. A market stall is a job for a farm family's child (`Game::assign`). Guards were a
 job at the town hall (`Game::guards_wanted`; those too many let go in `Game::pay_guards`), on a day or
-night shift (`npc::night_shift`).
+night shift (`npc::night_shift`). Since 2026-12-09 `guards_wanted` is 0 (the owner: "drop guards, they
+are not needed in the current game"): none are hired, an older save's are let go, and the guard code
+elsewhere (rounds, night watch, guards up a tower) is left in place but never reached.
 
 ## Crops
 
@@ -2142,13 +2240,20 @@ under `C_BUILDING`.
 
 ## Stone roads
 
-A stone road is drawn in cobbles (`render::cobble`, since 2026-11-24): the stones are the
-cells about points laid as a honeycomb - rows `COBBLE` (4 px) apart, every other row set over
-by half a stone - each strayed up to `COBBLE_STRAY` of that from its place; a pixel is its
-nearest stone's, or the joint where the next stone is less than `COBBLE_JOINT` further. Each
-stone has its own shade of the paved ground's, lighter on its north-west side and darker on
-the other; snow lies in the joints. Nothing in it goes by the road's direction (until then:
-cobbles of 2 x 2 in rows along the map's axes).
+A stone road is drawn in tight, slightly angular cobbles (`render::cobble`, since the
+evening of 2026-12-06, the owner's: "cobble stone that is tighter ... less dirt, maybe even a
+lightly edgy"): a honeycomb of stones `COBBLE` (5 px) apart, every other row set over by half a
+stone, each strayed from its place by up to `COBBLE_STRAY` of that, a pixel its nearest
+stone's. The joint is a band `2 * COBBLE_JOINT` (0.8 px) wide along the line halfway between
+the two nearest stones, so the stones meet in straight edges and sharp corners; about 30% of
+the pixels are joints. Each stone has its own shade of the paved ground's, lit on the side
+toward the light (the north-west) and darker on the far side; snow lies in the joints. It
+looks the same whichever way a road runs. (Before: cut setts in rows across the map for an
+afternoon of 2026-12-06; from 2026-11-24 round cobbles 4 px apart whose joint widened at the
+corners; before that, cobbles of 2 x 2 in rows along the map's axes.) Painted, the road is
+`assets/painted/paving.png`, made by `tools/paint_paving.py` (preset `tight`, then `half`):
+the cobbles painted at half the pixel art's size, about 2.5 world px (the owner, 2026-12-07:
+"half the size ... 2x dense"), as 2.5 px cannot be drawn as a stone in pixels.
 
 A stone road is a ground kind, `G_PAVED`, so a save keeps it with the ground layer; `is_laid`
 (an old road or a stone road) stands where an old road used to be checked by name, and
@@ -2197,6 +2302,14 @@ is what a horse farm breeds for. Mines and horse farms first clear the trees fro
 (`clearing_yard`, `Pose::tree_in_gin`, `Building::yard_clear`). Where they are and what they do -
 walking a mine's gin while its miners are at work, resting in its pen, going about a horse farm's pen in
 pairs between grazing spots and the bales - is only drawn (`horses_pass`), from the time.
+Every horse is drawn through `steed`: the painting's at the nearest view with it on, else the
+frame's. So is every cart, through `cart` (since 2026-12-06, `painted-carts-plan.md`): a horse
+cart, the settlers' covered wagon, the fire wagon, a hand cart and the water cart - on the road,
+parked at home, at their buildings and stores, at the mines and passing through - handed to the
+painting as a `figure::Beast` of its kind (`figure::WAGON` on) with what it carries: logs
+(`figure::WOOD_LOAD`), or the load's colour as a whole (`load_tone`), which tints a heap of sacks
+and crates (a horse cart's two). `Painted::people` draws it before its horse. So are the pens' and pastures' sheep and pigs on the move (`render/herd.rs`, since
+2026-12-06): a pig from spot to spot of its fence, a flock walking together.
 
 ## Stores and carrying
 
@@ -2354,7 +2467,7 @@ things, so walkers go round them - which is why a seat is the open pixel beside 
 
 `Npc::build` notes a finished building in `Game::cheers` (the villagers are out of `Game::npcs`
 while they are stepped); `Game::celebrate` handles it at the start of the next tick: it sets
-`Building::raised` (the flag is drawn from it for `FLAG_TICKS`) and puts those near into
+`Building::raised` (a new house's first tenant carries a bundle in for `FLAG_TICKS`) and puts those near into
 `State::Cheer`, which ends like a talk. `Game::site_at_work` finds a site being built near a
 point, for the watchers (`watch_site`) and the children's gangs (`pick_play_spot`).
 `Npc::bundle` is set by `assign` and cleared on the porch.
@@ -2559,6 +2672,15 @@ ordered good (skipping one without its metal, leather or rune stone, `metal_for`
 `carpentry_at` (else `armament_of`). `Game::plan_places` gives a workshop with an order it can make all
 its places.
 
+A search field is `card::Row::Find` (2026-12-06): the statistics' first row and the last row above
+a pinned barn's or yard's list, its text `Session::find` (0 the statistics', 1 the list's), the
+one with the keys `Session::finding` - set by a click on it (`Card::find_at`) or Ctrl+F, which
+`app.rs` passes as `'\u{6}'` in `Input::typed` beside the letters typed (none with Ctrl held).
+`stats_card` and `store_card` leave out the goods `card::found` does not pass, so `Card::fields`
+(Tab) and the hits follow by themselves; the row carries the width its card keeps. The keys are
+taken at the top of `Session::frame`: while `finding` is set the text is typed there and the
+rest of the frame reads an input without keys, typed characters, pan, turn, zoom and status.
+
 **Stores against what they serve, lodges in hamlets** (`settle.rs`, 2026-12-01,
 [town-layout-study.md](town-layout-study.md)). `best_scored` builds a storage yard tight too
 (`snug`; it was left loose); `found_warehouse` snugs each spot it looks at. In both a store's
@@ -2582,8 +2704,44 @@ needed.
 
 Fences and bridges are cover values below `C_BUILDING`. A cell with any fence pixel is blocked
 (`nav::scan_cell`); since the pathfinder never cuts corners, a one-pixel fence seals what it
-encloses. A cell with any bridge pixel costs `COST_BRIDGE`, ten times grass, whatever water lies beneath:
-a bridge is taken only where the water must be crossed.
+encloses. A cell with any bridge pixel costs `COST_BRIDGE`, whatever water lies beneath: as a
+road, one more than `COST_ROAD`, since a bridge's cell is told by its cost (`cell_cost` takes no
+wear off it; a const assert keeps it apart from every other ground's). Ten times grass until
+2026-12-06: a bridge was taken only where the water had to be crossed, and never over a stream,
+whose wading cost less.
+
+**Bridges** (since 2026-12-06, `dokumentation/grand-bridges-plan.md`): dragged, a bridge is a
+`Draft` as a wall is (`ui.rs`, `Tool::Build(Kind::Bridge)`): two points, its end markers, laid
+by `Game::bridge_across(a, b)` - from `a`'s pixel's middle along the line to `b`'s, the first
+and the last `t` where water (`is_water`, or a stream's `G_DITCH`) lies anywhere across the
+deck's width, on past an end in the water to its bank, then `BRIDGE_ONTO_LAND` onto each bank;
+its door at `a`'s end unless only `b`'s is reached (`Game::far`). Let go, the markers move onto
+the ends it snapped to (`bridge_ends`, a pixel in from each, so drawn again from them it lies
+the same). `lay` places it (`Command::Place`); the window is the wall's (`wall_sum`, no stone).
+The village's own (`found_bridge`) are laid by it too. `Pose::build_costs` and
+`Pose::build_work` are a kind's, but a bridge's by its length (`Pose::long`): everything with a
+building reads them, not `Kind`'s (which keep the shortest bridge's, for the menu).
+Its footprint is `BRIDGE_OUT` (2) wider each side than its deck and rails
+(`BRIDGE_HALF_WIDE`, 8.5: 17 px; 12.5 for an afternoon - a save keeps the width its bridges were
+laid at, and loaded at another `save` takes up what lies past the footprint out to
+`BRIDGE_WIDEST` and lays each bridge anew): `Pose::bridge_material` gives the deck `C_BRIDGE`, the rails `C_RAIL` with a
+post (`M_STAKE`) every fourth pixel on their outer side, a tall post 4 by 3 at each corner with
+an `M_LANTERN` on it (`bridge_lanterns`, which `render::light` lights at night), a pier's head
+every `BRIDGE_PIERS` px beyond the rails - which `stamp` lays only on water - and `C_NONE`
+elsewhere beyond them, the water left as it is. The posts and piers are building pixels: they
+stand up and cast shadows, and the nav counts them as such (never enough in a cell to shut it).
+Painted, the bridge's strip is laid over its deck and rails, `2 * BRIDGE_HALF_WIDE` across (17
+till 2026-12-06), and the posts, piers and lanterns show through it as the frame's.
+A bridge is upgradable (`Kind::upgradable`): `Pose::upgrade_cost` and `Pose::upgrade_work` are
+its kind's (`Kind::upgrade_cost`, `UPGRADE_WORK`), but a bridge's by its length, and every
+reader of an upgrade goes through the pose. `apply_upgrade` sets its style to `STONE_BRIDGE`
+and stamps it anew: `bridge_material` then gives the deck flagstones (`M_DECK_STONE` and its
+two shades after, `world::stone_deck`), the rails, end posts and piers `M_STONE` and
+`M_MORTAR`. A stone deck is a building material but a floor (`floor`) and a bridge's
+(`is_bridge`): the nav counts it as bridge, `World::pace_at` gives it `PAVED_PACE`, and the
+dead's `walled` lets them over it. Painted, a stone bridge has no strip: it is the frame's.
+A bridge may be placed over another: `can_place_over` takes the pixels of another bridge's
+footprint as nothing in the way, its posts, piers and stone included.
 
 Snow on open ground is decided per pixel in the renderer (`snow_lies`): three thresholds from
 the palette - open land, beside a worn road, against a wall - blended by the heaviest wear and
@@ -2677,6 +2835,16 @@ save's from before have no tick and are gone at once). Nobody buries them. A sav
 pixels 107 and 108, not to be used again - are laid back as bare ground (`world::retired_cover`, in
 `save::decode`).
 
+**The bitten turn** (since 2026-12-07, [danger-plan.md](danger-plan.md)): a villager the dead
+strike down is laid out by `Game::lay_bitten`, its `Body::bitten` set (false in an older save) -
+but by `lay_out`, at rest, when a lair's dead struck (`dead::strike`'s `wild`, from
+`step_skeleton`'s `lair`).
+Every 60 ticks, before `fade_bones`, `Game::turn_bitten` takes each bitten body `BITE_TICKS` (300,
+an hour) old: with a visible soldier within `BITE_GUARD` (100 px) it is laid to rest (`bitten`
+false), else it is taken out of `bodies` and a plain `dead::Skeleton` pushed where it lay - no
+raid's, no party's, no lair's: it goes for the living near and then the way to the hall, as any
+straggler.
+
 A destroyed skeleton (not a crow, not a bloated one) is pushed onto `Game::foes` (`Game::fall`)
 as a `remember::Fallen` - where, and the tick it fell - and lies there, drawn as bones
 (`render::life`), for `BONES_TICKS` (a day): `fade_bones` drops the older ones, and the
@@ -2728,6 +2896,15 @@ the yard's drill places - drawn drilling (`drilling`), and add `1 / (drill day's
 takes them from where they are (`Duty::Line`). `Soldier::drill` is `TRAIN_MOST` x
 `trained / TRAIN_DAYS` (to 1): `fights_harder` adds it to what they hit for, and `dead.rs`
 `strike` turns a blow aside with a chance of drill / (1 + drill).
+
+Fighting trains too (since 2026-12-06): `Game::drill_tick` is a tick of drill as training, and
+`Soldier::train_for(ticks, drill_tick)` adds that many ticks' worth, to `TRAIN_DAYS`. In
+`step_soldiers`, every `FIGHT_LOOK` ticks (staggered by id), a soldier who is `visible` and not
+`trained_up` gets `FIGHT_LOOK` ticks' worth if they struck or shot within `FIGHT_WITHIN` ticks
+(`Soldier::fought`), else `NEAR_TRAIN` of it if `dead_near` within `NEAR_FIGHT`. A kill adds
+`KILL_TRAIN_TICKS`: `strike_dead` says whether the blow felled; a blade's in `fight`, an arrow's
+in `fly_arrows` to the soldier in `Arrow::by` (set in `loose`; None for tower villagers and
+guards, ballistas, cannon and mortar shells, and villagers' arrows; a save's arrows read None).
 
 Soldiers (`war::Soldier`, in `Game::soldiers`) are no longer villagers. Each belongs to a
 `war::Company` (`Soldier::company`, the company's id; `NO_COMPANY` for one going home to be let
@@ -2849,7 +3026,26 @@ over when it wakes - their ids in `Lair::awake`, looked up by `step_skeleton` th
 (`Lair::out`, a share of `awake`, and free bands, `Lair::band`, all of theirs), making for
 `Lair::to`, which `Arrays::lairs` gives them in place of the lair's middle; `nearest_prey` with
 `wild` spares newcomers and anyone in the safe circle (`Game::safe_from`). `off_lairs` is asked of each walk a hunter or forager
-might take (`wild.rs`, `safe_walk`). Till then the
+might take (`wild.rs`, `safe_walk`). **Noise** (2026-12-07, [danger-plan.md](danger-plan.md)):
+`noise::hear` notes where each shot was heard (a cannon, a mortar, a shell or a powder blast, a
+mine's blast) in `Game::shots`; `keep_lairs` takes them with the villagers at loud work
+(`loud_spots`: `State::Chop`, `Buck`, and `Work` at a mine or quarry, with the building they
+work for, none in the safe circle) and gives each lair what is within `NOISE_REACH` of it
+(`hear_noise`): `Lair::unrest` grows, or cools; at `NOISE_WAKE` the lair wakes as with a soldier
+near, `Lair::riled` set on that building. `lair_members` makes `Arrays::lairs`: a riled lair's
+dead keep to the building in place of the lair's middle, so they go for the living round it, and
+with no one to go for go to it (`by_its_way`, else straight), set it alight and batter it. Once
+it is alight or gone `riled` is cleared, and they go home and sleep as before. **Summoner camps**
+(2026-12-07): `place_lairs` lays them after the camps (`Lair::summoner`, `found` from the start);
+in `keep_lairs` each takes its turn in `summon`: from `raids_sent` 1, `summoning` grows by 20 a
+living necromancer every look, and each `SUMMON_DAYS * DAY_TICKS * SUMMONERS / size` of it one more
+of the mass is laid asleep beside a necromancer (`Lair::mass`, by id; awake at once with the camp
+up). At its size, with the camp asleep, the mass is taken out of `asleep`, given new ids in a run
+- a party is a run of ids (`Game::parties`) - and its aim (the nearest built building that burns)
+and pushed into `skeletons`: from there it is a raiding party's (`step_skeleton`). `send_out`
+sends none of it out, `hear_noise` gives it none. It is cleared in `keep_lairs` once `necros_of`
+finds none, the rest woken and a free band. `render::summoners_pass`, after the fog, draws its
+ring and staff lights; `Session::draw_minimap` its plate. Till then the
 skeletons went by the people. `Game::years_in` is the dead's years: 0 at the start of the founding
 year, `wave_later` days later with the first wave later (`first_raid` and `raids_year2` move by as
 much). From Y2, `giants_in` and `necros_in` bring what the field is short of `giants_wanted` / the
@@ -2919,7 +3115,10 @@ swordsmen's garrison before), each company of the arm it was hired as (`Company:
 recruits for the first company short of soldiers whose kit is there, by that company's arm; any other's
 company is of its own arm, whatever is asked (`war::arms_of`: a tower's and a ballista's crew bowmen). A
 garrison raises swordsmen and bowmen, the town hall the militia since 2026-12-04 (a garrison's from
-2026-11-30): `war::raises` is wherever soldiers are raised, `war::is_garrison` the same without the hall. The militia's kit (`war::kit`) is a wooden spear and a wooden shield; the
+2026-11-30) and bowmen since 2026-12-07; the hall keeps nothing, so `enlist` takes a hall bowman on the
+arrows in the town's stores (`kit_sources` that keep stock) and he fills his quiver once out (`fight`,
+`quiver_store`), and `Game::found_town` raises a new game's START_MILITIA and START_BOWMEN (full quivers)
+and puts START_KIT arms in the stores: `war::raises` is wherever soldiers are raised, `war::is_garrison` the same without the hall. The militia's kit (`war::kit`) is a wooden spear and a wooden shield; the
 shield is kept as `Soldier::shield`, set as the recruit takes it, so a militiaman of an older save with
 none is counted and handed in without one. `Rally` is a garrison's rally point (`Building::rally`;
 `Game::rally_of` falls back to the spawn point and then to a point out before the door). An order to a
@@ -2933,7 +3132,7 @@ Moving a soldier is `Game::go_to`: along their path while they have one (a way o
 door to the company, or a detour), else a step straight (`step_to`); stuck - no nearer for the
 step - a detour (`Game::detour`, every five ticks, near or far). Since 2026-11-22 (the owner's:
 soldiers stood for good by rivers and in towns) a detour is an A* search over the nav grid
-(`Nav::search`: the flow fields' steps and costs, a bridge as dear as grass, guessed as grass all
+(`Nav::search`: the flow fields' steps and costs - a bridge as dear as grass until 2026-12-06, at its own cost since - guessed as grass all
 the way so it heads for the goal; at most `SOLDIER_SEARCH_CELLS` cells looked at; it says whether
 it found a way, found there is none, or gave up), from their cell - a shut one, the nearest open
 cell - to the place's (likewise), the cells' middles then drawn straight wherever the pixels
@@ -3024,6 +3223,36 @@ line drawn out: `line_out`).
 
 ## Renderer
 
+**The fog of war by the graphics card** (since 2026-12-06; the owner: "reserch how we can do the
+render better, how can we render the world faster" - the first of the passes over every pixel
+moved off the processor, [performance-plan.md](performance-plan.md), *The render on the graphics
+card*). In the window `Renderer::gpu_fog` is on: `render` leaves out `fog::fog_pass`, and the
+window lays the frame with `FogShade::draw` (`src/fog_shade.rs`), whose shader `FRAME` fogs each
+screen pixel as `fog::fogged` does, from the sight squares over the view (`FogShade::look_out`:
+a texture of them, `Sight::shown` red and `Sight::lit` green, smoothed by the card between their
+middles; 255 where there are none, so no fog before the hall is marked out or with `no_fog`).
+The painted world's `SHADE` reads the same texture. What is drawn after the fog - the war map,
+the speech bubbles, and the interface's marks on the world (selection, wall plans, ghosts) - is
+marked: from the fog on, `render` sets `Frame::after`, and a solid pixel drawn while it is set
+gets alpha `AFTER_FOG` (254; the light pass has turned every `EMISSIVE` 254 to 255 by then), which
+`FRAME` lays unfogged and whole. A see-through blend after the fog (a wall's plan, a ghost, the
+dead's route) is laid over the ground fogged first on the processor (`Frame::fog`, a
+`fog::FogAt`: the sight squares over the view, made by `render` while `gpu_fog` is on, read as
+`fog_pass` reads them), so out of sight it shows no unfogged ground - else it would show the land
+unexplored. (A see-through blend onto a painted hole stays see-through and is fogged with the
+painting under it: up to 23 of 255 darker out of sight than on the processor, and gone on land not
+explored. Only in the painted look, a test.) The magnified view's copy keeps the mark and the
+squares (`world.after`, `world.fog`: `FogAt::finer`).
+`--cpu-fog` draws it on the processor as before, to compare; the headless pictures and the
+tests always do (no window), but for `--scenario frames`, which times the window's loop and
+leaves it out as the window does (`AF_CPU_FOG=1` puts it back). Checked 2026-12-06 with paused
+`--selftest` frames, both ways, in both looks, near, far, magnified and at the edge of sight,
+and with a see-through band blended after the fog over land out of sight: the same to within 2
+of 255 in every channel (but the painted holes under the band, above). The browser build runs
+it (headless Chromium, WebGL by SwiftShader: a ready-made town at 60 frames a second, no
+errors), its fog not on screen there. Not measured on a real graphics card: under the
+VM's software rendering the card's work is the processor's too.
+
 The world's framebuffer is the window divided by the view's scale: zoomed all the way in (but
 for the magnified step) `config::NEAREST` (4) screen pixels to a world pixel, 480×270 at 1080p.
 
@@ -3066,6 +3295,40 @@ as large).
   long the drawing takes - the owner's "accuracy before frame rate"): while the view is at the
   finest, the window averages `Session::drawn_ms` (the renderer's time, without the sim). Over
   `DRAW_SLOW_MS` (20 ms) the finest doubles; under a fifth of that it halves again.
+- **Threads for a small frame** (2026-12-06, the owner: "high zoom of the game has still
+  horrible performance"): the passes over every pixel - the ground, the clouds, the light and
+  the fog - hand a thread at least `PASS_SHARE` (16,384) pixels' worth of rows at a time
+  (`render::rows_at_once`, rayon's `with_min_len`). At 8x and 4x the frame is small (240×135 and
+  480×270 at 1080p) and was spread over every core, each pass then waiting for its slowest
+  thread: on the owner's PC, busy with other work, some 2.5 ms a pass whatever the frame's size.
+  Measured there with `--town 100` at 1080p: 8x went from 27 to 45 frames a second (drawing
+  11.3 to 2.8 ms, and the ticks 9 to 5.3 ms - the threads left spinning took from them too),
+  4x from 28 to 36 (drawing 10.7 to 5.4 ms). A larger share (65,536) was slower at 4x. A frame
+  at 1x is spread as before.
+- **The painted world at 4K** (2026-12-06, the owner's F8 at 1x on a 3840×2070 window, paused:
+  7 frames a second, 145 ms a frame, the drawing 42 ms): most of the rest, outside the drawing's
+  figure, was `Painted::draw` - the land's textures (`shares`, `spread`) and the light's bytes,
+  worked out on the processor every frame. Measured at 3840×2070 in WSL with the machine
+  busy (load 19-29): `shares` with coal and iron all over the frame 105 → 40 ms; a
+  `--town 100` painted, `Painted::draw` and the people 192 and 385 → 110 and 129 ms a frame
+  (two runs each, noisy); a view standing still makes the land's textures no more. The
+  painting is the same, byte for byte (the owner's autosave at 1x night and day, 8x, 0.25x).
+  `Frame::clear_under` (32 MB at 4K) is cleared on every core. STATS' PAINTING row shows
+  `Painted::draw`'s time in the window, its uploads to the graphics card with it.
+- **Beyond the map's edge** (2026-12-06, `painted-far-plan.md`, phase A): from far out most
+  of a frame is the dark beyond the map (on a 4,096 map at 3840 x 2070: 47% at 1:2, 87% at
+  1:4, 97% at 1:8), and it is not worked out pixel by pixel. `render::on_map` gives the
+  frame's columns and rows that lie on the map; `world_pass` copies the dark in beyond them
+  (`Beyond`: a grain of four near-blacks, the same every `BEYOND` = 256 pixels across and
+  down) and zeroes its masks there; `clouds_pass` shades the map's pixels only; `light_pass`
+  compares each run of the dark with the grain and, where nothing was drawn on it and no lamp
+  reaches, copies the lit grain in (`Beyond::lit`) - where something was, it lights pixel by
+  pixel, to the same values (no corner's murk beyond the edge either way; the test
+  `the_dark_beyond_the_map_is_copied_as_it_would_be_lit`); `Painted::draw` works out the
+  light's bytes and the woods' mask on the map and a pixel round it. On the map the picture
+  is the same byte for byte. A `--town 100 --size 4096` painted at 3840 x 2070: the drawing
+  36-38 to 29-30 ms at 1:4, 29 to 24-26 at 1:8 (the machine busy); the rest there is the
+  filling and sending of whole-screen buffers.
 - **Cost:** a 1080p frame at one screen pixel is 16 times the pixels. At 1x the window's
   `--town 100` drew in 20 ms at 1920×1080, 26 ms at 2560×1440 and 56 ms at 3840×2160 on the VM
   (2026-12-06, software OpenGL, the machine busy with other work): a 4K screen at 1x is about
@@ -3107,7 +3370,10 @@ Per frame:
    own (`world_pixel`'s `hill` and `slope`).
    Straight after it `cracks_pass` (`render/mod.rs`, since 2026-11-29) draws each node in view
    (`World::nodes`) as cracks: fissures walked out from the node pixel by pixel, their turns and
-   forks hashed from its place, blended only on a pixel with no cover, no crown and no water. It
+   forks hashed from its place, blended only on a pixel with no cover, no crown and no water.
+   Zoomed out (`cam.zoom` z > 1) a fissure is marked every z-th step, each mark as dark as z laid
+   over each other, and a pit is looked at every z-th world pixel: a mark to a frame pixel, as
+   before about the same picture (since 2026-12-06: at 0.125x it took 15 ms a frame, now 6). It
    is drawn, not stamped into the map: a save's map and its chunk hashes are as they were, and a
    save from before shows them too. (`World::find_nodes` passes over a spot of any ore within
    `START_OPENING` of the start or `NODE_EDGE` of the map's edge - on a generated map; a blank
@@ -3287,7 +3553,28 @@ Per frame:
    shells, bones and blood. `pen_stakes_pass` (since 2026-11-23): on an animal farm's
    site, its fence line to come (the `C_FENCE` pixels of `Pose::yard`) on bare ground - a stake every fourth pixel in the building's own terms
    (`Pose::local`, so at any angle), pale twine blended between; zoomed out past 2, the twine
-   only. Render only: nothing is written into the world till the fence goes up. Then horses, carts,
+   only. Render only: nothing is written into the world till the fence goes up. `site_stakes_pass`
+   (since 2026-12-06) stakes out every site the same way: the outermost pixels of its footprint
+   grown by one (`Pose::pixels`, `Pose::contains`) as a pale cord, two pixels in three (by
+   `Pose::local`, so at any angle), on bare ground only, and a dark stake at every corner of the
+   outline - a rectangular part's corner no other part holds, eight round a disc or an octagon;
+   zoomed out past 2 the cord alone, unbroken. Not kinds laid in lengths, bridges, stacks or a
+   camp's pieces. Painted (since 2026-12-08, the owner: "borders of buildings are still low
+   poly ... when it being build / placed"; before, the cord was blended onto the open frame a
+   world pixel at a time and stair-stepped round a turned site), none of it is the frame's: the
+   cord and the stakes go to `Renderer::smooth` (`render::Smooth`) - the cord as short lines
+   along the footprint grown by half a pixel (`render::smooth_shape`, below), `CORD_WIDE` thick,
+   dashed by `Pose::local` as before, a stake as a small square turned with the building, both
+   in the hour's light (`Pal::ambient`) - and the window draws them at the screen's own pixels.
+   The same for the interface's marks (`ui::Session::smooth`): a building in hand, the buildings
+   marked (its kind's while one is in hand, a card's, the demolish tool's), the door's stub, and
+   a site's outline under the trees, filled and edged smooth instead of blended into the frame
+   (`Session::smooth_footprint`); not painted, all of it is drawn into the frame as before.
+   `smooth_shape` walks marching squares half a frame pixel apart (a quarter of a world pixel at
+   the nearest view) over the shape in the building's own u and v, finds each crossing by
+   halving the square's side (so a straight edge comes out straight however the building is
+   turned), fills each square's inside and joins a row's run of whole squares into one piece.
+   The window draws both lists after the frame, before the painted people. Then horses, carts,
    sails, the piles in the yards, the machines, boats and flags.
    Carts and horses are drawn with `sprite`, which turns every screen pixel back into the
    thing's own terms, so they are solid at any angle; `trail` places a cart along the way its
@@ -3297,7 +3584,10 @@ Per frame:
    walks or works (south, east, north or west), the arms swinging in turn as it walks (one hand forward
    and the other back, then the other way round), a load held in
    front, and a tool swung in frames for the work in hand (`figure::Act`: an axe at a tree, a hammer
-   on a site, a scythe, a saw); a soldier carries his kit (`figure::Kit`). Children, and everyone once
+   on a site, a scythe, a saw); a soldier carries his kit (`figure::Kit`). The axe's (and a pick's)
+   frames are `figure::chop` stepped to the nearest eighth of a turn (`CHOP`, eight frames at 10 a
+   second): turned about the right hand from behind the right shoulder to straight ahead (since
+   2026-12-09, [axe-swing-plan.md](axe-swing-plan.md)); the painted figure is turned by `chop` itself. Children, and everyone once
    zoomed out, are a head and a body. Hidden under tree canopy, except a woodcutter at a tree, who is
    drawn standing back from the trunk, facing it.
    Then hens, dogs, cats' eyes and crows (`critters_pass`) and what the children play with
@@ -3305,7 +3595,10 @@ Per frame:
 4. **Cloud shadows** (`clouds_pass`): two octaves of the tiling noise, both shifted by the same
    `CLOUD_DRIFT` per tick so the pattern glides as one piece (a cloud keeps its shape),
    darken the picture where they pass, more the more cloud there is; none at night or in rain.
-5. **Smoke and flecks** — puffs from fires and chimneys on a wandering wind, and dust behind carts
+5. **Smoke and flecks** — puffs from fires and chimneys on a wandering wind (dark grey, 56, where
+   they leave the fire, paler as they thin, to 56 + `SMOKE_PALE`: since 2026-12-06 206, not 140,
+   so a fading tail lies over sunlit ground as a haze rather than darkening it as a shadow; the
+   owner: "the smoke still have some artifact of shadow like properties before disaperaing"), and dust behind carts
    on dry roads; ash; snowfall; rain streaks and splashes; a lightning bolt in the first bright
    ticks of a strike. The rain's heavy bands are `render::rain_gust(noise, gust, x, y)` (0..1):
    two layers of the tile noise at 0.6 and 0.2 per world pixel, the fine one offset by `gust`
@@ -3326,6 +3619,27 @@ Per frame:
 
 ### The painted world (`src/painted.rs`, a test, since 2026-12-05)
 
+**The standing world kept** (since 2026-12-07, `painted-far-plan.md` phase B step 2; not with
+`--ground-each-frame`, never in the unpainted look): while painted, `Renderer::render` does not
+run `world_pass` over the frame but keeps what it makes in tiles (`render/kept.rs`, `Kept`:
+`KEPT_TILE` frame pixels a side, at their place on the map modulo the buffers' size; made again
+when a building or strip in them changes, when a fire flickers, and in turn every `KEPT_ROUND`
+frames) and fills the frame from them; the land's masks are made a tile at a time
+(`painted/ground.rs`, `Ground`) into textures laid out the same way, read by the shaders at the
+uniform `kept`. The interface's layer is a tracked frame (`Frame::track`, `marks`, `wiped`):
+`Frame::clear` clears only the squares of `MARK` pixels drawn on and the window's `Sparse`
+(`src/sparse.rs`) hands the card only those that differ from what it has. Kept
+(`Renderer::keeps`: painted, asked for, the window fogging the frame), **the world's frame is
+such a layer too** and holds only what is drawn after the standing world - what moves;
+`clouds_pass` and `light_pass` go through the squares drawn on only. The standing world's
+solid pixels are the tiles' on the card (`Ground::base`), drawn over the painting by
+`painted.rs`'s `SOLID`; the light on both is the card's (`painted/lit.rs`, `LIGHT`: the tiles'
+own light `Ground::light`, the clouds from their noise, the hour's light, the lamps
+`light::lamps` added up in `Lit::glow`, the murk; phases C and D of the plan). The magnified
+view's doubled frame (`Session::frame`) is written whole and not tracked. A pixel drawn after
+the fog (`Frame::after`) is marked whatever was under it. `src/probe.rs` times the stretches of a frame for
+`--measure` (`running.md`).
+
 The ground, the roads and the trees painted, drawn by the graphics card under the frame
 ([painted-plan.md](painted-plan.md)). `Settings::painted` (F3, the settings page) goes to
 `Session::painted` every frame, and on to `Renderer::painted`: at every zoom and magnified
@@ -3341,10 +3655,16 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   embers, ash where a fire has charred it and, at night, a lit door, window or rune. An open pixel's colour is not a colour but
   the light on it: white, shaded by the slope and the frame's shadows; the light pass multiplies
   it by the ambient and the glow, smoothly (no bands, no dither) and with the vignette; clouds and fog
-  multiply it as they do any pixel. `Frame::blend` onto an open pixel of a hollow frame sets the
+  multiply it as they do any pixel. `Frame::blend` at no alpha changes nothing (since 2026-12-06:
+  a puff in its last moment, `(1 - t)^1.3 x 150` under 1, laid its grey 206 on an open pixel and
+  left it open, so the painting there was lit by the grey - a puff-shaped shadow some 20% dark,
+  held still while paused; the owner: "still some shadow artifact on the running game").
+  `Frame::blend` onto an open pixel of a hollow frame sets the
   colour and the alpha it is blended at, so tufts, flowers and smoke stay as they were drawn,
   and keeps the light that was there in `Frame::under` (since 2026-12-06; emptied each frame by
-  `clear_under`). The light pass lights that kept light as it lights an open pixel, and the
+  `clear_under`; magnified, the world is drawn into a frame of half the size and its `under`
+  copied up with its pixels, block by block - till the same day it was not, and the painting
+  panicked on the window frame's empty one). The light pass lights that kept light as it lights an open pixel, and the
   window's light (`Painted::light`) takes it under a see-through pixel. Before, it took the light
   of the open pixel to its left on the row, often a building's shadow, so a fading puff left a
   streak of shadow on the painting (the owner: "Smoke has some artifacts in the end of it , it
@@ -3362,7 +3682,35 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   snow 20; a coal seam 21 and an iron vein 22). A crop, stubble, a garden and a work floor (`M_YARD`) are open too; a work floor
   and a kitchen garden's beds are bare earth there (`dirt` 255), the garden's plants drawn
   over it one by one before the buildings' pictures (`PLANTS`, `Painted::plants`, from
-  `garden_plants.png`: rows along each built cottage in view, those on a bed's pixels). **Snow** (part 6): `world_pixel` also says whether the
+  `garden_plants.png`: rows along each built cottage in view, those on a bed's pixels, the
+  rows bent by a noise over the garden, `GARDEN_BEND`, their gaps uneven by `GARDEN_SLACK`,
+  each plant's size by `GARDEN_SIZES`; through the year by `Clock::garden` - how far the
+  gardens stand, 0 to 1 up through spring and down through autumn, none in winter - and
+  `time::garden_plant`, each plant's own stage from a hash of it: not there at 0, its side
+  down to `GARDEN_SMALLEST`, and dying back, browned toward `GARDEN_WITHERED`; the frame's
+  garden pixels the same way, bare earth, `Pal::withered` or the green, fruit only on a
+  full plant). Nearer than `config::FIELD_ZOOM` a crop is
+  marked as tilled earth (`dirt` as the ground under it, `land` 9, whatever the crop and its
+  stage) and stubble as 12: the window lays the earth's picture there, tinted `SOIL` and
+  `STRAW` (the wheat pass's four textures all the earth's), and over it each farm's plants
+  (`field_rows`, from `field_plants.png`, cut by `tools/field_plants.py`): for each crop the
+  farm grows a grid of rows along its `Pose` (`dx`, `dy`), `CROPS_LAID` apart, every place
+  moved across its row by a slow noise shared with the rows beside it (`ROW_BEND` over
+  `ROW_WAVE`), one of its own row (`ROW_WOBBLE`) and a bow over the field (`ROW_BOW`); a
+  plant where the cover under the moved place is that crop (its stage's picture) or, on the
+  first crop's grid, stubble (a tuft), and the land is the farm's (`sim::land::owns`, as the
+  game splits it); a piece of furrow half a row on. A farm's list is kept (`Painted::rows`)
+  and made again every `ROWS_EVERY` frames, each farm on a frame of its own, on every core
+  (paused too: a site or a wall laid over a field while the game stands still takes its
+  plants within that many frames); drawn as meshes of up to 800 quads, the furrows first (none from zoom 2 out), tinted
+  as the roofs are by the light. Stubble's tufts are left out while snow lies (`Clock::snow`
+  from 0.5): the frame snows stubble over and leaves a standing crop bare, so a crop keeps
+  its plants. Measured on this VM (4 cores, no graphics card, 1280 x 720, the 100-house town
+  with 14 farms and some 8,500 plants and furrows, the game running): this part 0.2 ms a
+  frame, 0.8 at worst; the whole painting 11.4 ms at 1 world pixel to a frame pixel against
+  10.8 with the tiled pictures, 3.5 against 3.2 magnified, the same at 2 (23.5) and at 4
+  (10). From `FIELD_ZOOM` out the fields are their tiled pictures (below),
+  `LAND`'s `blur` taking them `FIELD_BLUR` mip steps coarser. **Snow** (part 6): `world_pixel` also says whether the
   frame would have drawn snow on an open pixel - open ground where `snow_lies` unworn (a
   stone road in its joints only, `cobble`, from `Pal::snow_road`, as the frame's), stubble
   and a garden as the frame whitens them, a cold roof (`takes_snow`, its warmth in the wear
@@ -3374,7 +3722,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   `Renderer::strips` each line (`Game::lines`: a wall's, stakes') with a sample in view, and
   each finished bridge (`Strip::Line`, `Strip::Bridge`), and marks the pixels of their
   finished sections' pieces (`Building::line`) and of the moats in view 2 in `cut`, where no
-  picture has marked it 1.
+  picture has marked it 1. A corner's turret is not marked (since 2026-12-07; any wall's
+  corner, for a join's turret lies mostly on the other wall): the strip is only as wide as
+  the wall, so the turret stays the frame's, as wall stairs do.
 - **Buildings** (`render/pictures.rs`, since 2026-12-05): `PICTURES` lists each building
   picture - its kind, its form (a cottage's shape, `Pose::house_shape`; any other kind's
   layout, `Pose::layout`) and a home's roof (`Building::style`, the tier less one), how many
@@ -3412,13 +3762,18 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      noise). `WATER` takes each water texture twice, at `PAINTED_TILE` and 1.25 times it,
      drifting apart by `Renderer::time` (the world's own: still while paused), wrapped to
      whole lots. `shares` fills `LANDS` (6) textures, four codes each - only those of the codes
-     in view, and a pixel whose 3 x 3 is one code at once (2026-12-05) - and says which codes
-     are in view: each pass is drawn only then. **Coal and iron** (since 2026-12-05, the
+     in view, and a pixel whose 3 x 3 is one code at once (2026-12-05; its bytes worked out
+     once a code since 2026-12-06) - and says which codes are in view: each pass is drawn only
+     then. They are made again only when `Renderer::land`, the frame's size or the veins'
+     reach has changed since (`Painted::made`, since 2026-12-06): a view standing still keeps
+     them, and their upload. **Coal and iron** (since 2026-12-05, the
      owner: "make it half rock and make coal part of it, more like veins") count as rock in
      the rock's channel, so the rock lies under them with no seam between; their own texture
      (`ORES`, the sixth) holds the coal's and the iron's share spread over the square
      `ORE_FADE` world pixels round each pixel (`spread`, a box blur across and down, the
-     frame's edge pixels taken again past it) and the rock's share. The `ORE` pass, after
+     frame's edge pixels taken again past it; since 2026-12-06 a window sliding down each
+     column as across each row, a band of `SPREAD_BAND` rows to a core, a band with none of the
+     code near left at none, its rows kept from frame to frame in `Veins`) and the rock's share. The `ORE` pass, after
      the land's, lays `Painted::ores` over the rock: each the rock's picture twice across and
      down (`ORE_TILE`, twice `PAINTED_TILE`, so it matches the rock texel for texel), veins
      drawn through it when the painted world is made (`veined`, from a noise that repeats
@@ -3457,12 +3812,15 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      and the birch wood are the look before and after the nearest season's first moment
      (`turning`, `LOOK`: spring and summer one look, then autumn, winter), the one after mixed
      in by `turn` over the day round it. The trees
-     one by one (7 and 8) are not drawn there.
+     one by one (7 and 8) are not drawn there. (Since 2026-12-06 only with
+     `--trees-each-frame`: the woods from afar are the kept trees too, below.)
   5. The buildings in `Renderer::placed`: each picture, trimmed at load to its footprint at the
      first pose, kept whole a pixel past it and at half the next (`trimmed`: a cottage's kitchen garden was painted
      behind it, and is the frame's to draw wherever it is; a picture painted past its footprint
      loses what lies out there - the town hall's north arm, painted 7 px longer than its
-     footprint, lost its stone end and looked cut off till 2026-12-06), turned and mirrored; wet, darker
+     footprint, lost its stone end and looked cut off till 2026-12-06; the tower's, painted 29% larger than its
+     footprint and without its three middle merlons, lost 18% of itself, its turrets and walls cut, till it was
+     painted again over its plan the same day), turned and mirrored; wet, darker
      by as much as the frame's roofs (`0.3 + 0.7 * soak`). A site's, from the picture's top
      down to `Placed::built` of it (the source rectangle that far, turned about the whole
      picture's middle, `pivot`), and the next `SITE_AHEAD` (8%) of it at 35%.
@@ -3480,6 +3838,44 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
      moment (`turning`: not the first spring's, a new game's) it fades to the next over a
      quarter of a day at a moment from a second hash of its place (`fade`): both looks drawn,
      the barer whole and the leafier over it by its share, their shadows each by its share.
+     **Kept on the graphics card** (2026-12-06, `painted/woods.rs`, `painted-far-plan.md`
+     phase B; `--trees-each-frame` draws 7 and 8 a picture a tree each frame as before, and
+     4 from afar): the map in pieces of `WOODS_PIECE` (256) texels at the density of one step
+     of the zoom ladder (`Key`: 64 world pixels across at four screen pixels to a world
+     pixel, 256 at one, 2,048 at 1:8), each a render target the card painted with every tree
+     on it, as 8 draws them. A frame lays the pieces in view, a quad each (`Woods::lay`),
+     one to one; the processor draws a tree only when its piece is painted (`Woods::keep`):
+     - **when** it is missing (first in view), when its trees have changed - each piece in
+       view has its squares of the tree map summed again, `WOODS_LOOKED` squares a frame,
+       on from the piece the last frame stopped in (`in_turn`), and is painted again when
+       the sum differs (felled, grown, built over: nothing in the game or the saves tells
+       it) - and when its look has (`Look`: the season's turn in 64ths of a day while the
+       trees fade, one day in a season's eight - 32nds at 1:2, 16ths from 1:4 out; the snow
+       in 32 steps);
+     - **how much**: `WOODS_PICTURES` (24,000) tree pictures a frame over all pieces, a
+       piece over as many frames as it takes (`Job`), the old one shown meanwhile; first the
+       pieces in view with nothing to show, from the view's middle out (while there are
+       any, those only and `WOODS_BARE`, 240,000, a frame: a loaded game's woods fill in
+       over a few frames - all in one, the game stood still for seconds), then those with a
+       stand-in - another level's piece of the same ground, shrunk or stretched
+       (`stand_ins`: a step of the zoom) - then the stale, and with a quarter of the share
+       the pieces a piece round the view and the next level out (so a step out finds its
+       pieces painted). `WOODS_KEPT` pieces at most, the longest unseen dropped;
+     - **the shadows** turn with the hour and are not in the pieces (painted in, every piece
+       in view was painted again each time the sun moved: at 1:2 the painting never rested).
+       A piece nearer than `FOREST_ZOOM` has a second target, its trees' shapes as dark as
+       their shadows, the trees sorted by size into its four channels (`SIZES`, `SHAPE`);
+       laid before any crown, each piece a shadow's reach beyond its edge (`REACH`), the
+       shader (`SHADOW`) reads each channel its size's radius times the sun's lowness back
+       toward the sun and darkens by all four, as black pictures over each other did. A
+       shadow lies up to 0.6 world pixels times that lowness (0.35 to 0.95) from where a
+       tree of exactly its size cast it (16 sizes, four channels);
+     - **the picture**: at four, two and one screen pixel to a world pixel and at 1:2 as
+       before but for the shadows' edges (the owner's autosave at 3840 x 2070, kept against
+       each frame's: a mean of 0.02 to 0.15 levels of 255 apart, single pixels up to 64 at
+       crowns' and shadows' edges). From 1:4 out the woods are now the same single trees
+       grown small, not `forest_*.png`: no swap of one picture of the woods for another on
+       the way out.
      A spruce's is summer's all year. A crown is `r * PAINTED_CROWN` across.
      The trees are drawn with `TREE`, `OVER` whitened by `Clock::snow` where a picture is
      lit (its brightness, broken by `tone`), as the frame whitens its lit crowns most; a
@@ -3488,7 +3884,9 @@ The ground, the roads and the trees painted, drawn by the graphics card under th
   9. The light and the fog (`SHADE`): all of the above is drawn to `Painted::painting`, a
      render target of the window's size, cleared black; `SHADE` lays it on the window
      multiplied by the light texture and fogged as `render::fog::fogged` fogs the frame, by
-     `Painted::fog` - the sight squares over the view, how well each is seen (red) and
+     `FogShade`'s texture (`src/fog_shade.rs`, made once a frame by the window for the
+     painting and the frame alike; `Painted::fog` till 2026-12-06) - the sight squares over
+     the view, how well each is seen (red) and
      whether it is explored (green), smoothed between their middles as `fog_pass` does.
      `fog_pass` leaves a hollow frame's open pixels alone (since 2026-12-05: before, the
      light was fogged, which dimmed the painting but left its colour).
@@ -3527,7 +3925,8 @@ tick to in `process` at their own pace, `shop_ticks` over their mood, the batch 
 emptied at 1; since 2026-11-25, each worker's own `work` counter before), a mine's over its batch,
 the units dug toward it (`Building::dug`) and the work into the next (`dig`), MINE_BATCH a ring),
 and the widgets: `slider`, `toggle`,
-`checkbox`, `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
+`checkbox` (rimmed in the buttons' bronze, warm gold `TRIM` when pointed at; a field's pale
+`TRIM_LIGHT` read as white there: the owner, 2026-12-06), `dropdown`, one-colour `glyph`s (`CHECK`, `CROSS`, `PLUS`, `MINUS`, `ARROW_DOWN`), the
 `warning` and `ok_sign` signs, and `green_button` (the wall window's BUILD). A panel's X is
 `Session::close_x`: drawn at `close_spot` in the panel's top right corner, it keeps its box and
 what it closes (`Close`) in `Session::closers`; the next frame's press on one closes that panel and
@@ -3727,6 +4126,17 @@ workplace with no places wanted and a few units left is not needed (2026-11-24);
 breeding is not needed, or short of hay with its pair unfed (its `stored` counts toward the next
 foal, so `Building::made` is nothing there). `--scenario audit` (`dokumentation/workplace-audit.md`)
 asks every workplace each working hour for a year and sums the answers by kind.
+
+**No room in the stores** (2026-12-07, the owner's: a tannery by yards full of hemp read NOT
+NEEDED NOW, its leather target 100). `Game::no_room_for(i)` names what a workplace makes when the
+town holds as much of it as the stores have room for (`count` against `capacity`; a workshop's
+room with what taking its input out frees, `room_made`, as `can_process` asks). `why` gives
+`Why::NoRoom(c)` - "NO ROOM IN THE STORES FOR LEATHER" - ahead of not needed, full or idle (a
+short input still first), and with its places let go; the card shows it in place of NOT NEEDED
+NOW and of FULL - WAITING FOR CARRIERS, and the status overlay marks the building with it. The
+tannery's own rule now goes by `can_process` too: before, it counted the free room alone, and with
+every yard full a tannery never began, though each hide it took from a yard freed the room for its
+leather.
 
 **Nothing within reach** (2026-11-28). `start_work` finds a forester, hunter, forager or hay
 cutter a spot (`find_tree`, `find_forage`, `find_grass`); with none it sets the building's

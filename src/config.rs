@@ -116,8 +116,9 @@ pub const CHAT_ODDS: u32 = 12;
 pub const CHAT_TICKS: (u32, u32) = (60, 160);
 pub const CHAT_REST: u64 = 900;
 /// When villagers finish a building, whoever is within CHEER_REACH of it
-/// stops to look for CHEER_TICKS, and a flag flies from it for FLAG_TICKS;
-/// the first to move into a house so new carries a bundle in.
+/// stops to look for CHEER_TICKS; the first to move into a house finished
+/// within FLAG_TICKS carries a bundle in. (Till 2026-12-08 a flag flew from
+/// it for FLAG_TICKS: taken out, the owner's.)
 pub const CHEER_REACH: f32 = 50.0;
 pub const CHEER_TICKS: u64 = 100;
 pub const FLAG_TICKS: u64 = 2 * DAY_TICKS as u64;
@@ -185,9 +186,12 @@ pub const FENCE_BERTH: f32 = 10.0;
 /// A road is five times cheaper to walk than grass (the owner, 2026-11-20):
 /// people keep to the roads unless the way round is five times as long.
 pub const COST_ROAD: u32 = 4;
-/// A bridge costs ten times ordinary ground to cross, so people take one
-/// only when they must cross the water.
-pub const COST_BRIDGE: u32 = 200;
+/// A bridge costs as a road to cross (the owner, 2026-12-06: people take one
+/// as gladly as any road, a stream's too - at ten times ordinary ground till
+/// then, 200, crossed only where the water had to be, and never where a
+/// stream could be waded). One more than a road's: a bridge's cell is told
+/// by its cost (`nav`).
+pub const COST_BRIDGE: u32 = 5;
 /// Across a storage yard: only to fetch or stack there, never on the way through.
 pub const COST_YARD: u32 = 160;
 /// The dead climb a wall's timber (its stairs, a tower on it) at
@@ -378,8 +382,15 @@ pub const ROAD_PACE: f32 = 1.7;
 /// (30 since 2026-12-01, the owner's; 35 from 2026-11-26, 30% fewer, the
 /// owner: "the game needs to slow down"; 50 and 8 till then.)
 pub const START_SETTLERS: u32 = 30;
-/// And the militia there from the start, to explore with (the owner, 2026-12-04).
-pub const START_MILITIA: u8 = 4;
+/// And the militia and bowmen there from the start, to explore with (the
+/// owner, 2026-12-07: 2 of each; 4 militia from 2026-12-04 till then). The
+/// bowmen with a full quiver of wooden arrows each.
+pub const START_MILITIA: u8 = 2;
+pub const START_BOWMEN: u8 = 2;
+/// The settlers' wagons bring arms for START_KIT more of the militia and as
+/// many bowmen (the owner, 2026-12-07): a wooden spear, a wooden shield and
+/// a bow each, and a quiver of wooden arrows (ARROWS_CARRIED) for each bow.
+pub const START_KIT: u32 = 4;
 /// Every building but a house and a wall section costs this much more wood,
 /// stone and bricks than its table says (the owner, 2026-11-26: "20-40%").
 pub const COST_RAISE: f32 = 1.3;
@@ -1043,6 +1054,21 @@ pub const BRIDGE_SEARCH: f32 = 800.0;
 /// How far a bridge reaches onto each bank past the water, along its axis
 /// (3 until 2026-11-27, the owner: "2-3 px more into the land").
 pub const BRIDGE_ONTO_LAND: u8 = 6;
+/// A bridge is dragged from bank to bank (the owner, 2026-12-06,
+/// `Game::bridge_across`), over at most BRIDGE_WATER_MOST px of water. It
+/// takes BRIDGE_WOOD_A_PX wood and BRIDGE_WORK_A_PX work a pixel of its
+/// length (50 wood and 9,600 work, whatever its length, before: a bridge
+/// 60 px long takes as much work as it did).
+pub const BRIDGE_WATER_MOST: f32 = 160.0;
+pub const BRIDGE_WOOD_A_PX: u32 = 1;
+pub const BRIDGE_WORK_A_PX: u32 = 160;
+/// A wooden bridge is upgraded to stone (the owner, 2026-12-06: "upgradeable
+/// for stone for a faster walk speed") for BRIDGE_STONE_A_PX stone and
+/// BRIDGE_STONE_WORK_A_PX work a pixel of its length, and UPGRADE_BRICKS
+/// bricks as every upgrade, brought to it and worked in as a mine's
+/// upgrade is; then it is walked at PAVED_PACE.
+pub const BRIDGE_STONE_A_PX: u32 = 1;
+pub const BRIDGE_STONE_WORK_A_PX: u32 = 80;
 
 // --- The mason ----------------------------------------------------------------
 /// The mason's (the owner, 2026-12-03): MASONS masons who mend what is
@@ -1230,6 +1256,10 @@ pub const LEVY_TICKS: u64 = 120;
 pub const ENLIST_TICKS: u64 = 20;
 pub const HIRE_STEP: u8 = 5;
 pub const HIRE_SIZE: u8 = 10;
+/// At the town hall the - and + step 1, Ctrl 5 and Shift 10 (plain, Ctrl,
+/// Shift; the owner, 2026-12-07: "make town hall hire +- changes 1. ctr/shift
+/// do 5 or 10"); its least company is the first of them.
+pub const HALL_HIRE_STEPS: [u8; 3] = [1, 5, 10];
 pub const GARRISON_KIT: u32 = 20;
 /// A soldier goes for better kit to a store whose door is within KIT_REACH
 /// of where they stand (`Game::better_kits`): as far as a workplace's store.
@@ -1406,6 +1436,20 @@ pub const TRAIN_WOOD: u32 = 40;
 pub const TRAIN_STONE: u32 = 20;
 /// How often each garrison's training ground is looked for (`Game::find_grounds`).
 pub const TRAIN_LOOK_TICKS: u64 = 100;
+/// Fighting trains as drill does (the owner, 2026-12-06: "if any troop
+/// engages an enemy they get skill points automatically like the training
+/// yard, even staying close to combat gives training points ... a slow
+/// progress"; his answers: slow, and the same TRAIN_DAYS as the ground): a
+/// tick in a fight - having struck or shot at the dead within FIGHT_WITHIN
+/// ticks - is a tick of drill; one within NEAR_FIGHT px of the dead
+/// NEAR_TRAIN of one; each of the dead a soldier fells, by blade or arrow,
+/// KILL_TRAIN_TICKS of drill (an hour's). Looked at every FIGHT_LOOK ticks,
+/// for that many.
+pub const FIGHT_WITHIN: u16 = 60;
+pub const NEAR_FIGHT: f32 = 90.0;
+pub const NEAR_TRAIN: f32 = 0.5;
+pub const KILL_TRAIN_TICKS: u32 = DAY_TICKS / 24;
+pub const FIGHT_LOOK: u64 = 20;
 pub const SOLDIER_SPEED: f32 = NPC_SPEED;
 /// While any of the dead are within THREAT_RADIUS of the town hall, nobody
 /// drills. A company stands with its front line
@@ -1491,6 +1535,11 @@ pub const COMPANY_ROOM: f32 = 40.0;
 /// front stands RAID_FILE apart).
 pub const ARMY_LINK: f32 = 16.0;
 pub const SHOOT_TICKS: u16 = 50;
+/// Bowmen stop to shoot (the owner, 2026-12-07: "run stop shot, run stop
+/// shoot and so on"): a company of them walking on with the dead in reach
+/// stands BOW_HALT_TICKS for its bows to loose, then walks the rest of
+/// SHOOT_TICKS, reloading on the way; a bowman on the move does not shoot.
+pub const BOW_HALT_TICKS: u64 = 20;
 /// (Since 2026-11-30, the owner: "make arrows move faster, too many misses!
 /// even some larger leniency": 6 px a tick and a hit within 4, 4 and 3
 /// before - of the arrows loosed in the tide's tests, 63% came down within
@@ -1569,8 +1618,9 @@ pub const LAIR_SCATTER: f32 = 2.5;
 /// ROAM_MARGIN; they go for the living they see, all but newcomers on their
 /// way in, and never into the safe circle. Free bands besides, BANDS to
 /// 1024 x 1024 px of 1 to 3 skeletons, LAIR_APART from the lairs, always out,
-/// wandering within BAND_RANGE of where they began. A lair cleared, its
-/// wanderers are gone with it; none come anew.
+/// wandering within BAND_RANGE of where they began. A lair is cleared
+/// when none of it is left at home (it never sends its last one out): those
+/// of it still out wander on as a free band; none come anew.
 pub const SAFE_START: f32 = 700.0;
 pub const ROAM_DAY: f32 = 0.15;
 pub const ROAM_NIGHT: f32 = 0.4;
@@ -1590,6 +1640,44 @@ pub const LAIR_LEASH: f32 = 300.0;
 pub const LAIR_REST: f32 = 40.0;
 pub const LAIR_HOLDS: f32 = 80.0;
 pub const LAIR_SHY: f32 = 120.0;
+/// A stack on the ground is fetched only once none of the dead are within
+/// STACK_SAFE of it or of the way there from the hall (LAIR_SIGHT and a
+/// margin), nor a lair's sleepers within LAIR_SHY - the player clears them
+/// first: looked at every STACK_LOOK ticks (`Game::stack_safe`; the owner,
+/// 2026-12-08).
+pub const STACK_SAFE: f32 = 220.0;
+pub const STACK_LOOK: u64 = 20;
+/// Noise (`dokumentation/danger-plan.md`, the owner, 2026-12-07: "do 1",
+/// noise is provocation): within NOISE_REACH px of a lair, each villager
+/// felling, chopping up a felled tree or at a mine's face adds NOISE_WORK
+/// to its unrest at each look (`keep_lairs`, every 20 ticks), each shot - a
+/// cannon, a mortar, a shell bursting, a powder or a mine's blast -
+/// NOISE_SHOT; a look with none heard cools it by NOISE_COOL. At NOISE_WAKE
+/// it wakes whole, riled: it goes for the works that made the noise. Noise
+/// made in the safe circle (SAFE_START), or for a building in it, is not
+/// heard. (One woodcutter at it: four hours; quiet, it cools from the mark
+/// in sixteen.)
+pub const NOISE_REACH: f32 = 300.0;
+pub const NOISE_WORK: f32 = 1.0;
+pub const NOISE_SHOT: f32 = 5.0;
+pub const NOISE_COOL: f32 = 0.25;
+pub const NOISE_WAKE: f32 = 60.0;
+/// Summoner camps (`dokumentation/danger-plan.md`, the owner, 2026-12-07):
+/// one to SUMMONER_AREA squares of 1024 px of map, at least one (1, 2 and 6
+/// on the three sizes), laid as the camps are, each SUMMONERS necromancers
+/// and a guard of SUMMON_GUARD skeletons that never march, known from the
+/// start. From the main army's first wave its necromancers summon: a mass of
+/// SUMMON_SHARE of the last wave's plain skeletons (SUMMON_LEAST at the
+/// least; from Y2 a giant besides), gathered in SUMMON_DAYS by all of them -
+/// in as much more by each fewer - which then marches, a raiding party for
+/// the town's building nearest the camp. Cleared once its necromancers have
+/// fallen.
+pub const SUMMONER_AREA: f32 = 10.0;
+pub const SUMMONERS: u32 = 3;
+pub const SUMMON_GUARD: u32 = 10;
+pub const SUMMON_SHARE: f32 = 0.5;
+pub const SUMMON_LEAST: u32 = 10;
+pub const SUMMON_DAYS: u32 = 3;
 /// From Y2 on the field holds GIANTS_MID_Y2 giants at mid Y2
 /// (GIANTS_YEAR), GIANTS_A_YEAR times as many a year later: one at the
 /// start of Y2, four by its middle, forty by mid Y3, a hundred and more by
@@ -1936,6 +2024,12 @@ pub const NECRO_KEEP_OFF: f32 = 70.0;
 pub const NECROS_FROM: u32 = 8;
 pub const NECROS_EVERY: u32 = 6;
 pub const NECROS_MOST: u32 = 3;
+/// The bitten turn (`dokumentation/danger-plan.md`, the owner, 2026-12-07):
+/// a villager the dead cut down rises as one of them where they lie,
+/// BITE_TICKS (an hour) after they fell - unless a soldier is within
+/// BITE_GUARD px of them then, when they are laid to rest for good.
+pub const BITE_TICKS: u64 = DAY_TICKS as u64 / 24;
+pub const BITE_GUARD: f32 = 100.0;
 /// The armoured dead: iron on the bones. Wooden arrows glance off them, an
 /// iron one bites one time in ARMOURED_BITE_IN; blades and bolts harm them
 /// as a skeleton. ARMOURED_HP blows, ARMOURED_SPEED. From raid
@@ -2153,13 +2247,10 @@ pub const IRON_SEARCH: f32 = 1600.0;
 pub const SMELTER_COAL_NEAR: f32 = 300.0;
 
 // --- Guards and evenings -------------------------------------------------------
-/// The town hall keeps a guard for every GUARD_PER_PEOPLE people (at least
-/// one, at most GUARD_MAX), taken from the workers. They cost no gold (since
-/// 2026-11-19); when the town shrinks, the last hired go back to ordinary work.
-/// Half the guards are on duty by day and half by night, changing over every
-/// day. By day they walk the streets; by night, with a lamp, they walk between the
-/// alehouses and the fire pits.
-pub const GUARD_PER_PEOPLE: usize = 25;
+/// No town guards (the owner, 2026-12-09: "drop guards, they are not needed
+/// in the current game"): the town hall hires none (`Game::guards_wanted`).
+/// Till then it kept one for every 25 people, one to twelve, on day and night
+/// shifts, walking the streets and manning the towers.
 /// Villagers raise two garrisons (a swordsmen's and a bowmen's before
 /// 2026-11-26) from GARRISON_PEOPLE people, the workshops that arm them once
 /// a garrison wants kit, and an
@@ -2211,6 +2302,16 @@ pub const WALL_NODE_SNAP: f32 = 12.0;
 /// the longest bridge spans - standing in it; wider water and the sea not.
 pub const WALL_WATER_SPAN: f32 = 60.0;
 pub const WALL_MIN_RADIUS: f32 = 12.0;
+/// A wall drawn through several points is one wall (`wall::path`, the owner,
+/// 2026-12-07): straight between them, each point rounded - the bend starts
+/// up to WALL_ROUND before it and ends as far after. Where it turns by more
+/// than 60 degrees (the cosine of the turn under WALL_TURRET_COS), or the
+/// rounding would be tighter than WALL_MIN_RADIUS, the wall keeps its corner
+/// at the point and a round stone turret TURRET_R in radius stands on it -
+/// of the wall, for the look and the shut corner, with no crew.
+pub const WALL_ROUND: f32 = 40.0;
+pub const WALL_TURRET_COS: f32 = 0.5;
+pub const TURRET_R: f32 = 11.0;
 pub const GATEHOUSE_LEN: f32 = 24.0;
 /// A gatehouse's corner stones: a square GATE_CORNER px a side at each of
 /// its corners, standing half of it proud of its sides, as a tower's
@@ -2272,21 +2373,30 @@ pub const TOWER_TRAIN_TICKS: u32 = YEAR_TICKS;
 /// within TOWER_NEAR of it.
 pub const TOWER_NEAR: f32 = 60.0;
 pub const WALL_REACH: f32 = 1.25;
-/// Stairs up to a wall's walkway (on its inside): STAIR_WIDTH along the
-/// wall, sticking out STAIR_DEPTH, one each side of a gatehouse, one near
-/// each end and none STAIR_EVERY from the next. A soldier climbs them at
-/// STAIR_PACE of their pace. On the walkway a company stands in files
-/// WALL_FILE apart along it, the front line on the outer half.
+/// Wall stairs (`Kind::Rampart`; the owner, 2026-12-07): the way up to a
+/// wall's walkway, each set there by the player - a wall is laid with
+/// none. A flight of stone steps lying along the wall's inner face,
+/// FLIGHT_LEN along it and FLIGHT_DEPTH out from it, WALL_STAIRS_STONE to
+/// build, as it is (no `COST_RAISE`). A soldier climbs them at STAIR_PACE
+/// of their pace. On the walkway a company stands in files WALL_FILE apart
+/// along it, the front line on the outer half.
+pub const FLIGHT_LEN: f32 = 14.0;
+pub const FLIGHT_DEPTH: f32 = 5.0;
+pub const WALL_STAIRS_STONE: u32 = 5;
+/// How far before a flight's lowest step its foot is, on the ground - and
+/// STAIR_FOOT out from the wall's face, as every stair's: clear of the
+/// cells of the walking grid that the wall and the steps shut.
+pub const FLIGHT_FOOT: f32 = 3.0;
+pub const STAIR_FOOT: f32 = 8.0;
+pub const STAIR_PACE: f32 = 0.5;
+/// The timber stairs of a save from before 2026-12-07 - those a wall was
+/// laid with, one each side of a gatehouse, near each end and every 96 px
+/// between, and the ramparts of 10 wood set between them: STAIR_WIDTH
+/// along the wall, sticking STAIR_DEPTH straight out from it. They stand
+/// and are climbed as they were.
 pub const STAIR_WIDTH: f32 = 6.0;
 pub const STAIR_DEPTH: f32 = 6.0;
-/// (160 until 2026-11-26: the owner, "tighter" - about 66% more stairs.)
-pub const STAIR_EVERY: f32 = 96.0;
-pub const STAIR_PACE: f32 = 0.5;
-/// Ramparts (`Kind::Rampart`): a stair set onto a wall by the player, where
-/// it has none. The wood it takes, as it is (no `COST_RAISE`).
-pub const RAMPART_WOOD: u32 = 10;
 pub const WALL_FILE: f32 = 4.0;
-pub const GUARD_MAX: usize = 12;
 /// Of an evening people wander over to a neighbouring fire, alehouse or market
 /// within STROLL_REACH pixels: a chance of one in STROLL_ODDS each second.
 pub const STROLL_ODDS: u32 = 30;
@@ -2707,6 +2817,17 @@ pub const TIDY_REACH: i32 = 6;
 pub const FIELD_CAP: u32 = 7200;
 pub const FIELD_RADIUS: i32 = 79;
 pub const FIELD_RADIUS_MAX: i32 = 158;
+/// The line between two farms' land, and between a farm's two crops, is not
+/// a ruler's (the owner, 2026-12-06: "none straight lines close to straight
+/// but it it is manual work not industry"): it wanders up to BORDER_BEND
+/// world pixels to either side over a stretch of BORDER_WAVE or so
+/// (`land::bent`). Four and a quarter bends must stay under a wave, or the
+/// land could fold and a farm get an island in its neighbour's: the noise
+/// climbs at most 1.5 a wave, so along any way a point is moved back less
+/// than 3 x 1.42 bends a wave walked - less than it has walked.
+pub const BORDER_BEND: f32 = 9.0;
+pub const BORDER_WAVE: f32 = 40.0;
+const _: () = assert!(4.25 * BORDER_BEND < BORDER_WAVE);
 /// Hay for the horses: a farm mows the grass on its land in summer while the
 /// stores hold less than HAY_DAYS of it per horse, at most MOW_DAY_PX pixels
 /// a day, MOW_PX_PER_HAY of them making a unit; and every second unit of
@@ -3138,6 +3259,18 @@ pub const PEOPLE_PER_HUNTER: usize = 8;
 /// A woodcutter or forager remembers this many of the places worked lately.
 pub const TRAIL_LENGTH: usize = 40;
 
+/// Painted, in the window: the standing world is kept from frame to frame in
+/// tiles this many frame pixels a side (`render::kept`), and each tile in
+/// view is made again every so many frames, in turn - what changes on the
+/// ground without a building changing (wear, crops, a felled tree, snow,
+/// the hour's shadows) shows that late at the most: half a second at 60
+/// frames a second.
+pub const KEPT_TILE: usize = 128;
+/// How many tiles of the ring round the view are made ahead a frame
+/// (`render::kept`).
+pub const KEPT_AHEAD: usize = 12;
+pub const KEPT_ROUND: usize = 30;
+
 // --- Rendering -------------------------------------------------------------
 /// In a browser, if drawing the world at the finest pixels the window
 /// allows takes more than DRAW_SLOW_MS a frame (on average), it doubles its
@@ -3145,6 +3278,13 @@ pub const TRAIL_LENGTH: usize = 40;
 /// (On a PC never since 2026-12-06: a world pixel at 1x is one screen
 /// pixel, however long it takes - `NEAREST`.)
 pub const DRAW_SLOW_MS: f32 = 20.0;
+/// The fewest frame pixels a drawing pass hands one thread at a time
+/// (`render::rows_at_once`). A small frame - the nearest views, 4x and 8x -
+/// is drawn on a few threads, not spread over every core: there each
+/// thread woken and waited for cost more than its share of the work (on
+/// the owner's busy PC, 2026-12-06, some 2.5 ms a pass at 8x, the frame
+/// 240 x 135).
+pub const PASS_SHARE: usize = 16_384;
 /// Screen pixels to a world pixel at the view's nearest step (`view_ladder`),
 /// before the one magnified past it, twice that: the zoom's steps are 8, 4,
 /// 2, 1, 1/2, 1/4 and 1/8 screen pixels to a world pixel, and a game opens
@@ -3184,6 +3324,40 @@ pub const ZOOMS: [i32; 6] = [1, 2, 4, 8, 16, 32];
 /// the frame has crowns, not each tree its own picture - each step out has
 /// four times as many trees in view, and a tree is a few screen pixels.
 pub const FOREST_ZOOM: i32 = 4;
+/// The painted world, from this many world pixels to a frame pixel out: a
+/// field is its crop's tiled picture (`FIELD_TILE`); nearer, every plant is
+/// drawn by itself, in rows along its farm (`painted::field_rows`; the
+/// owner, 2026-12-06: "can we go back to handle more like individual
+/// plants") - a plant is 4 to 6 world pixels.
+pub const FIELD_ZOOM: i32 = 4;
+/// The painted trees are kept on the graphics card in pieces of the map
+/// (`painted/woods.rs`, 2026-12-06; `dokumentation/painted-far-plan.md`,
+/// phase B), each a texture this many texels across at most (fewer where
+/// the screen's pixels to a world pixel do not divide it: a piece is a
+/// whole number of world pixels). Smaller: more pieces to lay a frame, but
+/// less to paint when one comes into view.
+pub const WOODS_PIECE: u32 = 256;
+/// The pieces kept at most (a quarter of a megabyte each on the card, and
+/// as much again for a near piece's shadows: 512 MB at the very most, a
+/// browser's 128); the longest unseen are dropped first. A 3840 x 2070
+/// screen shows about 135 of a level and wants some 190 with those round it.
+pub const WOODS_KEPT: usize = if IN_BROWSER { 256 } else { 1024 };
+/// The tree pictures drawn into pieces in a frame, about (0.2 to 0.3
+/// microseconds each on the processor, one core; up to 1 with the machine
+/// busy) - for pieces in view; a quarter of it for those painted ahead,
+/// round the view and a step of the zoom out.
+pub const WOODS_PICTURES: usize = 24_000;
+/// And in a frame with a piece in view that has nothing to show - not its
+/// own picture nor another level's of its ground: a game just loaded, a
+/// leap across the map. Those pieces only, from the view's middle out: the
+/// woods fill in over a few frames (a 4K screen of forest at 1:2 is 1.9
+/// million pictures: eight frames) rather than the game standing still for
+/// all of them (measured: 1.9 s there, 3.4 s for a 16,384 map straight to
+/// 1:8, the machine busy).
+pub const WOODS_BARE: usize = 240_000;
+/// The squares of the tree map looked over in a frame for trees felled,
+/// grown or built over since their piece was painted.
+pub const WOODS_LOOKED: usize = 120_000;
 /// The painted woods from afar repeat every this many world pixels (512
 /// painted pixels, two to a world pixel).
 pub const FOREST_TILE: f32 = 256.0;
@@ -3208,6 +3382,10 @@ pub const ORE_FADE: f32 = 12.0;
 /// a little over the crown in the tree map, as leaves stray past it.
 pub const PAINTED_CROWN: f32 = 2.35;
 pub const MAX_SMOKE: usize = 4000;
+/// How much paler smoke grows from where it leaves the fire (grey 56) to its
+/// end: 56 + this. Thin smoke over sunlit ground then lightens it a little, as
+/// a haze, rather than darkening it as a shadow (84 before 2026-12-06).
+pub const SMOKE_PALE: f32 = 150.0;
 
 /// Q and E turn a building in hand smoothly, TURN_SPEED radians a second
 /// (about a quarter turn).

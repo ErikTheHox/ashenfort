@@ -17,6 +17,14 @@ pub fn season_pos(year_frac: f32) -> (usize, usize, f32) {
     (i, (i + 1) % 4, smoothstep(0.15, 0.85, s - s.floor()))
 }
 
+/// One plant of a kitchen garden at the gardens' `grown` (`Clock::garden`),
+/// at its own moment (`roll`, 0 to 1): 0 not there, 1 full. Each comes up
+/// (and dies back) over half the season, the first at its start, the last
+/// at its end.
+pub fn garden_plant(grown: f32, roll: f32) -> f32 {
+    ((grown - 0.5 * roll) * 2.0).clamp(0.0, 1.0)
+}
+
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Clock {
     pub tick: u64,
@@ -104,6 +112,22 @@ impl Clock {
             AUTUMN if d >= SEASON_DAYS - CHILL_DAYS => CHILL_SHARE,
             SPRING if d < CHILL_DAYS && self.year() > 0 => CHILL_SHARE,
             _ => 0.0,
+        }
+    }
+
+    /// How far the kitchen gardens stand, 0 (bare beds) to 1 (full), and
+    /// whether they are dying back (the owner, 2026-12-08: "slowly die
+    /// during the fall and completely be gone during winter as nothing
+    /// grows"): they come up through spring, stand full all summer, die
+    /// back through autumn and lie bare all winter. Only their look: the
+    /// food they give is `GARDEN_DAYS`'.
+    pub fn garden(&self) -> (f32, bool) {
+        let s = self.year_frac() * 4.0;
+        match s as usize {
+            0 => (s, false),
+            1 => (1.0, false),
+            2 => (3.0 - s, true),
+            _ => (0.0, true),
         }
     }
 

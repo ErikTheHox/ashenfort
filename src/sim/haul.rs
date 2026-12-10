@@ -56,9 +56,9 @@ pub fn supplies(b: &Building) -> Vec<(Cargo, u32)> {
     use Cargo::*;
     let load = CARRY_MAX as u32;
     if !b.built {
-        let work = b.kind().build_work().max(1);
+        let work = b.pose.build_work().max(1);
         let left = |cost: u32| cost - b.progress.min(work) * cost / work;
-        return b.kind().build_costs().into_iter().map(|(c, cost)| (c, left(cost))).filter(|&(_, n)| n > 0).map(|(c, n)| (c, n.min(3 * load))).collect();
+        return b.pose.build_costs().into_iter().map(|(c, cost)| (c, left(cost))).filter(|&(_, n)| n > 0).map(|(c, n)| (c, n.min(3 * load))).collect();
     }
     // Hay for its horses: their only feed (a mine's eat MINE_HAY_PER_HORSE).
     let horses = |most: u32| if most > 0 { vec![(Hay, 2 + 2 * most)] } else { Vec::new() };
@@ -386,6 +386,8 @@ impl Game {
     ///   with room, or failing that to a keeping store nearer the middle of
     ///   the village.
     /// - A keeping store nearly full sends a load to the nearest with room to spare.
+    /// - A camp left behind and kept (`camp::keep_camps`) is left as it is:
+    ///   nothing brought to it, nothing drawn from it till it empties.
     /// - A store among houses that has run low on food altogether is brought
     ///   whichever kind another store has most of.
     /// - A market with a stall minded is brought the water or food it wants.
@@ -472,9 +474,15 @@ impl Game {
                 // supply are there to give, and a garrison to a camp's
                 // kitchen tent: its soldiers' kit carried into the field.)
                 let own_kit = |k: Kind| k.is_military() && !matches!(k, Kind::Armory | Kind::ArrowSupply | Kind::ExplosiveStorage);
+                // (Nor is a camp's - in use, or left behind and kept for a
+                // company to move into - drawn off by the town's stores: a
+                // barn drew the meals from a kept kitchen tent, 2026-12-06.
+                // Emptying, it gives.)
+                let camp = |b: &Building| matches!(b.kind(), Kind::FieldCamp | Kind::WoodPile);
                 let spares = |&s: &usize| {
                     let n = gives(&left, s, tb.kind());
                     s != t
+                        && !(camp(stores[s].1) && !camp(tb) && stores[s].1.flow[g] != Flow::Empty)
                         && !(military && own_kit(stores[s].1.kind()) && tb.kind() != Kind::FieldCamp)
                         && match stores[s].1.flow[g] {
                             Flow::Empty => n > 0,
@@ -504,7 +512,9 @@ impl Game {
                 }
                 // (Not to one with a target, which is filled by that alone.)
                 let nearest = |flow: Flow| {
-                    let takes = |&t: &usize| t != s && stores[t].1.targets[g] == 0 && stores[t].1.flow[g] == flow && due[t] + load <= stores[t].1.room(g) && (flow == Flow::Pull || out(stores[t].1) < out(sb));
+                    // (Nor to a camp left behind and kept: it holds what it held.)
+                    let kept = |b: &Building| flow == Flow::Keep && matches!(b.kind(), Kind::FieldCamp | Kind::WoodPile);
+                    let takes = |&t: &usize| t != s && stores[t].1.targets[g] == 0 && stores[t].1.flow[g] == flow && !kept(stores[t].1) && due[t] + load <= stores[t].1.room(g) && (flow == Flow::Pull || out(stores[t].1) < out(sb));
                     (0..stores.len()).filter(takes).min_by(|&a, &b| apart(stores[a].1, sb).total_cmp(&apart(stores[b].1, sb)))
                 };
                 // (A camp left behind sends what it held to another camp's
@@ -536,7 +546,9 @@ impl Game {
                 if sb.flow[g] != Flow::Keep || camp || gives(&left, s, Kind::StorageYard) < load || sb.goods[g] * 10 < sb.room(g) * 9 {
                     continue;
                 }
-                let spare = |&t: &usize| t != s && stores[t].1.flow[g] != Flow::Empty && (due[t] + load) * 10 <= stores[t].1.room(g) * 8;
+                // (Not to a camp left behind and kept.)
+                let kept = |b: &Building| b.flow[g] == Flow::Keep && matches!(b.kind(), Kind::FieldCamp | Kind::WoodPile);
+                let spare = |&t: &usize| t != s && stores[t].1.flow[g] != Flow::Empty && !kept(stores[t].1) && (due[t] + load) * 10 <= stores[t].1.room(g) * 8;
                 if let Some(t) = (0..stores.len()).filter(spare).min_by(|&a, &b| apart(stores[a].1, sb).total_cmp(&apart(stores[b].1, sb))) {
                     due[t] += load;
                     hauls.push(Haul { from: si, to: stores[t].0, cargo: c, loads: 1, urgent: false, amount: load, asked: false });
@@ -564,7 +576,10 @@ impl Game {
         // town's stores hold most of - from any store with some, urgently
         // once it has none. (By kind alone, a store had to hold three loads
         // of one before it gave any, and companies starved beside full
-        // stores.)
+        // stores.) Only of a meal it gathers: a camp left behind (its
+        // kitchen tent keeping or emptying, `keep_camps`) is brought none -
+        // till 2026-12-06 the meals carried out of one to take it down were
+        // brought straight back, to and fro between it and a barn for good.
         for &(t, tb) in stores.iter().filter(|(_, b)| matches!(b.kind(), Kind::Garrison | Kind::FieldCamp)) {
             let room = tb.room(Cargo::Food as usize);
             let due: u32 = super::npc::MEALS.iter().map(|&c| tb.goods[c as usize] + coming(t, c)).sum();
@@ -575,7 +590,7 @@ impl Game {
                 .iter()
                 .filter(|&&(s, b)| s != t && !matches!(b.kind(), Kind::Garrison | Kind::FieldCamp))
                 .flat_map(|&(s, b)| super::npc::MEALS.iter().map(move |&c| (free(s, b, c), s, c)))
-                .filter(|&(amount, ..)| amount > 0)
+                .filter(|&(amount, _, c)| amount > 0 && tb.flow[c as usize] == Flow::Pull)
                 .max_by(|a, b| a.0.cmp(&b.0).then_with(|| apart(stores.iter().find(|x| x.0 == b.1).unwrap().1, tb).total_cmp(&apart(stores.iter().find(|x| x.0 == a.1).unwrap().1, tb))));
             if let Some((amount, s, c)) = most {
                 let loads = ((room / 2 - due).div_ceil(load)).min(amount.div_ceil(load)).clamp(1, HAUL_LOADS);
@@ -679,7 +694,7 @@ impl Game {
         // and they are not stock), from the nearest other store.
         for &u in &self.upgrades {
             let Some(b) = self.buildings.get(u as usize).and_then(|b| b.as_ref()).filter(|b| b.upgrading) else { continue };
-            for (k, &(c, need)) in b.kind().upgrade_cost().iter().enumerate() {
+            for (k, &(c, need)) in b.pose.upgrade_cost().iter().enumerate() {
                 let have = b.up_goods[k] as u32 + coming(u, c);
                 if have >= need {
                     continue;

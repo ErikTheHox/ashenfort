@@ -1718,6 +1718,29 @@ impl Game {
     /// (Room by the count - what is on shelves and on its way to a store
     /// takes up room there too: by the stores' stock alone a carpenter
     /// made ten carts for four places, 2026-11-24.)
+    /// The room in the stores for `to`, made from `need` of `from`: and
+    /// what taking `from` out of them frees, where the two share a barn's
+    /// or a yard's room (`can_process`).
+    fn room_made(&self, from: Cargo, to: Cargo, need: u8) -> u32 {
+        let shared = need > 0 && barn_takes(from as usize) == barn_takes(to as usize);
+        self.capacity(to) + if shared { self.stock(from) } else { 0 }
+    }
+
+    /// What building `i` makes, if the stores have no room for it - as
+    /// much of it in the town as they hold (`count`, as the work rules
+    /// ask; a workshop's room with what its work frees, `room_made`).
+    pub fn no_room_for(&self, i: u16) -> Option<Cargo> {
+        let b = self.buildings.get(i as usize)?.as_ref()?;
+        let (to, room) = match self.recipe_of(i) {
+            Some((from, to, need, ..)) => (to, self.room_made(from, to, need)),
+            None => {
+                let to = output_of(b)?;
+                (to, self.capacity(to))
+            }
+        };
+        (self.count(to) >= room).then_some(to)
+    }
+
     fn can_process(&self, b: &Building, recipe: Option<Recipe>) -> bool {
         recipe.is_some_and(|(from, to, need, gives, _)| {
             // (Room for what it makes counts what taking what it works on
@@ -1726,9 +1749,7 @@ impl Game {
             // The owner, 2026-12-01: with every barn full of food, the room
             // for flour was 0, the mill had no work and lost its millers
             // beside 300 grain.)
-            let shared = need > 0 && barn_takes(from as usize) == barn_takes(to as usize);
-            let room = self.capacity(to) + if shared { self.stock(from) } else { 0 };
-            b.made() + gives <= SLOTS_FULL && self.count(to) < room && (b.to_work_on(from) >= need as u32 || self.stock(from) > 0 || self.producer_with(from).is_some()) && self.batch_waits_for(b, to).is_none()
+            b.made() + gives <= SLOTS_FULL && self.count(to) < self.room_made(from, to, need) && (b.to_work_on(from) >= need as u32 || self.stock(from) > 0 || self.producer_with(from).is_some()) && self.batch_waits_for(b, to).is_none()
         })
     }
 
@@ -1982,8 +2003,11 @@ impl Game {
             Kind::Smelter => self.can_process(b, recipe(b.kind())) && self.short_of(plan::Aim::Good(Cargo::Iron)),
             Kind::Mill | Kind::Bakery => self.can_process(b, recipe(b.kind())),
             // A tannery tans every hide there is while there is room for the
-            // leather (the owner, 2026-11-20: it stopped at 20 leather before).
-            Kind::Tannery => self.count(Cargo::Leather) < self.capacity(Cargo::Leather) && self.can_process(b, recipe(b.kind())),
+            // leather (the owner, 2026-11-20: it stopped at 20 leather before)
+            // - the room each hide taken from a yard frees counted too, as at
+            // any workshop (`can_process`; till 2026-12-07 it was not, and a
+            // tannery by yards full of hemp never began, 91 hides in them).
+            Kind::Tannery => self.can_process(b, recipe(b.kind())),
             // A weaver weaves while people will go without by spring.
             Kind::Weaver => !self.stocked_up(Kind::Weaver) && self.can_process(b, self.recipe_of(job)),
             // A spinner spins while the weaver will want the yarn.
@@ -2068,9 +2092,9 @@ impl Game {
             && n.carry > 0
             && let Some(Some(b)) = self.buildings.get_mut(n.at as usize)
             && b.upgrading
-            && let Some(k) = b.kind().upgrade_cost().iter().position(|&(c, _)| c == n.cargo)
+            && let Some(k) = b.pose.upgrade_cost().iter().position(|&(c, _)| c == n.cargo)
         {
-            let put = (n.carry as u32).min(b.kind().upgrade_cost()[k].1.saturating_sub(b.up_goods[k] as u32));
+            let put = (n.carry as u32).min(b.pose.upgrade_cost()[k].1.saturating_sub(b.up_goods[k] as u32));
             b.up_goods[k] += put as u16;
             n.carry -= put as u8;
             n.drop = NONE;
@@ -2478,6 +2502,15 @@ impl Game {
                         }
                     }
                 } else
+                // Fuel or food for the house still carried by day - the
+                // evening's walk home cut short - goes home: a store will
+                // not take it (`unload` leaves a home load be), and one sent
+                // to a store with it walked to the door and back for good
+                // (the owner's save, 2026-12-10).
+                if n.home_load && n.carry > 0 {
+                    n.reason = super::explain::Reason::HomeLoad;
+                    Want::Home
+                } else
                 // A hauler carries a load on to where it is wanted. Else, to a
                 // store: with a load, or for a sack the workshop is out of.
                 if n.carry > 0 && n.drop != NONE {
@@ -2815,7 +2848,7 @@ impl Game {
         // being upgraded: the haulers' list is made anew each round.)
         if loads && best == NONE {
             let for_upgrade = |h: &Haul| {
-                h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| b.upgrading && b.kind().upgrade_cost().iter().any(|&(c, _)| c == h.cargo))
+                h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| b.upgrading && b.pose.upgrade_cost().iter().any(|&(c, _)| c == h.cargo))
             };
             if let Some((k, h)) = self.hauls.iter().enumerate().filter(|(_, h)| for_upgrade(h)).max_by(|a, b| worth(a.1).total_cmp(&worth(b.1))) {
                 (best, best_d, haul, why) = (h.from, -2.0, Some(k), super::explain::Errand::UpgradeLoad);
@@ -2901,7 +2934,7 @@ impl Game {
         // UPGRADE_BUILDERS at it (since 2026-11-26).
         for &u in self.upgrades.iter().filter(|_| haul.is_none() && !dedicated) {
             let Some(b) = self.buildings.get(u as usize).and_then(|b| b.as_ref()) else { continue };
-            let there = b.kind().upgrade_cost().iter().zip(b.up_goods).all(|(&(_, k), have)| have as u32 >= k);
+            let there = b.pose.upgrade_cost().iter().zip(b.up_goods).all(|(&(_, k), have)| have as u32 >= k);
             if b.upgrading && b.builders < UPGRADE_BUILDERS && there && dist2(b) < best_d {
                 (best, best_d, why) = (u, dist2(b), super::explain::Errand::Upgrade);
             }
@@ -3985,7 +4018,7 @@ impl Game {
             // (Coats and clothes toward the one aim.)
             Kind::Weaver => self.clothes + self.coats >= self.stock_aim(Cargo::Clothes) && self.warm_coats_wanted() == 0,
             Kind::Spinner => self.count(Cargo::Yarn) >= self.stock_aim(Cargo::Yarn),
-            Kind::Tannery => self.stock(Cargo::Leather) >= self.capacity(Cargo::Leather),
+            Kind::Tannery => self.count(Cargo::Leather) >= self.room_made(Cargo::Hides, Cargo::Leather, 3),
             Kind::ClayPit => self.clay >= self.kept(Cargo::Clay, CLAY_KEEP),
             Kind::TileKiln => self.roof_tiles >= self.stock_aim(Cargo::RoofTiles),
             Kind::MushroomFarm => !self.short_of(plan::Aim::Food) && !self.under_target(Cargo::Food),
@@ -4024,7 +4057,8 @@ impl Game {
 
     /// A worker's round of a work yard: each spot in turn, a share of the
     /// batch at each, drifting between them (a second worker half a round
-    /// behind, and at the anvil on the other side).
+    /// behind, and at the anvil on the other side). Where each keeps their
+    /// own place (`Kind::fixed_places`), the spot of their rank, all day.
     fn walk_spots(&mut self, n: &mut Npc, ticks: u32) {
         let Some(Some(b)) = self.buildings.get(n.job as usize) else { return };
         let pose = b.pose;
@@ -4033,9 +4067,10 @@ impl Game {
             return;
         }
         let round = ticks.max(WORK_ROUND_MIN);
-        let second = self.boat_of(n) % 2 == 1;
+        let fixed = pose.kind.fixed_places();
+        let second = !fixed && self.boat_of(n) % 2 == 1;
         let t = (n.work + if second { round / 2 } else { 0 }) % round;
-        let si = (t as usize * spots.len()) / round as usize;
+        let si = if fixed { self.boat_of(n) % spots.len() } else { (t as usize * spots.len()) / round as usize };
         let s = spots[si];
         let place = |s: &Spot| if second { s.striker.unwrap_or(s.stand) } else { s.stand };
         let stand = place(&s);
@@ -4053,7 +4088,8 @@ impl Game {
         let (x, y) = if self.clear_walk((n.x, n.y), (x, y)) {
             (x, y)
         } else {
-            let earlier: Vec<(f32, f32)> = spots[..si].iter().map(|s| pose.yard_point(place(s))).collect();
+            // (A fixed place has no round to go back along.)
+            let earlier: Vec<(f32, f32)> = spots[..if fixed { 0 } else { si }].iter().map(|s| pose.yard_point(place(s))).collect();
             pose.way_to((n.x, n.y), (x, y), &earlier, &|a, b| self.clear_walk(a, b))
         };
         (n.tx, n.ty) = (x, y);
@@ -4284,7 +4320,8 @@ impl Game {
     }
 
     /// One tick of a builder working in a building's upgrade (as a roofer
-    /// works a roof): UPGRADE_WORK ticks of work in all, by however many are
+    /// works a roof): UPGRADE_WORK ticks of work in all (a bridge's by its
+    /// length, `Pose::upgrade_work`), by however many are
     /// at it; done, the building is upgraded (`Game::upgraded`).
     fn upgrade_work(&mut self, n: &mut Npc, phase: Phase, day: u32, my_turn: bool) {
         if my_turn && (phase != Phase::Day || self.has_work(n.job)) {
@@ -4302,7 +4339,7 @@ impl Game {
             return;
         }
         b.up_work += 1;
-        if b.up_work >= UPGRADE_WORK {
+        if b.up_work >= b.pose.upgrade_work() {
             let _ = self.upgraded(site);
             self.leave_errand(n);
             (n.state, n.timer) = (State::Wait, 0);
@@ -4321,7 +4358,7 @@ impl Game {
         self.drift(n, 0.6);
         let pace = self.build_pace(n);
         let Some(Some(b)) = self.buildings.get_mut(n.site as usize) else { return };
-        let work = b.kind().build_work();
+        let work = b.pose.build_work();
         let free = b.kind().mended_with().is_none();
         let done = if free { pace } else { pace.min(b.mend) };
         b.progress = (b.progress + done).min(work);
@@ -5010,9 +5047,9 @@ impl Game {
         // Building uses up wood and stone as it goes: the trees felled on the
         // site first, then what has been carried to it (`haul::supplies`) -
         // or, for the town hall, what it holds. With none there the work waits.
-        let work = b.kind().build_work();
+        let work = b.pose.build_work();
         let due = due_next(b);
-        let costs = b.kind().build_costs();
+        let costs = b.pose.build_costs();
         let site = n.site;
         if !self.can_build(site) {
             return;
@@ -5193,7 +5230,7 @@ impl Game {
             return false;
         }
         let here = |c: Cargo| if self.keeps_stock(site) { self.held_at(site, c) } else { b.goods[c as usize] };
-        b.kind().build_costs().into_iter().zip(due_next(b)).all(|((c, _), due)| !due || here(c) > 0 || (c == Cargo::Wood && b.felled > 0))
+        b.pose.build_costs().into_iter().zip(due_next(b)).all(|((c, _), due)| !due || here(c) > 0 || (c == Cargo::Wood && b.felled > 0))
     }
 
     /// Like `drift`, but round the workplace rather than into it: when the
@@ -5643,8 +5680,8 @@ impl Game {
 /// Whether the next step of work on a site uses up a unit of each of its
 /// building goods (`Kind::build_costs`).
 pub(super) fn due_next(b: &Building) -> [bool; super::building::BUILD_GOODS] {
-    let work = b.kind().build_work();
-    b.kind().build_costs().map(|(_, cost)| (b.progress + 1) * cost / work > b.progress * cost / work)
+    let work = b.pose.build_work();
+    b.pose.build_costs().map(|(_, cost)| (b.progress + 1) * cost / work > b.progress * cost / work)
 }
 
 /// A cannon maker between casts (none begun: `dig` 0): its founders fill

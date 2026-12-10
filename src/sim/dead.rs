@@ -409,8 +409,9 @@ struct Arrays {
     /// middle of that raid's walkers.
     packs: Vec<(u32, (f32, f32))>,
     /// Each one awake from a lair (`lair`), by id: the lair's middle - or,
-    /// out wandering, where it makes for (`Lair::to`) - and whether out.
-    lairs: std::collections::HashMap<u32, ((f32, f32), bool)>,
+    /// out wandering, where it makes for (`Lair::to`); riled, the building
+    /// it goes for (`Lair::riled`) - whether out, and the building riled at.
+    lairs: std::collections::HashMap<u32, ((f32, f32), bool, Option<u16>)>,
     /// The living out of doors, by square, when the dead are many
     /// (`Living`).
     living: Option<Living>,
@@ -565,7 +566,8 @@ impl Lay<'_> {
             // and a trickle got in where the bank's pixels left a gap. The
             // owner, 2026-11-29: "make sure that moat works, that they can
             // traverse them".)
-            stands_up(c) && !(is_wall(c) && c != M_GATE && !is_stone_wall(c)) && c != M_MOAT && c != M_TRENCH && !(c == M_SITE && self.world.moat_bank(x, y))
+            // (Nor a stone bridge's deck: walked over as the wooden one's.)
+            stands_up(c) && !(is_wall(c) && c != M_GATE && !is_stone_wall(c)) && c != M_MOAT && c != M_TRENCH && !(c == M_SITE && self.world.moat_bank(x, y)) && !stone_deck(c)
         }
     }
 
@@ -1636,6 +1638,7 @@ impl Game {
         let necro = s.kind == DeadKind::Necromancer;
         // (One of a lair's, awake: the lair's middle.)
         let lair = arrays.lairs.get(&s.id).map(|l| l.0);
+        let riled = arrays.lairs.get(&s.id).and_then(|l| l.2);
         // (Out wandering: never into the safe circle - a lair woken by the
         // player's soldiers fights them wherever they stand.)
         let safe = self.safe_from().filter(|_| arrays.lairs.get(&s.id).is_some_and(|l| l.1));
@@ -1694,7 +1697,7 @@ impl Game {
             if d <= reach {
                 if s.wait == 0 {
                     s.wait = swing;
-                    self.strike(s.prey, s.kind);
+                    self.strike(s.prey, s.kind, lair.is_some());
                 }
                 return;
             }
@@ -1712,6 +1715,22 @@ impl Game {
             if self.shamble(s, (px, py)) {
                 return;
             }
+        }
+        // One of a lair's riled by noise (danger-plan.md), with no one to go
+        // for: to the works that made it, setting them alight and tearing
+        // them down - a hound only runs there.
+        if let Some(b) = riled {
+            if !hound && self.building_beside(s.x, s.y, giant) == Some(b) {
+                if s.wait == 0 {
+                    s.wait = swing;
+                    s.look = lair.unwrap_or(s.look);
+                    self.set_alight(b);
+                    self.batter(b, if giant { GIANT_BLOW } else { SKELETON_BLOW });
+                }
+            } else if !self.by_its_way(s, b) {
+                self.shamble(s, lair.unwrap_or((s.x, s.y)));
+            }
+            return;
         }
         // One of a lair's, with no one to go for: home, never on to the town.
         if let Some(at) = lair {
@@ -1968,7 +1987,7 @@ impl Game {
     /// that all came up together; then for a few hours the skeletons at
     /// once and the rest later). And where each raid's front is.
     fn keep_musters(&mut self) -> Arrays {
-        let mut arrays = Arrays { slots: vec![None; self.skeletons.len()], fronts: Vec::new(), packs: Vec::new(), lairs: self.lairs.iter().flat_map(|l| l.awake.iter().map(move |&id| (id, if l.out.contains(&id) { (l.to, true) } else { (l.at, false) }))).collect(), living: None };
+        let mut arrays = Arrays { slots: vec![None; self.skeletons.len()], fronts: Vec::new(), packs: Vec::new(), lairs: self.lair_members(), living: None };
         if self.musters.is_empty() {
             return arrays;
         }
@@ -2876,7 +2895,7 @@ impl Game {
                         if matches!(s.prey, Prey::Soldier(_)) {
                             s.low = CROW_LOW;
                         }
-                        self.strike(s.prey, s.kind);
+                        self.strike(s.prey, s.kind, false);
                     }
                     return;
                 }
@@ -3040,10 +3059,10 @@ impl Game {
         let villagers: Vec<u32> = self.npcs.iter().filter(|n| n.visible() && near(n.x, n.y)).map(|n| n.id).collect();
         let soldiers: Vec<u32> = self.soldiers.iter().filter(|m| m.visible() && near(m.x, m.y)).map(|m| m.id).collect();
         for id in villagers {
-            self.strike(Prey::Villager(id), DeadKind::Bloated);
+            self.strike(Prey::Villager(id), DeadKind::Bloated, false);
         }
         for id in soldiers {
-            self.strike(Prey::Soldier(id), DeadKind::Bloated);
+            self.strike(Prey::Soldier(id), DeadKind::Bloated, false);
         }
     }
 
@@ -3141,7 +3160,7 @@ impl Game {
                 continue;
             }
             if let Some(b) = self.buildings[i as usize].as_mut() {
-                let work = b.kind().build_work();
+                let work = b.pose.build_work();
                 b.progress = (b.progress + work.div_ceil(hours)).min(work);
                 // (Whole: what is left of its mending materials is used up.)
                 b.mend = b.mend.min(work - b.progress);
@@ -3155,7 +3174,7 @@ impl Game {
     /// (`breach`); anything else falls to a ruin.
     pub fn batter(&mut self, b: u16, blow: f32) {
         let Some(Some(bd)) = self.buildings.get(b as usize) else { return };
-        let work = bd.kind().build_work();
+        let work = bd.pose.build_work();
         let mut taken = ((work as f32 * blow) as u32).max(1);
         if bd.kind() == Kind::TownHall {
             // The town hall falls no sooner than HALL_FALL_TICKS after the
@@ -3218,7 +3237,7 @@ impl Game {
     /// stand built till now?
     pub(super) fn breach(&mut self, b: u16) -> bool {
         let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return false };
-        let work = bd.kind().build_work();
+        let work = bd.pose.build_work();
         let fell = bd.built;
         (bd.built, bd.broken) = (false, true);
         let (pose, style, progress, piece) = (bd.pose, bd.style, bd.progress as f32 / work as f32, bd.line.clone());
@@ -3682,8 +3701,10 @@ impl Game {
     }
 
     /// A blow: a villager falls to it, a soldier is wounded (by a giant
-    /// GIANT_WOUNDS times) and falls to their toughness.
-    fn strike(&mut self, prey: Prey, kind: DeadKind) {
+    /// GIANT_WOUNDS times) and falls to their toughness. A villager cut down
+    /// rises as one of the dead (the bitten turn, `lay_bitten`) - not by a
+    /// lair's (`wild`): the map's own bring no straggler into the safe circle.
+    fn strike(&mut self, prey: Prey, kind: DeadKind, wild: bool) {
         let giant = kind == DeadKind::Giant;
         let at = match prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id).map(|n| (n.x, n.y)),
@@ -3701,7 +3722,11 @@ impl Game {
                     let (x, y) = (n.x, n.y);
                     self.hear(Noise::Falls, x, y);
                     self.leave_remains(x, y, false);
-                    self.lay_out(x, y);
+                    if wild {
+                        self.lay_out(x, y);
+                    } else {
+                        self.lay_bitten(x, y);
+                    }
                     self.lose(super::remember::Loss::Killed, x, y);
                 }
             }
@@ -3867,7 +3892,7 @@ pub(super) fn prize(kind: Kind) -> bool {
     !kind.work() && (burns(kind) || kind == Kind::TownHall)
 }
 
-fn burns(kind: Kind) -> bool {
+pub(super) fn burns(kind: Kind) -> bool {
     // (Nor a mass grave: a pit, with nothing standing for the dead to
     // come up beside - `building_beside` - so one sent to burn it stood at
     // it for good, thirteen days in the audit's valley game, 2026-11-24.)
@@ -3990,6 +4015,26 @@ mod tests {
     const SIZE: usize = 4096;
     const MID: f32 = SIZE as f32 / 2.0;
     const HALF: f32 = 320.0;
+
+    /// A bridge is walked by the dead, of wood or upgraded to stone (whose
+    /// deck stands as a building's floor: the owner, 2026-12-06).
+    #[test]
+    fn the_dead_walk_a_stone_bridge() {
+        let mut world = World::blank(512);
+        for y in 0..512 {
+            for x in 240..270 {
+                world.ground[y * 512 + x] = G_WATER;
+            }
+        }
+        let mut game = Game::with_world(world, 1);
+        game.locks_off = true;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 150.5, y: 256.5, dx: 1.0, dy: 0.0 }).unwrap();
+        let p = game.bridge_across((220.0, 256.5), (300.0, 256.5)).ok().expect("a bridge");
+        let i = game.place_built(p).unwrap();
+        assert!(!game.walled(p.x, 256.5), "the wooden deck");
+        game.upgraded(i).unwrap();
+        assert!(!game.walled(p.x, 256.5), "the stone deck");
+    }
 
     /// Rock on a blank map, x and y in the ranges given.
     fn rock(world: &mut World, xs: std::ops::Range<f32>, ys: std::ops::Range<f32>) {

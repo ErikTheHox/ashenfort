@@ -116,6 +116,10 @@ pub(super) enum Row {
     /// the past year, and the player's minimum target in a field (clicked:
     /// typed in; `typing`: the digits so far).
     Tally { cargo: Cargo, held: u32, days: [u32; 7], year: u32, target: u32, typing: Option<String> },
+    /// A search field over a long list of goods (the owner, 2026-12-06):
+    /// what is typed so far, whether it has the keys (`Session::finding`),
+    /// and the width it keeps for its card whatever is left of the list.
+    Find { text: String, on: bool, w: i32 },
     /// A whole split in parts: a bar, each part its length and colour and
     /// the words for its tip (who is building, carrying, idle).
     Stack(Vec<(u32, [u8; 3], String)>),
@@ -183,6 +187,7 @@ pub(super) fn draw_marks(frame: &mut Frame, x: i32, y: i32, marks: &[MarkItem]) 
             Mark::Good(c) => art::goods_icon_small(frame, c as usize, x, y),
             // (A child stands on the line, as a grown-up's mark does.)
             Mark::Child => art::glyph(frame, &CHILD, x, y + 3, tint),
+            Mark::Rank => draw_star(frame, &RANK_MARK, x, y, true),
             m => {
                 let glyph = mark_glyph(m);
                 art::glyph(frame, glyph, x, y + (7 - glyph.len() as i32).max(0) / 2, tint)
@@ -216,7 +221,30 @@ const ALLOW_MARK: [&str; 7] = [".###.", "#...#", "#...#", "#####", "##.##", "##.
 const ROOF_MARK: [&str; 7] = ["...#...", "..###..", ".#####.", "#######", ".#...#.", ".#...#.", ".#####."];
 /// The roofs' colours: thatch, shingles, tiles.
 const ROOF_COLOURS: [[u8; 3]; 3] = [[0xD8, 0xB0, 0x5A], [0x9A, 0x66, 0x38], [0xC0, 0x48, 0x30]];
-const RANK_MARK: [&str; 7] = ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "##...##"];
+/// A starred site's place in the order: the card's star, seven pixels high
+/// (`draw_star`).
+const RANK_MARK: [&str; 7] = ["...#...", "..#*#..", "###Oo##", "#OOooa#", ".#ooa#.", ".#o#a#.", "##...##"];
+
+/// Draws a star (`STAR`, `RANK_MARK`) from its top left: gold when on,
+/// dark wood when off - outlined, lit and shaded either way.
+fn draw_star(frame: &mut Frame, glyph: &[&str], x: i32, y: i32, on: bool) {
+    for (r, row) in glyph.iter().enumerate() {
+        for (c, ch) in row.chars().enumerate() {
+            let colour = match (ch, on) {
+                ('#', _) => art::pal::EDGE,
+                ('*', true) => [0xFF, 0xFA, 0xDC],
+                ('O', true) => [0xFF, 0xE2, 0x8A],
+                ('o', true) => art::pal::TRIM_LIGHT,
+                ('a', true) => [0xC0, 0x84, 0x34],
+                ('*' | 'O', false) => [0x9B, 0x63, 0x45],
+                ('o', false) => art::pal::WOOD_LIGHT,
+                ('a', false) => [0x6E, 0x3C, 0x28],
+                _ => continue,
+            };
+            frame.put(x + c as i32, y + r as i32, colour);
+        }
+    }
+}
 /// A child, smaller than a grown-up's `PERSON`.
 const CHILD: [&str; 4] = [".#.", "###", ".#.", "#.#"];
 /// A hammer, for a site's `Row::Built`.
@@ -338,6 +366,7 @@ impl Row {
             Row::Pips(..) => LINE,
             Row::Built(_) | Row::Stack(_) => LINE + 3,
             Row::Tally { .. } => LINE + 1,
+            Row::Find { .. } => LINE + 4,
             _ => LINE,
         }
     }
@@ -368,7 +397,8 @@ impl Row {
             Row::Table(_) => TABLE_COLS * (art::TOP_ICON + 2 + text_width("99999") + CHAR_W),
             Row::Pips(groups, _) => groups.iter().map(|&(_, _, most)| most.min(PIPS_MOST as u32) as i32 * 4 + 2 * CHAR_W).sum(),
             Row::Built(_) | Row::Stack(_) => 20 * CHAR_W,
-            Row::Tally { .. } => art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999") + CHAR_W + target_w(),
+            Row::Tally { .. } => tally_w(),
+            Row::Find { w, .. } => *w,
             Row::Cap { .. } => lock_button_w() + 2 * CHAR_W + 2 * STEP + cap_figure_w() + 6,
             Row::Order { cargo, .. } => art::ICON + 3 + text_width("HORSE CARTS").max(text_width(cargo.name())) + 2 * CHAR_W + text_width("999") + 2 * CHAR_W + 2 * STEP + order_figure_w() + 6,
         }
@@ -409,6 +439,15 @@ const CELL_H: i32 = art::ICON + 3;
 const LIST_ROW_H: i32 = LINE + 2;
 const LIST_BOX: i32 = 7;
 const LIST_HELD_X: i32 = LIST_BOX + 2 + art::TOP_ICON + 2;
+/// A statistics line's width (`Row::Tally`).
+pub(super) fn tally_w() -> i32 {
+    art::TOP_ICON + 2 + TALLY_HELD + 7 * TALLY_DAY + 2 * CHAR_W + text_width("9999") + CHAR_W + target_w()
+}
+/// Does a good named `name` pass a search for `find` (in capitals, as the
+/// names are; nothing typed passes all)?
+pub(super) fn found(name: &str, find: &str) -> bool {
+    name.contains(find.trim())
+}
 fn list_w() -> i32 {
     LIST_HELD_X + TALLY_HELD + target_w()
 }
@@ -457,8 +496,11 @@ fn draw_stock(frame: &mut Frame, s: &Stock, x: i32, y: i32, input: bool, full: b
     text(frame, x + art::ICON + 2 + text_width(&per) + CHAR_W, ty, &format!("{}/{}", s.have, s.most), colour);
 }
 
-/// A site's star, seven pixels square.
-const STAR: [&str; 7] = ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "#.....#"];
+/// A site's star, nine pixels square (the owner, 2026-12-06: "make it
+/// stand out"): outlined dark (`#`), lit from the top left - its bright
+/// faces (`O`), its middle (`o`), its faces in shade (`a`) - and a glint at
+/// its top point (`*`). Drawn by `draw_star`.
+const STAR: [&str; 9] = ["....#....", "...#*#...", "...#O#...", "####Oo###", "#OOOoooa#", ".#Oooaa#.", "..#oaa#..", ".#oa#aa#.", "##.....##"];
 /// A workplace's switch beside the star, as large: a power sign, the ring
 /// broken at the top for its bar.
 const POWER: [&str; 7] = ["...#...", ".#.#.#.", "#..#..#", "#..#..#", "#.....#", ".#...#.", "..###.."];
@@ -555,7 +597,9 @@ impl Card {
     /// Where the star is drawn, for a card drawn at (x, y): its top left -
     /// left of the title, clear of the close X at the right.
     fn star_spot(&self, x: i32, y: i32) -> (i32, i32) {
-        (x + self.pad(), y + self.pad())
+        // (A pixel up: nine pixels high, it would touch the rule under the
+        // title.)
+        (x + self.pad(), y + self.pad() - 1)
     }
 
     /// Where the switch is drawn: right of the star.
@@ -700,6 +744,12 @@ impl Card {
             ry += row.height();
         }
         None
+    }
+
+    /// Is (mx, my) on its search field (`Row::Find`), for a card drawn at (x, y)?
+    pub fn find_at(&self, x: i32, y: i32, mx: i32, my: i32) -> bool {
+        let Some((ry, _)) = self.row_top(y, |r| matches!(r, Row::Find { .. })) else { return false };
+        (ry..ry + LINE + 2).contains(&my) && (x + self.pad()..x + self.size().0 - self.pad()).contains(&mx)
     }
 
     /// The good whose minimum target (`Row::Tally`) is at (mx, my), for a
@@ -891,11 +941,9 @@ impl Session {
     pub(super) fn card(&self, i: u16, pinned: bool) -> Option<Card> {
         let b = self.game.buildings.get(i as usize)?.as_ref()?;
         let kind = b.kind();
-        // (A bridge being built has its site's card - to star it, the owner's
-        // ask, 2026-11-20; a finished one, none.)
-        if kind == Kind::Bridge && b.built {
-            return None;
-        }
+        // (A bridge has a card as any building: a site's, to star it - the
+        // owner's ask, 2026-11-20; finished, since 2026-12-06, its upgrade
+        // to stone - none before.)
         if kind.laid() {
             let card = self.line_card(self.game.line_with(i)?, pinned);
             return Some(if pinned { card } else { card.glance() });
@@ -928,7 +976,7 @@ impl Session {
         // clicked"): what the dead's hands and a giant's club have left of
         // it, on the card.
         if b.built {
-            let whole = kind.build_work();
+            let whole = b.pose.build_work();
             if pinned {
                 // (In hundredths: what is whole is the work it took to build.
                 // Damaged, it has its sign too - `status::trouble` - which
@@ -1015,6 +1063,9 @@ impl Session {
             let barred = cells.iter().filter(|c| c.barred()).count();
             let on = if barred == 0 { 0 } else if barred == cells.len() { 1 } else { 2 };
             rows.push(Row::Choice(["CHECK ALL", "CLEAR"], on));
+            // The list searched: only the goods whose name holds what is typed.
+            rows.push(Row::Find { text: self.find[1].clone(), on: self.finding == Some(1), w: 2 * (list_w() + 2 * CHAR_W) });
+            cells.retain(|c| found(c.cargo.name(), &self.find[1]));
         }
         // (A garrison's pinned card leaves room at the left for its panel.)
         let per_row = if list { 2 } else if !pinned { 5 } else if crate::sim::war::is_garrison(b.kind()) { 4 } else { 6 };
@@ -1035,7 +1086,7 @@ impl Session {
             return vec![Row::Pair("WORKERS".to_string(), format!("{}/{most}", b.workers), INK)];
         }
         let mut rows = vec![Row::Heading("WORK".to_string()), Row::Workers { have: b.workers, most, set: b.staff.is_some() }];
-        rows.extend(upgrade_rows(b, "HAULERS"));
+        rows.extend(upgrade_rows(b, "TWICE THE HAULERS"));
         rows.push(Row::Rule);
         rows.push(Row::Heading("HAULING IN THE TOWN".to_string()));
         let (loads, urgent) = g.hauls.iter().fold((0u32, 0u32), |(l, u), h| (l + h.loads as u32, u + if h.urgent { h.loads as u32 } else { 0 }));
@@ -1125,7 +1176,7 @@ impl Session {
     /// (the owner, 2026-12-01: none at first, filling as it is delivered).
     fn site_card(&self, b: &Building, i: u16) -> Card {
         let kind = b.kind();
-        let work = kind.build_work().max(1);
+        let work = b.pose.build_work().max(1);
         let builders = self.game.npcs.iter().filter(|n| matches!(n.state, crate::sim::npc::State::Build | crate::sim::npc::State::ToBuild) && n.site == i).count();
         let rank = self.game.starred.iter().position(|&s| s == i);
         let most = kind.max_builders() as u32;
@@ -1139,7 +1190,7 @@ impl Session {
         let mut signs = Vec::new();
         let used = |cost: u32| b.progress.min(work) * cost / work;
         let mut cells = Vec::new();
-        for (c, cost) in kind.build_costs() {
+        for (c, cost) in b.pose.build_costs() {
             if cost == 0 {
                 continue;
             }
@@ -1176,7 +1227,7 @@ impl Session {
         let up = |b: &Building| b.built;
         let standing = parts.iter().filter(|(_, b)| up(b)).count();
         let (work, done) = parts.iter().fold((0u32, 0u32), |(w, d), (_, b)| {
-            let k = b.kind().build_work().max(1);
+            let k = b.pose.build_work().max(1);
             (w + k, d + if up(b) { k } else { b.progress.min(k) })
         });
         let builders = g.npcs.iter().filter(|n| matches!(n.state, crate::sim::npc::State::Build | crate::sim::npc::State::ToBuild) && parts.iter().any(|(j, _)| *j == n.site)).count();
@@ -1195,7 +1246,7 @@ impl Session {
         // there, as a site's card (the owner, 2026-12-01).
         let mut goods: Vec<Cargo> = Vec::new();
         for (_, b) in &parts {
-            for (c, _) in b.kind().build_costs() {
+            for (c, _) in b.pose.build_costs() {
                 if !goods.contains(&c) {
                     goods.push(c);
                 }
@@ -1205,7 +1256,7 @@ impl Session {
         for c in goods {
             let (mut brought, mut total) = (0u32, 0u32);
             for (_, b) in &parts {
-                let (work, cost) = (b.kind().build_work().max(1), b.kind().build_costs().iter().find(|&&(k, _)| k == c).map_or(0, |&(_, n)| n));
+                let (work, cost) = (b.pose.build_work().max(1), b.pose.build_costs().iter().find(|&&(k, _)| k == c).map_or(0, |&(_, n)| n));
                 total += cost;
                 brought += if up(b) {
                     cost
@@ -1249,9 +1300,9 @@ impl Session {
         if pinned && kind == Kind::Woodcutter && b.built {
             rows.push(Row::Choice(["CUT & PLANT", "CLEAR CUT"], b.clear_cut as usize));
         }
-        // A mine, pinned: its upgrade - twice the miners.
+        // A mine, pinned: its upgrade - twice the miners; a bridge's, to stone.
         if pinned && kind.upgradable() && b.built {
-            rows.extend(upgrade_rows(b, "MINERS"));
+            rows.extend(upgrade_rows(b, if kind == Kind::Bridge { "STONE, WALKED AS A STONE ROAD" } else { "TWICE THE MINERS" }));
         }
         // An animal farm's pen: how many it holds, of the most it keeps.
         let pen = match kind {
@@ -1400,7 +1451,8 @@ impl Session {
         if kind == Kind::Farm && (b.felled > 0 || cleared > 0) {
             cells.push(cell(Cargo::Wood, b.felled as u32, 0));
         }
-        if cells.iter().any(|c| c.room > 0 && c.have >= c.room) {
+        // (Full with no room in the stores either: it says so below.)
+        if cells.iter().any(|c| c.room > 0 && c.have >= c.room) && !matches!(g.why(i), Some(crate::sim::why::Why::NoRoom(_))) {
             problems.push((Some(Trouble::Sign(art::Sign::Full)), "FULL - WAITING FOR CARRIERS".to_string()));
         }
         // The supply it keeps on hand, carried to it.
@@ -1424,7 +1476,11 @@ impl Session {
             // (Switched off by the player: its sign, as the overlay's.)
             problems.push((Some(Trouble::Sign(art::Sign::Disabled)), "DISABLED - SWITCHED ON AGAIN BY ITS SWITCH".to_string()));
         } else if places > 0 && b.workers == 0 && crate::sim::places(b) == 0 {
-            rows.push(Row::Line("NOT NEEDED NOW".to_string(), DIM));
+            // (Or no room in the stores for what it makes: `sim::why`.)
+            match g.why(i) {
+                Some(w @ crate::sim::why::Why::NoRoom(_)) => problems.push((None, w.line())),
+                _ => rows.push(Row::Line("NOT NEEDED NOW".to_string(), DIM)),
+            }
         } else if places > 0 && b.workers == 0 {
             problems.push((Some(Trouble::Sign(art::Sign::NoWorkers)), "NOBODY WORKS HERE".to_string()));
         }
@@ -1433,7 +1489,7 @@ impl Session {
         }
         // Workers there with nothing to do: why (`sim::why`).
         if b.workers > 0
-            && let Some(w @ (crate::sim::why::Why::Idle | crate::sim::why::Why::NotWanted | crate::sim::why::Why::NoneNear(_))) = g.why(i)
+            && let Some(w @ (crate::sim::why::Why::Idle | crate::sim::why::Why::NotWanted | crate::sim::why::Why::NoneNear(_) | crate::sim::why::Why::NoRoom(_))) = g.why(i)
         {
             problems.push((None, w.line()));
         }
@@ -1459,7 +1515,8 @@ impl Session {
                 made.push(c);
             }
         }
-        let mut out = vec![Row::Heading("WORK".to_string())];
+        // (A bridge has no work: its upgrade and health alone.)
+        let mut out = if kind == Kind::Bridge { Vec::new() } else { vec![Row::Heading("WORK".to_string())] };
         out.extend(rows);
         if places > 0 {
             let plan = if b.wanted == u8::MAX { places } else { b.wanted.min(places) };
@@ -1617,17 +1674,10 @@ impl Session {
         // The name, centred, and a rule under it.
         text(frame, px + (inner - text_width(&card.title)) / 2, py, &card.title, art::pal::ACCENT);
         py += LINE;
-        // A site's star: gold when starred, faded when not.
+        // A site's star: gold when starred, dark wood when not.
         if let Some(on) = card.star {
             let (sx, sy) = card.star_spot(x, y);
-            let colour = if on { art::pal::TRIM_LIGHT } else { art::pal::WOOD_LIGHT };
-            for (r, row) in STAR.iter().enumerate() {
-                for (c, ch) in row.chars().enumerate() {
-                    if ch == '#' {
-                        frame.put(sx + c as i32, sy + r as i32, colour);
-                    }
-                }
-            }
+            draw_star(frame, &STAR, sx, sy, on);
         }
         // The switch: pale while it works, red switched off.
         if let Some(off) = card.off {
@@ -1651,6 +1701,17 @@ impl Session {
                 }
                 Row::Line(t, colour) => text(frame, px, py, t, *colour),
                 Row::Heading(t) => text(frame, px, py, t, DIM),
+                Row::Find { text: typed, on, .. } => {
+                    art::slot_box(frame, px, py, inner, LINE + 2, if *on { art::Tone::Lit } else { art::Tone::Plain });
+                    if typed.is_empty() && !*on {
+                        text(frame, px + 3, py + 2, "SEARCH (CTRL+F)", DIM);
+                    } else {
+                        text(frame, px + 3, py + 2, typed, INK);
+                        if *on {
+                            text(frame, px + 3 + text_width(typed), py + 2, "_", GOLD);
+                        }
+                    }
+                }
                 Row::Rule => frame.rect(px, py + 2, inner, 1, art::pal::WOOD_LIGHT),
                 Row::Recipe { from, to, work, progress } => {
                     // In > out, in a dark band, the inputs one above the
@@ -2151,20 +2212,20 @@ pub(super) fn products(kind: Kind) -> &'static [Cargo] {
 }
 
 
-/// A mine's or a logistics center's upgrade on its card (since 2026-11-26,
-/// for materials brought and built in; for gold before): done; under way -
-/// its work as a bar, and what is still to be brought; or the button, with
-/// what it takes.
-fn upgrade_rows(b: &Building, who: &str) -> Vec<Row> {
-    let cost = b.kind().upgrade_cost();
+/// A mine's, a logistics center's or a bridge's upgrade on its card (since
+/// 2026-11-26, for materials brought and built in; for gold before), `what`
+/// it brings: done; under way - its work as a bar, and what is still to be
+/// brought; or the button, with what it takes.
+fn upgrade_rows(b: &Building, what: &str) -> Vec<Row> {
+    let cost = b.pose.upgrade_cost();
     let list = |f: &dyn Fn(Cargo, u32) -> String| cost.iter().map(|&(c, n)| f(c, n)).collect::<Vec<_>>().join(", ");
     if b.upgraded {
-        return vec![Row::Line(format!("UPGRADED: TWICE THE {who}"), DIM)];
+        return vec![Row::Line(format!("UPGRADED: {what}"), DIM)];
     }
     if !b.upgrading {
-        return vec![Row::Button(format!("UPGRADE: TWICE THE {who} - {}", list(&|c, n| format!("{n} {}", c.name()))), true)];
+        return vec![Row::Button(format!("UPGRADE: {what} - {}", list(&|c, n| format!("{n} {}", c.name()))), true)];
     }
-    let mut rows = vec![Row::Bar(format!("UPGRADING: TWICE THE {who}"), b.up_work, crate::config::UPGRADE_WORK)];
+    let mut rows = vec![Row::Bar(format!("UPGRADING: {what}"), b.up_work, b.pose.upgrade_work())];
     let have = |c: Cargo| cost.iter().position(|&(d, _)| d == c).map_or(0, |k| b.up_goods[k] as u32);
     if cost.iter().any(|&(c, n)| have(c) < n) {
         rows.push(Row::Line(format!("BRINGING {}", list(&|c, n| format!("{}/{n} {}", have(c), c.name()))), WARN));

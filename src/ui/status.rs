@@ -31,8 +31,8 @@ impl Session {
         }
         // (Torn at by the dead, or clubbed: what is left of it - its sign
         // over the town hall too, which has no card. siege-plan.md, B.)
-        if b.built && b.progress < kind.build_work() {
-            return sign(Sign::Damaged, &format!("DAMAGED: {}% LEFT", b.progress * 100 / kind.build_work().max(1)));
+        if b.built && b.progress < b.pose.build_work() {
+            return sign(Sign::Damaged, &format!("DAMAGED: {}% LEFT", b.progress * 100 / b.pose.build_work().max(1)));
         }
         // (A site over a stack waits for it to be carried off: `Kind::Stack`.)
         if !b.built && g.stacked(i) {
@@ -83,6 +83,10 @@ impl Session {
         }
         if b.horses > 0 && !b.horsed {
             return short(Cargo::Hay, "HORSES NOT FED".to_string());
+        }
+        // (No room in the stores for what it makes: carriers cannot help.)
+        if let Some(w @ crate::sim::why::Why::NoRoom(_)) = g.why(i) {
+            return sign(Sign::Full, &w.line());
         }
         if !kind.is_store() && (b.made() >= b.yard_room() || g.held(b).iter().any(|&(c, n)| n as u32 >= b.waits_most(c))) {
             return sign(Sign::Full, "FULL - WAITING FOR CARRIERS");

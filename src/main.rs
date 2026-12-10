@@ -8,6 +8,10 @@ mod audio;
 mod browser;
 // (The painted world, a test: F3.)
 mod painted;
+// (The fog of war, drawn by the graphics card.)
+mod fog_shade;
+// (A frame's texture, only what changed handed over.)
+mod sparse;
 
 use ashenfort::config::{IN_BROWSER, MAP_SIZES, WORLD_SIZE};
 use ashenfort::sim::Setup;
@@ -26,6 +30,9 @@ struct Asked {
     town: Option<u32>,
     /// The painted world on from the start (F3 in the game).
     painted: bool,
+    /// The fog of war drawn by the processor, as before 2026-12-06, not by
+    /// the graphics card: to compare the two.
+    cpu_fog: bool,
 }
 
 /// The arguments read; what is wrong with them, if anything is.
@@ -69,6 +76,12 @@ fn asked(args: &[String]) -> Result<Asked, String> {
         selftest: value("--selftest"),
         town,
         painted: flag("--painted"),
+        cpu_fog: {
+            // (The painted trees as before 2026-12-06, to compare.)
+            painted::EACH_FRAME.store(flag("--trees-each-frame"), std::sync::atomic::Ordering::Relaxed);
+            painted::GROUND_EACH_FRAME.store(flag("--ground-each-frame"), std::sync::atomic::Ordering::Relaxed);
+            flag("--cpu-fog")
+        },
     })
 }
 
@@ -90,6 +103,8 @@ fn main() {
         println!("ashenfort --headless --scenario map|village|settle|look|ui|gallery|pasture|bench [--ticks N] [--out DIR]");
         return;
     }
+    // (`--measure`: where a frame's time goes, `app.rs`.)
+    ashenfort::probe::set(args.iter().any(|a| a == "--measure"));
     let asked = match asked(&args) {
         Ok(asked) => asked,
         // (A page's address may say anything: in a browser, what cannot be
@@ -112,5 +127,5 @@ fn main() {
         ashenfort::headless::run(&ashenfort::headless::Args { scenario: asked.scenario, seed: asked.setup.seed, ticks: asked.ticks, out: asked.out, size: asked.setup.size, layout: asked.setup.layout });
         return;
     }
-    app::run(asked.setup, asked.fixed, asked.selftest, asked.town, asked.painted);
+    app::run(asked.setup, asked.fixed, asked.selftest, asked.town, asked.painted, asked.cpu_fog);
 }

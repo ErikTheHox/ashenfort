@@ -61,6 +61,10 @@ fn town_with(works: Works, swords: u8) -> Game {
     if works == Works::Gated {
         game.apply(Command::CutGate(C + R, C)).unwrap();
     }
+    // (A wall is laid with no way up: wall stairs along each.)
+    for l in 0..game.lines.len() as u16 {
+        game.stairs_along(l, 96.0);
+    }
     if swords > 0 {
         game.debug.instant_garrison = true;
         let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: C + 150.0, y: C + 120.5, dx: 0.0, dy: -1.0 }).unwrap();

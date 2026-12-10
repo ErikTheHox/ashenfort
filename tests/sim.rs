@@ -3,7 +3,7 @@
 
 use ashenfort::config::*;
 use ashenfort::headless::build_village;
-use ashenfort::sim::building::{Flow, Kind, Pose, FARM_LAYOUT, NONE};
+use ashenfort::sim::building::{Flow, Kind, Pose, BRIDGE_HALF_WIDE, FARM_LAYOUT, NONE};
 use ashenfort::sim::land::{owns, Soil};
 use ashenfort::sim::npc::{Cargo, State};
 use ashenfort::sim::nav::build_field;
@@ -474,31 +474,38 @@ fn forage_gathered_for_the_stores_is_not_the_workplaces() {
 /// the woods within WOODS_REACH of it, as a dock its water, so huts built
 /// side by side share them - three make well under three times one. A hut
 /// with no woods round it - among fields, grass or houses - brings in
-/// nothing worth having, and none works beyond its reach.
+/// nothing worth having, and none works beyond its reach. (Since 2026-12-07,
+/// for a quicker test run: the hunters and the foragers in one town, a row
+/// of each, on a map 1,024 across - one, three and one in the open hunted
+/// 94, 96 and 0 and foraged 118, 238 and 0; apart on 2,048, 81, 99 and 0 and
+/// 122, 248 and 0.)
 #[test]
 fn hunters_and_foragers_share_their_woods() {
-    // `clear`: the half-width of the open square round the town.
-    let made = |kind: Kind, huts: usize, clear: i32| -> u32 {
-        let mut world = World::blank(2048);
-        for y in (20..2028).step_by(6) {
-            for x in (20..2028).step_by(6) {
-                if (x as i32 - 1024).abs() > clear || (y as i32 - 1024).abs() > clear {
+    // `clear`: the half-width of the open square round the town. What the
+    // hunters made, and the foragers, over the last four of seven days.
+    let made = |huts: usize, clear: i32| -> [u32; 2] {
+        let mut world = World::blank(1024);
+        for y in (20..1004).step_by(6) {
+            for x in (20..1004).step_by(6) {
+                if (x as i32 - 512).abs() > clear || (y as i32 - 512).abs() > clear {
                     world.plant(x as f32, y as f32, 4.0);
                 }
             }
         }
         let mut game = Game::with_world(world, 9);
         game.autonomy = false;
-        game.place_built(pose(Kind::TownHall, 1024.0, 1024.0, 0.0, 1.0)).unwrap();
+        game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
         for k in 0..8 {
-            game.place_built(pose(Kind::House, 940.0 + k as f32 * 24.0, 940.0, 0.0, 1.0)).unwrap();
+            game.place_built(pose(Kind::House, 428.0 + k as f32 * 24.0, 428.0, 0.0, 1.0)).unwrap();
         }
-        let lodges: Vec<u16> = (0..huts).map(|k| game.place_built(pose(kind, 960.0 + k as f32 * 50.0, 1110.0, 0.0, -1.0)).unwrap()).collect();
+        // The hunters' lodges in a row, the foragers' huts in a row behind them.
+        let row = |game: &mut Game, kind: Kind, y: f32| -> Vec<u16> { (0..huts).map(|k| game.place_built(pose(kind, 448.0 + k as f32 * 50.0, y, 0.0, -1.0)).unwrap()).collect() };
+        let lodges = [row(&mut game, Kind::Hunter, 598.0), row(&mut game, Kind::Forager, 648.0)];
         game.npcs.clear();
         game.add_settlers(24);
         game.set_stock(Cargo::Wood, 300);
-        let total = |g: &Game| lodges.iter().map(|&l| g.buildings[l as usize].as_ref().unwrap().made[0]).sum::<u32>();
-        let mut first = 0;
+        let total = |g: &Game| lodges.each_ref().map(|l| l.iter().map(|&l| g.buildings[l as usize].as_ref().unwrap().made[0]).sum::<u32>());
+        let mut first = [0, 0];
         for day in 0..7 {
             // Hungry for what they bring, so they keep at it.
             game.set_stock(Cargo::Food, 40);
@@ -509,21 +516,21 @@ fn hunters_and_foragers_share_their_woods() {
             if day == 2 {
                 first = total(&game);
             }
-            for &l in &lodges {
+            for &l in lodges.iter().flatten() {
                 let b = game.buildings[l as usize].as_ref().unwrap();
                 for &(x, y) in &b.trail {
                     let d = (x as f32 - b.pose.x).hypot(y as f32 - b.pose.y);
-                    assert!(d <= WOODS_REACH + 2.0, "{kind:?} worked at {x},{y}, {d:.0} px from its hut");
+                    assert!(d <= WOODS_REACH + 2.0, "{:?} worked at {x},{y}, {d:.0} px from its hut", b.kind());
                 }
             }
         }
         // The last four days: once the woods' first plenty is taken.
-        total(&game) - first
+        let last = total(&game);
+        [last[0] - first[0], last[1] - first[1]]
     };
-    for kind in [Kind::Hunter, Kind::Forager] {
-        let one = made(kind, 1, 160);
-        let three = made(kind, 3, 160);
-        let open = made(kind, 1, 400);
+    let (one, three, open) = (made(1, 160), made(3, 160), made(1, 400));
+    for (k, kind) in [Kind::Hunter, Kind::Forager].into_iter().enumerate() {
+        let (one, three, open) = (one[k], three[k], open[k]);
         println!("{kind:?}: one {one}, three side by side {three}, one in the open {open}");
         // (A hunter's half since 2026-11-27, the owner: half the meat a kill.)
         let plenty = if kind == Kind::Hunter { 50 } else { 100 };
@@ -651,7 +658,7 @@ fn workshops_and_docks_feed_the_village() {
     }
     let mut game = Game::with_world(world, 4);
     game.autonomy = false;
-    let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     for x in [150.0, 180.0, 210.0, 300.0, 330.0, 360.0] {
         game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
     }
@@ -673,7 +680,6 @@ fn workshops_and_docks_feed_the_village() {
     assert!(game.grain < 150, "grain should have gone to the mill");
     assert!(baked > 0, "bread should have reached the stores");
     assert!(fish_in > 0, "the fishers should have brought in their catch");
-    assert!(game.buildings[hall as usize].as_ref().unwrap().workers >= 1, "the hall should keep a night watch");
 }
 
 /// The work order decides which trade gets the hands: moving a trade to the
@@ -696,11 +702,12 @@ fn the_work_order_decides_who_works_where() {
     let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).unwrap();
     let mine = game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
     let workers = |game: &Game, i: u16| game.buildings[i as usize].as_ref().unwrap().workers;
-    // Six adults have a home: one keeps watch, and the farm - first in the
-    // order, and sowing, so with room for helpers too - takes the rest.
+    // Six adults have a home, and the farm - first in the order, and
+    // sowing, so with room for helpers too - takes them all (one kept watch
+    // at the hall till its guards were dropped, 2026-12-09).
     only_the_housed(&mut game);
     run(&mut game, DAY_TICKS / 3);
-    assert_eq!(workers(&game, farm), 5, "the farm should be filled first");
+    assert_eq!(workers(&game, farm), 6, "the farm should be filled first");
     assert_eq!(workers(&game, mine), 0);
     for _ in 0..game.order.len() {
         game.apply(ashenfort::sim::Command::Promote(Kind::Mine)).unwrap();
@@ -708,7 +715,7 @@ fn the_work_order_decides_who_works_where() {
     assert_eq!(game.order[0], Kind::Mine);
     run(&mut game, DAY_TICKS / 3);
     assert_eq!(workers(&game, mine), Kind::Mine.jobs(), "the mine should now be filled first");
-    assert_eq!(workers(&game, farm), 5 - Kind::Mine.jobs());
+    assert_eq!(workers(&game, farm), 6 - Kind::Mine.jobs());
 }
 
 /// A workplace put first (the owner, 2026-11-21: "force people into a coal
@@ -741,7 +748,7 @@ fn a_workplace_put_first_is_filled_first_and_full() {
     // (Nor do newcomers come: homeless, they would take the farm's work.)
     game.apply(Command::LockPopulation(true)).unwrap();
     run(&mut game, DAY_TICKS / 3);
-    assert_eq!(workers(&game, farm), 5, "the farm, first in the order, takes everyone");
+    assert_eq!(workers(&game, farm), 6, "the farm, first in the order, takes everyone");
     assert_eq!(workers(&game, mine), 0);
     // Stone enough that the plan wants no miners: put first, it is full.
     game.set_stock(Cargo::Stone, 400);
@@ -749,7 +756,7 @@ fn a_workplace_put_first_is_filled_first_and_full() {
     game.apply(Command::Prioritise(mine, true)).unwrap();
     run(&mut game, DAY_TICKS / 3);
     assert_eq!(workers(&game, mine), Kind::Mine.jobs(), "the mine put first is filled from the farm");
-    assert_eq!(workers(&game, farm), 5 - Kind::Mine.jobs());
+    assert_eq!(workers(&game, farm), 6 - Kind::Mine.jobs());
     game.apply(Command::Prioritise(mine, false)).unwrap();
     run(&mut game, DAY_TICKS / 3);
     assert_eq!(workers(&game, mine), 0, "back in the order, the farm takes them again");
@@ -763,7 +770,9 @@ fn a_workplace_put_first_is_filled_first_and_full() {
     let b = game.buildings[mine as usize].as_ref().unwrap();
     assert!(b.disabled && !b.first, "disabled, and so no longer first");
     run(&mut game, DAY_TICKS / 3);
-    assert_eq!((workers(&game, mine), workers(&game, farm)), (0, 5), "its miners gone back to the farm");
+    // (The farm's own places at least: more while it sows, with helpers.)
+    assert_eq!(workers(&game, mine), 0, "its miners gone");
+    assert!(workers(&game, farm) >= Kind::Farm.jobs(), "back to the farm: {}", workers(&game, farm));
     let made = game.buildings[mine as usize].as_ref().unwrap().made[0];
     run(&mut game, DAY_TICKS);
     let b = game.buildings[mine as usize].as_ref().unwrap();
@@ -978,20 +987,119 @@ fn a_spinner_spins_wool_then_hemp_and_the_farmers_no_more() {
     assert_eq!((spun(&game, at), game.hemp), (0, 40), "no yarn from the farm");
 }
 
-/// A bridge fitted over a river reaches BRIDGE_ONTO_LAND (6) px onto
-/// each bank (3 until 2026-11-27, the owner's).
+/// A bridge dragged across a river (the owner, 2026-12-06) lies from bank
+/// to bank, BRIDGE_ONTO_LAND (6) px onto each past the water (3 until
+/// 2026-11-27), both corners of each end on the land: the same bridge
+/// wherever the drag is let go along the line - far up a bank, or in the
+/// water - and square across or askew. 17 px wide; its wood by its length.
 #[test]
-fn a_bridge_reaches_six_pixels_onto_each_bank() {
+fn a_dragged_bridge_lands_on_both_banks() {
     let mut world = World::blank(512);
     for y in 0..512 {
         for x in 246..266 {
             world.ground[y * 512 + x] = G_WATER;
         }
     }
-    let game = Game::with_world(world, 2);
-    let p = game.fit_bridge(pose(Kind::Bridge, 256.5, 256.5, 1.0, 0.0));
-    // (From the middle, 10 px of water each way, then the land.)
-    assert_eq!(p.span, 10 + BRIDGE_ONTO_LAND, "half its length: the water and {BRIDGE_ONTO_LAND} px of land");
+    let mut game = Game::with_world(world, 2);
+    game.locks_off = true;
+    game.place_built(pose(Kind::TownHall, 120.0, 400.0, 1.0, 0.0)).unwrap();
+    let across = |a: (f32, f32), b: (f32, f32)| game.bridge_across(a, b).map_err(|(_, why)| why).expect("a bridge");
+    let p = across((200.0, 256.5), (300.0, 256.5));
+    // (20 px of water, then the land.)
+    assert_eq!((p.span, p.long()), (10 + BRIDGE_ONTO_LAND, 2 * (10 + BRIDGE_ONTO_LAND) as u32), "half its length: the water and {BRIDGE_ONTO_LAND} px of land");
+    for (a, b) in [((150.0, 256.5), (380.0, 256.5)), ((256.0, 256.5), (300.0, 256.5)), ((256.0, 256.5), (250.0, 256.5)), ((300.0, 256.5), (200.0, 256.5))] {
+        let q = across(a, b);
+        assert_eq!((q.x, q.y, q.span, q.dx.abs()), (p.x, p.y, p.span, 1.0), "let go at {a:?} and {b:?}");
+    }
+    // Askew, its corners on the banks too.
+    let q = across((200.0, 230.0), (310.0, 280.0));
+    for (u, v) in [(-BRIDGE_HALF_WIDE + 0.5, q.front() - 0.5), (BRIDGE_HALF_WIDE - 0.5, q.front() - 0.5), (-BRIDGE_HALF_WIDE + 0.5, 0.5 - q.front()), (BRIDGE_HALF_WIDE - 0.5, 0.5 - q.front())] {
+        let (x, y) = q.world(u, v);
+        assert!(!is_water(game.world.ground[y as usize * 512 + x as usize]), "a corner in the water at {:?}", (x, y));
+    }
+    game.check_place(&q).expect("it can be built");
+    // It takes a wood a pixel of its length; built, its deck and rails are
+    // 17 px wide (25 for an afternoon), a lantern at each corner.
+    assert_eq!(p.build_costs()[0], (Cargo::Wood, p.long() * BRIDGE_WOOD_A_PX));
+    game.place_built(p).unwrap();
+    // (Across it 2 px from its middle: between its rails' posts, off its pier.)
+    let x = (p.x + 2.0 * p.dx) as usize;
+    let wide = (230..290).filter(|&y| is_bridge(game.world.cover[y * 512 + x])).count();
+    assert_eq!(wide, 17, "its width");
+    let lit = |&(x, y): &(f32, f32)| game.world.cover[y as usize * 512 + x as usize] == M_LANTERN;
+    assert!(p.bridge_lanterns().iter().all(lit), "its lanterns");
+    // Piers beside it, in the water.
+    let beside = |&(x, y): &(usize, usize)| {
+        let (u, v) = p.local(x as f32 + 0.5, y as f32 + 0.5);
+        u.abs() > BRIDGE_HALF_WIDE && v.abs() < p.front() - 3.0 && game.world.cover[y * 512 + x] == M_STAKE
+    };
+    let piers: Vec<(usize, usize)> = (200..320).flat_map(|x| (220..300).map(move |y| (x, y))).filter(beside).collect();
+    assert!(!piers.is_empty() && piers.iter().all(|&(x, y)| is_water(game.world.ground[y * 512 + x])), "piers in the water: {piers:?}");
+    // No water on the line, no bridge.
+    assert!(game.bridge_across((100.0, 100.5), (200.0, 100.5)).is_err());
+}
+
+/// A bridge may cross a stream (the owner, 2026-12-06), and it counts as a
+/// road: cheaper to cross than wading the stream beside it.
+#[test]
+fn a_bridge_crosses_a_stream_and_is_walked() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 255..258 {
+            world.ground[y * 512 + x] = G_DITCH;
+        }
+    }
+    let mut game = Game::with_world(world, 2);
+    game.locks_off = true;
+    game.place_built(pose(Kind::TownHall, 120.0, 400.0, 1.0, 0.0)).unwrap();
+    let p = game.bridge_across((230.0, 256.5), (280.0, 256.5)).map_err(|(_, why)| why).expect("a bridge over the stream");
+    game.place_built(p).unwrap();
+    let (on, beside) = (game.nav.cost_at(256 / CELL as i32, 256 / CELL as i32), game.nav.cost_at(256 / CELL as i32, 300 / CELL as i32));
+    assert_eq!(on as u32, COST_BRIDGE, "on the bridge");
+    assert!(on < beside, "the bridge {on} cheaper than wading {beside}");
+}
+
+/// A wooden bridge upgraded to stone (the owner, 2026-12-06): its stone by
+/// length and the bricks carried to it, worked in by the builders while it
+/// stays open; then its deck is flagstones, walked at a stone road's pace,
+/// and the search still knows it for a bridge.
+#[test]
+fn a_bridge_upgraded_to_stone_is_walked_faster() {
+    let mut world = World::blank(512);
+    for y in 0..512 {
+        for x in 240..270 {
+            world.ground[y * 512 + x] = G_WATER;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.locks_off = true;
+    game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [180.0, 210.0, 300.0, 330.0] {
+        game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+    }
+    let p = game.bridge_across((220.0, 256.5), (300.0, 256.5)).map_err(|(_, why)| why).expect("a bridge over the river");
+    let i = game.place_built(p).unwrap();
+    let mid = 256 * 512 + p.x as usize;
+    let wood = game.world.pace_at(mid);
+    assert_eq!(p.upgrade_cost(), vec![(Cargo::Stone, p.long() * BRIDGE_STONE_A_PX), (Cargo::RoofTiles, UPGRADE_BRICKS)]);
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 1_000);
+    game.add_settlers(8);
+    game.set_stock(Cargo::Stone, 200);
+    game.set_stock(Cargo::RoofTiles, 100);
+    game.apply(Command::Upgrade(i)).unwrap();
+    let mut days = 0;
+    while !game.buildings[i as usize].as_ref().unwrap().upgraded {
+        assert!(days < 6, "upgraded within six days: {:?}", game.buildings[i as usize].as_ref().map(|b| (b.up_goods, b.up_work, b.builders)));
+        assert!(is_bridge(game.world.cover[mid]), "open while it is upgraded");
+        run(&mut game, DAY_TICKS);
+        days += 1;
+    }
+    assert!(game.stock(Cargo::Stone) <= 200 - p.long() && game.stock(Cargo::RoofTiles) <= 100 - UPGRADE_BRICKS, "its stone and bricks used");
+    assert!(stone_deck(game.world.cover[mid]), "a stone deck: {}", game.world.cover[mid]);
+    let stone = game.world.pace_at(mid);
+    assert!(stone > wood, "walked faster: {stone} to the wood's {wood}");
+    assert_eq!(game.nav.cost_at(p.x as i32 / CELL as i32, 256 / CELL as i32) as u32, COST_BRIDGE, "still a bridge to the search");
 }
 
 /// A river can only be crossed where there is a bridge - and once one is
@@ -1018,7 +1126,9 @@ fn a_bridge_opens_the_way_across() {
 }
 
 /// Two adults with a house of their own and food in store have children, who
-/// grow up without working.
+/// grow up without working. (A year since 2026-12-07, two till then, for a
+/// quicker test run: four born in it, the first in its first four days and
+/// grown by its end.)
 #[test]
 fn households_have_children() {
     let mut game = bare_game(6);
@@ -1028,8 +1138,8 @@ fn households_have_children() {
     }
     game.set_stock(Cargo::Food, 100_000);
     game.set_stock(Cargo::Wood, 100_000);
-    run(&mut game, 2 * YEAR_DAYS * DAY_TICKS);
-    assert!(game.born > 0, "eight households should have had a child in two years");
+    run(&mut game, YEAR_DAYS * DAY_TICKS);
+    assert!(game.born > 0, "eight households should have had a child in a year");
     for house in game.buildings.iter().flatten().filter(|b| b.kind() == Kind::House) {
         assert!(house.residents <= HOUSE_CAPACITY);
     }
@@ -3632,11 +3742,12 @@ fn a_company_of_sixty_is_raised_at_once_and_kept_full() {
     game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
     let g = game.place_built(pose(Kind::Garrison, 256.0, 400.0, 0.0, -1.0)).unwrap();
     let armory = game.place_built(pose(Kind::Armory, 120.0, 300.0, 0.0, 1.0)).unwrap();
-    // Seventy-four grown, ten of them at work at a carpenter's (and two
-    // the hall's guards, never taken): seventy-one soldiers take workers too.
+    // Seventy-two grown, ten of them at work at a carpenter's: seventy-one
+    // soldiers take workers too (seventy-four, two or three of them the
+    // hall's guards, never taken, till they were dropped on 2026-12-09).
     let carpenter = game.place_built(pose(Kind::Carpenter, 380.0, 280.0, 0.0, 1.0)).unwrap();
     game.npcs.clear();
-    game.add_settlers(74);
+    game.add_settlers(72);
     for n in game.npcs.iter_mut().take(10) {
         n.job = carpenter;
     }
@@ -3659,8 +3770,7 @@ fn a_company_of_sixty_is_raised_at_once_and_kept_full() {
     run(&mut game, ENLIST_TICKS as u32 + 1);
     assert_eq!(game.soldiers.len(), 71, "the sixty enlisted at the first levy");
     assert_eq!(game.people(), people, "joining the army is no loss of people (the owner, 2026-11-26)");
-    // (One of them may be spared: the hall keeps two guards or three, by
-    // the town's count as the levy comes.)
+    // (One of them may be spared: the one grown villager left.)
     assert!(game.npcs.iter().filter(|n| n.job == carpenter).count() <= 1, "the workers taken too, their work dropped");
     run(&mut game, DAY_TICKS / 2);
     assert!(game.soldiers.iter().all(|s| s.kit_due.is_empty()), "all kitted");
@@ -3848,7 +3958,7 @@ fn a_necromancer_raises_the_fallen() {
     game.add_settlers(2);
     game.set_stock(Cargo::Food, 1_000);
     for (x, y) in [(300.0, 400.0), (320.0, 410.0), (290.0, 430.0)] {
-        game.bodies.push(Body { x, y, at: game.clock.tick });
+        game.bodies.push(Body { x, y, at: game.clock.tick, bitten: false });
     }
     game.skeletons.push(Skeleton::new(0, 140.0, 460.0, DeadKind::Necromancer));
     // (Each as it rises: how far from the map's edge.)
@@ -3877,6 +3987,45 @@ fn a_necromancer_raises_the_fallen() {
     assert!(gone.0 * out.0 + gone.1 * out.1 > 0.0, "away from the company: {from:?} -> ({:.0},{:.0})", n.x, n.y);
 }
 
+/// The bitten turn (danger-plan.md, the owner, 2026-12-07): a villager the
+/// dead cut down rises as a skeleton where they lie within the hour - not
+/// before it, and not with a soldier near the body then.
+#[test]
+fn a_villager_cut_down_rises_within_the_hour_unless_a_soldier_is_near() {
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    use ashenfort::sim::remember::Body;
+    let mut game = bare_game(79);
+    game.place_built(pose(Kind::TownHall, 256.0, 60.0, 0.0, 1.0)).unwrap();
+    game.add_settlers(1);
+    game.set_stock(Cargo::Food, 1_000);
+    (game.npcs[0].x, game.npcs[0].y) = (256.0, 420.0);
+    game.skeletons.push(Skeleton::new(0, 258.0, 420.0, DeadKind::Skeleton));
+    for _ in 0..200 {
+        game.tick();
+        if game.killed == 1 {
+            break;
+        }
+    }
+    assert_eq!(game.killed, 1, "the skeleton cut the villager down");
+    let body = game.bodies[0];
+    assert!(body.bitten, "bitten by the dead");
+    // (Its killer taken away: only the risen one is counted.)
+    game.skeletons.clear();
+    run(&mut game, BITE_TICKS as u32 - 60);
+    assert!(game.skeletons.is_empty() && game.bodies.len() == 1, "still lying before the hour is up");
+    run(&mut game, 120);
+    assert!(game.bodies.is_empty(), "the body is gone");
+    assert_eq!(game.skeletons.len(), 1, "a skeleton has risen");
+    let s = &game.skeletons[0];
+    assert!((s.x - body.x).hypot(s.y - body.y) < 64.0, "where they lay: {:?}, the body at {:?}", (s.x, s.y), (body.x, body.y));
+    // A soldier near: laid to rest for good.
+    let (mut game, _, company) = walled_company(80);
+    let at = game.companies.iter().find(|c| c.id == company).unwrap().anchor;
+    game.bodies.push(Body { x: at.0 + 40.0, y: at.1, at: game.clock.tick, bitten: true });
+    run(&mut game, BITE_TICKS as u32 + 120);
+    assert!(game.skeletons.is_empty() && game.bodies.len() == 1 && !game.bodies[0].bitten, "a soldier by the body: it lies at rest");
+}
+
 /// From the tenth raid a share of the skeletons wear iron, growing raid by
 /// raid up to half. Wooden arrows glance off them where they bite a bare
 /// skeleton half the time; iron arrows bite about one time in three.
@@ -3892,7 +4041,7 @@ fn the_armoured_dead_shrug_off_arrows() {
         d.hp = 200;
         game.skeletons.push(d);
         for _ in 0..60 {
-            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX });
+            game.arrows_flying.push(Arrow { x: 256.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX, by: None });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -3919,7 +4068,7 @@ fn arrows_strike_a_hound_a_little_farther_off() {
         for _ in 0..20 {
             game.skeletons[0].step = (0.0, 0.0);
             (game.skeletons[0].x, game.skeletons[0].y) = (256.0, 256.0);
-            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX });
+            game.arrows_flying.push(Arrow { x: 260.0, y: 256.0, vx: 0.0, vy: 0.0, left: 1, iron: true, bolt: false, more: 0.0, shell: false, thunder: false, from: u16::MAX, by: None });
             game.tick();
         }
         200 - game.skeletons[0].hp as u32
@@ -4231,6 +4380,11 @@ fn in_war_the_arrowsmiths_are_staffed_first() {
         }
         game.add_settlers(40);
         only_the_housed(&mut game);
+        // (Five grown for six places: the sixth was the hall's guard till
+        // 2026-12-09.)
+        let day = game.clock.day();
+        let last = game.npcs.iter().rposition(|n| n.adult(day)).unwrap();
+        game.npcs.remove(last);
         game.set_stock(Cargo::Food, 0);
         game.set_stock(Cargo::Wood, 0);
         game.set_stock(Cargo::Stone, 0);
@@ -4526,36 +4680,6 @@ fn companies_put_down_the_dead() {
     assert!(game.companies.iter().all(|c| (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0), "and the companies back at their posts");
 }
 
-/// The guards on duty man a tower and shoot down the dead that come near,
-/// with the tower's own arrows.
-#[test]
-fn guards_man_the_towers() {
-    use ashenfort::sim::dead::{DeadKind, Prey, Skeleton};
-    let mut game = bare_game(43);
-    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
-        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
-    }
-    let t = game.place_built(pose(Kind::Tower, 256.0, 320.0, 0.0, -1.0)).unwrap();
-    game.add_settlers(20);
-    game.set_stock(Cargo::Food, 1_000);
-    game.set_stock(Cargo::Arrows, 0);
-    game.buildings[t as usize].as_mut().unwrap().goods[Cargo::Arrows as usize] = 20;
-    game.arrows = 20;
-    let manned = (0..DAY_TICKS).any(|_| {
-        game.tick();
-        game.npcs.iter().any(|n| game.on_tower(n) == Some(t))
-    });
-    assert!(manned, "a guard should go up the tower");
-    for k in 0..3 {
-        let (x, y) = (256.0 + k as f32 * 8.0, 460.0);
-        game.skeletons.push(Skeleton { id: k, x, y, hp: SKELETON_HP, wait: 0, prey: Prey::None, reached: false, aim: u16::MAX, look: (x, y), striking: false, kind: DeadKind::Skeleton, step: (0.0, 0.0), climb: 0, lured: None, low: 0, hurt: 0 });
-    }
-    run(&mut game, DAY_TICKS / 6);
-    assert!(game.slain > 0, "the tower's archers should put some of the dead down");
-    assert!(game.arrows < 20, "with the tower's arrows");
-}
-
 /// A tower's crew is set by its slider (`Command::Crew`): raised, cut,
 /// let go. The places it leaves open go to the grown villagers hiding in
 /// the tower, who shoot from them with its arrows (the owner, 2026-11-26).
@@ -4612,11 +4736,14 @@ fn from_crows_villagers_run_to_shelter_under_a_tower() {
     let open = game.place_built(pose(Kind::StorageYard, 256.0, 400.0, 0.0, 1.0)).unwrap();
     game.add_settlers(20);
     game.set_stock(Cargo::Food, 1_000);
-    let manned = (0..DAY_TICKS).any(|_| {
-        game.tick();
-        game.npcs.iter().any(|n| game.on_tower(n) == Some(t))
-    });
-    assert!(manned, "a guard should go up the tower");
+    // (Manned by its own crew: the hall's guards went up till 2026-12-09.)
+    game.put(t, Cargo::Bows, TOWER_ARCHERS as u32);
+    game.put(t, Cargo::Arrows, 5 * TOWER_ARCHERS as u32);
+    game.apply(Command::Crew(t, TOWER_ARCHERS as u8)).unwrap();
+    // (A quarter of a day, for the crew to go up and the ways to the
+    // shelters to be found.)
+    run(&mut game, DAY_TICKS / 4);
+    assert!(game.manned_by_soldiers(t), "its crew should go up the tower");
     for (kind, to) in [(DeadKind::Skeleton, open), (DeadKind::Crow, covered)] {
         let i = game.npcs.iter().position(|n| n.visible() && n.job != hall && !n.bow && n.state != State::Flee).expect("a villager about");
         let id = game.npcs[i].id;
@@ -5829,7 +5956,7 @@ fn villagers_sit_by_the_fire_and_take_breaks() {
 }
 
 /// People standing about go and watch others build; when the building is
-/// finished those near by stop to look, and a flag goes up; and after dark
+/// finished those near by stop to look; and after dark
 /// children at play keep to their own porch.
 #[test]
 fn a_finished_building_draws_a_crowd() {
@@ -6036,7 +6163,7 @@ fn the_dead_lie_a_day_and_are_gone() {
     game.add_settlers(4);
     game.set_stock(Cargo::Food, 1_000);
     for x in [200.0, 312.0] {
-        game.bodies.push(Body { x, y: 330.0, at: game.clock.tick });
+        game.bodies.push(Body { x, y: 330.0, at: game.clock.tick, bitten: false });
     }
     run(&mut game, BONES_TICKS as u32 - 120);
     assert_eq!(game.bodies.len(), 2, "both lying still, near a day on");
@@ -6397,6 +6524,47 @@ fn every_building_says_why_it_is_not_working() {
     assert_eq!(game.why(supplied), Some(Why::Evening), "at night everyone rests");
 }
 
+/// A tannery by a yard full to the brim - of hemp and hides - tans: each
+/// hide taken frees the room for its leather (till 2026-12-07 its rule
+/// counted the free room alone, and the owner's tannery, every yard full of
+/// hemp and 91 hides in them, never began, reading NOT NEEDED NOW). With
+/// no hides left in the yard and its own to work on, the stores have no room
+/// for its leather, and it says so.
+#[test]
+fn a_tannery_by_a_full_yard_tans_its_hides_or_says_there_is_no_room() {
+    use ashenfort::sim::why::Why;
+    let mut game = bare_game(5);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    game.npcs.clear();
+    let yard = game.place_built(pose(Kind::Yard, 150.0, 330.0, 0.0, 1.0)).unwrap();
+    let tannery = game.place_built(pose(Kind::Tannery, 380.0, 330.0, 0.0, 1.0)).unwrap();
+    let room = game.buildings[yard as usize].as_ref().unwrap().kind().holds().unwrap();
+    let fill = |game: &mut Game, hides: u32| {
+        for c in [Cargo::Hemp, Cargo::Hides, Cargo::Wood] {
+            game.set_stock(c, 0);
+        }
+        for (c, n) in [(Cargo::Wood, 10), (Cargo::Hides, hides), (Cargo::Hemp, room - hides - 10)] {
+            assert_eq!(game.put(yard, c, n), n, "room in the yard");
+        }
+    };
+    while game.clock.day_frac() < 0.5 {
+        game.tick();
+    }
+    fill(&mut game, 30);
+    // (The yard the only store: none in the hall, as in play.)
+    for b in game.buildings.iter_mut().flatten().filter(|b| b.kind() != Kind::Yard) {
+        b.barred[Cargo::Leather as usize] = true;
+    }
+    game.buildings[tannery as usize].as_mut().unwrap().workers = 2;
+    assert_eq!(game.capacity(Cargo::Leather), 0, "the yard full to the brim");
+    assert_eq!(game.why(tannery), Some(Why::Working), "hides to tan, their room freed for the leather");
+    fill(&mut game, 0);
+    let t = game.buildings[tannery as usize].as_mut().unwrap();
+    (t.workers, t.input) = (2, 3);
+    assert_eq!(game.why(tannery), Some(Why::NoRoom(Cargo::Leather)), "no hides in the yard: no room for leather");
+    assert_eq!(Why::NoRoom(Cargo::Leather).line(), "NO ROOM IN THE STORES FOR LEATHER");
+}
+
 /// While more sites want hands than there are free hands, the workmates
 /// beyond the first of each workplace help build (the owner, 2026-11-20: a
 /// growing town's 45 sites waited on a handful of jobless builders) - but
@@ -6576,7 +6744,8 @@ fn foresters_keep_to_their_own_area() {
 /// A planted tree is left till it is full-grown, TREE_GROW_DAYS on (the
 /// owner, 2026-12-04: "wait to cut the planted tree untill fully grown"),
 /// however short of wood - by the foresters and by free hands. One where a
-/// house is placed is felled for it, and does not come up again.
+/// house is placed is felled for it, and does not come up again. (One the
+/// villagers' feet wear a path over dies, as any sapling does: not felled.)
 #[test]
 fn planted_trees_are_left_till_full_grown() {
     let mut game = bare_game(18);
@@ -6594,8 +6763,11 @@ fn planted_trees_are_left_till_full_grown() {
         game.saplings.push((x, y, planted));
     }
     let house = game.place(pose(Kind::House, 345.5, 241.5, 0.0, 1.0)).unwrap() as usize;
-    let standing = |game: &Game| (0..60usize).filter(|k| game.world.canopy[game.world.idx(300 + 10 * (k % 10), 216 + 10 * (k / 10))] != 0).count();
+    let at = |k: usize| (300 + 10 * (k % 10), 216 + 10 * (k / 10));
+    let up = |game: &Game, k: usize| game.world.canopy[game.world.idx(at(k).0, at(k).1)] != 0;
+    let standing = |game: &Game| (0..60usize).filter(|&k| up(game, k)).count();
     let mut left = 0;
+    let mut kept: Vec<usize> = Vec::new();
     for d in 0..TREE_GROW_DAYS - 28 + 8 {
         game.set_stock(Cargo::Food, 10_000);
         game.set_stock(Cargo::Wood, 40);
@@ -6603,9 +6775,15 @@ fn planted_trees_are_left_till_full_grown() {
         if d == 5 {
             assert!(game.buildings[house].as_ref().unwrap().built, "the house is built");
             left = standing(&game);
+            kept = (0..60).filter(|&k| up(&game, k)).collect();
             assert!((20..60).contains(&left), "felled for the house, and only there: {left} of 60 left");
         } else if d > 5 && d < TREE_GROW_DAYS - 28 - 1 {
-            assert_eq!(standing(&game), left, "left to grow, on day {d}");
+            for &k in kept.iter().filter(|&&k| !up(&game, k)) {
+                let wear = game.world.wear[game.world.idx(at(k).0, at(k).1)];
+                assert!(wear > WEAR_DIRT, "left to grow, on day {d}: tree {k} gone on ground worn {wear}, not trodden into a path");
+            }
+            kept.retain(|&k| up(&game, k));
+            left = kept.len();
         }
     }
     assert!(standing(&game) < left, "full-grown, they are felled: {} of {left} left", standing(&game));
@@ -6844,6 +7022,10 @@ fn households_keep_a_pantry() {
     let mut game = bare_game(27);
     game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
     let houses: Vec<u16> = [150.0, 180.0, 330.0, 360.0].iter().map(|&x| game.place_built(pose(Kind::House, x, 200.0, 0.0, 1.0)).unwrap()).collect();
+    // (A fire pit for their evenings: with none, the idle spend them at the
+    // hall's stores and sup there - the hall's guards, out on their rounds,
+    // were the ones who went home to the pantry till 2026-12-09.)
+    game.place_built(pose(Kind::FirePit, 256.0, 150.0, 0.0, 1.0)).unwrap();
     game.set_stock(Cargo::Food, 3000);
     let pantry = |game: &Game, h: u16| Cargo::EDIBLE.iter().map(|&c| game.buildings[h as usize].as_ref().unwrap().goods[c as usize]).sum::<u32>();
     let (mut most, mut eaten) = (0, 0);
@@ -8505,6 +8687,74 @@ fn a_mines_ring_comes_round_as_it_digs() {
     assert!(batches >= 2, "the miner dug {batches} batches");
 }
 
+/// A stone quarry's quarrymen keep their own places (the owner, 2026-12-06:
+/// "have npc work on fixed sites"): each at the spot of their place among
+/// their workmates all day - two at the faces, one at the windlass, one at
+/// the banker - whichever way the quarry is turned or mirrored, and an
+/// upgraded quarry's crew too, its eight places all open; and it digs.
+#[test]
+fn quarrymen_keep_their_own_places() {
+    use ashenfort::sim::building::QUARRY_SPOTS;
+    for (k, (dx, dy, mirror, upgraded)) in [(-1.0, 0.0, false, false), (0.6, 0.8, true, false), (0.0, 1.0, false, true)].into_iter().enumerate() {
+        let mut world = World::blank(512);
+        for y in 200..320 {
+            for x in 330..450 {
+                world.ground[y * 512 + x] = G_ROCK;
+            }
+        }
+        let mut game = Game::with_world(world, 16 + k as u64);
+        game.autonomy = false;
+        game.world.nodes = vec![(390.5, 260.5, G_ROCK)];
+        game.place_built(pose(Kind::TownHall, 150.0, 256.0, 1.0, 0.0)).unwrap();
+        for y in [150.0, 180.0, 330.0, 360.0] {
+            game.place_built(pose(Kind::House, 90.0, y, 1.0, 0.0)).unwrap();
+        }
+        let mine = game.place_built(Pose { mirror, ..pose(Kind::Mine, 390.5, 260.5, dx, dy) }).unwrap();
+        if upgraded {
+            game.apply(Command::Upgrade(mine)).unwrap();
+            game.upgraded(mine).unwrap();
+        }
+        let crew = if upgraded { 8 } else { 4 };
+        game.apply(Command::Staff(mine, Some(crew as u8))).unwrap();
+        game.add_settlers(2 * crew as u32);
+        game.set_stock(Cargo::Food, 100_000);
+        let p = game.buildings[mine as usize].as_ref().unwrap().pose;
+        let places: Vec<(f32, f32)> = QUARRY_SPOTS[..crew].iter().map(|s| p.yard_point(s.stand)).collect();
+        // Every place stood on: open ground, or the pit's or the derrick's.
+        for &(x, y) in &places {
+            let c = game.world.cover[game.world.idx(x as usize, y as usize)];
+            assert!(c < C_BUILDING || floor(c), "a place to stand at ({x}, {y}): {c} (case {k})");
+        }
+        // Which place each quarryman has been found at (by id), and the
+        // most found at their own places at once. (Afresh as the crew
+        // grows: a place goes by their place among their workmates, which a
+        // newcomer may shift.)
+        let mut kept: std::collections::HashMap<u32, usize> = Default::default();
+        let (mut most, mut hired) = (0, 0);
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            let now = game.npcs.iter().filter(|n| n.job == mine).count();
+            if now != hired {
+                (hired, most) = (now, 0);
+                kept.clear();
+            }
+            let mut at = vec![];
+            for n in game.npcs.iter().filter(|n| n.job == mine && n.state == State::Work) {
+                if let Some(s) = places.iter().position(|&(x, y)| (n.tx - x).hypot(n.ty - y) < 1.5 && (n.x - x).hypot(n.y - y) < 1.5) {
+                    assert_eq!(*kept.entry(n.id).or_insert(s), s, "a quarryman keeps to one place (case {k})");
+                    at.push(s);
+                }
+            }
+            at.sort_unstable();
+            at.dedup();
+            most = most.max(at.len());
+        }
+        assert!(hired >= 4, "a crew hired: {hired} (case {k})");
+        assert_eq!(most, hired, "all at their own places at once (case {k})");
+        assert!(game.buildings[mine as usize].as_ref().unwrap().made[0] > 0, "and the quarry digs");
+    }
+}
+
 /// A bakery's ring with three bakers (the owner, 2026-11-25, of a smithy:
 /// "after it is 100% does it sometimes start 80% then 20%" - each worker
 /// had a batch of their own, and the ring showed the furthest): one batch
@@ -9311,16 +9561,18 @@ fn a_mushroom_farm_grows_forage_from_wood_in_winter() {
     }
     run(&mut game, DAY_TICKS);
     let b = game.buildings[farm as usize].as_ref().unwrap();
-    let (made, wood) = (b.made[0], game.count(Cargo::Wood));
+    // (Its growers fetch the wood a load at a time: what lies at the farm
+    // for the next batches is in hand, not used.)
+    let (made, wood) = (b.made[0], game.count(Cargo::Wood) + b.input as u32);
     run(&mut game, 2 * DAY_TICKS);
     let b = game.buildings[farm as usize].as_ref().unwrap();
     let batches = (b.made[0] - made) / MUSHROOM_FOOD as u32;
     assert_eq!(game.clock.season(), ashenfort::time::WINTER);
     assert_eq!(b.workers, MUSHROOM_GROWERS, "a full crew");
     assert!((3..=2 * MUSHROOM_BATCHES + 1).contains(&batches), "about {MUSHROOM_BATCHES} batches a day, fewer in winter: {batches} in two days");
-    // (The wood it grew on gone from the count, MUSHROOM_WOOD a batch -
-    // give or take what lies at the farm for the next.)
-    let used = wood - game.count(Cargo::Wood);
+    // (The wood it grew on gone from the count and the farm, MUSHROOM_WOOD
+    // a batch - give or take the one under way.)
+    let used = wood - game.count(Cargo::Wood) - b.input as u32;
     eprintln!("mushroom farm in winter: {batches} batches in two days, {} forage, {used} wood", batches * MUSHROOM_FOOD as u32);
     assert!(used.abs_diff(batches * MUSHROOM_WOOD as u32) <= MUSHROOM_WOOD as u32, "{used} wood used for {batches} batches");
 }
@@ -9629,11 +9881,10 @@ fn a_gatehouse_is_stone_with_a_stone_at_each_corner() {
 
 /// Stairs onto a wall come down alone (the owner, 2026-11-30: "allow the
 /// destruction of ramparts up onto the wall during construction and
-/// after"): Clear on the wall's own stairs, the wall going up and again
-/// built, takes those steps and nothing else - the wall keeps every
-/// section, the steps are open ground and do not come back as it is
-/// finished; on ramparts set on it, they alone, even where a step lies
-/// against the wall's face.
+/// after"): Clear on wall stairs, the wall going up and again built, takes
+/// them and nothing else - even from a step that lies against the wall's
+/// face; the wall keeps every section. (A wall is laid with no stairs of
+/// its own since 2026-12-07; those of an older save: `tests/wall_path.rs`.)
 #[test]
 fn stairs_come_down_alone_and_the_wall_stays() {
     for built in [false, true] {
@@ -9643,21 +9894,19 @@ fn stairs_come_down_alone_and_the_wall_stays() {
         let wall = game.place_line(plan, built).unwrap();
         let counts = |g: &Game| g.lines[wall as usize].as_ref().map(|l| (l.sections.len(), l.stairs.len())).unwrap();
         let (sections, stairs) = counts(&game);
-        assert!(stairs >= 2, "the wall lays stairs of its own: {stairs}");
-        let step = (200..300).flat_map(|y| (60..452).map(move |x| (x as f32 + 0.5, y as f32 + 0.5))).find(|&(x, y)| game.stairs_at(x, y).is_some()).expect("a step of the wall's own stairs");
-        let (_, st, _) = game.stairs_at(step.0, step.1).unwrap();
-        let steps = game.lines[wall as usize].as_ref().map(|l| ashenfort::sim::wall::stair_pixels(&l.samples, st, -l.outside, WALL_WIDTH)).unwrap();
-        game.apply(Command::Bulldoze(step.0, step.1)).unwrap();
-        assert_eq!(counts(&game), (sections, stairs - 1), "the wall whole, one stair the fewer (built: {built})");
-        for i in game.lines[wall as usize].as_ref().unwrap().sections.clone() {
-            game.finish(i);
+        assert_eq!(stairs, 0, "a wall is laid with no stairs");
+        for (k, done) in [false, true].into_iter().enumerate() {
+            let r = game.add_rampart(120.0 + k as f32 * 100.0, 256.0, 1.0).expect("wall stairs set on the wall");
+            if done {
+                game.finish(r);
+            }
+            assert_eq!(counts(&game), (sections, 1));
+            let face = game.buildings[r as usize].as_ref().unwrap().line.as_ref().unwrap().px.iter().map(|&(x, y, ..)| (x as f32 + 0.5, y as f32 + 0.5)).min_by(|a, b| (a.1 - 256.0).abs().total_cmp(&(b.1 - 256.0).abs())).unwrap();
+            game.apply(Command::Bulldoze(face.0, face.1)).unwrap();
+            // (Built, they leave their stone in a stack where they stood.)
+            assert!(game.buildings[r as usize].as_ref().is_none_or(|b| b.kind() != Kind::Rampart) && counts(&game) == (sections, 0), "the stairs gone, the wall whole (wall built: {built}, stairs: {done})");
+            assert!(game.lines[wall as usize].as_ref().unwrap().ramparts.is_empty());
         }
-        assert!(steps.iter().all(|&(x, y, _)| game.world.cover[game.world.idx(x as usize, y as usize)] < C_BUILDING), "its steps open ground, the wall finished (built: {built})");
-        // Ramparts set on it: they alone, from a step by the wall's face.
-        let r = (0..60).find_map(|k| game.add_rampart(100.0 + k as f32 * 5.0, 256.0).ok()).expect("ramparts set on the wall");
-        let face = game.buildings[r as usize].as_ref().unwrap().line.as_ref().unwrap().px.iter().map(|&(x, y, ..)| (x as f32 + 0.5, y as f32 + 0.5)).min_by(|a, b| (a.1 - 256.0).abs().total_cmp(&(b.1 - 256.0).abs())).unwrap();
-        game.apply(Command::Bulldoze(face.0, face.1)).unwrap();
-        assert!(game.buildings[r as usize].is_none() && counts(&game).0 == sections, "the ramparts gone, the wall whole (built: {built})");
     }
 }
 
@@ -9749,9 +9998,10 @@ fn the_living_wade_a_moat_slowly() {
 }
 
 /// The wall tool, driven as a player would: press where it starts, drag to
-/// where it ends and let go; drag the marker halfway along to bend it; press
-/// Enter. The wall laid is the one drawn, bent through where the marker was
-/// left.
+/// where it ends and let go; drag the diamond halfway along - it becomes a
+/// point of the wall, a square - to bend it; press Enter. The wall laid is
+/// the one drawn: one wall, rounded at the point the diamond was left at.
+/// (Till 2026-12-07 the diamond bent its length through itself.)
 #[test]
 fn a_wall_is_drawn_out_and_bent_by_its_marker() {
     use ashenfort::render::Frame;
@@ -9768,7 +10018,7 @@ fn a_wall_is_drawn_out_and_bent_by_its_marker() {
         let input = Input { mx: fx * UI_DETAIL as i32, my: fy * UI_DETAIL as i32, world_mouse: Some((fx, fy)), left_pressed: pressed, left_down: down, keys, ..Default::default() };
         s.frame(&input, 0.016, &mut world, &mut ui);
     };
-    let (a, b, bend) = ((140.0, 200.0), (300.0, 210.0), (220.0, 160.0));
+    let (a, b, bend) = ((140.0, 200.0), (300.0, 210.0), (220.0, 170.0));
     step(&mut session, a, true, true, vec![]);
     step(&mut session, (220.0, 205.0), false, true, vec![]);
     step(&mut session, b, false, true, vec![]);
@@ -9779,11 +10029,15 @@ fn a_wall_is_drawn_out_and_bent_by_its_marker() {
     step(&mut session, (220.0, 180.0), false, true, vec![]);
     step(&mut session, bend, false, true, vec![]);
     step(&mut session, bend, false, false, vec![]);
+    // (To the pixel: the cursor is at a pixel's middle.)
+    let pts = session.wall_points().0;
+    assert!(pts.len() == 3 && pts.iter().zip([a, bend, b]).all(|(p, q)| (p.0 - q.0).abs() < 1.0 && (p.1 - q.1).abs() < 1.0), "the diamond dragged is a point of the wall: {pts:?}");
     step(&mut session, bend, false, false, vec![Key::Confirm]);
     let lines: Vec<_> = session.game.lines.iter().flatten().collect();
     assert_eq!(lines.len(), 1, "one wall laid");
     let l = lines[0];
-    assert!(l.samples.iter().any(|p| (p.x - bend.0).hypot(p.y - bend.1) < 1.5), "bent through the marker");
+    let off = |q: (f32, f32)| l.samples.iter().map(|p| (p.x - q.0).hypot(p.y - q.1)).fold(f32::MAX, f32::min);
+    assert!(off(bend) < 12.0 && off((220.0, 205.0)) > 20.0 && l.corners.is_empty(), "bent to the marker, rounded there: {} px off it", off(bend));
     let start = l.samples.iter().find(|p| p.s == 0.0).unwrap();
     assert!((start.x - a.0).abs() < 1.5 && (start.y - a.1).abs() < 1.5, "from where it was started");
 }
@@ -9846,21 +10100,19 @@ fn a_wall_is_drawn_out_in_lengths_and_built_at_once() {
     assert!(session.game.lines.is_empty(), "a right click builds nothing");
     // (Its BUILD and DROP are the buttons drawn last frame.)
     let spots = session.close_spots();
-    assert_eq!(spots.len(), 2, "the wall's window, with BUILD and DROP");
+    assert_eq!(spots.len(), 3, "the wall's window, with BUILD, FLIP and DROP");
     let build = spots[0];
     session.frame(&Input { mx: build.0 + 4, my: build.1 + 4, left_pressed: true, left_down: true, ..Default::default() }, 0.016, &mut world, &mut ui);
     let lines: Vec<_> = session.game.lines.iter().flatten().collect();
-    assert_eq!(lines.len(), 3, "three lengths laid");
+    assert_eq!(lines.len(), 1, "its three lengths laid as one wall (a wall each till 2026-12-07)");
     assert!(session.tool == Tool::Build(Kind::StoneWall), "the wall tool still in hand");
-    let ends = |k: usize| {
-        let l = lines[k];
-        let at = |s: f32| l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).min_by(|p, q| (p.s - s).abs().total_cmp(&(q.s - s).abs())).map(|p| (p.x, p.y)).unwrap();
-        (at(0.0), at(l.len))
-    };
+    let l = lines[0];
+    let at = |s: f32| l.samples.iter().filter(|p| p.s >= 0.0 && p.s <= l.len).min_by(|p, q| (p.s - s).abs().total_cmp(&(q.s - s).abs())).map(|p| (p.x, p.y)).unwrap();
     let near = |p: (f32, f32), q: (f32, f32)| (p.0 - q.0).hypot(p.1 - q.1) < 2.0;
-    assert!(near(ends(0).0, a) && near(ends(0).1, joint), "the first from its start to the joint as dragged: {:?}", ends(0));
-    assert!(near(ends(1).0, joint) && near(ends(1).1, c), "the second on from the joint: {:?}", ends(1));
-    assert!(near(ends(2).0, c) && near(ends(2).1, d), "the third to the last click: {:?}", ends(2));
+    assert!(near(at(0.0), a) && near(at(l.len), d), "from its start to the last click: {:?} to {:?}", at(0.0), at(l.len));
+    // (Each point between rounded: the wall passes a few pixels inside it.)
+    let off = |q: (f32, f32)| l.samples.iter().map(|p| (p.x - q.0).hypot(p.y - q.1)).fold(f32::MAX, f32::min);
+    assert!(off(joint) < 7.0 && off(c) < 7.0 && off(b) > 20.0, "by the joint as dragged and the second click: {} and {} px off them", off(joint), off(c));
 }
 
 /// With the cursor on a length already drawn out (the owner, 2026-11-23),
@@ -9907,11 +10159,12 @@ fn no_next_length_is_offered_on_a_wall_being_drawn() {
     // Just off it again: offered.
     step(&mut session, (175.0, 216.0), up);
     assert!(session.wall_offered, "offered again off the wall");
-    // Built (its window's BUILD): still the two lengths.
+    // Built (its window's BUILD): still the two lengths, one wall.
     step(&mut session, (340.0, 140.0), up);
     let build = session.close_spots()[0];
     session.frame(&Input { mx: build.0 + 4, my: build.1 + 4, left_pressed: true, left_down: true, ..Default::default() }, 0.016, &mut world, &mut ui);
-    assert_eq!(session.game.lines.iter().flatten().count(), 2, "the clicks on the wall ended no length");
+    let lines: Vec<_> = session.game.lines.iter().flatten().collect();
+    assert!(lines.len() == 1 && (lines[0].len - 200.0).abs() < 2.0, "the clicks on the wall ended no length: {} px", lines[0].len);
 }
 
 /// A notice under the top bar when the dead set out, saying from where; its
@@ -10477,9 +10730,10 @@ fn work_yard_spots_and_legs_are_open() {
                 let b = game.buildings[i as usize].as_ref().unwrap();
                 let p = b.pose;
                 let w = &game.world;
+                // (A stone quarry's places stand on its pit and derrick ground.)
                 let open = |(x, y): (f32, f32)| {
                     let c = w.cover[w.idx(x as usize, y as usize)];
-                    c < C_BUILDING || c == M_YARD
+                    c < C_BUILDING || c == M_YARD || is_quarry(c)
                 };
                 let walk = |a: (f32, f32), b: (f32, f32)| w.clear_line(a, b);
                 let spots = p.work_spots();
@@ -10510,6 +10764,13 @@ fn work_yard_spots_and_legs_are_open() {
                     }
                     false
                 };
+                // (Fixed places: no round, only the way there from the door.)
+                if kind.fixed_places() {
+                    for (i, &at) in round.iter().enumerate() {
+                        assert!(reach(b.door_px(), at, &[]), "{} {span}: from the door to place {i} {at:?} (mirror {mirror}, {dx},{dy})", kind.name());
+                    }
+                    continue;
+                }
                 for r in [&round, &second] {
                     for i in 0..r.len() {
                         assert!(reach(b.door_px(), r[i], &r[..i]), "{} {span}: from the door to spot {i} {:?} (mirror {mirror}, {dx},{dy})", kind.name(), r[i]);
@@ -10953,6 +11214,12 @@ fn farms_all_stand_alike() {
 /// at its middle) with a company of five swordsmen and five bowmen out at
 /// the rally point south of the wall. The wall's line and the company's id.
 fn walled_company(seed: u64) -> (Game, u16, u32) {
+    walled(seed, true)
+}
+
+/// The same, the wall with its wall stairs - two each side of the gatehouse
+/// (a wall is laid with none since 2026-12-07) - or bare.
+fn walled(seed: u64, stairs: bool) -> (Game, u16, u32) {
     let mut game = Game::with_world(World::blank(1024), seed);
     game.autonomy = false;
     game.camping = false;
@@ -10971,6 +11238,10 @@ fn walled_company(seed: u64) -> (Game, u16, u32) {
     let line = game.place_line(plan, true).unwrap();
     let gate = game.cut_gate(400.0, 300.0).unwrap();
     game.finish(gate);
+    for x in [200.0, 330.0, 470.0, 600.0].into_iter().filter(|_| stairs) {
+        let i = game.add_rampart(x, 300.0, 1.0).unwrap();
+        game.finish(i);
+    }
     game.apply(Command::Rally(swords, Some((300.0, 420.0)))).unwrap();
     game.apply(Command::Rally(bows, Some((300.0, 440.0)))).unwrap();
     game.apply(Command::Hire(swords, 5, Arm::Sword)).unwrap();
@@ -10989,9 +11260,8 @@ fn walled_company(seed: u64) -> (Game, u16, u32) {
 #[test]
 fn soldiers_take_the_stairs_onto_the_wall() {
     let (mut game, line, c) = walled_company(81);
-    let stairs = game.lines[line as usize].as_ref().unwrap().stairs.clone();
-    assert!(stairs.len() >= 4, "stairs near each end and between: {stairs:?}");
-    assert!(stairs.iter().all(|&st| (st - 250.0).abs() > 16.0), "none left under the gatehouse: {stairs:?}");
+    let wall = game.lines[line as usize].clone().unwrap();
+    assert_eq!(wall.stairs.len(), 4, "the wall stairs set on it, and none of its own: {:?}", wall.stairs);
     game.apply(Command::Move(c, (300.0, 292.0))).unwrap();
     let half = WALL_WIDTH / 2.0;
     let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
@@ -11012,8 +11282,11 @@ fn soldiers_take_the_stairs_onto_the_wall() {
             match s.up {
                 None => assert!(!is_wall(c) || c == M_GATE, "soldier {} on the wall at {x:.1},{y:.1} without going up", s.id),
                 Some(u) => {
+                    // (Over the face only at a stair's head; beyond it, on
+                    // the stair's steps or at its foot.)
                     if u.d.abs() > half - WALL_FACE {
-                        assert!(stairs.iter().any(|&st| (u.s - st).abs() < 0.01), "soldier {} over the face away from a stair: {u:?}", s.id);
+                        let st = wall.stair_by(u.s).unwrap_or_else(|| panic!("soldier {} over the face away from a stair: {u:?}", s.id));
+                        assert!(u.d.abs() > half || (u.s - wall.head(st)).abs() < 0.01, "soldier {} over the face away from the stair's head: {u:?}", s.id);
                     }
                 }
             }
@@ -11030,76 +11303,178 @@ fn soldiers_take_the_stairs_onto_the_wall() {
     }
 }
 
-/// Ramparts (the owner, 2026-11-29): a stair set onto a wall by the player,
-/// only on a wall, clear of its ends and of the stairs it has. With every
-/// stair the wall was laid with struck off, a company cannot be sent up; with
-/// the ramparts built it goes up by them, over the face nowhere else. Pulled
-/// down, their stair is the wall's no more; and the wall's section pulled
-/// down takes the ramparts on it along.
+/// A flight turned to rise toward the wall's start, on a wall that slants:
+/// up it and down it again step by step, nobody jumping. And with the wall
+/// broken under a flight's foot - its head standing - the company still
+/// goes up by it (till 2026-12-07 the way was measured from the foot, and
+/// they stood there for ever).
 #[test]
-fn ramparts_are_a_way_up_where_the_wall_has_none() {
-    let (mut game, line, c) = walled_company(83);
-    let l = game.lines[line as usize].as_ref().unwrap();
-    let own = l.stairs.clone();
-    // Between two of its stairs, west of the gatehouse.
-    let st = own.windows(2).map(|w| (w[0] + w[1]) / 2.0).find(|&m| m > 60.0 && m < 200.0 && own.iter().all(|&o| (o - m).abs() > 20.0)).expect("room between two stairs");
-    let (on, by_stair, at_end) = (l.point(st, 0.0), l.point(own[1], 0.0), l.point(3.0, 0.0));
-    assert_eq!(game.apply(Command::Rampart(300.0, 400.0)), Err("RAMPARTS GO ON A WALL"));
-    assert_eq!(game.apply(Command::Rampart(by_stair.0, by_stair.1)), Err("THE WALL HAS STAIRS THERE ALREADY"));
-    assert_eq!(game.apply(Command::Rampart(at_end.0, at_end.1)), Err("TOO NEAR THE END OF THE WALL"));
-    game.apply(Command::Rampart(on.0, on.1)).unwrap();
-    let l = game.lines[line as usize].as_ref().unwrap();
-    let (ramparts, want) = (l.ramparts[0].0, st);
-    let st = l.ramparts[0].1;
-    assert!((st - want).abs() < 1.0 && l.stairs.contains(&st), "a stair of the wall's where it was clicked: {st} for {want}");
-    let b = game.buildings[ramparts as usize].as_ref().unwrap();
-    assert!(b.kind() == Kind::Rampart && !b.built, "a site of its own");
-    let px = b.line.as_ref().unwrap().px.clone();
-    let inside = -l.outside;
-    assert!(px.len() >= 20 && px.iter().all(|&(x, y, ..)| (y as f32 + 0.5 - 300.0) * inside > WALL_WIDTH / 2.0 - 1.0 && (x as f32 + 0.5 - on.0).abs() <= STAIR_WIDTH / 2.0 + 1.0), "its steps on the inside, at the click");
-    // The wall's own stairs struck off: no way up till the ramparts stand.
-    game.lines[line as usize].as_mut().unwrap().stairs.retain(|&s| s == st);
-    assert_eq!(game.apply(Command::Move(c, (on.0, 300.0))), Err("NO STAIR UP TO THAT PART OF THE WALL - BUILD RAMPARTS THERE"));
-    game.finish(ramparts);
-    assert!(px.iter().all(|&(x, y, ..)| is_wall(game.world.cover[game.world.idx(x as usize, y as usize)])), "built, they are of the wall");
-    game.apply(Command::Move(c, (on.0, 300.0))).unwrap();
-    let half = WALL_WIDTH / 2.0;
-    for _ in 0..2500 {
-        game.tick();
-        for s in &game.soldiers {
-            if let Some(u) = s.up.filter(|u| u.d.abs() > half - WALL_FACE) {
-                assert!((u.s - st).abs() < 0.01, "soldier {} over the face away from the ramparts: {u:?}", s.id);
+fn a_turned_flight_on_a_slanted_wall_and_one_with_the_wall_down_at_its_foot() {
+    // The slanted wall, the flight turned.
+    let (mut game, _, c) = walled(83, false);
+    let plan = game.plan_line(Kind::StoneWall, (150.0, 470.0), None, (330.0, 380.0), false);
+    let slant = game.place_line(plan, true).expect("the slanted wall");
+    let mid = game.lines[slant as usize].as_ref().unwrap().point(100.0, 0.0);
+    let i = game.add_rampart(mid.0, mid.1, -1.0).expect("the turned flight");
+    game.finish(i);
+    let post = game.lines[slant as usize].as_ref().unwrap().point(140.0, 0.0);
+    let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    let mut walk = |game: &mut Game, ticks: u32| {
+        for _ in 0..ticks {
+            game.tick();
+            for s in &game.soldiers {
+                if let Some(&(px, py)) = last.get(&s.id) {
+                    let step = (s.x - px).hypot(s.y - py);
+                    assert!(step <= s.pace() + 0.01, "soldier {} jumped {step:.2} px at {:.1},{:.1} ({:?})", s.id, s.x, s.y, s.up);
+                }
+                last.insert(s.id, (s.x, s.y));
+            }
+        }
+    };
+    game.apply(Command::Move(c, post)).expect("up the slanted wall");
+    walk(&mut game, 2500);
+    let up = game.soldiers.iter().filter(|s| s.up.is_some_and(|u| u.line == slant && u.d.abs() < WALL_WIDTH / 2.0)).count();
+    assert_eq!(up, 10, "all up on the slanted wall's walkway");
+    game.apply(Command::Move(c, (300.0, 520.0))).unwrap();
+    walk(&mut game, 2500);
+    assert!(game.soldiers.iter().all(|s| s.up.is_none()), "all down again");
+
+    // The wall down under a flight's foot.
+    let (mut game, line, c) = walled_company(84);
+    let wall = game.lines[line as usize].clone().unwrap();
+    let st = wall.stairs[0];
+    let (foot, head) = (wall.foot(st).0, wall.head(st));
+    assert!(foot < head - 8.0);
+    for k in -8..=4 {
+        for d in -5..=5 {
+            let p = wall.point(foot + k as f32 * 0.5, d as f32 * 0.5 * (WALL_WIDTH / 5.0));
+            let i = game.world.idx(p.0 as usize, p.1 as usize);
+            if is_stone_wall(game.world.cover[i]) {
+                game.world.cover[i] = 0;
             }
         }
     }
-    assert!(game.soldiers.iter().all(|s| s.up.is_some_and(|u| u.line == line && !u.moving)), "all up on the wall by the ramparts");
-    // Pulled down: the stair is the wall's no more, its ground open again.
+    let at = wall.point(head + 25.0, 0.0);
+    game.apply(Command::Move(c, at)).expect("sent up by the stair whose head stands");
+    assert_eq!(game.company(c).and_then(|c| c.wall).map(|w| w.stair), Some(st), "by that stair");
+    run(&mut game, 2500);
+    let up = game.soldiers.iter().filter(|s| s.up.is_some_and(|u| u.d.abs() < WALL_WIDTH / 2.0)).count();
+    assert_eq!(up, 10, "all up past the gap under the flight's foot");
+}
+
+/// Wall stairs (the owner, 2026-12-07; ramparts since 2026-11-29): the way
+/// up a wall, set onto it by the player - only on a wall, clear of its ends
+/// and of the stairs it has, a flight of stone steps lying along its inner
+/// face, rising toward the wall's end or, turned, its start. A wall is laid
+/// with none: no company can be sent up it till wall stairs stand; then it
+/// goes up by them - from their foot along the flight to its head, over the
+/// face nowhere else - and comes down the same way. Pulled down, their
+/// stair is the wall's no more; and the wall's section pulled down takes
+/// the stairs on it along.
+#[test]
+fn wall_stairs_are_the_way_up_a_wall() {
+    let (mut game, line, c) = walled(83, false);
+    let l = game.lines[line as usize].clone().unwrap();
+    assert!(l.stairs.is_empty(), "a wall is laid with no stairs");
+    let (st, half) = (120.0, WALL_WIDTH / 2.0);
+    let (on, at_end) = (l.point(st, 0.0), l.point(3.0, 0.0));
+    assert_eq!(game.apply(Command::Move(c, (on.0, 300.0))), Err("NO STAIRS UP TO THAT PART OF THE WALL - BUILD WALL STAIRS THERE"));
+    assert_eq!(game.apply(Command::Rampart(300.0, 400.0, false)), Err("WALL STAIRS GO ON A WALL"));
+    assert_eq!(game.apply(Command::Rampart(at_end.0, at_end.1, false)), Err("TOO NEAR THE END OF THE WALL"));
+    game.apply(Command::Rampart(on.0, on.1, false)).unwrap();
+    assert_eq!(game.apply(Command::Rampart(on.0 + 12.0, on.1, true)), Err("THE WALL HAS STAIRS THERE ALREADY"));
+    let l = game.lines[line as usize].clone().unwrap();
+    let (stairs, got) = l.ramparts[0];
+    assert!((got - st).abs() < 1.0 && l.stairs == [got] && l.rise(got) == 1.0, "a stair of the wall's where it was clicked: {got} for {st}");
+    let st = got;
+    let b = game.buildings[stairs as usize].as_ref().unwrap();
+    assert!(b.kind() == Kind::Rampart && !b.built && b.kind().name() == "WALL STAIRS", "a site of its own");
+    let px = b.line.as_ref().unwrap().px.clone();
+    let inside = -l.outside;
+    let out = |y: u16| (y as f32 + 0.5 - 300.0) * inside - half;
+    assert!(px.len() >= 50 && px.iter().all(|&(x, y, ..)| out(y) > -1.0 && out(y) < FLIGHT_DEPTH + 1.0 && (x as f32 + 0.5 - on.0).abs() <= FLIGHT_LEN / 2.0 + 1.0), "its steps along the inside of the wall, at the click: {}", px.len());
+    assert_eq!(game.apply(Command::Move(c, (on.0, 300.0))), Err("NO STAIRS UP TO THAT PART OF THE WALL - BUILD WALL STAIRS THERE"), "none up a flight still going up");
+    game.finish(stairs);
+    assert!(px.iter().all(|&(x, y, ..)| { let m = game.world.cover[game.world.idx(x as usize, y as usize)]; is_wall(m) && !is_stone_wall(m) }), "built, they are of the wall: stone steps");
+    game.apply(Command::Move(c, (on.0, 300.0))).unwrap();
+    let (foot, head, lane) = (l.foot(st), l.head(st), l.lane(st));
+    assert!(foot.0 < st - FLIGHT_LEN / 2.0 && head > st && foot.1 * inside > half + FLIGHT_DEPTH && lane * inside > half, "the foot before the lowest step, out from the wall; the head up the wall: {foot:?}, {head}");
+    // Off the walkway on the inside: on the flight - in its lane, between
+    // its foot and its head - or between its foot and its lowest step, or
+    // stepping across the face at its head.
+    let on_stairs = |(us, ud): (f32, f32)| us >= foot.0 - 0.01 && us <= head + 0.01 && ((ud - lane).abs() < 0.01 || (us - foot.0).abs() < 0.01 && ud * inside <= foot.1 * inside + 0.01 || (us - head).abs() < 0.01 && ud * inside < lane * inside);
+    let mut last: std::collections::HashMap<u32, (f32, f32)> = Default::default();
+    let mut climbed = 0;
+    for _ in 0..2500 {
+        game.tick();
+        for s in &game.soldiers {
+            if let Some(&(px, py)) = last.get(&s.id) {
+                let step = (s.x - px).hypot(s.y - py);
+                assert!(step <= s.pace() + 0.01, "soldier {} jumped {step:.2} px", s.id);
+            }
+            if s.duty == ashenfort::sim::war::Duty::Line {
+                last.insert(s.id, (s.x, s.y));
+            } else {
+                last.remove(&s.id);
+            }
+            let Some(u) = s.up else { continue };
+            if u.d.abs() > half {
+                assert!(on_stairs((u.s, u.d)), "soldier {} off the wall away from the stairs: {u:?}", s.id);
+                climbed += 1;
+            } else if u.d.abs() > half - WALL_FACE {
+                assert!((u.s - head).abs() < 0.01, "soldier {} over the face away from the stairs' head: {u:?}", s.id);
+            }
+        }
+    }
+    assert!(climbed > 100, "they climbed the flight: {climbed} steps on it");
+    assert!(game.soldiers.iter().all(|s| s.up.is_some_and(|u| u.line == line && !u.moving)), "all up on the wall by the stairs");
+    // Down again the same way, to the ground at the foot.
     game.apply(Command::Move(c, (300.0, 420.0))).unwrap();
-    run(&mut game, 1500);
-    let mid = game.buildings[ramparts as usize].as_ref().unwrap().pose;
+    let mut down = 0;
+    for _ in 0..1500 {
+        game.tick();
+        for s in &game.soldiers {
+            if let Some(&(px, py)) = last.get(&s.id) {
+                assert!((s.x - px).hypot(s.y - py) <= s.pace() + 0.01, "soldier {} jumped coming down: {:.2} px from ({px:.1},{py:.1}) to ({:.1},{:.1}), {:?}", s.id, (s.x - px).hypot(s.y - py), s.x, s.y, s.up);
+            }
+            if s.duty == ashenfort::sim::war::Duty::Line {
+                last.insert(s.id, (s.x, s.y));
+            } else {
+                last.remove(&s.id);
+            }
+            if let Some(u) = s.up.filter(|u| u.d.abs() > half) {
+                assert!(on_stairs((u.s, u.d)), "soldier {} down off the wall away from the stairs: {u:?}", s.id);
+                down += 1;
+            }
+        }
+    }
+    assert!(down > 100 && game.soldiers.iter().all(|s| s.up.is_none()), "all down by the stairs: {down} steps on them");
+    // Pulled down: the stair is the wall's no more, its ground open again.
+    let mid = game.buildings[stairs as usize].as_ref().unwrap().pose;
     game.bulldoze(mid.x, mid.y).unwrap();
     let l = game.lines[line as usize].as_ref().unwrap();
-    assert!(l.ramparts.is_empty() && l.stairs.is_empty() && game.buildings[ramparts as usize].is_none(), "gone with their stair");
+    assert!(l.ramparts.is_empty() && l.stairs.is_empty() && game.buildings[stairs as usize].is_none(), "gone with their stair");
     assert!(px.iter().all(|&(x, y, ..)| game.world.cover[game.world.idx(x as usize, y as usize)] < C_BUILDING), "the ground open again");
-    // Set again, and the wall's section under them pulled down: they go too.
-    game.apply(Command::Rampart(on.0, on.1)).unwrap();
-    let again = game.lines[line as usize].as_ref().unwrap().ramparts[0].0;
+    // Set again, turned - rising toward the wall's start - and the wall's
+    // section under them pulled down: they go too.
+    game.apply(Command::Rampart(on.0, on.1, true)).unwrap();
+    let l = game.lines[line as usize].clone().unwrap();
+    let (again, st) = l.ramparts[0];
+    assert!(l.rise(st) == -1.0 && l.foot(st).0 > st && l.head(st) < st, "turned: the foot toward the wall's end");
     game.bulldoze(on.0, 300.0).unwrap();
-    assert!(game.buildings[again as usize].is_none(), "ramparts go with the wall under them");
+    assert!(game.buildings[again as usize].is_none(), "wall stairs go with the wall under them");
     assert!(game.lines[line as usize].as_ref().is_none_or(|l| l.ramparts.is_empty() && l.stairs.is_empty()));
 }
 
-/// Ramparts marked out are built by the villagers, of wood from the stores,
-/// as any site is.
+/// Wall stairs marked out are built by the villagers, of stone from the
+/// stores, as any site is (of 10 wood till 2026-12-07).
 #[test]
-fn villagers_build_the_ramparts() {
-    let (mut game, line, _) = walled_company(84);
-    game.set_stock(Cargo::Wood, 200);
-    let l = game.lines[line as usize].as_ref().unwrap();
-    let st = l.stairs.windows(2).map(|w| (w[0] + w[1]) / 2.0).find(|&m| m > 60.0 && m < 200.0).unwrap();
-    let on = l.point(st, 0.0);
-    let wood = game.count(Cargo::Wood);
-    game.apply(Command::Rampart(on.0, on.1)).unwrap();
+fn villagers_build_the_wall_stairs() {
+    let (mut game, line, _) = walled(84, false);
+    game.set_stock(Cargo::Stone, 200);
+    let on = game.lines[line as usize].as_ref().unwrap().point(120.0, 0.0);
+    let (stone, wood) = (game.count(Cargo::Stone), game.count(Cargo::Wood));
+    game.apply(Command::Rampart(on.0, on.1, false)).unwrap();
     let i = game.lines[line as usize].as_ref().unwrap().ramparts[0].0;
     let mut days = 0;
     while days < 4 && !game.buildings[i as usize].as_ref().unwrap().built {
@@ -11107,7 +11482,9 @@ fn villagers_build_the_ramparts() {
         days += 1;
     }
     assert!(game.buildings[i as usize].as_ref().unwrap().built, "built within four days");
-    assert!(game.count(Cargo::Wood) <= wood - RAMPART_WOOD, "of {RAMPART_WOOD} wood");
+    // (The stone the town's other sites took in those days besides.)
+    assert_eq!((Kind::Rampart.stone_cost(), Kind::Rampart.wood_cost()), (WALL_STAIRS_STONE, 0), "of {WALL_STAIRS_STONE} stone, and no wood");
+    assert!(game.count(Cargo::Stone) <= stone - WALL_STAIRS_STONE && game.count(Cargo::Wood) >= wood, "stone {stone} to {}, wood {wood} to {}", game.count(Cargo::Stone), game.count(Cargo::Wood));
 }
 
 /// Up on the wall, the soldiers are out of reach of the dead below: one
@@ -11410,6 +11787,62 @@ fn a_camp_is_never_in_an_animal_pen() {
     for p in &camp.pieces {
         p.pose.pixels(0.0, |x, y, _, _| assert!(!fold.owns(x as f32 + 0.5, y as f32 + 0.5), "a {:?} in the pen", p.pose.kind));
     }
+}
+
+/// A camp left behind is brought nothing more (the owner, 2026-12-06:
+/// villagers ran to and fro between an old kitchen tent and a barn - the
+/// meals carried out of it to be taken down were brought straight back, a
+/// soldiers' store under half its food). The company marched off and
+/// camped anew, the old kitchen tent is emptied and taken down.
+#[test]
+fn a_camp_left_behind_is_brought_no_meals() {
+    let (mut game, c) = posted_company(92, |_| {});
+    to_midnight(&mut game);
+    let old = game.war_camps.first().expect("a camp").centre;
+    let tent = game.war_camps[0].built(Kind::FieldCamp).next().expect("a kitchen tent");
+    game.put(tent, Cargo::Food, 10);
+    game.apply(Command::Move(c, (1500.0, 1024.0))).unwrap();
+    let stands = |game: &Game| game.war_camps.iter().any(|k| k.centre == old && k.built(Kind::FieldCamp).next().is_some());
+    let mut brought = 0;
+    for _ in 0..4 * DAY_TICKS {
+        game.tick();
+        let left = game.war_camps.iter().any(|k| k.centre == old && k.company == ashenfort::sim::war::NO_COMPANY);
+        if left && stands(&game) {
+            brought += game.hauls.iter().filter(|h| h.to == tent).count();
+        }
+    }
+    assert_eq!(brought, 0, "nothing asked for at a camp left behind");
+    assert!(game.war_camps.iter().any(|k| k.company == c && k.pitched()), "the company in a new camp");
+    assert!(!stands(&game), "the old kitchen tent emptied and taken down");
+}
+
+/// Nor is a camp left behind and kept, no other pitched, drawn on by the
+/// town (the owner's save, 2026-12-06: a barn drew the meals from the kept
+/// kitchen tent, and they were brought back): a day on, with a barn by it,
+/// it holds what it held.
+#[test]
+fn a_camp_kept_is_neither_drawn_on_nor_filled() {
+    let (mut game, c) = posted_company(92, |_| {});
+    to_midnight(&mut game);
+    let tent = game.war_camps[0].built(Kind::FieldCamp).next().expect("a kitchen tent");
+    game.camping = false;
+    game.apply(Command::Move(c, (1500.0, 1024.0))).unwrap();
+    while game.war_camps[0].company != ashenfort::sim::war::NO_COMPANY {
+        game.tick();
+    }
+    // (A barn nearer it than any other store; a load or two of meals in
+    // the tent, under half of what it keeps.)
+    let at = game.war_camps[0].centre;
+    game.place_built(pose(Kind::Warehouse, at.0, at.1 + 90.0, 0.0, -1.0)).expect("a barn by the camp");
+    game.buildings[tent as usize].as_mut().unwrap().goods[Cargo::Food as usize] = 20;
+    let held = |game: &Game| game.buildings[tent as usize].as_ref().expect("the tent stands").goods;
+    let before = held(&game);
+    let mut asked = 0;
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        asked += game.hauls.iter().filter(|h| h.to == tent || h.from == tent).count();
+    }
+    assert_eq!((asked, held(&game)), (0, before), "kept as it was left");
 }
 
 /// A camp's kitchen tent brought down (by the dead, as here, or a fire) is
@@ -12340,7 +12773,11 @@ fn a_giant_breaks_through_a_wall_raised_again_once_it_is_gone() {
     let sections = game.lines[line as usize].as_ref().unwrap().sections.clone();
     let mut broke = None;
     let mut through = false;
+    let (mut was, mut at_gap) = (0, 0);
     for _ in 0..6000 {
+        // (Where it stood as the tick began: the builders work before it
+        // steps.)
+        let from = (game.skeletons[0].x, game.skeletons[0].y);
         game.tick();
         let g = &game.skeletons[0];
         assert!(!is_wall(game.world.cover[game.world.idx(g.x as usize, g.y as usize)]), "a giant never stands on the wall: at ({:.0},{:.0})", g.x, g.y);
@@ -12349,10 +12786,13 @@ fn a_giant_breaks_through_a_wall_raised_again_once_it_is_gone() {
             let b = game.buildings[b as usize].as_ref().unwrap();
             let mid = b.line.as_ref().map(|p| p.px[p.px.len() / 2]).unwrap();
             // (A breach is mended with the dead near, since 2026-11-26 - but
-            // not with one at its very gap.)
-            if (g.x - mid.0 as f32).hypot(g.y - mid.1 as f32) < BREACH_SAFE {
-                assert!(b.progress == 0 && b.builders == 0, "no one works on a broken section with a giant at it");
+            // not with one at its very gap: a builder sees it at their next
+            // look round, every 20 ticks, and works no more.)
+            at_gap = if (from.0 - mid.0 as f32).hypot(from.1 - mid.1 as f32) < BREACH_SAFE { at_gap + 1 } else { 0 };
+            if at_gap > 20 {
+                assert!(b.progress <= was, "no one works on a broken section with a giant at it: {} after {was}", b.progress);
             }
+            was = b.progress;
         }
         if g.y > 262.0 {
             through = true;
@@ -14291,18 +14731,19 @@ fn bow_town(seed: u64, bows: u32, sheaves: u32, garrison: bool) -> (Game, u16) {
 }
 
 /// Villagers take up bows (the owner, 2026-11-23): with bows to spare -
-/// more than the garrisons' reserve wants - grown villagers each fetch one
+/// more than the garrisons' reserve wants, and the town hall's (ten for a
+/// company of its bowmen, since 2026-12-07) - grown villagers each fetch one
 /// and VILLAGER_ARROWS arrows from the armory, a sheaf arming two; with
 /// none to spare, the garrison's reserve wanting them all, they take none.
 #[test]
 fn villagers_fetch_spare_bows_and_arrows() {
-    let (mut game, _) = bow_town(91, 4, 4, false);
-    assert_eq!(game.spare_bows(), 4, "no garrison: every bow spare");
+    let (mut game, _) = bow_town(91, 14, 4, false);
+    assert_eq!(game.spare_bows(), 4, "no garrison: every bow over the hall's ten spare");
     run(&mut game, 2 * DAY_TICKS);
     let armed: Vec<(u8, u8)> = game.npcs.iter().filter(|n| n.bow).map(|n| (n.arrows, n.iron_arrows)).collect();
     assert_eq!(armed.len(), 4, "a bow each for four of them: {armed:?}");
     assert!(armed.iter().all(|&a| a == (VILLAGER_ARROWS, VILLAGER_ARROWS)), "each with ten iron-headed arrows: {armed:?}");
-    assert_eq!(game.stock(Cargo::Bows), 0, "the four bows taken");
+    assert_eq!(game.stock(Cargo::Bows), 10, "the four spare bows taken, the hall's ten left");
     assert_eq!(game.stock(Cargo::Arrows), 2, "two sheaves opened, each arming two");
     assert!(game.half_sheaves.is_empty(), "no half sheaf left over");
     assert!(game.npcs.iter().filter(|n| n.bow).all(|n| n.job != game.hall.unwrap()), "none of the town's guard");
@@ -14854,7 +15295,7 @@ fn a_site_whose_tree_cannot_be_walked_to_is_built() {
     assert!(site.trees && site.door.0 < 240, "a tree on the site, the door on the near bank: {:?}", site.door);
     run(&mut game, 8 * DAY_TICKS);
     let b = game.buildings[second as usize].as_ref().unwrap();
-    assert!(b.built, "the second bridge is built: {} of {} after eight days", b.progress, Kind::Bridge.build_work());
+    assert!(b.built, "the second bridge is built: {} of {} after eight days", b.progress, b.pose.build_work());
 }
 
 /// A hound in the town with nobody in sight does not stand at one
@@ -15222,46 +15663,6 @@ fn a_gatehouse_is_battered_not_burnt_and_a_breach_is_mended() {
     }
     let g = game.buildings[gate as usize].as_ref().unwrap();
     assert!(g.progress > before, "the breach is mended with the dead 40 px off: {} of {work}, {before} before", g.progress);
-}
-
-/// Attacked, every guard mans the towers at any hour - those off shift out
-/// of bed too (the owner, 2026-11-26).
-#[test]
-fn attacked_every_guard_mans_the_towers() {
-    use ashenfort::sim::dead::{DeadKind, Skeleton};
-    let mut game = bare_game(43);
-    let hall = game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
-    for x in [120.0, 150.0, 180.0, 330.0, 360.0, 390.0] {
-        game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
-    }
-    for x in [150.0, 256.0, 360.0] {
-        game.place_built(pose(Kind::Tower, x, 320.0, 0.0, -1.0)).unwrap();
-    }
-    game.add_settlers(30);
-    game.set_stock(Cargo::Food, 1_000);
-    // On till a guard is abed, off shift.
-    let abed = (0..2 * DAY_TICKS).any(|_| {
-        game.tick();
-        let day = game.clock.day();
-        game.npcs.iter().any(|n| n.job == hall && n.adult(day) && matches!(n.state, State::Home | State::Tent))
-    });
-    assert!(abed, "a guard off shift goes to bed");
-    let day = game.clock.day();
-    let guards = game.npcs.iter().filter(|n| n.job == hall && n.adult(day)).count();
-    let up = |g: &Game| g.npcs.iter().filter(|n| g.on_tower(n).is_some()).count();
-    let before = up(&game);
-    assert!(before < guards, "not all guards up off an attack: {before} of {guards}");
-    let mut most = 0;
-    for _ in 0..DAY_TICKS / 6 {
-        let mut dead = Skeleton::new(0, 256.0, 470.0, DeadKind::Skeleton);
-        dead.hp = 200;
-        dead.wait = u16::MAX;
-        game.skeletons = vec![dead];
-        game.tick();
-        most = most.max(up(&game));
-    }
-    assert!(game.alarm, "the town is attacked");
-    assert!(most > before, "the guards off shift go up the towers too: {most} up, {before} before, of {guards}");
 }
 
 /// A crow near a tower: the villagers nearest it fill its places, out of
@@ -15755,8 +16156,10 @@ fn crows_go_for_grouped_soldiers() {
     let n = game.soldiers.len() as f32;
     let mid = game.soldiers.iter().fold((0.0, 0.0), |a, m| (a.0 + m.x / n, a.1 + m.y / n));
     let from = (mid.0 + 60.0, mid.1);
-    let v = game.npcs.iter().position(|n| n.visible()).expect("a villager out");
-    (game.npcs[v].x, game.npcs[v].y) = (from.0 + 20.0, from.1);
+    // (A villager brought out there: all are hidden from the crow - a guard
+    // on its rounds was the one out till 2026-12-09.)
+    let v = 0;
+    (game.npcs[v].x, game.npcs[v].y, game.npcs[v].state) = (from.0 + 20.0, from.1, State::Wait);
     let lone = game.npcs[v].id;
     assert!(matches!(game.crow_prey(from.0, from.1), Prey::Soldier(_)), "the company before the villager");
     // (With no soldier out, the villager.)
@@ -16303,6 +16706,317 @@ fn painted_people_are_left_to_the_window() {
     assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
 }
 
+/// With the painting on (F3), a quarryman cutting at the face is handed to
+/// the window swinging a pick (`figure::Kit::Pick`), not a woodcutter's axe,
+/// and a villager carrying stone holds a block of it (`figure::STONE_LOAD`;
+/// the owner, 2026-12-07: the villagers' tools and loads painted).
+#[test]
+fn painted_quarrymen_swing_a_pick() {
+    use ashenfort::render::figure::{self, Act, Kit};
+    use ashenfort::render::{Camera, Frame, Renderer};
+    use ashenfort::sim::building::QUARRY_SPOTS;
+    use ashenfort::sim::npc::{Cargo, Npc, State};
+    let mut game = Game::with_world(World::blank(256), 1);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 40.5, y: 40.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.world.nodes.push((128.5, 128.5, Kind::Mine.quarries().unwrap()));
+    let q = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Mine, x: 128.5, y: 128.5, dx: 0.0, dy: 1.0 }).unwrap();
+    let (x, y) = game.buildings[q as usize].as_ref().unwrap().pose.yard_point(QUARRY_SPOTS[0].stand);
+    let grown = -(CHILD_DAYS as i32) - 1;
+    let mut cutter = Npc::new(1, x, y, grown, 1_000_000);
+    (cutter.job, cutter.state, cutter.tx, cutter.ty) = (q, State::Work, x, y);
+    let mut carrier = Npc::new(2, 128.0, 150.0, grown, 1_000_000);
+    (carrier.cargo, carrier.carry) = (Cargo::Stone, 1);
+    game.npcs.extend([cutter, carrier]);
+    let mut r = Renderer::new();
+    r.painted = true;
+    r.render(&game, &Camera { x: 128.0, y: 136.0, zoom: 1 }, &mut Frame::new(96, 96), 0.0);
+    let figs: Vec<_> = r.figures.iter().map(|p| (p.fig.act == Act::Chop, p.fig.kit, p.fig.load)).collect();
+    assert!(figs.contains(&(true, Kit::Pick, None)), "no quarryman swinging a pick among {figs:?}");
+    assert!(figs.iter().any(|f| f.2 == Some(figure::STONE_LOAD)), "no one carrying stone among {figs:?}");
+}
+
+/// With the painting on (F3), a dock's boats and its nets drying on their
+/// poles are left for the window to paint (`figure::BOAT`, `figure::NETS`;
+/// the owner, 2026-12-07); in winter its boats upturned on the shore
+/// (`figure::UPTURNED`). A moored boat lies off the fishery's deck, clear
+/// of it (the frame's under it).
+#[test]
+fn painted_boats_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    let make = |dock: bool, winter: bool| {
+        let mut world = World::blank(512);
+        for y in 150..300usize {
+            for x in 180..340usize {
+                world.ground[y * 512 + x] = ashenfort::world::G_WATER;
+            }
+        }
+        let mut game = Game::with_world(world, 1);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.5, y: 420.5, dx: 0.0, dy: 1.0 }).unwrap();
+        if dock {
+            game.place_built(Pose { mirror: false, span: 3, kind: Kind::Dock, x: 260.5, y: 314.5, dx: 0.0, dy: 1.0 }).unwrap();
+        }
+        game.clock.tick = (YEAR_TICKS as f32 * if winter { 0.85 } else { 0.3 }) as u64 + DAY_TICKS as u64 / 2;
+        game
+    };
+    let draw = |game: &Game| {
+        let mut r = Renderer::new();
+        r.painted = true;
+        r.render(game, &Camera { x: 260.0, y: 316.0, zoom: 1 }, &mut Frame::new(160, 90), 0.0);
+        r.beasts.iter().map(|b| (b.kind, b.x, b.y)).collect::<Vec<_>>()
+    };
+    let game = make(true, false);
+    let summer = draw(&game);
+    let of = |k: u8, all: &[(u8, f32, f32)]| all.iter().filter(|b| b.0 == k).map(|b| (b.1, b.2)).collect::<Vec<_>>();
+    let (boats, nets) = (of(figure::BOAT, &summer), of(figure::NETS, &summer));
+    assert_eq!((boats.len(), nets.len()), (2, 1), "summer: the window was given {summer:?}");
+    let w = &game.world;
+    for (x, y) in boats {
+        let under = (-5..=5).any(|k| ashenfort::world::is_bridge(w.cover[w.idx(x as usize, (y + k as f32) as usize)]));
+        assert!(!under, "a moored boat at ({x}, {y}) lies under the deck");
+    }
+    let winter = draw(&make(true, true));
+    assert_eq!((of(figure::UPTURNED, &winter).len(), of(figure::BOAT, &winter).len()), (2, 0), "winter: the window was given {winter:?}");
+}
+
+/// With the painting on (F3), the goods in a storage yard are left for the
+/// window to paint (`figure::GOOD`; the owner, 2026-12-07): its coal tipped
+/// out in a loose heap, its tools in open crates. The frame is as it is
+/// with the yard empty; with the painting off it draws them.
+#[test]
+fn painted_goods_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    use ashenfort::sim::npc::Cargo;
+    let make = |stocked: bool| {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.place_built(pose(Kind::TownHall, 40.0, 40.0, 0.0, 1.0)).unwrap();
+        let yard = game.place_built(pose(Kind::StorageYard, 128.0, 128.0, 0.0, -1.0)).unwrap();
+        if stocked {
+            let b = game.buildings[yard as usize].as_mut().unwrap();
+            (b.goods[Cargo::Coal as usize], b.goods[Cargo::Tools as usize]) = (20, 10);
+        }
+        game
+    };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &Camera { x: 128.0, y: 128.0, zoom: 1 }, &mut frame, 0.0);
+        (frame.px, r.beasts.iter().filter(|b| b.kind == figure::GOOD).map(|b| b.pick).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let (empty, stocked) = (make(false), make(true));
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&stocked, false));
+    assert!(differ(&bare, &drawn) >= 10 && none.is_empty(), "unpainted, the frame drew {} pixels of goods and left {none:?} to the window", differ(&bare, &drawn));
+    let ((bare, _), (left, looks)) = (draw(&empty, true), draw(&stocked, true));
+    assert!(looks.contains(&figure::GOOD_HEAP) && looks.contains(&figure::GOOD_OPEN_CRATE), "painted, the window was given {looks:?}");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew the goods");
+}
+
+/// With the painting on (F3), the things by the doors are left for the
+/// window to paint at the nearest view (`figure::THING`; the owner,
+/// 2026-12-07): each kind's own - a woodpile, a
+/// forager's baskets, a smoking rack, an anvil, a fire pit's seats, an
+/// alehouse's tables, troughs and hay, barrels and crates - and the frame
+/// leaves their pixels open. With the painting off it draws them.
+#[test]
+fn painted_yard_things_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    let cases = [
+        (Kind::Woodcutter, vec![figure::THING_WOODPILE]),
+        (Kind::Forager, vec![figure::GOOD_BASKET]),
+        (Kind::Hunter, vec![figure::THING_RACK]),
+        (Kind::Smithy, vec![figure::THING_ANVIL]),
+        (Kind::FirePit, vec![figure::THING_SEAT]),
+        (Kind::Alehouse, vec![figure::THING_TABLE]),
+        (Kind::Stable, vec![figure::THING_TROUGH, figure::THING_HAY]),
+        (Kind::Farm, vec![figure::THING_HAY, figure::GOOD_BARREL]),
+        (Kind::Warehouse, vec![figure::GOOD_CRATE, figure::GOOD_BARREL]),
+        (Kind::MushroomFarm, vec![figure::THING_MUSHROOM_RACKS]),
+    ];
+    for (kind, want) in cases {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.place_built(pose(Kind::TownHall, 40.0, 40.0, 0.0, 1.0)).unwrap();
+        // (At a half pixel, as the game sets them down: at a whole one a
+        // farm's bales' first row lies under its barn, not stamped. A
+        // smithy at a whole one: at a half its floor's middle rounds past
+        // the anvil's cells, none stamped.)
+        let c = if kind == Kind::Smithy { 128.0 } else { 128.5 };
+        let at = game.place_built(pose(kind, c, c, 0.0, -1.0)).unwrap();
+        let draw = |painted: bool| {
+            let mut r = Renderer::new();
+            r.painted = painted;
+            let mut frame = Frame::new(128, 128);
+            r.render(&game, &Camera { x: 128.0, y: 128.0, zoom: 1 }, &mut frame, 0.0);
+            (frame.px, r.beasts.iter().filter(|b| b.kind == figure::THING).map(|b| b.pick).collect::<Vec<_>>())
+        };
+        // (The pixels of each thing stamped whole, in the frame; a smithy's anvil.)
+        let p = game.buildings[at as usize].as_ref().unwrap().pose;
+        let mut pieces: Vec<(u16, Vec<usize>, bool)> = Vec::new();
+        p.yard_things(|x, y, m, piece| {
+            let Some(piece) = piece else { return };
+            if pieces.last().is_none_or(|l| l.0 != piece.n) {
+                pieces.push((piece.n, Vec::new(), true));
+            }
+            let l = pieces.last_mut().unwrap();
+            l.2 &= game.world.cover[game.world.idx(x as usize, y as usize)] == m;
+            let (fx, fy) = (x - 64, y - 64);
+            if (0..128).contains(&fx) && (0..128).contains(&fy) {
+                l.1.push(fy as usize * 128 + fx as usize);
+            }
+        });
+        pieces.push((0, Vec::new(), true));
+        p.anvil(|x, y| pieces.last_mut().unwrap().1.push((y - 64) as usize * 128 + (x - 64) as usize));
+        p.mushroom_racks(|x, y| pieces.last_mut().unwrap().1.push((y - 64) as usize * 128 + (x - 64) as usize));
+        let open: Vec<usize> = pieces.iter().filter(|l| l.2).flat_map(|l| l.1.iter().copied()).collect();
+        let ((plain, none), (left, looks)) = (draw(false), draw(true));
+        assert!(none.is_empty(), "{kind:?}: unpainted, {none:?} were left to the window");
+        assert!(want.iter().all(|w| looks.contains(w)), "{kind:?}: painted, the window was given {looks:?}, not all of {want:?}");
+        // (Open: a hole, or one with a shade blended onto it - a mushroom
+        // farm's hut casts its shadow on a rack's corner - never solid.)
+        let shut: Vec<_> = open.iter().filter(|&&i| !(plain[i][3] == 255 && left[i][3] < 200)).map(|&i| (i % 128, i / 128, plain[i][3], left[i][3])).collect();
+        assert!(!open.is_empty() && shut.is_empty(), "{kind:?}: the frame did not leave its things' {} pixels open: {shut:?}", open.len());
+    }
+}
+
+/// With the painting on (F3), soldiers at the nearest view are left for the
+/// window to paint (`Renderer::figures`, `figure::Look::Soldier`; the owner,
+/// 2026-12-07), each with its own head and armour: a swordsman under an iron
+/// cap in mail, a bowman hooded with none, a militiaman bare-headed in
+/// leather. The frame is as it is without them; with the painting off it
+/// draws them.
+#[test]
+fn painted_soldiers_are_left_to_the_window() {
+    use ashenfort::render::figure::{Head, Look};
+    use ashenfort::render::{Camera, Frame, Renderer};
+    use ashenfort::sim::war::Duty;
+    let make = |soldiers: bool| {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.debug.instant_garrison = true;
+        let hall = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 64.5, y: 64.5, dx: 0.0, dy: 1.0 }).unwrap();
+        game.apply(Command::Hire(hall, 3, Arm::Militia)).unwrap();
+        for (k, (s, (arm, armour))) in game.soldiers.iter_mut().zip([(Arm::Sword, 2), (Arm::Bow, 0), (Arm::Militia, 1)]).enumerate() {
+            (s.x, s.y, s.arm, s.armour, s.duty) = (176.0 + 12.0 * k as f32, 190.0, arm, armour, Duty::Line);
+            s.kit_due.clear();
+        }
+        if !soldiers {
+            game.soldiers.clear();
+        }
+        game
+    };
+    let (empty, game) = (make(false), make(true));
+    assert_eq!(game.soldiers.len(), 3);
+    let cam = Camera { x: 190.0, y: 190.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        (frame.px, r.figures.iter().map(|f| f.look).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&game, false));
+    assert!(differ(&bare, &drawn) >= 24 && none.is_empty(), "unpainted, the frame drew {} pixels of them and left {} to the window", differ(&bare, &drawn), none.len());
+    let ((bare, _), (left, looks)) = (draw(&empty, true), draw(&game, true));
+    let want = [Look::Soldier { head: Head::Helm, armour: 2 }, Look::Soldier { head: Head::Hood, armour: 0 }, Look::Soldier { head: Head::Hair, armour: 1 }];
+    assert_eq!(looks, want, "painted, the window was given {looks:?}");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
+}
+
+/// With the painting on (F3), the dead at the nearest view are left for the
+/// window to paint, each its own parts (`figure::Look`; the owner,
+/// 2026-12-07): a plain skeleton, one of the armoured dead and the
+/// necromancer - its staff and its light too, which the frame draws without
+/// the painting. The frame is as it is without them.
+#[test]
+fn painted_dead_are_left_to_the_window() {
+    use ashenfort::render::figure::Look;
+    use ashenfort::render::{Camera, Frame, Renderer};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    let empty = Game::with_world(World::blank(256), 1);
+    let mut game = Game::with_world(World::blank(256), 1);
+    for (id, kind) in [DeadKind::Skeleton, DeadKind::Armoured, DeadKind::Necromancer].into_iter().enumerate() {
+        game.skeletons.push(Skeleton::new(id as u32 + 1, 116.0 + 12.0 * id as f32, 128.0, kind));
+    }
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        (frame.px, r.figures.iter().map(|f| f.look).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&game, false));
+    assert!(differ(&bare, &drawn) >= 24 && none.is_empty(), "unpainted, the frame drew {} pixels of them and left {} to the window", differ(&bare, &drawn), none.len());
+    let ((bare, _), (left, looks)) = (draw(&empty, true), draw(&game, true));
+    assert_eq!(looks, [Look::Skeleton, Look::Armoured, Look::Necromancer], "painted, the window was given {looks:?}");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
+}
+
+/// With the painting on (F3), the dead's beasts at the nearest view are
+/// left for the window to paint, each its picture (`figure::Beast`; the
+/// owner, 2026-12-07): a hound, one of the bloated dead, a crow over its
+/// shadow and a giant with its club. The frame is as it is without them;
+/// with the painting off it draws them.
+#[test]
+fn painted_beasts_of_the_dead_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    use ashenfort::sim::dead::{DeadKind, Skeleton};
+    let empty = Game::with_world(World::blank(256), 1);
+    let mut game = Game::with_world(World::blank(256), 1);
+    for (id, (kind, x)) in [(DeadKind::Hound, 100.0), (DeadKind::Bloated, 112.0), (DeadKind::Crow, 124.0), (DeadKind::Giant, 146.0)].into_iter().enumerate() {
+        game.skeletons.push(Skeleton::new(id as u32 + 1, x, 128.0, kind));
+    }
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        (frame.px, r.beasts.iter().map(|b| b.kind).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&game, false));
+    assert!(differ(&bare, &drawn) >= 60 && none.is_empty(), "unpainted, the frame drew {} pixels of them and left {} to the window", differ(&bare, &drawn), none.len());
+    let ((bare, _), (left, kinds)) = (draw(&empty, true), draw(&game, true));
+    assert_eq!(kinds, [figure::HOUND, figure::BLOATED, figure::CROW, figure::GIANT], "painted, the window was given {kinds:?}");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
+}
+
+/// With the painting on (F3), a hauler's horse cart and hand cart at the
+/// nearest view are left for the window to paint (`Renderer::beasts`,
+/// `render::cart`; the owner, 2026-12-06), each with what it carries - logs,
+/// or a heap in the good's colour - and the horse cart's horse: the frame is
+/// as it is without them. With it off, the frame draws them.
+#[test]
+fn painted_carts_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    use ashenfort::sim::npc::{Cargo, Npc};
+    let empty = Game::with_world(World::blank(256), 1);
+    let mut game = Game::with_world(World::blank(256), 1);
+    for (id, y, cart, cargo) in [(1, 120.0, 2, Cargo::Wood), (2, 136.0, 1, Cargo::Food)] {
+        let mut n = Npc::new(id, 140.0, y, -(CHILD_DAYS as i32) - 1, 1_000_000);
+        (n.cart, n.cargo, n.carry) = (cart, cargo, 4);
+        game.npcs.push(n);
+    }
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    let draw = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        (frame.px, r.beasts.iter().map(|b| (b.kind, b.load)).collect::<Vec<_>>())
+    };
+    let differ = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+    let ((bare, _), (drawn, none)) = (draw(&empty, false), draw(&game, false));
+    assert!(differ(&bare, &drawn) >= 60 && none.is_empty(), "unpainted, the frame drew {} pixels of them and left {none:?} to the window", differ(&bare, &drawn));
+    let ((bare, _), (left, beasts)) = (draw(&empty, true), draw(&game, true));
+    assert!(beasts.contains(&(figure::WAGON, Some(figure::WOOD_LOAD))) && beasts.contains(&(figure::HORSE, None)), "painted, the window was given {beasts:?}");
+    assert!(beasts.iter().any(|&(k, load)| k == figure::HAND_CART && load.is_some_and(|c| c != figure::WOOD_LOAD)), "painted, the window was given {beasts:?}");
+    assert_eq!(differ(&bare, &left), 0, "painted, the frame still drew them");
+}
+
 /// With the painting on (F3), a coal seam and an iron vein are holes in the
 /// frame as the rock beside them is, marked for the window to paint as the
 /// rock with its veins through it (`Renderer::land` 21 and 22, the rock 1).
@@ -16327,6 +17041,38 @@ fn painted_coal_and_iron_are_left_to_the_window() {
     };
     assert_eq!(draw(true), [(0, 21), (0, 1), (0, 22)], "painted");
     assert!(draw(false).iter().all(|&(alpha, _)| alpha != 0), "unpainted: {:?}", draw(false));
+}
+
+/// With the painting on (F3), near, a field's crop is tilled soil for the
+/// window to paint, whatever the crop and however grown (`Renderer::land`
+/// 9): its plants are the window's, one by one. From `FIELD_ZOOM` out it is
+/// its own tiled picture (ripe wheat 11, growing potatoes 14); stubble is
+/// 12 at every zoom.
+#[test]
+fn painted_crops_near_are_tilled_soil_for_the_window() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    let mut game = Game::with_world(World::blank(256), 1);
+    // (Each a patch larger than a far frame pixel.)
+    for (x0, cover) in [(96, WHEAT * 8 + 7), (120, POTATO * 8 + 4), (144, C_STUBBLE)] {
+        for y in 120..136 {
+            for x in x0..x0 + 16 {
+                game.world.set_field(x, y, cover);
+            }
+        }
+    }
+    let draw = |zoom: i32| {
+        let cam = Camera { x: 128.0, y: 128.0, zoom };
+        let mut r = Renderer::new();
+        r.painted = true;
+        let mut frame = Frame::new(96, 96);
+        r.render(&game, &cam, &mut frame, 0.0);
+        let (ox, oy) = cam.origin(96, 96);
+        let at = |x: i32| (((128 - oy) / zoom) * 96 + (x - ox) / zoom) as usize;
+        [104, 128, 152].map(|x| (frame.px[at(x)][3], r.land[at(x)]))
+    };
+    assert_eq!(draw(1), [(0, 9), (0, 9), (0, 12)], "near");
+    assert_eq!(draw(2), [(0, 9), (0, 9), (0, 12)], "a step out");
+    assert_eq!(draw(FIELD_ZOOM), [(0, 11), (0, 14), (0, 12)], "from afar");
 }
 
 /// With the painting on (F3), a site going up is its building's picture as
@@ -16356,4 +17102,381 @@ fn a_painted_site_rises_with_its_work() {
     game.buildings[id].as_mut().unwrap().built = true;
     game.buildings[id].as_mut().unwrap().progress = work;
     assert_eq!(draw(&game).0, Some(1.0), "finished");
+}
+
+/// The line between two farms' land is no ruler's (the owner, 2026-12-06:
+/// "none straight lines close to straight but it it is manual work not
+/// industry"): it wanders, up to the bend either way - and still splits the
+/// land: no pixel two farms', each farm's land in one piece, and the same
+/// asked the short way (`owns`) as the long (`owns_bent`).
+#[test]
+fn the_line_between_two_farms_land_wanders_and_still_splits_it() {
+    use ashenfort::sim::land::owns_bent;
+    let (a, b, c) = ((200.5, 256.5), (290.5, 256.5), (245.5, 330.5));
+    // (A point is moved less than BORDER_BEND along each axis.)
+    let (ruled, reach) = (245.5, BORDER_BEND * 1.42 + 1.0);
+    let (mut least, mut most) = (f32::MAX, f32::MIN);
+    for y in 150..360 {
+        let (mut turns, mut was) = (0, true);
+        for x in 120..370 {
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            let (mine, theirs) = (owns(a.0, a.1, &[b], px, py), owns(b.0, b.1, &[a], px, py));
+            assert!(!(mine && theirs), "({x}, {y}) is both farms'");
+            assert_eq!(mine, owns_bent(a.0, a.1, &[b], px, py), "the short way and the long at ({x}, {y})");
+            assert_eq!(theirs, owns_bent(b.0, b.1, &[a], px, py), "the short way and the long at ({x}, {y})");
+            assert!(if mine { px < ruled + reach } else { px > ruled - reach }, "({x}, {y}): further past the ruler's line than the bend");
+            if mine != was {
+                (turns, was) = (turns + 1, mine);
+                (least, most) = (least.min(px), most.max(px));
+            }
+        }
+        assert_eq!(turns, 1, "row {y}: one farm's land, then the other's - no island of either in the other's");
+    }
+    assert!(most - least >= 4.0, "the line wanders: it crosses the rows between {least} and {most}");
+    // Three farms: still no pixel two farms', and hardly one nobody's.
+    let (farms, mut nobodys) = ([a, b, c], 0);
+    for y in 150..420 {
+        for x in 120..370 {
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            let owners = (0..3).filter(|&k| owns(farms[k].0, farms[k].1, &[farms[(k + 1) % 3], farms[(k + 2) % 3]], px, py)).count();
+            assert!(owners <= 1, "({x}, {y}) is {owners} farms'");
+            nobodys += (owners == 0) as u32;
+        }
+    }
+    assert!(nobodys <= 4, "{nobodys} pixels as near two barns as each other");
+    // A farm alone owns all it is asked about.
+    assert!(owns(a.0, a.1, &[], 900.5, 12.5));
+}
+
+/// A wheat farm's potatoes are sown on one side of its barn, and the line
+/// where its two crops meet wanders as the line between two farms' land
+/// does (`land::bent`): no ruler's, and never further from it than the bend.
+#[test]
+fn a_farms_two_crops_meet_along_a_line_that_wanders() {
+    let mut game = bare_game(2);
+    game.place_built(pose(Kind::TownHall, 200.0, 256.0, 1.0, 0.0)).unwrap();
+    game.place_built(pose(Kind::House, 250.0, 220.0, 0.0, 1.0)).unwrap();
+    game.place_built(pose(Kind::House, 250.0, 290.0, 0.0, -1.0)).unwrap();
+    let farm = game.place_built(pose(Kind::Farm, 330.0, 256.0, -1.0, 0.0)).unwrap();
+    // Wheat, and potatoes on the side below the barn - chosen for it.
+    let sweep = game.buildings[farm as usize].as_mut().unwrap().sweep.as_mut().unwrap();
+    (sweep.crop, sweep.second) = (WHEAT, Some((POTATO, 0.0, 1.0)));
+    sweep.chosen(0);
+    run(&mut game, 5 * DAY_TICKS);
+    let w = &game.world;
+    let (mut sown, mut over) = ([0u32; 2], 0);
+    for y in 0..w.size {
+        for x in 0..w.size {
+            let cover = w.cover[w.idx(x, y)];
+            if !is_crop(cover) {
+                continue;
+            }
+            let below = ashenfort::sim::land::bent(x as f32, y as f32).1 > 256.0;
+            assert_eq!(crop_of(cover), if below { POTATO } else { WHEAT }, "at ({x}, {y})");
+            sown[below as usize] += 1;
+            // (On the other side of the ruler's line: no further than the bend.)
+            if below != (y as f32 > 256.0) {
+                over += 1;
+                assert!((y as f32 - 256.0).abs() <= BORDER_BEND + 1.0, "({x}, {y}) is further past the ruler's line than the bend");
+            }
+        }
+    }
+    assert!(sown[0] > 150 && sown[1] > 150, "both crops sown: {sown:?}");
+    assert!(over >= 20, "the line wanders: {over} pixels sown on the other side of the ruler's");
+}
+
+/// A site is staked out (the owner, 2026-12-06: a building going up had no
+/// edge to see): a dashed cord round its footprint, a pixel outside it, in
+/// both looks - painted, smooth lines and stakes handed to the window
+/// (`render::Smooth`, since 2026-12-08), none of it in the frame - and none
+/// once it stands.
+#[test]
+fn a_site_is_staked_out_till_it_stands() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    let mut game = Game::with_world(World::blank(256), 1);
+    (game.autonomy, game.locks_off) = (false, true);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 60.5, y: 60.5, dx: 0.0, dy: 1.0 }).unwrap();
+    let pose = Pose { mirror: false, span: 0, kind: Kind::Warehouse, x: 128.5, y: 128.5, dx: 0.0, dy: 1.0 };
+    let id = game.place(pose).unwrap() as usize;
+    let cam = Camera { x: 128.0, y: 128.0, zoom: 1 };
+    // (The frame, and painted, how long the cord handed to the window is
+    // in frame pixels and how many pieces its stakes are.)
+    let draws = |game: &Game, painted: bool| {
+        let mut r = Renderer::new();
+        r.painted = painted;
+        let mut frame = Frame::new(96, 96);
+        r.render(game, &cam, &mut frame, 0.0);
+        let cord: f32 = r.smooth.edges.iter().map(|(l, ..)| (l[2] - l[0]).hypot(l[3] - l[1])).sum();
+        (frame, cord, r.smooth.fills.len())
+    };
+    let draw = |game: &Game, painted: bool| draws(game, painted).0;
+    // The ring a pixel outside the footprint, as the frame has it.
+    let ring = |f: &Frame| {
+        let mut px = Vec::new();
+        pose.pixels(1.0, |x, y, _, _| {
+            if !pose.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0) {
+                px.push(f.px[((y - 80) * 96 + x - 80) as usize]);
+            }
+        });
+        px
+    };
+    // Painted, the cord is the window's, smooth: none of it in the frame,
+    // and dashed round the ring - two pixels in three - with a stake (two
+    // triangles) at each of its corners.
+    let cord = |f: &Frame| ring(f).iter().filter(|p| p[3] == 200).count();
+    let ((painted, length, stakes), all) = (draws(&game, true), ring(&draw(&game, true)).len());
+    assert_eq!(cord(&painted), 0, "painted, no cord in the frame");
+    assert!(length * 2.0 >= all as f32 && length < all as f32, "a dashed cord round the site, painted: {length:.0} pixels long, the ring {all}");
+    assert!(stakes >= 8, "a stake at each corner, painted: {stakes} pieces");
+    // The pixel look: the same pixels changed, against the frame with it built.
+    let site = draw(&game, false);
+    game.buildings[id].as_mut().unwrap().built = true;
+    assert_eq!(draws(&game, true).1, 0.0, "none once it stands");
+    let built = draw(&game, false);
+    let changed = ring(&site).iter().zip(ring(&built)).filter(|(a, b)| **a != *b).count();
+    assert!(changed * 2 >= all, "a cord round the site in the pixel look: {changed} of {all} pixels of the ring differ");
+}
+
+/// With the painting on (F3), a painted building's fire - a fire pit's, a
+/// forge's, a smelter's, an oven's - is its picture's own: the frame leaves
+/// its embers and the ash of its plan (a fire's bed, a forge's soot) open,
+/// where it drew them as pixels before 2026-12-08. Ash a fire has charred a
+/// building to stays the frame's. With the painting off it draws them all.
+#[test]
+fn painted_fires_are_the_pictures_own() {
+    use ashenfort::render::{Camera, Frame, Renderer};
+    use ashenfort::world::{M_ASH, M_EMBER};
+    for kind in [Kind::FirePit, Kind::Smithy, Kind::Smelter, Kind::Bakery] {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.place_built(pose(Kind::TownHall, 40.0, 40.0, 0.0, 1.0)).unwrap();
+        let at = game.place_built(pose(kind, 128.5, 128.5, 0.0, -1.0)).unwrap();
+        let draw = |game: &Game, painted: bool| {
+            let mut r = Renderer::new();
+            r.painted = painted;
+            let mut frame = Frame::new(128, 128);
+            r.render(game, &Camera { x: 128.0, y: 128.0, zoom: 1 }, &mut frame, 0.0);
+            frame.px
+        };
+        let p = game.buildings[at as usize].as_ref().unwrap().pose;
+        // (Not its work floor's: a smithy's coal by the forge is the yard's.)
+        let floor = p.floor_part().map(|k| p.parts()[k]);
+        let mut fire = Vec::new();
+        p.pixels(0.0, |x, y, u, v| {
+            let m = game.world.cover[game.world.idx(x as usize, y as usize)];
+            if (m == M_EMBER || m == M_ASH) && !floor.is_some_and(|f| f.holds(u, v, 0.0)) {
+                fire.push(((y - 64) as usize * 128 + (x - 64) as usize, (x, y)));
+            }
+        });
+        assert!(!fire.is_empty(), "{kind:?}: no embers or ash in its plan");
+        let (plain, left) = (draw(&game, false), draw(&game, true));
+        // (Open: a hole, or one with a shade blended onto it - never solid.)
+        let shut: Vec<_> = fire.iter().filter(|&&(i, _)| !(plain[i][3] == 255 && left[i][3] < 200)).map(|&(i, (x, y))| (x, y, game.world.cover[game.world.idx(x as usize, y as usize)], plain[i][3], left[i][3])).collect();
+        assert!(shut.is_empty(), "{kind:?}: the frame did not leave its fire open: {shut:?} of {}", fire.len());
+        // (Charred: a pixel of its roof turned to ash stays the frame's.)
+        let mut roof = None;
+        p.pixels(0.0, |x, y, _, _| {
+            let i = game.world.idx(x as usize, y as usize);
+            if roof.is_none() && game.world.cover[i] != M_EMBER && game.world.cover[i] != M_ASH && ashenfort::world::stands_up(game.world.cover[i]) {
+                roof = Some((x, y));
+            }
+        });
+        let (x, y) = roof.unwrap();
+        let i = game.world.idx(x as usize, y as usize);
+        game.world.cover[i] = M_ASH;
+        let charred = draw(&game, true);
+        assert_ne!(charred[(y - 64) as usize * 128 + (x - 64) as usize][3], 0, "{kind:?}: charred ash left open");
+    }
+}
+
+/// With the painting on (F3), at the nearest view, a charcoal kiln is left
+/// to the window (2026-12-08): its wood stacked, earthed over and burning,
+/// and its coal a loose heap tinted to it - none of it the frame's pixels;
+/// with the painting off the frame draws it.
+#[test]
+fn painted_kilns_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    for (state, want) in [(0, figure::THING_KILN_WOOD), (1, figure::THING_KILN_MOUND), (2, figure::GOOD_HEAP)] {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.place_built(pose(Kind::TownHall, 40.0, 40.0, 0.0, 1.0)).unwrap();
+        let at = game.place_built(pose(Kind::CharcoalBurner, 128.5, 140.5, 0.0, 1.0)).unwrap();
+        let b = game.buildings[at as usize].as_mut().unwrap();
+        match state {
+            0 => b.input = KILN_WOOD as u8,
+            1 => b.kiln = 500,
+            _ => b.stored = KILN_COAL as u8,
+        }
+        let (kx, ky) = b.pose.world(0.0, -17.0);
+        let draw = |painted: bool| {
+            let mut r = Renderer::new();
+            r.painted = painted;
+            let mut frame = Frame::new(128, 128);
+            r.render(&game, &Camera { x: 128.0, y: 128.0, zoom: 1 }, &mut frame, 0.0);
+            (frame.px, r.beasts.iter().filter(|b| b.kind == figure::GOOD).map(|b| (b.pick, b.x, b.y)).collect::<Vec<_>>())
+        };
+        let ((plain, none), (left, given)) = (draw(false), draw(true));
+        assert!(none.is_empty(), "{state}: unpainted, {none:?} were given the window");
+        assert!(given.iter().any(|&(p, x, y)| p == want && (x - kx).abs() < 0.5 && (y - ky).abs() < 0.5), "{state}: painted, the window was given {given:?}");
+        // (Its middle: the frame's pixel unpainted, left as it lies painted.)
+        let i = (ky as usize - 64) * 128 + (kx as usize - 64);
+        assert_ne!(plain[i], left[i], "{state}: the frame drew the kiln over the painting");
+    }
+}
+
+/// With the painting on (F3), at the nearest view, a yard's rail of planks
+/// and a work floor's split rail are left to the window side by side
+/// (`figure::RAIL`), and what stands on a smithy's, a weaponsmith's and a
+/// smelter's work floor (`figure::THING`; 2026-12-08): the frame leaves
+/// their pixels open. With the painting off it draws them.
+#[test]
+fn painted_rails_and_work_floors_are_left_to_the_window() {
+    use ashenfort::render::{figure, Camera, Frame, Renderer};
+    let cases = [
+        (Kind::Yard, 4, false, vec![]),
+        (Kind::StorageYard, 4, false, vec![]),
+        (Kind::Smithy, 2, true, vec![figure::THING_TROUGH, figure::THING_TOOL_RACK, figure::GOOD_HEAP]),
+        (Kind::Weaponsmith, 2, true, vec![figure::THING_TROUGH, figure::THING_GRINDSTONE, figure::THING_MAIL_STAND]),
+        (Kind::Smelter, 2, true, vec![figure::GOOD_HEAP]),
+        (Kind::Carpenter, 2, true, vec![]),
+    ];
+    for (kind, sides, split, want) in cases {
+        let mut game = Game::with_world(World::blank(256), 1);
+        game.place_built(pose(Kind::TownHall, 40.0, 40.0, 0.0, 1.0)).unwrap();
+        let at = game.place_built(pose(kind, 128.5, 128.5, 0.0, 1.0)).unwrap();
+        let draw = |painted: bool| {
+            let mut r = Renderer::new();
+            r.painted = painted;
+            let mut frame = Frame::new(128, 128);
+            r.render(&game, &Camera { x: 128.0, y: 128.0, zoom: 1 }, &mut frame, 0.0);
+            (frame.px, r.beasts.clone())
+        };
+        let ((plain, none), (left, given)) = (draw(false), draw(true));
+        assert!(none.is_empty(), "{kind:?}: unpainted, the window was given some");
+        let rails: Vec<_> = given.iter().filter(|b| b.kind == figure::RAIL).collect();
+        assert_eq!(rails.len(), sides, "{kind:?}: its rail's sides");
+        assert!(rails.iter().all(|b| (b.pick == 1) == split && b.lift > 3.0), "{kind:?}: a rail the wrong kind or short");
+        let things: Vec<u8> = given.iter().filter(|b| b.kind == figure::THING).map(|b| b.pick).collect();
+        assert!(want.iter().all(|w| things.contains(w)), "{kind:?}: the window was given {things:?}, not all of {want:?}");
+        let p = game.buildings[at as usize].as_ref().unwrap().pose;
+        let mut shut = Vec::new();
+        p.rails(|x, y, _, _, _, _| {
+            let i = (y - 64) as usize * 128 + (x - 64) as usize;
+            if !(plain[i][3] == 255 && left[i][3] < 200) {
+                shut.push((x, y));
+            }
+        });
+        assert!(shut.is_empty(), "{kind:?}: the frame did not leave its rail open at {shut:?}");
+    }
+}
+
+/// Fuel for the house still carried by day - the evening's walk home cut
+/// short - goes home and into the house; before (the owner's save,
+/// 2026-12-10) a store would not take it and the villager was sent to one
+/// with it over and over, turning round at its door all day.
+#[test]
+fn a_home_load_carried_by_day_goes_home() {
+    let mut game = bare_game(91);
+    game.clock.tick = (DAY_TICKS as f32 * 0.45) as u64;
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let yard = game.place_built(pose(Kind::StorageYard, 330.0, 300.0, 0.0, -1.0)).unwrap();
+    let house = game.place_built(pose(Kind::House, 160.0, 320.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(2);
+    game.set_stock(Cargo::Food, 200);
+    run(&mut game, 1);
+    let door = game.buildings[yard as usize].as_ref().unwrap().door_px();
+    let k = game.npcs.iter().position(|n| n.adult(game.clock.day())).expect("a grown-up");
+    game.npcs[k].home = house;
+    game.buildings[house as usize].as_mut().unwrap().input = 0;
+    let n = &mut game.npcs[k];
+    (n.x, n.y, n.at, n.dest, n.state, n.timer) = (door.0, door.1, yard, yard, ashenfort::sim::npc::State::Wait, 0);
+    (n.cargo, n.carry, n.home_load, n.drop) = (Cargo::Wood, 10, true, u16::MAX);
+    n.path.clear();
+    run(&mut game, DAY_TICKS / 6);
+    let n = &game.npcs[k];
+    assert!(n.carry == 0 && !n.home_load, "still carrying {} {:?} home ({:?})", n.carry, n.cargo, n.state);
+    assert!(game.buildings[house as usize].as_ref().unwrap().input > 0, "the wood in the house");
+}
+
+/// A neighbour's loose things - its barrels, crates and stacks - are built
+/// over, not in the way (the owner, 2026-12-10: "boxes should be buildable
+/// areas still"); its body never is. Pulled down again, the new building
+/// gives the things back; the old one pulled down leaves no hole in the
+/// new.
+#[test]
+fn loose_things_are_built_over_and_given_back() {
+    let mut game = bare_game(92);
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    let mut found = None;
+    'kinds: for kind in [Kind::Carpenter, Kind::Bakery, Kind::Brewery, Kind::Tannery, Kind::Smithy, Kind::Weaver] {
+        let mut g = bare_game(92);
+        g.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+        let old = g.place_built(pose(kind, 300.5, 300.5, 0.0, 1.0)).unwrap();
+        let body = g.buildings[old as usize].as_ref().unwrap().pose;
+        for dy in -50..=50 {
+            for dx in -50..=50 {
+                for (ux, uy) in [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)] {
+                    let p = pose(Kind::Market, 300.5 + dx as f32, 300.5 + dy as f32, ux, uy);
+                    let loose = p.clutter_round(&g.world, &g.buildings);
+                    let mut on_loose = None;
+                    let mut on_body = false;
+                    p.pixels(0.0, |x, y, _, _| {
+                        on_body |= body.contains(x as f32 + 0.5, y as f32 + 0.5, 1.0);
+                        if loose.contains(&(x, y)) {
+                            on_loose = Some((x, y));
+                        }
+                    });
+                    if let (Some(px), false) = (on_loose, on_body) {
+                        if g.check_place(&p).is_ok() {
+                            found = Some((kind, p, px));
+                            game = g;
+                            break 'kinds;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let (kind, p, (x, y)) = found.expect("a market fits over some building's loose things");
+    let i = game.world.idx(x as usize, y as usize);
+    let thing = game.world.cover[i];
+    let new = game.place_built(p).unwrap();
+    assert!(game.world.cover[i] >= C_BUILDING && game.world.cover[i] != thing || p.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0), "{kind:?}'s thing built over");
+    let held: Vec<(i32, i32)> = {
+        let mut v = Vec::new();
+        p.pixels(0.0, |x, y, _, _| if game.world.cover[game.world.idx(x as usize, y as usize)] >= C_BUILDING { v.push((x, y)) });
+        v
+    };
+    // The market pulled down: the thing back.
+    game.apply(Command::Bulldoze(p.x, p.y)).unwrap();
+    run(&mut game, 1);
+    assert!(game.buildings[new as usize].as_ref().is_none_or(|b| b.kind() != Kind::Market), "pulled down");
+    assert_eq!(game.world.cover[i], thing, "{kind:?}'s thing given back");
+    // Built over again, and the old one pulled down: the market whole.
+    game.place_built(p).unwrap();
+    let old = game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.kind() == kind)).unwrap();
+    let at = game.buildings[old].as_ref().unwrap().pose;
+    game.apply(Command::Bulldoze(at.x, at.y)).unwrap();
+    run(&mut game, 1);
+    let holes: Vec<_> = held.iter().filter(|&&(x, y)| game.world.cover[game.world.idx(x as usize, y as usize)] < C_BUILDING).collect();
+    assert!(holes.is_empty(), "the market holed at {holes:?}");
+}
+
+/// A building may stand on part of a neighbour's door cell, so long as the
+/// door's step stays open and the cell walkable (the owner, 2026-12-10);
+/// on the step itself it may not.
+#[test]
+fn a_building_may_come_up_to_a_door_but_not_onto_its_step() {
+    let mut game = bare_game(93);
+    game.place_built(pose(Kind::TownHall, 100.0, 100.0, 0.0, 1.0)).unwrap();
+    let h = game.place_built(pose(Kind::House, 300.5, 300.5, 0.0, 1.0)).unwrap();
+    let door = game.buildings[h as usize].as_ref().unwrap().door;
+    let (dx, dy) = (door.0 as f32, door.1 as f32);
+    let cell = |x: f32| (x as i32 / CELL as i32 * CELL as i32) as f32;
+    // A fire pit (round, 7 px across) to the door's side: its edge on the
+    // door cell's far column, then on the step.
+    let r = pose(Kind::FirePit, 0.0, 0.0, 0.0, 1.0).radius();
+    let near = pose(Kind::FirePit, cell(dx) + CELL as f32 - 0.5 + r, dy, 0.0, 1.0);
+    assert!(near.contains(cell(dx) + CELL as f32 - 0.5, dy, 0.0) || near.contains(cell(dx) + CELL as f32 - 0.5, dy + 1.0, 0.0), "the pit reaches onto the door cell");
+    assert_ne!(game.check_place(&near), Err("BLOCKS A DOOR"), "on the cell's far column: allowed");
+    let onto = pose(Kind::FirePit, dx, dy + r - 0.5, 0.0, 1.0);
+    assert_eq!(game.check_place(&onto), Err("BLOCKS A DOOR"), "on its step: refused");
 }

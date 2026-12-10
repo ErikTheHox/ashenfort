@@ -79,6 +79,46 @@ with your session's id while you work on it, and strike it through (with the PR)
     yards, barns, producing buildings").~~ (2026-12-06: Tab sets the figure and types the one below,
     Shift and Tab the one above, round; the statistics, stores' targets, workshops' orders, the debug
     tools' wave; this PR)
+35. ~~**Smoke's tail still like a shadow** (2026-12-06: "the smoke still have some artifact of shadow like
+    properties before disaperaing").~~ (2026-12-06: the tail fades to a pale grey, 206 not 140, a haze
+    over the ground in both looks; this PR)
+36. ~~**Faster far zooms: the fog of war on the graphics card** (2026-12-06: "reserch how we can do the render
+    better, how can we render the world faster" - "do toyr recomendations and continue"). Phase 1 of the
+    render research's option 1; clouds and light after.~~ (2026-12-06: the fog drawn by the window's
+    shader, `--cpu-fog` to compare; 1.5 to 2.5 ms off the processor far out on 4 cores; clouds and
+    light not drop-ins, `performance-plan.md`; #352)
+37. ~~**Checkbox border as the buttons'** (2026-12-06: "the white in the checkboxes feals wrong can you
+    change the border to have the smae border color as the buttons"; chose bronze, gold on hover).~~
+    (2026-12-06: the buttons' bronze rim, warm gold when pointed at; #356)
+38. ~~**A shadow with nothing to cast it**, painted, by night and day (2026-12-05: "se this shadoe at
+    the center of the picture"; 2026-12-06: "still some shadow artifact on the running game").~~
+    (2026-12-06: a puff of smoke in its last moment, blended at no alpha, lit the painting under it
+    by its grey; such a blend now changes nothing; this PR)
+39. **The painted world at 4K** (2026-12-06: "this is the frame rate on a high zoom right now" - 7 a
+    second at 1x on 3840 x 2070 - "continue with the improvments you can think of"). The land's
+    textures worked out faster and kept while the view stands still, STATS' PAINTING row (this PR);
+    next, by what PAINTING shows on the owner's PC: the land's shares and the light worked out by the
+    graphics card. **The plan** (2026-12-06: "i want the high resolution perfect pixel look for
+    everything ... induvidual crops, same for trees ... "LOD" levels", "go all out"):
+    `painted-far-plan.md` - ~~A, nothing worked out beyond the map's edge~~ (#373); B, the standing
+    world kept on the graphics card in pieces - ~~the trees~~ (2026-12-06: 28 to 140 ms of a frame
+    to 2; the woods from afar now the same trees, the shadows cast by the card), the ground next;
+    C, the light by the card; D, what moves; E, fields as single plants.
+40. **Painted fields plant by plant** (2026-12-06: "The farms are strange, they look like I-frame that
+    the farm fields are not part of this world. can we go back to handle more like individual plants or
+    how does the houses do it" - "none straight lines close to straight but it it is manual work not
+    industry" - "same goes for hoses farms": the kitchen gardens). ~~Step 1: each crop's plants drawn one
+    by one in rows along the farm that wander, the kitchen gardens' rows wandering too (painted look
+    only, plants cut from today's field pictures).~~ (2026-12-06: near, plants on tilled earth, stubble
+    strewn on reaped land; from 4 world pixels to a frame pixel out the tiled pictures blurred to their
+    colour, my own choice; `painted-plan.md`, `painted/field_plants*.png`; #368) ~~Step 2: the
+    straight borders between two farms' land and between a farm's two crops bent (the game's rules,
+    both looks).~~ (2026-12-06: the line wanders up to 9 px either way over 40 px or so, my own
+    figures; `farm-borders/README.md`)
+41. **A faint band beyond the map's edge** (seen 2026-12-06 while measuring, not asked): the fog of
+    war is taken from the nearest square of the map, so where the map's edge is explored the dark
+    beyond it shows unfogged, a slightly lighter band out to the screen's edge from far out. Make
+    all of it beyond the edge as dark as the unexplored.
 
 The owner's choices for the interface (2026-11-20): the mock-up's screens (top bar, time
 controls, build tabs, left buttons, minimap) in one go; the left buttons open the town screen,

@@ -2,7 +2,7 @@
 //! visual: none of this feeds back into the simulation.
 
 use super::{Camera, Frame};
-use crate::config::MAX_SMOKE;
+use crate::config::{MAX_SMOKE, SMOKE_PALE};
 use crate::rng::{hash01, hash2, smoothstep, Rng};
 use crate::sim::building::Kind;
 use crate::sim::Game;
@@ -251,8 +251,12 @@ impl Particles {
             let (fx, fy) = cam.to_frame(frame.w, frame.h, p.x, p.y);
             let r = if p.tint.is_some() { ((0.8 + t * 3.0) / z).max(0.6) } else { ((1.2 + t * 5.5) / z).max(0.6) };
             let alpha = ((1.0 - t).powf(1.3) * if p.tint.is_some() { 90.0 } else { 150.0 }) as u32;
-            // Dark where it leaves the fire, paler as it thins.
-            let g = 56.0 + t.sqrt() * 84.0;
+            // Dark where it leaves the fire, paler as it thins: pale
+            // enough at its end to lie over sunlit ground as a haze, not
+            // darken it as a shadow would (the owner, 2026-12-06: "the smoke
+            // still have some artifact of shadow like properties before
+            // disaperaing"; it ended at 140, darker than the painted grass).
+            let g = 56.0 + t.sqrt() * SMOKE_PALE;
             let color = p.tint.unwrap_or([g as u8, (g * 0.97) as u8, (g * 0.94) as u8]);
             let ir = r.ceil() as i32;
             for dy in -ir..=ir {

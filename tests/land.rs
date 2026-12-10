@@ -355,13 +355,15 @@ fn a_valley_has_side_gorges_beside_its_mouth() {
 /// resources within 100 px of the map's edge): on every layout and map
 /// size a node of each of the five ores out of the opening and within the
 /// villagers' mine search of the start, a mine of its kind placed on each;
-/// and no node within NODE_EDGE of the edge.
+/// and no node within NODE_EDGE of the edge. (One seed a size since
+/// 2026-12-07, the owner's, for a quicker test run - seven till then: lake
+/// land, plains and the fjord coast, as the seven had.)
 #[test]
 fn every_ore_on_the_home_hills() {
     use ashenfort::config::{HOME_ROCK, MAP_SIZES, MINE_SEARCH, NODE_EDGE};
     use ashenfort::sim::{Game, Setup};
     let mines = [(Kind::Mine, G_ROCK), (Kind::CoalMine, G_COAL), (Kind::IronMine, G_IRON), (Kind::SulphurMine, ORE_SULPHUR), (Kind::CrystalMine, ORE_CRYSTAL)];
-    for (size, seeds) in [(MAP_SIZES[0], 1..=4u64), (MAP_SIZES[1], 5..=6), (MAP_SIZES[2], 7..=7)] {
+    for (size, seeds) in [(MAP_SIZES[0], 1..=1u64), (MAP_SIZES[1], 5..=5), (MAP_SIZES[2], 7..=7)] {
         for layout in LAYOUTS {
             for seed in seeds.clone() {
                 let mut game = Game::start(&Setup { layout, size, seed, wave_later: 0 });

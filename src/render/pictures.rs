@@ -147,7 +147,7 @@ pub struct Placed {
 /// game") - not a wall's, stakes' or a gatehouse's, laid along their line.
 pub fn placed(b: &Building) -> Option<Placed> {
     let p = b.pose;
-    let built = if b.built { 1.0 } else if p.kind.laid() { return None } else { (b.progress as f32 / p.kind.build_work().max(1) as f32).clamp(0.0, 1.0) };
+    let built = if b.built { 1.0 } else if p.kind.laid() { return None } else { (b.progress as f32 / p.build_work().max(1) as f32).clamp(0.0, 1.0) };
     let (form, flip) = if p.kind == Kind::House { p.house_shape() } else { (p.layout(), false) };
     let picture = PICTURES.iter().position(|q| q.kind == p.kind && q.form == form && q.roof.is_none_or(|r| r == b.style))?;
     // What lay at (sx, sy) from the pose in the picture lies at

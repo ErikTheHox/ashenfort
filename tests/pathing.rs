@@ -34,6 +34,12 @@ enum Scene {
     Stream,
     /// A stream's thin top (ditch) from top to bottom, 6 px: waded.
     Ditch,
+    /// A stream a pixel across, from top to bottom through a band of rock
+    /// (x 440-584): too thin to shut the walking grid's cells, waded all
+    /// the same (till 2026-12-07 the dead and soldiers were led over it
+    /// and stood on its bank - the owner's save, a lair's dead chasing
+    /// bowmen over such a stream).
+    Rill,
     /// A river from top to bottom, 24 px of water, bridged at y 250.
     River,
     /// The river with no bridge: waded (soldiers since 2026-12-05).
@@ -78,6 +84,13 @@ fn paint(scene: Scene, world: &mut World) {
             for y in 0..n {
                 for x in 510..514 {
                     set(x, y, G_WATER);
+                }
+            }
+        }
+        Scene::Rill => {
+            for y in 0..n {
+                for x in 440..584 {
+                    set(x, y, if x == 512 { G_WATER } else { G_ROCK });
                 }
             }
         }
@@ -551,8 +564,34 @@ fn attack(scene: Scene) -> Result<(), String> {
 /// soldiers on attack go over to the dead and put them down.
 #[test]
 fn soldiers_and_the_dead_cross_every_ground() {
-    let bad: Vec<String> = [Scene::Ridge, Scene::Lake, Scene::Stream, Scene::Ditch, Scene::River, Scene::All].into_iter().flat_map(scene_checks).collect();
+    let bad: Vec<String> = [Scene::Ridge, Scene::Lake, Scene::Stream, Scene::Ditch, Scene::Rill, Scene::River, Scene::All].into_iter().flat_map(scene_checks).collect();
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The dead chase soldiers over a stream a pixel across (`Scene::Rill`):
+/// swordsmen holding west of it, a giant and skeletons raised east of it,
+/// 50 px off - they come over to them and strike. (Till 2026-12-07 the
+/// way straight at their prey stopped on its bank: the water was waded only
+/// in a cell the stream shut, and one pixel of it shuts none. The owner's
+/// save: a lair's giants and skeletons in a heap on such a stream, shot
+/// at by bowmen they could not reach.)
+#[test]
+fn the_dead_chase_soldiers_over_a_stream_a_pixel_across() {
+    use ashenfort::sim::war::Order;
+    let mut game = scene_game(Scene::Rill, 11);
+    let ids = army(&mut game, 15, 0);
+    morning(&mut game);
+    march(&mut game, ids[0], (470.0, 512.0), 2_500);
+    game.apply(Command::Order(ids[0], Order::Hold)).unwrap();
+    raise(&mut game, (560.0, 500.0), &[(DeadKind::Giant, 1), (DeadKind::Skeleton, 6)]);
+    let (mut over, mut struck) = (0, false);
+    for _ in 0..900 {
+        game.tick();
+        over = over.max(game.skeletons.iter().filter(|d| d.x < 510.0).count());
+        struck |= game.skeletons.iter().any(|d| d.striking && d.x < 512.0);
+    }
+    let at: Vec<(i32, i32)> = game.skeletons.iter().map(|d| (d.x as i32, d.y as i32)).collect();
+    assert!(over >= 5 && struck, "the dead came over the stream to the swordsmen: {over} over at the most, striking {struck}; still standing at {at:?}");
 }
 
 /// The dead and soldiers wade a river, but not a lake (the owner,

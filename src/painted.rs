@@ -11,23 +11,36 @@
 //! shadows) and fogged as the frame is (`render::fog`). The frame is drawn
 //! over it as it always is.
 
-use ashenfort::config::{FIELD_TILE, FOG_LIGHT, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, ORE_FADE, ORE_TILE, PAINTED_CROWN, PAINTED_TILE, SEASON_DAYS, SIGHT_CELL, TREE_CELL, TREE_R_STEP};
+use ashenfort::config::{FIELD_TILE, FIELD_ZOOM, FOREST_TILE, FOREST_ZOOM, IN_BROWSER, LOGS_DAYS, ORE_FADE, ORE_TILE, PAINTED_CROWN, PAINTED_TILE, SEASON_DAYS, TREE_CELL, TREE_R_STEP};
 use ashenfort::render::palette::Pal;
 use ashenfort::render::pictures::PICTURES;
-use ashenfort::render::{palette, Camera, Frame, Renderer, Strip};
-use ashenfort::sim::building::{Kind, Pose};
+use ashenfort::render::{on_map, palette, rows_at_once, Camera, Frame, Renderer, Strip};
+use ashenfort::sim::building::{Kind, Pose, BRIDGE_HALF_WIDE};
 use ashenfort::sim::wall;
-use ashenfort::rng::{hash2, smoothstep};
-use ashenfort::time::Clock;
+use ashenfort::rng::{hash2, smoothstep, vnoise};
+use ashenfort::time::{garden_plant, Clock};
 use ashenfort::sim::Game;
-use ashenfort::world::{C_GARDEN, M_GARDEN};
+use ashenfort::sim::land::owns;
+use ashenfort::world::{crop_of, is_crop, Tree, CATTLE, CROPS, C_GARDEN, C_STUBBLE, M_GARDEN, POTATO};
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, MipmapFilterMode, TextureWrap};
 use macroquad::prelude::*;
 use rayon::prelude::*;
 
+mod ground;
+mod lit;
+mod woods;
+
+/// `--trees-each-frame`: each tree drawn each frame and the woods a
+/// texture from afar, as before the trees were kept on the graphics card
+/// in pieces (`woods`, 2026-12-06) - to compare the two.
+pub static EACH_FRAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// `--ground-each-frame`: the standing world worked out every frame, as
+/// before 2026-12-07, not kept in tiles (`render::kept`): to compare.
+pub static GROUND_EACH_FRAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// The engine's quads, as its own shader takes them: the place on the
 /// texture and the colour they are drawn in.
-const VERTEX: &str = "#version 100
+pub(crate) const VERTEX: &str = "#version 100
 attribute vec3 position;
 attribute vec2 texcoord;
 attribute vec4 color0;
@@ -63,6 +76,7 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform vec4 kept;
 uniform vec3 grass_season;
 uniform vec3 earth_season;
 uniform vec3 grass_mean;
@@ -79,7 +93,7 @@ void main() {
     vec3 d = calm(min(texture2D(earth, (w + vec2(37.0, 71.0)) / tile).rgb * earth_season, 1.0), earth_mean, earth_keep);
     float broad = texture2D(tone, w / (tile * 5.0)).r;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
-    float bare = texture2D(Texture, uv).a;
+    float bare = texture2D(Texture, kept.xy + uv * kept.zw).a;
     float t = clamp((bare - 0.5 + (fine - 0.5) * 0.5) * 3.0 + 0.5, 0.0, 1.0);
     gl_FragColor = vec4(mix(g * (0.86 + 0.22 * broad + 0.08 * fine), d, t), 1.0);
 }";
@@ -131,7 +145,9 @@ void main() {
 /// stubble or a garden), the edge made ragged as the earth's is. `keep`
 /// says which of the four this pass lays (hemp's pass leaves the snow,
 /// which shares its texture, to a pass of its own); `tint_a` to `tint_d`
-/// turn each to the season and the wet (`palette::turned`, `soak`).
+/// turn each to the season and the wet (`palette::turned`, `soak`). `blur`
+/// takes the pictures that many steps coarser than the view asks (a
+/// field's from afar: its colour, none of its picture's rows).
 const LAND: &str = "#version 100
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -148,6 +164,8 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform vec4 kept;
+uniform float blur;
 uniform vec4 keep;
 uniform vec3 tint_a;
 uniform vec3 tint_b;
@@ -155,10 +173,10 @@ uniform vec3 tint_c;
 uniform vec3 tint_d;
 void main() {
     vec2 w = origin + uv * span;
-    vec4 k = texture2D(Texture, uv) * keep;
+    vec4 k = texture2D(Texture, kept.xy + uv * kept.zw) * keep;
     float cover = k.r + k.g + k.b + k.a;
-    vec3 f = texture2D(a, w / tile).rgb * tint_a * k.r + texture2D(b, (w + vec2(53.0, 29.0)) / tile).rgb * tint_b * k.g
-        + texture2D(c, (w + vec2(19.0, 83.0)) / tile).rgb * tint_c * k.b + texture2D(d, (w + vec2(71.0, 7.0)) / tile).rgb * tint_d * k.a;
+    vec3 f = texture2D(a, w / tile, blur).rgb * tint_a * k.r + texture2D(b, (w + vec2(53.0, 29.0)) / tile, blur).rgb * tint_b * k.g
+        + texture2D(c, (w + vec2(19.0, 83.0)) / tile, blur).rgb * tint_c * k.b + texture2D(d, (w + vec2(71.0, 7.0)) / tile, blur).rgb * tint_d * k.a;
     float fine = texture2D(tone, w / (tile * 1.25) + vec2(0.31, 0.57)).r;
     gl_FragColor = vec4(f / max(cover, 0.004), clamp((cover - 0.5 + (fine - 0.5) * 0.5) * 3.0 + 0.5, 0.0, 1.0));
 }";
@@ -186,11 +204,13 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform vec4 kept;
 uniform vec3 tint;
 void main() {
     vec2 w = origin + uv * span;
-    vec4 k = texture2D(Texture, uv);
-    float rag = (texture2D(tone, w / 160.0 + vec2(0.31, 0.57)).r - 0.5) * 0.3;
+    vec4 k = texture2D(Texture, kept.xy + uv * kept.zw);
+    // (No ragged edge where no seam is near: on plain rock, no veins.)
+    float rag = (texture2D(tone, w / 160.0 + vec2(0.31, 0.57)).r - 0.5) * 0.3 * min((k.r + k.g) * 8.0, 1.0);
     vec4 c = texture2D(coal, w / tile);
     vec4 i = texture2D(iron, w / tile);
     float ac = clamp((c.a - 1.0 + min(k.r + rag, k.b)) * 10.0, 0.0, 1.0);
@@ -220,11 +240,12 @@ uniform sampler2D tone;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float tile;
+uniform vec4 kept;
 uniform vec2 drift;
 uniform float frozen;
 void main() {
     vec2 w = origin + uv * span;
-    vec4 k = texture2D(Texture, uv);
+    vec4 k = texture2D(Texture, kept.xy + uv * kept.zw);
     float cover = k.r + k.g + k.a;
     vec2 a = (w + drift) / tile;
     vec2 b = (w - drift.yx + vec2(41.0, 17.0)) / (tile * 1.25);
@@ -268,9 +289,10 @@ varying vec2 at;
 varying vec4 color;
 uniform sampler2D Texture;
 uniform sampler2D mask;
+uniform vec4 kept;
 void main() {
     vec4 c = texture2D(Texture, vec2(uv.x, clamp(uv.y, 0.004, 0.996))) * color;
-    float k = texture2D(mask, at).b;
+    float k = texture2D(mask, kept.xy + at * kept.zw).b;
     gl_FragColor = vec4(c.rgb, c.a * clamp((k - 0.5) * 4.0 + 0.5, 0.0, 1.0));
 }";
 
@@ -330,8 +352,91 @@ uniform sampler2D fog;
 uniform vec2 fog_at;
 uniform vec2 fog_span;
 uniform float fog_light;
+uniform vec4 kept;
+uniform float by_card;
+//LIGHT
 void main() {
-    vec3 c = texture2D(painting, vec2(uv.x, 1.0 - uv.y)).rgb * texture2D(Texture, uv).rgb;
+    vec3 l = texture2D(Texture, kept.xy + uv * kept.zw).rgb;
+    if (by_card > 0.5) {
+        l = lit(l, 0.0);
+    }
+    vec3 c = texture2D(painting, vec2(uv.x, 1.0 - uv.y)).rgb * l;
+    vec2 f = texture2D(fog, fog_at + uv * fog_span).rg;
+    vec3 dim = (c + dot(c, vec3(77.0, 150.0, 29.0) / 256.0)) * fog_light;
+    gl_FragColor = vec4(mix(dim, c, f.r) * f.g, 1.0);
+}";
+
+/// What the card makes of the light at a pixel while the ground is kept
+/// (`lit`; in `SHADE` and `SOLID` for `//LIGHT`), as `clouds_pass` and
+/// `light_pass` make it for the frame: `l` - the land's own light there, or
+/// a solid pixel's colour - under the clouds' shadows (`noise`, drifted;
+/// `cloud` their edge and depth; none beyond the map), in the hour's light
+/// (`ambient`) and the firelight (`glow`, 1.2 as 1), darker toward the
+/// corners, and under the status overlay (`shown`). `banded`: the
+/// firelight and the murk cut into the frame's dithered steps (`bayer`), for
+/// a solid pixel; smooth for the painting. `view`: the world under the
+/// frame's first pixel less the clouds' drift, and the world it spans;
+/// `map`: the world under its first pixel, and the map's size; `frame`: its
+/// size in pixels.
+const LIGHT: &str = "uniform sampler2D glow;
+uniform sampler2D noise;
+uniform sampler2D bayer;
+uniform vec3 ambient;
+uniform vec4 view;
+uniform vec3 map;
+uniform vec2 cloud;
+uniform vec2 frame;
+uniform float shown;
+vec3 lit(vec3 l, float banded) {
+    vec2 at = floor(uv * frame);
+    vec2 world = map.xy + uv * view.zw;
+    bool on = world.x >= 0.0 && world.y >= 0.0 && world.x < map.z && world.y < map.z;
+    if (cloud.y > 0.0 && on) {
+        vec2 w = view.xy + uv * view.zw;
+        vec2 a = w * 0.25;
+        vec2 b = w * 0.1;
+        float fine = texture2D(noise, (sign(a) * floor(abs(a)) + 0.5) / 256.0).r;
+        float broad = texture2D(noise, (sign(b) * floor(abs(b)) + 0.5) / 256.0).r;
+        float dither = fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453) * 15.0 - 7.5;
+        l *= 1.0 - cloud.y * smoothstep(cloud.x - 14.0, cloud.x + 14.0, (fine * 0.6 + broad * 0.4) * 255.0 + dither);
+    }
+    float g = texture2D(glow, vec2(uv.x, 1.0 - uv.y)).r * 1.2;
+    vec2 d = uv * 2.0 - 1.0;
+    float murk = on ? max((dot(d, d) - 0.55) * 0.32, 0.0) : 0.0;
+    if (banded > 0.5) {
+        float rung = texture2D(bayer, (at + 0.5) / 4.0).r * 255.0 / 16.0;
+        g = floor(g * 7.0 + rung) / 7.0;
+        murk = min(floor(murk * 12.0 + rung), 6.0) / 12.0;
+    }
+    return min(l * (ambient + vec3(1.0, 0.62, 0.28) * g) * (1.0 - min(murk, 0.5)), 1.0) * shown;
+}";
+
+/// The standing world's solid pixels - what is not painted: a wall's
+/// stones, a fire's embers, the dark beyond the map - by the card while
+/// the ground is kept: `Texture` the tiles' pixels (`Ground::base`, at
+/// `kept`), lit as the frame's (`LIGHT`, banded; a pixel that shines by its
+/// own light, alpha 254, not) and fogged as `fog_shade`'s. A hole (alpha 0)
+/// is left to the painting under it.
+const SOLID: &str = "#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 uv;
+uniform sampler2D Texture;
+uniform sampler2D fog;
+uniform vec2 fog_at;
+uniform vec2 fog_span;
+uniform float fog_light;
+uniform vec4 kept;
+//LIGHT
+void main() {
+    vec4 p = texture2D(Texture, kept.xy + uv * kept.zw);
+    if (p.a < 0.002) {
+        discard;
+    }
+    vec3 c = abs(p.a * 255.0 - 254.0) < 0.5 ? p.rgb * shown : lit(p.rgb, 1.0);
     vec2 f = texture2D(fog, fog_at + uv * fog_span).rg;
     vec3 dim = (c + dot(c, vec3(77.0, 150.0, 29.0) / 256.0)) * fog_light;
     gl_FragColor = vec4(mix(dim, c, f.r) * f.g, 1.0);
@@ -341,7 +446,9 @@ void main() {
 /// `tools/paint_parts.py`): 128-pixel cells, four to a row, each part seen
 /// from straight above with its front up the picture. A villager's body,
 /// head, hand, axe and log bundle; a skeleton's shoulders, skull, hand and
-/// rusted blade.
+/// rusted blade; then the animals (2026-12-06), two pictures of each: a
+/// sheep, a pig, a cow and a horse (`BEAST`); the carts (`CART`); the
+/// soldiers' parts (`HELM` on).
 const PEOPLE: &str = "people";
 const PART: f32 = 128.0;
 const BODY: usize = 0;
@@ -360,9 +467,163 @@ const PART_SCALE: f32 = 4.4 / 96.0;
 /// villager's trade, arm and hair are these tinted toward the frame figure's.
 const LINEN: [f32; 3] = [142.0, 124.0, 98.0];
 const HAIR: [f32; 3] = [62.0, 44.0, 30.0];
-const SKIN: [f32; 3] = [147.0, 113.0, 89.0];
 /// World pixels of a tool to a pixel of the frame figure's (`figure::swing`).
 const TOOL_PX: f32 = 1.5;
+/// The villagers' tools and loads (2026-12-07): a tool each its picture as
+/// the axe is, its handle's foot at the hand - a miner's pick, the hammer,
+/// the scythe, the saw, the stirring paddle, the tanner's scraper, the
+/// knife, the baker's peel, the pitchfork - and the loads carried in the
+/// arms, each its picture as the logs are (`figure::FOOD_LOAD` and on): a
+/// sack (tinted to what is in it: `SACK_OWN`), a basket, meat, fish, a roll
+/// of leather, a block of stone, a bucket, a bundle.
+const PICK: usize = 42;
+const HAMMER: usize = 43;
+const SCYTHE: usize = 44;
+const SAW: usize = 45;
+const PADDLE: usize = 46;
+const SCRAPER: usize = 47;
+const KNIFE: usize = 48;
+const PEEL: usize = 49;
+const FORK: usize = 50;
+const SACK: usize = 51;
+const BASKET: usize = 52;
+const MEAT: usize = 53;
+const FISH: usize = 54;
+const HIDE_ROLL: usize = 55;
+const STONE: usize = 56;
+const BUCKET: usize = 57;
+const BUNDLE: usize = 58;
+const SACK_OWN: [f32; 3] = [174.0, 153.0, 122.0];
+/// The animals' first cell (`figure::Beast`: by kind, two pictures each),
+/// and how many world pixels each kind's cell is drawn across (times the
+/// beast's `scale`): a sheep or a pig some 5 from nose to tail, a cow 7, a
+/// horse 7 as the frame's in a pen (9 in a cart's shafts).
+const BEAST: usize = 9;
+const BEAST_SIDE: [f32; 4] = [5.9, 5.6, 7.5, 7.1];
+/// The carts' first cell (`figure::WAGON` on, in its order), and how many
+/// world pixels each cart's cell is drawn across: a horse cart's 14 (its bed
+/// nine long, its shafts ahead to 6.5), a hand cart's 8 (`render::wagon`,
+/// `hand_cart`). Then the load heap's cell, and its own colour, which a
+/// load's tints (`tools/people_atlas.py`).
+const CART: usize = 17;
+const CART_SIDE: [f32; 5] = [14.0, 14.0, 14.0, 8.0, 8.0];
+const HEAP: usize = 22;
+const HEAP_OWN: [f32; 3] = [176.0, 163.0, 142.0];
+/// The soldiers' parts (2026-12-07, `figure::Look::Soldier`): an iron cap;
+/// a hood of pale wool, tinted to the figure's head colour as the hair is
+/// (`HOOD_OWN`, its own); a steel sword, laid out as the rusted blade; the
+/// swordsman's red shield and the militia's of planks; a bow; a wooden
+/// spear; a mage's staff; mail and leather over the shoulders, in the
+/// body's shape.
+const HELM: usize = 23;
+const HOOD: usize = 24;
+const SWORD: usize = 25;
+const SHIELD: usize = 26;
+const PLANK_SHIELD: usize = 27;
+const BOW: usize = 28;
+const SPEAR: usize = 29;
+const STAFF: usize = 30;
+const MAIL: usize = 31;
+const LEATHER: usize = 32;
+const HOOD_OWN: [f32; 3] = [182.0, 167.0, 142.0];
+/// The dead's parts (2026-12-07, `figure::Look::Armoured` and
+/// `Necromancer`): a rusted helm, rusted plate over a skeleton's shoulders,
+/// and a ragged robe of pale wool, tinted to the figure's body colour as the
+/// linen is (`ROBE_OWN`, its own).
+const RUSTY_HELM: usize = 33;
+const RUSTY_PLATE: usize = 34;
+const ROBE: usize = 35;
+const ROBE_OWN: [f32; 3] = [203.0, 190.0, 168.0];
+/// The dead's beasts (2026-12-07, `figure::HOUND` on): a giant (its club
+/// the next cell), a hound, one of the bloated dead, a crow with its wings
+/// spread and folded; and how many world pixels each one's cell is drawn
+/// across, to the frame's measures - a giant 15 across the shoulders and
+/// its arms, a hound some 7 from skull to tail, the bloated dead 5 across,
+/// a crow's wings 7.
+const GIANT: usize = 36;
+const CLUB: usize = 37;
+const HOUND: usize = 38;
+const BLOATED: usize = 39;
+const CROW: usize = 40;
+const GIANT_SIDE: f32 = 19.0;
+const HOUND_SIDE: f32 = 8.0;
+const BLOATED_SIDE: f32 = 7.0;
+const CROW_SIDE: f32 = 8.0;
+/// A giant's club, world pixels from its hand to its knob's end (the
+/// picture's 116 rows), and where the hand is, to the giant's right.
+const CLUB_LONG: f32 = 10.0;
+const GIANT_HAND: f32 = 7.0;
+/// The boats and the animals about the houses (2026-12-07, `figure::BOAT`
+/// on): a rowing boat empty and one with a fisher at the oars, a boat
+/// upturned, the nets on their poles, a hen and a dog standing and lying
+/// curled (the hen and the dog tinted to their colours: `HEN_OWN`,
+/// `DOG_OWN`); and how many world pixels each one's cell is drawn across,
+/// to the frame's measures - a boat 9 long, the nets' rack 7, a hen some
+/// 2.5 from beak to tail, a dog 5.5.
+const BOAT: usize = 59;
+const UPTURNED: usize = 61;
+const NETS: usize = 62;
+const HEN: usize = 63;
+const DOG: usize = 64;
+const BOAT_SIDE: f32 = 10.5;
+const NETS_SIDE: f32 = 8.0;
+const HEN_SIDE: f32 = 3.0;
+const DOG_SIDE: f32 = 6.0;
+const HEN_OWN: [f32; 3] = [220.0, 215.0, 203.0];
+const DOG_OWN: [f32; 3] = [213.0, 195.0, 167.0];
+/// The goods lying out (2026-12-07, `figure::GOOD`): an open crate (the good
+/// laid in it), a closed one, a loose heap (tinted to the good: `LOOSE_OWN`),
+/// a barrel from above, loaves, iron bars; the rest the loads' and the cart's
+/// pictures.
+const OPEN_CRATE: usize = 66;
+const CRATE: usize = 67;
+const LOOSE: usize = 68;
+const BARREL: usize = 69;
+const LOAVES: usize = 70;
+const INGOTS: usize = 71;
+const LOOSE_OWN: [f32; 3] = [144.0, 137.0, 125.0];
+/// The things by the doors and a smithy's anvil (2026-12-07,
+/// `figure::THING`): a bench (a dark one tinted: `BENCH_OWN`), a washing
+/// line, a hay bale, a trough, a woodpile, a chopping block, a hive, an
+/// alehouse's table and benches (warmer: `TABLE_OWN`), a fire pit's log seat, a smoking rack, an
+/// anvil; barrels, crates and baskets the goods' pictures.
+const BENCH: usize = 72;
+const WASHING: usize = 73;
+const HAY_BALE: usize = 74;
+const TROUGH: usize = 75;
+const WOODPILE: usize = 76;
+const BLOCK: usize = 77;
+const HIVE: usize = 78;
+const ALE_TABLE: usize = 79;
+const LOG_SEAT: usize = 80;
+const RACK: usize = 81;
+const ANVIL: usize = 82;
+/// A charcoal kiln's wood stacked, and earthed over burning; a mushroom
+/// farm's two racks of logs (2026-12-08).
+const KILN_WOOD: usize = 83;
+const KILN_MOUND: usize = 84;
+const MUSHROOM_RACKS: usize = 85;
+/// On the work floors a smith's rack of tools, a grindstone, a stand of
+/// mail; a yard's rail of planks and a work floor's split rail, each a band
+/// across its picture's middle (`RAILS`) laid end to end (2026-12-08).
+const TOOL_RACK: usize = 86;
+const GRINDSTONE: usize = 87;
+const MAIL_STAND: usize = 88;
+/// A rail's picture, the first of its band's rows and how many there are
+/// (`tools/people_plans.py`: 8 world pixels along, 2 or 1 across).
+const RAILS: [(usize, f32, f32); 2] = [(89, 48.0, 32.0), (90, 56.0, 16.0)];
+/// A rail drawn this share as thick as the frame's pixels of it, its planks
+/// and poles as long as ever (the owner, 2026-12-09: "the yards wooden
+/// perimiter is to thick, make it 30% of the width").
+const RAIL_THICK: f32 = 0.3;
+const BENCH_OWN: [f32; 3] = [127.0, 105.0, 81.0];
+const TABLE_OWN: [f32; 3] = [143.0, 127.0, 109.0];
+/// The necromancer's light at its staff's head: its colour, and how many
+/// world pixels across, flaring while it raises the fallen; a pale core a
+/// world pixel and a bit across in its middle (the frame's bright pixel).
+const NECRO_LIGHT: [f32; 3] = [150.0 / 255.0, 1.0, 160.0 / 255.0];
+const NECRO_GLOW: f32 = 3.4;
+const NECRO_FLARE: f32 = 5.6;
 
 /// The trees' pictures (PixelLab, 2026-12-04): by kind - oak, birch, maple,
 /// spruce - each a few of its own; as in summer (and spring). Autumn's and
@@ -419,6 +680,37 @@ fn fade(days: f32, roll: f32) -> f32 {
     let at = (roll - 0.5) * 0.75;
     smoothstep(at - 0.125, at + 0.125, days)
 }
+/// A standing tree's picture: its cell of the atlas - or two while it
+/// fades from one season's look to the next (`fade`): the barer drawn
+/// whole, the leafier over it as much as it shows, so the leaves fall from
+/// the branches and come back on them - and how it is turned: the same
+/// picture, the same way round, every time.
+fn pictured(t: &ashenfort::world::Tree, before: usize, after: usize, days: f32) -> ((usize, usize), Option<((usize, usize), f32)>, f32) {
+    let h = hash2(t.x as u32, t.y as u32, 4711);
+    // Conifers are spruces; of the two broadleaves the rarer a birch, the
+    // other an oak or, one in four, a maple.
+    let kind = match t.species {
+        2 => 3,
+        1 => 1,
+        _ if h % 4 == 0 => 2,
+        _ => 0,
+    };
+    let pick = (h >> 8) as usize % TREES[kind].len();
+    let turn = ((h >> 16) & 1023) as f32 / 1024.0 * std::f32::consts::TAU;
+    let w = fade(days, (hash2(t.x as u32, t.y as u32, 4712) & 255) as f32 / 256.0);
+    let (from, to) = (cell_of(kind, before, pick), cell_of(kind, after, pick));
+    let (base, top) = if from == to || w >= 1.0 {
+        (to, None)
+    } else if w <= 0.0 {
+        (from, None)
+    } else if after == 2 {
+        (to, Some((from, 1.0 - w)))
+    } else {
+        (from, Some((to, w)))
+    };
+    (base, top, turn)
+}
+
 /// A cell of the trees' atlas, each picture `CELL - 2 * MARGIN` across in
 /// the middle of its cell, so that the smaller copies (the mipmaps) of one do
 /// not take in the next: `cell_of`.
@@ -438,6 +730,14 @@ fn cell_of(kind: usize, look: usize, pick: usize) -> (usize, usize) {
 /// whole lots of them, to keep the numbers the shader works with small.
 const REPEAT: i32 = 5;
 
+/// Whether the standing world is kept in tiles (`render::kept`): unless
+/// asked for each frame, its own way or the trees' (whose woods from afar
+/// are painted by the frame's mask).
+pub fn ground_kept() -> bool {
+    use std::sync::atomic::Ordering::Relaxed;
+    !GROUND_EACH_FRAME.load(Relaxed) && !EACH_FRAME.load(Relaxed)
+}
+
 pub struct Painted {
     ground: Material,
     /// `LAND` for the land, for each crop's fields and for the snow: one
@@ -448,6 +748,8 @@ pub struct Painted {
     strip: Material,
     forest: Material,
     shade: Material,
+    /// The standing world's solid pixels, kept (`SOLID`).
+    solid: Material,
     over: Material,
     tree: Material,
     grass: Texture2D,
@@ -474,34 +776,61 @@ pub struct Painted {
     buildings: Vec<Texture2D>,
     /// The people's parts (`PEOPLE`).
     people: Texture2D,
+    /// A soft round light, white, fading to nothing at its edge: the
+    /// necromancer's at its staff.
+    glow: Texture2D,
     /// The kitchen gardens' plants (`garden_plants`, `tools/garden_plants.py`):
     /// a row of `PLANT_CELL` pictures each for cabbages, berry bushes, greens
     /// and tomato bushes, `PLANT_VARIANTS` of each.
     plants: Texture2D,
+    /// The fields' plants (`field_plants`, `tools/field_plants.py`):
+    /// `CROP_CELL` pictures, `CROP_VARIANTS` to a row - each crop young,
+    /// growing and ripe, stubble's tufts, a piece of furrow.
+    crops: Texture2D,
+    /// Each farm in view's field as plants (`field_rows`), by its building.
+    rows: std::collections::HashMap<u16, Rows>,
+    /// Frames painted: the farms' turns to have their fields looked over.
+    turn: u32,
+    /// The felled trees' trunks and the log stacks (`felled`,
+    /// `tools/felled.py`): `FELLED_TRUNKS`, `FELLED_STACK`.
+    felled: Texture2D,
     /// The light on the painting: the frame's holes' colours, each solid
     /// pixel of the frame given the colour of the nearest hole to its left
     /// (so the light shades smoothly up to it); its alpha how bare the
     /// ground is there.
     light: Option<Texture2D>,
     bytes: Vec<u8>,
+    /// The light by the graphics card, while the ground is kept (`lit`),
+    /// and what of it the figures' light is worked out from here (`people`):
+    /// the hour's light and the clouds (`render::clouds`).
+    lit: Option<lit::Lit>,
+    by_card: Option<([f32; 3], Option<[f32; 4]>)>,
     /// From afar, the woods in the frame (`FOREST`'s `Texture`).
     crowns: Option<Texture2D>,
     crown_bytes: Vec<u8>,
     /// The land, the water, the strips' mask and the fields in the frame
     /// (`LAND`'s, `WATER`'s and `STRIP`'s `mask`): `LANDS`.
     lands: [Option<Texture2D>; LANDS],
+    /// Those, and the bare ground, of the standing world kept in tiles
+    /// (`Renderer::kept`).
+    tiles: ground::Ground,
     land_bytes: [Vec<u8>; LANDS],
+    veins: Veins,
+    /// What `lands` were last made from.
+    made: Made,
     /// What is painted, before the light and the fog (`SHADE`), the
     /// window's size.
     painting: Option<RenderTarget>,
-    /// The sight squares in view (`SHADE`'s `fog`).
-    fog: Option<Texture2D>,
-    fog_bytes: Vec<u8>,
+    /// The trees kept on the graphics card in pieces of the map (`woods`).
+    pieces: woods::Woods,
+    /// Each tree drawn each frame, and the woods a texture from afar, as
+    /// before the pieces (`EACH_FRAME`).
+    each_frame: bool,
 }
 
 /// A texture of the frame's size, made anew when the frame's size changes,
 /// else written over; smoothed between its pixels.
-fn upload(slot: &mut Option<Texture2D>, w: usize, h: usize, bytes: &[u8]) {
+pub(crate) fn upload(slot: &mut Option<Texture2D>, w: usize, h: usize, bytes: &[u8]) {
     match slot {
         Some(t) if t.width() as usize == w && t.height() as usize == h => t.update_from_bytes(w as u32, h as u32, bytes),
         _ => {
@@ -511,6 +840,12 @@ fn upload(slot: &mut Option<Texture2D>, w: usize, h: usize, bytes: &[u8]) {
         }
     }
 }
+
+/// In the felled trees' atlas (`Painted::felled`): a broadleaf's trunk and
+/// a spruce's, each lying up its cell, its sawn foot at the bottom, a
+/// quarter as wide as it is long; and a stack of four logs across.
+const FELLED_TRUNKS: [Rect; 2] = [Rect { x: 0.0, y: 0.0, w: 64.0, h: 256.0 }, Rect { x: 64.0, y: 0.0, w: 64.0, h: 256.0 }];
+const FELLED_STACK: Rect = Rect { x: 128.0, y: 26.0, w: 256.0, h: 203.0 };
 
 /// The kitchen gardens' plant pictures (`Painted::plants`): each one's
 /// side in the atlas, and how many of each kind.
@@ -527,6 +862,193 @@ const PLANTS: [(f32, f32); 4] = [(0.0, 2.5), (1.0, 3.6), (2.0, 3.6), (3.0, 3.6)]
 const PLANT_ROW: f32 = 3.4;
 const PLANT_STEP: f32 = 0.8;
 const GARDEN_REACH: f32 = 24.0;
+/// Planted by hand (the owner, 2026-12-06: "same goes for hoses farms"):
+/// a bed's rows wander this far to either side (world pixels), together
+/// with the rows beside them, over this long a stretch; the gaps between
+/// rows are this uneven (a share of a gap); and a plant is this much larger
+/// or smaller than the next (a share of its side).
+const GARDEN_BEND: f32 = 1.6;
+const GARDEN_WAVE: f32 = 9.0;
+const GARDEN_SLACK: f32 = 0.35;
+const GARDEN_SIZES: f32 = 0.3;
+/// A garden plant just come up, or about to go, is this share of its full
+/// side; withered, its picture's colour is multiplied by this (brown).
+const GARDEN_SMALLEST: f32 = 0.35;
+const GARDEN_WITHERED: [f32; 3] = [0.95, 0.66, 0.36];
+
+/// The fields' plant pictures (`Painted::crops`): each one's side in the
+/// atlas, how many of each, and the rows of stubble's tufts and of the
+/// furrow's pieces (the crops' before them: three to a crop).
+const CROP_CELL: f32 = 32.0;
+const CROP_VARIANTS: u32 = 4;
+const STUBBLE_ROW: u8 = 9;
+const FURROW_ROW: u8 = 10;
+const CROP_ROWS: f32 = 11.0;
+/// Each crop's field, in world pixels: from one row to the next; along a
+/// row, from one plant to the next; a plant's side young, growing and ripe
+/// (its picture's: the clump in it is some three quarters of that). Wheat
+/// stands close, its rows closing as it ripens; potatoes and hemp keep
+/// earth between theirs.
+const CROPS_LAID: [(f32, f32, [f32; 3]); CROPS] = [(4.0, 2.6, [6.0, 5.6, 6.2]), (5.0, 3.4, [6.0, 6.0, 6.4]), (4.8, 3.4, [6.0, 5.8, 6.6])];
+/// A plant's picture is this much narrower across its row than along it:
+/// the rows show as rows, a thin line of earth between two.
+const CROP_SQUASH: f32 = 0.82;
+/// A tuft of stubble's side.
+const STUBBLE_SIDE: f32 = 7.0;
+/// Near, the earth's picture is a field's ground, in these tints: tilled
+/// soil under a crop, darker than a trodden path (the just-sown fields'
+/// pictures' mean colour over the earth's); paler and yellower where the
+/// crop is reaped or the grass mown (the stubble picture's).
+const SOIL: [f32; 3] = [0.67, 0.72, 0.65];
+const STRAW: [f32; 3] = [0.89, 1.01, 0.94];
+/// Rows ploughed by hand (the owner, 2026-12-06: "none straight lines close
+/// to straight but it it is manual work not industry"): how far a row
+/// wanders to either side with the rows next to it (world pixels), over how
+/// long a stretch; how far by itself; how far the whole field's rows bow
+/// from end to end, at most; and how uneven the gaps between rows are (a
+/// share of a gap).
+const ROW_BEND: f32 = 3.2;
+const ROW_WAVE: f32 = 42.0;
+const ROW_WOBBLE: f32 = 0.9;
+const ROW_BOW: f32 = 5.0;
+const ROW_SLACK: f32 = 0.3;
+/// From `FIELD_ZOOM` out a field's tiled picture is drawn this many steps
+/// coarser than the view asks (`LAND`'s `blur`): two leave no rows.
+const FIELD_BLUR: f32 = 2.0;
+/// A farm's field is looked over again every this many frames: what has
+/// grown, been reaped, sown or built over since.
+const ROWS_EVERY: u32 = 24;
+
+/// A plant of a field, or a piece of furrow, as it lies in the world: its
+/// middle, half its picture along its row and across it, and its cell in
+/// the atlas.
+struct Sprite {
+    at: (f32, f32),
+    along: (f32, f32),
+    across: (f32, f32),
+    cell: (u8, u8),
+}
+
+/// A farm's field as plants: its pieces of furrow (so many), then its
+/// plants.
+struct Rows {
+    sprites: Vec<Sprite>,
+    furrows: usize,
+}
+
+/// What `field_rows` goes by: a farm's barn, its crop (round a pasture,
+/// potatoes) and its second, the barns it shares its land with and how far
+/// its land reaches (`Game::farm_land`).
+struct Farm {
+    pose: Pose,
+    main: u8,
+    second: Option<u8>,
+    others: Vec<(f32, f32)>,
+    reach: f32,
+}
+
+impl Farm {
+    fn of(game: &Game, i: u16) -> Option<Farm> {
+        let b = game.buildings.get(i as usize)?.as_ref()?;
+        let sweep = b.sweep.as_ref()?;
+        let (others, radius) = game.farm_land(b.pose.x, b.pose.y, Some(i));
+        Some(Farm { pose: b.pose, main: if sweep.crop >= CATTLE { POTATO } else { sweep.crop }, second: sweep.second.map(|s| s.0), others, reach: radius as f32 })
+    }
+}
+
+/// A farm's field plant by plant (the owner, 2026-12-06: "they look like
+/// I-frame that the farm fields are not part of this world. can we go back
+/// to handle more like individual plants"): rows along the way its barn
+/// faces - as its sowers go (`Sweep::plan_field`) - one set for each crop it
+/// grows, a plant at every step along a row wherever that crop stands on
+/// the farm's own land (`land::owns`), as young, growing or ripe as the
+/// pixel under it (a crop it does not grow itself, left on its land by a
+/// neighbour, in the rows of its first); and where the land is reaped, a
+/// tuft of stubble. No row
+/// is a ruler's line: each wanders with its neighbours and a little by
+/// itself, the whole field's rows bow one way, the gaps between rows and
+/// between plants are uneven, each plant turned and flipped its own way.
+/// Between the rows of what leaves earth bare, a furrow. The same every
+/// time for the same farm.
+fn field_rows(w: &ashenfort::world::World, farm: &Farm) -> (Vec<Sprite>, usize) {
+    let Farm { pose: p, main, second, ref others, reach } = *farm;
+    let seed = hash2(p.x as u32, p.y as u32, 0xF1E1D);
+    let unit = |h: u32, shift: u32| ((h >> shift) & 255) as f32 / 255.0;
+    let (fx, fy) = (p.dx, p.dy);
+    let turn = fy.atan2(fx);
+    let bow = (unit(seed, 0) - 0.5) * 2.0 * ROW_BOW;
+    let (sx, sy) = (unit(seed, 8) * 64.0, unit(seed, 16) * 64.0);
+    let (mut furrows, mut plants) = (Vec::new(), Vec::new());
+    let second = second.filter(|&c| c != main);
+    for crop in [Some(main), second].into_iter().flatten().filter(|&c| (c as usize) < CROPS) {
+        let (gap, step, _) = CROPS_LAID[crop as usize];
+        let rows = (reach / gap).ceil() as i32;
+        for k in -rows..=rows {
+            let hk = hash2(k as u32, crop as u32, seed);
+            let v0 = (k as f32 + (unit(hk, 0) - 0.5) * ROW_SLACK) * gap;
+            if v0.abs() >= reach {
+                continue;
+            }
+            // (Each row's plants set off from the next row's.)
+            let (n, start) = (((reach * reach - v0 * v0).sqrt() / step).ceil() as i32, unit(hk, 8) * step);
+            for j in -n..=n {
+                let h = hash2(j as u32, hk, seed ^ 0x51);
+                let u = j as f32 * step + start + (unit(h, 0) - 0.5) * step * 0.5;
+                let bend = ROW_BEND * (vnoise(u / ROW_WAVE + sx, v0 / (ROW_WAVE * 0.6) + sy, seed) - 0.5) * 2.0
+                    + ROW_WOBBLE * (vnoise(u / 11.0 + sx, k as f32 * 3.7, seed ^ 7) - 0.5) * 2.0
+                    + bow * (u / reach) * (u / reach);
+                let v = v0 + bend + (unit(h, 8) - 0.5) * 0.6;
+                let (x, y) = (p.x + fx * u - fy * v, p.y + fy * u + fx * v);
+                if !w.inside(x as i32, y as i32) {
+                    continue;
+                }
+                let c = w.cover[w.idx(x as usize, y as usize)];
+                // (Its first crop's rows bear whatever else stands on its
+                // land too - a neighbour's crop on a strip that came to it
+                // when the land was split anew - as what it is.)
+                let grown = Some(crop_of(c)).filter(|&g| is_crop(c) && (g as usize) < CROPS && (g == crop || (crop == main && Some(g) != second)));
+                let (row, side) = if let Some(grown) = grown {
+                    let stage = match c & 7 {
+                        1 | 2 => 0,
+                        3..=5 => 1,
+                        _ => 2,
+                    };
+                    (grown * 3 + stage, CROPS_LAID[grown as usize].2[stage as usize])
+                } else if c == C_STUBBLE && crop == main {
+                    (STUBBLE_ROW, STUBBLE_SIDE)
+                } else {
+                    continue;
+                };
+                if !owns(p.x, p.y, others, x, y) {
+                    continue;
+                }
+                // (A plant a little larger or smaller than the next, turned
+                // its own way, either way round.)
+                let half = side * (0.85 + 0.3 * unit(h, 16)) / 2.0;
+                let a = turn + (unit(h, 24) - 0.5) * 0.7;
+                let (flip, upside) = (if h & 1 << 28 != 0 { -1.0 } else { 1.0 }, if h & 1 << 29 != 0 { -1.0 } else { 1.0 });
+                let (ca, sa) = (a.cos() * half, a.sin() * half);
+                let squash = CROP_SQUASH * upside;
+                plants.push(Sprite { at: (x, y), along: (ca * flip, sa * flip), across: (-sa * squash, ca * squash), cell: ((h >> 20 & 3) as u8, row) });
+                // The furrow beside it, between this row and the next (none
+                // left where the land is reaped).
+                if row != STUBBLE_ROW {
+                    let (half, fv) = (step * 1.5, v + gap / 2.0);
+                    furrow(&mut furrows, (p.x + fx * u - fy * fv, p.y + fy * u + fx * fv), (fx * half, fy * half), h);
+                }
+            }
+        }
+    }
+    let n = furrows.len();
+    furrows.append(&mut plants);
+    (furrows, n)
+}
+
+/// A piece of furrow along a row (`field_rows`), half as long as `along`.
+fn furrow(furrows: &mut Vec<Sprite>, at: (f32, f32), along: (f32, f32), h: u32) {
+    let flip = if h & 1 << 27 != 0 { -1.0 } else { 1.0 };
+    furrows.push(Sprite { at, along: (along.0 * flip, along.1 * flip), across: (-along.1, along.0), cell: ((h >> 12 & 3) as u8, FURROW_ROW) });
+}
 
 /// The textures of `Renderer::land`'s codes, four codes to a texture
 /// (`shares`): the land (1 to 4); the water (5, 6) and the strips' mask
@@ -543,13 +1065,14 @@ const ORES: usize = 5;
 /// each code of `codes` (`Renderer::land`, 1 to 20): code c in texture
 /// (c - 1) / 4's channel (c - 1) % 4. Coal and iron count as rock as well,
 /// which lies under their veins, and their own texture is `ORE`'s (`ORES`,
-/// spread over `fade` frame pixels). Only the textures of the codes in the
-/// frame are written (bit 1 + t of the second answer) - most frames bear one
-/// or two of the six, and each is 4 bytes a pixel - and a pixel whose 3 x 3
-/// is all one code at once. And which codes the frame bears (bit c).
-fn shares(codes: &[u8], fw: usize, fh: usize, fade: usize, out: &mut [Vec<u8>; LANDS]) -> u32 {
+/// spread over `fade` frame pixels, in `veins`). Only the textures of the
+/// codes in the frame are written (bit 1 + t of the second answer) - most
+/// frames bear one or two of the six, and each is 4 bytes a pixel - and a
+/// pixel whose 3 x 3 is all one code at once. And which codes the frame
+/// bears (bit c).
+fn shares(codes: &[u8], fw: usize, fh: usize, fade: usize, out: &mut [Vec<u8>; LANDS], veins: &mut Veins) -> u32 {
     let mut shown = codes.par_chunks(fw).map(|row| row.iter().fold(0u32, |a, &c| a | 1 << c)).reduce(|| 0, |p, q| p | q) & !1;
-    let ore = |c: u8| c == COAL || c == IRON;
+    let ore = |c: usize| c == COAL as usize || c == IRON as usize;
     if shown & (1 << COAL | 1 << IRON) != 0 {
         shown |= 1 << 1;
     }
@@ -560,6 +1083,17 @@ fn shares(codes: &[u8], fw: usize, fh: usize, fade: usize, out: &mut [Vec<u8>; L
     for t in out.iter_mut() {
         t.resize(fw * fh * 4, 0);
     }
+    // (What a pixel whose 3 x 3 is all one code is in each texture, worked
+    // out once a code.)
+    let mut whole = [[[0u8; 4]; LANDS]; LANDS * 4 + 1];
+    for (c, bytes) in whole.iter_mut().enumerate() {
+        let mut sum = [0u32; LANDS * 4 + 1];
+        sum[c] = 16;
+        sum[1] += 16 * ore(c) as u32;
+        for (t, b) in bytes.iter_mut().enumerate() {
+            *b = std::array::from_fn(|ch| (sum[1 + t * 4 + ch] * 255 / 16) as u8);
+        }
+    }
     let [a, b, c, d, e, f] = out;
     let row = fw * 4;
     a.par_chunks_mut(row)
@@ -568,62 +1102,118 @@ fn shares(codes: &[u8], fw: usize, fh: usize, fade: usize, out: &mut [Vec<u8>; L
         .zip(d.par_chunks_mut(row))
         .zip(e.par_chunks_mut(row))
         .enumerate()
+        .with_min_len(rows_at_once(fw))
         .for_each(|(y, ((((ra, rb), rc), rd), re))| {
             let mut rows = [ra, rb, rc, rd, re];
             let line = |y: usize| &codes[y * fw..][..fw];
             let (up, mid, down) = (line(y.saturating_sub(1)), line(y), line((y + 1).min(fh - 1)));
             for x in 0..fw {
                 let (l, r) = (x.saturating_sub(1), (x + 1).min(fw - 1));
-                let round = [(mid[x], 4), (mid[l], 2), (mid[r], 2), (up[x], 2), (down[x], 2), (up[l], 1), (up[r], 1), (down[l], 1), (down[r], 1)];
-                let mut share = [0u32; LANDS * 4 + 1];
-                if round.iter().all(|&(c, _)| c == mid[x]) {
-                    share[mid[x] as usize] = 16;
-                    share[1] += 16 * ore(mid[x]) as u32;
-                } else {
-                    for (c, k) in round {
-                        share[c as usize] += k;
-                        share[1] += k * ore(c) as u32;
+                let m = mid[x];
+                if [mid[l], mid[r], up[l], up[x], up[r], down[l], down[x], down[r]].iter().all(|&c| c == m) {
+                    for (t, out) in rows.iter_mut().enumerate().filter(|(t, _)| used & 1 << t != 0) {
+                        out[x * 4..x * 4 + 4].copy_from_slice(&whole[m as usize][t]);
                     }
+                    continue;
+                }
+                let mut sum = [0u32; LANDS * 4 + 1];
+                for (c, k) in [(m, 4), (mid[l], 2), (mid[r], 2), (up[x], 2), (down[x], 2), (up[l], 1), (up[r], 1), (down[l], 1), (down[r], 1)] {
+                    sum[c as usize] += k;
+                    sum[1] += k * ore(c as usize) as u32;
                 }
                 for (t, out) in rows.iter_mut().enumerate().filter(|(t, _)| used & 1 << t != 0) {
-                    for c in 0..4 {
-                        out[x * 4 + c] = (share[1 + t * 4 + c] * 255 / 16) as u8;
+                    for ch in 0..4 {
+                        out[x * 4 + ch] = (sum[1 + t * 4 + ch] * 255 / 16) as u8;
                     }
                 }
             }
         });
     if used & 1 << ORES != 0 {
-        let (coal, iron) = (spread(codes, fw, fh, fade, COAL), spread(codes, fw, fh, fade, IRON));
-        f.par_chunks_mut(4).zip(a.par_chunks(4)).enumerate().for_each(|(i, (out, rock))| {
-            out.copy_from_slice(&[coal[i], iron[i], rock[0], 255]);
+        spread(codes, fw, fh, fade, COAL, &mut veins.across, &mut veins.coal);
+        spread(codes, fw, fh, fade, IRON, &mut veins.across, &mut veins.iron);
+        let (coal, iron) = (&veins.coal, &veins.iron);
+        f.par_chunks_mut(row).zip(a.par_chunks(row)).enumerate().with_min_len(rows_at_once(fw)).for_each(|(y, (out, rock))| {
+            for x in 0..fw {
+                out[x * 4..x * 4 + 4].copy_from_slice(&[coal[y * fw + x], iron[y * fw + x], rock[x * 4], 255]);
+            }
         });
     }
     shown
 }
 
+/// What the land's textures were last made from (`shares`): the frame's
+/// codes, its size and the veins' reach, and which codes it bore. The same
+/// again - the view and the land in it unchanged, as while it stands still -
+/// they are not made again.
+#[derive(Default)]
+struct Made {
+    codes: Vec<u8>,
+    size: (usize, usize),
+    reach: usize,
+    shown: u32,
+}
+
+/// `shares`' coal and iron (`spread`), and the sums across they are made
+/// from: kept from frame to frame, not made anew each.
+#[derive(Default)]
+pub struct Veins {
+    across: Vec<u16>,
+    coal: Vec<u8>,
+    iron: Vec<u8>,
+}
+
+/// Rows of the frame `spread` sums down at a time, each band on a core of
+/// its own.
+const SPREAD_BAND: usize = 32;
+
 /// Each frame pixel's share, 0 to 255, of the square `2 r + 1` a side round
 /// it bearing `code` (past the frame's edge, its edge pixels again, so a
-/// seam does not thin out at the window's edge).
-fn spread(codes: &[u8], fw: usize, fh: usize, r: usize, code: u8) -> Vec<u8> {
+/// seam does not thin out at the window's edge), into `out`. Summed across
+/// each row (into `across`), then down each column, both as a window that
+/// slides: the pixel coming in added, the one going out taken off. (A band
+/// of rows with none of it near: none.)
+fn spread(codes: &[u8], fw: usize, fh: usize, r: usize, code: u8, across: &mut Vec<u16>, out: &mut Vec<u8>) {
     let (fw_i, r_i) = (fw as isize, r as isize);
-    let mut across = vec![0u16; fw * fh];
-    across.par_chunks_mut(fw).zip(codes.par_chunks(fw)).for_each(|(out, line)| {
-        let at = |x: isize| (line[x.clamp(0, fw_i - 1) as usize] == code) as u16;
-        let mut sum: u16 = (-r_i..=r_i).map(at).sum();
-        for (x, o) in out.iter_mut().enumerate() {
-            *o = sum;
-            sum = sum + at(x as isize + r_i + 1) - at(x as isize - r_i);
-        }
-    });
+    across.resize(fw * fh, 0);
+    let bears: Vec<bool> = across
+        .par_chunks_mut(fw)
+        .zip(codes.par_chunks(fw))
+        .with_min_len(rows_at_once(fw))
+        .map(|(out, line)| {
+            if !line.contains(&code) {
+                out.fill(0);
+                return false;
+            }
+            let at = |x: isize| (line[x.clamp(0, fw_i - 1) as usize] == code) as u16;
+            let mut sum: u16 = (-r_i..=r_i).map(at).sum();
+            for (x, o) in out.iter_mut().enumerate() {
+                *o = sum;
+                sum = sum + at(x as isize + r_i + 1) - at(x as isize - r_i);
+            }
+            true
+        })
+        .collect();
     let whole = ((2 * r + 1) * (2 * r + 1)) as u32;
-    let mut out = vec![0u8; fw * fh];
-    out.par_chunks_mut(fw).enumerate().for_each(|(y, row)| {
-        for (x, o) in row.iter_mut().enumerate() {
-            let sum: u32 = (y as isize - r_i..=y as isize + r_i).map(|yy| across[yy.clamp(0, fh as isize - 1) as usize * fw + x] as u32).sum();
-            *o = (sum * 255 / whole) as u8;
+    let share: Vec<u8> = (0..=whole).map(|n| (n * 255 / whole) as u8).collect();
+    let (across, clamp) = (&*across, |y: isize| y.clamp(0, fh as isize - 1) as usize);
+    let line = |y: isize| &across[clamp(y) * fw..][..fw];
+    out.resize(fw * fh, 0);
+    out.par_chunks_mut(fw * SPREAD_BAND).enumerate().for_each_init(|| vec![0u32; fw], |sum, (band, rows)| {
+        let y0 = (band * SPREAD_BAND) as isize;
+        if !bears[clamp(y0 - r_i)..=clamp(y0 + (rows.len() / fw) as isize - 1 + r_i)].contains(&true) {
+            rows.fill(0);
+            return;
+        }
+        sum.fill(0);
+        for y in y0 - r_i..=y0 + r_i {
+            sum.iter_mut().zip(line(y)).for_each(|(s, &v)| *s += v as u32);
+        }
+        for (k, row) in rows.chunks_mut(fw).enumerate() {
+            let y = y0 + k as isize;
+            row.iter_mut().zip(sum.iter()).for_each(|(o, &s)| *o = share[s as usize]);
+            sum.iter_mut().zip(line(y + r_i + 1)).zip(line(y - r_i)).for_each(|((s, &come), &go)| *s = *s + come as u32 - go as u32);
         }
     });
-    out
 }
 
 /// A texture smoothed when drawn smaller (its mipmaps), and repeating when asked.
@@ -887,6 +1477,7 @@ impl Painted {
                 UniformDesc::new("origin", UniformType::Float2),
                 UniformDesc::new("span", UniformType::Float2),
                 UniformDesc::new("tile", UniformType::Float1),
+                UniformDesc::new("kept", UniformType::Float4),
                 UniformDesc::new("grass_season", UniformType::Float3),
                 UniformDesc::new("earth_season", UniformType::Float3),
                 UniformDesc::new("grass_mean", UniformType::Float3),
@@ -897,12 +1488,12 @@ impl Painted {
             BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
             None,
         );
-        let tiled = || vec![UniformDesc::new("origin", UniformType::Float2), UniformDesc::new("span", UniformType::Float2), UniformDesc::new("tile", UniformType::Float1)];
+        let tiled = || vec![UniformDesc::new("origin", UniformType::Float2), UniformDesc::new("span", UniformType::Float2), UniformDesc::new("tile", UniformType::Float1), UniformDesc::new("kept", UniformType::Float4)];
         let laid = || BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
         let kept = || Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One));
         let land = [(); 5].map(|_| {
             let tints = ["tint_a", "tint_b", "tint_c", "tint_d"].map(|n| UniformDesc::new(n, UniformType::Float3));
-            material(VERTEX, LAND, &["a", "b", "c", "d", "tone"], [tiled(), vec![UniformDesc::new("keep", UniformType::Float4)], tints.to_vec()].concat(), laid(), kept())
+            material(VERTEX, LAND, &["a", "b", "c", "d", "tone"], [tiled(), vec![UniformDesc::new("keep", UniformType::Float4), UniformDesc::new("blur", UniformType::Float1)], tints.to_vec()].concat(), laid(), kept())
         });
         let water = material(
             VERTEX,
@@ -913,7 +1504,7 @@ impl Painted {
             kept(),
         );
         let ore = material(VERTEX, ORE, &["coal", "iron", "tone"], [tiled(), vec![UniformDesc::new("tint", UniformType::Float3)]].concat(), laid(), kept());
-        let strip = material(STRIP_VERTEX, STRIP, &["mask"], vec![UniformDesc::new("screen", UniformType::Float2)], laid(), kept());
+        let strip = material(STRIP_VERTEX, STRIP, &["mask"], vec![UniformDesc::new("screen", UniformType::Float2), UniformDesc::new("kept", UniformType::Float4)], laid(), kept());
         let forest = material(
             VERTEX,
             FOREST,
@@ -922,14 +1513,24 @@ impl Painted {
             laid(),
             kept(),
         );
-        let shade = material(
-            VERTEX,
-            SHADE,
-            &["painting", "fog"],
-            vec![UniformDesc::new("fog_at", UniformType::Float2), UniformDesc::new("fog_span", UniformType::Float2), UniformDesc::new("fog_light", UniformType::Float1)],
-            BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero),
-            None,
-        );
+        // (The light by the card: `LIGHT`'s textures and uniforms.)
+        let lights = || {
+            vec![
+                UniformDesc::new("fog_at", UniformType::Float2),
+                UniformDesc::new("fog_span", UniformType::Float2),
+                UniformDesc::new("fog_light", UniformType::Float1),
+                UniformDesc::new("kept", UniformType::Float4),
+                UniformDesc::new("by_card", UniformType::Float1),
+                UniformDesc::new("ambient", UniformType::Float3),
+                UniformDesc::new("view", UniformType::Float4),
+                UniformDesc::new("map", UniformType::Float3),
+                UniformDesc::new("cloud", UniformType::Float2),
+                UniformDesc::new("frame", UniformType::Float2),
+                UniformDesc::new("shown", UniformType::Float1),
+            ]
+        };
+        let shade = material(VERTEX, &SHADE.replace("//LIGHT", LIGHT), &["painting", "fog", "glow", "noise", "bayer"], lights(), BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero), None);
+        let solid = material(VERTEX, &SOLID.replace("//LIGHT", LIGHT), &["fog", "glow", "noise", "bayer"], lights(), BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::Zero), None);
         let over = material(
             VERTEX,
             OVER,
@@ -970,6 +1571,7 @@ impl Painted {
             strip,
             forest,
             shade,
+            solid,
             over,
             tree,
             means: [file("grass"), file("dirt")].map(|b| mean(&png(b))),
@@ -1044,8 +1646,30 @@ impl Painted {
                 let img = png(file(PEOPLE));
                 smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
             },
+            glow: {
+                const SIDE: usize = 32;
+                let bytes: Vec<u8> = (0..SIDE * SIDE)
+                    .flat_map(|i| {
+                        let (x, y) = ((i % SIDE) as f32 + 0.5 - SIDE as f32 / 2.0, (i / SIDE) as f32 + 0.5 - SIDE as f32 / 2.0);
+                        let d = (x.hypot(y) / (SIDE as f32 / 2.0)).min(1.0);
+                        let a = (1.0 - d) * (1.0 - d);
+                        [255, 255, 255, (a * 255.0) as u8]
+                    })
+                    .collect();
+                smooth(Texture2D::from_rgba8(SIDE as u16, SIDE as u16, &bytes), false)
+            },
             plants: {
                 let img = bled(png(file("garden_plants")));
+                smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
+            },
+            crops: {
+                let img = png(file("field_plants"));
+                smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
+            },
+            rows: Default::default(),
+            turn: 0,
+            felled: {
+                let img = bled(png(file("felled")));
                 smooth(Texture2D::from_rgba8(img.width() as u16, img.height() as u16, img.as_raw()), false)
             },
             light: None,
@@ -1053,34 +1677,76 @@ impl Painted {
             crowns: None,
             crown_bytes: Vec::new(),
             lands: Default::default(),
+            tiles: Default::default(),
             land_bytes: Default::default(),
+            pieces: woods::Woods::new(),
+            each_frame: EACH_FRAME.load(std::sync::atomic::Ordering::Relaxed),
+            veins: Veins::default(),
+            made: Made::default(),
             painting: None,
-            fog: None,
-            fog_bytes: Vec::new(),
+            lit: None,
+            by_card: None,
         }
     }
 
     /// Paints the world under `frame` (as the window lays it, `px` screen
     /// units to a frame pixel): the frame is drawn over it after. Magnified
-    /// (`m` 2), the frame shows each pixel of the world's as m x m.
-    pub fn draw(&mut self, game: &Game, cam: &Camera, frame: &Frame, renderer: &Renderer, px: f32, m: usize) {
+    /// (`m` 2), the frame shows each pixel of the world's as m x m. Fogged
+    /// by `fog`'s sight squares (`FogShade::look_out`, made for the view
+    /// first).
+    pub fn draw(&mut self, game: &Game, cam: &Camera, frame: &Frame, renderer: &Renderer, px: f32, m: usize, fog: &crate::fog_shade::FogShade) {
         let (fw, fh, px) = (frame.w / m, frame.h / m, px * m as f32);
         let dirt = &renderer.dirt;
-        if dirt.len() != fw * fh {
+        // (The standing world kept in tiles: its masks are `ground`'s.)
+        let tiles = renderer.keeps();
+        if if tiles { renderer.ground.frame != (fw, fh) } else { dirt.len() != fw * fh } {
             return;
         }
+        // (Coal and iron's veins thin out over ORE_FADE world pixels.)
+        let reach = (ORE_FADE / cam.zoom as f32).ceil().max(1.0) as usize;
+        if tiles {
+            let _span = ashenfort::probe::span("painted: the kept ground's masks");
+            self.tiles.keep(&renderer.ground, reach);
+        }
+        let (ground, kept_ground) = (&self.tiles, &renderer.ground);
         // The light. (Where a row starts solid: the ambient light, no lamps.)
+        let span = ashenfort::probe::span("painted: light bytes");
         let pal = Pal::new(&game.clock);
+        // (Kept, the light is the tiles' and the card's: `lit`.)
+        self.by_card = tiles.then(|| (pal.ambient, ashenfort::render::clouds(game, cam, &pal)));
+        let glow = match self.by_card {
+            Some(_) => Some(self.lit.get_or_insert_with(|| lit::Lit::new(&renderer.noise)).glow(&renderer.lamps, fw, fh)),
+            None => None,
+        };
         let fill = pal.ambient.map(|a| (a * 255.0).min(255.0) as u8);
-        self.bytes.resize(fw * fh * 4, 0);
         // (How bare the ground is, softened over the pixels round each, so
         // a road's edge wanders smoothly rather than in the frame's steps.)
-        let at = |x: usize, y: usize| dirt[y.min(fh - 1) * fw + x.min(fw - 1)] as u32;
-        self.bytes.par_chunks_mut(fw * 4).enumerate().for_each(|(y, out)| {
+        let line = |y: usize| &dirt[y.min(fh - 1) * fw..][..fw];
+        // (Beyond the map's edges the frame is its solid dark, `Beyond`:
+        // nothing to work out there but a pixel round the map, which the
+        // softening and the card's smoothing read. From far out that is
+        // most of a frame.)
+        let (xs, ys) = if m == 1 { on_map(cam, game.world.size, fw, fh) } else { (0..fw, 0..fh) };
+        let round = |r: std::ops::Range<usize>, n: usize| if r.is_empty() { r } else { r.start.saturating_sub(1)..(r.end + 1).min(n) };
+        let (xs, ys) = (round(xs, fw), round(ys, fh));
+        if tiles {
+            drop(span);
+        } else {
+        self.bytes.resize(fw * fh * 4, 0);
+        let beyond = [fill[0], fill[1], fill[2], 0];
+        self.bytes.par_chunks_mut(fw * 4).enumerate().with_min_len(rows_at_once(fw)).for_each(|(y, out)| {
+            let xs = if ys.contains(&y) { xs.clone() } else { 0..0 };
+            for part in [0..xs.start, xs.end..fw] {
+                out[part.start * 4..part.end * 4].chunks_exact_mut(4).for_each(|o| o.copy_from_slice(&beyond));
+            }
+            if xs.is_empty() {
+                return;
+            }
+            let (up, mid, down) = if tiles { (&[][..], &[][..], &[][..]) } else { (line(y.saturating_sub(1)), line(y), line(y + 1)) };
             let row = &frame.px[y * m * frame.w..][..frame.w];
-            let under = frame.under.get(y * m * frame.w..).map(|u| &u[..frame.w]);
+            let under = frame.under.get(y * m * frame.w..).and_then(|u| u.get(..frame.w));
             let mut last = fill;
-            for x in 0..fw {
+            for x in xs {
                 let p = row[x * m];
                 // (Under smoke on a hole, the light kept there: `Frame::under`.)
                 let q = under.map(|u| u[x * m]).filter(|q| q[3] != 0 && p[3] != 255);
@@ -1090,33 +1756,57 @@ impl Painted {
                     last = [q[0], q[1], q[2]];
                 }
                 out[x * 4..x * 4 + 3].copy_from_slice(&last);
-                let (l, u) = (x.saturating_sub(1), y.saturating_sub(1));
-                let soft = 4 * at(x, y) + 2 * (at(l, y) + at(x + 1, y) + at(x, u) + at(x, y + 1)) + at(l, u) + at(x + 1, u) + at(l, y + 1) + at(x + 1, y + 1);
+                let (l, r) = (x.saturating_sub(1), (x + 1).min(fw - 1));
+                let at = |row: &[u8], x: usize| row[x] as u32;
+                let soft = 4 * at(mid, x) + 2 * (at(mid, l) + at(mid, r) + at(up, x) + at(down, x)) + at(up, l) + at(up, r) + at(down, l) + at(down, r);
                 out[x * 4 + 3] = (soft / 16) as u8;
             }
         });
+        drop(span);
+        let span = ashenfort::probe::span("painted: light upload");
         upload(&mut self.light, fw, fh, &self.bytes);
-        // The land and the water besides the grass and the earth.
-        // (Coal and iron's veins thin out over ORE_FADE world pixels.)
-        let reach = (ORE_FADE / cam.zoom as f32).ceil().max(1.0) as usize;
-        let shown = shares(&renderer.land, fw, fh, reach, &mut self.land_bytes);
-        let has = |t: usize| (shown >> (1 + 4 * t)) & 15 != 0;
-        for t in (0..LANDS).filter(|&t| has(t)) {
-            upload(&mut self.lands[t], fw, fh, &self.land_bytes[t]);
+        drop(span);
         }
+        let span = ashenfort::probe::span("painted: land shares and uploads");
+        // The land and the water besides the grass and the earth.
+        let made = &mut self.made;
+        if tiles {
+            // (Coal and iron count as rock as well, as in `shares`.)
+            let shown = kept_ground.shown();
+            made.shown = shown | if shown & (1 << COAL | 1 << IRON) != 0 { 1 << 1 } else { 0 };
+            made.codes.clear();
+        } else if made.codes != renderer.land || (made.size, made.reach) != ((fw, fh), reach) {
+            ashenfort::probe::add("painted: land remade (times a frame)", 1.0);
+            made.shown = shares(&renderer.land, fw, fh, reach, &mut self.land_bytes, &mut self.veins);
+            for t in (0..LANDS).filter(|&t| (made.shown >> (1 + 4 * t)) & 15 != 0) {
+                upload(&mut self.lands[t], fw, fh, &self.land_bytes[t]);
+            }
+            made.codes.clone_from(&renderer.land);
+            (made.size, made.reach) = ((fw, fh), reach);
+        }
+        let shown = made.shown;
+        let lands = if tiles { &ground.lands } else { &self.lands };
+        let kept_at = if tiles { ground.at(kept_ground) } else { vec4(0.0, 0.0, 1.0, 1.0) };
+        drop(span);
+        let has = |t: usize| (shown >> (1 + 4 * t)) & 15 != 0;
         // (Water 5, 6 and 8, the strips 7; hemp 17 to 19, the snow 20.)
         let (water, strips) = (shown & (0b1011 << 5) != 0, shown & (1 << 7) != 0);
         let (hemp, snow) = (shown & (7 << 17) != 0, shown & (1 << 20) != 0);
         // From afar, the woods: each kind's share of the pixels round each,
         // softened as the bare ground is, and how lit their crowns are.
+        let kept = !self.each_frame;
         let far = cam.zoom >= FOREST_ZOOM;
-        if far {
+        if far && !kept {
             let woods = &renderer.woods;
             let at = |x: usize, y: usize| woods[y.min(fh - 1) * fw + x.min(fw - 1)] as u32;
             self.crown_bytes.resize(fw * fh * 4, 0);
-            self.crown_bytes.par_chunks_mut(fw * 4).enumerate().for_each(|(y, out)| {
+            self.crown_bytes.par_chunks_mut(fw * 4).enumerate().with_min_len(rows_at_once(fw)).for_each(|(y, out)| {
+                // (No woods beyond the map, nor more than a pixel off it.)
+                let xs = if ys.contains(&y) { xs.clone() } else { 0..0 };
+                out[..xs.start * 4].fill(0);
+                out[xs.end * 4..].fill(0);
                 let (u, d) = (y.saturating_sub(1), y + 1);
-                for x in 0..fw {
+                for x in xs {
                     let l = x.saturating_sub(1);
                     let (mut share, mut lit) = ([0u32; 4], 0u32);
                     for (cx, cy, k) in [(x, y, 4), (l, y, 2), (x + 1, y, 2), (x, u, 2), (x, d, 2), (l, u, 1), (x + 1, u, 1), (l, d, 1), (x + 1, d, 1)] {
@@ -1138,8 +1828,7 @@ impl Painted {
         }
         let (ox, oy) = cam.origin(fw, fh);
         let z = cam.zoom as f32;
-        self.look_out(game, (ox, oy), (fw as f32 * z, fh as f32 * z));
-        let Some(light) = &self.light else { return };
+        let Some(light) = (if tiles { ground.light.as_ref() } else { self.light.as_ref() }) else { return };
         let whole = DrawTextureParams { dest_size: Some(vec2(fw as f32 * px, fh as f32 * px)), ..Default::default() };
         // All of it drawn to the painting, to be lit and fogged at the end.
         let (sw, sh) = (fw as f32 * px, fh as f32 * px);
@@ -1150,8 +1839,18 @@ impl Painted {
             p.texture.set_filter(FilterMode::Nearest);
             self.painting = Some(p);
         }
+        // The trees' pieces painted that this view needs (`woods`), before
+        // the painting itself is begun.
+        let view = woods::View { origin: (ox, oy), zoom: cam.zoom, size: (fw, fh), dots: ((px * dpi).round() as u32).max(1) };
+        if kept {
+            let _span = ashenfort::probe::span("painted: woods keep");
+            self.pieces.keep(game, &view, &self.trees, &self.tone);
+        }
+        let _span = ashenfort::probe::span("painted: laying it out");
         let painting = self.painting.clone();
+        let span = ashenfort::probe::span("painted:   of it, what was drawn before handed over");
         set_camera(&Camera2D { render_target: painting.clone(), ..Camera2D::from_display_rect(Rect::new(0.0, 0.0, sw, sh)) });
+        drop(span);
         clear_background(BLACK);
 
         // The ground.
@@ -1160,6 +1859,7 @@ impl Painted {
         self.ground.set_uniform("origin", vec2(ox.rem_euclid(lot) as f32, oy.rem_euclid(lot) as f32));
         self.ground.set_uniform("span", vec2(fw as f32 * z, fh as f32 * z));
         self.ground.set_uniform("tile", PAINTED_TILE);
+        self.ground.set_uniform("kept", kept_at);
         // (The painted grass and earth are summer's; wet, darker.)
         let yf = game.clock.year_frac();
         let soak = palette::soak(game.clock.weather().wet);
@@ -1179,21 +1879,33 @@ impl Painted {
             m.set_uniform("origin", vec2(ox.rem_euclid(lot) as f32, oy.rem_euclid(lot) as f32));
             m.set_uniform("span", vec2(fw as f32 * z, fh as f32 * z));
             m.set_uniform("tile", tile);
+            m.set_uniform("kept", kept_at);
             m.set_texture("tone", self.tone.clone());
         };
-        for (m, (t, set, tile)) in [(0, &self.stone, PAINTED_TILE), (2, &self.fields[0], FIELD_TILE), (3, &self.fields[1], FIELD_TILE), (4, &self.fields[2], FIELD_TILE)].into_iter().enumerate() {
-            if let Some(shares) = self.lands[t].as_ref().filter(|_| if t == 4 { hemp } else { has(t) }) {
+        // (Near, a field is the earth's own picture - tilled soil under a
+        // crop, 9, paler straw-strewn earth where it is reaped or mown, 12 -
+        // and its plants are drawn on it one by one, further down.)
+        let near = cam.zoom < FIELD_ZOOM;
+        let soil: [Texture2D; 4] = std::array::from_fn(|_| self.earth.clone());
+        for (m, (t, set, tile)) in [(0, &self.stone, PAINTED_TILE), (2, if near { &soil } else { &self.fields[0] }, if near { PAINTED_TILE } else { FIELD_TILE }), (3, &self.fields[1], FIELD_TILE), (4, &self.fields[2], FIELD_TILE)].into_iter().enumerate() {
+            if let Some(shares) = lands[t].as_ref().filter(|_| if t == 4 { hemp } else { has(t) }) {
                 let land = &self.land[m];
                 tiled(land, tile);
                 for (name, texture) in ["a", "b", "c", "d"].into_iter().zip(set) {
                     land.set_texture(name, texture.clone());
                 }
                 land.set_uniform("keep", if t == 4 { vec4(1.0, 1.0, 1.0, 0.0) } else { Vec4::ONE });
+                // (From afar a field is its crop's colour: its picture's
+                // rows, which run across the screen whichever way the farm
+                // lies, blurred away.)
+                land.set_uniform("blur", if t >= 2 && !near { FIELD_BLUR } else { 0.0f32 });
                 // (Rock, sand and gravel, painted in spring's colours, turn
                 // with the season; they and the paving darken when wet. A
                 // crop keeps its look.)
                 let tints = if t == 0 {
                     [palette::turned(palette::ROCK, 0, yf), palette::turned(palette::SAND, 0, yf), palette::turned(palette::GRAVEL, 0, yf), [1.0; 3]].map(|c| Vec3::from(c) * soak)
+                } else if t == 2 && near {
+                    [SOIL, SOIL, SOIL, STRAW].map(|c| Vec3::from(c) * soak)
                 } else {
                     [Vec3::ONE; 4]
                 };
@@ -1204,14 +1916,14 @@ impl Painted {
             }
         }
         // Coal and iron: their veins over the rock.
-        if let Some(shares) = self.lands[ORES].as_ref().filter(|_| has(ORES)) {
+        if let Some(shares) = lands[ORES].as_ref().filter(|_| has(ORES)) {
             tiled(&self.ore, ORE_TILE);
             self.ore.set_texture("coal", self.ores[0].clone());
             self.ore.set_texture("iron", self.ores[1].clone());
             self.ore.set_uniform("tint", Vec3::from(palette::turned(palette::ROCK, 0, yf)) * soak);
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
-        if let Some(shares) = self.lands[1].as_ref().filter(|_| water) {
+        if let Some(shares) = lands[1].as_ref().filter(|_| water) {
             tiled(&self.water, PAINTED_TILE);
             // (Drifting some 2 world pixels a second one way and 1.2 the other.)
             let (lot, t) = ((PAINTED_TILE as i32 * REPEAT) as f32, renderer.time());
@@ -1222,9 +1934,10 @@ impl Painted {
             self.water.set_uniform("frozen", palette::ice(game.clock.year_frac()));
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
-        if let Some(mask) = self.lands[1].as_ref().filter(|_| strips) {
+        if let Some(mask) = lands[1].as_ref().filter(|_| strips) {
             gl_use_material(&self.strip);
             self.strip.set_uniform("screen", vec2(fw as f32 * px, fh as f32 * px));
+            self.strip.set_uniform("kept", kept_at);
             self.strip.set_texture("mask", mask.clone());
             let to_screen = |x: f32, y: f32| vec3((x - ox as f32) / z * px, (y - oy as f32) / z * px, 0.0);
             for strip in &renderer.strips {
@@ -1243,8 +1956,9 @@ impl Painted {
                     Strip::Bridge(i) => {
                         let Some(b) = game.buildings.get(i as usize).and_then(|b| b.as_ref()) else { continue };
                         let p = b.pose;
-                        let (span, n) = (p.span as f32, (p.dy, -p.dx));
-                        (vec![(p.x - p.dx * span, p.y - p.dy * span, n.0, n.1, 0.0), (p.x + p.dx * span, p.y + p.dy * span, n.0, n.1, 2.0 * span)], 2, 17.0, 1.0)
+                        // (Its deck and rails: 17 px across till 2026-12-06.)
+                        let (span, n) = (p.front(), (p.dy, -p.dx));
+                        (vec![(p.x - p.dx * span, p.y - p.dy * span, n.0, n.1, 0.0), (p.x + p.dx * span, p.y + p.dy * span, n.0, n.1, 2.0 * span)], 2, 2.0 * BRIDGE_HALF_WIDE, 1.0)
                     }
                 };
                 // Its outer side (toward the dead) at the top of the picture.
@@ -1266,7 +1980,7 @@ impl Painted {
         // The season: the trees' look before and after the nearest
         // season's first moment, and how many days from it (`turning`).
         let (before, after, days) = turning(&game.clock);
-        if let Some(crowns) = self.crowns.as_ref().filter(|_| far) {
+        if let Some(crowns) = self.crowns.as_ref().filter(|_| far && !kept) {
             tiled(&self.forest, FOREST_TILE);
             for (name, wood) in ["oak", "birch", "spruce"].into_iter().zip(&self.woods) {
                 self.forest.set_texture(name, wood[before].clone());
@@ -1290,46 +2004,131 @@ impl Painted {
         let cell = |v: f32| ((v / TREE_CELL as f32).floor().max(0.0) as usize).min(cols - 1);
         let (cx0, cx1) = (cell(ox as f32 - reach), cell(ox as f32 + fw as f32 * z + reach));
         let (cy0, cy1) = (cell(oy as f32 - reach), cell(oy as f32 + fh as f32 * z + reach));
+        // A tree's picture, how it fades into the next season's, and how
+        // it is turned.
+        let look = |t: &Tree| pictured(t, before, after, days);
         let mut trees = Vec::new();
-        for cy in (cy0..=cy1).filter(|_| !far) {
+        for cy in (cy0..=cy1).filter(|_| !far && !kept) {
             for cx in cx0..=cx1 {
                 let Some(t) = w.standing(cy * cols + cx) else { continue };
-                let h = hash2(t.x as u32, t.y as u32, 4711);
-                // Conifers are spruces; of the two broadleaves the rarer a
-                // birch, the other an oak or, one in four, a maple.
-                let kind = match t.species {
-                    2 => 3,
-                    1 => 1,
-                    _ if h % 4 == 0 => 2,
-                    _ => 0,
-                };
-                let pick = (h >> 8) as usize % TREES[kind].len();
-                let turn = ((h >> 16) & 1023) as f32 / 1024.0 * std::f32::consts::TAU;
-                // Its look, or two while it fades from one to the other
-                // (`fade`): the barer drawn whole, the leafier over it as
-                // much as it shows - so the leaves fall from the branches,
-                // and come back on them.
-                let w = fade(days, (hash2(t.x as u32, t.y as u32, 4712) & 255) as f32 / 256.0);
-                let (from, to) = (cell_of(kind, before, pick), cell_of(kind, after, pick));
-                let (base, top) = if from == to || w >= 1.0 {
-                    (to, None)
-                } else if w <= 0.0 {
-                    (from, None)
-                } else if after == 2 {
-                    (to, Some((from, 1.0 - w)))
-                } else {
-                    (from, Some((to, w)))
-                };
+                let (base, top, turn) = look(&t);
                 trees.push((t.cx(), t.cy(), t.r(), base, top, turn));
+            }
+        }
+        // Felled trees lying where they fell till chopped up
+        // (`World::trunks`), as the frame draws them (`life`): the trunk
+        // from its stump the way it fell, its crown at the far end - the
+        // tree's own picture, in the season's look (the owner, 2026-12-06:
+        // "we need a picture for felled trees"). And the logs stacked where
+        // a group camped, greying as they rot, and the wood felled at a
+        // building waiting to be fetched. Each log or stack: where, how big
+        // (across, along), turned how, its picture and how grey.
+        let (vx0, vy0, vx1, vy1) = (ox as f32 - 30.0, oy as f32 - 30.0, ox as f32 + fw as f32 * z + 30.0, oy as f32 + fh as f32 * z + 30.0);
+        let in_view = |x: f32, y: f32| x > vx0 && x < vx1 && y > vy0 && y < vy1;
+        let (mut lying, mut logs) = (Vec::new(), Vec::new());
+        if !far {
+            for &c in &w.trunks {
+                let Some(t) = w.trunk(c as usize) else { continue };
+                let (r, foot) = (t.r(), (t.cx(), t.cy()));
+                if !in_view(foot.0, foot.1) {
+                    continue;
+                }
+                let len = (r * 2.0).round();
+                let (ux, uy) = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)][t.fall as usize & 3];
+                logs.push(((foot.0 + ux * len / 2.0, foot.1 + uy * len / 2.0), (len / 4.0, len), ux.atan2(-uy), FELLED_TRUNKS[(t.species == 2) as usize], 0.0));
+                let (base, top, turn) = look(&t);
+                lying.push((foot.0 + ux * (len + r * 0.4), foot.1 + uy * (len + r * 0.4), r, base, top, turn));
+            }
+            let day = game.clock.day();
+            for l in game.logs_lying.iter().filter(|l| in_view(l.x, l.y)) {
+                let rows = (l.count as u32).div_ceil(3).min(4) as f32;
+                let rot = (day - l.day) as f32 / LOGS_DAYS as f32;
+                logs.push(((l.x, l.y), (5.0, rows + 1.0), 0.0, FELLED_STACK, rot.min(1.0) * 0.35));
+            }
+            for b in game.buildings.iter().flatten().filter(|b| b.felled > 0 && in_view(b.pose.x, b.pose.y)) {
+                let rows = (b.felled as u32).div_ceil(3).min(6) as f32;
+                let at = b.pose.world(-7.5, b.kind().front() + 2.0 + rows / 2.0);
+                logs.push((at, (5.0, rows + 1.0), b.pose.dx.atan2(-b.pose.dy), FELLED_STACK, 0.0));
             }
         }
         let to_screen = |x: f32, y: f32| ((x - ox as f32) / z * px, (y - oy as f32) / z * px);
         let roofs = Color::new(0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 0.3 + 0.7 * soak, 1.0);
+        // The fields' plants, one by one (`field_rows`), near: each farm in
+        // view's field looked over as it comes into view, and again every
+        // `ROWS_EVERY` frames - each farm on its own frame - and forgotten
+        // once out of view. Wet, they darken as the
+        // roofs do.
+        self.turn = self.turn.wrapping_add(1);
+        let span = ashenfort::probe::span("painted: fields' plants");
+        if cam.zoom < FIELD_ZOOM {
+            let reach = ashenfort::config::FIELD_RADIUS_MAX as f32 + 8.0;
+            // (The snow lies on reaped land, not on a standing crop, as the
+            // frame's: no tufts through it.)
+            let snowy = game.clock.snow() >= 0.5;
+            let (x0, y0, x1, y1) = (ox as f32, oy as f32, ox as f32 + fw as f32 * z, oy as f32 + fh as f32 * z);
+            let farms: Vec<u16> = game
+                .buildings
+                .iter()
+                .enumerate()
+                .filter_map(|(i, b)| b.as_ref().map(|b| (i as u16, b)))
+                .filter(|(_, b)| b.built && b.pose.kind == Kind::Farm && b.sweep.is_some())
+                .filter(|(_, b)| b.pose.x > x0 - reach && b.pose.x < x1 + reach && b.pose.y > y0 - reach && b.pose.y < y1 + reach)
+                .map(|(i, _)| i)
+                .collect();
+            self.rows.retain(|i, _| farms.contains(i));
+            // (Paused too: a site or a wall laid over a field while the
+            // game stands still takes its plants.)
+            let turn = self.turn;
+            let due: Vec<u16> = farms.iter().copied().filter(|&i| !self.rows.contains_key(&i) || turn.wrapping_add(i as u32).is_multiple_of(ROWS_EVERY)).collect();
+            let due: Vec<(u16, Farm)> = due.into_iter().filter_map(|i| Farm::of(game, i).map(|f| (i, f))).collect();
+            let made: Vec<(u16, (Vec<Sprite>, usize))> = due.par_iter().map(|(i, farm)| (*i, field_rows(w, farm))).collect();
+            for (i, (sprites, furrows)) in made {
+                self.rows.insert(i, Rows { sprites, furrows });
+            }
+            let (cell_w, cell_h) = (1.0 / CROP_VARIANTS as f32, 1.0 / CROP_ROWS);
+            // (A texel in from a cell's edge: nothing of the next cell's.)
+            let (in_u, in_v) = (1.0 / (CROP_CELL * CROP_VARIANTS as f32), 1.0 / (CROP_CELL * CROP_ROWS));
+            let tint = roofs;
+            let mut mesh = Mesh { vertices: Vec::with_capacity(3200), indices: Vec::with_capacity(4800), texture: Some(self.crops.clone()) };
+            let far = 8.0;
+            for i in &farms {
+                let Some(rows) = self.rows.get(i) else { continue };
+                // (A step out, a furrow is thinner than a screen pixel: none.)
+                let first = if cam.zoom > 1 { rows.furrows } else { 0 };
+                for s in rows.sprites[first..].iter().filter(|s| s.at.0 > x0 - far && s.at.0 < x1 + far && s.at.1 > y0 - far && s.at.1 < y1 + far).filter(|s| !(snowy && s.cell.1 == STUBBLE_ROW)) {
+                    let (u, v) = (s.cell.0 as f32 * cell_w, s.cell.1 as f32 * cell_h);
+                    let a = mesh.vertices.len() as u16;
+                    for (du, dv) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                        let (sx, sy) = to_screen(s.at.0 + s.along.0 * du + s.across.0 * dv, s.at.1 + s.along.1 * du + s.across.1 * dv);
+                        let uv = vec2(u + if du > 0.0 { cell_w - in_u } else { in_u }, v + if dv > 0.0 { cell_h - in_v } else { in_v });
+                        mesh.vertices.push(Vertex::new2(vec3(sx, sy, 0.0), uv, tint));
+                    }
+                    mesh.indices.extend([a, a + 1, a + 2, a, a + 2, a + 3]);
+                    // (In pieces of up to 800: a draw's 5,000 indices.)
+                    if mesh.indices.len() >= 4800 {
+                        draw_mesh(&mesh);
+                        mesh.vertices.clear();
+                        mesh.indices.clear();
+                    }
+                }
+            }
+            if !mesh.indices.is_empty() {
+                draw_mesh(&mesh);
+            }
+        } else {
+            self.rows.clear();
+        }
         // The kitchen gardens' plants, one by one, in rows along each
         // cottage as it stands - over its beds' bare earth and a little past
         // it - and none under the snow (the owner, 2026-12-06: "place the
         // things individualy do lines of them, scale the cabbage down 50%").
-        if game.clock.snow() < 0.5 {
+        drop(span);
+        let span = ashenfort::probe::span("painted: gardens' plants");
+        // (Through spring each plant comes up, small at first; through
+        // autumn it browns, shrivels and is gone, each at its own moment:
+        // `Clock::garden`.)
+        let (grown, dying) = game.clock.garden();
+        if grown > 0.0 {
             let (x0, y0, x1, y1) = (ox as f32 - 30.0, oy as f32 - 30.0, ox as f32 + fw as f32 * z + 30.0, oy as f32 + fh as f32 * z + 30.0);
             for b in game.buildings.iter().flatten().filter(|b| b.built && b.pose.kind == Kind::House) {
                 let p = b.pose;
@@ -1338,25 +2137,46 @@ impl Painted {
                 }
                 let turn = p.dx.atan2(-p.dy);
                 for k in 0..(2.0 * GARDEN_REACH / PLANT_ROW) as i32 {
-                    let v = -GARDEN_REACH + (k as f32 + 0.5) * PLANT_ROW;
+                    let slack = (hash2(p.x as u32, p.y as u32 ^ (k as u32) << 20, 0x6A7F) & 255) as f32 / 255.0 - 0.5;
+                    let v = -GARDEN_REACH + (k as f32 + 0.5 + slack * GARDEN_SLACK) * PLANT_ROW;
                     let (row, size) = PLANTS[k as usize % PLANTS.len()];
                     let step = size * PLANT_STEP;
                     for i in 0..(2.0 * GARDEN_REACH / step) as i32 {
                         let h = hash2(p.x as u32 ^ (k as u32) << 20, p.y as u32 ^ (i as u32) << 20, 0x6A7D);
                         let jitter = |shift: u32| ((h >> shift) & 255) as f32 / 255.0 - 0.5;
-                        let (x, y) = p.world(-GARDEN_REACH + (i as f32 + 0.5) * step + jitter(0) * 0.4, v + jitter(8) * 0.3);
+                        // (Planted by hand: a row wanders along its length
+                        // with the rows beside it, its plants unevenly apart
+                        // and no two the same size.)
+                        let u = -GARDEN_REACH + (i as f32 + 0.5) * step + jitter(0) * 0.9;
+                        let bend = GARDEN_BEND * (vnoise(u / GARDEN_WAVE + p.x * 0.37, v / (GARDEN_WAVE * 0.6) + p.y * 0.37, 0x6A7E) - 0.5) * 2.0;
+                        let (x, y) = p.world(u, v + bend + jitter(8) * 0.5);
                         if !w.inside(x as i32, y as i32) || !matches!(w.cover[w.idx(x as usize, y as usize)], C_GARDEN | M_GARDEN) {
                             continue;
                         }
-                        let d = size / z * px;
+                        let stage = garden_plant(grown, (hash2(p.x as u32 ^ (k as u32) << 20, p.y as u32 ^ (i as u32) << 20, 0x6A80) & 255) as f32 / 255.0);
+                        if stage <= 0.0 {
+                            continue;
+                        }
+                        let d = size * (1.0 + jitter(18) * GARDEN_SIZES) * (GARDEN_SMALLEST + (1.0 - GARDEN_SMALLEST) * stage) / z * px;
+                        let brown = if dying { 1.0 - stage } else { 0.0 };
+                        let tint = |c: f32, k: f32| c * (1.0 - brown * (1.0 - k));
+                        let colour = Color { r: tint(roofs.r, GARDEN_WITHERED[0]), g: tint(roofs.g, GARDEN_WITHERED[1]), b: tint(roofs.b, GARDEN_WITHERED[2]), a: roofs.a };
                         let (sx, sy) = to_screen(x, y);
                         let cell = PLANT_CELL as f32;
                         let source = Rect::new(((h >> 16) as usize % PLANT_VARIANTS) as f32 * cell, row * cell, cell, cell);
                         let params = DrawTextureParams { dest_size: Some(vec2(d, d)), source: Some(source), rotation: turn + jitter(24) * 0.3, flip_x: h & 1 << 31 != 0, ..Default::default() };
-                        draw_texture_ex(&self.plants, sx - d / 2.0, sy - d / 2.0, roofs, params);
+                        draw_texture_ex(&self.plants, sx - d / 2.0, sy - d / 2.0, colour, params);
                     }
                 }
             }
+        }
+        drop(span);
+        let span = ashenfort::probe::span("painted: logs, buildings, snow");
+        for &((x, y), (across, along), turn, source, grey) in &logs {
+            let (dw, dh) = (across / z * px, along / z * px);
+            let (sx, sy) = to_screen(x, y);
+            let colour = Color { r: roofs.r * (1.0 - grey), g: roofs.g * (1.0 - grey), b: roofs.b * (1.0 - grey), a: 1.0 };
+            draw_texture_ex(&self.felled, sx - dw / 2.0, sy - dh / 2.0, colour, DrawTextureParams { dest_size: Some(vec2(dw, dh)), source: Some(source), rotation: turn, ..Default::default() });
         }
         // The buildings in view that have pictures (`Renderer::placed`):
         // their own shadows are the frame's, on the ground round them. Wet,
@@ -1382,16 +2202,18 @@ impl Painted {
         // The snow, where the frame would show it (`world_pixel`): on the
         // ground, and on the buildings' cold roofs here and there - so
         // after them, and under the trees' shadows.
-        if let Some(shares) = self.lands[4].as_ref().filter(|_| snow) {
+        if let Some(shares) = lands[4].as_ref().filter(|_| snow) {
             let land = &self.land[4];
             tiled(land, PAINTED_TILE);
             for name in ["a", "b", "c", "d"] {
                 land.set_texture(name, self.snow.clone());
             }
             land.set_uniform("keep", vec4(0.0, 0.0, 0.0, 1.0));
+            land.set_uniform("blur", 0.0f32);
             land.set_uniform("tint_d", Vec3::ONE);
             draw_texture_ex(shares, 0.0, 0.0, WHITE, whole.clone());
         }
+        drop(span);
         gl_use_material(&self.tree);
         self.tree.set_texture("tone", self.tone.clone());
         self.tree.set_uniform("snow", game.clock.snow());
@@ -1403,6 +2225,13 @@ impl Painted {
             let source = Rect::new(col as f32 * cell_px, row as f32 * cell_px, cell_px, cell_px);
             draw_texture_ex(&self.trees, sx - d / 2.0, sy - d / 2.0, colour, DrawTextureParams { dest_size: Some(vec2(d, d)), source: Some(source), rotation: turn, ..Default::default() });
         };
+        // (The felled crowns lie under the standing trees and their shadows.)
+        for &(x, y, r, base, top, turn) in &lying {
+            sprite(x, y, r, base, turn, WHITE);
+            if let Some((cell, k)) = top {
+                sprite(x, y, r, cell, turn, Color::new(1.0, 1.0, 1.0, k));
+            }
+        }
         // Their shadows, by day, the way the hour hand points (as the frame's,
         // `render::shadow_steps`) - longer when the sun is low.
         let (rise, set) = game.clock.sun();
@@ -1429,29 +2258,65 @@ impl Painted {
                 sprite(x, y, r, cell, turn, Color::new(1.0, 1.0, 1.0, k));
             }
         }
+        if kept {
+            self.pieces.lay(&view, game.world.size, px, woods::sun(&game.clock));
+        }
 
         // Onto the window, lit and fogged.
+        let span = ashenfort::probe::span("painted:   of it, handed to the card");
         set_default_camera();
-        let (Some(painting), Some(fog)) = (painting, &self.fog) else { return };
+        drop(span);
+        let (Some(painting), Some(_)) = (painting, fog.texture()) else { return };
+        // (Kept, the card adds the light: `LIGHT`, the same for the
+        // painting and for the standing world's solid pixels over it.)
+        let lights = |m: &Material| {
+            m.set_uniform("kept", kept_at);
+            m.set_uniform("by_card", if glow.is_some() { 1.0f32 } else { 0.0 });
+            if let (Some(glow), Some(lit), Some((ambient, clouds))) = (&glow, &self.lit, self.by_card) {
+                m.set_texture("glow", glow.clone());
+                m.set_texture("noise", lit.noise.clone());
+                m.set_texture("bayer", lit.bayer.clone());
+                m.set_uniform("ambient", Vec3::from(ambient));
+                // (The clouds' drift less whole turns of their noise - every 20
+                // of it across, both its scales come round - but still past the
+                // map, as the frame's: it counts toward nothing from either side.)
+                let [dx, dy, edge, depth] = clouds.unwrap_or([0.0; 4]);
+                let turn = (ashenfort::render::CLOUD_NOISE * 20) as f32;
+                let near = |d: f32| if d.abs() < 2.0 * turn { d } else { d % turn + 2.0 * turn * d.signum() };
+                m.set_uniform("view", vec4(ox as f32 - near(dx), oy as f32 - near(dy), fw as f32 * z, fh as f32 * z));
+                m.set_uniform("map", vec3(ox as f32, oy as f32, game.world.size as f32));
+                m.set_uniform("cloud", vec2(edge, depth));
+                m.set_uniform("frame", vec2(fw as f32, fh as f32));
+                m.set_uniform("shown", renderer.dim);
+            }
+            fog.set_on(m);
+        };
         gl_use_material(&self.shade);
         self.shade.set_texture("painting", painting.texture);
-        self.shade.set_texture("fog", fog.clone());
-        self.shade.set_uniform("fog_light", FOG_LIGHT as f32 / 512.0);
-        draw_texture_ex(light, 0.0, 0.0, WHITE, whole);
+        lights(&self.shade);
+        draw_texture_ex(light, 0.0, 0.0, WHITE, whole.clone());
+        if let Some(base) = ground.base.as_ref().filter(|_| glow.is_some()) {
+            gl_use_material(&self.solid);
+            lights(&self.solid);
+            draw_texture_ex(base, 0.0, 0.0, WHITE, whole);
+        }
         gl_use_default_material();
     }
 
-    /// The villagers and plain skeletons at the nearest view
-    /// (`Renderer::figures`), over the frame: each put together of its
+    /// The pens' and pastures' animals, the horses and the carts
+    /// (`Renderer::beasts`) and the
+    /// villagers and plain skeletons (`Renderer::figures`) at the nearest
+    /// view, over the frame - an animal one picture turned to where it goes;
+    /// a figure put together of its
     /// parts, turned to its heading, its arms swinging as it walks and its
     /// tool swung by the frame figure's tables (`figure::swing`), eased from
     /// one frame into the next; lit by the light where it stands, as the
     /// painting under the frame is. After `draw` (its light).
     pub fn people(&self, cam: &Camera, frame: &Frame, renderer: &Renderer, px: f32, m: usize) {
-        use ashenfort::render::figure::{self, Act, Kit};
+        use ashenfort::render::figure::{self, Act, Head, Kit, Look};
         use std::f32::consts::{FRAC_PI_2, PI};
         let (fw, fh, px) = (frame.w / m, frame.h / m, px * m as f32);
-        if self.bytes.len() != fw * fh * 4 {
+        if self.by_card.is_none() && self.bytes.len() != fw * fh * 4 {
             return;
         }
         let (ox, oy) = cam.origin(fw, fh);
@@ -1466,19 +2331,193 @@ impl Painted {
         gl_use_material(&self.over);
         let tint = |c: [u8; 3], own: [f32; 3]| [0, 1, 2].map(|k| (c[k] as f32 / own[k]).min(1.0));
         // Draws `source` of the parts, `w` x `h` world pixels, its middle at
-        // world (x, y), the top of the picture turned to `toward`.
-        let part = |source: Rect, (x, y): (f32, f32), (w, h): (f32, f32), toward: f32, colour: Color| {
+        // world (x, y), the top of the picture turned to `toward` (`flip`,
+        // mirrored side to side).
+        let part_with = |source: Rect, (x, y): (f32, f32), (w, h): (f32, f32), toward: f32, colour: Color, flip: bool| {
             let (sx, sy, w, h) = ((x - ox) * unit, (y - oy) * unit, w * unit, h * unit);
-            let params = DrawTextureParams { dest_size: Some(vec2(w, h)), source: Some(source), rotation: toward + FRAC_PI_2, ..Default::default() };
+            let params = DrawTextureParams { dest_size: Some(vec2(w, h)), source: Some(source), rotation: toward + FRAC_PI_2, flip_x: flip, ..Default::default() };
             draw_texture_ex(&self.people, sx - w / 2.0, sy - h / 2.0, colour, params);
         };
-        for p in &renderer.figures {
-            let (lx, ly) = (((p.x - ox) / z) as i32, ((p.y - oy) / z) as i32);
+        let part = |source: Rect, at: (f32, f32), size: (f32, f32), toward: f32, colour: Color| part_with(source, at, size, toward, colour, false);
+        // The light where (x, y) stands; none well off the view.
+        let light_at = |x: f32, y: f32| {
+            let (lx, ly) = (((x - ox) / z) as i32, ((y - oy) / z) as i32);
             if lx < -8 || ly < -8 || lx > fw as i32 + 8 || ly > fh as i32 + 8 {
+                return None;
+            }
+            let (lx, ly) = (lx.clamp(0, fw as i32 - 1) as usize, ly.clamp(0, fh as i32 - 1) as usize);
+            // (Kept, the tiles' light there, and what the card adds: `lit`.)
+            if let Some((ambient, clouds)) = self.by_card {
+                let kept = &renderer.ground;
+                if kept.frame != (fw, fh) {
+                    return None;
+                }
+                let i = self.tiles.idx(kept, lx, ly) * 4;
+                let (fx, fy) = (lx as f32 + 0.5, ly as f32 + 0.5);
+                let glow = renderer.lamps.iter().map(|l| l.at(fx, fy)).sum::<f32>().min(1.2);
+                let murk = ashenfort::render::light::murk(fx / fw as f32 * 2.0 - 1.0, fy / fh as f32 * 2.0 - 1.0).min(0.5);
+                let shade = clouds.map_or(1.0, |c| ashenfort::render::cloud_shade(&renderer.noise, c, x, y));
+                return Some([0, 1, 2].map(|k| (self.tiles.lit[i + k] as f32 / 255.0 * shade * (ambient[k] + ashenfort::render::light::WARM[k] * glow) * (1.0 - murk)).min(1.0)));
+            }
+            let i = (ly * fw + lx) * 4;
+            Some([0, 1, 2].map(|k| self.bytes[i + k] as f32 / 255.0))
+        };
+        // The animals and the carts first, under anyone among them: a
+        // shadow down and to the right, as a figure's, then the animal.
+        for b in &renderer.beasts {
+            let Some(light) = light_at(b.x, b.y) else { continue };
+            let lit = Color::new(light[0], light[1], light[2], 1.0);
+            let shade = Color::new(0.0, 0.0, 0.0, 0.3);
+            // A rail's side: its picture's band laid end to end along it,
+            // RAIL_THICK as thick as the frame's rail (each piece as long as
+            // at its full thickness), each piece lit where it lies, over a
+            // faint shadow.
+            if b.kind == figure::RAIL {
+                let (k, top, rows) = RAILS[(b.pick as usize).min(1)];
+                let (len, thick) = (b.lift, b.scale * RAIL_THICK);
+                let piece = b.scale * PART / rows;
+                let (ax, ay) = (b.heading.cos(), b.heading.sin());
+                let mut from = -len / 2.0;
+                while from < len / 2.0 - 0.01 {
+                    let l = piece.min(len / 2.0 - from);
+                    let (x, y) = (b.x + ax * (from + l / 2.0), b.y + ay * (from + l / 2.0));
+                    let c = cell(k);
+                    let source = Rect::new(c.x, c.y + top, PART * l / piece, rows);
+                    let light = light_at(x, y).unwrap_or(light);
+                    part(source, (x + 0.3, y + 0.3), (l, thick), b.heading - FRAC_PI_2, Color::new(0.0, 0.0, 0.0, 0.25));
+                    part(source, (x, y), (l, thick), b.heading - FRAC_PI_2, Color::new(light[0], light[1], light[2], 1.0));
+                    from += l;
+                }
                 continue;
             }
-            let i = (ly.clamp(0, fh as i32 - 1) as usize * fw + lx.clamp(0, fw as i32 - 1) as usize) * 4;
-            let light = [0, 1, 2].map(|k| self.bytes[i + k] as f32 / 255.0);
+            // A good lying out: its picture, `scale` world pixels across, a
+            // sack, a heap or a crate's contents tinted to it. A thing by a
+            // door the same, with no shadow: the frame's falls round it.
+            if b.kind == figure::GOOD || b.kind == figure::THING {
+                let (k, own) = match b.pick {
+                    figure::GOOD_SACK => (SACK, Some(SACK_OWN)),
+                    figure::GOOD_BARREL => (BARREL, None),
+                    figure::GOOD_OPEN_CRATE => (OPEN_CRATE, None),
+                    figure::GOOD_HEAP => (LOOSE, Some(LOOSE_OWN)),
+                    figure::GOOD_PILE => (HEAP, Some(HEAP_OWN)),
+                    figure::GOOD_LOGS => (LOGS, None),
+                    figure::GOOD_STONE => (STONE, None),
+                    figure::GOOD_FISH => (FISH, None),
+                    figure::GOOD_MEAT => (MEAT, None),
+                    figure::GOOD_HIDE => (HIDE_ROLL, None),
+                    figure::GOOD_BREAD => (LOAVES, None),
+                    figure::GOOD_IRON => (INGOTS, None),
+                    figure::GOOD_BASKET => (BASKET, None),
+                    figure::THING_BENCH => (BENCH, Some(BENCH_OWN)),
+                    figure::THING_WASHING => (WASHING, None),
+                    figure::THING_HAY => (HAY_BALE, None),
+                    figure::THING_TROUGH => (TROUGH, None),
+                    figure::THING_WOODPILE => (WOODPILE, None),
+                    figure::THING_BLOCK => (BLOCK, None),
+                    figure::THING_HIVE => (HIVE, None),
+                    figure::THING_TABLE => (ALE_TABLE, Some(TABLE_OWN)),
+                    figure::THING_SEAT => (LOG_SEAT, None),
+                    figure::THING_RACK => (RACK, None),
+                    figure::THING_ANVIL => (ANVIL, None),
+                    figure::THING_MUSHROOM_RACKS => (MUSHROOM_RACKS, None),
+                    figure::THING_KILN_WOOD => (KILN_WOOD, None),
+                    figure::THING_KILN_MOUND => (KILN_MOUND, None),
+                    figure::THING_TOOL_RACK => (TOOL_RACK, None),
+                    figure::THING_GRINDSTONE => (GRINDSTONE, None),
+                    figure::THING_MAIL_STAND => (MAIL_STAND, None),
+                    _ => (CRATE, None),
+                };
+                let tinted = |own: [f32; 3]| {
+                    let t = tint(b.load.unwrap_or([255; 3]), own);
+                    Color::new(t[0] * light[0], t[1] * light[1], t[2] * light[2], 1.0)
+                };
+                let side = b.scale;
+                let fall = if side < 2.0 { 0.25 } else { 0.5 };
+                if b.kind == figure::GOOD {
+                    part(cell(k), (b.x + fall, b.y + fall), (side, side), b.heading, shade);
+                }
+                part(cell(k), (b.x, b.y), (side, side), b.heading, own.map_or(lit, tinted));
+                if b.pick == figure::GOOD_OPEN_CRATE {
+                    // (Its goods heaped inside it, in their colour.)
+                    part(cell(HEAP), (b.x, b.y), (side * 0.62, side * 0.62), b.heading + 0.4, tinted(HEAP_OWN));
+                }
+                continue;
+            }
+            // The dead's beasts, the boats and the animals about the houses:
+            // each its picture over its shadow - a crow's shadow on the
+            // ground under it as it flies; a giant's club from its right
+            // hand, back over the shoulder at rest and over in an arc to lie
+            // on the ground ahead as it strikes. A hen and a dog tinted to
+            // their colours.
+            if b.kind >= figure::HOUND {
+                let (k, side) = match b.kind {
+                    figure::GIANT => (GIANT, GIANT_SIDE),
+                    figure::HOUND => (HOUND, HOUND_SIDE),
+                    figure::BLOATED => (BLOATED, BLOATED_SIDE),
+                    figure::CROW => (CROW + b.pick as usize, CROW_SIDE),
+                    figure::BOAT => (BOAT + b.pick as usize, BOAT_SIDE),
+                    figure::UPTURNED => (UPTURNED, BOAT_SIDE),
+                    figure::NETS => (NETS, NETS_SIDE),
+                    figure::HEN => (HEN, HEN_SIDE),
+                    _ => (DOG + b.pick as usize, DOG_SIDE),
+                };
+                let side = side * b.scale;
+                let own = match b.kind {
+                    figure::HEN => Some(HEN_OWN),
+                    figure::DOG => Some(DOG_OWN),
+                    _ => None,
+                };
+                let lit = match own.zip(b.load) {
+                    Some((own, c)) => {
+                        let t = tint(c, own);
+                        Color::new(t[0] * light[0], t[1] * light[1], t[2] * light[2], 1.0)
+                    }
+                    None => lit,
+                };
+                let fall = if b.kind == figure::GIANT { 1.2 } else if side < 4.0 { 0.35 } else { 0.6 };
+                part(cell(k), (b.x + fall, b.y + fall), (side, side), b.heading, shade);
+                part(cell(k), (b.x, b.y - b.lift), (side, side), b.heading, lit);
+                if b.kind == figure::GIANT {
+                    let (ax, ay) = (b.heading.cos(), b.heading.sin());
+                    let angle = PI * b.club;
+                    let (r, a) = (0.35 * angle.sin(), -angle.cos());
+                    let d = r.hypot(a);
+                    let (ux, uy) = ((r * -ay + a * ax) / d, (r * ax + a * ay) / d);
+                    let (hx, hy) = (b.x - GIANT_HAND * ay, b.y + GIANT_HAND * ax);
+                    let long = CLUB_LONG * PART / 116.0;
+                    part(cell(CLUB), (hx + ux * CLUB_LONG / 2.0, hy + uy * CLUB_LONG / 2.0), (long, long), uy.atan2(ux), lit);
+                }
+                continue;
+            }
+            if b.kind >= figure::WAGON {
+                // A cart, then what lies in its bed: logs, or a heap tinted to
+                // the good - a horse cart's two, one ahead of the other.
+                let (k, lit) = ((b.kind - figure::WAGON) as usize, Color::new(light[0], light[1], light[2], 1.0));
+                let side = CART_SIDE[k];
+                part(cell(CART + k), (b.x + 0.6, b.y + 0.6), (side, side), b.heading, Color::new(0.0, 0.0, 0.0, 0.3));
+                part(cell(CART + k), (b.x, b.y), (side, side), b.heading, lit);
+                let Some(c) = b.load else { continue };
+                let horse_cart = b.kind == figure::WAGON;
+                if c == figure::WOOD_LOAD {
+                    part(cell(LOGS), (b.x, b.y), if horse_cart { (7.0, 9.9) } else { (5.4, 4.3) }, b.heading, lit);
+                    continue;
+                }
+                let t = tint(c, HEAP_OWN);
+                let colour = Color::new(t[0] * light[0], t[1] * light[1], t[2] * light[2], 1.0);
+                let (ax, ay) = (b.heading.cos(), b.heading.sin());
+                let (heaps, side): (&[(f32, f32)], f32) = if horse_cart { (&[(1.95, 0.0), (-1.95, PI)], 4.2) } else { (&[(0.0, 0.0)], 3.1) };
+                for &(a, turn) in heaps {
+                    part(cell(HEAP), (b.x + a * ax, b.y + a * ay), (side, side), b.heading + turn, colour);
+                }
+                continue;
+            }
+            let side = BEAST_SIDE[b.kind as usize] * b.scale;
+            let k = BEAST + b.kind as usize * 2 + b.pick as usize;
+            part(cell(k), (b.x + 0.6, b.y + 0.6), (side, side), b.heading, Color::new(0.0, 0.0, 0.0, 0.3));
+            part(cell(k), (b.x, b.y), (side, side), b.heading, Color::new(light[0], light[1], light[2], 1.0));
+        }
+        for p in &renderer.figures {
+            let Some(light) = light_at(p.x, p.y) else { continue };
             let lit = |c: [f32; 3]| Color::new(c[0] * light[0], c[1] * light[1], c[2] * light[2], 1.0);
             let f = &p.fig;
             // In the figure's own terms: to its right, ahead.
@@ -1490,17 +2529,55 @@ impl Painted {
             let stride = if f.act == Act::Walk { ((f.step % 2) as f32 + p.t) * PI } else { 0.0 };
             let arm = if f.act == Act::Walk && f.load.is_none() { 0.7 * stride.cos() } else { 0.0 };
             let turn = if f.act == Act::Walk { 0.08 * stride.cos() } else { 0.0 };
-            let (body, head, hand) = if p.bones { (BONES, SKULL, BONY_HAND) } else { (BODY, HEAD, HAND) };
-            let (body_c, head_c) = if p.bones { ([1.0; 3], [1.0; 3]) } else { (tint(f.body, LINEN), tint(f.head, HAIR)) };
+            let bony = matches!(p.look, Look::Skeleton | Look::Armoured | Look::Necromancer);
+            let (body, head, hand) = match p.look {
+                Look::Villager => (BODY, HEAD, HAND),
+                Look::Skeleton => (BONES, SKULL, BONY_HAND),
+                Look::Armoured => (RUSTY_PLATE, RUSTY_HELM, BONY_HAND),
+                Look::Necromancer => (ROBE, HOOD, BONY_HAND),
+                Look::Soldier { head, armour } => (
+                    match armour {
+                        2 => MAIL,
+                        1 => LEATHER,
+                        _ => BODY,
+                    },
+                    match head {
+                        Head::Hair => HEAD,
+                        Head::Helm => HELM,
+                        Head::Hood => HOOD,
+                    },
+                    HAND,
+                ),
+            };
+            // Cloth and hair tinted toward the frame figure's colours; bone,
+            // iron and leather as painted.
+            let body_c = match body {
+                BODY => tint(f.body, LINEN),
+                ROBE => tint(f.body, ROBE_OWN),
+                _ => [1.0; 3],
+            };
+            let head_c = match head {
+                HEAD => tint(f.head, HAIR),
+                HOOD => tint(f.head, HOOD_OWN),
+                _ => [1.0; 3],
+            };
+            // A spear or a staff is held its own way (below), not swung.
+            let long_arm = matches!(f.kit, Kit::Spear(_) | Kit::Staff);
             // The tool: this frame's swing, eased into the next's over the
-            // frame's second half.
-            let tool = figure::swing(f.act, f.step).zip(figure::swing(f.act, f.step + 1)).map(|((r0, a0, l0), (r1, a1, l1))| {
-                let e = ((p.t - 0.5) * 2.0).clamp(0.0, 1.0);
-                let e = e * e * (3.0 - 2.0 * e);
-                let v0 = ((r0 * l0) as f32, (a0 * l0) as f32);
-                let v1 = ((r1 * l1) as f32, (a1 * l1) as f32);
-                (v0.0 + (v1.0 - v0.0) * e, v0.1 + (v1.1 - v0.1) * e)
-            });
+            // frame's second half; the axe and the pick turned about the
+            // hand all through the stroke instead (`figure::chop`).
+            let tool = if f.act == Act::Chop {
+                Some(figure::chop((f.step as f32 + p.t) / f.act.frames().0 as f32))
+            } else {
+                figure::swing(f.act, f.step).zip(figure::swing(f.act, f.step + 1)).map(|((r0, a0, l0), (r1, a1, l1))| {
+                    let e = ((p.t - 0.5) * 2.0).clamp(0.0, 1.0);
+                    let e = e * e * (3.0 - 2.0 * e);
+                    let v0 = ((r0 * l0) as f32, (a0 * l0) as f32);
+                    let v1 = ((r1 * l1) as f32, (a1 * l1) as f32);
+                    (v0.0 + (v1.0 - v0.0) * e, v0.1 + (v1.1 - v0.1) * e)
+                })
+            }
+            .filter(|_| !long_arm);
             // The right hand holds it; a sword's follows the blade round.
             let grip = match tool {
                 Some((r, a)) if f.act == Act::Slash => {
@@ -1519,18 +2596,55 @@ impl Painted {
             part(cell(hand), at(grip.0, grip.1), (whole, whole), p.heading, lit([1.0; 3]));
             part(cell(body), (x, y), (whole, whole), p.heading + turn, lit(body_c));
             if let Some(c) = f.load {
-                // Logs as a bundle across the arms; else a sack in the colour of what is in it.
-                if c == figure::WOOD_LOAD {
-                    part(cell(LOGS), at(0.0, 1.4), (whole * 0.45, whole * 0.45), p.heading + FRAC_PI_2, lit([1.0; 3]));
-                } else {
-                    part(cell(HAND), at(0.0, 1.3), (whole * 1.8, whole * 1.8), p.heading, lit(tint(c, SKIN)));
+                // Logs as a bundle across the arms; a smith's bar across
+                // them, dark and reddened; the others each its picture (the
+                // far side ahead), else a sack in the colour of what is in it.
+                let load = match c {
+                    figure::WOOD_LOAD => None,
+                    figure::BAR_LOAD => None,
+                    figure::FOOD_LOAD => Some((BASKET, [1.0; 3])),
+                    figure::MEAT_LOAD => Some((MEAT, [1.0; 3])),
+                    figure::FISH_LOAD => Some((FISH, [1.0; 3])),
+                    figure::LEATHER_LOAD => Some((HIDE_ROLL, [1.0; 3])),
+                    figure::STONE_LOAD => Some((STONE, [1.0; 3])),
+                    figure::BUCKET_LOAD => Some((BUCKET, [1.0; 3])),
+                    figure::BUNDLE_LOAD => Some((BUNDLE, [1.0; 3])),
+                    _ => Some((SACK, tint(c, SACK_OWN))),
+                };
+                match load {
+                    // (Held out ahead of the hands, so the head hides little of it.)
+                    Some((k, c)) => part(cell(k), at(0.0, 1.9), (whole * 0.5, whole * 0.5), p.heading, lit(c)),
+                    None if c == figure::WOOD_LOAD => part(cell(LOGS), at(0.0, 1.4), (whole * 0.45, whole * 0.45), p.heading + FRAC_PI_2, lit([1.0; 3])),
+                    None => part(haft, at(0.0, 1.9), (16.0 * PART_SCALE, 2.8), p.heading + FRAC_PI_2, lit([1.0, 0.78, 0.66])),
                 }
+            }
+            // A shield on the left arm, ahead of it, its face tilted to the
+            // front and out: the swordsman's red, the militia's of planks.
+            let shield = match f.kit {
+                Kit::Sword => Some(SHIELD),
+                Kit::Spear(true) => Some(PLANK_SHIELD),
+                _ => None,
+            };
+            if let Some(k) = shield {
+                part(cell(k), at(left.0 - 0.3, left.1 + 0.6), (3.4, 1.5), p.heading - 0.35, lit([1.0; 3]));
             }
             part(cell(head), (x, y), (whole, whole), p.heading + turn * 0.5, lit(head_c));
             // A tool from the hand: the axe or the blade its own picture,
             // the hilt at the hand (each 110 of its pixels long, the grip at
             // 116); the rest a wooden haft. Seen end on, shorter.
-            let blade = if f.act == Act::Chop { Some(AXE) } else if f.act == Act::Slash || f.kit == Kit::Sword { Some(BLADE) } else { None };
+            let blade = match f.act {
+                Act::Chop => Some(if f.kit == Kit::Pick { PICK } else { AXE }),
+                _ if f.act == Act::Slash || f.kit == Kit::Sword => Some(if bony { BLADE } else { SWORD }),
+                Act::Hammer => Some(HAMMER),
+                Act::Mow => Some(SCYTHE),
+                Act::Saw => Some(SAW),
+                Act::Stir => Some(PADDLE),
+                Act::Scrape => Some(SCRAPER),
+                Act::Whittle => Some(KNIFE),
+                Act::Peel => Some(PEEL),
+                Act::Pitch => Some(FORK),
+                _ => None,
+            };
             let held = tool.or((f.kit == Kit::Sword).then_some((0.0, 3.0)));
             if let Some((r, a)) = held.filter(|(r, a)| r.hypot(*a) > 0.05) {
                 let d = r.hypot(a);
@@ -1542,44 +2656,53 @@ impl Painted {
                     Some(k) => {
                         let sy = long / 110.0;
                         let reach = (116.0 - 64.0) * sy;
-                        part(cell(k), (gx + ux * reach, gy + uy * reach), (whole, PART * sy), aim, lit([1.0; 3]));
+                        // (Chopping, the axe's edge leads round the turn:
+                        // the picture's is on its other side.)
+                        part_with(cell(k), (gx + ux * reach, gy + uy * reach), (whole, PART * sy), aim, lit([1.0; 3]), f.act == Act::Chop);
                     }
                     None => {
                         part(haft, (gx + ux * long / 2.0, gy + uy * long / 2.0), (8.0 * PART_SCALE, long), aim, lit([1.0; 3]));
                     }
                 }
             }
-            // A bow across the front, held in the left hand.
+            // A spear or a staff in the right hand, its head ahead and a
+            // little out; thrust out in a fight (a mage's as it casts). Each
+            // picture some 120 of its pixels long, drawn wider than the
+            // whole so its shaft shows.
+            if long_arm {
+                let (k, long, behind) = if f.kit == Kit::Staff { (STAFF, 4.6, 1.2) } else { (SPEAR, 6.6, 2.2) };
+                let out = if f.act == Act::Slash { 1.2 } else { 0.0 };
+                let (r, a): (f32, f32) = (0.25, 1.0);
+                let d = r.hypot(a);
+                let (ux, uy) = ((r * -ay + a * ax) / d, (r * ax + a * ay) / d);
+                let (gx, gy) = at(grip.0, grip.1);
+                let mid = long / 2.0 - behind + out;
+                part(cell(k), (gx + ux * mid, gy + uy * mid), (whole * 1.6, long * PART / 120.0), toward(r, a), lit([1.0; 3]));
+                // The necromancer's light at the staff's head, unlit by the
+                // world's: a light of its own.
+                if p.look == Look::Necromancer {
+                    let tip = long - behind + out;
+                    let side = if f.act == Act::Slash { NECRO_FLARE } else { NECRO_GLOW };
+                    let (sx, sy, w) = ((gx + ux * tip - ox) * unit, (gy + uy * tip - oy) * unit, side * unit);
+                    let [r, g, b] = NECRO_LIGHT;
+                    draw_texture_ex(&self.glow, sx - w / 2.0, sy - w / 2.0, Color::new(r, g, b, 0.9), DrawTextureParams { dest_size: Some(vec2(w, w)), ..Default::default() });
+                    let w = 1.3 * unit;
+                    draw_texture_ex(&self.glow, sx - w / 2.0, sy - w / 2.0, Color::new(0.85, 1.0, 0.85, 1.0), DrawTextureParams { dest_size: Some(vec2(w, w)), ..Default::default() });
+                }
+            }
+            // A bow across the front, held at its grip in the left hand (the
+            // picture's grip 27 of its pixels ahead of its middle); drawn, an
+            // arrow on the string.
             if f.kit == Kit::Bow {
-                part(haft, at(left.0 + 0.6, left.1 + 0.6), (8.0 * PART_SCALE, 3.4), toward(1.0, 0.0), lit([1.0; 3]));
+                const BOW_SIDE: f32 = 4.0;
+                let (gr, ga) = (left.0 + 0.6, left.1 + 0.6);
+                part(cell(BOW), at(gr, ga - 27.0 / PART * BOW_SIDE), (BOW_SIDE, BOW_SIDE), p.heading, lit([1.0; 3]));
+                if f.act == Act::Shoot && f.step.is_multiple_of(2) {
+                    part(haft, at(gr, ga - 0.4), (5.0 * PART_SCALE, 2.6), p.heading, lit([1.0; 3]));
+                }
             }
         }
         gl_use_default_material();
-    }
-
-    /// The sight squares over the view from `origin`, `span` world pixels
-    /// across, into `fog`: how well each is seen and whether it is
-    /// explored (`Sight::shown`, `Sight::lit`), and where on it the view
-    /// lies (`SHADE`). Their middles are its pixels', so it is smoothed
-    /// between them as `render::fog` smooths.
-    fn look_out(&mut self, game: &Game, origin: (i32, i32), span: (f32, f32)) {
-        let (n, shown, lit) = (game.sight.n.max(1), &game.sight.shown, &game.sight.lit);
-        let cell = SIGHT_CELL as f32;
-        let first = |o: i32| ((o as f32 / cell - 0.5).floor().max(0.0) as usize).min(n - 1);
-        let last = |o: i32, s: f32| ((((o as f32 + s) / cell) - 0.5).ceil().max(0.0) as usize).min(n - 1);
-        let (x0, y0) = (first(origin.0), first(origin.1));
-        let (w, h) = (last(origin.0, span.0) - x0 + 1, last(origin.1, span.1) - y0 + 1);
-        self.fog_bytes.clear();
-        for y in y0..y0 + h {
-            for x in x0..x0 + w {
-                let at = |v: &[u8]| v.get(y * n + x).copied().unwrap_or(255);
-                self.fog_bytes.extend([at(shown), at(lit), 0, 255]);
-            }
-        }
-        upload(&mut self.fog, w, h, &self.fog_bytes);
-        let (w, h) = (w as f32, h as f32);
-        self.shade.set_uniform("fog_at", vec2((origin.0 as f32 / cell - x0 as f32) / w, (origin.1 as f32 / cell - y0 as f32) / h));
-        self.shade.set_uniform("fog_span", vec2(span.0 / cell / w, span.1 / cell / h));
     }
 
     /// What is drawn next goes over the painting with its alpha left whole
@@ -1592,6 +2715,49 @@ impl Painted {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The land's shares and the veins as they were first worked out - each
+    /// pixel's 3 x 3, each pixel's whole square - and as `shares` and
+    /// `spread` work them out now, byte for byte the same.
+    #[test]
+    fn shares_and_veins_are_as_summed_pixel_by_pixel() {
+        let (fw, fh) = (97, 61);
+        // (Patches of one code, some pixels of others in them.)
+        let pick = [0u8, 1, 2, 5, 7, 9, 14, 20, COAL, IRON];
+        let codes: Vec<u8> = (0..fw * fh)
+            .map(|i| {
+                let (x, y) = ((i % fw) as u32, (i / fw) as u32);
+                let h = hash2(x, y, 5);
+                pick[if h % 7 == 0 { h as usize >> 8 } else { hash2(x / 13, y / 9, 6) as usize } % pick.len()]
+            })
+            .collect();
+        for fade in [1, 3, 12] {
+            let (mut out, mut veins) = (Default::default(), Veins::default());
+            let shown = shares(&codes, fw, fh, fade, &mut out, &mut veins);
+            let at = |x: isize, y: isize| codes[y.clamp(0, fh as isize - 1) as usize * fw + x.clamp(0, fw as isize - 1) as usize];
+            for y in 0..fh as isize {
+                for x in 0..fw as isize {
+                    let mut sum = [0u32; LANDS * 4 + 1];
+                    for (dx, dy, k) in [(0, 0, 4), (-1, 0, 2), (1, 0, 2), (0, -1, 2), (0, 1, 2), (-1, -1, 1), (1, -1, 1), (-1, 1, 1), (1, 1, 1)] {
+                        let c = at(x + dx, y + dy);
+                        sum[c as usize] += k;
+                        sum[1] += k * (c == COAL || c == IRON) as u32;
+                    }
+                    let i = (y as usize * fw + x as usize) * 4;
+                    for t in (0..ORES).filter(|t| (shown >> (1 + 4 * t)) & 15 != 0) {
+                        let want: Vec<u8> = (0..4).map(|ch| (sum[1 + t * 4 + ch] * 255 / 16) as u8).collect();
+                        assert_eq!(out[t][i..i + 4], want[..], "texture {t} at {x}, {y}");
+                    }
+                    let r = fade as isize;
+                    let vein = |code: u8| {
+                        let n: u32 = (-r..=r).flat_map(|dy| (-r..=r).map(move |dx| (dx, dy))).map(|(dx, dy)| (at(x + dx, y + dy) == code) as u32).sum();
+                        (n * 255 / ((2 * r + 1) * (2 * r + 1)) as u32) as u8
+                    };
+                    assert_eq!(out[ORES][i..i + 4], [vein(COAL), vein(IRON), out[0][i], 255], "veins at {x}, {y}, reach {fade}");
+                }
+            }
+        }
+    }
     use ashenfort::config::{DAY_TICKS, YEAR_DAYS};
 
     /// The trees' looks at a day of the game (and a share of it): before,
@@ -1600,6 +2766,53 @@ mod tests {
         let clock = Clock { tick: (day * DAY_TICKS as f32) as u64 };
         let (before, after, days) = turning(&clock);
         (before, after, (0..=8).map(|k| fade(days, k as f32 / 8.0)).collect())
+    }
+
+    /// A field's plants (`field_rows`) stand where their crop does, as
+    /// grown as the pixel under each - ripe wheat on ripe wheat, a tuft of
+    /// stubble on the reaped part, potatoes only if the farm grows them -
+    /// none on bare ground, none on the land nearer a neighbour's barn; and
+    /// the same field gives the same plants every time.
+    #[test]
+    fn a_fields_plants_stand_on_their_own_crop() {
+        use ashenfort::world::{World, WHEAT};
+        let mut w = World::blank(256);
+        // Ripe wheat to the left, stubble in the middle, growing potatoes
+        // to the right; nothing above row 100.
+        for y in 100..180 {
+            for x in 70..190 {
+                w.set_field(x, y, if x < 110 { WHEAT * 8 + 7 } else if x < 150 { C_STUBBLE } else { POTATO * 8 + 4 });
+            }
+        }
+        let pose = Pose { kind: Kind::Farm, span: 0, x: 128.5, y: 140.5, dx: 1.0, dy: 0.0, mirror: false };
+        let farm = |second: Option<u8>, others: Vec<(f32, f32)>| Farm { pose, main: WHEAT, second, others, reach: 79.0 };
+        // (Its furrows first, so many; then its plants.)
+        let plants = |f: &Farm| -> Vec<((i32, i32), u8)> {
+            let (sprites, furrows) = field_rows(&w, f);
+            assert!(sprites[..furrows].iter().all(|s| s.cell.1 == FURROW_ROW) && sprites[furrows..].iter().all(|s| s.cell.1 != FURROW_ROW));
+            sprites[furrows..].iter().map(|s| ((s.at.0 as i32, s.at.1 as i32), s.cell.1)).collect()
+        };
+        // (Potatoes it does not grow itself stand on its land too - a
+        // neighbour's, on a strip that came to it: shown as what they are.)
+        let alone = plants(&farm(None, Vec::new()));
+        assert!(alone.len() > 400, "a field of plants: {}", alone.len());
+        for &((x, y), row) in &alone {
+            assert!((70..190).contains(&x) && (100..180).contains(&y), "a plant off the field at {x}, {y}");
+            assert_eq!(row, if x < 110 { 2 } else if x < 150 { STUBBLE_ROW } else { POTATO * 3 + 1 }, "at {x}, {y}");
+        }
+        assert!(alone.iter().any(|&((x, _), _)| x >= 150), "the neighbour's potatoes on its land, shown");
+        assert_eq!(alone, plants(&farm(None, Vec::new())), "the same every time");
+        // With potatoes its second crop, those in rows of their own.
+        let both = plants(&farm(Some(POTATO), Vec::new()));
+        assert!(both.iter().any(|&((x, _), row)| x >= 150 && row == POTATO * 3 + 1));
+        assert!(both.iter().all(|&((x, _), row)| (x >= 150) == (row == POTATO * 3 + 1)));
+        // A neighbour's barn to the left: nothing on the land that is its
+        // (`land::owns`: nearer its barn, by a line that wanders up to
+        // BORDER_BEND either way).
+        let (others, bend) = (vec![(68.5, 140.5)], ashenfort::config::BORDER_BEND as i32 + 1);
+        let shared = plants(&farm(None, others.clone()));
+        assert!(!shared.is_empty() && shared.iter().all(|&((x, _), _)| x >= 98 - bend), "plants on a neighbour's land");
+        assert!(shared.iter().any(|&((x, _), _)| x < 110), "and plants up to the line");
     }
 
     #[test]

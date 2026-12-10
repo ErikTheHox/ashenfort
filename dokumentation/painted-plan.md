@@ -112,17 +112,44 @@ Screenshots in [painted/](painted/README.md).
   stairs stay pixel art.
 - **Fields, gardens and yards** (part 5): each crop - wheat, potatoes, hemp - is painted in
   three looks as it grows: just sown, its shoots in the furrows (the frame's stages 1 and
-  2), growing (3 to 5) and ripe (6 and 7); stubble once reaped. A field sown or reaped across
-  shows each pixel's own look, the two softened into one another where they meet. These
-  repeat every 64 world pixels, a row every 8 or so (the frame's every 2 or 3), the rows
-  running across the screen whichever way the field lies, as the frame's do. A kitchen
+  2), growing (3 to 5) and ripe (6 and 7); stubble once reaped. **Near** (closer than
+  `FIELD_ZOOM`, 4 world pixels to a frame pixel) a field is its plants, one by one, on tilled
+  earth (since 2026-12-06, the owner: "they look like I-frame that the farm fields are not
+  part of this world ... handle more like individual plants or how does the houses do it ...
+  none straight lines close to straight but it it is manual work not industry"): rows along
+  the farm as it stands, the way its hands work the field, 4 to 5 world pixels apart, a
+  plant every 2.6 (wheat) or 3.4. A row wanders up to some 3 px to either side over 40 or
+  so, together with the rows beside it, a little more by itself, and a field's rows bow a
+  little from end to end; the gaps between rows are uneven; each plant stands a little off
+  its place, larger or smaller than the next, turned a little, one of four pictures. A plant
+  stands where the pixel under its middle bears its crop, in the look that pixel has come
+  to, so a field half sown, half grown or half reaped shows it plant by plant; between two
+  rows lie pieces of furrow (none from 2 world pixels to a frame pixel out, where one would
+  be thinner than a screen pixel). The earth under a crop is the painted earth, darker than
+  a path; reaped land and mown grass the same earth paler and yellower, a field's strewn
+  along its rows with stubble (patches of the stubble picture's straws and cut stalks, one
+  over the next). The snow lies on reaped land and not on a standing crop, as in the frame:
+  a crop left out keeps its plants all winter, the stubble goes under the snow. **From
+  `FIELD_ZOOM` out** the
+  tiled pictures as before - each pixel's own look, softened into one another where two
+  meet, repeating every 64 world pixels - but blurred, so a field is its crop's colour: the
+  pictures' rows, which run across the screen whichever way the field lies, no longer show.
+  (Till then the tiled pictures at every distance: `painted/field_plants.png`.) Where one
+  farm's land meets the next's, and a farm's first crop its second, the line wanders: the
+  game's rule, in both looks (`land::bent`, `farm-borders/README.md`; straight till then).
+  A farm's rows bear whatever crop stands on its land - a neighbour's too, on a strip that
+  came to it when the line moved - in the rows of its first crop. A kitchen
   garden's beds (behind a cottage and in its corners) are dug earth, its plants drawn on it
   one by one (since 2026-12-06, the owner: "they are not in the world ... align them with the
   buildings rotation ... place the things individualy do lines of them, scale the cabbage
   down 50%"): rows along the cottage as it stands, 3.4 world pixels apart, from its back
   cabbages (2.5 px, half the old picture's), red berry bushes, leafy greens and tomato bushes
   (3.6 px), again and again; each plant a little off its place, turned a little and one of
-  four pictures, every plant whose middle lies on a bed, so they spill past its edge. None
+  four pictures, every plant whose middle lies on a bed, so they spill past its edge; and
+  planted by hand (later that day, the owner on the fields' rows: "same goes for hoses
+  farms"): a bed's rows wander up to a pixel and a half to either side as they go, together,
+  the gaps between them uneven, no two plants the same size (`painted/field_plants_gardens.png`:
+  on beds this small it shows as less ruled, not as a curve). None
   under the snow. (Till then a tiled picture of rows, clipped to the beds and running across
   the screen; its leek rows were covered by berry and greens rows the same morning, the
   owner: "the leaks or onion thing ... has to much angle".) A work floor or a yard is bare painted earth, as the frame draws it as
@@ -132,7 +159,18 @@ Screenshots in [painted/](painted/README.md).
   four, a maple. Which picture
   of its kind, and how it is turned, comes from where the tree stands, so a tree is the same
   tree every frame. By day each casts a soft shadow the way the frame's own shadows fall,
-  longer when the sun is low. A felled, burnt or cleared tree is gone at once, as in the frame.
+  longer when the sun is low. A burnt or cleared tree is gone at once, as in the frame. **A
+  felled tree** lies where it fell till it is chopped up, as the frame draws it (since
+  2026-12-06, the owner: "we need a picture for felled trees, still uses the old design"): its
+  trunk painted from the stump the way it fell (a broadleaf's grey-brown, a spruce's red-brown,
+  the sawn foot pale), as long as the tree was wide and a quarter as wide as long, and at the
+  far end its crown - the tree's own picture, in the season's look, turned as it stood - under
+  the standing trees and their shadows, casting none of its own. **The logs lying**, stacked
+  where a group camped (darkening as they rot) and felled at a building waiting to be fetched,
+  are a painted stack of four logs, as long as the frame's rows. All three pictures are in
+  `assets/painted/felled.png` (`tools/felled.py`: plans painted by `tools/paint_parts.py`,
+  seed 1, 70 to 95 generations each, about 195 in all); the frame's pixel trunks and stacks
+  are left out while painting (`life::clutter_pass`, `yards_pass`).
   **The seasons** (part 6): the oak, the birch and the maple green in spring and summer,
   turned in autumn (an oak rust and brown, a maple red, a birch golden), bare in winter; the
   spruce the same all year. Since 2026-12-05 (the owner: "maybe even fading +-(1/2) days
@@ -150,10 +188,13 @@ Screenshots in [painted/](painted/README.md).
   only till then).
 - **The buildings** (part 2): a finished building with a picture of it as it stands is drawn as
   that picture, turned and mirrored as it is. Only what stands up of it is painted - roof,
-  walls, chimney: a cottage's beds, kitchen garden, woodbox and porch, the benches, barrels and
-  crates by a door are the game's pixel art as before, so they are where the building has them
-  (painted with the ground, part 5). So is a work floor - a smithy's, a mason's or a
-  tannery's yard - with what stands and lies on it: the anvil, the vats, the goods. A cottage
+  walls, chimney: a cottage's beds, kitchen garden, woodbox and porch are the game's pixel art
+  as before, so they are where the building has them (painted with the ground, part 5); the
+  benches, barrels, crates and the rest by a door are painted pictures at the nearest view since
+  2026-12-07, where the building stamps them (`npc-fidelity-plan.md`, *Yard things*). So is a
+  work floor - a smithy's, a mason's or a tannery's yard - with what stands on it: the vats (the
+  goods lying on it and a smithy's anvil painted since 2026-12-07: `npc-fidelity-plan.md`,
+  *Goods*, *Yard things*). A cottage
   is painted in its shape and under its roof, as its roof shows its tier (thatch, shingles,
   tiles), and so is a town house; a building with more than one layout (the smithy, the
   brewery, the alehouse, the fishery) in its own. A farm is
@@ -166,15 +207,50 @@ Screenshots in [painted/](painted/README.md).
   top as far down as the share of the work done, a faint band of what comes next ahead of it
   - and whole when finished; a site of a building with no picture yet, or a wall's, stakes'
   or a gatehouse's, is pixel art. At night its lit windows and door glow over the picture; its shadow
-  on the ground is the frame's, as before. A burning building chars in the frame's ash, pixel by
+  on the ground is the frame's, as before. **Its fire** (since 2026-12-08, the owner: "fire in
+  bakery lacks resolution") is its picture's own - an oven's, a forge's, a smelter's, a fire
+  pit's, a camp fire's: the frame leaves its embers open, alight the whole fire brightening and
+  dimming with the flicker (`ember_hole`), gone out the picture dulled to dark coals; and the ash
+  of its plan (a fire's bed, a forge's soot bands) too (`cut` 5, `Pose::own_ash`). Till then the
+  frame's ember pixels lay over the painted fire, an orange square. A burning building chars in the frame's ash, pixel by
   pixel, over its picture. The towers' weapons - the ballista, the cannon, the thunder mortar -
   turn on their painted platforms, drawn by the frame as before.
 - **The rest:** mountains (their relief, tarns and streams are the frame's own, lit by their
   height map, `mountain_pixel`), coal seams and iron veins (to be read as such), fences, a
-  wall's stairs, a moat's banks, people, clutter and goods on the yards, snow where it lies:
-  pixel art as before, drawn over the painting.
+  wall's stairs, a moat's banks, clutter, snow where it lies: pixel art as before, drawn over
+  the painting (people, animals, boats, the goods on yards and the things by the doors painted
+  since: `npc-fidelity-plan.md`).
 
-## Where it shows
+## Kilns, racks, rails and work floors (2026-12-08)
+
+The owner, 2026-12-08: "lets fix "charcol burner" its texture is not up to date, we need high
+resolution and we need it also for the "mushroom farms" outside area ... yard has also some low
+resolution and smiths outdoors area as well". What still lay as the frame's pixels over the
+painting there is painted at the nearest view, as the goods and the things by the doors are
+(`npc-fidelity-plan.md`; pictures in `people.png`, plans in `tools/people_plans.py`):
+
+- **A charcoal kiln** (`kilns_pass`): its wood stacked - billets on end in rings round a flue -
+  as wide as the frame's stack as it fills; earthed over and burning, a dome of earth and turf
+  sods with embers in its vents and a dull glow at night (a lamp, `light.rs`); burnt out, its coal
+  a loose heap tinted to coal, as wide as the frame's. Each casts its shadow.
+- **A mushroom farm's racks** (`Pose::mushroom_racks`, `Thing::MushroomRacks`): both racks one
+  picture - the poles behind, seven logs leaned on each, white and brown caps - laid over the 13
+  by 7 pixels the frame stamps, which it leaves open (`whole_things`).
+- **Rails** (`Pose::rails`, `whole_rails`, `figure::RAIL`): a yard's and a large yard's rail of
+  planks, and the split rail on posts along a work floor's outer sides (a smithy's, a
+  weaponsmith's, a smelter's, a carpenter's, a woodwright's, a leatherworker's), each straight
+  side a painted strip - the band across a rail picture's middle (8 world pixels along, 2 or 1
+  across) laid end to end along it, as long as the frame's pixels of it and 30% as thick
+  (`RAIL_THICK`, since 2026-12-09, the owner: "the yards wooden perimiter is to thick, make it
+  30% of the width"; each piece as long as at the full thickness, the painted ground showing
+  either side), each piece lit where it lies. A side with a pixel charred or under another building stays the frame's.
+  The split rail's picture darkened to 0.6, as pale as the frame's timber.
+- **Work floors** (`Pose::floor_things`): on a smithy's and a weaponsmith's floor the quenching
+  trough (the trough's picture), the coal by the forge (a loose heap tinted to coal) and the
+  rack of tools along its front (a plank with tongs, hammers and a file); a weaponsmith's
+  grindstone and its stand of mail; on a smelter's its heaps of ore and coal and its slag. The
+  anvil was painted before (`npc-fidelity-plan.md`).
+
 
 At every zoom step, and magnified (since 2026-12-05). Close in each standing tree is its own
 picture; from `config::FOREST_ZOOM` (4 world pixels to a frame pixel: at pixel size 4 the last
@@ -192,7 +268,7 @@ there.
 
 - **Buildings:** every one with something standing. The training ground, the yard and the
   large yard are painted earth, as a work floor is (`M_YARD`), what stands and lies on them
-  pixel art; so is the garrison's drill yard, darker than the frame's. A powder mine is the
+  pixel art (a yard's rail painted since 2026-12-08, *Kilns, racks, rails and work floors*); so is the garrison's drill yard, darker than the frame's. A powder mine is the
   frame's churned earth, as stakes half raised are.
 - **Walls:** a wall's painted strip is its 16 world pixels across, straight-edged, where the
   frame's band steps; at a join of two lines each lays its own strip, the later over the
@@ -283,6 +359,22 @@ before the edit, for the new to match, and over the result after it). So were th
 shingled gable, its plan's cross beams gone; "warm dark brown ... both slopes the same tone",
 the first try, "grey-brown", came back pale on one slope) and the forester's cutting line (a
 long shingled roof, the cabin kept) repainted (the owner's, 2026-12-06; `yard-edges-roofs-plan.md`).
+The stone quarry too (the owner's, 2026-12-06: an open pit with a derrick in place of its shaft
+house and headframe): over its new plan - the pit and the derrick's ground are painted, though
+walked (`world::is_quarry`) - its old tool shed kept (KEEP_MASK: the plan's mask in the shed's
+box), seed 1, the first try (25 generations). The words: "Repaint this as a top-down view of a
+medieval stone quarry, keeping its outline, every shape where it is and the same size, filling
+the picture as it does", then the pit (two square steps cut in pale limestone, block joints,
+blocks on the ledge and floor), the derrick (mast, two legs, boom over the pit to a hanging
+block), the shed and the yard, "a smooth painting with fine detail, not pixel art, on a plain
+white background".
+The tower too, the same day: its first picture (2026-12-05) was 29% larger than its plan and without the three merlons between its corner turrets, so the trim
+to the footprint (`painted.rs` `trimmed`) cut 18% of it - its turrets' outer edges and its
+walls. Painted again over its plan with its old roof kept (KEEP: the old picture scaled by
+192/252 so its roof fills the plan's, world pixels 15 to 32), seed 3 of two (25 generations
+each); the new walls came back pale and were graded to the old walls' colours (each channel's
+mean and spread). Nothing of it is trimmed now (`painted/tower_whole.png`). A plain repaint
+over the plan, without the old roof, came back paler and flatter (two seeds, not used).
 
 ## The textures
 
@@ -307,6 +399,14 @@ text-to-image (`ground/make.py` in `~/ashenfort-hd`, the grass as its style; the
 without it, as the grass put tufts in it), made seamless over a copy of themselves rolled
 half their size and joined along a wavy line (a wide cross-fade doubled the rock's cracks),
 graded to 1.15 times the pixel art's spring colours, the cobbles halved (`ground/prep.py`).
+The paving was made anew on 2026-12-06 as tight, slightly angular cobbles (the owner's,
+after an afternoon of cut setts; `cut-stone-road-plan.md`) by `tools/paint_paving.py tight`:
+a guide of cobbles as the pixel art lays them, about 5 world px across, on a grid that wraps,
+seamless over 64, in the old cobble texture's stone colours with dark joints and no earth
+(then halved and laid 2 by 2 on 2026-12-07, `paint_paving.py half`: stones about 2.5 world px);
+four of it painted
+by PixelLab's edit by text; the middle period cut out, its edges joined to what the painting
+runs on into past them, and laid 2 by 2.
 The deep water is the lake's at half its ripples. The strips (part 5): `wall`, `stakes` and
 `bridge`, 512 px along by 128 across, each painted by PixelLab's edit by text over a guide
 of the game's own pattern drawn straight (`strips/guides.py`: the wall's merlons, walkway
@@ -319,7 +419,13 @@ merlons the embrasures' dark, a joint drawn across the cut. The fields (part 5):
 `young`, `growing` and `ripe` (`wheat_*`, `potato_*`, `hemp_*`), `stubble` and the garden
 (now `tools/garden_rows.png`, whose plants `tools/garden_plants.py` cuts into
 `garden_plants.png`: each cabbage the disk round its own head, each bush a clump of its
-hedge, the soil see-through), from PixelLab's text-to-image with the grass as its style (`fields/make.py`; a yard's
+hedge, the soil see-through; and, since 2026-12-06, `field_plants.png`, 128 x 352, which
+`tools/field_plants.py` cuts from the crops' pictures and the stubble's: four clumps of
+each crop young, growing and ripe, four tufts of stubble, four pieces of furrow, the soil
+round each see-through and given the clump's mean colour - run it again when those pictures
+change, and set `painted.rs`'s `SOIL` and `STRAW` again, which are the just-sown pictures'
+and the stubble's mean colour over the earth's (`dirt.png`): today 112, 93, 61 and 149, 129,
+88 over 168, 128, 94), from PixelLab's text-to-image with the grass as its style (`fields/make.py`; a yard's
 picture was made too and not used: the earth serves), made seamless by `fields/prep.py`:
 cut at the height whose rows best match its first rows, so the wrap joins like rows, and
 joined across over a copy rolled half across along a wavy line down it, so the rows run on;

@@ -336,6 +336,11 @@ impl Scene {
         // it), its garrison inside and a fire by the gate.
         let at = |(x, y): (f32, f32)| (x + IN, y + IN);
         let wall = game.place_line(game.plan_line(Kind::StoneWall, at(WALL[0]), Some(at(WALL[1])), at(WALL[2]), false), true).ok();
+        // (Its wall stairs, for the company that walks it: a wall is laid
+        // with none.)
+        if let Some(wall) = wall {
+            game.stairs_along(wall, 96.0);
+        }
         let garrison = game.place_built(pose(Kind::Garrison, GARRISON.0, GARRISON.1, face(GARRISON.2).0, face(GARRISON.2).1)).ok();
         stocked.extend(game.place_built(pose(Kind::FirePit, GATE_FIRE.0, GATE_FIRE.1, 1.0, 0.0)).ok());
         // (Its hut on the shore, the pier out over the lake.)

@@ -199,12 +199,17 @@ pub enum Command {
     /// (else straight), its outside flipped to face the middle of the
     /// village if asked (`wall.rs`).
     PlaceLine(Kind, (f32, f32), Option<(f32, f32)>, (f32, f32), bool),
+    /// A wall, a moat or stakes drawn through several points, as one line
+    /// (`wall::path`), the side given facing the dead (+1: the left of the
+    /// way it was drawn).
+    PlaceWall(Kind, Vec<(f32, f32)>, f32),
     /// A moat or stakes along the whole of a wall (a line's index), outside it.
     Along(Kind, u16),
     /// A gatehouse cut into a wall where the point is on it.
     CutGate(f32, f32),
-    /// Ramparts - a stair up - set onto the wall at a point (`Game::add_rampart`).
-    Rampart(f32, f32),
+    /// Wall stairs set onto the wall at a point, rising along it toward its
+    /// end or (true) its start (`Game::add_rampart`).
+    Rampart(f32, f32, bool),
     /// Switches a good a workshop makes off, or on again (`Building::off`).
     Product(u16, Cargo, bool),
     /// Sets how many of a good a carpenter's is to make on order (`Building::orders`).
@@ -416,6 +421,10 @@ pub struct Game {
     /// (`keep_lairs`): no war (`Game::raiders`).
     #[serde(skip)]
     pub lairs_out: usize,
+    /// Where shots were heard since the lairs last listened (`noise`,
+    /// `Game::keep_lairs`): noise that riles them.
+    #[serde(skip)]
+    pub shots: Vec<(f32, f32)>,
     /// How many waves have risen, the raids' and those spawned by hand: a
     /// wave's bodies carry its number (`dead::Muster::wave`).
     #[serde(default)]
@@ -783,6 +792,14 @@ pub struct Game {
     /// anew each tick by `take_stock`.
     #[serde(skip)]
     pub(crate) stacks: Vec<u16>,
+    /// The stacks left on the ground till the player has cleared the dead
+    /// from round them and their way (`stack_safe`), and the stacks as they
+    /// were when last looked at: looked at again every STACK_LOOK ticks, and
+    /// at once when one is new.
+    #[serde(skip)]
+    pub(crate) stacks_unsafe: Vec<u16>,
+    #[serde(skip)]
+    stacks_looked: Vec<u16>,
     /// The damaged buildings (`Building::hurt`), as of the last stocktake.
     #[serde(skip)]
     pub(crate) hurt: Vec<u16>,
@@ -979,6 +996,7 @@ impl Game {
             hall_fell: false,
             raid_spots: Vec::new(),
             lairs_out: 0,
+            shots: Vec::new(),
             waves_risen: 0,
             path_rests: Vec::new(),
             musters: Vec::new(),
@@ -1133,6 +1151,8 @@ impl Game {
             hauls: Vec::new(),
             layout: (usize::MAX, 0),
             pickups: Vec::new(),
+            stacks_unsafe: Vec::new(),
+            stacks_looked: Vec::new(),
             stacks: Vec::new(),
             hurt: Vec::new(),
             rooms: [0; GOODS],
@@ -1294,6 +1314,7 @@ impl Game {
         }
         if tick % 60 == 37 {
             self.keep_score();
+            self.turn_bitten();
             self.fade_bones();
         }
         // (A damaged building mends by the hour: `dead::mend`.)
@@ -1428,6 +1449,18 @@ impl Game {
             }
         }
         self.tool_demand = tools_short;
+        // A stack with the dead near it, or near its way from the hall,
+        // waits till the player has cleared them (the owner, 2026-12-08:
+        // "let the player clear before looting, always").
+        if self.stacks_looked != self.stacks || self.clock.tick.is_multiple_of(STACK_LOOK) {
+            self.stacks_looked.clone_from(&self.stacks);
+            self.stacks_unsafe = self.stacks.iter().copied().filter(|&s| !self.stack_safe(s)).collect();
+        }
+        if !self.stacks_unsafe.is_empty() {
+            let away = std::mem::take(&mut self.stacks_unsafe);
+            self.pickups.retain(|p| !away.contains(p));
+            self.stacks_unsafe = away;
+        }
         // A stack carried off to the last is gone - once nobody is on the
         // way to it, or at it.
         if self.clock.tick.is_multiple_of(20) {
@@ -2188,6 +2221,12 @@ impl Game {
                 vec![(Cargo::WoodSpears, spare + due(Cargo::WoodSpears)), (Cargo::WoodShields, spare + due(Cargo::WoodShields))]
             }
             Kind::Arrowsmith => {
+                // (And bows kept over for one company of bowmen at the town
+                // hall while it has places free, as the woodwright's for its
+                // militia, so the villagers leave them be: the owner,
+                // 2026-12-07. Not their arrows: three quivers each in the
+                // plan's wood put 110 wood on every young town's.)
+                let hall = kit(room(Kind::TownHall)).min(HIRE_SIZE as u32);
                 let (free, bowmen) = (kit(room(Kind::Garrison)), self.soldiers.iter().filter(|s| s.arm.bow()).count() as u32);
                 // Iron-headed arrows while there is iron the tools do not
                 // want, else wooden ones (the owner, 2026-12-03: never wooden
@@ -2195,7 +2234,7 @@ impl Game {
                 let arrows = if self.iron_spare() > 0 { Cargo::Arrows } else { Cargo::WoodArrows };
                 // Bolts: a ballista's store full, and as many again in reserve.
                 let ballistas = self.built_of(Kind::Ballista).count() as u32;
-                vec![(Cargo::Bows, free), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
+                vec![(Cargo::Bows, free + hall), (arrows, (free + bowmen) * QUIVERS_IN_STORE * ARROWS_CARRIED / ARROW_SHEAF), (Cargo::Bolts, 2 * BALLISTA_BOLTS * ballistas)]
             }
             Kind::Leatherworker => vec![(Cargo::LeatherArmour, bare(war::Arm::Bow) + bare(war::Arm::Militia) + kit(room(Kind::Garrison)))],
             _ => Vec::new(),
@@ -2482,7 +2521,7 @@ impl Game {
     /// With instant build switched on (`debug.rs`), what it marks stands at
     /// once, and an upgrade it orders is done.
     pub fn apply(&mut self, cmd: Command) -> Result<(), &'static str> {
-        if !self.debug.instant_build || !matches!(cmd, Command::Place(_) | Command::PlaceLine(..) | Command::Along(..) | Command::CutGate(..) | Command::Rampart(..) | Command::Upgrade(_)) {
+        if !self.debug.instant_build || !matches!(cmd, Command::Place(_) | Command::PlaceLine(..) | Command::PlaceWall(..) | Command::Along(..) | Command::CutGate(..) | Command::Rampart(..) | Command::Upgrade(_)) {
             return self.act(cmd);
         }
         let before = self.sites.clone();
@@ -2510,12 +2549,26 @@ impl Game {
                 }
                 Ok(())
             }
+            Command::PlaceWall(kind, pts, side) => {
+                let plan = self.plan_path(kind, &pts, Some(side));
+                let corners = plan.corners.clone();
+                self.place_line(plan, false)?;
+                // Its ends, as clicked, and its corners, remembered for the
+                // wall tool to snap to.
+                let ends = pts.first().into_iter().chain(pts.last()).copied();
+                for p in ends.chain(corners.iter().map(|c| (c.x, c.y))) {
+                    if self.wall_node_near(p, 1.0).is_none() {
+                        self.wall_nodes.push(p);
+                    }
+                }
+                Ok(())
+            }
             Command::Along(kind, line) => {
                 let plan = self.plan_along(kind, line).ok_or("CLICK A WALL")?;
                 self.place_line(plan, false).map(|_| ())
             }
             Command::CutGate(x, y) => self.cut_gate(x, y).map(|_| ()),
-            Command::Rampart(x, y) => self.add_rampart(x, y).map(|_| ()),
+            Command::Rampart(x, y, back) => self.add_rampart(x, y, if back { -1.0 } else { 1.0 }).map(|_| ()),
             Command::Plan(shares) => {
                 if shares.iter().map(|&s| s as u32).sum::<u32>() != 100 {
                     return Err("THE PLAN'S SHARES MUST ADD UP TO 100");
@@ -2748,14 +2801,14 @@ impl Game {
     }
 
     /// Why this building cannot go here, if it cannot.
-    /// Orders a built mine's or logistics center's upgrade (`Command::Upgrade`):
+    /// Orders a built mine's, logistics center's or bridge's upgrade (`Command::Upgrade`):
     /// its materials (`Kind::upgrade_cost`) are brought to it and builders
     /// work it in (`npc::upgrade_work`); done, `upgraded` (since 2026-11-26,
     /// the owner; for gold, at once, before).
     pub fn upgrade(&mut self, i: u16) -> Result<(), &'static str> {
         let b = self.buildings.get(i as usize).and_then(|b| b.as_ref()).ok_or("NO SUCH BUILDING")?;
         if !b.kind().upgradable() {
-            return Err("ONLY A MINE OR A HAULER CAN BE UPGRADED");
+            return Err("ONLY A MINE, A HAULER OR A BRIDGE CAN BE UPGRADED");
         }
         if !b.built {
             return Err("BUILD IT FIRST");
@@ -2783,7 +2836,7 @@ impl Game {
     fn apply_upgrade(&mut self, i: u16) -> Result<(), &'static str> {
         let b = self.buildings.get(i as usize).and_then(|b| b.as_ref()).ok_or("NO SUCH BUILDING")?;
         if !b.kind().upgradable() {
-            return Err("ONLY A MINE OR A HAULER CAN BE UPGRADED");
+            return Err("ONLY A MINE, A HAULER OR A BRIDGE CAN BE UPGRADED");
         }
         if !b.built {
             return Err("BUILD IT FIRST");
@@ -2794,6 +2847,16 @@ impl Game {
         // A logistics center: its haulers' places doubled, nothing built.
         if b.kind() == Kind::Logistics {
             self.buildings[i as usize].as_mut().unwrap().upgraded = true;
+            return Ok(());
+        }
+        // A bridge: of stone, laid anew (the owner, 2026-12-06), walked at a
+        // stone road's pace (`World::pace_at`).
+        if b.kind() == Kind::Bridge {
+            let b = self.buildings[i as usize].as_mut().unwrap();
+            (b.upgraded, b.style) = (true, building::STONE_BRIDGE);
+            let pose = b.pose;
+            self.buildings[i as usize].as_ref().unwrap().restamp(&mut self.world);
+            self.rebuild_nav_around(&pose);
             return Ok(());
         }
         let mut b = self.buildings[i as usize].take().unwrap();
@@ -2824,6 +2887,13 @@ impl Game {
     pub fn check_place_player(&self, pose: &Pose) -> Result<(u16, u16), &'static str> {
         let over: Vec<Pose> = self.give_way(pose).iter().filter_map(|&i| self.buildings[i as usize].as_ref().map(|b| b.pose)).collect();
         self.check_place_over(pose, &over)
+    }
+
+    /// What stops `pose` being placed, as pixels for its ghost to mark
+    /// (`Pose::blockers`), the villagers' sites that give way left out.
+    pub fn place_blockers(&self, pose: &Pose) -> Vec<(i32, i32)> {
+        let over: Vec<Pose> = self.give_way(pose).iter().filter_map(|&i| self.buildings[i as usize].as_ref().map(|b| b.pose)).collect();
+        pose.blockers(&self.world, &self.buildings, &over)
     }
 
     /// The sites the villagers marked themselves (`Building::founded`), not
@@ -3193,7 +3263,7 @@ impl Game {
             return self.tally(Cargo::Stone, put, 0);
         }
         let Some(Some(b)) = self.buildings.get_mut(i as usize) else { return };
-        let work = b.kind().build_work().max(1);
+        let work = b.pose.build_work().max(1);
         let done = b.progress.min(work);
         // (The site's own ground again where it lay.)
         if !b.built {
@@ -3202,7 +3272,7 @@ impl Game {
                 None => b.pose.stamp(&mut self.world, b.style, done as f32 / work as f32, 0),
             }
         }
-        let cost = b.kind().build_costs().iter().find(|(c, _)| *c == Cargo::Stone).map_or(0, |&(_, c)| c);
+        let cost = b.pose.build_costs().iter().find(|(c, _)| *c == Cargo::Stone).map_or(0, |&(_, c)| c);
         let put = got.min((cost - done * cost / work).saturating_sub(b.goods[Cargo::Stone as usize]));
         b.goods[Cargo::Stone as usize] += put;
         b.stone_pile = b.stone_pile.saturating_add((got - put) as u8);
@@ -3377,7 +3447,9 @@ impl Game {
 
     /// A new game's town (the owner, 2026-12-04): the hall stands from the
     /// start, as near the map's start as there is room, with the first
-    /// settlers and START_MILITIA of militia; the rest is to be explored.
+    /// settlers, START_MILITIA of militia and START_BOWMEN bowmen (since
+    /// 2026-12-07), and arms for START_KIT more of each in its stores; the
+    /// rest is to be explored.
     pub fn found_town(&mut self) -> Option<(f32, f32)> {
         let (sx, sy) = self.world.start();
         let ring = |r: i32| (-r..=r).flat_map(move |j| (-r..=r).map(move |i| (i, j))).filter(move |(i, j)| i.abs().max(j.abs()) == r);
@@ -3386,8 +3458,17 @@ impl Game {
             self.place(Pose { mirror: false, span: 0, kind: Kind::TownHall, x, y, dx: 0.0, dy: 1.0 }).ok()
         })?;
         self.finish(hall);
-        if self.hire(hall, START_MILITIA, war::Arm::Militia).is_ok() {
+        for (arm, n) in [(war::Arm::Militia, START_MILITIA), (war::Arm::Bow, START_BOWMEN)] {
+            let Ok(id) = self.hire(hall, n, arm) else { continue };
             self.raise_now(self.companies.len() - 1, false);
+            // (The bowmen with a full quiver of wooden arrows.)
+            for s in self.soldiers.iter_mut().filter(|s| s.company == id && s.arm.bow()) {
+                s.arrows = ARROWS_CARRIED as u8;
+            }
+        }
+        let sheaves = START_KIT * ARROWS_CARRIED / ARROW_SHEAF;
+        for (c, n) in [(Cargo::WoodSpears, START_KIT), (Cargo::WoodShields, START_KIT), (Cargo::Bows, START_KIT), (Cargo::WoodArrows, sheaves)] {
+            self.put_whole(hall, c, n);
         }
         self.explored = vec![0; self.world.size.div_ceil(SIGHT_CELL).pow(2)];
         self.explore();
@@ -3419,7 +3500,7 @@ impl Game {
         b.trees = false;
         self.clear_rest(idx);
         let Some(b) = self.buildings[idx as usize].as_mut() else { return };
-        b.progress = b.kind().build_work();
+        b.progress = b.pose.build_work();
         b.builders = 0;
         b.since = self.clock.day();
         let (pose, style, kind) = (b.pose, b.style, b.kind());
@@ -3518,9 +3599,9 @@ impl Game {
         }
         let mut goods = [0u32; GOODS];
         // What it was built of: three quarters, rounded.
-        let work = b.kind().build_work().max(1);
+        let work = b.pose.build_work().max(1);
         let done = if b.built { work } else { b.progress.min(work) };
-        for (c, cost) in b.kind().build_costs() {
+        for (c, cost) in b.pose.build_costs() {
             goods[c as usize] += (cost * done / work * SALVAGE_QUARTERS + 2) / 4;
         }
         // What it held, whole.
@@ -3549,7 +3630,7 @@ impl Game {
         }
         goods[Cargo::Wood as usize] += b.felled as u32;
         goods[Cargo::Stone as usize] += b.stone_pile as u32;
-        for (&(c, _), &n) in b.kind().upgrade_cost().iter().zip(b.up_goods.iter()).filter(|_| b.kind().upgradable()) {
+        for (&(c, _), &n) in b.pose.upgrade_cost().iter().zip(b.up_goods.iter()).filter(|_| b.kind().upgradable()) {
             goods[c as usize] += n as u32;
         }
         // (Where it lay: its middle, on dry ground - else by its door.)
@@ -3599,6 +3680,28 @@ impl Game {
         }
     }
 
+    /// After a building at `gone` is lifted off the map: each building near
+    /// it stamped again - a site at its progress - where it has lost any of
+    /// its own pixels (the old one's yard cleared from under it), and each
+    /// finished one's loose things laid again on what ground is free.
+    fn restamp_round(&mut self, gone: &Pose) {
+        let d = gone.reach_all() + 48.0;
+        let near: Vec<usize> = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.line.is_none() && b.kind() != Kind::Stack && (b.pose.x - gone.x).abs() <= d + b.pose.reach_all() && (b.pose.y - gone.y).abs() <= d + b.pose.reach_all())).collect();
+        for i in near {
+            let Some(b) = self.buildings[i].as_ref() else { continue };
+            let mut holed = false;
+            b.pose.pixels(0.0, |x, y, _, _| holed |= self.world.inside(x, y) && self.world.cover[self.world.idx(x as usize, y as usize)] < C_BUILDING && gone.contains(x as f32 + 0.5, y as f32 + 0.5, 4.0));
+            let (pose, style, slots, built) = (b.pose, b.style, b.slots(), b.built);
+            let work = pose.build_work().max(1);
+            let progress = if built { 1.0 } else { b.progress.min(work) as f32 / work as f32 };
+            if holed {
+                pose.stamp(&mut self.world, style, progress, slots);
+            } else if built {
+                pose.stamp_dressing(&mut self.world);
+            }
+        }
+    }
+
     /// Is a stack of goods still lying on site `site` (`Kind::Stack`)? Its
     /// builders wait till the haulers have carried it off.
     pub(crate) fn stacked(&self, site: u16) -> bool {
@@ -3622,11 +3725,15 @@ impl Game {
             if let Some(k) = l.ramparts.iter().position(|r| r.0 == idx) {
                 let (_, st) = l.ramparts.remove(k);
                 l.stairs.retain(|&s| s != st);
+                l.flights.retain(|f| f.0 != st);
             }
             if let Some(p) = b.line.as_deref().filter(|_| b.kind().wall_line() && l.sections.contains(&idx)) {
+                // (Those whose middle or whose head is on it.)
                 orphans.extend(l.ramparts.iter().filter(|r| {
-                    let at = wall::at_s(&l.samples, r.1);
-                    (-1..=1).any(|dy| (-1..=1).any(|dx| p.holds(at.x as i32 + dx, at.y as i32 + dy)))
+                    [r.1, l.head(r.1)].into_iter().any(|s| {
+                        let at = wall::at_s(&l.samples, s);
+                        (-1..=1).any(|dy| (-1..=1).any(|dx| p.holds(at.x as i32 + dx, at.y as i32 + dy)))
+                    })
                 }).map(|r| r.0));
             }
             l.sections.retain(|&i| i != idx);
@@ -3684,6 +3791,17 @@ impl Game {
                 Some(p) => p.unstamp(&mut self.world),
                 None => b.pose.unstamp_as(&mut self.world, !untouched),
             }
+            // Its loose things may have lain under a neighbour built over
+            // them, and its own body over a neighbour's (`clutter_round`):
+            // the neighbour stamped again where its pixels were cleared, and
+            // a neighbour's things laid again on the ground let go.
+            if b.line.is_none() {
+                self.restamp_round(&b.pose);
+            }
+            // (A turret where the wall sat on another, its own stones gone.)
+            if let Some(p) = b.line.as_deref().filter(|_| b.kind().wall_line()) {
+                self.lower_turrets(p.line);
+            }
             self.stamp_deck(&b.deck, false);
             self.rebuild_nav_around(&b.pose);
         }
@@ -3731,6 +3849,13 @@ impl Game {
     /// this build keeps whole made whole: the work order holds every trade
     /// once, the searches one for each kind. How many buildings went.
     pub fn after_load(&mut self, lost: &[bool], map_changed: bool) -> usize {
+        let gone = self.after_load_first(lost, map_changed);
+        // (Once what was lost is down and the map's buildings are back.)
+        self.raise_join_turrets();
+        gone
+    }
+
+    fn after_load_first(&mut self, lost: &[bool], map_changed: bool) -> usize {
         let present: Vec<u16> = (0..self.buildings.len() as u16).filter(|&i| self.buildings[i as usize].is_some()).collect();
         let mut gone = 0;
         for (&i, _) in present.iter().zip(lost).filter(|&(_, &l)| l) {
@@ -3916,9 +4041,12 @@ impl Game {
         c
     }
 
-    /// How many guards the town keeps: one for so many people.
+    /// How many guards the town keeps: none since 2026-12-09 (the owner:
+    /// "drop guards, they are not needed in the current game"; one for every
+    /// 25 people, one to twelve, till then). Those of an older save go back
+    /// to ordinary work (`pay_guards`).
     pub fn guards_wanted(&self) -> u8 {
-        (self.pop / GUARD_PER_PEOPLE).clamp(1, GUARD_MAX) as u8
+        0
     }
 
     /// Guards cost nothing; but if the town keeps fewer now, the last hired
@@ -4948,7 +5076,7 @@ impl Game {
         }
     }
 
-    /// A building just finished: a flag goes up, and whoever built it or is
+    /// A building just finished: whoever built it or is
     /// standing near - children too - stops to look at it for a moment.
     fn celebrate(&mut self) {
         let tick = self.clock.tick;

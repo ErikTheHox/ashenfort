@@ -29,6 +29,10 @@ pub enum Why {
     Short(Cargo),
     /// Its own yard full, waiting for carriers.
     Full,
+    /// The stores have no room for what it makes (`Game::no_room_for`):
+    /// stopped, its own yard full or not (the owner, 2026-12-07: a tannery
+    /// with every yard full read NOT NEEDED NOW, its leather target 100).
+    NoRoom(Cargo),
     /// Nothing of what it works on within reach (`Game::bare`).
     NoneNear(&'static str),
     /// A site without the wood or stone its next step uses.
@@ -52,6 +56,7 @@ impl Why {
             Why::Short(c) => format!("SHORT OF {}", c.name()),
             Why::NoneNear(what) => format!("NO {what} IN REACH"),
             Why::Full => "FULL - WAITING FOR CARRIERS".to_string(),
+            Why::NoRoom(c) => format!("NO ROOM IN THE STORES FOR {}", c.name()),
             Why::NoMaterial(c) => format!("WAITING FOR {}", c.name()),
             Why::NoBuilder => "WAITING FOR BUILDERS".to_string(),
         }
@@ -67,10 +72,10 @@ impl Game {
         if !b.built {
             // Wood, stone or bricks still to be used and none on the site (as
             // its card says): it waits for it.
-            let work = kind.build_work().max(1);
+            let work = b.pose.build_work().max(1);
             let left = |cost: u32| cost - b.progress.min(work) * cost / work;
             let here = |c: Cargo| b.goods[c as usize] + if c == Cargo::Wood { b.felled as u32 } else { 0 } + if self.hall == Some(i) { self.held_at(i, c) } else { 0 };
-            for (c, cost) in kind.build_costs() {
+            for (c, cost) in b.pose.build_costs() {
                 if left(cost) > 0 && here(c) == 0 {
                     return Some(Why::NoMaterial(c));
                 }
@@ -97,8 +102,11 @@ impl Game {
         // (No places wanted: full only with its yard full - a few units left
         // in it are not wanted, 2026-11-24, when a mine with five of its
         // twenty read as full.)
+        // (The stores with no room for what it makes: so said, not "not
+        // needed" or "full" - its places let go, its work stopped, or its
+        // yard full with nowhere to take it, alike.)
         if b.workers == 0 {
-            return Some(if super::places(b) == 0 { if b.made() >= b.yard_room() { Why::Full } else { Why::NotWanted } } else { Why::NoWorkers });
+            return Some(if super::places(b) == 0 { self.no_room_for(i).map_or(if b.made() >= b.yard_room() { Why::Full } else { Why::NotWanted }, Why::NoRoom) } else { Why::NoWorkers });
         }
         // (A mason's people are always at something: free hands at the least.)
         if self.has_work(i) || kind == Kind::Mason {
@@ -115,6 +123,11 @@ impl Game {
         // A horse farm breeds while horses are wanted and its pair is fed.
         if kind == Kind::Stable {
             return Some(if b.horsed { Why::NotWanted } else { Why::Short(Cargo::Hay) });
+        }
+        // (Short of what it works on says so first.)
+        let short = self.recipe_of(i).is_some_and(|(from, _, need, ..)| need > 0 && b.to_work_on(from) < need as u32 && self.stock(from) == 0);
+        if let Some(c) = self.no_room_for(i).filter(|_| !short) {
+            return Some(Why::NoRoom(c));
         }
         // A planned industry the town has enough of (`plan`).
         if super::plan::aim(kind).is_some_and(|a| !self.short_of(a)) && !super::plan::food_of(kind).is_some_and(|c| self.under_target(c)) {

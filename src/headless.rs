@@ -815,6 +815,84 @@ pub fn run(args: &Args) {
             renderer.render(&game, &Camera { x: 260.0, y: 320.0, zoom: 1 }, &mut frame, 0.0);
             save_png(&frame, &Path::new(&args.out).join("dock_winter.png"), 6);
         }
+        "bridges" => {
+            // Bridges as the player drags them (the owner, 2026-12-06): over
+            // a river square across and askew, over a stream, one still a
+            // site, and two of stone; each from bank to bank
+            // (`Game::bridge_across`).
+            let mut world = World::blank(512);
+            for y in 0..512usize {
+                // (A river bending a little, 36 px across; a stream 3 px.)
+                let bend = (y as f32 / 40.0).sin() * 6.0;
+                for x in 0..512usize {
+                    let (xf, i) = (x as f32, y * 512 + x);
+                    if (xf - 200.0 - bend).abs() < 18.0 {
+                        world.ground[i] = crate::world::G_WATER;
+                    } else if (355..358).contains(&x) {
+                        world.ground[i] = crate::world::G_DITCH;
+                    }
+                }
+            }
+            let mut game = Game::with_world(world, args.seed);
+            (game.autonomy, game.locks_off) = (false, true);
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 300.5, y: 440.5, dx: 0.0, dy: 1.0 });
+            // (The last two of stone: upgraded at once.)
+            for (k, (a, b, built)) in [((150.0, 200.0), (250.0, 200.0), true), ((150.0, 250.0), (250.0, 300.0), true), ((330.0, 230.0), (380.0, 230.0), true), ((150.0, 120.0), (250.0, 120.0), false), ((150.0, 40.0), (250.0, 40.0), true), ((150.0, 340.0), (250.0, 400.0), true)].into_iter().enumerate() {
+                match game.bridge_across(a, b) {
+                    Ok(p) => match if built { game.place_built(p) } else { game.place(p) } {
+                        Ok(i) if k >= 4 => {
+                            let _ = game.upgraded(i);
+                        }
+                        Ok(_) => {}
+                        Err(e) => println!("  could not place a bridge: {e}"),
+                    },
+                    Err((_, why)) => println!("  no bridge from {a:?} to {b:?}: {why}"),
+                }
+            }
+            // (Noon in summer.)
+            game.clock.tick = 12 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+            shot(&game, &mut renderer, 256.0, 210.0, 1, "bridges", &args.out);
+            // Close: each, 160 world px across, at noon and at night.
+            let mut frame = Frame::new(160, 90);
+            for (name, x, y) in [("bridge_river", 195.0, 200.0), ("bridge_askew", 200.0, 275.0), ("bridge_stream", 356.0, 230.0), ("bridge_site", 195.0, 120.0), ("bridge_stone", 195.0, 40.0), ("bridge_stone_askew", 200.0, 370.0)] {
+                for (when, tick) in [("", 12 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2), ("_night", 12 * DAY_TICKS as u64 + DAY_TICKS as u64 / 20)] {
+                    if name == "bridge_site" && !when.is_empty() {
+                        continue;
+                    }
+                    game.clock.tick = tick;
+                    let cam = Camera { x, y, zoom: 1 };
+                    renderer.warm_up(&game, &cam, &frame);
+                    renderer.render(&game, &cam, &mut frame, 1.0 / 30.0);
+                    save_png(&frame, &Path::new(&args.out).join(format!("{name}{when}.png")), 6);
+                }
+            }
+            // The first bridge's card, pinned: its upgrade to stone offered,
+            // under way (half its stone brought, a third worked in), done.
+            game.clock.tick = 12 * DAY_TICKS as u64 + DAY_TICKS as u64 / 2;
+            let first = game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind() == Kind::Bridge)).map(|i| i as u16);
+            let mut session = Session::new(64, args.seed);
+            session.game = game;
+            session.game.debug.no_fog = true;
+            (session.cam.x, session.cam.y) = (195.0, 200.0);
+            session.pinned = first;
+            let (mut frame, mut ui) = (Frame::new(480, 270), Frame::layer(480, 270, UI_DETAIL));
+            let mut snap = |session: &mut Session, name: &str| {
+                session.frame(&Input { mx: 60, my: 60, ..Default::default() }, 0.0, &mut frame, &mut ui);
+                save_png(&under(&frame, &ui), &Path::new(&args.out).join(format!("{name}.png")), 1);
+            };
+            if let Some(i) = first {
+                snap(&mut session, "bridge_card");
+                if session.game.apply(crate::sim::Command::Upgrade(i)).is_ok() {
+                    if let Some(b) = session.game.buildings[i as usize].as_mut() {
+                        b.up_goods[0] = (b.pose.upgrade_cost()[0].1 / 2) as u16;
+                        b.up_work = b.pose.upgrade_work() / 3;
+                    }
+                    snap(&mut session, "bridge_card_upgrading");
+                    let _ = session.game.upgraded(i);
+                    snap(&mut session, "bridge_card_stone");
+                }
+            }
+        }
         "workfloors" => {
             // The later work floors at work: the brewery's vats, the
             // arrowsmith's lean-to and bench, the mill's sack bay (the miller
@@ -1304,6 +1382,12 @@ pub fn run(args: &Args) {
             if let Some(l) = game.lairs.iter().find(woods) {
                 snap("lair_woods", l.at, 1, (180, 120), 5);
             }
+            // (A summoner camp, danger-plan.md: its ring and its
+            // necromancers' lights over the fog.)
+            if let Some(l) = game.lairs.iter().find(|l| l.summoner) {
+                snap("lair_summoner", l.at, 1, (180, 120), 5);
+                snap("lair_summoner_far", l.at, 2, (240, 160), 3);
+            }
             let mid = game.world.size as f32 / 2.0;
             snap("lairs_map", (mid, mid), 4, (game.world.size / 4, game.world.size / 4), 1);
         }
@@ -1728,7 +1812,7 @@ pub fn run(args: &Args) {
             game.skeletons.clear();
             for _ in 0..2 * DAY_TICKS {
                 game.tick();
-                if game.buildings.iter().flatten().any(|b| b.broken && b.progress * 2 > b.kind().build_work()) {
+                if game.buildings.iter().flatten().any(|b| b.broken && b.progress * 2 > b.pose.build_work()) {
                     break;
                 }
             }
@@ -1768,6 +1852,87 @@ pub fn run(args: &Args) {
                 snap_tall(&game, "giants_felled");
                 println!("the second giant {}", if game.skeletons.is_empty() { "fell to the ballista" } else { "still stands" });
             }
+        }
+        "wallpath" => {
+            // A wall drawn through several points is one wall (the owner,
+            // 2026-12-07): a zigzag, a gentle run, a ring and a star, each
+            // one line facing one way, its sharp corners turrets; a moat
+            // along the gentle run.
+            let world = World::blank(768);
+            let mut game = Game::with_world(world, args.seed);
+            game.autonomy = false;
+            let _ = game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 384.5, y: 700.5, dx: 0.0, dy: -1.0 });
+            let mut lay = |pts: &[(f32, f32)]| -> Option<u16> {
+                let plan = game.plan_path(Kind::StoneWall, pts, None);
+                match game.place_line(plan, true) {
+                    Ok(l) => Some(l),
+                    Err(e) => {
+                        println!("  could not lay {pts:?}: {e}");
+                        None
+                    }
+                }
+            };
+            lay(&[(40.0, 120.0), (110.0, 60.0), (150.0, 140.0), (220.0, 50.0), (250.0, 150.0), (330.0, 110.0)]);
+            let gentle = lay(&[(400.0, 150.0), (460.0, 90.0), (530.0, 70.0), (600.0, 95.0), (650.0, 60.0), (710.0, 80.0)]);
+            lay(&[(60.0, 250.0), (300.0, 240.0), (320.0, 400.0), (180.0, 430.0), (50.0, 390.0), (60.0, 250.0)]);
+            let star: Vec<(f32, f32)> = (0..=10).map(|k| {
+                let a = k as f32 * std::f32::consts::PI / 5.0;
+                let r = if k % 2 == 0 { 110.0 } else { 50.0 };
+                (560.0 + a.sin() * r, 340.0 - a.cos() * r)
+            }).collect();
+            lay(&star);
+            // Walls joined (the owner, 2026-12-07: a long wall, then a U
+            // added onto it): a small tower where each foot of the U sits
+            // on the long wall, and on the U's own corners; one where a
+            // wall runs on from the long wall's end at a sharp turn; none
+            // where one carries straight on.
+            lay(&[(110.0, 560.0), (340.0, 560.0)]);
+            lay(&[(170.0, 560.0), (170.0, 490.0), (270.0, 490.0), (270.0, 560.0)]);
+            lay(&[(340.0, 560.0), (315.0, 490.0)]);
+            lay(&[(110.0, 560.0), (50.0, 560.0)]);
+            for at in [(320.0, 400.0)] {
+                let on = game.fit_tower(Pose { mirror: false, span: 0, kind: Kind::Tower, x: at.0 + 6.5, y: at.1 + 4.5, dx: 0.0, dy: 1.0 });
+                match game.place_built(on) {
+                    Ok(t) => println!("  a tower on the turret at {at:?}: at {:.1},{:.1} facing {:.2},{:.2}, its door {:?}", on.x, on.y, on.dx, on.dy, game.buildings[t as usize].as_ref().map(|b| b.door)),
+                    Err(e) => println!("  no tower on the turret at {at:?}: {e}"),
+                }
+            }
+            // Wall stairs along each (a wall is laid with none: the player's
+            // to set), about one to every 96 px where there is room.
+            wall_stairs(&mut game);
+            if let Some(plan) = gentle.and_then(|l| game.plan_along(Kind::Moat, l)) {
+                let _ = game.place_line(plan, true);
+            }
+            for _ in 0..30 {
+                game.tick();
+            }
+            for l in game.lines.iter().flatten() {
+                println!("  {:?}: {:.0} px, {} sections, {} corners, {} wall stairs, outside {}", l.kind, l.len, l.sections.len(), l.corners.len(), l.stairs.len(), l.outside);
+            }
+            let mut frame = Frame::new(350, 190);
+            for (name, x, y) in [("path_zigzag", 185.0, 100.0), ("path_gentle", 555.0, 100.0), ("path_ring", 185.0, 335.0), ("path_star", 560.0, 340.0), ("path_joins", 185.0, 530.0)] {
+                renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
+                save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 4);
+            }
+            // The same long wall and U as a save from before 2026-12-07 has
+            // them: each length a wall of its own, joined, no turret - and
+            // what loading that save makes of them.
+            use crate::sim::Command;
+            for (a, b) in [((450.0, 560.0), (700.0, 560.0)), ((520.0, 560.0), (520.0, 490.0)), ((520.0, 490.0), (630.0, 490.0)), ((630.0, 490.0), (630.0, 560.0))] {
+                if let Err(e) = game.apply(Command::PlaceLine(Kind::StoneWall, a, None, b, false)) {
+                    println!("  could not lay {a:?} to {b:?}: {e}");
+                }
+            }
+            let sites: Vec<u16> = game.lines.iter().flatten().flat_map(|l| l.sections.clone()).collect();
+            for i in sites {
+                game.finish(i);
+            }
+            renderer.render(&game, &Camera { x: 575.0, y: 530.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("path_joins_old_before.png"), 4);
+            game.after_load(&[], false);
+            println!("  after loading: {} corners on the old walls", game.lines.iter().flatten().skip(8).map(|l| l.corners.len()).sum::<usize>());
+            renderer.render(&game, &Camera { x: 575.0, y: 530.0, zoom: 1 }, &mut frame, 0.0);
+            save_png(&frame, &Path::new(&args.out).join("path_joins_old.png"), 4);
         }
         "walls" => {
             // Walls as lines: one straight with a gatehouse cut in, villagers
@@ -1845,24 +2010,31 @@ pub fn run(args: &Args) {
             game.set_stock(Cargo::Stone, 400);
             let plan = game.plan_line(Kind::StoneWall, (60.0, 300.0), None, (250.0, 330.0), false);
             let _ = game.place_line(plan, false);
-            // Ramparts on the slanted wall, between the stairs it was laid
-            // with: the first built, the second marked out.
-            let slant = game.building_at(303.0, 139.0).and_then(|i| game.line_of(i));
-            let between: Vec<(f32, f32)> = slant.and_then(|l| game.lines[l as usize].as_ref()).map_or(Vec::new(), |l| l.stairs.windows(2).map(|w| l.point((w[0] + w[1]) / 2.0, 0.0)).collect());
-            let mut ramparts = (370.0, 210.0);
-            for (k, at) in between.into_iter().take(2).enumerate() {
-                match game.add_rampart(at.0, at.1) {
-                    Ok(i) if k == 0 => game.finish(i),
-                    Ok(_) => ramparts = at,
-                    Err(e) => println!("  no ramparts at {at:?}: {e}"),
+            // Wall stairs on every wall standing (a wall is laid with none:
+            // the player sets each), and on the slanted wall one more, turned
+            // the other way and only marked out.
+            let walls: Vec<u16> = game.lines.iter().enumerate().filter(|(_, l)| l.as_ref().is_some_and(|l| l.kind.wall_line())).map(|(i, _)| i as u16).collect();
+            for &l in &walls {
+                let built = game.lines[l as usize].as_ref().is_some_and(|l| l.sections.iter().all(|&b| game.buildings[b as usize].as_ref().is_some_and(|b| b.built)));
+                if built {
+                    game.stairs_along(l, 96.0);
                 }
             }
-            println!("  ramparts: {}", game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Rampart).count());
+            let slant = game.building_at(303.0, 139.0).and_then(|i| game.line_of(i));
+            let mut ramparts = (370.0, 210.0);
+            if let Some(l) = slant.and_then(|l| game.lines[l as usize].clone()) {
+                let free = (20..l.len as i32 - 20).step_by(4).map(|s| l.point(s as f32, 0.0)).find(|at| game.rampart_at(at.0, at.1, -1.0).is_ok());
+                match free.map(|at| (at, game.add_rampart(at.0, at.1, -1.0))) {
+                    Some((at, Ok(_))) => ramparts = at,
+                    other => println!("  no wall stairs marked out on the slanted wall: {:?}", other.map(|o| o.1)),
+                }
+            }
+            println!("  wall stairs: {}", game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Rampart).count());
             for _ in 0..200 {
                 game.tick();
             }
             let mut frame = Frame::new(240, 135);
-            for (name, x, y) in [("walls_straight", 155.0, 200.0), ("walls_slant", 370.0, 210.0), ("walls_ramparts", ramparts.0, ramparts.1), ("walls_site", 155.0, 310.0), ("walls_curve", 400.0, 390.0)] {
+            for (name, x, y) in [("walls_straight", 155.0, 200.0), ("walls_slant", 370.0, 210.0), ("walls_wall_stairs", ramparts.0, ramparts.1), ("walls_site", 155.0, 310.0), ("walls_curve", 400.0, 390.0)] {
                 renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
                 save_png(&frame, &Path::new(&args.out).join(format!("{name}.png")), 6);
             }
@@ -1871,6 +2043,10 @@ pub fn run(args: &Args) {
             let field: Vec<u32> = game.companies.iter().filter(|c| !game.is_crew(c.id)).map(|c| c.id).collect();
             if field.len() >= 2 {
                 let (a, b) = (field[0], field[1]);
+                // (No night camp: it is dusk by now, and a company that
+                // pitches its camp stays down - 0 of 12 went up, the
+                // pictures empty, till 2026-12-07.)
+                game.camping = false;
                 let _ = game.apply(crate::sim::Command::Join(a, b));
                 if let Err(e) = game.apply(crate::sim::Command::Move(a, (100.0, 196.0))) {
                     println!("  could not send them up the wall: {e}");
@@ -2228,7 +2404,7 @@ fn life(renderer: &mut Renderer, args: &Args) {
     yard.set_stock(Cargo::Food, 1_000);
     let fell = yard.clock.tick;
     for k in 0..9 {
-        yard.bodies.push(crate::sim::remember::Body { x: 170.0 + (k % 3) as f32 * 9.0, y: 300.0 + (k / 3) as f32 * 7.0, at: fell });
+        yard.bodies.push(crate::sim::remember::Body { x: 170.0 + (k % 3) as f32 * 9.0, y: 300.0 + (k / 3) as f32 * 7.0, at: fell, bitten: false });
     }
     close(&yard, renderer, 180.0, 307.0, "life_dead_village", &args.out);
     // Their bones lie a day on ground stained black, and are gone; the
@@ -3238,6 +3414,10 @@ fn ui_shots(game: Game, args: &Args) {
     if let Some((mx, my)) = session.target_spot(Cargo::Wood, 480, 270) {
         snap(&mut session, Input { mx, my, ..Default::default() }, "stats_target");
     }
+    // Its search field with the keys, two letters typed: the goods left.
+    session.finding = Some(0);
+    snap(&mut session, Input { mx: 400, my: 250, typed: vec!['O', 'O'], ..Default::default() }, "stats_search");
+    (session.finding, session.find) = (None, Default::default());
     // Pinned by the pin beside its X: the pin in gold (2026-11-24).
     if let Some(&(px, py, pw, ph)) = session.pin_spots().first() {
         snap(&mut session, Input { mx: px + pw / 2, my: py + ph / 2, left_pressed: true, left_down: true, ..Default::default() }, "stats_pinned");
@@ -3528,7 +3708,7 @@ fn ui_shots(game: Game, args: &Args) {
     // A mine's card with its upgrade, and the mine upgraded (centred on it:
     // its two more sheds) - a stone quarry put on the nearest node if the
     // village has none.
-    let mine = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind().upgradable())).map(|i| i as u16).or_else(|| {
+    let mine = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind().upgradable() && b.kind() != Kind::Bridge)).map(|i| i as u16).or_else(|| {
         let mut nodes: Vec<(f32, f32, u8)> = session.game.world.nodes.iter().copied().filter(|n| n.2 == crate::world::G_ROCK).collect();
         nodes.sort_by(|a, b| (a.0 - c).hypot(a.1 - c).total_cmp(&(b.0 - c).hypot(b.1 - c)));
         nodes.iter().find_map(|&(x, y, _)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Mine, x, y, dx: 0.0, dy: 1.0 }).ok())
@@ -3549,10 +3729,10 @@ fn ui_shots(game: Game, args: &Args) {
         match session.game.apply(crate::sim::Command::Upgrade(i)) {
             Ok(()) => {
                 if let Some(b) = session.game.buildings[i as usize].as_mut() {
-                    for (k, &(_, n)) in b.kind().upgrade_cost().iter().enumerate() {
+                    for (k, &(_, n)) in b.pose.upgrade_cost().iter().enumerate() {
                         b.up_goods[k] = (n / 2) as u16;
                     }
-                    b.up_work = crate::config::UPGRADE_WORK / 3;
+                    b.up_work = b.pose.upgrade_work() / 3;
                 }
                 snap(&mut session, Input { mx: 60, my: 60, ..Default::default() }, "pinned_mine_upgrading");
                 let _ = session.game.upgraded(i);
@@ -3966,13 +4146,20 @@ fn ui_shots(game: Game, args: &Args) {
     if let Err(e) = session.game.apply(crate::sim::Command::PlaceLine(Kind::StoneWall, (cx + 20.0, cy + 75.0), None, (cx + 130.0, cy + 70.0), false)) {
         println!("  could not lay the wall below: {e}");
     }
-    let (a, b, bend) = ((cx - 90.0, cy + 10.0), (cx + 90.0, cy + 30.0), (cx, cy - 35.0));
+    // (Clear of its window: the corner at `b`, with its turret, shows.)
+    let (a, b, bend) = ((cx - 90.0, cy - 15.0), (cx + 90.0, cy + 5.0), (cx, cy - 60.0));
     drive(&mut session, a, true, true);
     drive(&mut session, b, false, true);
     drive(&mut session, b, false, false);
-    drive(&mut session, (cx, cy + 20.0), true, true);
+    drive(&mut session, (cx, cy - 5.0), true, true);
     drive(&mut session, bend, false, true);
     drive(&mut session, bend, false, false);
+    // (Two lengths more, by a click each: a corner, then a gentle turn, rounded.)
+    for p in [(cx + 150.0, cy - 55.0), (cx + 210.0, cy - 75.0)] {
+        drive(&mut session, p, false, false);
+        drive(&mut session, p, true, true);
+        drive(&mut session, p, false, false);
+    }
     let at = session.cam.to_frame(480, 270, bend.0, bend.1);
     snap(&mut session, Input { mx: at.0 * UI_DETAIL as i32, my: at.1 * UI_DETAIL as i32, world_mouse: Some(at), ..Default::default() }, "wall_draft");
     // With a wall in hand, the way the dead will come is shown.
@@ -3992,17 +4179,23 @@ fn ui_shots(game: Game, args: &Args) {
         (session.cam.zoom, session.tool) = (zoom_was, tool_was);
     }
     session.cam.zoom = zoom;
-    // Ramparts in hand over the wall laid below: where they would go on its
-    // inside, the ways up it has as white bars; clicked, their site.
+    // Wall stairs in hand over the wall laid below: where they would go on
+    // its inside, their foot marked white; clicked, their site.
     session.pick(Tool::Build(Kind::Rampart));
-    let on = (cx + 75.0, cy + 72.5);
+    // (East of the sheds that stand against it.)
+    let on = (cx + 108.0, cy + 71.0);
     let at = session.cam.to_frame(480, 270, on.0, on.1);
     let over = Input { mx: at.0 * UI_DETAIL as i32, my: at.1 * UI_DETAIL as i32, world_mouse: Some(at), ..Default::default() };
-    snap(&mut session, over.clone(), "ramparts_tool");
+    for rise in [1.0, -1.0] {
+        if let Err(why) = session.game.rampart_at(on.0, on.1, rise) {
+            println!("  no wall stairs at {on:?} rising {rise}: {why}");
+        }
+    }
+    snap(&mut session, over.clone(), "stairs_tool");
     drive(&mut session, on, true, true);
     drive(&mut session, on, false, false);
-    println!("  ramparts marked out with the tool: {}", session.game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Rampart).count());
-    snap(&mut session, Input { mx: over.mx + 160, ..over }, "ramparts_site");
+    println!("  wall stairs marked out with the tool: {}", session.game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Rampart).count());
+    snap(&mut session, Input { mx: over.mx + 160, ..over }, "stairs_site");
     (session.tool, session.menu) = (Tool::None, None);
 }
 
@@ -4362,7 +4555,7 @@ fn gallery(args: &Args) {
     for (act, who) in [(Act::Chop, woodcutter), (Act::Hammer, builder), (Act::Slash, guard)] {
         poses.extend((0..act.frames().0).map(|step| (act, step, who)));
     }
-    for (name, w, h, x, y, scale) in [("gallery_people", 240, 135, 120.0, 640.0, 6), ("gallery_poses", 200, 72, 600.0, 600.0, 7)] {
+    for (name, w, h, x, y, scale) in [("gallery_people", 260, 135, 120.0, 640.0, 6), ("gallery_poses", 260, 72, 600.0, 600.0, 7)] {
         let mut frame = Frame::new(w, h);
         renderer.render(&game, &Camera { x, y, zoom: 1 }, &mut frame, 0.0);
         let top = h as i32 - 66;
@@ -4537,7 +4730,7 @@ fn tools_shots(args: &Args) {
     let away = Input { mx: 30, my: 200, world_mouse: Some((-1000, -1000)), ..Default::default() };
     // STATS, the tab it opens on: the window's figures as a 1920 x 1080
     // screen at 1x would give them.
-    tools.figures = crate::ui::tools::Figures { zoom: 1.0, frame: (1920, 1080), screen: (1920, 1080), dpi: 1.0, frame_ms: 16.7, ticked_ms: 2.1, drawn_ms: 6.3, speed: Some(1), at: (session.cam.x, session.cam.y) };
+    tools.figures = crate::ui::tools::Figures { zoom: 1.0, frame: (1920, 1080), screen: (1920, 1080), dpi: 1.0, frame_ms: 16.7, ticked_ms: 2.1, drawn_ms: 6.3, painting_ms: Some(4.2), speed: Some(1), at: (session.cam.x, session.cam.y) };
     go(&mut session, &mut tools, away.clone(), Some("tools_stats"));
     let input = press(&tools, ToolHit::Tab(Tab::Commands));
     go(&mut session, &mut tools, input, None);
@@ -4629,6 +4822,13 @@ fn explore(args: &Args) {
     s.game.companies.iter_mut().filter(|c| c.id == company).for_each(|c| c.struck = now);
     s.cam.x = home.0 + 900.0;
     shot(&mut s, "attacked", 1);
+    // A summoner camp in the fog (danger-plan.md): its ring and lights,
+    // and on the minimap its plate.
+    if let Some(at) = s.game.lairs.iter().find(|l| l.summoner).map(|l| l.at) {
+        (s.cam.x, s.cam.y) = at;
+        shot(&mut s, "summoner", 1);
+        shot(&mut s, "summoner_far", 4);
+    }
 }
 
 /// How a wave meets a wall, measured (`dokumentation/horde-plan.md`): on
@@ -4768,6 +4968,16 @@ fn swords(args: &Args) {
     );
 }
 
+/// Wall stairs along every wall of the game, about one to every 96 px: a
+/// wall is laid with none (since 2026-12-07), and a scenario has no player
+/// to set them.
+fn wall_stairs(game: &mut Game) {
+    let walls: Vec<u16> = game.lines.iter().enumerate().filter(|(_, l)| l.as_ref().is_some_and(|l| l.kind.wall_line())).map(|(i, _)| i as u16).collect();
+    for l in walls {
+        game.stairs_along(l, 96.0);
+    }
+}
+
 fn assault(args: &Args) {
     use crate::sim::dead::RaidMix;
     use crate::sim::debug::Side;
@@ -4791,6 +5001,7 @@ fn assault(args: &Args) {
             return println!("the wall's side {k} could not be laid: {why}");
         }
     }
+    wall_stairs(&mut game);
     if side {
         for k in 0..13 {
             for x in [c - 60.5, c + 60.5] {
@@ -5157,6 +5368,9 @@ fn frames(args: &Args) {
     }
     // (As in the window: no tick waits for the fields, the unseen stepped less often.)
     (session.game.never_wait, session.game.lod) = (true, true);
+    // (And as in the window, the fog of war left to the graphics card -
+    // `AF_CPU_FOG` as `--cpu-fog`, drawn here.)
+    session.renderer.gpu_fog = std::env::var("AF_CPU_FOG").is_err();
     let mut frame = Frame::new(1920 / scale as usize, 1080 / scale as usize);
     let mut ui = Frame::layer(1920 / UI_SCALE as usize, 1080 / UI_SCALE as usize, UI_DETAIL);
     let input = Input { mx: ui.w as i32 / 2, my: ui.h as i32 / 2, ..Default::default() };
@@ -5858,6 +6072,7 @@ fn trial_town(size: usize, seed: u64, kind: &crate::world::MapKind, layout: crat
         // (A gatehouse in the middle of a length, not at its end.)
         let mid = |k: usize| ((ring[k].0 + ring[(k + 1) % 24].0) / 2.0, (ring[k].1 + ring[(k + 1) % 24].1) / 2.0);
         let gates = [0usize, 6, 12, 18].iter().filter(|&&k| game.apply(Command::CutGate(mid(k).0, mid(k).1)).is_ok()).count();
+        wall_stairs(&mut game);
         let mut posted = 0;
         for k in [0usize, 6, 12, 18].into_iter().filter(|_| bows > 0) {
             let (ux, uy) = ((ring[k].0 - cx) / r, (ring[k].1 - cy) / r);

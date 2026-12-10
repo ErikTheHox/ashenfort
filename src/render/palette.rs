@@ -40,6 +40,10 @@ pub struct Pal {
     /// Stubble: a pixel uses [1] when its hash byte is below the threshold.
     pub stubble: [Rgb; 2],
     pub stubble_thr: u32,
+    /// The kitchen gardens (`Clock::garden`): how far they stand and
+    /// whether they are dying back; and a withered plant's brown.
+    pub garden: (f32, bool),
+    pub withered: Rgb,
     /// 1 = full daylight, 0 = deep night.
     pub daylight: f32,
     /// Light multiplier applied to everything that is not lit by a fire.
@@ -284,6 +288,25 @@ impl Pal {
         mat[M_PLANK as usize] = [150, 116, 74];
         mat[M_PLANK as usize + 1] = [134, 100, 62];
         mat[M_PLANK as usize + 2] = [82, 60, 40];
+        // A stone quarry's pit: its floor, its cut faces lit (fresh, pale)
+        // and in shade, its ledges and the worked ground round its lip; cut
+        // blocks, pale, with a shaded edge; the derrick's boom; dressed stone.
+        mat[M_QUARRY as usize] = [128, 122, 112];
+        mat[M_QUARRY as usize + 1] = [214, 206, 188];
+        mat[M_QUARRY as usize + 2] = [84, 80, 74];
+        mat[M_QUARRY as usize + 3] = [168, 162, 148];
+        mat[M_QUARRY as usize + 4] = [146, 140, 128];
+        mat[M_QUARRY as usize + 5] = [226, 218, 200];
+        mat[M_QUARRY as usize + 6] = [148, 140, 124];
+        mat[M_QUARRY as usize + 7] = [112, 80, 50];
+        mat[M_CUT_STONE as usize] = [226, 218, 200];
+        mat[M_CUT_STONE as usize + 1] = [148, 140, 124];
+        mat[M_STEP as usize] = [158, 154, 144];
+        mat[M_STEP as usize + 1] = [102, 100, 94];
+        // A stone bridge's flagstones, and their joints.
+        mat[M_DECK_STONE as usize] = [150, 146, 136];
+        mat[M_DECK_STONE as usize + 1] = [132, 128, 118];
+        mat[M_DECK_STONE as usize + 2] = [84, 80, 74];
         let day = daylight(clock);
         mat[M_DOOR as usize] = if day < 0.5 { [255, 196, 96] } else { [34, 26, 22] };
         mat[M_WINDOW as usize] = if day < 0.5 { [250, 186, 96] } else { [62, 74, 84] };
@@ -347,6 +370,8 @@ impl Pal {
             soil,
             stubble,
             stubble_thr,
+            garden: clock.garden(),
+            withered: [124, 92, 52],
             daylight: day,
             ambient,
             // Shadows are deepest under a high sun and gone by night - and

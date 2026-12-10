@@ -121,12 +121,16 @@ pub enum Kind {
     /// the town plan's till then). With none built, no road is paved. The
     /// player builds them (the headless stand-in too: `stand_in_defence`).
     PavingYard,
-    /// Ramparts (the owner, 2026-11-29: "this can only be built onto the
-    /// wall. this will give soldiers a way up on the wall where none
-    /// already exist"): a stair up to a wall's walkway, on its inside, the
-    /// same as those a wall is laid with (`wall::stair_pixels`), set where
-    /// the player clicks the wall (`Game::add_rampart`). Only the player
-    /// builds them.
+    /// Wall stairs (the owner, 2026-12-07: "remove the ramparts, make it a
+    /// wall access, a stone structure"; "let all stairs be placed by the
+    /// player to give him max freedom. stairs up on the wall can be along
+    /// the wall"): the way up to a wall's walkway - a flight of stone
+    /// steps lying along its inner face (`wall::flight_pixels`), set where
+    /// the player clicks the wall (`Game::add_rampart`). A wall is laid
+    /// with none, and only the player builds them. (Ramparts till then,
+    /// since 2026-11-29: a timber stair straight out from the wall, between
+    /// those a wall was laid with. The kind keeps its name in the code and
+    /// its place in the list, for the saves.)
     Rampart,
     /// The spinner (the owner, 2026-11-29: the farmers spinning in winter was
     /// "not logical for a player"): spins wool, and hemp, into yarn for the
@@ -388,6 +392,8 @@ pub enum Labour {
     Tip,
     /// Breaking stone with a pick.
     Pick,
+    /// Winding a derrick's windlass.
+    Winch,
 }
 
 /// A work spot: where to stand and where to look, in the work yard's own
@@ -460,6 +466,30 @@ pub const MINE_SPOTS: [Spot; 4] = [
     spot((0.0, 10.5), (0.0, 8.0), Labour::Inside),
     spot((8.0, 14.5), (7.5, 12.0), Labour::Pick),
 ];
+/// A stone quarry's (the owner, 2026-12-06: "have npc work on fixed
+/// sites"): each quarryman keeps one place all day (`Kind::fixed_places`),
+/// by their place among their workmates. Two cut at the faces - on the pit's
+/// floor and on its ledge - one winds the derrick's windlass, one dresses
+/// blocks at the banker stone by the yard; upgraded, two more cut, a second
+/// dresses and one stands at the lip by the derrick.
+pub const QUARRY_SPOTS: [Spot; 8] = [
+    spot((-1.5, -1.5), (-1.5, -4.0), Labour::Pick),
+    spot((14.0, 7.5), (14.0, 5.5), Labour::Winch),
+    spot((-4.5, 12.5), (-6.5, 12.5), Labour::Hammer),
+    spot((5.5, -3.0), (7.5, -3.0), Labour::Pick),
+    spot((-5.5, 2.0), (-7.5, 2.0), Labour::Pick),
+    spot((-4.5, 15.5), (-6.5, 15.5), Labour::Hammer),
+    spot((1.0, 1.5), (1.0, 4.0), Labour::Pick),
+    spot((10.5, -1.0), (6.0, -1.0), Labour::Fetch),
+];
+/// A stone quarry's derrick: its mast at the pit's side, its boom out over
+/// the pit to where a block hangs, two timber legs back from the mast, and
+/// the windlass beside it.
+pub const DERRICK_MAST: (f32, f32) = (12.0, 2.0);
+pub const DERRICK_TIP: (f32, f32) = (2.5, -0.5);
+pub const DERRICK_LEGS: [(f32, f32); 2] = [(19.0, -2.5), (19.0, 6.5)];
+/// The banker stones the dressers work at, before the yard.
+pub const BANKERS: [(f32, f32); 2] = [(-7.0, 12.0), (-7.0, 15.0)];
 /// A sulphur quarrier's: down into the pit at the hoist (out of sight), a
 /// load tipped into the yard, down again, and a turn with the pick at the
 /// spoil heap.
@@ -605,16 +635,36 @@ const STABLE: [Part; 2] = [rect(0.0, 0.0, 12.0, 8.0), rect(21.0, -3.0, 7.5, 10.5
 const BREWERY: [Part; 4] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -3.0, 6.0), disc(19.0, 9.0, 5.0), rect(21.0, 4.0, 9.5, 13.0)];
 // Or three vats in a row on a longer floor (the floor last: `Pose::floor_part`).
 const BREWERY_3: [Part; 5] = [rect(0.0, 0.0, 12.5, 10.0), disc(19.0, -5.0, 4.5), disc(19.0, 4.5, 4.5), disc(19.0, 13.5, 4.0), rect(21.0, 6.0, 9.5, 15.0)];
-// A deck of planks, its length along v: from bank to bank, the door at one end.
-const BRIDGE: [Part; 1] = [rect(0.0, 0.0, 8.5, 30.0)];
-/// Bridges come in every half-length from BRIDGE_SHORTEST to BRIDGE_LONGEST.
+// A deck of planks, its length along v: from bank to bank, the door at one
+// end. BRIDGE_HALF_WIDE either side of its middle: 17 px across (25 for
+// the afternoon of 2026-12-06, the owner's "grand and big"; then "make the
+// thinner like 30% thinner", 17 the nearest - a deck is a middle row and as
+// many either side). A save's bridges laid wider are laid anew (`save`).
+pub const BRIDGE_HALF_WIDE: f32 = 8.5;
+/// The most BRIDGE_HALF_WIDE has been (2026-12-06), for a save's bridges.
+pub const BRIDGE_WIDEST: f32 = 12.5;
+/// Beyond its rails, BRIDGE_OUT more each side: its piers' heads in the
+/// water beside it, every BRIDGE_PIERS px along, and at its ends a tall post
+/// either side with a lantern (the owner's "grand", 2026-12-06).
+pub const BRIDGE_OUT: f32 = 2.0;
+const BRIDGE_PIERS: f32 = 20.0;
+/// A lantern's place on a bridge's end post: how far out from its middle,
+/// how far in from its end.
+const BRIDGE_LANTERN: (f32, f32) = (BRIDGE_HALF_WIDE + 0.5, 1.0);
+/// A bridge's style once it is of stone (`Game::upgraded`; a wooden one's is
+/// 0 or 1, as any building's, and goes by nothing).
+pub const STONE_BRIDGE: u8 = 7;
+const BRIDGE: [Part; 1] = [rect(0.0, 0.0, BRIDGE_HALF_WIDE + BRIDGE_OUT, 30.0)];
+/// Bridges come in every half-length from BRIDGE_SHORTEST to BRIDGE_LONGEST
+/// (30 till 2026-12-06: BRIDGE_WATER_MOST of water and onto both banks).
 pub const BRIDGE_SHORTEST: u8 = 8;
-pub const BRIDGE_LONGEST: u8 = 30;
+pub const BRIDGE_LONGEST: u8 = 90;
+const _: () = assert!(BRIDGE_LONGEST as f32 * 2.0 >= BRIDGE_WATER_MOST + 2.0 * BRIDGE_ONTO_LAND as f32 + 2.0);
 static BRIDGES: [[Part; 1]; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize] = {
     let mut all = [BRIDGE; (BRIDGE_LONGEST - BRIDGE_SHORTEST + 1) as usize];
     let mut i = 0;
     while i < all.len() {
-        all[i] = [rect(0.0, 0.0, 8.5, (BRIDGE_SHORTEST as usize + i) as f32)];
+        all[i] = [rect(0.0, 0.0, BRIDGE_HALF_WIDE + BRIDGE_OUT, (BRIDGE_SHORTEST as usize + i) as f32)];
         i += 1;
     }
     all
@@ -987,9 +1037,9 @@ const LEATHERWORKER: [Part; 3] = [rect(0.0, 0.0, 10.5, 7.5), rect(16.5, 0.0, 5.0
 const WALL: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, WALL_WIDTH / 2.0 + 6.0)];
 const POWDER_MINE: [Part; 1] = [disc(0.0, 0.0, 2.5)];
 const MOAT: [Part; 1] = [rect(0.0, 0.0, WALL_SECTION * 0.75, MOAT_DEPTH / 2.0 + 6.0)];
-// Ramparts: one stair's ground, along the wall and out from its inner face
+// Wall stairs: a flight's ground, along the wall and out from its inner face
 // (its pixels are its own: `wall::Piece`).
-const RAMPART: [Part; 1] = [rect(0.0, 0.0, STAIR_WIDTH / 2.0, STAIR_DEPTH / 2.0)];
+const RAMPART: [Part; 1] = [rect(0.0, 0.0, FLIGHT_LEN / 2.0, FLIGHT_DEPTH / 2.0)];
 // A gatehouse set into a wall: GATEHOUSE_LEN along it, standing proud of
 // both faces; a corner stone at each corner, further out still.
 const GATE_U: f32 = GATEHOUSE_LEN / 2.0;
@@ -1108,7 +1158,7 @@ impl Kind {
             Kind::TrainingGround => "TRAINING GROUND",
             Kind::PavingYard => "PAVING YARD",
             Kind::Mason => "MASON",
-            Kind::Rampart => "RAMPARTS",
+            Kind::Rampart => "WALL STAIRS",
             Kind::Armory => "ARMORY",
             Kind::ArrowSupply => "ARROW SUPPLY",
             Kind::Leatherworker => "LEATHERWORKER",
@@ -1327,7 +1377,8 @@ impl Kind {
         match self {
             // (Soldiers carry their own tents; a moat is only dug.)
             // (A fire pit is a ring of stones: the owner, 2026-11-27.)
-            Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::FirePit | Kind::Stack => 0,
+            // (Wall stairs are of stone: `stone_cost`.)
+            Kind::TownHall | Kind::FieldCamp | Kind::Moat | Kind::StoneWall | Kind::Rampart | Kind::Tent | Kind::CampFire | Kind::WoodPile | Kind::FirePit | Kind::Stack => 0,
             Kind::StorageYard | Kind::ArrowSupply => 8,
             Kind::Yard => 4,
             Kind::Stakes => STAKES_WOOD,
@@ -1342,15 +1393,15 @@ impl Kind {
             Kind::Farm | Kind::Bakery | Kind::Smithy | Kind::Brewery | Kind::Stable | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker | Kind::Tannery | Kind::Weaver | Kind::Spinner | Kind::SheepFarm | Kind::PigFarm | Kind::TileKiln | Kind::MushroomFarm => 25,
             Kind::Warehouse | Kind::Mill | Kind::Weaponsmith | Kind::Arrowsmith | Kind::Armory => 30,
             Kind::Garrison => 50,
-            Kind::Bridge | Kind::Logistics => 50,
+            Kind::Logistics => 50,
+            // (The least a bridge takes: `Pose::build_costs` by its length.)
+            Kind::Bridge => 2 * BRIDGE_SHORTEST as u32 * BRIDGE_WOOD_A_PX,
             Kind::Tower => 60,
             Kind::Ballista => 30,
             Kind::TrainingGround => TRAIN_WOOD,
             Kind::PavingYard | Kind::Mason => 20,
             Kind::SulphurMine | Kind::PowderMaker | Kind::CannonMaker | Kind::BombForge | Kind::ExplosiveStorage | Kind::CannonTower | Kind::PowderMine => self.powder_cost()[0],
             Kind::CrystalMine | Kind::StoneCircle | Kind::MageTower | Kind::ThunderMortar => self.powder_cost()[0],
-            // (Planks and stringers, as a wall's own stairs are.)
-            Kind::Rampart => RAMPART_WOOD,
         }
     }
 
@@ -1381,6 +1432,9 @@ impl Kind {
         }
         self.raised(match self {
             Kind::TownHouse | Kind::Armory | Kind::StoneWall => 20,
+            // (Wall stairs: of stone since 2026-12-07, the owner's figure;
+            // ramparts of 10 wood till then.)
+            Kind::Rampart => WALL_STAIRS_STONE,
             // (A gatehouse: of stone since 2026-11-29, 15 wood till then.)
             Kind::Gate => 30,
             Kind::TrainingGround => TRAIN_STONE,
@@ -1479,6 +1533,13 @@ impl Kind {
     /// sulphur quarry, a crystal mine.
     pub fn pit_quarry(self) -> bool {
         matches!(self, Kind::SulphurMine | Kind::CrystalMine)
+    }
+
+    /// Does each of its workers keep one work spot all day, by their place
+    /// among their workmates, rather than going round them all? A stone
+    /// quarry's (`QUARRY_SPOTS`).
+    pub fn fixed_places(self) -> bool {
+        self == Kind::Mine
     }
 
     /// What it takes to build one, good by good: wood, stone, bricks, iron
@@ -1699,7 +1760,7 @@ impl Kind {
     /// Can it be upgraded (`Game::upgrade`): a mine to twice the
     /// miners, a logistics center to twice the haulers (owner, 2026-11-21).
     pub fn upgradable(self) -> bool {
-        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::Logistics)
+        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::Logistics | Kind::Bridge)
     }
 
     /// What an upgrade of one takes, brought to it (`Game::upgrade`).
@@ -1904,6 +1965,53 @@ impl Kind {
     }
 }
 
+/// A thing by a door (or a smithy's anvil) the painted window draws as a
+/// picture at the nearest view (`Pose::yard_things`, `Pose::anvil`; the
+/// owner, 2026-12-07: `npc-fidelity-plan.md`, *Yard things*).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Thing {
+    Barrel,
+    WaterBarrel,
+    Crate,
+    StoneCrate,
+    Basket,
+    Bench,
+    DarkBench,
+    WashingLine,
+    HayBale,
+    Trough,
+    Woodpile,
+    ChoppingBlock,
+    Hive,
+    AleTable,
+    LogSeat,
+    SmokingRack,
+    Anvil,
+    /// A mushroom farm's two racks of logs, as one (`Pose::mushroom_racks`).
+    MushroomRacks,
+    /// What stands on a smithy's, a weaponsmith's and a smelter's work floor
+    /// (`Pose::floor_things`): the quenching trough, the coal by the forge,
+    /// the rack of tools along the front, a weaponsmith's grindstone and its
+    /// stand of mail; a smelter's heaps of ore and coal and its slag.
+    Quench,
+    Coal,
+    ToolRack,
+    Grindstone,
+    MailStand,
+    OreHeap,
+    Slag,
+}
+
+/// Which thing a pixel of a yard is part of (`Pose::yard_things`): `n` the
+/// same for all its pixels, which come one after another; `across` if its
+/// long side lies along the building's v, not its u.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Piece {
+    pub n: u16,
+    pub thing: Thing,
+    pub across: bool,
+}
+
 /// Where a building stands and which way its door faces. (dx, dy) is a unit vector.
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Pose {
@@ -2020,6 +2128,97 @@ impl Pose {
         earlier.iter().rev().copied().find(|&p| d(p, at) > 0.7 && clear(at, p)).unwrap_or(to)
     }
 
+    /// A bridge's pixel at (u, v) (`material`; the owner's "grand",
+    /// 2026-12-06): its deck of planks (`C_BRIDGE`) between rails 2 px wide
+    /// (`C_RAIL`), the outer pixel of each a post (`M_STAKE`) every fourth;
+    /// at each end, either side, a tall post 4 px across and 3 along over
+    /// the rail and beyond it, a lantern on it (`M_LANTERN`,
+    /// `bridge_lanterns`); beyond the rails a pier's head every BRIDGE_PIERS
+    /// px from its middle, 3 px along, more than 10 px from either end (and
+    /// stamped only on water, `stamp`); nothing else (`C_NONE`: the water).
+    /// Of stone (`STONE_BRIDGE`): the deck flagstones (`M_DECK_STONE`) in
+    /// courses 4 px along, the joints across them staggered course by
+    /// course; the rails a parapet of blocks (`M_STONE`, `M_MORTAR`); the end
+    /// posts stone pillars; the piers' heads pointed cutwaters.
+    fn bridge_material(&self, style: u8, u: f32, v: f32) -> u8 {
+        let (au, av, end) = (u.abs(), v.abs(), self.front());
+        let rail = BRIDGE_HALF_WIDE - 2.0;
+        let stone = style == STONE_BRIDGE;
+        let timber = if stone { M_STONE } else { M_STAKE };
+        if au > rail && av > end - 3.0 {
+            let (lu, lv) = BRIDGE_LANTERN;
+            return if (au - lu).abs() < 0.6 && (av - (end - lv)).abs() < 0.6 { M_LANTERN } else { timber };
+        }
+        if au > BRIDGE_HALF_WIDE {
+            let pier = (v / BRIDGE_PIERS).round() * BRIDGE_PIERS;
+            // (Stone, its point out into the stream.)
+            let along = if stone && au > BRIDGE_HALF_WIDE + 1.0 { 0.5 } else { 1.5 };
+            return if (v - pier).abs() < along && pier.abs() <= end - 10.0 { timber } else { C_NONE };
+        }
+        let (cu, cv) = (u.round() as i32, v.round() as i32);
+        if au > rail {
+            return match (stone, au > rail + 1.0) {
+                (true, _) => if cv.rem_euclid(5) == 0 { M_MORTAR } else { M_STONE },
+                (false, true) if cv.rem_euclid(4) == 0 => M_STAKE,
+                (false, _) => C_RAIL,
+            };
+        }
+        if !stone {
+            return C_BRIDGE;
+        }
+        let course = cv.div_euclid(4);
+        let across = cu + course * 3;
+        if cv.rem_euclid(4) == 0 || across.rem_euclid(6) == 0 {
+            M_DECK_STONE + 2
+        } else {
+            M_DECK_STONE + (hash2(course as u32, across.div_euclid(6) as u32, 61) & 1) as u8
+        }
+    }
+
+    /// A bridge's four lanterns, on its tall posts at its ends, in the world.
+    pub fn bridge_lanterns(&self) -> [(f32, f32); 4] {
+        let (lu, lv) = BRIDGE_LANTERN;
+        let v = self.front() - lv;
+        [(lu, v), (-lu, v), (lu, -v), (-lu, -v)].map(|(u, v)| self.world(u, v))
+    }
+
+    /// What it takes to build this one, good by good: its kind's
+    /// (`Kind::build_costs`), but a bridge's wood by its length.
+    pub fn build_costs(&self) -> [(Cargo, u32); BUILD_GOODS] {
+        let mut costs = self.kind.build_costs();
+        if self.kind == Kind::Bridge {
+            costs[0].1 = self.long() * BRIDGE_WOOD_A_PX;
+        }
+        costs
+    }
+
+    /// The work it takes to build this one: its kind's, but a bridge's by
+    /// its length.
+    pub fn build_work(&self) -> u32 {
+        if self.kind == Kind::Bridge { self.long() * BRIDGE_WORK_A_PX } else { self.kind.build_work() }
+    }
+
+    /// What its upgrade takes, brought to it (`Game::upgrade`): its kind's
+    /// (`Kind::upgrade_cost`), but a bridge's stone by its length - and
+    /// UPGRADE_BRICKS bricks, as every upgrade.
+    pub fn upgrade_cost(&self) -> Vec<(Cargo, u32)> {
+        if self.kind == Kind::Bridge {
+            vec![(Cargo::Stone, self.long() * BRIDGE_STONE_A_PX), (Cargo::RoofTiles, UPGRADE_BRICKS)]
+        } else {
+            self.kind.upgrade_cost().to_vec()
+        }
+    }
+
+    /// The work its upgrade takes: UPGRADE_WORK, but a bridge's by its length.
+    pub fn upgrade_work(&self) -> u32 {
+        if self.kind == Kind::Bridge { self.long() * BRIDGE_STONE_WORK_A_PX } else { UPGRADE_WORK }
+    }
+
+    /// A bridge's length, end to end, in pixels.
+    pub fn long(&self) -> u32 {
+        (2.0 * self.front()).round() as u32
+    }
+
     /// Half the depth of the main part: how far the door is from the centre.
     pub fn front(&self) -> f32 {
         match self.parts()[0].shape {
@@ -2030,7 +2229,7 @@ impl Pose {
 
     /// Radius of a circle around the centre that holds the whole footprint.
     pub fn radius(&self) -> f32 {
-        if self.kind == Kind::Bridge { self.front() + 5.0 } else { reach(self.parts()) }
+        if self.kind == Kind::Bridge { self.front() + BRIDGE_HALF_WIDE + BRIDGE_OUT + 1.0 } else { reach(self.parts()) }
     }
 
     /// Local coordinates of a world point: u runs along the front edge, v toward the door.
@@ -2069,7 +2268,8 @@ impl Pose {
             (Kind::Stable, _) => &STABLE_SPOTS,
             (Kind::SulphurMine | Kind::CrystalMine, _) => &SULPHUR_SPOTS,
             (Kind::StoneCircle, _) => &CIRCLE_SPOTS,
-            (Kind::Mine | Kind::CoalMine | Kind::IronMine, _) => &MINE_SPOTS,
+            (Kind::Mine, _) => &QUARRY_SPOTS,
+            (Kind::CoalMine | Kind::IronMine, _) => &MINE_SPOTS,
             _ => &[],
         }
     }
@@ -2135,6 +2335,93 @@ impl Pose {
     /// animal farm's pen and the lane to its gate, from the day they are
     /// marked out (since 2026-11-22, the owner's: their fences go up only
     /// when they are finished).
+    /// The pixels of the loose things round the buildings near this one
+    /// (`yard`, `woodbox`) as they lie stamped - a barrel, a crate, a stack,
+    /// a box of firewood - that are no part of any building's own body:
+    /// built over, not in the way (`can_place_over`).
+    pub fn clutter_round(&self, world: &World, buildings: &[Option<Building>]) -> std::collections::HashSet<(i32, i32)> {
+        let near: Vec<&Pose> = buildings.iter().flatten().map(|b| &b.pose).filter(|p| {
+            let d = p.reach_all() + self.reach_all() + 8.0;
+            p.kind != Kind::Stack && !p.kind.laid() && (p.x - self.x).abs() <= d && (p.y - self.y).abs() <= d
+        }).collect();
+        let mut out = std::collections::HashSet::new();
+        let body = |x: i32, y: i32| near.iter().any(|p| p.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0));
+        for p in &near {
+            p.yard(|x, y, m| {
+                if world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] == m && !body(x, y) {
+                    out.insert((x, y));
+                }
+            });
+            p.woodbox(|x, y| {
+                if world.inside(x, y) && world.cover[world.idx(x as usize, y as usize)] == M_LOGS && !body(x, y) {
+                    out.insert((x, y));
+                }
+            });
+        }
+        out
+    }
+
+    /// What stops this building being placed where it is, as pixels to
+    /// mark under its ghost (the owner, 2026-12-10: "something strange is
+    /// in the way"): its pixels on another building, on ground another
+    /// keeps clear, on water or a mountain; and the step of each
+    /// neighbour's door it would shut. (`over`: the sites that give way.)
+    pub fn blockers(&self, world: &World, buildings: &[Option<Building>], over: &[Pose]) -> Vec<(i32, i32)> {
+        let mut out = Vec::new();
+        if self.kind.laid() || matches!(self.kind, Kind::Bridge | Kind::Dock) {
+            return out;
+        }
+        let gone = |x: i32, y: i32| over.iter().any(|o| o.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0));
+        let others: Vec<&Pose> = buildings.iter().flatten().map(|b| &b.pose).filter(|p| p.kind.keeps_ground() && !(p.x == self.x && p.y == self.y && p.kind == self.kind)).collect();
+        let clutter = std::cell::OnceCell::new();
+        self.pixels(0.0, |x, y, _, _| {
+            if !world.inside(x, y) {
+                return;
+            }
+            let i = world.idx(x as usize, y as usize);
+            let c = world.cover[i];
+            let on_built = c >= C_BUILDING && !gone(x, y) && !clutter.get_or_init(|| self.clutter_round(world, buildings)).contains(&(x, y));
+            let kept = others.iter().any(|p| p.owns(x as f32 + 0.5, y as f32 + 0.5));
+            if on_built || kept || is_bridge(c) || is_water(world.ground[i]) || world.ground[i] == G_MOUNTAIN || !can_build(world.ground[i]) {
+                out.push((x, y));
+            }
+        });
+        for b in buildings.iter().flatten() {
+            if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || b.kind() == Kind::Stack || b.kind().laid() {
+                continue;
+            }
+            if self.shuts_door(world, b.door) {
+                let (dx, dy) = (b.door.0 as i32, b.door.1 as i32);
+                out.extend((dy - 1..=dy + 1).flat_map(|y| (dx - 1..=dx + 1).map(move |x| (x, y))));
+            }
+        }
+        out
+    }
+
+    /// Would this building, placed, shut the door at `door`? Its step and
+    /// the pixels round it must stay open, the cell it opens onto
+    /// walkable (fewer than BLOCK_PIXELS of its pixels built on), and one
+    /// cell beside that too - so a building may stand closer than the
+    /// door's whole cell (the owner, 2026-12-10: till then nothing of it
+    /// on the door's cell at all).
+    pub fn shuts_door(&self, world: &World, door: (u16, u16)) -> bool {
+        let (dx, dy) = (door.0 as i32, door.1 as i32);
+        let on = |x: i32, y: i32| self.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0);
+        if (dy - 1..=dy + 1).any(|y| (dx - 1..=dx + 1).any(|x| on(x, y))) {
+            return true;
+        }
+        // (Shut by this building, not shut already: a door hemmed in before
+        // is no reason to refuse every building near it.)
+        let c = CELL as i32;
+        let shut = |cx: i32, cy: i32, with: bool| {
+            let n = (cy * c..cy * c + c).flat_map(|y| (cx * c..cx * c + c).map(move |x| (x, y))).filter(|&(x, y)| !world.inside(x, y) || world.cover[world.idx(x as usize, y as usize)] >= C_BUILDING || (with && on(x, y))).count();
+            n as u32 >= BLOCK_PIXELS
+        };
+        let (cx, cy) = (dx / c, dy / c);
+        let beside = |with: bool| [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().all(|&(ox, oy)| shut(cx + ox, cy + oy, with));
+        (shut(cx, cy, true) && !shut(cx, cy, false)) || (beside(true) && !beside(false))
+    }
+
     pub fn owns(&self, px: f32, py: f32) -> bool {
         let (u, v) = self.local(px, py);
         let front = self.front();
@@ -2272,6 +2559,92 @@ impl Pose {
         }
     }
 
+    /// A stone quarry's pit (the owner, 2026-12-06), squared and cut in
+    /// steps: the worked ground round the lip, a face down to a ledge, a
+    /// face down to the floor. A face is fresh pale stone where it is turned
+    /// to the light, in shade where it is not, with the joints of the blocks
+    /// cut out of it; cut blocks lie on the ledge and the floor; the
+    /// derrick's boom reaches out over it, a block hanging from its tip.
+    fn quarry(&self, u: f32, v: f32) -> u8 {
+        if let Some(m) = self.boom(u, v) {
+            return m;
+        }
+        let ring = u.abs().max(v.abs());
+        // (The face on the side the point lies, turned in: lit where it
+        // lies on the far side from the light, as a sulphur pit's wall.)
+        let (fu, fv) = if u.abs() > v.abs() { (u.signum(), 0.0) } else { (0.0, v.signum()) };
+        let fu = if self.mirror { -fu } else { fu };
+        let lit = (-fu * self.dy + fv * self.dx) + (fu * self.dx + fv * self.dy) > 0.0;
+        let along = if u.abs() > v.abs() { v } else { u };
+        let joint = (along.floor() as i32).rem_euclid(3) == 0;
+        let face = if !lit { M_QUARRY + 2 } else if joint { M_QUARRY + 3 } else { M_QUARRY + 1 };
+        let grain = hash2((self.x + u * 7.0) as u32, (self.y + v * 7.0) as u32, 73) % 8;
+        // A block lying where it was cut: two by two, on a cell of its own.
+        let (cu, cv) = ((u + 9.0).div_euclid(3.0) as u32, (v + 9.0).div_euclid(3.0) as u32);
+        let in_cell = (u + 9.0).rem_euclid(3.0) < 2.0 && (v + 9.0).rem_euclid(3.0) < 2.0;
+        let block = in_cell && hash2(cu + self.x as u32, cv + self.y as u32, 74) % 5 == 0;
+        let shade_edge = (u + 9.0).rem_euclid(3.0) >= 1.0 && (v + 9.0).rem_euclid(3.0) >= 1.0;
+        if ring > 7.5 {
+            if grain == 0 { M_QUARRY + 3 } else { M_QUARRY + 4 }
+        } else if ring > 6.5 || (3.5..=4.5).contains(&ring) {
+            face
+        } else if block && ring < 6.0 && !(4.0..=5.0).contains(&ring) {
+            M_QUARRY + 5 + shade_edge as u8
+        } else if ring > 4.5 {
+            if grain < 2 { M_QUARRY + 4 } else { M_QUARRY + 3 }
+        } else if grain == 0 {
+            M_QUARRY + 2
+        } else {
+            M_QUARRY
+        }
+    }
+
+    /// A stone quarry's derrick boom, from its mast out over the pit, and
+    /// the block hanging at its tip (walked under, `M_QUARRY`); and its
+    /// mast and two legs back from it.
+    fn boom(&self, u: f32, v: f32) -> Option<u8> {
+        let near = |(au, av): (f32, f32), (bu, bv): (f32, f32)| {
+            let (du, dv) = (bu - au, bv - av);
+            let t = (((u - au) * du + (v - av) * dv) / (du * du + dv * dv)).clamp(0.0, 1.0);
+            (u - au - du * t).hypot(v - av - dv * t) < 0.6
+        };
+        let (tu, tv) = DERRICK_TIP;
+        if (u - tu).abs() < 1.0 && (v - tv).abs() < 1.0 {
+            return Some(M_QUARRY + 5 + (u > tu && v > tv) as u8);
+        }
+        if (u - DERRICK_MAST.0).abs() < 1.0 && (v - DERRICK_MAST.1).abs() < 1.0 {
+            return Some(M_RIDGE);
+        }
+        if DERRICK_LEGS.iter().any(|&l| near(DERRICK_MAST, l)) {
+            return Some(M_FRAME);
+        }
+        near(DERRICK_MAST, DERRICK_TIP).then_some(M_QUARRY + 7)
+    }
+
+    /// A stone quarry's derrick ground: worked stone, the mast and boom and
+    /// legs, the windlass's drum beside the mast, two blocks lifted out.
+    fn derrick(&self, u: f32, v: f32) -> u8 {
+        if let Some(m) = self.boom(u, v) {
+            return m;
+        }
+        if (13.0..16.0).contains(&u) && (5.0..6.0).contains(&v) {
+            return if u < 14.0 || u >= 15.0 { M_FRAME } else { M_LOGS };
+        }
+        for (bu, bv) in [(16.5, 2.5), (9.5, 4.0)] {
+            if (bu..bu + 2.0).contains(&u) && (bv..bv + 2.0).contains(&v) {
+                return M_QUARRY + 5 + (u >= bu + 1.0 && v >= bv + 1.0) as u8;
+            }
+        }
+        let grain = hash2((self.x + u * 7.0) as u32, (self.y + v * 7.0) as u32, 75) % 8;
+        if grain == 0 { M_QUARRY + 3 } else { M_QUARRY + 4 }
+    }
+
+    /// Is (u, v) ash by the building's own plan - a fire's bed, an oven's
+    /// mouth, a forge's soot - not where a fire has charred it?
+    pub fn own_ash(&self, style: u8, slots: u8, u: f32, v: f32) -> bool {
+        self.material(style, slots, u, v) == M_ASH
+    }
+
     fn material(&self, style: u8, slots: u8, u: f32, v: f32) -> u8 {
         use std::f32::consts::FRAC_1_SQRT_2;
         const L: (f32, f32) = (-FRAC_1_SQRT_2, -FRAC_1_SQRT_2);
@@ -2281,9 +2654,10 @@ impl Pose {
         let roof = |style: u8, facing: f32| M_ROOF + style * ROOF_SHADES + ((1.0 - facing) * 2.0).round().clamp(0.0, 4.0) as u8;
         let parts = self.parts();
         let mine = self.kind.quarries().is_some();
-        // A bridge is not built up but walked on: planks, with a rail each side.
+        // A bridge is not built up but walked on: planks, with a rail each
+        // side - and grand (`bridge_material`).
         if self.kind == Kind::Bridge {
-            return if u.abs() > 6.5 { C_RAIL } else { C_BRIDGE };
+            return self.bridge_material(style, u, v);
         }
 
         // (A wall's and a moat's sections draw themselves from their lines.)
@@ -2342,6 +2716,13 @@ impl Pose {
         // A sulphur quarry's pit, rim and all, under its hoist.
         if self.kind.pit_quarry() && parts[0].holds(u, v, 0.0) {
             return self.pit(u, v);
+        }
+        // A stone quarry's pit and its derrick, no outline.
+        if self.kind == Kind::Mine && parts[0].holds(u, v, 0.0) {
+            return self.quarry(u, v);
+        }
+        if self.kind == Kind::Mine && parts[2].holds(u, v, 0.0) {
+            return self.derrick(u, v);
         }
         // A stone circle, rim and all: no outline.
         if self.kind == Kind::StoneCircle {
@@ -2622,7 +3003,7 @@ impl Pose {
                     M_SITE
                 } else {
                     match self.kind {
-                        Kind::Mine => M_SPOIL + !middle as u8,
+                        Kind::Mine => M_CUT_STONE + !middle as u8,
                         Kind::IronMine => M_RUST + !middle as u8,
                         Kind::SulphurMine => M_SULPHUR + !middle as u8,
                         Kind::CrystalMine => M_CRYSTAL + !middle as u8,
@@ -3409,6 +3790,17 @@ impl Pose {
             (p.x - self.x).abs() <= d && (p.y - self.y).abs() <= d
         };
         let keepers: Vec<&Pose> = buildings.iter().flatten().map(|b| &b.pose).filter(|p| p.kind.keeps_ground() && other(p) && near(p)).collect();
+        // A bridge may lie over another (a chain of them, or one beside
+        // another): its posts, piers and stone are no building in the way.
+        let spans: Vec<&Pose> = if bridge { buildings.iter().flatten().map(|b| &b.pose).filter(|p| p.kind == Kind::Bridge && near(p)).collect() } else { Vec::new() };
+        let spanned = |x: i32, y: i32| spans.iter().any(|p| p.contains(x as f32 + 0.5, y as f32 + 0.5, 0.0));
+        // A neighbour's loose things - its barrels, crates and stacks, its
+        // box of firewood - are built over, not in the way (the owner,
+        // 2026-12-10: "boxes should be buildable areas still"); never its
+        // walls, roof, work floor or garden. (Looked for only once a pixel
+        // is found built on.)
+        let clutter = std::cell::OnceCell::new();
+        let loose = |x: i32, y: i32| clutter.get_or_init(|| self.clutter_round(world, buildings)).contains(&(x, y));
         self.pixels(0.0, |x, y, u, v| {
             // (A footprint reaching off the map, however near its middle is.)
             if !world.inside(x, y) {
@@ -3416,7 +3808,9 @@ impl Pose {
                 return;
             }
             let i = world.idx(x as usize, y as usize);
-            wet |= is_water(world.ground[i]);
+            // (A stream's thin water too: a bridge may cross one, the
+            // owner's, 2026-12-06.)
+            wet |= is_water(world.ground[i]) || (bridge && world.ground[i] == G_DITCH);
             // A dock's pier stands in the water, and a bridge over it;
             // everything else on dry land.
             // (Its deck and pier, not its hut nor its smokehouse.)
@@ -3431,7 +3825,7 @@ impl Pose {
             } else {
                 keepers.iter().any(|p| p.owns(x as f32 + 0.5, y as f32 + 0.5))
             };
-            if (world.cover[i] >= C_BUILDING && !ours && !gone(x, y)) || (is_bridge(world.cover[i]) && !bridge) || kept {
+            if (world.cover[i] >= C_BUILDING && !ours && !gone(x, y) && !spanned(x, y) && (fort || !loose(x, y))) || (is_bridge(world.cover[i]) && !bridge) || kept {
                 reason = Some(if kept { "THAT GROUND IS KEPT CLEAR" } else { "SOMETHING IS IN THE WAY" });
             } else if pier || bridge {
             } else if is_water(world.ground[i]) {
@@ -3493,12 +3887,15 @@ impl Pose {
         }
         if bridge {
             let front = self.front() - 1.5;
-            // Each end rests on land - or on another bridge, so wide water
-            // is crossed by a chain of them.
-            let ends = [self.world(0.0, front), self.world(0.0, -front)];
+            // Each end rests on land, its corners too - or on another
+            // bridge, so wide water is crossed by a chain of them.
+            let side = BRIDGE_HALF_WIDE - 1.5;
+            let ends = [-side, 0.0, side].map(|u| [self.world(u, front), self.world(u, -front)]).concat();
             let rests = |&(x, y): &(f32, f32)| {
-                let i = world.idx(x as usize, y as usize);
-                can_build(world.ground[i]) || is_bridge(world.cover[i])
+                world.inside(x as i32, y as i32) && {
+                    let i = world.idx(x as usize, y as usize);
+                    can_build(world.ground[i]) || is_bridge(world.cover[i])
+                }
             };
             if !ends.iter().all(rests) {
                 reason = Some("A BRIDGE MUST REACH LAND OR A BRIDGE AT BOTH ENDS");
@@ -3532,20 +3929,14 @@ impl Pose {
             .or_else(|| if self.kind.laid() { flipped.find_door(world) } else { None })
             .ok_or("NO ROOM FOR THE DOOR")?;
         // Do not wall in a neighbour's door.
-        let c = CELL as i32;
         for b in buildings.iter().flatten() {
             // (A wall's "door" is only where its builders stand; a stack's
             // is where it lies, and may be built over: `Kind::Stack`.)
             if (b.pose.x - self.x).abs() > 80.0 || (b.pose.y - self.y).abs() > 80.0 || (fort && b.kind().laid()) || (self.kind.sits_on_wall() && b.kind().wall_line()) || b.kind() == Kind::Stack || (self.kind == Kind::PowderMine && b.kind() == Kind::PowderMine) {
                 continue;
             }
-            let (cx, cy) = (b.door.0 as i32 / c * c, b.door.1 as i32 / c * c);
-            for yy in cy..cy + c {
-                for xx in cx..cx + c {
-                    if self.contains(xx as f32 + 0.5, yy as f32 + 0.5, 0.0) {
-                        return Err("BLOCKS A DOOR");
-                    }
-                }
+            if self.shuts_door(world, b.door) {
+                return Err("BLOCKS A DOOR");
             }
         }
         Ok(door)
@@ -3604,7 +3995,11 @@ impl Pose {
             world.cover[i] = if self.in_garden(u, v) {
                 if progress >= 1.0 { M_GARDEN } else { M_SITE }
             } else if hash01(x as u32, y as u32, 57) < progress {
-                self.material(style, slots, u, v)
+                // (A bridge's piers stand in the water only.)
+                let m = self.material(style, slots, u, v);
+                let dry = |g: u8| !is_water(g) && g != G_DITCH;
+                let pier = matches!(m, M_STAKE | M_STONE) && u.abs() > BRIDGE_HALF_WIDE && v.abs() <= self.front() - 3.0;
+                if self.kind == Kind::Bridge && pier && dry(world.ground[i]) { C_NONE } else { m }
             } else if self.kind.laid() {
                 // A wall going up: a trench dug along its line, the stakes
                 // set in it one by one - no frame round it. A gatehouse's
@@ -3623,6 +4018,17 @@ impl Pose {
             world.wear[i] = 0;
         });
         if progress >= 1.0 {
+            self.stamp_dressing(world);
+        }
+    }
+
+    /// What stands about a building finished, on the ground still free
+    /// round it: its porch, its box of firewood, its yard's things (the
+    /// barrels, crates, stacks: `yard`) and a cottage's kitchen garden.
+    /// (Stamped again when a neighbour that stood over some of it is pulled
+    /// down: `Game::pull_down`.)
+    pub fn stamp_dressing(&self, world: &mut World) {
+        {
             self.porch(|x, y| {
                 let i = world.idx(x as usize, y as usize);
                 if world.cover[i] < C_BUILDING {
@@ -3715,6 +4121,17 @@ impl Pose {
     /// logs to sit on round a fire pit. A home's things
     /// stay within its width, so the next house in the row can stand close.
     pub fn yard(&self, mut f: impl FnMut(i32, i32, u8)) {
+        self.yard_things(|x, y, m, _| f(x, y, m));
+    }
+
+    /// `yard`, each pixel with the thing it is part of if the painted window
+    /// draws that thing as a picture at the nearest view (`Piece`): the
+    /// barrels, crates and baskets, the benches, a washing line, hay bales,
+    /// troughs, a woodpile and its chopping block, a fire pit's log seats, a
+    /// hunter's smoking rack (not its embers), an alehouse's tables. The rest
+    /// - fences, rails, a pig's or a horse gin's trough, pit props, spoil,
+    /// boards - is the frame's.
+    pub fn yard_things(&self, mut f: impl FnMut(i32, i32, u8, Option<Piece>)) {
         // A barrel from above, its rim lit on the side toward the light; a
         // crate of pale boards round a dark middle.
         const BARREL: [(f32, f32, u8); 4] = [(0.0, 0.0, M_BARREL + 1), (1.0, 0.0, M_BARREL), (0.0, 1.0, M_BARREL), (1.0, 1.0, M_BARREL)];
@@ -3725,37 +4142,53 @@ impl Pose {
         ];
         let h = hash2(self.x as u32, self.y as u32, 64);
         let front = (self.front() + 1.0).floor();
+        // (What is stamped between `thing(Some(..))` and `thing(None)` is
+        // one thing: `Piece`.)
+        let (piece, count) = (std::cell::Cell::new(None::<Piece>), std::cell::Cell::new(0u16));
+        let thing = |t: Option<(Thing, bool)>| {
+            count.set(count.get() + 1);
+            piece.set(t.map(|(thing, across)| Piece { n: count.get(), thing, across }));
+        };
         let mut put = |u: f32, v: f32, m: u8| {
             let (x, y) = self.world(u, v);
-            f(x.floor() as i32, y.floor() as i32, m);
+            f(x.floor() as i32, y.floor() as i32, m, piece.get());
         };
         // A bench outside, for the workers' breaks.
         if let Some(u) = self.kind.bench() {
+            thing(Some((Thing::Bench, false)));
             for du in 0..4 {
                 put(u + du as f32, front, M_FRAME);
             }
+            thing(None);
         }
         match self.kind {
             Kind::House | Kind::TownHouse => {
                 // The bench is dark wood, to stand out on the planks of the porch.
+                thing(Some((Thing::DarkBench, false)));
                 for u in [-7.0, -6.0, -5.0] {
                     put(u, front, M_BARREL);
                 }
+                thing(None);
                 if h % 2 == 0 {
+                    thing(Some((Thing::Barrel, false)));
                     for (du, dv, m) in BARREL {
                         put(8.0 + du, front + dv, m);
                     }
+                    thing(None);
                 }
                 // Crates stacked behind some cottages, by the woodbox.
                 if self.kind == Kind::House && h % 4 == 3 {
                     for (u, v) in [(-9.0, -12.0), (-5.0, -12.0), (-9.0, -16.0)] {
+                        thing(Some((Thing::Crate, false)));
                         for (du, dv, m) in CRATE {
                             put(u + du, v + dv, m);
                         }
+                        thing(None);
                     }
                 }
                 if self.kind == Kind::House && h % 3 != 0 {
                     let v = (-self.front() - 11.0).floor();
+                    thing(Some((Thing::WashingLine, false)));
                     for k in 0..9u32 {
                         let m = if k == 0 || k == 8 {
                             M_FRAME
@@ -3766,19 +4199,26 @@ impl Pose {
                         };
                         put(-8.0 + k as f32, v, m);
                     }
+                    thing(None);
                 }
             }
             Kind::TownHall => {
-                for u in [-8.0, -7.0, -6.0, -5.0, 5.0, 6.0, 7.0, 8.0] {
-                    put(u, front, M_BARREL);
+                for u in [-8.0, 5.0] {
+                    thing(Some((Thing::DarkBench, false)));
+                    for du in 0..4 {
+                        put(u + du as f32, front, M_BARREL);
+                    }
+                    thing(None);
                 }
             }
             Kind::Farm => {
                 // Each bale lies end on to the barn, its far end in its own shadow.
                 for u in [-12.0, -8.0, -4.0] {
+                    thing(Some((Thing::HayBale, false)));
                     for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (0.0, 2.0), (1.0, 2.0)] {
                         put(u + du, front + dv, if dv == 2.0 { M_SILO + 1 } else { M_HAY });
                     }
+                    thing(None);
                 }
                 // By the shed, what a farm keeps about it: a water barrel
                 // always, and crates and barrels, a few or more, in an order
@@ -3798,57 +4238,74 @@ impl Pose {
                     let (u, v) = (shed.u + du, shed.v + dv);
                     if k == water {
                         // A water barrel: a ring of staves round dark water.
+                        thing(Some((Thing::WaterBarrel, false)));
                         for (a, b) in [(-1.0, -1.0), (0.0, -1.0), (1.0, -1.0), (-1.0, 0.0), (1.0, 0.0), (-1.0, 1.0), (0.0, 1.0), (1.0, 1.0)] {
                             put(u + a + 1.0, v + b + 1.0, M_BARREL);
                         }
                         put(u + 1.0, v + 1.0, M_WELL);
+                        thing(None);
                     } else if (h >> (4 + k)) & 1 == 0 {
+                        thing(Some((Thing::Crate, false)));
                         for (du, dv, m) in CRATE {
                             put(u + du, v + dv, m);
                         }
+                        thing(None);
                     } else {
+                        thing(Some((Thing::Barrel, false)));
                         for (du, dv, m) in BARREL {
                             put(u + du, v + dv, m);
                         }
+                        thing(None);
                     }
                 }
             }
             Kind::Warehouse => {
                 for u in [6.0, 10.0] {
+                    thing(Some((Thing::Crate, false)));
                     for (du, dv, m) in CRATE {
                         put(u + du, front + dv, m);
                     }
+                    thing(None);
                 }
                 for u in [-9.0, -12.0] {
+                    thing(Some((Thing::Barrel, false)));
                     for (du, dv, m) in BARREL {
                         put(u + du, front + dv, m);
                     }
+                    thing(None);
                 }
             }
             Kind::Woodcutter => {
                 // The woodpile behind the cabin, split logs stacked along it.
                 let back = -(self.front() + 4.0).floor();
+                thing(Some((Thing::Woodpile, false)));
                 for k in 0..36 {
                     put(-7.0 + (k % 12) as f32 + 1.0, back + (k / 12) as f32, if k % 12 == 0 || k % 12 == 11 { M_FRAME } else { M_LOGS });
                 }
+                thing(None);
                 // And before it, the round chopping block, its cut top pale.
+                thing(Some((Thing::ChoppingBlock, false)));
                 for (du, dv) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
                     put(4.0 + du, front + 2.0 + dv, if du == 0.0 && dv == 0.0 { M_BARREL + 1 } else { M_BARREL });
                 }
+                thing(None);
             }
             Kind::Forager => {
                 // Two baskets of wicker by the door: berries, and mushrooms.
                 for (u, inside) in [(-7.0, M_BANNER), (-3.0, M_SPOIL)] {
+                    thing(Some((Thing::Basket, false)));
                     for du in 0..3 {
                         for dv in 0..3 {
                             put(u + du as f32, front + dv as f32, if du == 1 && dv == 1 { inside } else { M_HAY });
                         }
                     }
+                    thing(None);
                 }
             }
             Kind::Hunter => {
                 // A rack of meat smoking over a low fire, beside the door:
                 // strips hung on a pole between two posts, the embers below.
+                thing(Some((Thing::SmokingRack, false)));
                 for u in 3..=9 {
                     let post = u == 3 || u == 9;
                     put(u as f32, front + 1.0, if post { M_FRAME } else if u % 2 == 0 { M_BANNER } else { M_CLOTH + 2 });
@@ -3856,6 +4313,7 @@ impl Pose {
                         put(u as f32, front + 2.0, if u % 2 == 0 { M_CLOTH + 2 } else { M_BANNER });
                     }
                 }
+                thing(None);
                 for u in 5..=7 {
                     put(u as f32, front + 3.0, if u == 6 { M_EMBER } else { M_ASH });
                 }
@@ -3866,28 +4324,36 @@ impl Pose {
                 // of them pushed back a little at some.
                 let back = -(self.front() + 4.0).floor();
                 for u in [-4.0, 1.0] {
+                    thing(Some((Thing::Crate, false)));
                     for (du, dv, m) in CRATE {
                         put(u + du, back + dv, m);
                     }
+                    thing(None);
                 }
                 for (u, dv) in [(-7.0, if h % 2 == 0 { 0.0 } else { -1.0 }), (5.0, if h % 3 == 0 { -1.0 } else { 1.0 })] {
+                    thing(Some((Thing::Barrel, false)));
                     for (du, ddv, m) in BARREL {
                         put(u + du, back + dv + ddv, m);
                     }
+                    thing(None);
                 }
             }
             Kind::Dock => {
                 // Barrels for the catch along the hut's side, and crates of
                 // nets and gear by its door.
                 for v in [-4.0, -1.0, 2.0] {
+                    thing(Some((Thing::Barrel, false)));
                     for (du, dv, m) in BARREL {
                         put(10.0 + du, v + dv, m);
                     }
+                    thing(None);
                 }
                 for u in [-9.0, -5.0] {
+                    thing(Some((Thing::Crate, false)));
                     for (du, dv, m) in CRATE {
                         put(u + du, front + dv, m);
                     }
+                    thing(None);
                 }
             }
             Kind::PigFarm => {
@@ -3909,12 +4375,14 @@ impl Pose {
                     put(pu - 6.0 + du as f32, pv + 13.0, M_HAY);
                     put(pu - 6.0 + du as f32, pv + 14.0, M_FRAME);
                 }
+                thing(Some((Thing::Trough, false)));
                 for du in 0..6 {
                     for dv in 0..3 {
                         let inside = (1..5).contains(&du) && dv == 1;
                         put(-10.0 + du as f32, front + dv as f32, if inside { M_WELL } else { M_FRAME });
                     }
                 }
+                thing(None);
             }
             Kind::Stable => {
                 // The pen behind the stable, fenced, with hay set out in it.
@@ -3922,28 +4390,37 @@ impl Pose {
                 let (pu, pv) = STABLE_PEN;
                 STABLE_PEN_BOX.fence(&mut put);
                 for &(bu, bv) in &BALES {
+                    thing(Some((Thing::HayBale, false)));
                     for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
                         put(pu + bu + du, pv + bv + dv, M_HAY);
                     }
+                    thing(None);
                 }
                 // A water trough and hay before the stable.
+                thing(Some((Thing::Trough, false)));
                 for du in 0..6 {
                     for dv in 0..3 {
                         let inside = (1..5).contains(&du) && dv == 1;
                         put(-10.0 + du as f32, front + dv as f32, if inside { M_WELL } else { M_FRAME });
                     }
                 }
+                thing(None);
+                thing(Some((Thing::HayBale, false)));
                 for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (0.0, 2.0), (1.0, 2.0)] {
                     put(5.0 + du, front + dv, if dv == 2.0 { M_SILO + 1 } else { M_HAY });
                 }
+                thing(None);
             }
             Kind::FirePit => {
                 // Four benches round the fire.
-                for k in -3..=3 {
-                    let k = k as f32;
-                    for (u, v) in [(k, 11.0), (k, -11.0), (11.0, k), (-11.0, k)] {
+                for side in 0..4 {
+                    thing(Some((Thing::LogSeat, side >= 2)));
+                    for k in -3..=3 {
+                        let k = k as f32;
+                        let (u, v) = [(k, 11.0), (k, -11.0), (11.0, k), (-11.0, k)][side];
                         put(u, v, M_FRAME);
                     }
+                    thing(None);
                 }
             }
             Kind::Logistics => {
@@ -3964,9 +4441,11 @@ impl Pose {
             Kind::Carpenter | Kind::Woodwright => {
                 // Barrels made, a cart's frame and wheel before the door, and boards.
                 for u in [3.0, 6.0] {
+                    thing(Some((Thing::Barrel, false)));
                     for (du, dv, m) in BARREL {
                         put(u + du, front + dv, m);
                     }
+                    thing(None);
                 }
                 for k in 0..10 {
                     put(-26.0 + (k % 2) as f32, -6.0 + (k / 2) as f32 * 2.0, M_BARREL + 1);
@@ -3974,28 +4453,40 @@ impl Pose {
             }
             Kind::Brewery => {
                 for u in [-9.0, -6.0, -3.0] {
+                    thing(Some((Thing::Barrel, false)));
                     for (du, dv, m) in BARREL {
                         put(u + du, front + dv, m);
                     }
+                    thing(None);
                 }
             }
             Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine => {
                 // The spoil heap before the shaft house (the pit), broken up
-                // with picks; pit props behind the shed (the pit).
+                // with picks - a stone quarry's out past its derrick, clear of
+                // the way to the windlass; pit props behind the shed (the pit).
+                let spoil = if self.kind == Kind::Mine { (16.0, front + 3.0) } else { (6.0, front + 2.0) };
                 for du in 0..4 {
                     for dv in 0..2 {
-                        put(6.0 + du as f32, front + 2.0 + dv as f32, M_SPOIL);
+                        put(spoil.0 + du as f32, spoil.1 + dv as f32, M_SPOIL);
                     }
                 }
                 let props = if self.kind.pit_quarry() { (-1.0, -19.0) } else { (-18.0, -11.0) };
                 for k in 0..12 {
                     put(props.0 + (k % 3) as f32, props.1 + (k / 3) as f32, M_LOGS);
                 }
+                // A stone quarry's banker stones, where its dressers work.
+                for (bu, bv) in BANKERS.into_iter().filter(|_| self.kind == Kind::Mine) {
+                    for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+                        put(bu + du, bv + dv, M_CUT_STONE + (du + dv > 1.0) as u8);
+                    }
+                }
                 // Crates of stone by the shaft house.
-                for v in [-6.0, -2.0].into_iter().filter(|_| !self.kind.pit_quarry()) {
+                for v in [-6.0, -2.0].into_iter().filter(|_| !self.kind.pit_quarry() && self.kind != Kind::Mine) {
+                    thing(Some((Thing::StoneCrate, false)));
                     for (du, dv, m) in CRATE {
                         put(19.0 + du, v + dv, if m == M_BARREL { M_STONE } else { m });
                     }
+                    thing(None);
                 }
                 // The horse gin past the shed: a fenced ring round the
                 // capstan's pole, which a pair of horses walks.
@@ -4027,6 +4518,7 @@ impl Pose {
                     put(u, v, M_LANTERN);
                 }
                 for (u, v) in tables {
+                    thing(Some((Thing::AleTable, false)));
                     for du in 0..4 {
                         let u = u + du as f32;
                         put(u, v, M_BARREL);
@@ -4034,10 +4526,119 @@ impl Pose {
                         put(u, v + 2.0, M_BARREL + 1);
                         put(u, v + 3.0, M_BARREL);
                     }
+                    thing(None);
                 }
             }
             _ => {}
         }
+    }
+
+    /// Calls `f(x, y)` for the two pixels of a smithy's (or a weaponsmith's)
+    /// anvil, in the middle of its work floor (`material`).
+    pub fn anvil(&self, mut f: impl FnMut(i32, i32)) {
+        if !matches!(self.kind, Kind::Smithy | Kind::Weaponsmith) {
+            return;
+        }
+        let floor = self.parts()[2];
+        self.pixels(0.0, |x, y, u, v| {
+            let (pu, pv) = (u - floor.u, v - floor.v);
+            let (pu, pv) = if self.yard_turned() { (-pv, pu) } else { (pu, pv) };
+            if floor.holds(u, v, -1.0) && matches!((pu.round() as i32, pv.round() as i32), (-1 | 0, 0)) {
+                f(x, y);
+            }
+        });
+    }
+
+    /// Calls `f(x, y, n, thing, across, materials)` for every pixel of what
+    /// stands on a smithy's, a weaponsmith's or a smelter's work floor
+    /// (`material`), thing by thing (`n` the same for all of a thing's
+    /// pixels, which come one after another): `across` if its long side lies
+    /// along the building's v, `materials` what the frame stamps it in.
+    pub fn floor_things(&self, mut f: impl FnMut(i32, i32, u16, Thing, bool, &'static [u8])) {
+        let smith = matches!(self.kind, Kind::Smithy | Kind::Weaponsmith);
+        if !smith && self.kind != Kind::Smelter {
+            return;
+        }
+        let floor = self.parts()[2];
+        let turned = self.yard_turned();
+        // (Each thing: its cells on the floor, in the floor's own terms.)
+        type Cells = fn(i32, i32) -> bool;
+        let mut things: Vec<(Thing, bool, &'static [u8], Cells)> = Vec::new();
+        if smith {
+            things.push((Thing::Quench, !turned, &[M_WELL, M_FRAME], |u, v| (4..=5).contains(&u) && (0..=3).contains(&v)));
+            things.push((Thing::Coal, false, &[M_ASH], |u, v| (4..=5).contains(&u) && (-4..=-3).contains(&v)));
+            things.push((Thing::ToolRack, turned, &[M_FRAME], |u, v| (-5..=-1).contains(&u) && v == 4));
+        }
+        if self.kind == Kind::Weaponsmith {
+            things.push((Thing::Grindstone, turned, &[M_STONE, M_FRAME], |u, v| (-5..=-3).contains(&u) && v == -4));
+            things.push((Thing::MailStand, false, &[M_ORE], |u, v| u == 1 && v == 4));
+        }
+        if self.kind == Kind::Smelter {
+            things.push((Thing::OreHeap, false, &[M_ORE], |u, v| (-5..=-4).contains(&u) && (3..=4).contains(&v)));
+            things.push((Thing::Coal, false, &[M_ASH], |u, v| (4..=5).contains(&u) && (-3..=-2).contains(&v)));
+            things.push((Thing::Slag, false, &[M_SPOIL], |u, v| (4..=5).contains(&u) && (2..=3).contains(&v)));
+        }
+        for (n, &(thing, across, materials, cells)) in things.iter().enumerate() {
+            self.pixels(0.0, |x, y, u, v| {
+                let (pu, pv) = (u - floor.u, v - floor.v);
+                let (pu, pv) = if turned { (-pv, pu) } else { (pu, pv) };
+                if floor.holds(u, v, -1.0) && cells(pu.round() as i32, pv.round() as i32) {
+                    f(x, y, n as u16, thing, across, materials);
+                }
+            });
+        }
+    }
+
+    /// Calls `f(x, y, u, v, side, split)` for every pixel of the rail round a
+    /// yard (planks, `yard_plank`) or along a work floor's outer sides (a
+    /// split rail on posts: a smithy's, a weaponsmith's, a smelter's, a
+    /// carpenter's, a woodwright's, a leatherworker's), as `material` lays
+    /// them: `side` which of its straight sides it is on, `split` which rail.
+    pub fn rails(&self, mut f: impl FnMut(i32, i32, f32, f32, u8, bool)) {
+        let parts = self.parts();
+        if self.kind.is_yard() {
+            let Shape::Rect(_, hd) = parts[0].shape else { return };
+            self.pixels(0.0, |x, y, u, v| {
+                if !parts[0].holds(u, v, -2.0) {
+                    let side = if v.abs() > hd - 2.0 { 1 + (v > 0.0) as u8 } else { 3 + (u > 0.0) as u8 };
+                    f(x, y, u, v, side, false);
+                }
+            });
+            return;
+        }
+        if !matches!(self.kind, Kind::Smithy | Kind::Weaponsmith | Kind::Smelter | Kind::Carpenter | Kind::Woodwright | Kind::Leatherworker) {
+            return;
+        }
+        let Some(k) = self.floor_part() else { return };
+        self.pixels(0.0, |x, y, u, v| {
+            // (The floor's rim, as `material` finds it.)
+            if parts.iter().any(|p| p.holds(u, v, -1.0)) || !parts[k].holds(u, v, 0.0) || parts.iter().enumerate().any(|(j, p)| j != k && !self.walked_part(j) && p.holds(u, v, 0.0)) {
+                return;
+            }
+            let (yu, yv) = (u - parts[k].u, v - parts[k].v);
+            let (yu, yv) = if self.yard_turned() { (-yv, yu) } else { (yu, yv) };
+            let toward_door = if self.yard_turned() { yu } else { yu * parts[k].u.signum() };
+            if toward_door < -5.5 || yv < -4.5 {
+                return;
+            }
+            f(x, y, u, v, (toward_door <= 5.5) as u8, true);
+        });
+    }
+
+    /// Calls `f(x, y)` for every pixel of a mushroom farm's two racks of logs,
+    /// side by side on its yard (`material`): each a pole and the logs
+    /// leaned on it, a pixel of the yard between the racks.
+    pub fn mushroom_racks(&self, mut f: impl FnMut(i32, i32)) {
+        if self.kind != Kind::MushroomFarm {
+            return;
+        }
+        let yard = self.parts()[1];
+        self.pixels(0.0, |x, y, u, v| {
+            let (au, av) = ((u - yard.u).round() as i32, (v - yard.v).round() as i32);
+            if yard.holds(u, v, -1.0) && au.abs() <= 6 && (-6..=0).contains(&av) {
+                f(x, y);
+            }
+        });
     }
 
     /// Calls `f(x, y)` for every pixel of the porch: the planks before a
@@ -4617,7 +5218,7 @@ pub struct Building {
     /// or horses that came with a wagon, at a logistics center or the hall.
     pub horses: u8,
     /// The tick at which villagers finished building it (0: it was not
-    /// built by them): a flag flies from it for a while after.
+    /// built by them): its first tenant carries a bundle in for a while after.
     pub raised: u64,
     /// A garrison: where its new companies meet (else the spawn point, or
     /// out before its door).

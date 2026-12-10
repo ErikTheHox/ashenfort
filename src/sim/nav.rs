@@ -171,8 +171,13 @@ fn scan_cell(world: &World, cx: usize, cy: usize) -> (u8, u8) {
                 trap += 1;
                 continue;
             }
+            // (A stone bridge's deck is a floor, but a bridge's.)
             if floor(c) {
-                yard += 1;
+                if is_bridge(c) {
+                    bridge += 1;
+                } else {
+                    yard += 1;
+                }
                 continue;
             }
             if c >= C_BUILDING {
@@ -524,6 +529,9 @@ fn window_max(src: &[u8], r: usize, out: &mut [u8]) {
         out[i] = h[i].max(g[i + k - 1]);
     }
 }
+
+// (A bridge's cell is told by its base cost alone too: `cell_cost`, `reblock`.)
+const _: () = assert!(COST_BRIDGE != COST_GRASS && COST_BRIDGE != COST_ROUGH && COST_BRIDGE != COST_FIELD && COST_BRIDGE != COST_FOREST && COST_BRIDGE != COST_WADE && COST_BRIDGE != COST_ROAD && COST_BRIDGE != COST_YARD && COST_BRIDGE != COST_TRAP);
 
 // (A moat's cell is told by its base cost alone: no other ground's may be it.)
 const _: () = assert!(COST_MOAT != COST_GRASS && COST_MOAT != COST_ROUGH && COST_MOAT != COST_FIELD && COST_MOAT != COST_FOREST && COST_MOAT != COST_WADE && COST_MOAT != COST_ROAD && COST_MOAT != COST_YARD && COST_MOAT != COST_BRIDGE);
@@ -1183,14 +1191,10 @@ impl Nav {
         use std::cmp::Reverse;
         out.clear();
         let n = self.n as i32;
-        // (A bridge as dear as the ground: to soldiers it is no way out of
-        // their way, and at ten times it, all the bank nearer was looked at
-        // before it.)
-        // (Over the costs to those who wade: soldiers and the dead search.)
-        let cost = |x: i32, y: i32| match self.wade_at(x, y) as u32 {
-            COST_BRIDGE => COST_GRASS,
-            c => c,
-        };
+        // (Over the costs to those who wade: soldiers and the dead search.
+        // A bridge was searched as the ground till 2026-12-06, when it cost
+        // ten times it; it costs as a road since.)
+        let cost = |x: i32, y: i32| self.wade_at(x, y) as u32;
         // The window: SEARCH_WINDOW square (the whole grid, if smaller),
         // centred between the two ends; both must be in it.
         let w = SEARCH_WINDOW.min(self.n) as i32;
@@ -1711,5 +1715,10 @@ pub fn wades(world: &World, nav: &Nav, x: f32, y: f32) -> bool {
     // lake's, with no way on, and one pushed in there stood in it.)
     let own = nav.river_at(cx, cy);
     let open = nav.cost_at(cx, cy) != 0;
-    (-1..=1).any(|dy| (-1..=1).any(|dx| g == G_WATER && nav.stream_at(cx + dx, cy + dy) || (own || open) && nav.river_at(cx + dx, cy + dy)))
+    // (And a stream too thin to shut its own cell - a pixel or two of it
+    // across rock: the walking grid has the cell open and leads the way
+    // over it, so its water is waded. Till 2026-12-07 it was not, and a
+    // lair's dead chasing soldiers over such a stream stood on its bank in
+    // a heap, the owner's save.)
+    g == G_WATER && open || (-1..=1).any(|dy| (-1..=1).any(|dx| g == G_WATER && nav.stream_at(cx + dx, cy + dy) || (own || open) && nav.river_at(cx + dx, cy + dy)))
 }

@@ -67,7 +67,9 @@ the eye learns where to look.
      and `X PAST YEAR`.
    - `IconFigures(Vec<(Icon, String, colour, tip)>)`: icon + figure pairs in a row, as the top
      bar's. Used for the town plan's wants, the overview, the war panel's losses.
-3. **Priority as the star** in the card's title bar (gold when on, a click toggles), not a
+3. **Priority as the star** in the card's title bar (gold when on, a click toggles; since
+   2026-12-06 nine pixels, outlined dark and shaded from the top left - `card::draw_star`, the
+   small star by a starred site's place in the order the same), not a
    full-width bar. A pinned site already has this star for "built first" (`star_at`,
    `Command::Star`); a workplace's priority ("first, always full") means the same, so it gets
    the same star (`Command::Prioritise`).

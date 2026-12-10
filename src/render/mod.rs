@@ -7,16 +7,18 @@ mod font_atlas;
 mod font_glyphs;
 mod bubbles;
 pub mod fog;
+pub mod kept;
+mod herd;
 mod life;
-mod light;
+pub mod light;
 pub mod palette;
 mod particles;
 pub mod pictures;
 
 use crate::peaks;
-use crate::config::{ZOOMS, HORSES_PER_MINE, NODE_REACH, SULPHUR_PIT, OLD_RUT, RUT_SHOW, ROCK_WORN_DARK, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
+use crate::config::{ZOOMS, PASS_SHARE, HORSES_PER_MINE, NODE_REACH, SULPHUR_PIT, OLD_RUT, RUT_SHOW, ROCK_WORN_DARK, WEAR_DIRT, WEAR_PACKED, WEAR_TRAMPLED};
 use crate::rng::{hash01, hash2, smoothstep, tile_noise};
-use crate::sim::building::{Kind, Labour, NONE};
+use crate::sim::building::{Kind, Labour, Pose, Thing, NONE};
 use crate::sim::npc::{Cargo, State};
 use crate::sim::Game;
 use crate::sim::sweep::Task;
@@ -27,6 +29,11 @@ use rayon::prelude::*;
 
 /// Alpha value marking a pixel that glows on its own and ignores darkness.
 pub(crate) const EMISSIVE: u8 = 254;
+/// A pixel drawn after the fog of war while the window fogs the frame
+/// (`Renderer::gpu_fog`, `Frame::after`): the window's shader leaves it as
+/// it is. The light pass has turned every `EMISSIVE` to 255 by then, so the
+/// same value marks nothing else.
+pub const AFTER_FOG: u8 = 254;
 
 pub struct Frame {
     /// Size in the pixels drawing counts in.
@@ -54,37 +61,125 @@ pub struct Frame {
     /// fading puff left a streak of shadow (the owner: "Smoke has some
     /// artifacts in the end of it , it goes into shadow like looking").
     pub under: Vec<[u8; 4]>,
+    /// The fog of war is the window's to draw (`Renderer::gpu_fog`), and
+    /// what is drawn now comes after it - the war map, the speech bubbles,
+    /// the interface's marks on the world: a solid pixel drawn is marked
+    /// `AFTER_FOG`, so the window does not fog it. What is blended over a
+    /// pixel not marked yet is laid over it fogged here first (`fog`).
+    pub after: bool,
+    /// The sight squares over the view while the window fogs the frame
+    /// (`fog::FogAt`): a pixel blended onto after the fog is fogged first,
+    /// as `fog::fog_pass` would have.
+    pub fog: Option<Box<fog::FogAt>>,
+    /// Which squares of `MARK` finer pixels a side have been drawn on since
+    /// the last `clear` (1), a row of squares after another - while it is
+    /// tracked (`track`: the window's layers, since 2026-12-07); empty
+    /// while not. A layer mostly clear - the interface, what moves in the
+    /// painted world - is then cleared only where it was drawn on, and the
+    /// window hands the graphics card only those squares and the ones
+    /// cleared (`wiped`): a 4K layer is 33 MB, and to touch all of it once
+    /// takes a millisecond and a half.
+    pub marks: Vec<u8>,
+    pub wiped: Vec<u8>,
 }
+
+/// A square of a tracked frame's marks (`Frame::marks`), in finer pixels.
+pub const MARK: usize = 64;
 
 impl Frame {
     pub fn new(w: usize, h: usize) -> Frame {
-        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new() }
+        Frame { w, h, detail: 1, px: vec![[0, 0, 0, 255]; w * h], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None, marks: Vec::new(), wiped: Vec::new() }
     }
 
     /// No light kept under any pixel (`under`): sized to the frame while
     /// hollow, empty while not.
     pub fn clear_under(&mut self) {
         let n = if self.hollow && self.detail == 1 { self.w * self.h } else { 0 };
-        self.under.clear();
-        self.under.resize(n, [0; 4]);
+        if self.under.len() == n && n > 0 {
+            // (On every core: a frame one screen pixel to a pixel is big.)
+            self.under.par_chunks_mut(self.w).with_min_len(rows_at_once(self.w)).for_each(|row| row.fill([0; 4]));
+        } else {
+            self.under.clear();
+            self.under.resize(n, [0; 4]);
+        }
     }
 
     /// A clear layer to draw over another frame, `detail` finer pixels to a pixel.
     pub fn layer(w: usize, h: usize, detail: usize) -> Frame {
-        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new() }
+        Frame { w, h, detail, px: vec![[0; 4]; w * h * detail * detail], clip: (0, 0, w as i32, h as i32), hollow: false, under: Vec::new(), after: false, fog: None, marks: Vec::new(), wiped: Vec::new() }
     }
 
     pub fn resize(&mut self, w: usize, h: usize) {
         if w != self.w || h != self.h {
-            let hollow = self.hollow;
+            let (hollow, tracked) = (self.hollow, !self.marks.is_empty());
             *self = if self.detail == 1 { Frame::new(w, h) } else { Frame::layer(w, h, self.detail) };
             self.hollow = hollow;
+            if tracked {
+                self.track();
+            }
         }
     }
 
-    /// Clears a layer.
+    /// How many squares of marks across and down (`marks`).
+    pub fn squares(&self) -> (usize, usize) {
+        (self.pw().div_ceil(MARK), self.ph().div_ceil(MARK))
+    }
+
+    /// From now on what is drawn on is marked (`marks`); it begins clear,
+    /// all of it marked as cleared. Nothing, if it is tracked already.
+    pub fn track(&mut self) {
+        if self.marks.is_empty() {
+            let (across, down) = self.squares();
+            self.px.fill([0; 4]);
+            self.marks = vec![0; across * down];
+            self.wiped = vec![1; across * down];
+        }
+    }
+
+    /// No longer tracked.
+    pub fn untrack(&mut self) {
+        self.marks = Vec::new();
+        self.wiped = Vec::new();
+    }
+
+    /// The finer pixel (fx, fy) is drawn on.
+    #[inline]
+    fn mark(&mut self, fx: usize, fy: usize) {
+        if !self.marks.is_empty() {
+            let across = self.pw().div_ceil(MARK);
+            self.marks[(fy / MARK) * across + fx / MARK] = 1;
+        }
+    }
+
+    /// All of it is drawn on: by something that writes its pixels itself.
+    pub fn mark_all(&mut self) {
+        self.marks.fill(1);
+    }
+
+    /// Clears a layer: tracked, only the squares drawn on since the last
+    /// time - `wiped` says which they were, `marks` begins empty again.
     pub fn clear(&mut self) {
-        self.px.fill([0; 4]);
+        // (Most of it drawn on - rain, snow: all of it, on every core.)
+        if self.marks.iter().filter(|&&m| m != 0).count() * 2 > self.marks.len() {
+            self.marks.fill(0);
+            self.wiped.fill(1);
+        } else if !self.marks.is_empty() {
+            let (pw, ph, across) = (self.pw(), self.ph(), self.pw().div_ceil(MARK));
+            for k in (0..self.marks.len()).filter(|&k| self.marks[k] != 0) {
+                let (x, y) = ((k % across) * MARK, (k / across) * MARK);
+                for row in y..(y + MARK).min(ph) {
+                    self.px[row * pw + x..row * pw + (x + MARK).min(pw)].fill([0; 4]);
+                }
+            }
+            // (Added to those the window has not been handed yet.)
+            for (wiped, mark) in self.wiped.iter_mut().zip(&mut self.marks) {
+                *wiped |= std::mem::take(mark);
+            }
+            return;
+        }
+        // (On every core: a 4K screen's layer is 33 MB.)
+        let row = self.pw().max(1);
+        self.px.par_chunks_mut(row).with_min_len(rows_at_once(row)).for_each(|row| row.fill([0; 4]));
     }
 
     /// Size in finer pixels.
@@ -116,8 +211,25 @@ impl Frame {
         let (x0, y0, x1, y1) = self.clip;
         if x >= x0 && y >= y0 && x < x1 && y < y1 {
             let d = self.detail;
+            self.mark(x as usize * d, y as usize * d);
             if d == 1 {
-                f(&mut self.px[y as usize * self.w + x as usize]);
+                let p = &mut self.px[y as usize * self.w + x as usize];
+                if self.after {
+                    // (Fogged as `fog_pass` would have, before it is drawn over.)
+                    if let (255, Some(fog)) = (p[3], &self.fog) {
+                        fog.fog(x, y, p);
+                    }
+                    f(p);
+                    // (Whatever was there: on a pixel drawn after the fog
+                    // already - a war map's mark on its ring - and on a
+                    // clear one of a tracked frame too. Till 2026-12-07 only
+                    // on one not yet marked, so a mark's middle was fogged.)
+                    if p[3] == 255 {
+                        p[3] = AFTER_FOG;
+                    }
+                } else {
+                    f(p);
+                }
                 return;
             }
             let pw = self.w * d;
@@ -142,11 +254,20 @@ impl Frame {
     /// Alpha blend, `a` in 0..=256.
     #[inline]
     pub fn blend(&mut self, x: i32, y: i32, c: Rgb, a: u32) {
+        // Blended at no alpha - a puff of smoke in its last moment - nothing
+        // changes. (On a hole of a hollow frame it laid the puff's grey as
+        // the light falling there, the hole left open: a puff-shaped shadow
+        // on the painting, held still while paused. The owner, 2026-12-06:
+        // "still some shadow artifact on the running game".)
+        if a == 0 {
+            return;
+        }
         // (Onto a hole of a hollow frame: the light there kept, `under`.)
         if !self.under.is_empty() {
             let (x0, y0, x1, y1) = self.clip;
             if x >= x0 && y >= y0 && x < x1 && y < y1 {
                 let i = y as usize * self.w + x as usize;
+                self.mark(x as usize, y as usize);
                 let p = &mut self.px[i];
                 if p[3] == 0 {
                     self.under[i] = [p[0], p[1], p[2], 1];
@@ -163,8 +284,15 @@ impl Frame {
                     }
                     p[3] = cover.min(EMISSIVE as u32 - 1) as u8;
                 } else {
+                    let after = self.after && p[3] == 255;
+                    if let (true, Some(fog)) = (after, &self.fog) {
+                        fog.fog(x, y, p);
+                    }
                     for k in 0..3 {
                         p[k] = ((p[k] as u32 * (256 - a) + c[k] as u32 * a) >> 8) as u8;
+                    }
+                    if after {
+                        p[3] = AFTER_FOG;
                     }
                 }
             }
@@ -195,6 +323,7 @@ impl Frame {
         let (d, (x0, y0, x1, y1)) = (self.detail as i32, self.clip);
         if fx >= x0 * d && fy >= y0 * d && fx < x1 * d && fy < y1 * d {
             let at = fy as usize * self.pw() + fx as usize;
+            self.mark(fx as usize, fy as usize);
             over(&mut self.px[at], c);
         }
     }
@@ -213,6 +342,9 @@ impl Frame {
             let y = fy + v as i32;
             if y >= y0 * d && y < y1 * d {
                 let at = y as usize * pw + (fx + from) as usize;
+                for x in ((fx + from) as usize / MARK * MARK..(fx + to) as usize).step_by(MARK) {
+                    self.mark(x, y as usize);
+                }
                 self.px[at..at + (to - from) as usize].copy_from_slice(&row[from as usize..to as usize]);
             }
         }
@@ -322,6 +454,169 @@ pub fn view_ladder(pixel: u32, finest: u32) -> [(u32, i32); ZOOMS.len()] {
     })
 }
 
+/// Painted, what is drawn smooth over the world's frame by the window at the
+/// screen's own pixels, not a world pixel at a time (the owner, 2026-12-08:
+/// "borders of buildings are still low poly ... when it being build /
+/// placed"): a site's cord and stakes (`life::site_stakes_pass`), a
+/// footprint in hand or marked (`ui::Session::smooth`). Triangles filled and
+/// lines (their width), on the frame as drawn before it is magnified, each
+/// with its colour and how strong (0 to 256, as `Frame::blend`).
+#[derive(Default)]
+pub struct Smooth {
+    pub fills: Vec<([f32; 6], [u8; 3], u32)>,
+    pub edges: Vec<([f32; 4], [u8; 3], u32, f32)>,
+}
+
+/// A shape (`inside`, in a building's own u and v) as smooth pieces, for
+/// the window to draw at the screen's own pixels (the painted world: a
+/// footprint marked or in hand, the owner, 2026-12-08: "borders of
+/// buildings are still low poly ... when it being build / placed"): its
+/// inside as triangles (`fill`) and its edge as short lines (`edge`), over
+/// the square `reach` round its middle, by marching squares `step` apart,
+/// each crossing found by halving the side it lies on, so a straight edge
+/// comes out straight however the building is turned. A row's run of
+/// squares wholly inside is one piece.
+pub fn smooth_shape(reach: f32, step: f32, inside: impl Fn(f32, f32) -> bool, mut fill: impl FnMut([(f32, f32); 3]), mut edge: impl FnMut((f32, f32), (f32, f32))) {
+    let n = ((2.0 * reach / step).ceil() as usize).clamp(1, 1024);
+    let at = |i: usize| -reach + i as f32 * step;
+    // (The same crossing from either square beside it: from its lower end.)
+    let cross = |a: (f32, f32), b: (f32, f32)| {
+        let (a, b) = if (a.1, a.0) <= (b.1, b.0) { (a, b) } else { (b, a) };
+        let ia = inside(a.0, a.1);
+        let (mut lo, mut hi) = (0.0f32, 1.0f32);
+        for _ in 0..10 {
+            let t = (lo + hi) / 2.0;
+            if inside(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t) == ia {
+                lo = t;
+            } else {
+                hi = t;
+            }
+        }
+        let t = (lo + hi) / 2.0;
+        (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+    };
+    let mut above: Vec<bool> = (0..=n).map(|i| inside(at(i), at(0))).collect();
+    let mut below = vec![false; n + 1];
+    for j in 0..n {
+        let (v0, v1) = (at(j), at(j + 1));
+        for (i, b) in below.iter_mut().enumerate() {
+            *b = inside(at(i), v1);
+        }
+        let mut run: Option<usize> = None;
+        for i in 0..=n {
+            let whole = i < n && above[i] && above[i + 1] && below[i] && below[i + 1];
+            if whole {
+                run.get_or_insert(i);
+                continue;
+            }
+            if let Some(r) = run.take() {
+                let (u0, u1) = (at(r), at(i));
+                fill([(u0, v0), (u1, v0), (u1, v1)]);
+                fill([(u0, v0), (u1, v1), (u0, v1)]);
+            }
+            if i == n || !(above[i] || above[i + 1] || below[i] || below[i + 1]) {
+                continue;
+            }
+            // (Round the square, the corners inside and the crossings.)
+            let (u0, u1) = (at(i), at(i + 1));
+            let corners = [((u0, v0), above[i]), ((u1, v0), above[i + 1]), ((u1, v1), below[i + 1]), ((u0, v1), below[i])];
+            let mut poly: Vec<(f32, f32)> = Vec::with_capacity(8);
+            let mut crossings: Vec<(f32, f32)> = Vec::with_capacity(4);
+            for k in 0..4 {
+                let (p, inp) = corners[k];
+                let (q, inq) = corners[(k + 1) % 4];
+                if inp {
+                    poly.push(p);
+                }
+                if inp != inq {
+                    let c = cross(p, q);
+                    poly.push(c);
+                    crossings.push(c);
+                }
+            }
+            for k in 1..poly.len().saturating_sub(1) {
+                fill([poly[0], poly[k], poly[k + 1]]);
+            }
+            // (Two corners across from each other inside: the edges either
+            // side of the square's middle, which the inside joins.)
+            if crossings.len() == 4 && !corners[0].1 {
+                edge(crossings[1], crossings[2]);
+                edge(crossings[3], crossings[0]);
+            } else {
+                for pair in crossings.chunks_exact(2) {
+                    edge(pair[0], pair[1]);
+                }
+            }
+        }
+        std::mem::swap(&mut above, &mut below);
+    }
+}
+
+/// The frame's pixels that lie on the map, across and down, for a frame
+/// `fw` x `fh` over a map `size` across: from far out most of a frame is the
+/// dark beyond the map's edges, which no pass works out pixel by pixel
+/// (`Beyond`; `dokumentation/painted-far-plan.md`, phase A).
+pub fn on_map(cam: &Camera, size: usize, fw: usize, fh: usize) -> (std::ops::Range<usize>, std::ops::Range<usize>) {
+    let (ox, oy) = cam.origin(fw, fh);
+    let (z, size) = (cam.zoom, size as i32);
+    // (A frame pixel shows the middle of the block of the world it covers.)
+    let along = |o: i32, n: usize| {
+        let first = |edge: i32| (edge - o - z / 2 + z - 1).div_euclid(z).clamp(0, n as i32) as usize;
+        first(0)..first(size)
+    };
+    (along(ox, fw), along(oy, fh))
+}
+
+/// The dark beyond the map's edges: a grain of four near-blacks, the same
+/// every `BEYOND` frame pixels across and down, copied into a frame's rows
+/// rather than worked out (`world_pass`), and known again by the light
+/// (`light::light_pass`), which lights what nothing was drawn on by the
+/// copy. No clouds' shadow falls on it and the frame's corners do not
+/// darken it.
+pub struct Beyond(Vec<[u8; 4]>);
+
+pub const BEYOND: usize = 256;
+
+impl Beyond {
+    pub fn get() -> &'static Beyond {
+        static DARK: std::sync::OnceLock<Beyond> = std::sync::OnceLock::new();
+        DARK.get_or_init(|| {
+            Beyond((0..BEYOND * BEYOND).map(|i| {
+                let v = 14 + (hash2((i % BEYOND) as u32, (i / BEYOND) as u32, 3) & 3) as u8;
+                [v, v - 2, v, 255]
+            }).collect())
+        })
+    }
+
+    /// The same grain through `lit`, what the light makes of a channel's
+    /// value: the dark as it stands lit.
+    pub fn lit(&self, lit: &[[u8; 256]; 3]) -> Beyond {
+        Beyond(self.0.iter().map(|p| [lit[0][p[0] as usize], lit[1][p[1] as usize], lit[2][p[2] as usize], 255]).collect())
+    }
+
+    /// The dark of row `y`'s pixels from `x` on: as many as lie before the
+    /// grain starts again, `most` at most.
+    pub fn run(&self, x: usize, y: usize, most: usize) -> &[[u8; 4]] {
+        let at = x % BEYOND;
+        &self.0[(y % BEYOND) * BEYOND + at..][..(BEYOND - at).min(most)]
+    }
+
+    /// Lays the dark on a row's pixels `from..to`.
+    pub fn fill(&self, row: &mut [[u8; 4]], y: usize, (mut x, to): (usize, usize)) {
+        while x < to {
+            let dark = self.run(x, y, to - x);
+            row[x..x + dark.len()].copy_from_slice(dark);
+            x += dark.len();
+        }
+    }
+}
+
+/// Rows of a frame `fw` pixels across that a drawing pass hands one thread
+/// at a time: PASS_SHARE pixels' worth, so a small frame wakes few threads.
+pub fn rows_at_once(fw: usize) -> usize {
+    (PASS_SHARE / fw.max(1)).max(1)
+}
+
 /// Edge of the tiling noise texture; a power of two.
 const NOISE: usize = 256;
 
@@ -331,7 +626,7 @@ pub struct Renderer {
     /// wind of each frame times its `dt`, added up - real time, whatever
     /// the game's speed. Kept under GUST_WRAP, where the noise repeats.
     gust: (f32, f32),
-    noise: Vec<u8>,
+    pub noise: Vec<u8>,
     particles: particles::Particles,
     /// For each mine, how far its horses have walked from the pen to the gin
     /// (0 in the pen, 1 at the gin): they walk over, not jump.
@@ -353,6 +648,26 @@ pub struct Renderer {
     /// ground and the trees' crowns are left as holes in the frame
     /// (`Frame::hollow`), for the window to paint under it.
     pub painted: bool,
+    /// Painted, a site's cord and stakes this frame, drawn smooth by the
+    /// window (`Smooth`).
+    pub smooth: Smooth,
+    /// The fog of war is drawn by the window's graphics card (`fog_shade.rs`,
+    /// since 2026-12-06), not by `fog::fog_pass`: the frame is left
+    /// unfogged, and what is drawn after the fog is marked (`Frame::after`).
+    /// Off for the headless pictures and the tests, which have no window.
+    pub gpu_fog: bool,
+    /// Painted, the standing world is kept from frame to frame in tiles
+    /// (`ground`, `kept::Kept`), not worked out each frame: the window's,
+    /// since 2026-12-07. Then `dirt`, `woods` and `land` are empty - the
+    /// window reads `ground`'s.
+    pub kept: bool,
+    pub ground: kept::Kept,
+    /// The lights in the frame last drawn (`light::lamps`).
+    pub lamps: Vec<light::Lamp>,
+    /// How much of the world's light is left under the status overlay's
+    /// signs, of 1 (`Session::frame`): for the window's painting, which the
+    /// card lights (`painted::lit`).
+    pub dim: f32,
     /// Painted, how worn each frame pixel's ground is, 0 grass to 255 bare
     /// earth (`dirt_of`): where the window paints a road. A row of the frame
     /// to a row.
@@ -376,6 +691,8 @@ pub struct Renderer {
     /// for the window to draw over the frame as painted parts
     /// (`Painted::people`); the frame leaves them out.
     pub figures: Vec<figure::Painted>,
+    /// The animals, the horses and the carts the same way (`figure::Beast`).
+    pub beasts: Vec<figure::Beast>,
     cut: Vec<u8>,
 }
 
@@ -389,11 +706,18 @@ pub enum Strip {
 
 impl Renderer {
     pub fn new() -> Renderer {
-        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), cut: Vec::new() }
+        Renderer { time: 0.0, gust: (0.0, 0.0), noise: tile_noise(NOISE, 77), particles: particles::Particles::new(), gin: Vec::new(), war_map: false, beats: Vec::new(), fine: 1, passing: Vec::new(), painted: false, smooth: Smooth::default(), dirt: Vec::new(), woods: Vec::new(), land: Vec::new(), placed: Vec::new(), strips: Vec::new(), figures: Vec::new(), beasts: Vec::new(), cut: Vec::new(), gpu_fog: false, kept: false, ground: kept::Kept::default(), lamps: Vec::new(), dim: 1.0 }
     }
 
     /// Draws the world as seen by `cam`. `dt` is the visual time step in
     /// seconds: it moves smoke and flicker, and is zero while paused.
+    /// Whether the standing world is kept in tiles and drawn by the
+    /// window's card (`kept`), not worked out into the frame: painted, when
+    /// the window asks for it and fogs the frame itself.
+    pub fn keeps(&self) -> bool {
+        self.painted && self.kept && self.gpu_fog
+    }
+
     pub fn render(&mut self, game: &Game, cam: &Camera, frame: &mut Frame, dt: f32) {
         self.time += dt;
         let flicker = (self.time * 9.0) as u32;
@@ -402,60 +726,112 @@ impl Renderer {
         let (wx, wy) = particles::wind(game);
         self.gust = ((self.gust.0 + wx * dt * GUST_SPEED).rem_euclid(GUST_WRAP), (self.gust.1 + wy * dt * GUST_SPEED).rem_euclid(GUST_WRAP));
         let gust = self.gust;
+        let span = crate::probe::span("masks cleared, buildings' and strips' pixels");
         frame.hollow = self.painted;
-        frame.clear_under();
-        self.dirt.resize(frame.w * frame.h, 0);
-        self.woods.resize(frame.w * frame.h, 0);
-        self.land.resize(frame.w * frame.h, 0);
-        self.cut.resize(frame.w * frame.h, 0);
+        frame.after = false;
+        // (Kept, the standing world is not worked out a frame at a time:
+        // no masks of the frame's size, `kept::Kept` - and it is not in the
+        // frame: the window's card draws it from the tiles, lit and fogged
+        // (`painted::Painted::draw`), and the frame is a tracked layer, clear
+        // but for what is drawn from here on: what moves.)
+        let keep = self.keeps();
+        if keep {
+            frame.track();
+            frame.clear();
+            // (The light under what is blended on is not read: not cleared.)
+            if frame.under.len() != frame.w * frame.h {
+                frame.under = vec![[0; 4]; frame.w * frame.h];
+            }
+        } else {
+            frame.untrack();
+            frame.clear_under();
+        }
+        let masks = if keep { 0 } else { frame.w * frame.h };
+        for mask in [&mut self.dirt, &mut self.woods, &mut self.land, &mut self.cut] {
+            mask.resize(masks, 0);
+        }
         self.placed.clear();
         self.strips.clear();
         self.figures.clear();
+        self.beasts.clear();
+        self.smooth = Smooth::default();
         if self.painted {
             painted_buildings(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.placed);
             painted_strips(game, cam, (frame.w, frame.h), &mut self.cut, &mut self.strips);
         }
-        world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, [&mut self.dirt, &mut self.woods, &mut self.land], &self.cut), frame);
+        drop(span);
+        let span = crate::probe::span("world_pass");
+        if keep {
+            self.ground.keep(game, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (frame.w, frame.h));
+        } else {
+            world_pass(&game.world, cam, &pal, &self.noise, flicker, gust, shadow_steps(&game.clock, cam.zoom), (self.painted, [&mut self.dirt, &mut self.woods, &mut self.land], &self.cut), frame);
+        }
+        drop(span);
+        let span = crate::probe::span("cracks_pass");
         cracks_pass(&game.world, cam, frame);
-        life::clutter_pass(game, cam, &pal, frame);
+        drop(span);
+        // (Painted, at the nearest view, the animals and the carts are the
+        // painting's: `Painted::beasts`.)
+        let span = crate::probe::span("things and people");
+        let mut beasts = (self.painted && cam.zoom == 1).then_some(&mut self.beasts);
+        life::clutter_pass(game, cam, &pal, self.painted, beasts.as_deref_mut(), frame);
         life::pen_stakes_pass(game, cam, &pal, frame);
-        animals_pass(game, cam, self.time, frame);
-        horses_pass(game, cam, self.time, dt, &mut self.gin, frame);
+        life::site_stakes_pass(game, cam, &pal, self.painted.then_some(&mut self.smooth), frame);
+        animals_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
+        horses_pass(game, cam, self.time, dt, &mut self.gin, beasts.as_deref_mut(), frame);
         camps_pass(game, cam, flicker, frame);
         life::war_camp_pass(game, cam, frame);
-        carts_pass(game, cam, frame);
+        carts_pass(game, cam, beasts.as_deref_mut(), frame);
         // (Before the light: lit as the rest.)
-        for &(x, y, heading, load) in &self.passing {
+        for (k, &(x, y, heading, load)) in self.passing.iter().enumerate() {
             let (wx, wy) = (x - heading.cos() * 11.0, y - heading.sin() * 11.0);
-            sprite(frame, cam, wx, wy, heading, 6.0, |u, v| wagon(u, v, false, load));
-            horse(frame, cam, x, y, heading, 9.0);
+            cart(frame, cam, beasts.as_deref_mut(), (wx, wy, heading), figure::WAGON, load);
+            steed(frame, cam, beasts.as_deref_mut(), (x, y, heading), 9.0, k as u32);
         }
         sails_pass(game, cam, self.time, frame);
-        yards_pass(game, cam, frame);
-        piles_pass(game, cam, frame);
-        stacks_pass(game, cam, frame);
+        yards_pass(game, cam, self.painted, beasts.as_deref_mut(), frame);
+        if let Some(out) = beasts.as_deref_mut() {
+            things_pass(game, cam, (frame.w, frame.h), out);
+        }
+        piles_pass(game, cam, beasts.as_deref_mut(), frame);
+        stacks_pass(game, cam, beasts.as_deref_mut(), frame);
         ballistas_pass(game, cam, frame);
         cannons_pass(game, cam, frame);
-        kilns_pass(game, cam, self.time, frame);
-        boats_pass(game, cam, self.time, frame);
-        flags_pass(game, cam, self.time, frame);
+        kilns_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
+        boats_pass(game, cam, self.time, beasts.as_deref_mut(), frame);
         snowmen_pass(game, cam, frame);
         self.beats.clear();
-        people_pass(game, cam, self.time, dt, &mut self.beats, self.painted.then_some(&mut self.figures), frame);
-        life::critters_pass(game, cam, &pal, self.time, frame);
+        people_pass(game, cam, self.time, dt, &mut self.beats, self.painted.then_some(&mut self.figures), beasts.as_deref_mut(), frame);
+        life::critters_pass(game, cam, &pal, self.time, beasts.as_deref_mut(), frame);
         play_pass(game, cam, self.time, frame);
-        soldiers_pass(game, cam, self.time, frame);
-        dead_pass(game, cam, self.time, self.painted.then_some(&mut self.figures), frame);
+        soldiers_pass(game, cam, self.time, self.painted.then_some(&mut self.figures), frame);
+        dead_pass(game, cam, self.time, self.painted.then_some(&mut self.figures), beasts.as_deref_mut(), frame);
         hurt_pass(game, cam, frame);
         arrows_pass(game, cam, frame);
         blasts_pass(game, cam, frame);
         zaps_pass(game, cam, frame);
         flames_pass(game, cam, self.time, frame);
+        drop(span);
+        let span = crate::probe::span("clouds_pass");
         clouds_pass(game, cam, &pal, &self.noise, frame);
+        drop(span);
+        let span = crate::probe::span("particles");
         self.particles.update(game, cam, frame.w, frame.h, dt);
         self.particles.draw(game, cam, &self.noise, gust, self.fine.max(1), frame);
-        light::light_pass(game, cam, &pal, flicker, frame);
-        fog::fog_pass(game, cam, frame);
+        drop(span);
+        let span = crate::probe::span("light_pass");
+        self.lamps = light::lamps(game, cam, &pal, flicker, (frame.w, frame.h));
+        light::light_pass(game, cam, &pal, &self.lamps, frame);
+        drop(span);
+        let _span = crate::probe::span("fog, war map, bubbles");
+        // (Or the window's, by the graphics card: what is drawn from here
+        // on is marked, not to be fogged there.)
+        if !self.gpu_fog {
+            fog::fog_pass(game, cam, frame);
+        }
+        frame.after = self.gpu_fog;
+        frame.fog = if self.gpu_fog { fog::FogAt::of(game, cam, frame.w, frame.h).map(Box::new) } else { None };
+        summoners_pass(game, cam, self.time, frame);
         if self.war_map {
             war_map_pass(game, cam, frame);
             return;
@@ -507,22 +883,27 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     // (A mountain's faces are lit by its own height map, not the land's.)
     let mut peak = false;
     // Painted, a tree's crown, open ground and what stands up of a painted
-    // building (`cut`: its roofs and walls, not its beds or yards; but a
-    // door, a window or a rune lit at night, embers and where a fire has
-    // burnt it to ash), what stands finished of a wall, stakes, a moat's
-    // water or a bridge in view (`cut` 2, `strip_cover`), a field's crop or
-    // stubble, a kitchen garden and a work floor are holes in the frame,
-    // white but for the shading of the slopes and the shadows on them: the
-    // light that falls on the painting there. (Water drawn bright, `glint`,
-    // stays the frame's.)
+    // building (`cut`: its roofs and walls and a stone quarry's pit, not its
+    // beds or yards; but a door, a window or a rune lit at night, and where a
+    // fire has burnt it to ash - its fire, embers, is a hole too since
+    // 2026-12-08: the picture's own fire, `ember_hole`), what stands finished of a wall,
+    // stakes, a moat's water or a bridge in view (`cut` 2, `strip_cover`), a
+    // thing by a door painted at the nearest view (`cut` 4, `things_pass`),
+    // ash of a painted building's own plan (`cut` 5: a fire pit's bed), a
+    // field's crop or stubble, a kitchen garden and a work floor are holes in
+    // the frame, white but for the shading of the slopes and the shadows on
+    // them: the light that falls on the painting there. (Water drawn bright,
+    // `glint`, stays the frame's.)
     let cov = w.cover[i];
     let hollow = scene.painted
         && (can != 0
             || (cut == 2 && strip_cover(cov))
             || is_crop(cov)
             || matches!(cov, M_YARD | C_STUBBLE | C_GARDEN | M_GARDEN)
-            || (cut == 1 && stands_up(cov) && !floor(cov) && !matches!(cov, M_EMBER | M_ASH) && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
+            || (cut == 1 && stands_up(cov) && (!floor(cov) || is_quarry(cov)) && cov != M_ASH && !(matches!(cov, M_DOOR | M_WINDOW | M_RUNE) && pal.daylight < 0.5))
             || (cut == 3 && stands_up(cov) && !matches!(cov, M_EMBER | M_ASH))
+            || cut == 4
+            || cut == 5
             || (cov == C_NONE
                 && painted_ground(w.ground[i])
                 && (!matches!(w.ground[i], G_WATER | G_DEEP | G_SEA) || glint(scene, x, y, w.ground[i], 0).is_none())));
@@ -547,7 +928,11 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     let c: Rgb = if hollow {
         // (Trodden snow greyer, as on a stone road.)
         (f, alpha) = (if snowed && cov == C_NONE && (wear >= WEAR_TRAMPLED || w.ground[i] == G_PAVED) { 210 } else { 256 }, 0);
-        [255; 3]
+        if cov == M_EMBER && can == 0 {
+            ember_hole(w.wear[i], x, y, flicker, &mut f)
+        } else {
+            [255; 3]
+        }
     } else if can != 0 {
         if roll < pal.snow_canopy[can as usize] { snow } else { pal.canopy[can as usize] }
     } else {
@@ -619,12 +1004,19 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
             pal.mat[M_FRAME as usize]
         } else if cov == C_GARDEN || cov == M_GARDEN {
             // Rows of green on dark earth, with something red or yellow
-            // ripening here and there; bare under the snow.
+            // ripening here and there; bare under the snow. Through spring
+            // the green comes up pixel by pixel, through autumn it browns
+            // and is gone, and all winter the beds lie bare
+            // (`Clock::garden`).
+            let (grown, dying) = pal.garden;
+            let stage = crate::time::garden_plant(grown, ((h >> 8) & 255) as f32 / 255.0);
             if snow_roll < pal.snow_wall {
                 snow
-            } else if (x + y).is_multiple_of(3) {
+            } else if (x + y).is_multiple_of(3) || stage <= 0.0 {
                 pal.soil
-            } else if h & 7 == 0 {
+            } else if dying {
+                palette::mix(pal.crop[POTATO as usize][5], pal.withered, 1.0 - stage)
+            } else if h & 7 == 0 && stage >= 1.0 {
                 [[190, 60, 44], [214, 178, 84]][((h >> 4) & 1) as usize]
             } else {
                 pal.crop[POTATO as usize][5]
@@ -655,10 +1047,10 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
             peak = true;
             mountain_pixel(scene, x, y, &mut f, snow)
         } else if w.ground[i] == G_PAVED {
-            // A stone road: round cobbles, each a little out of its row,
-            // between darker joints (`cobble`); each its own shade, lit on
-            // the side toward the light and shaded on the other. Snow lies
-            // in the joints.
+            // A stone road: tight, slightly angular cobbles, each a little
+            // out of its row, between darker joints (`cobble`); each its own
+            // shade, lit on the side toward the light and shaded on the
+            // other. Snow lies in the joints.
             let shades = &pal.ground[G_PAVED as usize];
             match cobble(x, y) {
                 None if snow_roll < pal.snow_road => pal.snow_trodden,
@@ -756,28 +1148,33 @@ fn world_pixel(scene: &Scene, x: usize, y: usize, wear: u8, hill: f32, slope: f3
     )
 }
 
-/// A cobble's width, in pixels (a pixel of it the joint); how far a stone
-/// may lie from its place in the rows, as a share of that; and how much
-/// nearer its own stone than the next a pixel must be not to be the joint
-/// between them.
-const COBBLE: f32 = 4.0;
+/// A cobble's width, in pixels; how far a stone may lie from its place in
+/// the rows, as a share of that; and how near the line between two stones
+/// a pixel must be to be the joint between them.
+const COBBLE: f32 = 5.0;
 const COBBLE_STRAY: f32 = 0.6;
-const COBBLE_JOINT: f32 = 0.7;
+const COBBLE_JOINT: f32 = 0.4;
 
 /// Where a pixel of a stone road lies among its cobbles: None in a joint,
 /// else the stone's own number and how it lies to the light, which comes
 /// from the north-west - 1 on the stone's lit side, -1 on its far side, 0
 /// between. The stones are laid as a honeycomb - rows COBBLE apart, every
 /// other row set over by half a stone - and each strays from its place, so
-/// they are round, of a size, and run no one way: a road looks the same
-/// whichever way it goes. A pixel is its nearest stone's.
+/// they are of a size and run no one way: a road looks the same whichever
+/// way it goes. A pixel is its nearest stone's. Tight and slightly
+/// angular (the owner, 2026-12-06: "cobble stone that is tighter ... less
+/// dirt, maybe even a lightly edgy"): the joint is a band of even width
+/// along the line halfway between two stones, so the stones meet in
+/// straight edges and sharp corners (round cobbles, 4 px, before: the
+/// joint where the next stone was nearly as near, which widened at the
+/// corners; and setts in rows for an afternoon).
 #[inline]
 fn cobble(x: usize, y: usize) -> Option<(u32, i32)> {
     let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
     let rise = COBBLE * 0.866;
     let row = (py / rise) as i32;
-    // The nearest stone (how far, squared; its number; where), and how far the next.
-    let (mut near, mut next) = ((f32::MAX, 0, (0.0, 0.0)), f32::MAX);
+    // The nearest stone (how far, squared; its number; where), and the next (how far, squared; where).
+    let (mut near, mut next) = ((f32::MAX, 0, (0.0, 0.0)), (f32::MAX, (0.0, 0.0)));
     for j in row - 1..=row + 1 {
         let over = 0.5 * (j & 1) as f32;
         let col = (px / COBBLE - over).floor() as i32;
@@ -787,13 +1184,15 @@ fn cobble(x: usize, y: usize) -> Option<(u32, i32)> {
             let at = ((i as f32 + over + 0.5 + stray(h)) * COBBLE, (j as f32 + 0.5 + stray(h >> 8)) * rise);
             let d = (at.0 - px).powi(2) + (at.1 - py).powi(2);
             if d < near.0 {
-                (next, near) = (near.0, (d, h >> 16, at));
-            } else if d < next {
-                next = d;
+                (next, near) = ((near.0, near.2), (d, h >> 16, at));
+            } else if d < next.0 {
+                next = (d, at);
             }
         }
     }
-    if next.sqrt() - near.0.sqrt() < COBBLE_JOINT {
+    // (How far the pixel is from the line halfway between the two.)
+    let apart = (next.1.0 - near.2.0).hypot(next.1.1 - near.2.1);
+    if (next.0 - near.0) / (2.0 * apart) < COBBLE_JOINT {
         return None;
     }
     // (Its lit side: toward the light from the stone's middle.)
@@ -1008,31 +1407,30 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
     let size = w.size as i32;
     let fw = frame.w;
     // The frame's pixels that lie on the map, along either axis: from far
-    // out most of a frame is the dark beyond its edges.
-    let on_map = |o: i32, n: usize| {
-        let first = |edge: i32| (edge - o - z / 2 + z - 1).div_euclid(z).clamp(0, n as i32) as usize;
-        first(0)..first(size)
-    };
-    let (xs, ys) = (on_map(ox, fw), on_map(oy, frame.h));
+    // out most of a frame is the dark beyond its edges, copied in.
+    let (xs, ys) = on_map(cam, w.size, fw, frame.h);
+    let dark = Beyond::get();
     // (Each thread its own three rows of heights: here, and to either side for the slope.)
-    frame.px.par_chunks_mut(fw).zip(dirt.par_chunks_mut(fw)).zip(woods.par_chunks_mut(fw)).zip(land.par_chunks_mut(fw)).zip(cut.par_chunks(fw)).enumerate().for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, ((((row, dirt), woods), land), cut))| {
+    frame.px.par_chunks_mut(fw).zip(dirt.par_chunks_mut(fw)).zip(woods.par_chunks_mut(fw)).zip(land.par_chunks_mut(fw)).zip(cut.par_chunks(fw)).enumerate().with_min_len(rows_at_once(fw)).for_each_init(|| [vec![0.0f32; fw], vec![0.0f32; fw], vec![0.0f32; fw]], |[hill, north, south], (fy, ((((row, dirt), woods), land), cut))| {
         let wy = oy + fy as i32 * z;
-        if ys.contains(&fy) {
+        // (Beyond the map: all of a row above or below it, and a row's ends.)
+        let xs = if ys.contains(&fy) { xs.clone() } else { 0..0 };
+        for (from, to) in [(0, xs.start), (xs.end, fw)] {
+            dark.fill(row, fy, (from, to));
+            for mask in [&mut *dirt, &mut *woods, &mut *land] {
+                mask[from..to].fill(0);
+            }
+        }
+        if !xs.is_empty() {
             let (x, y) = (ox + xs.start as i32 * z + z / 2, wy + z / 2);
             w.height_row(x, y, z, &mut hill[xs.clone()]);
             w.height_row(x - 12, y - 12, z, &mut north[xs.clone()]);
             w.height_row(x + 12, y + 12, z, &mut south[xs.clone()]);
         }
-        for (fx, px) in row.iter_mut().enumerate() {
+        for (fx, px) in row.iter_mut().enumerate().take(xs.end).skip(xs.start) {
             let wx = ox + fx as i32 * z;
             // Sample the middle of the block this framebuffer pixel covers.
             let (sx, sy) = (wx + z / 2, wy + z / 2);
-            if sx < 0 || sy < 0 || sx >= size || sy >= size {
-                let v = 14 + (hash2(fx as u32, fy as u32, 3) & 3) as u8;
-                *px = [v, v - 2, v, 255];
-                (dirt[fx], woods[fx], land[fx]) = (0, 0, 0);
-                continue;
-            }
             let wear = if z == 1 {
                 w.wear[sy as usize * w.size + sx as usize]
             } else {
@@ -1065,6 +1463,11 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
                     M_YARD => (255, 0),
                     // (A kitchen garden's beds dug earth, its plants drawn on it.)
                     C_GARDEN | M_GARDEN => (255, if snowed { 20 } else { 0 }),
+                    // (Near, a field's crop of any kind and age is tilled
+                    // soil, 9, its plants drawn on it one by one; stubble
+                    // 12 as ever. From `FIELD_ZOOM` out, each its tiled
+                    // picture: `field_of`.)
+                    c if z < crate::config::FIELD_ZOOM && is_crop(c) => (dirt_of(w.ground[i], wear), if snowed { 20 } else { 9 }),
                     c if cut[fx] == 2 && strip_cover(c) => (0, if c == M_MOAT { 8 } else { 7 }),
                     c => (dirt_of(w.ground[i], wear), if snowed { 20 } else { field_of(c).unwrap_or_else(|| land_of(w.ground[i])) }),
                 };
@@ -1076,7 +1479,8 @@ fn world_pass(w: &World, cam: &Camera, pal: &Pal, noise: &[u8], flicker: u32, gu
 
 /// Painted, the buildings in view drawn as pictures (`pictures::placed`):
 /// where each lies, and its footprint's pixels in the frame (`cut`, 1; a
-/// site's, all of it, 3).
+/// site's, all of it, 3). At the nearest view the pixels of the things by
+/// their doors the window paints (`whole_things`) too, 4.
 fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut [u8], placed: &mut Vec<pictures::Placed>) {
     cut.fill(0);
     let (ox, oy) = cam.origin(fw, fh);
@@ -1090,19 +1494,184 @@ fn painted_buildings(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &
             continue;
         }
         placed.push(p);
+        // (Kept, a tile's own masks say where: `kept::Kept`.)
+        if cut.is_empty() {
+            continue;
+        }
         // (Its work floor - a yard - stays the frame's, with what stands on
         // it; a site's is site.)
         let site = p.built < 1.0;
         let yard = b.pose.floor_part().map(|k| b.pose.parts()[k]).filter(|_| !site);
+        let slots = b.slots();
         b.pose.pixels(0.0, |x, y, u, v| {
             if yard.is_some_and(|f| f.holds(u, v, 0.0)) {
                 return;
             }
             let (fx, fy) = ((x - ox).div_euclid(z), (y - oy).div_euclid(z));
             if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
-                cut[fy as usize * fw + fx as usize] = if site { 3 } else { 1 };
+                // (Ash of its own plan - a fire's bed, a forge's soot - is
+                // the picture's, 5; ash a fire has left stays the frame's.)
+                let own_ash = !site && game.world.inside(x, y) && game.world.cover[game.world.idx(x as usize, y as usize)] == M_ASH && b.pose.own_ash(b.style, slots, u, v);
+                cut[fy as usize * fw + fx as usize] = if site { 3 } else if own_ash { 5 } else { 1 };
             }
         });
+    }
+    if cut.is_empty() || z != 1 {
+        return;
+    }
+    for b in game.buildings.iter().flatten() {
+        let reach = b.pose.reach_all() + 2.0;
+        if b.pose.x + reach < ox as f32 || b.pose.x - reach > x1 || b.pose.y + reach < oy as f32 || b.pose.y - reach > y1 {
+            continue;
+        }
+        whole_things(&game.world, &b.pose, |_, _, px| {
+            for &(x, y) in px {
+                let (fx, fy) = (x - ox, y - oy);
+                if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
+                    cut[fy as usize * fw + fx as usize] = 4;
+                }
+            }
+        });
+        // (A rail's sides painted whole, `whole_rails`: their pixels open.)
+        let mut whole = [true; 5];
+        b.pose.rails(|x, y, _, _, side, _| {
+            whole[side as usize] &= game.world.inside(x, y) && RAIL_COVER.contains(&game.world.cover[game.world.idx(x as usize, y as usize)]);
+        });
+        b.pose.rails(|x, y, _, _, side, _| {
+            let (fx, fy) = (x - ox, y - oy);
+            if whole[side as usize] && fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh {
+                cut[fy as usize * fw + fx as usize] = 5;
+            }
+        });
+    }
+}
+
+/// Calls `f(thing, across, pixels)` for each thing by a building's door
+/// (`Pose::yard_things`), each of a farm's hives and a smithy's anvil
+/// (`Pose::anvil`) that stands whole on the map - every pixel of it as it
+/// was stamped, none left out for a door's cell or under another building,
+/// a farm's hives once set out: what it is, whether its long side lies
+/// along the building's v, and its pixels.
+fn whole_things(w: &World, pose: &Pose, mut f: impl FnMut(Thing, bool, &[(i32, i32)])) {
+    let stamped = |x: i32, y: i32, m: &[u8]| w.inside(x, y) && m.contains(&w.cover[y as usize * w.size + x as usize]);
+    // (Each pixel: its thing's number, the thing, which way, where, whether stamped.)
+    let mut all: Vec<(u16, Thing, bool, (i32, i32), bool)> = Vec::new();
+    pose.yard_things(|x, y, m, piece| {
+        if let Some(p) = piece {
+            all.push((p.n, p.thing, p.across, (x, y), stamped(x, y, &[m])));
+        }
+    });
+    if pose.kind == Kind::Farm {
+        let mut k = 0u16;
+        pose.hives(|x, y, _| {
+            all.push((u16::MAX - 4 + k / 9, Thing::Hive, false, (x, y), stamped(x, y, &[M_HIVE, M_HIVE + 1])));
+            k += 1;
+        });
+    }
+    pose.anvil(|x, y| all.push((u16::MAX, Thing::Anvil, pose.yard_turned(), (x, y), stamped(x, y, &[M_ORE]))));
+    pose.mushroom_racks(|x, y| all.push((u16::MAX - 5, Thing::MushroomRacks, false, (x, y), stamped(x, y, &[M_FRAME, M_LOGS, M_LIME, M_RUST, M_YARD]))));
+    pose.floor_things(|x, y, n, thing, across, m| all.push((u16::MAX - 20 + n, thing, across, (x, y), stamped(x, y, m))));
+    let mut px = Vec::new();
+    for run in all.chunk_by(|a, b| a.0 == b.0) {
+        if run.iter().all(|p| p.4) {
+            px.clear();
+            px.extend(run.iter().map(|p| p.3));
+            f(run[0].1, run[0].2, &px);
+        }
+    }
+}
+
+/// Painted, at the nearest view: the things by the doors in view and the
+/// smithies' anvils (`whole_things`), each its picture over the hole the
+/// frame leaves for it (`cut` 4) - in the middle of its pixels, its long
+/// side along theirs and as long as `Pose::yard` stamps it, a little more
+/// (`figure::THING`).
+fn things_pass(game: &Game, cam: &Camera, (fw, fh): (usize, usize), out: &mut Vec<figure::Beast>) {
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let (ox, oy) = cam.origin(fw, fh);
+    let (x1, y1) = ((ox + fw as i32 * cam.zoom) as f32, (oy + fh as i32 * cam.zoom) as f32);
+    for b in game.buildings.iter().flatten() {
+        let p = &b.pose;
+        let reach = p.reach_all() + 2.0;
+        if p.x + reach < ox as f32 || p.x - reach > x1 || p.y + reach < oy as f32 || p.y - reach > y1 {
+            continue;
+        }
+        whole_things(&game.world, p, |thing, across, px| {
+            let n = px.len() as f32;
+            let (sx, sy) = px.iter().fold((0.0, 0.0), |(sx, sy), &(x, y)| (sx + x as f32 + 0.5, sy + y as f32 + 0.5));
+            // Its look; how many pixels long `Pose::yard` stamps it (a bench
+            // or a seat a pixel wide, as many as it has); how much of the
+            // picture's width its plan fills (`tools/people_plans.py`, of
+            // 128); the rack turned round, its pole by the house; a dark
+            // bench darker, an alehouse's table warmer than its pale picture.
+            let (pick, long, wide, turn, load) = match thing {
+                Thing::Barrel => (figure::GOOD_BARREL, 2.0, 108.0, 0.0, None),
+                Thing::WaterBarrel => (figure::GOOD_BARREL, 3.0, 108.0, 0.0, None),
+                Thing::Crate => (figure::GOOD_CRATE, 3.0, 108.0, 0.0, None),
+                Thing::StoneCrate => (figure::GOOD_OPEN_CRATE, 3.0, 108.0, 0.0, Some(figure::STONE_LOAD)),
+                Thing::Basket => (figure::GOOD_BASKET, 3.0, 108.0, 0.0, None),
+                Thing::Bench => (figure::THING_BENCH, n, 120.0, 0.0, None),
+                Thing::DarkBench => (figure::THING_BENCH, n, 120.0, 0.0, Some([84, 62, 44])),
+                Thing::WashingLine => (figure::THING_WASHING, 9.0, 120.0, 0.0, None),
+                Thing::HayBale => (figure::THING_HAY, 2.0, 76.0, 0.0, None),
+                Thing::Trough => (figure::THING_TROUGH, 6.0, 120.0, 0.0, None),
+                Thing::Woodpile => (figure::THING_WOODPILE, 12.0, 128.0, 0.0, None),
+                Thing::ChoppingBlock => (figure::THING_BLOCK, 3.0, 104.0, 0.0, None),
+                Thing::Hive => (figure::THING_HIVE, 3.0, 104.0, 0.0, None),
+                Thing::AleTable => (figure::THING_TABLE, 4.0, 124.0, 0.0, Some([130, 96, 64])),
+                Thing::LogSeat => (figure::THING_SEAT, n, 120.0, 0.0, None),
+                Thing::SmokingRack => (figure::THING_RACK, 7.0, 120.0, PI, None),
+                Thing::Anvil => (figure::THING_ANVIL, 2.0, 120.0, 0.0, None),
+                Thing::MushroomRacks => (figure::THING_MUSHROOM_RACKS, 13.0, 117.0, PI, None),
+                Thing::Quench => (figure::THING_TROUGH, 4.0, 120.0, 0.0, None),
+                Thing::Coal => (figure::GOOD_HEAP, 2.0, 112.0, 0.0, Some(load_tone(Cargo::Coal))),
+                Thing::ToolRack => (figure::THING_TOOL_RACK, 5.0, 120.0, 0.0, None),
+                Thing::Grindstone => (figure::THING_GRINDSTONE, 3.0, 112.0, 0.0, None),
+                Thing::MailStand => (figure::THING_MAIL_STAND, 1.0, 100.0, 0.0, None),
+                Thing::OreHeap => (figure::GOOD_HEAP, 2.0, 112.0, 0.0, Some(load_tone(Cargo::IronOre))),
+                Thing::Slag => (figure::GOOD_HEAP, 2.0, 112.0, 0.0, Some([104, 98, 92])),
+            };
+            let heading = p.dy.atan2(p.dx) - if across { FRAC_PI_2 } else { 0.0 } + turn;
+            let scale = (long + 0.3) * 128.0 / wide;
+            out.push(figure::Beast { x: sx / n, y: sy / n, heading, kind: figure::THING, pick, scale, load, lift: 0.0, club: 0.0 });
+        });
+        // Its rails (`whole_rails`): a painted strip along each straight
+        // side, as long and as thick as the frame's pixels of it.
+        whole_rails(&game.world, p, |split, (u0, u1), (v0, v1)| {
+            let (along_u, (along, across)) = if u1 - u0 >= v1 - v0 { (true, (u1 - u0, v1 - v0)) } else { (false, (v1 - v0, u1 - u0)) };
+            let (x, y) = p.world((u0 + u1) / 2.0, (v0 + v1) / 2.0);
+            let (ax, ay) = if along_u { p.world(1.0, 0.0) } else { p.world(0.0, 1.0) };
+            let heading = (ay - p.y).atan2(ax - p.x);
+            out.push(figure::Beast { x, y, heading, kind: figure::RAIL, pick: split as u8, scale: across + 1.0, load: None, lift: along + 1.0, club: 0.0 });
+        });
+    }
+}
+
+/// What the frame stamps as a rail of a yard or a work floor
+/// (`Pose::rails`).
+const RAIL_COVER: [u8; 6] = [M_PLANK, M_PLANK + 1, M_PLANK + 2, M_FRAME, M_LOGS, M_STAKE];
+
+/// Calls `f(split, (u0, u1), (v0, v1))` for each straight side of a yard's
+/// or a work floor's rail (`Pose::rails`) whose pixels all lie on the map
+/// as stamped (none charred or under another building): which rail, and
+/// how far its pixels' middles reach in the building's terms.
+fn whole_rails(w: &World, pose: &Pose, mut f: impl FnMut(bool, (f32, f32), (f32, f32))) {
+    let mut sides: [(bool, bool, [f32; 4]); 5] = [(true, false, [f32::MAX, f32::MIN, f32::MAX, f32::MIN]); 5];
+    let mut any = false;
+    pose.rails(|x, y, u, v, side, split| {
+        let s = &mut sides[side as usize];
+        s.0 &= w.inside(x, y) && RAIL_COVER.contains(&w.cover[y as usize * w.size + x as usize]);
+        s.1 = split;
+        s.2 = [s.2[0].min(u), s.2[1].max(u), s.2[2].min(v), s.2[3].max(v)];
+        any = true;
+    });
+    if !any {
+        return;
+    }
+    for &(whole, split, [u0, u1, v0, v1]) in &sides {
+        if whole && u0 <= u1 {
+            f(split, (u0, u1), (v0, v1));
+        }
     }
 }
 
@@ -1116,11 +1685,15 @@ fn painted_strips(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut
     let z = cam.zoom;
     let (x0, y0, x1, y1) = (ox as f32 - 16.0, oy as f32 - 16.0, (ox + fw as i32 * z) as f32 + 16.0, (oy + fh as i32 * z) as f32 + 16.0);
     let mut mark = |x: i32, y: i32| {
+        if cut.is_empty() {
+            return;
+        }
         let (fx, fy) = ((x - ox).div_euclid(z), (y - oy).div_euclid(z));
         if fx >= 0 && fy >= 0 && (fx as usize) < fw && (fy as usize) < fh && cut[fy as usize * fw + fx as usize] == 0 {
             cut[fy as usize * fw + fx as usize] = 2;
         }
     };
+    let turrets: Vec<(f32, f32)> = game.lines.iter().flatten().flat_map(|l| l.corners.iter().map(|c| (c.x, c.y))).filter(|c| c.0 > x0 - 16.0 && c.0 < x1 + 16.0 && c.1 > y0 - 16.0 && c.1 < y1 + 16.0).collect();
     for (i, l) in game.lines.iter().enumerate() {
         let Some(l) = l else { continue };
         if !l.samples.iter().any(|p| p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) {
@@ -1129,15 +1702,22 @@ fn painted_strips(game: &Game, cam: &Camera, (fw, fh): (usize, usize), cut: &mut
         if l.kind != Kind::Moat {
             strips.push(Strip::Line(i as u16));
         }
+        // (A corner's turret is the frame's: the strip is only as wide as
+        // the wall, and a round turret is not a length of it. Any wall's:
+        // where a wall's end sits on this one, the turret is that wall's.)
+        let turret = |x: u16, y: u16| turrets.iter().any(|c| (x as f32 + 0.5 - c.0).hypot(y as f32 + 0.5 - c.1) <= crate::config::TURRET_R);
         for b in l.sections.iter().filter_map(|&b| game.buildings.get(b as usize)?.as_ref()).filter(|b| b.built) {
             for &(x, y, ..) in b.line.as_deref().map_or(&[][..], |p| &p.px) {
-                mark(x as i32, y as i32);
+                if !turret(x, y) {
+                    mark(x as i32, y as i32);
+                }
             }
         }
     }
     for (i, b) in game.buildings.iter().enumerate() {
-        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Bridge) else { continue };
-        let reach = b.pose.span as f32 + 9.0;
+        // (A stone bridge is the frame's: the strip is a wooden one's planks.)
+        let Some(b) = b.as_ref().filter(|b| b.built && b.kind() == Kind::Bridge && b.style != crate::sim::building::STONE_BRIDGE) else { continue };
+        let reach = b.pose.radius();
         if b.pose.x + reach < x0 || b.pose.x - reach > x1 || b.pose.y + reach < y0 || b.pose.y - reach > y1 {
             continue;
         }
@@ -1263,6 +1843,10 @@ fn cracks_pass(w: &World, cam: &Camera, frame: &mut Frame) {
     const WIDE: f32 = 0.45;
     let (fw, fh) = (frame.w, frame.h);
     let margin = (LONGEST / cam.zoom as f32).ceil() as i32 + 1;
+    // Zoomed out, a frame pixel to every `z` world pixels across: a pit
+    // looked at there, a fissure marked every `z`th step, its dark as deep
+    // as `z` marks laid over each other (2026-12-06: 15 ms a frame at 1:8).
+    let z = cam.zoom.max(1);
     let open_ground = |x: i32, y: i32| {
         w.inside(x, y) && {
             let i = w.idx(x as usize, y as usize);
@@ -1288,8 +1872,8 @@ fn cracks_pass(w: &World, cam: &Camera, frame: &mut Frame) {
             let wall: [Rgb; 2] = if crystal { [[104, 102, 108], [70, 70, 78]] } else { [[92, 64, 34], [62, 43, 24]] };
             let crust: [Rgb; 3] = if crystal { [[176, 226, 255], [112, 178, 240], [64, 110, 196]] } else { [[236, 212, 76], [208, 178, 52], [168, 132, 44]] };
             let reach = SULPHUR_PIT as i32 + 4;
-            for dy in -reach..=reach {
-                for dx in -reach..=reach {
+            for dy in (-reach..=reach).step_by(z as usize) {
+                for dx in (-reach..=reach).step_by(z as usize) {
                     let (px, py) = (x.floor() as i32 + dx, y.floor() as i32 + dy);
                     if !open_ground(px, py) {
                         continue;
@@ -1341,7 +1925,13 @@ fn cracks_pass(w: &World, cam: &Camera, frame: &mut Frame) {
                 }
                 px += heading.cos();
                 py += heading.sin();
-                let alpha = (dark * (236.0 - 96.0 * step as f32 / long)) as u32;
+                if step % z as u32 != 0 {
+                    continue;
+                }
+                let mut alpha = (dark * (236.0 - 96.0 * step as f32 / long)) as u32;
+                if z > 1 {
+                    alpha = (255.0 * (1.0 - (1.0 - alpha as f32 / 255.0).powi(z))) as u32;
+                }
                 marks.push((px.floor() as i32, py.floor() as i32, alpha));
                 if main && (step as f32) < long * WIDE {
                     marks.push(((px - heading.sin()).floor() as i32, (py + heading.cos()).floor() as i32, alpha));
@@ -1390,26 +1980,52 @@ const CLOUD_DRIFT: (f32, f32) = (0.06, 0.024);
 /// The shadows of clouds drifting over the land: soft-edged patches of shade
 /// on everything, in a pattern laid over the whole world that moves on with
 /// the clock. The more cloud, the more shade; none at night or in the rain.
-fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut Frame) {
+/// The clouds' shadows, if any fall in this view: how far they have
+/// drifted (x, y), where in the noise their edge is and how deep their shade.
+pub fn clouds(game: &Game, cam: &Camera, pal: &Pal) -> Option<[f32; 4]> {
     if cam.zoom > 4 || pal.cloud < 0.02 || pal.daylight < 0.05 {
-        return;
+        return None;
     }
     // The whole pattern glides one way, as a piece: a cloud keeps its shape
     // and moves on across the land, out of sight and off the map.
-    let (drift_x, drift_y) = (game.clock.tick as f32 * CLOUD_DRIFT.0, game.clock.tick as f32 * CLOUD_DRIFT.1);
+    Some([game.clock.tick as f32 * CLOUD_DRIFT.0, game.clock.tick as f32 * CLOUD_DRIFT.1, 250.0 - pal.cloud * 130.0, 0.2 * pal.daylight])
+}
+
+/// How much of the light the clouds leave at world (wx, wy), of 1
+/// (`clouds`' drift, edge and depth; as `clouds_pass`, not dithered).
+pub fn cloud_shade(noise: &[u8], [drift_x, drift_y, edge, depth]: [f32; 4], wx: f32, wy: f32) -> f32 {
+    let cell = |v: f32| (v as i32 & (NOISE as i32 - 1)) as usize;
+    let (cx, cy) = (wx - drift_x, wy - drift_y);
+    let v = noise[cell(cy * 0.25) * NOISE + cell(cx * 0.25)] as f32 * 0.6 + noise[cell(cy * 0.1) * NOISE + cell(cx * 0.1)] as f32 * 0.4;
+    1.0 - depth * crate::rng::smoothstep(edge - 14.0, edge + 14.0, v)
+}
+
+/// The clouds' noise (`NOISE` across, tiling), for the window's shader.
+pub const CLOUD_NOISE: usize = NOISE;
+
+fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut Frame) {
+    let Some([drift_x, drift_y, edge, depth]) = clouds(game, cam, pal) else { return };
     let (ox, oy) = cam.origin(frame.w, frame.h);
     let z = cam.zoom as f32;
-    let edge = 250.0 - pal.cloud * 130.0;
-    let depth = 0.2 * pal.daylight;
     let fw = frame.w;
+    // (A tracked frame: only what is drawn on it, in the squares drawn on.)
+    let (across, marks) = (frame.squares().0, frame.marks.clone());
     // (The noise's place for a coordinate: it tiles, NOISE across.)
     let cell = |v: f32| (v as i32 & (NOISE as i32 - 1)) as usize;
-    frame.px.par_chunks_mut(fw).enumerate().for_each(|(fy, row)| {
+    // (No shadow falls on the dark beyond the map's edges: `Beyond`.)
+    let (xs, ys) = on_map(cam, game.world.size, fw, frame.h);
+    frame.px.par_chunks_mut(fw).enumerate().skip(ys.start).take(ys.len()).with_min_len(rows_at_once(fw)).for_each(|(fy, row)| {
+        if !marks.is_empty() && marks[(fy / MARK) * across..][..across].iter().all(|&m| m == 0) {
+            return;
+        }
         let wy = oy as f32 + (fy as f32 + 0.5) * z;
         // (The two rows of the noise this row of the frame runs along.)
         let cy = wy - drift_y;
         let (fine, broad) = (&noise[cell(cy * 0.25) * NOISE..][..NOISE], &noise[cell(cy * 0.1) * NOISE..][..NOISE]);
-        for (fx, p) in (0u32..).zip(row.iter_mut()) {
+        for (fx, p) in (xs.start as u32..).zip(row[xs.clone()].iter_mut()) {
+            if !marks.is_empty() && p[3] == 0 {
+                continue;
+            }
             let wx = ox as f32 + (fx as f32 + 0.5) * z;
             let cx = wx - drift_x;
             let v = fine[cell(cx * 0.25)] as f32 * 0.6 + broad[cell(cx * 0.1)] as f32 * 0.4;
@@ -1438,7 +2054,7 @@ fn clouds_pass(game: &Game, cam: &Camera, pal: &Pal, noise: &[u8], frame: &mut F
 /// (`load_colour`), the more of it the bigger - two to six pixels across -
 /// gathered round its middle, the most first, with a shadow to the
 /// south-east.
-fn stacks_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+fn stacks_pass(game: &Game, cam: &Camera, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -1455,6 +2071,16 @@ fn stacks_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         for (k, &(n, cargo)) in goods.iter().take(PLACES.len()).enumerate() {
             let side = ((n as f32).sqrt().round() as i32).clamp(2, 6);
             let (ox, oy) = PLACES[k];
+            // (Painted, a heap of the good's picture - loose for what is
+            // tipped out, else sacks and crates - tinted to it; `GOOD`.)
+            if let Some(out) = beasts.as_deref_mut() {
+                let shape = match good_look(cargo) {
+                    figure::GOOD_HEAP | figure::GOOD_LOGS | figure::GOOD_STONE => good_look(cargo),
+                    _ => figure::GOOD_PILE,
+                };
+                out.push(figure::Beast { x: b.pose.x + ox, y: b.pose.y + oy, heading: k as f32 * 1.3, kind: figure::GOOD, pick: shape, scale: side as f32 + 0.6, load: Some(load_tone(cargo)), lift: 0.0, club: 0.0 });
+                continue;
+            }
             let (x0, y0) = (b.pose.x + ox - side as f32 / 2.0, b.pose.y + oy - side as f32 / 2.0);
             for dy in 0..=side {
                 for dx in 0..=side {
@@ -1478,7 +2104,7 @@ fn stacks_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
 }
 
-fn piles_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+fn piles_pass(game: &Game, cam: &Camera, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     use crate::sim::building::Count;
     if cam.zoom > 2 {
         return;
@@ -1520,6 +2146,12 @@ fn piles_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
                     p.cargo
                 };
                 let (x, y) = b.pose.yard_point((u, v));
+                // (Painted, each its picture a little larger than its pixel,
+                // so a pile's lie against each other: `GOOD`; no snow.)
+                if let Some(out) = beasts.as_deref_mut() {
+                    out.push(figure::Beast { x, y, heading: b.pose.dy.atan2(b.pose.dx), kind: figure::GOOD, pick: good_look(cargo), scale: 1.5, load: Some(load_tone(cargo)), lift: 0.0, club: 0.0 });
+                    continue;
+                }
                 let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
                 // (Snow lying on the top of the pile.)
                 let snow_top = snowed && (k / p.cols as usize == 0 || k + p.cols as usize >= n);
@@ -1529,13 +2161,14 @@ fn piles_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
 }
 
-fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+fn yards_pass(game: &Game, cam: &Camera, painted: bool, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
     // A mine's track from the shaft door to the ore yard: two rails on
     // sleepers.
-    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().vein().is_some()) {
+    // (A stone quarry has none: its derrick lifts the blocks out.)
+    for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind().vein().is_some() && b.kind() != Kind::Mine) {
         let [a, z] = b.kind().track();
         let len = (z.0 - a.0).hypot(z.1 - a.1);
         let (tu, tv) = ((z.0 - a.0) / len, (z.1 - a.1) / len);
@@ -1556,7 +2189,8 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
     }
     // Felled wood lying at a building, waiting to be fetched (or for its
     // builders): logs stacked beside the door, a row for every three.
-    for b in game.buildings.iter().flatten().filter(|b| b.felled > 0) {
+    // (Painted, the painting's.)
+    for b in game.buildings.iter().flatten().filter(|b| b.felled > 0 && !painted) {
         let rows = (b.felled as u32).div_ceil(3).min(6) as i32;
         let front = b.kind().front();
         for row in 0..rows {
@@ -1601,11 +2235,18 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
                 square += 1;
             }
         }
+        let heading = b.pose.dy.atan2(b.pose.dx);
         for (square, full, cargo) in heaps {
             let (u0, v0) = at(square);
             // (Over the square's seven pixels, in the sizes that come out
             // round: a small heap, a middling one, the square full.)
             let r = if full < 0.25 { 1.5 } else if full < 0.6 { 2.3 } else { 3.2 };
+            // (Painted, the loose heap's picture tinted to it: `GOOD`.)
+            if let Some(out) = beasts.as_deref_mut() {
+                let (x, y) = b.pose.world(u0 + 3.0, v0 + 3.0);
+                out.push(figure::Beast { x, y, heading: heading + square as f32, kind: figure::GOOD, pick: figure::GOOD_HEAP, scale: 2.0 * r + 0.8, load: Some(load_tone(cargo)), lift: 0.0, club: 0.0 });
+                continue;
+            }
             for dv in 0..7 {
                 for du in 0..7 {
                     let (a, c) = (du as f32 - 3.0, dv as f32 - 3.0);
@@ -1640,6 +2281,12 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         for (square, c, cargo) in crates {
             let (u0, v0) = at(square);
             let (cu, cv) = (u0 + (c % 2) as f32 * 4.0, v0 + (c / 2) as f32 * 4.0);
+            // (Painted, an open crate, the good inside it: `GOOD`.)
+            if let Some(out) = beasts.as_deref_mut() {
+                let (x, y) = b.pose.world(cu + 1.0, cv + 1.0);
+                out.push(figure::Beast { x, y, heading, kind: figure::GOOD, pick: figure::GOOD_OPEN_CRATE, scale: 3.4, load: Some(load_tone(cargo)), lift: 0.0, club: 0.0 });
+                continue;
+            }
             for dv in 0..3 {
                 for du in 0..3 {
                     let colour = if du == 1 && dv == 1 {
@@ -1660,8 +2307,12 @@ fn yards_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
 
 /// A charcoal kiln, drawn over its bare earth: the wood stacked as high as
 /// it is filled; once lit, a dark mound of earth over it with embers
-/// breathing through; burned out, a heap of coal waiting for carts.
-fn kilns_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+/// breathing through; burned out, a heap of coal waiting for carts. At the
+/// nearest view with the painting on (`beasts`), the painting's - the wood
+/// stack's and the mound's pictures, the coal a loose heap tinted to it, as
+/// wide as the frame's (2026-12-08, the owner: "charcol burner its texture
+/// is not up to date").
+fn kilns_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -1675,6 +2326,20 @@ fn kilns_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             (8.5 * (b.input as f32 / KILN_WOOD as f32).sqrt(), false)
         };
         if r < 1.0 {
+            continue;
+        }
+        if let Some(out) = beasts.as_deref_mut() {
+            let (x, y) = b.pose.world(0.0, -17.0);
+            let (pick, load) = if burning {
+                (figure::THING_KILN_MOUND, None)
+            } else if b.stored > 0 {
+                (figure::GOOD_HEAP, Some(load_tone(Cargo::Coal)))
+            } else {
+                (figure::THING_KILN_WOOD, None)
+            };
+            // (Each its own way round, as the building stands.)
+            let heading = b.pose.dy.atan2(b.pose.dx);
+            out.push(figure::Beast { x, y, heading, kind: figure::GOOD, pick, scale: 2.0 * r + 0.6, load, lift: 0.0, club: 0.0 });
             continue;
         }
         let ri = r.ceil() as i32;
@@ -1697,6 +2362,44 @@ fn kilns_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 let (x, y) = b.pose.world(u, v - 17.0);
                 let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
                 frame.put(fx, fy, colour);
+            }
+        }
+    }
+}
+
+/// The summoner camps (danger-plan.md, the owner, 2026-12-07: "a marker
+/// for these summoner camps so that they can be detected"), over the fog:
+/// a ring of the necromancers' green round each, slowly pulsing, and each
+/// necromancer's staff light - asleep at the camp or up - so the camp
+/// shows from the first day wherever it lies.
+fn summoners_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+    const GREEN: Rgb = [150, 255, 160];
+    let z = cam.zoom.max(1) as f32;
+    let pulse = (0.5 + 0.5 * (time * 2.0).sin()) * 0.4 + 0.6;
+    for l in game.lairs.iter().filter(|l| l.summoner) {
+        let (cx, cy) = cam.to_frame(frame.w, frame.h, l.at.0, l.at.1);
+        let r = (40.0 / z).max(5.0);
+        if (cx as f32) < -r || (cy as f32) < -r || cx as f32 > frame.w as f32 + r || cy as f32 > frame.h as f32 + r {
+            continue;
+        }
+        // (Dashed: twelve arcs, a gap between each.)
+        let steps = (r * 6.0) as i32;
+        for k in 0..steps {
+            let a = k as f32 / steps as f32 * std::f32::consts::TAU;
+            if (k * 24 / steps) % 2 == 1 {
+                continue;
+            }
+            frame.blend(cx + (a.cos() * r).round() as i32, cy + (a.sin() * r).round() as i32, GREEN, (256.0 * pulse) as u32);
+        }
+        let awake = game.skeletons.iter().filter(|s| l.awake.contains(&s.id));
+        for s in l.asleep.iter().chain(awake).filter(|s| s.kind == crate::sim::dead::DeadKind::Necromancer) {
+            let (fx, fy) = cam.to_frame(frame.w, frame.h, s.x, s.y - 5.0);
+            frame.glow(fx, fy, GREEN);
+            // (Near, a small cross of it.)
+            if z <= 2.0 {
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    frame.blend(fx + dx, fy + dy, GREEN, (160.0 * pulse) as u32);
+                }
             }
         }
     }
@@ -1860,7 +2563,7 @@ fn recoil(game: &Game, hurt: u64, face: u8) -> (i32, i32) {
 /// and a body further out, a single pixel from afar. Anyone under the trees
 /// is hidden by the canopy.
 /// The dead: bare bone, a rusted blade swung at whatever they strike.
-fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<figure::Painted>>, frame: &mut Frame) {
+fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<figure::Painted>>, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
     // (Those asleep in their lairs stand still.)
@@ -1875,19 +2578,44 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<
         let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
         let back = recoil(game, s.hurt, face);
         let (fx, fy) = (fx + back.0, fy + back.1);
+        // Painted at the nearest view (2026-12-07): the hound, the bloated
+        // dead, the crow and the giant each its picture, turned to where it
+        // looks (`figure::Beast`), instead of the frame's pixels.
+        let heading = if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) };
+        let near = 4 / z >= 4;
+        let mut beast = |kind: u8, pick: u8, (ox, oy): (f32, f32), lift: f32, club: f32| match beasts.as_deref_mut().filter(|_| near) {
+            Some(out) => {
+                out.push(figure::Beast { x: s.x + back.0 as f32 + ox, y: s.y + back.1 as f32 + oy, heading, kind, pick, scale: 1.0, load: None, lift, club });
+                true
+            }
+            None => false,
+        };
         if s.kind == crate::sim::dead::DeadKind::Crow {
             let beat = ((time + (hash2(s.id, 0, 31) & 255) as f32 / 64.0) * 7.0) as u32;
-            draw_carrion_crow(frame, fx, fy, face, beat % 2 == 0, s.striking || s.low > 0, z);
+            let pecking = s.striking || s.low > 0;
+            // (Its wings folded as it drops to peck, a pixel over the ground.)
+            if !beast(figure::CROW, (beat % 2 == 1 || pecking) as u8, (0.0, 0.0), if pecking { 1.0 } else { crate::config::CROW_LIFT as f32 }, 0.0) {
+                draw_carrion_crow(frame, fx, fy, face, beat % 2 == 0, pecking, z);
+            }
             continue;
         }
         if s.kind == crate::sim::dead::DeadKind::Bloated {
-            let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 2.0) as u32;
-            draw_bloated(frame, fx, fy, step, z);
+            let at = (time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 2.0;
+            // (Swaying from side to side as it lumbers: the frame's pixel
+            // to the side and back, smoothly.)
+            let sway = 0.5 - 0.5 * (at * std::f32::consts::PI).cos();
+            if !beast(figure::BLOATED, 0, (sway * -heading.sin(), sway * heading.cos()), 0.0, 0.0) {
+                draw_bloated(frame, fx, fy, at as u32, z);
+            }
             continue;
         }
         if s.kind == crate::sim::dead::DeadKind::Hound {
             let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 8.0) as u32;
-            draw_hound(frame, fx, fy, face, step, s.striking, z);
+            // (Lunging half a pixel as it bites.)
+            let lunge = if s.striking && step % 2 == 0 { 0.5 } else { 0.0 };
+            if !beast(figure::HOUND, 0, (lunge * heading.cos(), lunge * heading.sin()), 0.0, 0.0) {
+                draw_hound(frame, fx, fy, face, step, s.striking, z);
+            }
             continue;
         }
         if s.giant() {
@@ -1895,10 +2623,21 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<
             let swing = crate::config::GIANT_SWING;
             let down = if s.striking { (swing - s.wait) as f32 / (swing / 3) as f32 } else { 0.0 };
             let step = ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * 2.0) as u32;
-            draw_giant(frame, fx, fy, face, down.min(1.0), step, z);
+            if !beast(figure::GIANT, 0, (0.0, 0.0), 0.0, down.min(1.0)) {
+                draw_giant(frame, fx, fy, face, down.min(1.0), step, z);
+            }
             continue;
         }
         let necro = s.kind == crate::sim::dead::DeadKind::Necromancer;
+        // Painted at the nearest view: a plain skeleton, one of the armoured
+        // dead and the necromancer, each its own parts (`figure::Look`).
+        let look = match s.kind {
+            crate::sim::dead::DeadKind::Skeleton => Some(figure::Look::Skeleton),
+            crate::sim::dead::DeadKind::Armoured => Some(figure::Look::Armoured),
+            crate::sim::dead::DeadKind::Necromancer => Some(figure::Look::Necromancer),
+            _ => None,
+        }
+        .filter(|_| painted.is_some() && 4 / z >= 4);
         let (head, body): (Rgb, Rgb) = match s.kind {
             _ if necro => ([206, 200, 182], [78, 52, 98]),
             // Rusted iron: a grey helm, a plate gone brown.
@@ -1907,7 +2646,7 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<
         };
         if necro && 4 / z < 4 {
             frame.put(fx, fy - 2, [150, 255, 160]);
-        } else if necro {
+        } else if necro && look.is_none() {
             // Its staff beside it, a pale green light at the head, flaring
             // while it raises the fallen.
             let (sx, sy) = (fx + if face == 3 { -2 } else { 2 }, fy);
@@ -1930,10 +2669,15 @@ fn dead_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<
             let at = (time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps * 0.6;
             let step = at as u32 % frames;
             let fig = Figure { face, act, step, head, body, load: None, lamp: false, kit: Kit::None };
-            // (Painted, a plain skeleton's own parts, turned to where it looks.)
-            match painted.as_deref_mut().filter(|_| s.kind == crate::sim::dead::DeadKind::Skeleton) {
-                Some(out) => out.push(figure::Painted { x: s.x + back.0 as f32, y: s.y + back.1 as f32, heading: if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) }, t: at.fract(), bones: true, fig }),
-                None => figure::draw(frame, fx, fy, &fig),
+            // (Painted, its own parts, turned to where it looks: the
+            // necromancer in a hood darker than its robe, its staff held
+            // out while it raises the fallen.)
+            match (painted.as_deref_mut(), look) {
+                (Some(out), Some(look)) => {
+                    let fig = if necro { Figure { act: if s.striking { Act::Slash } else { act }, head: [62, 42, 80], kit: Kit::Staff, ..fig } } else { fig };
+                    out.push(figure::Painted { x: s.x + back.0 as f32, y: s.y + back.1 as f32, heading: if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) }, t: at.fract(), look, fig });
+                }
+                _ => figure::draw(frame, fx, fy, &fig),
             }
         } else {
             // Pale against the forest even far off.
@@ -2438,8 +3182,11 @@ fn flames_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 }
 
 /// The soldiers out of doors: swordsmen in iron caps and red, with
-/// sword and shield; bowmen hooded in green, with the bow.
-fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+/// sword and shield; bowmen hooded in green, with the bow. With the
+/// painting on, at the nearest view, each is handed to it instead
+/// (`figure::Painted`, `Look::Soldier`), turned to the very way it goes.
+fn soldiers_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut Vec<figure::Painted>>, frame: &mut Frame) {
+    use figure::{Head, Look};
     use crate::sim::war::Arm;
     let w = &game.world;
     let z = cam.zoom;
@@ -2471,6 +3218,13 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let face = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 0 } else { 2 };
             let back = recoil(game, s.hurt, face);
             let (fx, fy) = (fx + back.0, fy + back.1);
+            // Painted: where it stands, knocked back as the frame's, and
+            // turned to where it goes (or looks).
+            let heading = if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) };
+            let mut put = |fig: Figure, head: Head, armour: u8, t: f32| match painted.as_deref_mut() {
+                Some(out) => out.push(figure::Painted { x: s.x + back.0 as f32, y: s.y + back.1 as f32, heading, t, look: Look::Soldier { head, armour }, fig }),
+                None => figure::draw(frame, fx, fy, &fig),
+            };
             let fighting = s.fought < 16;
             // At a ballista: winding its windlass while it has an aim, no bow.
             let ballista = game.ballista_at(s.x, s.y);
@@ -2481,7 +3235,7 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
                 let act = if cast { Act::Slash } else { Act::Stand };
                 let step = if cast { 1 } else { 0 };
                 let robe = [134 + tint, 34 + tint / 2, 36];
-                figure::draw(frame, fx, fy, &Figure { face, act, step, head: [96, 26, 30], body: robe, load: None, lamp: false, kit: Kit::Spear(false) });
+                put(Figure { face, act, step, head: [96, 26, 30], body: robe, load: None, lamp: false, kit: Kit::Staff }, Head::Hood, 0, 0.0);
                 continue;
             }
             // (Nor a weapon in hand till a recruit has fetched it.)
@@ -2501,8 +3255,14 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             };
             let (frames, fps) = act.frames();
             // In a fight the blow lands on the beat: the thrust out, the arrow loosed.
-            let step = if fighting { 1 } else { ((time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps) as u32 % frames };
-            figure::draw(frame, fx, fy, &Figure { face, act, step, head, body, load: None, lamp: false, kit });
+            let at = (time + (hash2(s.id, 0, 29) & 255) as f32 / 64.0) * fps;
+            let (step, t) = if fighting { (1, 0.0) } else { (at as u32 % frames, at.fract()) };
+            let cap = match s.arm {
+                Arm::Bow => Head::Hood,
+                Arm::Sword => Head::Helm,
+                Arm::Militia => Head::Hair,
+            };
+            put(Figure { face, act, step, head, body, load: None, lamp: false, kit }, cap, s.armour, t);
         } else {
             frame.put(fx, fy - 1, head);
             frame.put(fx, fy, body);
@@ -2510,7 +3270,7 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
     }
 }
 
-fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(Act, Option<Kind>, f32, f32)>, mut painted: Option<&mut Vec<figure::Painted>>, frame: &mut Frame) {
+fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(Act, Option<Kind>, f32, f32)>, mut painted: Option<&mut Vec<figure::Painted>>, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     let w = &game.world;
     let z = cam.zoom;
     let day = game.clock.day();
@@ -2602,7 +3362,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                     let act = match labour {
                         Labour::Hammer => Act::Hammer,
                         Labour::Pump => Act::Pump,
-                        Labour::Grind => Act::Crank,
+                        Labour::Grind | Labour::Winch => Act::Crank,
                         Labour::Saw => Act::Saw,
                         Labour::Stir => Act::Stir,
                         Labour::Scrape => Act::Scrape,
@@ -2654,23 +3414,23 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             // In a bucket line every other one holds a bucket, by turns.
             let bucket = n.state == State::Fire && n.next >= n.path.len() && (n.tx - n.x).hypot(n.ty - n.y) <= 1.0 && ((time * 2.0) as u32 + n.work) % 2 == 0;
             let load = if bucket {
-                Some([96, 140, 180])
+                Some(figure::BUCKET_LOAD)
             } else if n.bundle && n.carry == 0 {
-                Some([198, 170, 120])
+                Some(figure::BUNDLE_LOAD)
             } else if yard_work.is_some_and(|(_, at)| !at) {
                 // A bar to the forge, the hot work to the anvil and trough,
                 // the tool to the rack.
-                Some([150, 92, 70])
+                Some(figure::BAR_LOAD)
             } else {
                 None
             };
             let load = load.or((n.carry > 0).then_some(match n.cargo {
                 Cargo::Wood => figure::WOOD_LOAD,
-                Cargo::Food => [176, 128, 74],
-                Cargo::Meat => [150, 62, 52],
-                Cargo::Fish => [170, 184, 192],
-                Cargo::Leather => [150, 96, 56],
-                Cargo::Stone => [140, 138, 132],
+                Cargo::Food => figure::FOOD_LOAD,
+                Cargo::Meat => figure::MEAT_LOAD,
+                Cargo::Fish => figure::FISH_LOAD,
+                Cargo::Leather => figure::LEATHER_LOAD,
+                Cargo::Stone => figure::STONE_LOAD,
                 _ => [222, 200, 140],
             }));
             let (ox, oy) = if chopping { figure::forward(face) } else { (0, 0) };
@@ -2679,7 +3439,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
             // while shooting.
             let up = game.on_tower(n).is_some();
             let shooting = n.state == State::Shoot;
-            let kit = if up || shooting || (n.bow && matches!(act, Act::Walk | Act::Stand)) { Kit::Bow } else if watch && n.adult(day) { Kit::Sword } else { Kit::None };
+            let kit = if up || shooting || (n.bow && matches!(act, Act::Walk | Act::Stand)) { Kit::Bow } else if watch && n.adult(day) { Kit::Sword } else if yard_work == Some((Labour::Pick, true)) { Kit::Pick } else { Kit::None };
             let act = if shooting || (up && game.skeletons.iter().any(|d| (d.x - n.x).hypot(d.y - n.y) < crate::config::BOW_RANGE * crate::config::TOWER_REACH)) { Act::Shoot } else { act };
             let face = if up || shooting { face_toward(n.look.0 - n.x, n.look.1 - n.y).unwrap_or(face) } else { face };
             let fig = Figure { face, act, step, head, body, load, lamp: watch && !up, kit };
@@ -2689,7 +3449,9 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                     // walk and work.)
                     let (dx, dy) = if up || shooting { (n.look.0 - n.x, n.look.1 - n.y) } else { aim.unwrap_or((0.0, 0.0)) };
                     let heading = if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { figure::heading(face) };
-                    out.push(figure::Painted { x: n.x + sway - (ox * 4) as f32, y: n.y - sway * 0.5 - (oy * 4) as f32, heading, t: at.fract(), bones: false, fig });
+                    // (The watch under an iron cap, as the swordsmen.)
+                    let look = if watch { figure::Look::Soldier { head: figure::Head::Helm, armour: 0 } } else { figure::Look::Villager };
+                    out.push(figure::Painted { x: n.x + sway - (ox * 4) as f32, y: n.y - sway * 0.5 - (oy * 4) as f32, heading, t: at.fract(), look, fig });
                 }
                 None => figure::draw(frame, fx - ox * 4, fy - oy * 4, &fig),
             }
@@ -2704,7 +3466,7 @@ fn people_pass(game: &Game, cam: &Camera, time: f32, dt: f32, beats: &mut Vec<(A
                     Some(Kind::CrystalMine) => Cargo::Crystals,
                     _ => Cargo::Stone,
                 };
-                sprite(frame, cam, n.x + dx / d * 4.0, n.y + dy / d * 4.0, dy.atan2(dx), 5.0, |u, v| hand_cart(u, v, false, Some(ore)));
+                cart(frame, cam, beasts.as_deref_mut(), (n.x + dx / d * 4.0, n.y + dy / d * 4.0, dy.atan2(dx)), figure::HAND_CART, Some(ore));
             }
             // Sparks off the anvil as the hammer comes down, and off the grindstone.
             if matches!(trade, Some(Kind::Smithy | Kind::Weaponsmith)) && yard_work.is_some_and(|(l, at)| at && matches!(l, Labour::Hammer | Labour::Grind)) && step % 2 == 1 {
@@ -2913,7 +3675,7 @@ fn sails_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 
 /// The fishers' boats: one for each fisher out, rowing slowly about the
 /// water off the pier. Only to look at.
-fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+fn boats_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -2929,7 +3691,11 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         crew.sort_by_key(|n| n.id);
     }
     // A boat nine pixels long along its heading, the fisher amidships if manned;
-    // under a bridge, hidden by its deck (the owner, 2026-12-01).
+    // under a bridge, hidden by its deck (the owner, 2026-12-01). At the
+    // nearest view with the painting on, the painting's (`figure::BOAT`;
+    // 2026-12-07), but with its middle under a bridge the frame's still (a
+    // boat moored at a fishery lies across the edge of its deck: painted,
+    // over it).
     let put = |frame: &mut Frame, px: f32, py: f32, c: [u8; 3]| {
         let (px, py) = (px.round() as i32, py.round() as i32);
         let (wx, wy) = cam.to_world(frame.w, frame.h, px, py);
@@ -2937,9 +3703,14 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             frame.put(px, py, c);
         }
     };
-    let boat = |frame: &mut Frame, x: f32, y: f32, a: f32, manned: bool| {
-        let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
+    let bridged = |x: f32, y: f32| w.inside(x as i32, y as i32) && is_bridge(w.cover[w.idx(x as usize, y as usize)]);
+    let boat = |frame: &mut Frame, out: Option<&mut Vec<figure::Beast>>, x: f32, y: f32, a: f32, manned: bool| {
         let (hx, hy) = (a.cos(), a.sin());
+        if let Some(out) = out.filter(|_| (-1..=1).all(|k| !bridged(x + hx * k as f32, y + hy * k as f32))) {
+            out.push(figure::Beast { x, y, heading: a, kind: figure::BOAT, pick: manned as u8, scale: 1.0, load: None, lift: 0.0, club: 0.0 });
+            return;
+        }
+        let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
         let (sx, sy) = (-hy, hx);
         for k in -4i32..=4 {
             let (bx, by) = (fx as f32 + hx * k as f32, fy as f32 + hy * k as f32);
@@ -2984,7 +3755,10 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             for k in 0..b.kind().jobs() as usize {
                 let (x, y) = b.pose.world(if k % 2 == 0 { -13.0 } else { 13.0 }, 12.0 + (k / 2) as f32 * 4.0);
                 if land(x, y) {
-                    upturned(frame, cam, x, y, heading);
+                    match beasts.as_deref_mut() {
+                        Some(out) => out.push(figure::Beast { x, y, heading, kind: figure::UPTURNED, pick: 0, scale: 1.0, load: None, lift: 0.0, club: 0.0 }),
+                        None => upturned(frame, cam, x, y, heading),
+                    }
                 }
             }
             // Those fishing stand at the pier's end, each over a hole cut in the
@@ -3000,7 +3774,17 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             }
             continue;
         }
-        for (u, v) in (4..=10).flat_map(|u| (9..=11).map(move |v| (u, v))) {
+        // (Painted, the nets' picture across the rack's middle, its poles at
+        // its ends, where both poles stand on land.)
+        let rack = beasts.as_deref_mut().filter(|_| [4.0, 10.0].iter().all(|&u| {
+            let (x, y) = b.pose.world(u, 10.0);
+            land(x, y)
+        }));
+        if let Some(out) = rack {
+            let ((x, y), (x1, y1)) = (b.pose.world(7.0, 10.0), b.pose.world(7.0, 11.0));
+            out.push(figure::Beast { x, y, heading: (y1 - y).atan2(x1 - x), kind: figure::NETS, pick: 0, scale: 1.0, load: None, lift: 0.0, club: 0.0 });
+        }
+        for (u, v) in (4..=10).flat_map(|u| (9..=11).map(move |v| (u, v))).filter(|_| beasts.is_none()) {
             let (x, y) = b.pose.world(u as f32, v as f32);
             if !land(x, y) {
                 continue;
@@ -3017,7 +3801,18 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
         for k in 0..b.kind().jobs() as usize {
             let moor = b.pose.mooring(k);
             let Some(n) = crews[i].get(k).filter(|n| n.state == State::Work) else {
-                boat(frame, moor.0, moor.1, along, false);
+                // (Painted, a moored boat lies just off the deck's edge, out
+                // on the water, its whole length clear of the planks - the
+                // frame's lies under them, its ends showing.)
+                let off = if beasts.is_some() {
+                    let (w0, w1) = (b.pose.world(0.0, 0.0), b.pose.world(0.0, -1.0));
+                    let (ox, oy, ax, ay) = (w1.0 - w0.0, w1.1 - w0.1, along.cos(), along.sin());
+                    (0..=12).map(|s| (moor.0 + ox * s as f32, moor.1 + oy * s as f32)).find(|&(x, y)| (-5..=5).all(|k| !bridged(x + ax * k as f32, y + ay * k as f32)))
+                } else {
+                    None
+                };
+                let (x, y) = off.unwrap_or(moor);
+                boat(frame, beasts.as_deref_mut(), x, y, along, false);
                 continue;
             };
             // Out to the water the boat set out for.
@@ -3036,7 +3831,7 @@ fn boats_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             let at = t >= 1.0;
             let (x, y) = (moor.0 + (sx - moor.0) * t + if at { drift.sin() * 1.5 } else { 0.0 }, moor.1 + (sy - moor.1) * t + if at { (drift * 0.7).cos() } else { 0.0 });
             let heading = if at { 0.0 } else { (sy - moor.1).atan2(sx - moor.0) };
-            boat(frame, x, y, heading, true);
+            boat(frame, beasts.as_deref_mut(), x, y, heading, true);
         }
     }
 }
@@ -3059,13 +3854,15 @@ fn upturned(frame: &mut Frame, cam: &Camera, x: f32, y: f32, a: f32) {
 
 /// Horses: the spare ones in their paddock, and one walking the capstan
 /// beside each horse-powered mine.
-fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>, frame: &mut Frame) {
+fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     use crate::sim::building::{BALES, STABLE_PEN};
     use std::f32::consts::PI;
     if cam.zoom > 2 {
         return;
     }
-    let horse = |frame: &mut Frame, x: f32, y: f32, a: f32| horse(frame, cam, x, y, a, 7.0);
+    let horse = |frame: &mut Frame, beasts: Option<&mut Vec<figure::Beast>>, x: f32, y: f32, a: f32, h: u32| steed(frame, cam, beasts, (x, y, a), 7.0, h);
+    // (Which picture a building's `k`th horse is.)
+    let id = |b: &crate::sim::building::Building, k: usize| hash2(b.pose.x as u32, b.pose.y as u32, k as u32);
     // Directions in a building's own frame, turned into the world's.
     let heading = |b: &crate::sim::building::Building, du: f32, dv: f32| (du * b.pose.dx + dv * b.pose.dy).atan2(-du * b.pose.dy + dv * b.pose.dx);
     let mut working = vec![false; game.buildings.len()];
@@ -3089,13 +3886,13 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             let pen = (gu - 2.0 + k as f32 * 4.0, gv + 17.0);
             if gin[i] >= 1.0 {
                 let (x, y) = b.pose.world(ring.0, ring.1);
-                horse(frame, x, y, heading(b, -a.sin(), a.cos()));
+                horse(frame, beasts.as_deref_mut(), x, y, heading(b, -a.sin(), a.cos()), id(b, k));
             } else {
                 let t = gin[i];
                 let (u, v) = (pen.0 + (ring.0 - pen.0) * t, pen.1 + (ring.1 - pen.1) * t);
                 let (x, y) = b.pose.world(u, v);
                 let face = if t > 0.0 && t < 1.0 { heading(b, ring.0 - pen.0, ring.1 - pen.1) } else { heading(b, 0.0, -1.0) };
-                horse(frame, x, y, face);
+                horse(frame, beasts.as_deref_mut(), x, y, face, id(b, k));
             }
         }
     }
@@ -3103,7 +3900,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
     for b in game.buildings.iter().flatten().filter(|b| b.built && !b.cart_away && b.kind().own_hand_cart()) {
         let (cx, cy) = b.pose.world(-12.0, b.kind().front() + 5.0);
         let (ax, ay) = b.pose.world(-13.0, b.kind().front() + 5.0);
-        sprite(frame, cam, cx, cy, (ay - cy).atan2(ax - cx), 4.5, |u, v| hand_cart(u, v, false, None));
+        cart(frame, cam, beasts.as_deref_mut(), (cx, cy, (ay - cy).atan2(ax - cx)), figure::HAND_CART, None);
     }
     // A fire brigade's fire wagon before its cistern while it is home: its
     // horse in the shafts once it has one, else as a cart pulled by hand.
@@ -3112,12 +3909,12 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             let (cx, cy) = b.pose.world(-12.0, b.kind().front() + 6.0);
             let (hx, hy) = b.pose.world(-1.0, b.kind().front() + 6.0);
             let along = (hy - cy).atan2(hx - cx);
-            sprite(frame, cam, cx, cy, along, 6.0, fire_wagon);
-            horse(frame, hx, hy, along);
+            cart(frame, cam, beasts.as_deref_mut(), (cx, cy, along), figure::FIRE_WAGON, None);
+            horse(frame, beasts.as_deref_mut(), hx, hy, along, id(b, 0));
         } else {
             let (cx, cy) = b.pose.world(-14.5, b.kind().front() + 3.0);
             let (ax, ay) = b.pose.world(-15.5, b.kind().front() + 3.0);
-            sprite(frame, cam, cx, cy, (ay - cy).atan2(ax - cx), 4.5, water_cart);
+            cart(frame, cam, beasts.as_deref_mut(), (cx, cy, (ay - cy).atan2(ax - cx)), figure::WATER_CART, None);
         }
     }
     // A mine's own horse cart, parked at its side with its horse hitched,
@@ -3128,39 +3925,41 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         let (cx, cy) = b.pose.world(u, v);
         let (hx, hy) = b.pose.world(u + side, v);
         let along = (hy - cy).atan2(hx - cx);
-        sprite(frame, cam, cx, cy, along, 6.0, |u, v| wagon(u, v, false, None));
-        horse(frame, hx, hy, along);
+        cart(frame, cam, beasts.as_deref_mut(), (cx, cy, along), figure::WAGON, None);
+        horse(frame, beasts.as_deref_mut(), hx, hy, along, id(b, 0));
     }
     // A mason's horse carts in its yard, a row each, those that are home.
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Mason) {
-        for &v in crate::sim::building::MASON_CARTS.iter().take(b.horses as usize) {
+        for (k, &v) in crate::sim::building::MASON_CARTS.iter().take(b.horses as usize).enumerate() {
             let (cx, cy) = b.pose.world(crate::sim::building::MASON_YARD_U - 5.0, v);
             let (hx, hy) = b.pose.world(crate::sim::building::MASON_YARD_U + 6.0, v);
             let along = (hy - cy).atan2(hx - cx);
-            sprite(frame, cam, cx, cy, along, 6.0, |u, v| wagon(u, v, false, None));
-            horse(frame, hx, hy, along);
+            cart(frame, cam, beasts.as_deref_mut(), (cx, cy, along), figure::WAGON, None);
+            horse(frame, beasts.as_deref_mut(), hx, hy, along, id(b, k));
         }
     }
     // Horses on their way to where they are to be kept.
+    // (Each its picture by where it set out from, for the whole way.)
     for h in &game.led {
         let (tx, ty) = h.path.get(h.next).copied().unwrap_or((h.x + 1.0, h.y));
-        horse(frame, h.x, h.y, (ty - h.y).atan2(tx - h.x));
+        let (sx, sy) = h.path.first().copied().unwrap_or((0.0, 0.0));
+        horse(frame, beasts.as_deref_mut(), h.x, h.y, (ty - h.y).atan2(tx - h.x), hash2(sx as u32, sy as u32, h.to as u32));
     }
     // A settler leads their horse, behind them.
     for n in game.npcs.iter().filter(|n| n.horse == 1 && n.visible() && n.state != State::Home) {
         let (tx, ty) = n.path.get(n.next).copied().unwrap_or((n.x + 1.0, n.y));
         let d = (tx - n.x).hypot(ty - n.y).max(0.001);
         let (ux, uy) = ((tx - n.x) / d, (ty - n.y) / d);
-        horse(frame, n.x - ux * 6.0, n.y - uy * 6.0, uy.atan2(ux));
+        horse(frame, beasts.as_deref_mut(), n.x - ux * 6.0, n.y - uy * 6.0, uy.atan2(ux), n.id);
     }
     // Horses kept at a logistics center stand at its rail, nose to the hay,
     // eight at most (those out with a horse cart are drawn with it).
     for b in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::Logistics) {
         let here = b.horses as u32;
         let tied = here.min(crate::sim::building::RAIL_SPOTS.len() as u32);
-        for &u in &crate::sim::building::RAIL_SPOTS[..tied as usize] {
+        for (k, &u) in crate::sim::building::RAIL_SPOTS[..tied as usize].iter().enumerate() {
             let (x, y) = b.pose.world(u + 0.5, b.kind().front() + crate::sim::building::RAIL_OUT);
-            horse(frame, x, y, heading(b, 0.0, -1.0));
+            horse(frame, beasts.as_deref_mut(), x, y, heading(b, 0.0, -1.0), id(b, k));
         }
     }
     // Spare horses kept at a farm, in its pen by the barn.
@@ -3172,7 +3971,7 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
         });
         for k in 0..b.horses as usize {
             let a = time * 0.03 + k as f32 * 2.6 + b.pose.x;
-            horse(frame, px + a.cos() * r * 0.4, py + a.sin() * r * 0.4, a + std::f32::consts::FRAC_PI_2);
+            horse(frame, beasts.as_deref_mut(), px + a.cos() * r * 0.4, py + a.sin() * r * 0.4, a + std::f32::consts::FRAC_PI_2, id(b, k));
         }
     }
     // The spare horses at the horse farms, in pairs: from a grazing spot
@@ -3200,68 +3999,57 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             let a = if t < 1.0 { heading(b, to.0 - from.0, to.1 - from.1) } else { heading(b, 1.0, 0.3) };
             for k in 0..(share - pair * 2).min(2) {
                 let (x, y) = b.pose.world(u + k as f32 * 1.0, v + k as f32 * 3.0);
-                horse(frame, x, y, a);
+                horse(frame, beasts.as_deref_mut(), x, y, a, id(b, (pair * 2 + k) as usize));
             }
         }
     }
-    // The sheep at the sheep farms, each grazing slowly round a spot of its
-    // own in the pen: white, the head dark at full zoom.
-    // Pigs, pink, rooting about their pen.
-    for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::PigFarm).enumerate() {
+    // The sheep at the sheep farms, a flock walking their pen together:
+    // white, the head dark at full zoom. Pigs, pink, wandering it one by
+    // one, rooting about (`herd`).
+    for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && matches!(b.kind(), Kind::PigFarm | Kind::SheepFarm)).enumerate() {
+        let spot = |h: u32, m: f32| {
+            let (u, v) = b.pose.pen_spot(h, m);
+            b.pose.world(u, v)
+        };
+        let sheep = b.kind() == Kind::SheepFarm;
         for k in 0..b.flock as u32 {
             let h = hash2(k, s as u32, 93);
-            let (pu, pv) = b.pose.pen_spot(h, 3.0);
-            let t = time * 0.07 + (h >> 20) as f32;
-            let (x, y) = b.pose.world(pu + t.cos() * 1.0, pv + (t * 0.6).sin() * 1.0);
-            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-            frame.put(fx, fy, [222, 150, 150]);
-            if cam.zoom == 1 {
-                let head = if t.cos() > 0.0 { 1 } else { -1 };
-                frame.put(fx - head, fy, [206, 136, 136]);
-                frame.put(fx + head, fy, [176, 102, 104]);
-            }
-        }
-    }
-    for (s, b) in game.buildings.iter().flatten().filter(|b| b.built && b.kind() == Kind::SheepFarm).enumerate() {
-        for k in 0..b.flock as u32 {
-            let h = hash2(k, s as u32, 91);
-            let (pu, pv) = b.pose.pen_spot(h, 3.5);
-            let t = time * 0.1 + (h >> 20) as f32;
-            let (x, y) = b.pose.world(pu + t.cos() * 1.5, pv + (t * 0.7).sin() * 1.5);
-            let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-            frame.put(fx, fy, [222, 216, 200]);
-            if cam.zoom == 1 {
-                let head = if t.cos() > 0.0 { 1 } else { -1 };
-                frame.put(fx - head, fy, [206, 200, 184]);
-                frame.put(fx + head, fy, [70, 64, 60]);
-            }
+            let at = if sheep { herd::sheep(hash2(s as u32, 91, 0), k, b.flock as u32, time, spot) } else { herd::pig(h, time, spot) };
+            let ([body, side, head], kind) = if sheep { ([[222, 216, 200], [206, 200, 184], [70, 64, 60]], 0) } else { ([[222, 150, 150], [206, 136, 136], [176, 102, 104]], 1) };
+            grazer(frame, cam, beasts.as_deref_mut(), &at, kind, h, [(0, body), (-1, side), (1, head)]);
         }
     }
 }
 
-/// A flag flies for a while from a building the villagers have just
-/// finished: a pole at its middle, the cloth streaming, never still.
-fn flags_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
-    if cam.zoom > 2 {
+/// A pen's or a pasture's animal, if not the painting's (`beasts`) then the
+/// frame's: a pixel and, at full zoom, `marks` along its heading's side
+/// (pixels ahead, the colour).
+fn grazer(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast>>, at: &herd::At, kind: u8, h: u32, marks: [(i32, Rgb); 3]) {
+    if let Some(out) = beasts {
+        out.push(figure::Beast { x: at.x, y: at.y, heading: at.heading, kind, pick: (h >> 3 & 1) as u8, scale: 1.0, load: None, lift: 0.0, club: 0.0 });
         return;
     }
-    let tick = game.clock.tick;
-    for (i, b) in game.buildings.iter().enumerate() {
-        let Some(b) = b.as_ref().filter(|b| b.raised > 0 && tick < b.raised + crate::config::FLAG_TICKS) else { continue };
-        let (fx, fy) = cam.to_frame(frame.w, frame.h, b.pose.x, b.pose.y);
-        if fx < -8 || fy < -8 || fx > frame.w as i32 + 8 || fy > frame.h as i32 + 8 {
-            continue;
-        }
-        for dy in 0..5 {
-            frame.put(fx, fy - dy, [60, 46, 36]);
-        }
-        let wave = ((time * 4.0) as u32 + i as u32) % 2;
-        for dx in 1..=4i32 {
-            let lift = ((dx as u32 + wave) % 2) as i32;
-            frame.put(fx + dx, fy - 4 + lift, [214, 60, 48]);
-            frame.put(fx + dx, fy - 3 + lift, [236, 220, 190]);
+    let (fx, fy) = cam.to_frame(frame.w, frame.h, at.x, at.y);
+    let ahead = if at.heading.cos() > 0.0 { 1 } else { -1 };
+    for (k, (dx, colour)) in marks.into_iter().enumerate() {
+        if k == 0 || cam.zoom == 1 {
+            frame.put(fx + dx * ahead, fy, colour);
         }
     }
+}
+
+/// The light on a painted building's fire (its picture's own: an oven's, a
+/// forge's, a fire pit's), where the frame would draw its embers: alight,
+/// the whole fire brightening and dimming together with the flicker (one
+/// beat to each 8 world pixels, so no pixel's step shows on the painting);
+/// gone out (no wood: `wear` 0), the picture's flames dulled to dark
+/// coals, as the frame's dull red.
+fn ember_hole(wear: u8, x: usize, y: usize, flicker: u32, f: &mut u32) -> Rgb {
+    if wear == 0 {
+        return [104, 86, 80];
+    }
+    *f = (*f * (206 + hash2((x >> 3) as u32, (y >> 3) as u32, flicker) % 50)) >> 8;
+    [255; 3]
 }
 
 /// Draws something lying along `heading` (radians) at world point (x, y),
@@ -3292,6 +4080,16 @@ fn sprite(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, reach: 
     }
     for (px, py, colour) in marks {
         frame.put(px, py, colour);
+    }
+}
+
+/// A horse at (x, y) facing `heading`, `len` world pixels from nose to tail,
+/// the painting's at the nearest view with it on (`beasts`; `h` picks its
+/// picture), else the frame's (`horse`).
+fn steed(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast>>, (x, y, heading): (f32, f32, f32), len: f32, h: u32) {
+    match beasts {
+        Some(out) => out.push(figure::Beast { x, y, heading, kind: figure::HORSE, pick: (h >> 3 & 1) as u8, scale: len / 7.0, load: None, lift: 0.0, club: 0.0 }),
+        None => horse(frame, cam, x, y, heading, len),
     }
 }
 
@@ -3389,6 +4187,59 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
     }
 }
 
+/// A load's colour as a whole (`load_colour` over a bed, averaged): what a
+/// painted cart's heap is tinted to.
+/// How a good lying out is painted (`figure::GOOD`): food in baskets, wood
+/// as logs, stone in blocks, iron in bars, bread as loaves, meat, fish and
+/// hides as they are carried; what is tipped out in a loose heap; what is
+/// kept in barrels a barrel; grain, flour and the like a sack; the rest -
+/// tools, arms, clothes - a closed crate.
+pub(crate) fn good_look(cargo: Cargo) -> u8 {
+    match cargo {
+        Cargo::Food => figure::GOOD_BASKET,
+        Cargo::Wood => figure::GOOD_LOGS,
+        Cargo::Stone => figure::GOOD_STONE,
+        Cargo::Iron => figure::GOOD_IRON,
+        Cargo::Bread => figure::GOOD_BREAD,
+        Cargo::Meat => figure::GOOD_MEAT,
+        Cargo::Fish => figure::GOOD_FISH,
+        Cargo::Hides | Cargo::Leather => figure::GOOD_HIDE,
+        Cargo::Coal | Cargo::IronOre | Cargo::Sulphur | Cargo::Crystals | Cargo::Clay | Cargo::Hay | Cargo::Hemp | Cargo::RoofTiles | Cargo::RuneStones => figure::GOOD_HEAP,
+        Cargo::Ale | Cargo::Barrels | Cargo::Powder | Cargo::Honey => figure::GOOD_BARREL,
+        Cargo::Grain | Cargo::Flour | Cargo::Potatoes | Cargo::Wool | Cargo::Yarn => figure::GOOD_SACK,
+        _ => figure::GOOD_CRATE,
+    }
+}
+
+fn load_tone(cargo: Cargo) -> Rgb {
+    let mut sum = [0u32; 3];
+    for k in 0..64 {
+        let c = load_colour(cargo, (k % 8) as f32 * 0.5 - 2.0, (k / 8) as f32 * 0.5 - 2.0);
+        (0..3).for_each(|i| sum[i] += c[i] as u32);
+    }
+    sum.map(|s| (s / 64) as u8)
+}
+
+/// A cart, its shafts toward `heading`: `kind` one of `figure`'s carts,
+/// `load` what it carries. At the nearest view with the painting on
+/// (`beasts`) the painting's, as a horse is (`steed`; the owner, 2026-12-06:
+/// "We also need to render the horse carts, they are still the old
+/// design") - the load a heap tinted to it, or logs - else the frame's.
+pub(crate) fn cart(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast>>, (x, y, heading): (f32, f32, f32), kind: u8, load: Option<Cargo>) {
+    match beasts {
+        Some(out) => {
+            let load = load.filter(|_| matches!(kind, figure::WAGON | figure::HAND_CART)).map(|c| if c == Cargo::Wood { figure::WOOD_LOAD } else { load_tone(c) });
+            out.push(figure::Beast { x, y, heading, kind, pick: 0, scale: 1.0, load, lift: 0.0, club: 0.0 });
+        }
+        None => match kind {
+            figure::HAND_CART => sprite(frame, cam, x, y, heading, 4.5, |u, v| hand_cart(u, v, false, load)),
+            figure::WATER_CART => sprite(frame, cam, x, y, heading, 4.5, water_cart),
+            figure::FIRE_WAGON => sprite(frame, cam, x, y, heading, 6.0, fire_wagon),
+            _ => sprite(frame, cam, x, y, heading, 6.0, |u, v| wagon(u, v, kind == figure::COVERED, load)),
+        },
+    }
+}
+
 const RIM: Rgb = [104, 74, 46];
 const WHEEL: Rgb = [40, 30, 24];
 
@@ -3475,27 +4326,21 @@ pub(crate) fn wagon(u: f32, v: f32, cloth: bool, load: Option<Cargo>) -> Option<
 /// cart or a settlers' wagon on four, its horse before it with the driver
 /// riding it (the horse drawn under them). What is carried lies in the cart;
 /// a wagon goes under canvas.
-fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
+fn carts_pass(game: &Game, cam: &Camera, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
     for n in game.npcs.iter().filter(|n| (n.cart > 0 || n.wagon) && n.visible()) {
         let load = (n.carry > 0).then_some(n.cargo);
-        let cloth = n.wagon;
+        let water = game.with_water_cart(n);
         if n.cart == 1 && !n.wagon {
-            let (x, y, a) = trail(n, 5.5);
-            let water = game.with_water_cart(n);
-            sprite(frame, cam, x, y, a, 4.5, |u, v| if water { water_cart(u, v) } else { hand_cart(u, v, cloth, load) });
+            cart(frame, cam, beasts.as_deref_mut(), trail(n, 5.5), if water { figure::WATER_CART } else { figure::HAND_CART }, load);
             continue;
         }
         let (hx, hy, ha) = trail(n, 0.0);
-        let (x, y, a) = trail(n, 11.0);
-        if game.with_water_cart(n) {
-            sprite(frame, cam, x, y, a, 6.0, fire_wagon);
-        } else {
-            sprite(frame, cam, x, y, a, 6.0, |u, v| wagon(u, v, cloth, load));
-        }
-        horse(frame, cam, hx, hy, ha, 9.0);
+        let kind = if water { figure::FIRE_WAGON } else if n.wagon { figure::COVERED } else { figure::WAGON };
+        cart(frame, cam, beasts.as_deref_mut(), trail(n, 11.0), kind, load);
+        steed(frame, cam, beasts.as_deref_mut(), (hx, hy, ha), 9.0, n.id);
     }
     // A cart its hauler has taken home for the night stands parked in the
     // road before the house, along it - a horse cart with its horse.
@@ -3506,12 +4351,12 @@ fn carts_pass(game: &Game, cam: &Camera, frame: &mut Frame) {
         let side = if n.id % 2 == 0 { 1.0 } else { -1.0 };
         if n.cart == 1 {
             let (x, y) = p.world(side * 5.0, p.front() + 6.0);
-            sprite(frame, cam, x, y, along, 4.5, |u, v| hand_cart(u, v, false, None));
+            cart(frame, cam, beasts.as_deref_mut(), (x, y, along), figure::HAND_CART, None);
         } else {
             let (x, y) = p.world(side * 7.0 - 5.0, p.front() + 8.0);
-            sprite(frame, cam, x, y, along, 6.0, |u, v| wagon(u, v, false, None));
+            cart(frame, cam, beasts.as_deref_mut(), (x, y, along), figure::WAGON, None);
             let (hx, hy) = p.world(side * 7.0 + 6.0, p.front() + 8.0);
-            horse(frame, cam, hx, hy, along, 9.0);
+            steed(frame, cam, beasts.as_deref_mut(), (hx, hy, along), 9.0, n.id);
         }
     }
 }
@@ -3554,9 +4399,10 @@ fn camps_pass(game: &Game, cam: &Camera, flicker: u32, frame: &mut Frame) {
     }
 }
 
-/// Cattle, sheep and pigs inside their fences. Purely for the eye: each animal
-/// ambles slowly around a spot of its own, inside the ring.
-fn animals_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
+/// Cattle, sheep and pigs inside their fences. Purely for the eye: each cow
+/// ambles slowly around a spot of its own, inside the ring; the sheep go
+/// about it as a flock and the pigs one by one (`herd`).
+fn animals_pass(game: &Game, cam: &Camera, time: f32, mut beasts: Option<&mut Vec<figure::Beast>>, frame: &mut Frame) {
     if cam.zoom > 2 {
         return;
     }
@@ -3571,19 +4417,29 @@ fn animals_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
             SHEEP => ([222, 216, 200], [70, 64, 60]),
             _ => ([214, 150, 140], [170, 110, 104]),
         };
+        // A spot of the pasture `m` pixels inside the ring.
+        let place = |h: u32, m: f32| {
+            let (a, r) = ((h & 1023) as f32 / 1023.0 * std::f32::consts::TAU, (((h >> 10) & 255) as f32 / 255.0).sqrt() * (reach - m).max(0.0));
+            (cx + a.cos() * r, cy + a.sin() * r)
+        };
         for k in 0..sweep.herd as u32 {
             let h = hash2(i as u32, k, 71);
-            // A home spot in the pasture, and a slow circle around it.
-            let (a, r) = ((h & 1023) as f32 / 1023.0 * std::f32::consts::TAU, ((h >> 10) & 255) as f32 / 255.0 * (reach - 2.0));
-            let t = time * 0.12 + (h >> 18) as f32;
-            let (x, y) = (cx + a.cos() * r + t.cos() * 1.5, cy + a.sin() * r + (t * 0.7).sin() * 1.5);
-            if !b.pose.contains(x, y, 2.0) {
-                let (fx, fy) = cam.to_frame(frame.w, frame.h, x, y);
-                frame.put(fx, fy, body);
-                if cam.zoom == 1 {
-                    frame.put(fx + 1, fy, if sweep.animals == SHEEP { body } else { spot });
-                    frame.put(fx + if t.cos() > 0.0 { 2 } else { -1 }, fy, spot);
+            // The cattle each round a home spot of its own; the sheep a flock
+            // and the pigs wandering (`herd`).
+            let at = match sweep.animals {
+                CATTLE => {
+                    let (hx, hy) = place(h, 2.0);
+                    let at = |t: f32| (hx + t.cos() * 1.5, hy + (t * 0.7).sin() * 1.5);
+                    let t = time * 0.12 + (h >> 18) as f32;
+                    let ((x, y), (nx, ny)) = (at(t), at(t + 0.05));
+                    herd::At { x, y, heading: (ny - y).atan2(nx - x) }
                 }
+                SHEEP => herd::sheep(hash2(i as u32, 71, 0), k, sweep.herd as u32, time, place),
+                _ => herd::pig(h, time, place),
+            };
+            if !b.pose.contains(at.x, at.y, 2.0) {
+                let kind = match sweep.animals { SHEEP => 0, CATTLE => 2, _ => 1 };
+                grazer(frame, cam, beasts.as_deref_mut(), &at, kind, h, [(0, body), (1, if sweep.animals == SHEEP { body } else { spot }), (2, spot)]);
             }
         }
     }
@@ -3592,6 +4448,56 @@ fn animals_pass(game: &Game, cam: &Camera, time: f32, frame: &mut Frame) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A tracked layer cleared is clear, and all drawn on it lies in
+    /// marked squares - at a square's edge too.
+    #[test]
+    fn a_tracked_layer_is_cleared_where_it_was_drawn_on() {
+        let mut f = Frame::layer(40, 40, 4);
+        f.track();
+        let edge = (MARK / 4) as i32;
+        f.rect(edge - 2, edge - 2, 4, 4, [9, 9, 9]);
+        f.paint_fine(MARK as i32 * 2 - 1, 3, [1, 2, 3, 255]);
+        f.blit_fine(MARK as i32 - 3, 100, 6, &[[5, 5, 5, 255]; 12]);
+        let across = f.squares().0;
+        for (k, p) in f.px.iter().enumerate().filter(|(_, p)| p[3] != 0) {
+            let (x, y) = (k % f.pw(), k / f.pw());
+            assert_eq!(f.marks[(y / MARK) * across + x / MARK], 1, "{x}, {y} drawn on ({p:?}), its square not marked");
+        }
+        assert!(f.px.iter().any(|p| p[3] != 0));
+        f.clear();
+        assert!(f.px.iter().all(|p| *p == [0; 4]) && f.marks.iter().all(|&m| m == 0) && f.wiped.iter().any(|&m| m == 1));
+    }
+
+    /// A stone road's cobbles are tight (the owner, 2026-12-06: "tighter
+    /// ... less dirt"): fewer joint pixels than a third (the round cobbles
+    /// had 36%), but more than a fifth, so the stones stay apart.
+    #[test]
+    fn a_stone_roads_cobbles_are_tight() {
+        let joints = (0..100).flat_map(|y| (0..100).map(move |x| (x, y))).filter(|&(x, y)| cobble(x, y).is_none()).count();
+        assert!((2_000..3_300).contains(&joints), "{joints} of 10,000 pixels joints");
+    }
+
+    /// While the window fogs the frame (`Renderer::gpu_fog`), what is drawn
+    /// after the fog - the war map, the bubbles, the interface's marks - is
+    /// marked, so the window leaves it unfogged; nothing before it is. A
+    /// blend after it lies over the ground fogged first, as on the
+    /// processor, so out of sight it does not show the ground unfogged.
+    #[test]
+    fn drawn_after_the_fog_is_marked() {
+        let mut f = Frame::new(3, 1);
+        f.put(0, 0, [100, 100, 100]);
+        assert_eq!(f.px[0][3], 255, "before the fog: not marked");
+        f.after = true;
+        // (All of it out of sight, explored.)
+        f.fog = Some(Box::new(fog::FogAt { x0: 0, y0: 0, w: 1, h: 1, shown: vec![0], lit: vec![255], origin: (0.0, 0.0), z: 1.0 }));
+        f.put(1, 0, [10, 20, 30]);
+        f.blend(0, 0, [200, 0, 0], 128);
+        let ground = fog::fogged([100, 100, 100], 0);
+        let mixed: [u8; 3] = std::array::from_fn(|k| ((ground[k] as u32 * 128 + [200, 0, 0][k] * 128) >> 8) as u8);
+        assert_eq!(f.px[1], [10, 20, 30, AFTER_FOG], "a put after it: marked, as drawn");
+        assert_eq!(f.px[0], [mixed[0], mixed[1], mixed[2], AFTER_FOG], "a blend after it: over the ground fogged, marked");
+    }
 
     /// Painted (a hollow frame), smoke blended onto a hole keeps the light
     /// there (`Frame::under`), and a selected building's green blended over
@@ -3611,5 +4517,62 @@ mod tests {
         f.blend(0, 0, [120, 220, 120], 220);
         let p = f.px[0];
         assert!(p[3] >= 220 && p[1] > 210 && p[0] < 130, "the green over the faint puff, as good as whole: {p:?}");
+    }
+
+    /// Beyond the map's edges nothing is worked out (`Beyond`,
+    /// `painted-far-plan.md`, phase A): `on_map` is the pixels whose middle
+    /// lies on the map, and the dark the light copies in where nothing was
+    /// drawn is the dark it makes pixel by pixel where something was.
+    #[test]
+    fn the_dark_beyond_the_map_is_copied_as_it_would_be_lit() {
+        let (fw, fh) = (600, 300);
+        let cam = Camera { x: 100.0, y: 180.0, zoom: 2 };
+        let ((xs, ys), (ox, oy)) = (on_map(&cam, 256, fw, fh), cam.origin(fw, fh));
+        assert!(!xs.is_empty() && !ys.is_empty() && xs.len() < fw && ys.len() < fh);
+        for fx in 0..fw {
+            assert_eq!(xs.contains(&fx), (0..256).contains(&(ox + fx as i32 * 2 + 1)), "column {fx}");
+        }
+        for fy in 0..fh {
+            assert_eq!(ys.contains(&fy), (0..256).contains(&(oy + fy as i32 * 2 + 1)), "row {fy}");
+        }
+        // By night, a frame wholly beyond the map: lit as it is, and lit
+        // with a speck drawn in every run of the grain.
+        let mut game = Game::with_world(crate::world::World::blank(256), 1);
+        game.clock.tick = (0..crate::config::DAY_TICKS as u64).step_by(60).find(|&t| {
+            game.clock.tick = t;
+            Pal::new(&game.clock).daylight < 0.1
+        }).expect("a night");
+        let pal = Pal::new(&game.clock);
+        assert!(pal.ambient.iter().all(|&a| a < 0.9), "the night dims: {:?}", pal.ambient);
+        let away = Camera { x: -9000.0, y: -9000.0, zoom: 2 };
+        let lit = |speck: bool| {
+            let mut frame = Frame::new(fw, fh);
+            for (y, row) in frame.px.chunks_mut(fw).enumerate() {
+                Beyond::get().fill(row, y, (0, fw));
+                for p in row.iter_mut().step_by(97).filter(|_| speck) {
+                    *p = [200, 120, 40, 255];
+                }
+            }
+            light::light_pass(&game, &away, &pal, &light::lamps(&game, &away, &pal, 0, (frame.w, frame.h)), &mut frame);
+            frame.px
+        };
+        let (plain, specked) = (lit(false), lit(true));
+        assert!(plain.iter().zip(Beyond::get().0.iter().cycle()).any(|(a, b)| a != b), "the dark is lit");
+        for (i, (a, b)) in plain.iter().zip(&specked).enumerate().filter(|(i, _)| (i % fw) % 97 != 0) {
+            assert_eq!(a, b, "pixel {}, {}", i % fw, i / fw);
+        }
+    }
+
+    /// A puff in its last moment, blended at no alpha, leaves a hole as it
+    /// was: open, with the light falling there - not the puff's grey, which
+    /// the painting under it would be lit by as a shadow.
+    #[test]
+    fn a_puff_at_no_alpha_leaves_a_hole_alone() {
+        let mut f = Frame::new(1, 1);
+        f.hollow = true;
+        f.clear_under();
+        f.px = vec![[200, 190, 180, 0]];
+        f.blend(0, 0, [206, 199, 193], 0);
+        assert_eq!((f.px[0], f.under[0][3]), ([200, 190, 180, 0], 0));
     }
 }

@@ -5,6 +5,8 @@ mod army;
 mod badge;
 mod card;
 
+/// The most letters a search field takes (`Session::find`).
+const FIND_MOST: usize = 14;
 /// `Session::typing`'s kind for a carpenter's order figure (0-2 are the trader's),
 /// for the population lock's cap on the town screen, and for a good's
 /// minimum target on the statistics (its index the good).
@@ -248,20 +250,62 @@ struct Boxing {
 
 /// A wall or moat being drawn out, length after length, end to end: the
 /// points it runs through (the first where it starts, each next the end of
-/// a length), each length's bend (None: straight), which marker is being
-/// dragged (a length's bend, or a point), and whether the press that
-/// started it is still held. Nothing is laid until all of it is built.
+/// a length) - one wall through them all (`wall::path`, the owner,
+/// 2026-12-07; till then a wall to each length, each with a bend of its
+/// own) - which side of it faces the dead once the player has said (FLIP;
+/// None: chosen by itself, `Game::path_side`), which point is being
+/// dragged, and whether the press that started it is still held. Nothing
+/// is laid until all of it is built. (A bridge: its two ends.)
 struct Draft {
     pts: Vec<(f32, f32)>,
-    bends: Vec<Option<(f32, f32)>>,
-    grabbed: Option<(bool, usize)>,
+    side: Option<f32>,
+    grabbed: Option<usize>,
     held: bool,
 }
 
+/// A bridge's two ends, where its draft's markers go once let go (a pixel
+/// in from each, so drawn again from them it lies as it did), the one
+/// nearer `first` first.
+fn bridge_ends(p: &Pose, first: (f32, f32)) -> Vec<(f32, f32)> {
+    let f = p.front() - 1.0;
+    let ends = [(p.x - p.dx * f, p.y - p.dy * f), (p.x + p.dx * f, p.y + p.dy * f)];
+    let d = |e: (f32, f32)| (e.0 - first.0).hypot(e.1 - first.1);
+    if d(ends[0]) <= d(ends[1]) { ends.to_vec() } else { vec![ends[1], ends[0]] }
+}
+
 impl Draft {
-    /// Where length `k`'s middle marker is: its bend, else halfway along.
+    /// Has it a length yet (not its start alone)?
+    fn drawn(&self) -> bool {
+        self.pts.len() >= 2
+    }
+
+    /// Where length `k`'s middle marker is: halfway along it.
     fn mid(&self, k: usize) -> (f32, f32) {
-        self.bends[k].unwrap_or(((self.pts[k].0 + self.pts[k + 1].0) / 2.0, (self.pts[k].1 + self.pts[k + 1].1) / 2.0))
+        ((self.pts[k].0 + self.pts[k + 1].0) / 2.0, (self.pts[k].1 + self.pts[k + 1].1) / 2.0)
+    }
+
+    /// A right click on it at `at` (the owner, 2026-12-07): on a point's
+    /// square (within `grab`), that point is taken away; on one of its
+    /// lengths (within `half` of its middle line), a new point is put
+    /// there, on the line, for shaping it by. True if it did either.
+    fn right_click(&mut self, at: (f32, f32), grab: f32, half: f32) -> bool {
+        let d = |p: (f32, f32)| (p.0 - at.0).hypot(p.1 - at.1);
+        if let Some(k) = (0..self.pts.len()).find(|&k| d(self.pts[k]) <= grab) {
+            self.pts.remove(k);
+            return true;
+        }
+        let (line, _) = crate::sim::wall::path(&self.pts, 0.5);
+        let Some(on) = line.iter().min_by(|a, b| d((a.x, a.y)).total_cmp(&d((b.x, b.y)))).filter(|q| d((q.x, q.y)) <= half) else { return false };
+        // Which length it is on: the one whose straight way lies nearest.
+        let off = |k: usize| {
+            let (a, b) = (self.pts[k], self.pts[k + 1]);
+            let (vx, vy) = (b.0 - a.0, b.1 - a.1);
+            let t = (((on.x - a.0) * vx + (on.y - a.1) * vy) / (vx * vx + vy * vy).max(1e-6)).clamp(0.0, 1.0);
+            (a.0 + vx * t - on.x).hypot(a.1 + vy * t - on.y)
+        };
+        let Some(k) = (0..self.pts.len() - 1).min_by(|&a, &b| off(a).total_cmp(&off(b))) else { return false };
+        self.pts.insert(k + 1, (on.x, on.y));
+        true
     }
 }
 
@@ -280,8 +324,8 @@ const MENU: [(&str, &[Tool]); 10] = [
     ),
     // The food in two tabs since 2026-12-02 (the owner's; FOOD till then):
     // what is taken from the land and the water with nothing brought, and
-    // what turns something brought into more food. (The hay cutter in
-    // RESOURCES since 2026-12-01, the sheep farm since 2026-12-02.)
+    // what turns something brought into more food. (The sheep farm in
+    // RESOURCES since 2026-12-02.)
     (
         "HARVEST",
         &[
@@ -289,6 +333,9 @@ const MENU: [(&str, &[Tool]); 10] = [
             Tool::Build(Kind::Forager),
             Tool::Build(Kind::Hunter),
             Tool::Build(Kind::Dock),
+            // (Back from RESOURCES, 2026-12-06, the owner's: "now there is
+            // space there"; last, so the others keep their digits.)
+            Tool::Build(Kind::HayCutter),
         ],
     ),
     (
@@ -312,9 +359,6 @@ const MENU: [(&str, &[Tool]); 10] = [
             Tool::Build(Kind::SulphurMine),
             // (Magic: `config::MAGIC`.)
             Tool::Build(Kind::CrystalMine),
-            // (From FOOD, 2026-12-01, the owner's: the brewery was the
-            // eleventh there, with no digit of its own.)
-            Tool::Build(Kind::HayCutter),
             // (From FOOD, 2026-12-02, for the mushroom farm: wool is what
             // it is for.)
             Tool::Build(Kind::SheepFarm),
@@ -484,9 +528,10 @@ enum Close {
     Help,
     Watched,
     Detail,
-    /// The wall window's BUILD and DROP.
+    /// The wall window's BUILD, FLIP and DROP.
     WallBuild,
     WallDrop,
+    WallFlip,
 }
 
 /// The size of the wall window's BUILD and DROP.
@@ -769,7 +814,7 @@ fn kind_makes(kind: Kind) -> &'static str {
         Kind::Armory => "STORES ARMS AND ARMOUR",
         Kind::ArrowSupply => "600 ARROWS WHERE THE BOWMEN WANT THEM",
         Kind::ExplosiveStorage => "STORES SHELLS AND BLACK POWDER",
-        Kind::Bridge => "THE ONLY WAY ACROSS WATER",
+        Kind::Bridge => "DRAG BANK TO BANK: 1 WOOD A PIXEL LONG",
         Kind::TownPlanner => "VILLAGERS BUILD ON THEIR OWN IN ITS RING",
         Kind::FireBrigade => "ITS WATER CART PUTS OUT FIRES",
         Kind::PavingYard => "PAVES BUSY PATHS: WALKED TWICE AS FAST",
@@ -780,8 +825,8 @@ fn kind_makes(kind: Kind) -> &'static str {
         Kind::Arrowsmith => "ARMS FOR THE BOWMEN",
         Kind::TrainingGround => "DRILLED SOLDIERS FIGHT UP TO 50% BETTER",
         Kind::Garrison => "CLICK IT TO HIRE, UP TO 60 A COMPANY",
-        Kind::Rampart => "STAIRS UP A WALL: CLICK THE WALL",
-        Kind::StoneWall => "20 STONE A SECTION",
+        Kind::Rampart => "CLICK A WALL: THE WAY UP IT - F TURNS THEM",
+        Kind::StoneWall => "20 STONE A SECTION - WALL STAIRS LEAD UP",
         Kind::Moat => "CLICK A WALL TO DIG ALONG IT",
         Kind::Stakes => "SLOW AND WOUND THE DEAD: CLICK A WALL",
         Kind::PowderMine => "GOES OFF UNDER 3 OR MORE OF THE DEAD",
@@ -1225,6 +1270,10 @@ pub struct Session {
     /// Those lines this frame, as (x0, y0, x1, y1) on the world's frame,
     /// drawn one screen pixel thin over it by the window (`app.rs`).
     pub links: Vec<[f32; 4]>,
+    /// Painted, the footprints marked this frame (in hand, a site, the
+    /// buildings of a kind): smooth, drawn by the window at the screen's own
+    /// pixels over the world's frame (`app.rs`), not a world pixel at a time.
+    pub smooth: std::cell::RefCell<crate::render::Smooth>,
     /// The company picked out (its id): its soldiers marked, its order menu
     /// at the bottom left.
     pub picked: Vec<u32>,
@@ -1298,7 +1347,22 @@ pub struct Session {
     /// wood it takes, and why it cannot be built, if it cannot; and where
     /// the window was drawn last.
     wall_sum: Option<(f32, u32, u32, Option<&'static str>)>,
+    /// Why the building in hand cannot stand where its ghost is, and the
+    /// pixels in its way, marked under the ghost (the owner, 2026-12-10:
+    /// told only on a click till then).
+    ghost_why: Option<&'static str>,
+    ghost_marks: Vec<(i32, i32)>,
     wall_box: std::cell::Cell<Option<(i32, i32, i32, i32)>>,
+    /// Which side of the wall being drawn out faces the dead as it stands
+    /// (for FLIP to turn), and the marker of it under the cursor or in
+    /// hand - a length's diamond (true) or a point's square, and which.
+    wall_side: f32,
+    wall_hover: Option<(bool, usize)>,
+    /// The wall drawn out as last planned, and for what: a wall round a
+    /// town is some milliseconds to plan, so it is planned again only when
+    /// its points or its side change, or the game has run on a little
+    /// (`drawn_plan`).
+    wall_plan: Option<((Kind, Vec<(f32, f32)>, Option<f32>, u64), crate::sim::wall::Plan)>,
     /// The goods whose makers are listed (the top bar's goods, clicked), and,
     /// as last drawn, the goods under the mouse in the top bar and the
     /// list's rows (where on the screen, which building).
@@ -1331,6 +1395,11 @@ pub struct Session {
     /// A figure being typed: which (`ORDER_TYPING`, `CAP_TYPING`), of
     /// which good, and the digits so far.
     pub typing: Option<(u8, u8, String)>,
+    /// What is typed in the search fields (`card::Row::Find`): the
+    /// statistics' (0) and a barn's or yard's list's (1), in capitals.
+    pub find: [String; 2],
+    /// The search field that has the keys, if one does: clicked, or Ctrl+F.
+    pub finding: Option<usize>,
     /// Tab has moved `typing` to another field: its card is scrolled to it.
     reveal: bool,
     /// The notices showing (`Note`), and the raids already told of.
@@ -1342,9 +1411,7 @@ pub struct Session {
     /// The minimap as last drawn (fine pixels, a row at a time) and when.
     minimap: std::cell::RefCell<(u64, Vec<[u8; 4]>)>,
     raids_seen: u32,
-    /// The lairs told of, by where they are, and each company's last
-    /// strike told of or let pass (`war_notes`).
-    lairs_told: Vec<(f32, f32)>,
+    /// Each company's last strike told of or let pass (`war_notes`).
     attacks_told: Vec<(u32, u64)>,
     detail_rows: std::cell::RefCell<Vec<(i32, i32, i32, i32, u16)>>,
     /// The left edge of the top bar figure whose "where it is made" panel
@@ -1536,7 +1603,6 @@ impl Session {
     /// A session on a game made or loaded, the camera where given.
     pub fn with_game(game: Game, cam: Camera) -> Session {
         Session {
-            lairs_told: game.lairs.iter().filter(|l| l.found && !l.band).map(|l| l.at).collect(),
             attacks_told: Vec::new(),
             game,
             cam,
@@ -1551,6 +1617,7 @@ impl Session {
             watched: None,
             linked: None,
             links: Vec::new(),
+            smooth: Default::default(),
             picked: Vec::new(),
             debug: false,
             hire_size: HIRE_SIZE,
@@ -1582,7 +1649,12 @@ impl Session {
             draft: None,
             wall_offered: false,
             wall_sum: None,
+            ghost_why: None,
+            ghost_marks: Vec::new(),
             wall_box: Default::default(),
+            wall_side: 1.0,
+            wall_hover: None,
+            wall_plan: None,
             detail: None,
             top_goods: Default::default(),
             top_workers: Default::default(),
@@ -1597,6 +1669,8 @@ impl Session {
             dead_turn: 0,
             top_arrows_x: Default::default(),
             typing: None,
+            find: Default::default(),
+            finding: None,
             reveal: false,
             notes: Vec::new(),
             stats: false,
@@ -1643,6 +1717,12 @@ impl Session {
     /// drawn (for tests).
     pub fn close_spots(&self) -> Vec<(i32, i32, i32, i32)> {
         self.closers.borrow().iter().map(|r| r.0).collect()
+    }
+
+    /// The points of the wall being drawn out, and the side of it facing
+    /// the dead as it stands (for tests).
+    pub fn wall_points(&self) -> (Vec<(f32, f32)>, f32) {
+        (self.draft.as_ref().map_or(Vec::new(), |d| d.pts.clone()), self.wall_side)
     }
 
     /// Where the town plan is (x, y, w, h), if it is open (for tests).
@@ -1714,6 +1794,7 @@ impl Session {
                 }
             }
             Close::WallDrop => self.draft = None,
+            Close::WallFlip => self.flip_wall(),
         }
     }
 
@@ -1785,9 +1866,10 @@ impl Session {
     }
 
     /// Notices of the war (the owner, 2026-12-05): a company struck out of
-    /// the view - told again only after ATTACK_NOTE_GAP unstruck - and a
-    /// lair found. A click on one takes the view there; the minimap marks
-    /// it while it is up. (`fw` x `fh`: the UI's frame.)
+    /// the view - told again only after ATTACK_NOTE_GAP unstruck. A click on
+    /// one takes the view there; the minimap marks it while it is up. (A
+    /// lair found was told of too till 2026-12-08: taken out, the owner's -
+    /// too small a thing for a notice.) (`fw` x `fh`: the UI's frame.)
     fn war_notes(&mut self, fw: usize, fh: usize) {
         let now = self.game.clock.tick;
         let (hw, hh) = (fw as f32 * self.view() / 2.0, fh as f32 * self.view() / 2.0);
@@ -1803,13 +1885,6 @@ impl Session {
             };
             if new && unseen {
                 notes.push((format!("{} UNDER ATTACK", c.name()), c.anchor));
-            }
-        }
-        let told = &mut self.lairs_told;
-        for l in self.game.lairs.iter().filter(|l| l.found && !l.band) {
-            if !told.contains(&l.at) {
-                told.push(l.at);
-                notes.push(("A LAIR FOUND".to_string(), l.at));
             }
         }
         for (title, at) in notes {
@@ -2005,7 +2080,41 @@ impl Session {
     /// a clear layer laid over it (F2 sizes only the world's pixels).
 
     pub fn frame(&mut self, input: &Input, dt: f32, world: &mut Frame, ui: &mut Frame) {
+        // A search field (the owner, 2026-12-06): Ctrl+F gives the keys to
+        // a barn's or yard's open list, else the open statistics'; letters
+        // and Backspace are its text, Enter leaves it, Escape clears and
+        // leaves it - and nothing else reacts to the keys: the rest of the
+        // frame reads an input without them.
+        let listed = [self.held, self.pinned].into_iter().flatten().any(|i| self.game.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.built && b.kind().has_targets()));
+        if input.typed.contains(&'\u{6}') && (listed || self.stats) {
+            (self.finding, self.typing) = (Some(if listed { 1 } else { 0 }), None);
+        }
+        if self.typing.is_some() || self.finding.is_some_and(|k| if k == 0 { !self.stats } else { !listed }) {
+            self.finding = None;
+        }
+        let quiet;
+        let input = if let Some(k) = self.finding {
+            for &ch in &input.typed {
+                if ch == '\u{8}' {
+                    self.find[k].pop();
+                } else if (ch.is_ascii_alphabetic() || ch == ' ') && self.find[k].len() < FIND_MOST {
+                    self.find[k].push(ch.to_ascii_uppercase());
+                }
+            }
+            if input.keys.contains(&Key::Cancel) {
+                self.find[k].clear();
+            }
+            if input.keys.contains(&Key::Cancel) || input.keys.contains(&Key::Confirm) {
+                self.finding = None;
+            }
+            quiet = Input { pan: (0.0, 0.0), rotate: 0.0, zoom: 0, status: false, keys: Vec::new(), middle: Vec::new(), typed: Vec::new(), ..input.clone() };
+            &quiet
+        } else {
+            input
+        };
+        let span = crate::probe::span("  interface: cleared");
         ui.clear();
+        drop(span);
         self.game.look_out();
         let (fw, fh) = (ui.w, ui.h);
         let (vw, vh) = (world.w, world.h);
@@ -2168,6 +2277,7 @@ impl Session {
                 // line along its front: mirrored side to side and given a
                 // half turn, so its door is on the other side. (For a wall
                 // or moat it flips which side faces the dead.)
+                Key::Flip if self.draft.as_ref().is_some_and(|d| d.drawn()) && self.tool == Tool::Build(Kind::StoneWall) => self.flip_wall(),
                 Key::Flip => {
                     if let Tool::Build(kind) = self.tool {
                         self.mirror = !self.mirror;
@@ -2317,6 +2427,16 @@ impl Session {
             let (_, (x, y, card)) = &slots[k];
             (*x, *y - bars[k].map_or(0, |b| b.first as i32), card)
         });
+        // A search field clicked takes the keys; a click anywhere else
+        // gives them back.
+        if input.left_pressed {
+            let on_stats_find = on_stats && stats.as_ref().is_some_and(|(x, y, card, bar)| card.find_at(*x, *y - bar.map_or(0, |b| b.first as i32), input.mx, input.my));
+            let on_list_find = card_i.is_some() && pinned.as_ref().is_some_and(|(x, y, card)| card.find_at(*x, *y, cmx, cmy));
+            self.finding = if on_stats_find { Some(0) } else if on_list_find { Some(1) } else { None };
+            if self.finding.is_some() {
+                self.typing = None;
+            }
+        }
         // (A list's line is not a good of a grid: `card_line`.)
         let card_cell = pinned.as_ref().and_then(|(x, y, card)| card.cell_hit(*x, *y, cmx, cmy));
         let card_over = card_cell.map(|(cell, _)| cell.cargo);
@@ -2330,7 +2450,7 @@ impl Session {
         if tabbed && let Some(i) = card_i && self.on_card(i) {
             self.turn_tab(i);
         }
-        // A mine's or a hauler's upgrade pressed (`Command::Upgrade`).
+        // A mine's, a hauler's or a bridge's upgrade pressed (`Command::Upgrade`).
         if input.left_pressed
             && let Some(i) = card_i
             && pinned.as_ref().is_some_and(|(x, y, card)| card.button_at(*x, *y, cmx, cmy))
@@ -2748,6 +2868,8 @@ impl Session {
             }
         }
         let mut ghost: Vec<(Pose, Option<&'static str>)> = Vec::new();
+        // (Wall stairs in hand: where their foot would be.)
+        let mut stair_foot: Option<(u16, u16)> = None;
         // A wall or a moat in hand: the very pixels each of its lengths
         // would lay; the next length, on to the cursor; and the square round
         // the cursor where a click starts or carries on the wall.
@@ -2755,10 +2877,66 @@ impl Session {
         let mut next_plan: Option<crate::sim::wall::Plan> = None;
         self.wall_offered = false;
         self.wall_sum = None;
+        self.ghost_why = None;
+        self.ghost_marks.clear();
+        self.wall_hover = None;
         let mut wall_cursor: Option<(f32, f32)> = None;
         // (Red where no wall can start: the mountains, water, a building.)
         let mut cursor_red = false;
         match self.tool {
+            // A bridge (the owner, 2026-12-06): drafted as a wall is. Pressed
+            // on one bank and dragged (or clicked) to the other, it is laid
+            // between, its ends snapped onto the banks
+            // (`Game::bridge_across`), a square marker at each end to drag;
+            // BUILD (Enter) builds it, DROP (Esc) drops it.
+            Tool::Build(Kind::Bridge) => {
+                let grab = 4.0 * self.view().max(1.0);
+                let confirm = input.keys.contains(&Key::Confirm);
+                if let Some(mut d) = self.draft.take() {
+                    let click = input.left_pressed && !over_ui;
+                    let mut let_go = false;
+                    let over = (0..d.pts.len()).filter(|_| d.drawn()).find(|&k| (d.pts[k].0 - wx).hypot(d.pts[k].1 - wy) <= grab);
+                    if !d.drawn() {
+                        // Its far end: where a drag from the start is let
+                        // go, else where the next click comes.
+                        let moved = (wx - d.pts[0].0).hypot(wy - d.pts[0].1) > 6.0;
+                        if (d.held && !input.left_down && moved) || (click && !d.held) {
+                            d.pts.push((wx, wy));
+                            let_go = true;
+                        }
+                    } else if click {
+                        // A press on an end's marker takes hold of it.
+                        d.grabbed = over;
+                    }
+                    if !input.left_down {
+                        d.held = false;
+                        let_go |= d.grabbed.take().is_some();
+                    }
+                    if let Some(k) = d.grabbed {
+                        d.pts[k] = (wx, wy);
+                    }
+                    self.wall_hover = d.grabbed.or(over).map(|k| (false, k));
+                    let laid = self.game.bridge_across(d.pts[0], d.pts.get(1).copied().unwrap_or((wx, wy)));
+                    // Let go, its markers move onto the ends it snapped to.
+                    if let (true, Ok(p)) = (let_go, &laid) {
+                        d.pts = bridge_ends(p, d.pts[0]);
+                    }
+                    let (pose, why) = match laid {
+                        Ok(p) => (p, self.game.check_place_player(&p).err()),
+                        Err((p, why)) => (p, Some(why)),
+                    };
+                    ghost = vec![(pose, why)];
+                    if d.drawn() {
+                        self.wall_sum = Some((pose.long() as f32, 0, pose.build_costs()[0].1, why));
+                    }
+                    self.draft = if confirm && d.drawn() { self.lay(Kind::Bridge, d) } else { Some(d) };
+                } else {
+                    wall_cursor = (!over_ui).then_some((wx, wy));
+                    if input.left_pressed && !over_ui {
+                        self.draft = Some(Draft { pts: vec![(wx, wy)], side: None, grabbed: None, held: true });
+                    }
+                }
+            }
             // A wall or a moat: a square round the cursor shows where it
             // would start. Press there, then drag (or click) to where its
             // first length ends; from then on the next length is drawn on to
@@ -2788,68 +2966,86 @@ impl Session {
                         }
                     }
                 } else if let Some(mut d) = self.draft.take() {
-                    // The marker under the cursor: a bend's before a point's.
+                    // The marker under the cursor: a point's square before
+                    // a length's diamond.
                     let near = |p: (f32, f32)| (p.0 - wx).hypot(p.1 - wy) <= grab;
-                    let over = (0..d.bends.len()).find(|&k| near(d.mid(k))).map(|k| (true, k)).or_else(|| (0..d.pts.len()).filter(|_| !d.bends.is_empty()).find(|&k| near(d.pts[k])).map(|k| (false, k)));
+                    let over_pt = (0..d.pts.len()).filter(|_| d.drawn()).find(|&k| near(d.pts[k]));
+                    let over_mid = (0..d.pts.len() - 1).filter(|_| over_pt.is_none()).find(|&k| near(d.mid(k)));
                     let click = input.left_pressed && !over_ui;
-                    // The lengths drawn so far, as they stand; and whether
-                    // the cursor is on one of them (the owner, 2026-11-23:
-                    // there, as on a marker, no next length is offered and
-                    // a click ends none). (Not worked out with a marker in
-                    // hand: nothing is offered then anyway.)
-                    let lengths = |d: &Draft| (0..d.bends.len()).map(|k| self.game.plan_line(kind, d.pts[k], d.bends[k], d.pts[k + 1], self.mirror)).collect::<Vec<_>>();
-                    let drawn = if d.grabbed.is_some() { Vec::new() } else { lengths(&d) };
+                    // The wall drawn so far, as it stands - one wall through
+                    // all its points; and whether the cursor is on it (the
+                    // owner, 2026-11-23: there, as on a marker, no next
+                    // length is offered and a click ends none).
+                    let drawn = d.drawn().then(|| self.drawn_plan(kind, &d));
                     let half = crate::sim::wall::width(kind) / 2.0;
-                    let on_drawn = drawn.iter().any(|p| p.samples.iter().any(|s| (s.x - wx).hypot(s.y - wy) <= half));
-                    let before = (d.pts.len(), d.grabbed);
-                    if d.bends.is_empty() {
+                    let on_drawn = d.grabbed.is_none() && drawn.as_ref().is_some_and(|p| p.samples.iter().any(|s| (s.x - wx).hypot(s.y - wy) <= half));
+                    let before = d.pts.clone();
+                    if !d.drawn() {
                         // The first length: it ends where a drag from the
                         // start is let go, else where the next click comes.
                         let moved = (wx - d.pts[0].0).hypot(wy - d.pts[0].1) > 6.0;
                         if (d.held && !input.left_down && moved) || (click && !d.held) {
                             d.pts.push((px, py));
-                            d.bends.push(None);
                         }
                     } else if click {
-                        // A press on a marker takes hold of it; anywhere
-                        // else, the next length ends there.
-                        d.grabbed = over;
-                        if over.is_none() && !on_drawn {
+                        // A press on a square takes hold of its point; on
+                        // a diamond, puts a point there and takes hold of
+                        // that (the owner, 2026-12-07: a diamond dragged
+                        // becomes a square); anywhere else, the next
+                        // length ends there.
+                        if let Some(k) = over_pt {
+                            d.grabbed = Some(k);
+                        } else if let Some(k) = over_mid {
+                            d.pts.insert(k + 1, d.mid(k));
+                            d.grabbed = Some(k + 1);
+                        } else if !on_drawn {
                             d.pts.push((px, py));
-                            d.bends.push(None);
                         }
                     }
                     if !input.left_down {
-                        d.held = false;
+                        (d.held, d.grabbed) = (false, None);
                     }
-                    match d.grabbed.filter(|_| input.left_down) {
-                        Some((false, k)) => d.pts[k] = (px, py),
-                        Some((true, k)) => d.bends[k] = Some((wx, wy)),
-                        None => d.grabbed = None,
+                    if let Some(k) = d.grabbed {
+                        d.pts[k] = (px, py);
+                        // (An end dragged onto the other end closes a ring.)
+                        let other = if k == 0 { d.pts.len() - 1 } else { 0 };
+                        if d.pts.len() >= 4 && (k == 0 || k == d.pts.len() - 1) && near(d.pts[other]) {
+                            d.pts[k] = d.pts[other];
+                        }
                     }
+                    self.wall_hover = d.grabbed.map(|k| (false, k)).or(over_pt.map(|k| (false, k))).or(over_mid.map(|k| (true, k)));
                     // (Worked out again only if the press changed it.)
-                    line_plans = if before == (d.pts.len(), d.grabbed) && d.grabbed.is_none() { drawn } else { lengths(&d) };
+                    let drawn = if d.pts == before { drawn } else { d.drawn().then(|| self.drawn_plan(kind, &d)) };
+                    if let Some(p) = &drawn {
+                        self.wall_side = p.outside;
+                    }
                     // The next length, on to the cursor - while a click
                     // would end one there (no marker under it, none in
-                    // hand, and not on a length already drawn).
+                    // hand, and not on a length already drawn): the whole
+                    // wall as it would then be, its last point turned as
+                    // the others are, facing as it does now.
                     let last = d.pts[d.pts.len() - 1];
-                    if over.is_none() && !on_drawn && d.grabbed.is_none() && !over_ui {
+                    if over_pt.is_none() && over_mid.is_none() && !on_drawn && d.grabbed.is_none() && !over_ui {
                         wall_cursor = Some((px, py));
                         if (px - last.0).hypot(py - last.1) > 6.0 {
-                            next_plan = Some(self.game.plan_line(kind, last, None, (px, py), self.mirror));
+                            let on: Vec<(f32, f32)> = d.pts.iter().copied().chain([(px, py)]).collect();
+                            next_plan = Some(self.game.plan_path(kind, &on, d.side.or(drawn.as_ref().map(|p| p.outside))));
                             self.wall_offered = true;
                         }
                     }
-                    self.draft = if confirm && !d.bends.is_empty() { self.lay(kind, d) } else { Some(d) };
+                    line_plans.extend(drawn);
+                    self.draft = if confirm && d.drawn() { self.lay(kind, d) } else { Some(d) };
                     // What its window shows (the owner, 2026-11-23).
-                    if self.draft.as_ref().is_some_and(|d| !d.bends.is_empty()) {
+                    if self.draft.as_ref().is_some_and(|d| d.drawn()) {
                         let cost = |f: fn(Kind) -> u32| line_plans.iter().map(|p| p.sections.len() as u32 * f(kind) + p.gates.len() as u32 * f(Kind::Gate)).sum::<u32>();
                         self.wall_sum = Some((line_plans.iter().map(|p| p.len).sum(), cost(Kind::stone_cost), cost(Kind::wood_cost), line_plans.iter().find_map(|p| p.error)));
                     }
                 } else {
                     wall_cursor = (!over_ui).then_some((px, py));
                     if input.left_pressed && !over_ui {
-                        self.draft = Some(Draft { pts: vec![(px, py)], bends: Vec::new(), grabbed: None, held: true });
+                        // (A new wall: nothing planned for the last holds.)
+                        self.wall_plan = None;
+                        self.draft = Some(Draft { pts: vec![(px, py)], side: None, grabbed: None, held: true });
                     }
                 }
             }
@@ -2864,13 +3060,16 @@ impl Session {
                     }
                 }
             }
-            // Ramparts go onto a wall where it is clicked, on its inside.
+            // Wall stairs go onto a wall where it is clicked, on its inside,
+            // lying along it: F turns them to rise the other way (their
+            // foot is marked white).
             Tool::Build(Kind::Rampart) => {
-                if let Ok((_, _, pose, ..)) = self.game.rampart_at(wx, wy) {
+                if let Ok((_, _, pose, foot, _)) = self.game.rampart_at(wx, wy, if self.mirror { -1.0 } else { 1.0 }) {
                     ghost = vec![(pose, None)];
+                    stair_foot = Some(foot);
                 }
                 if input.left_pressed && !over_ui {
-                    if let Err(why) = self.game.apply(Command::Rampart(wx, wy)) {
+                    if let Err(why) = self.game.apply(Command::Rampart(wx, wy, self.mirror)) {
                         self.say(why);
                     }
                 }
@@ -2917,10 +3116,8 @@ impl Session {
                 let free = Pose { mirror: self.mirror, span, kind, x, y, dx: angle.cos(), dy: angle.sin() };
                 // A house in hand settles into the nearest free plot beside a
                 // house, unless Shift is held or it was aimed by dragging.
-                // A bridge in hand is fitted to the water under it.
                 // A tower near a wall is set on it.
                 let free = match kind {
-                    Kind::Bridge => self.game.fit_bridge(free),
                     Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower => self.game.fit_tower(free),
                     // A sulphur quarry onto the pit near it, turning round it.
                     Kind::SulphurMine | Kind::CrystalMine => self.game.fit_pit(free),
@@ -2939,6 +3136,10 @@ impl Session {
                 // (A farm as it will stand: `FARM_LAYOUT`.)
                 let fitted = if kind == Kind::Farm { self.game.fit_layout(pose) } else { pose };
                 ghost = vec![(fitted, self.game.check_place_player(&fitted).err())];
+                if let Some(why) = ghost[0].1 {
+                    self.ghost_why = Some(why);
+                    self.ghost_marks = self.game.place_blockers(&fitted);
+                }
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
                     let placed = self.game.apply(Command::Place(pose));
@@ -3053,7 +3254,7 @@ impl Session {
         if !matches!(self.tool, Tool::Build(_)) {
             self.anchor = None;
         }
-        if !matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat | Kind::Stakes)) {
+        if !matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat | Kind::Stakes | Kind::Bridge)) {
             self.draft = None;
         }
 
@@ -3110,6 +3311,7 @@ impl Session {
         self.keep_pinned(&open);
         // The world, and over it what the land offers and the ghost of what
         // is being placed - drawn at the world's own scale.
+        *self.smooth.borrow_mut() = Default::default();
         let mut zoomed = std::mem::replace(&mut self.zoomed, Frame::new(1, 1));
         let hovered = if over_ui { None } else { self.game.building_at(wx, wy) };
         let hovered_building = hovered.and_then(|i| self.game.buildings[i as usize].as_ref());
@@ -3133,6 +3335,7 @@ impl Session {
             self.drawn_ms = (crate::clock::seconds() - drawing) as f32 * 1000.0;
             self.drawn_avg = self.drawn_avg * 0.95 + self.drawn_ms * 0.05;
             // The status overlay held: the world dimmed under its signs.
+            self.renderer.dim = if input.status { 0.6 } else { 1.0 };
             if input.status {
                 for p in target.px.iter_mut() {
                     for k in 0..3 {
@@ -3145,11 +3348,28 @@ impl Session {
                 // The walls standing: the slits toward the dead, the ways in.
                 for l in self.game.lines.iter().flatten().filter(|l| l.kind.wall_line()) {
                     let gates = l.gates.iter().filter_map(|&g| self.game.buildings.get(g as usize)?.as_ref().map(|b| b.pose));
-                    self.draw_wall_sides(target, &l.samples, &self.game.standing(l), l.outside, &l.stairs, gates);
+                    let feet: Vec<(f32, f32, bool)> = l.stairs.iter().map(|&st| (l.foot(st).0, l.foot(st).1, l.rise(st) != 0.0)).collect();
+                    self.draw_wall_sides(target, &l.samples, &self.game.standing(l), l.outside, &feet, gates);
                 }
             }
             for (pose, problem) in ghost.iter().skip(1) {
                 self.draw_ghost(pose, problem.is_none(), target);
+            }
+            // What is in the building's way, in yellow under its ghost.
+            let (tw, th) = (target.w, target.h);
+            for &(x, y) in &self.ghost_marks {
+                let (fx, fy) = self.cam.to_frame(tw, th, x as f32 + 0.5, y as f32 + 0.5);
+                if fx >= 0 && fy >= 0 && (fx as usize) < tw && (fy as usize) < th {
+                    let p = &mut target.px[fy as usize * tw + fx as usize];
+                    *p = [255, 214, 64, 255];
+                }
+            }
+            // (Wall stairs in hand: the foot they would have.)
+            if let Some((x, y)) = stair_foot {
+                let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32 + 0.5, y as f32 + 0.5);
+                for k in 0..9 {
+                    target.blend(fx - 1 + k % 3, fy - 1 + k / 3, [255, 255, 255], 230);
+                }
             }
             // (The next length, on to the cursor, fainter than those drawn out.)
             for (plan, faint) in line_plans.iter().map(|p| (p, false)).chain(next_plan.iter().map(|p| (p, true))) {
@@ -3157,7 +3377,8 @@ impl Session {
                 // (Red all over only when the fault is the whole line's; else
                 // only the pixels in the way.)
                 let colour = if ok || !plan.bad.is_empty() { [120, 220, 120] } else { [230, 80, 70] };
-                for (x, y) in plan.pixels() {
+                // (And the stones of a standing wall a turret of it takes in.)
+                for (x, y) in plan.pixels().chain(plan.taken.iter().copied()) {
                     let (fx, fy) = self.cam.to_frame(target.w, target.h, x as f32 + 0.5, y as f32 + 0.5);
                     target.blend(fx, fy, colour, if faint { 70 } else { 120 });
                 }
@@ -3169,7 +3390,7 @@ impl Session {
                     self.draw_ghost(pose, ok, target);
                 }
                 if plan.kind.wall_line() {
-                    self.draw_wall_sides(target, &plan.samples, &[(0.0, plan.len)], plan.outside, &plan.stairs, plan.gates.iter().map(|g| g.0));
+                    self.draw_wall_sides(target, &plan.samples, &[(0.0, plan.len)], plan.outside, &[], plan.gates.iter().map(|g| g.0));
                 }
             }
             // Why it cannot be built, if it cannot (no tooltip otherwise):
@@ -3204,14 +3425,35 @@ impl Session {
                 let at = self.cam.to_frame(target.w, target.h, p.0, p.1);
                 (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy))).filter(move |&(dx, dy): &(i32, i32)| if diamond { dx.abs() + dy.abs() == r } else { dx.abs().max(dy.abs()) == r }).map(move |d| (at, d))
             };
-            let mut marks: Vec<((i32, i32), (i32, i32))> = Vec::new();
-            if let Some(d) = self.draft.as_ref().filter(|d| !d.bends.is_empty()) {
-                marks.extend(d.pts.iter().flat_map(|&p| outline(p, 2, false)));
-                marks.extend((0..d.bends.len()).flat_map(|k| outline(d.mid(k), 2, true)));
+            // (The squares breathe - 5 px across, then 7, twice a second -
+            // and the marker under the cursor or in hand stands at 7, twice
+            // as thick and brighter: what the player is working with. The
+            // owner, 2026-12-07.)
+            const HOT: [u8; 3] = [255, 252, 225];
+            let big = (crate::clock::seconds() * 2.0) as i64 % 2 == 0;
+            let mut marks: Vec<((i32, i32), (i32, i32), [u8; 3])> = Vec::new();
+            if let Some(d) = self.draft.as_ref().filter(|d| d.drawn()) {
+                for (k, &p) in d.pts.iter().enumerate() {
+                    if self.wall_hover == Some((false, k)) {
+                        marks.extend(outline(p, 3, false).chain(outline(p, 2, false)).map(|(at, d)| (at, d, HOT)));
+                    } else {
+                        marks.extend(outline(p, if big { 3 } else { 2 }, false).map(|(at, d)| (at, d, [250, 230, 150])));
+                    }
+                }
+                // (A bridge is not bent.)
+                if self.tool != Tool::Build(Kind::Bridge) {
+                    for k in 0..d.pts.len() - 1 {
+                        if self.wall_hover == Some((true, k)) {
+                            marks.extend(outline(d.mid(k), 3, true).chain(outline(d.mid(k), 2, true)).map(|(at, d)| (at, d, HOT)));
+                        } else {
+                            marks.extend(outline(d.mid(k), 2, true).map(|(at, d)| (at, d, [250, 230, 150])));
+                        }
+                    }
+                }
             }
             let cursor: Vec<_> = wall_cursor.into_iter().flat_map(|p| outline(p, 3, false)).collect();
-            for (at, d) in marks {
-                self.mark(target, at, d, [250, 230, 150], 256);
+            for (at, d, c) in marks {
+                self.mark(target, at, d, c, 256);
             }
             for (at, d) in cursor {
                 self.mark(target, at, d, if cursor_red { [230, 70, 60] } else { [250, 230, 150] }, 256);
@@ -3405,11 +3647,23 @@ impl Session {
         }
         self.make_links(wfw, wfh, m as f32);
         if m == 2 {
-            // Every world pixel shown as a block of four.
+            // Every world pixel shown as a block of four, and the light kept
+            // under it (`Frame::under`, read by the painting).
+            // (All of it written here: not a tracked frame, `Frame::marks`.)
+            world.untrack();
+            world.under.clear();
+            world.under.resize(if zoomed.under.is_empty() { 0 } else { vw * vh }, [0; 4]);
+            // (And what is drawn on it from here on comes after the fog too.)
+            world.after = zoomed.after;
+            world.fog = zoomed.fog.as_ref().map(|f| Box::new(f.finer()));
             for y in 0..vh {
                 let row = (y / 2).min(wfh - 1) * wfw;
                 for x in 0..vw {
-                    world.px[y * vw + x] = zoomed.px[row + (x / 2).min(wfw - 1)];
+                    let i = row + (x / 2).min(wfw - 1);
+                    world.px[y * vw + x] = zoomed.px[i];
+                    if let Some(&u) = zoomed.under.get(i) {
+                        world.under[y * vw + x] = u;
+                    }
                 }
             }
         }
@@ -3700,24 +3954,58 @@ impl Session {
     /// fy)` in pixels of the nearest step's size: a block of `fine()` frame
     /// pixels, so markers keep their size on screen when the world is drawn
     /// finer. (`a` 256: opaque.)
-    /// Builds the wall or moat drawn out, length by length from its start.
-    /// Nothing is laid while any length cannot be (no half a wall); what
-    /// could not be built stays drawn out (None: all of it built - or only
-    /// its start was marked).
-    fn lay(&mut self, kind: Kind, mut d: Draft) -> Option<Draft> {
-        if let Some(why) = (0..d.bends.len()).find_map(|k| self.game.plan_line(kind, d.pts[k], d.bends[k], d.pts[k + 1], self.mirror).error) {
-            self.say(why);
-            return Some(d);
-        }
-        while !d.bends.is_empty() {
-            if let Err(why) = self.game.apply(Command::PlaceLine(kind, d.pts[0], d.bends[0], d.pts[1], self.mirror)) {
+    /// Builds the wall or moat drawn out, as one line through all its
+    /// points. Nothing is laid if it cannot be (no half a wall): it stays
+    /// drawn out (None: built).
+    fn lay(&mut self, kind: Kind, d: Draft) -> Option<Draft> {
+        if kind == Kind::Bridge {
+            let placed = match d.pts.get(1).map(|&b| self.game.bridge_across(d.pts[0], b)) {
+                Some(Ok(p)) => self.game.apply(Command::Place(p)),
+                Some(Err((_, why))) => Err(why),
+                None => return Some(d),
+            };
+            if let Err(why) = placed {
                 self.say(why);
                 return Some(d);
             }
-            d.pts.remove(0);
-            d.bends.remove(0);
+            return None;
+        }
+        if !d.drawn() {
+            return Some(d);
+        }
+        // One wall through all its points, facing as it was shown.
+        let plan = self.game.plan_path(kind, &d.pts, d.side);
+        let laid = match plan.error {
+            Some(why) => Err(why),
+            None => self.game.apply(Command::PlaceWall(kind, d.pts.clone(), plan.outside)),
+        };
+        if let Err(why) = laid {
+            self.say(why);
+            return Some(d);
         }
         None
+    }
+
+    /// Turns the wall being drawn out to face the other way, all of it
+    /// (F, or its window's FLIP: the owner, 2026-12-07).
+    /// The wall being drawn out, planned (`Game::plan_path`) - or as it was
+    /// planned last, while nothing of it has changed and the game has run no
+    /// more than a quarter of a second on.
+    fn drawn_plan(&mut self, kind: Kind, d: &Draft) -> crate::sim::wall::Plan {
+        let key = (kind, d.pts.clone(), d.side, self.game.clock.tick as u64 / (TICKS_PER_SEC as u64 / 4).max(1));
+        if let Some((_, plan)) = self.wall_plan.as_ref().filter(|(k, _)| *k == key) {
+            return plan.clone();
+        }
+        let plan = self.game.plan_path(kind, &d.pts, d.side);
+        self.wall_plan = Some((key, plan.clone()));
+        plan
+    }
+
+    fn flip_wall(&mut self) {
+        let side = -self.wall_side;
+        if let Some(d) = self.draft.as_mut().filter(|d| d.drawn()) {
+            d.side = Some(side);
+        }
     }
 
     pub(crate) fn mark(&self, frame: &mut Frame, (fx, fy): (i32, i32), (dx, dy): (i32, i32), c: [u8; 3], a: u32) {
@@ -3808,7 +4096,16 @@ impl Session {
             if self.right_was_down && !self.dragged && self.form_from.is_none() {
                 clicked = true;
                 match self.draft.take() {
-                    Some(d) if !d.bends.is_empty() => self.draft = Some(d),
+                    // (On a wall drawn out: a point put on the length under
+                    // the cursor, or the point under it taken away - the
+                    // owner, 2026-12-07.)
+                    Some(mut d) if d.drawn() => {
+                        if let Tool::Build(kind @ (Kind::StoneWall | Kind::Moat | Kind::Stakes)) = self.tool {
+                            let at = self.cam.to_world(fw, fh, mx, my);
+                            d.right_click(at, 4.0 * self.view().max(1.0), crate::sim::wall::width(kind) / 2.0);
+                        }
+                        self.draft = Some(d);
+                    }
                     Some(_) => {}
                     None => self.tool = Tool::None,
                 }
@@ -3853,7 +4150,7 @@ impl Session {
         let (g, kind) = (&self.game, b.kind());
         if !b.built {
             let waiting = if kind.wood_cost() > 0 && g.wood == 0 { " - WAITING FOR WOOD" } else { "" };
-            return format!("{} SITE {}%{waiting}", kind.name(), b.progress * 100 / kind.build_work());
+            return format!("{} SITE {}%{waiting}", kind.name(), b.progress * 100 / b.pose.build_work());
         }
         let name = kind.name();
         // (Those at work there just now, against its places.)
@@ -3901,7 +4198,7 @@ impl Session {
             Kind::SheepFarm => format!("{workers} - {} SHEEP{held}", b.flock),
             Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
             Kind::Alehouse => format!("ALEHOUSE - {} SEATS", b.pose.seats().len()),
-            Kind::TownHall => format!("TOWN HALL - {} GUARDS", b.workers),
+            Kind::TownHall => "TOWN HALL".to_string(),
             Kind::Warehouse | Kind::StorageYard | Kind::Yard => kind.name().to_string(),
             Kind::Logistics => format!("{workers} HAULERS - {} CARTS AND {} HORSE CARTS OUT - {} SPARE HORSES", g.carts_out[0], g.carts_out[1], g.spare_horses),
             Kind::Mill | Kind::Bakery | Kind::Smithy | Kind::Brewery => format!("{workers} - {} TO WORK ON{held}", recipes(kind).iter().map(|r| b.to_work_on(r.0)).sum::<u32>()),
@@ -3923,8 +4220,15 @@ impl Session {
             Kind::StoneCircle => format!("{workers} - {} CRYSTALS TO INFUSE{held}", b.input),
             Kind::CrystalMine => format!("{workers} - {} BARRELS OF BLACK POWDER TO BLAST WITH{held}", b.input),
             Kind::CannonMaker => format!("{workers} - {} OF {} IRON INGOTS FOR A CANNON{held}", b.input, CANNON_IRON),
-            Kind::Bridge | Kind::StoneWall | Kind::Gate | Kind::Moat | Kind::Stakes | Kind::PowderMine => kind.name().to_string(),
-            Kind::Rampart => "RAMPARTS - STAIRS UP ONTO THE WALL".to_string(),
+            // (A wall says how many stairs lead up it: it is laid with none.)
+            Kind::StoneWall => match index.and_then(|i| g.line_of(i)).and_then(|l| g.lines[l as usize].as_ref()).map(|l| l.stairs.len()) {
+                Some(0) => "STONE WALL - NO WAY UP: SET WALL STAIRS ON IT".to_string(),
+                Some(1) => "STONE WALL - 1 WAY UP BY STAIRS".to_string(),
+                Some(n) => format!("STONE WALL - {n} WAYS UP BY STAIRS"),
+                None => kind.name().to_string(),
+            },
+            Kind::Bridge | Kind::Gate | Kind::Moat | Kind::Stakes | Kind::PowderMine => kind.name().to_string(),
+            Kind::Rampart => "WALL STAIRS - THE WAY UP ONTO THE WALL".to_string(),
             Kind::Tower if index.is_some_and(|i| g.crewed(i)) => format!("TOWER - ITS OWN CREW, {} OF {TOWER_ARCHERS}{held}", b.residents),
             Kind::Tower if index.is_some_and(|i| g.manned_by_soldiers(i)) => format!("TOWER - MANNED BY THE BOWMEN POSTED BY IT{held}"),
             Kind::Tower => format!("TOWER - {} OF {TOWER_ARCHERS} GUARDS UP{held}", g.npcs.iter().filter(|n| g.on_tower(n) == index).count().min(TOWER_ARCHERS)),
@@ -4056,7 +4360,7 @@ impl Session {
     /// until then a white line along its inside edge, 2026-11-23); on its safe
     /// side a white bar at each way in - the foot of each stair up to its
     /// walkway, and each gatehouse's inner door.
-    fn draw_wall_sides(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], on: &[(f32, f32)], outside: f32, stairs: &[f32], gates: impl Iterator<Item = Pose>) {
+    fn draw_wall_sides(&self, frame: &mut Frame, samples: &[crate::sim::wall::Sample], on: &[(f32, f32)], outside: f32, feet: &[(f32, f32, bool)], gates: impl Iterator<Item = Pose>) {
         use crate::sim::wall::{at_s, BATTLEMENT, MERLON};
         let half = WALL_WIDTH / 2.0;
         // (A dot `size` frame pixels square, centred on (x, y).)
@@ -4081,13 +4385,21 @@ impl Session {
             }
             s += BATTLEMENT as f32;
         }
-        for &st in stairs.iter().filter(|&&st| on(st)) {
+        // The foot of each stair (how far along and across, `Line::foot`):
+        // a bar across a flight lying along the wall; along the wall
+        // before a stair standing straight out from it.
+        for &(st, d, flight) in feet.iter().filter(|f| on(f.0)) {
             let p = crate::sim::wall::at_s(samples, st);
             let (nx, ny) = p.normal();
-            let d = -outside * (half + STAIR_DEPTH + 2.0);
             for k in -6..=6 {
                 let u = k as f32 * 0.5;
-                dot(p.x + nx * d + p.tx * u, p.y + ny * d + p.ty * u, 1);
+                if flight {
+                    // (From the foot in to the wall's face.)
+                    let d = d.signum() * (half + 1.0 + (u + 3.0) / 6.0 * (STAIR_FOOT - 1.0));
+                    dot(p.x + nx * d, p.y + ny * d, 1);
+                } else {
+                    dot(p.x + nx * d + p.tx * u, p.y + ny * d + p.ty * u, 1);
+                }
             }
         }
         for pose in gates {
@@ -4576,7 +4888,6 @@ impl Session {
             Row::Table(vec![
                 mark(Mark::Pic(art::Pic::NoWork), c.free.to_string(), warn_if(c.free as u32), format!("FREE HANDS {} - WITH NO WORKPLACE OF THEIR OWN", c.free)),
                 mark(Mark::Pic(art::Pic::Market), job(Kind::Market).to_string(), INK, format!("AT THE MARKET {}", job(Kind::Market))),
-                mark(Mark::Good(Cargo::Shields), job(Kind::TownHall).to_string(), INK, format!("GUARDS {}", job(Kind::TownHall))),
             ]),
             Row::Stack(vec![
                 (c.building as u32, art::pal::TRIM, format!("BUILDING {}", c.building)),
@@ -4777,6 +5088,14 @@ impl Session {
             art::sign_plate(frame, px, py, size, LOSS);
             art::pic(frame, art::Pic::Skull, px + 2, py + 2);
         }
+        // The summoner camps (danger-plan.md), known from the start: a
+        // skull on a plate of the necromancers' green.
+        for l in self.game.lairs.iter().filter(|l| l.summoner) {
+            let ((px, py), size) = (to(l.at.0, l.at.1), art::TOP_ICON + 4);
+            let (px, py) = ((px - size / 2).clamp(x, x + w - size), (py - size / 2).clamp(y, y + h - size));
+            art::sign_plate(frame, px, py, size, [110, 210, 120]);
+            art::pic(frame, art::Pic::Skull, px + 2, py + 2);
+        }
         // Where a notice points while it is up: a ring closing on it.
         for (at, left) in self.notes.iter().filter(|n| n.warn).filter_map(|n| Some((n.at?, n.left?))) {
             let (px, py) = to(at.0, at.1);
@@ -4814,13 +5133,14 @@ impl Session {
                 m.1 += b.made_days.iter().sum::<u32>();
             }
         }
-        let mut rows = vec![card::Row::Heading("STORE - 7 DAYS - PAST YEAR - MIN TARGET".to_string())];
+        let mut rows = vec![card::Row::Find { text: self.find[0].clone(), on: self.finding == Some(0), w: card::tally_w() }, card::Row::Heading("STORE - 7 DAYS - PAST YEAR - MIN TARGET".to_string())];
         let typing = |c: Cargo| self.typing.as_ref().filter(|t| (t.0, t.1) == (TARGET_TYPING, c as u8)).map(|t| t.2.clone());
         rows.extend(
             Cargo::ALL
                 .iter()
                 .map(|&c| (c, g.count(c), made[c as usize], g.min_target[c as usize]))
                 .filter(|&(_, have, (days, year), target)| have > 0 || year > 0 || target > 0 || days.iter().any(|&d| d > 0))
+                .filter(|&(c, ..)| card::found(c.name(), &self.find[0]))
                 .map(|(cargo, held, (days, year), target)| card::Row::Tally { cargo, held, days, year, target, typing: typing(cargo) }),
         );
         card::Card { title: "STATISTICS".to_string(), rows, cells: Vec::new(), per_row: 1, pinned: true, star: None, off: None, groups: Vec::new() }
@@ -5358,6 +5678,9 @@ impl Session {
         if cx + r < 0 || cy + r < 0 || cx - r >= fw as i32 || cy - r >= fh as i32 {
             return;
         }
+        if self.smooth_footprint(pose, frame, pose.radius() + 1.0, [240, 222, 170], 28, (220, true), |u, v| pose.parts().iter().any(|p| p.holds(u, v, 0.0))) {
+            return;
+        }
         let inside = |fx: i32, fy: i32| {
             let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
             pose.contains(wx, wy, 0.0)
@@ -5375,6 +5698,51 @@ impl Session {
                 }
             }
         }
+    }
+
+    /// Painted, a footprint (`inside`, in its own u and v, no further than
+    /// `reach` from its middle either way) handed to the
+    /// window to draw smooth (`render::Smooth`): filled `fill` strong, its
+    /// edge `edge` strong (none at 0), half a frame pixel thick, dashed or
+    /// not as the frame's were. False when not painted: the caller draws it
+    /// into the frame.
+    fn smooth_footprint(&self, pose: &Pose, frame: &Frame, reach: f32, colour: [u8; 3], fill: u32, edge: (u32, bool), inside: impl Fn(f32, f32) -> bool) -> bool {
+        if !self.renderer.painted {
+            return false;
+        }
+        let (ox, oy) = self.cam.origin(frame.w, frame.h);
+        let (z, m) = (self.cam.zoom as f32, if self.magnified { 2.0 } else { 1.0 });
+        let at = |(u, v): (f32, f32)| {
+            let (x, y) = pose.world(u, v);
+            ((x - ox as f32) / z, (y - oy as f32) / z)
+        };
+        // (Off the frame: nothing.)
+        let (cx, cy) = at((0.0, 0.0));
+        let r = (reach + 2.0) / z;
+        if cx + r < 0.0 || cy + r < 0.0 || cx - r > frame.w as f32 || cy - r > frame.h as f32 {
+            return true;
+        }
+        let mut smooth = self.smooth.borrow_mut();
+        let crate::render::Smooth { fills, edges } = &mut *smooth;
+        // (Half a frame pixel apart: two screen pixels at the nearest view.)
+        let step = 0.5 * z / m;
+        crate::render::smooth_shape(
+            reach,
+            step,
+            inside,
+            |t| {
+                let [a, b, c] = t.map(at);
+                fills.push(([a.0, a.1, b.0, b.1, c.0, c.1], colour, fill));
+            },
+            |a, b| {
+                let (a, b) = (at(a), at(b));
+                // (Dashed: on for two frame pixels, off for two, along x + y.)
+                if edge.0 > 0 && !(edge.1 && ((a.0 + b.0 + a.1 + b.1) / 2.0).floor().rem_euclid(4.0) >= 2.0) {
+                    edges.push(([a.0, a.1, b.0, b.1], colour, edge.0, 0.5));
+                }
+            },
+        );
+        true
     }
 
     fn draw_ghost(&self, pose: &Pose, ok: bool, frame: &mut Frame) {
@@ -5395,6 +5763,20 @@ impl Session {
         let front = pose.front();
         let r = ((pose.radius() + 6.0) / z).ceil() as i32 + 1;
         let (cx, cy) = self.cam.to_frame(fw, fh, pose.x, pose.y);
+        // (Painted: smooth, by the window - the door's stub too.)
+        let parts = pose.parts();
+        let held = |u: f32, v: f32| {
+            let some = if pose.kind == Kind::Farm && !whole { &parts[..1] } else if pose.kind == Kind::Logistics { &parts[..2] } else { &parts[..] };
+            some.iter().any(|p| p.holds(u, v, 0.0))
+        };
+        let smooth = self.smooth_footprint(pose, frame, pose.radius() + 1.0, color, 120, (0, false), held);
+        if smooth && !matches!(pose.kind, Kind::FirePit | Kind::Bridge | Kind::PowderMine) && !pose.kind.is_yard() {
+            let w = z.max(1.0);
+            let stub = |u: f32, v: f32| u.abs() < w && v > front && v < front + 5.0 && !held(u, v);
+            self.smooth_footprint(pose, frame, front + 6.0, [255, 240, 200], 170, (0, false), stub);
+        }
+        // (Not painted: a world pixel at a time, into the frame.)
+        let r = if smooth { -1 } else { r };
         for fy in cy - r..=cy + r {
             for fx in cx - r..=cx + r {
                 let (wx, wy) = self.cam.to_world(fw, fh, fx, fy);
@@ -5402,6 +5784,10 @@ impl Session {
                 let inside = if pose.kind == Kind::Farm && !whole {
                     let (u, v) = pose.local(wx, wy);
                     pose.parts()[0].holds(u, v, 0.0)
+                } else if pose.kind == Kind::Logistics {
+                    // (Its cart yard is open ground: dotted, below.)
+                    let (u, v) = pose.local(wx, wy);
+                    pose.parts()[..2].iter().any(|p| p.holds(u, v, 0.0))
                 } else {
                     pose.contains(wx, wy, 0.0)
                 };
@@ -5410,17 +5796,26 @@ impl Session {
                 } else {
                     // A short stub out of the front shows where the door will be.
                     let (u, v) = pose.local(wx, wy);
-                    // (A fire pit and a powder mine are round: they have no front.)
-                    if !matches!(pose.kind, Kind::FirePit | Kind::Bridge | Kind::PowderMine) && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
+                    // (A fire pit and a powder mine are round: they have no
+                    // front. A yard is open all round, walked into from any
+                    // side - the owner, 2026-12-06: "remove the entrence from
+                    // yard". Wall stairs keep theirs: the foot of their flight.)
+                    if !matches!(pose.kind, Kind::FirePit | Kind::Bridge | Kind::PowderMine) && !pose.kind.is_yard() && u.abs() < z.max(1.0) && v > front && v < front + 5.0 {
                         frame.blend(fx, fy, [255, 240, 200], 170);
                     }
                 }
             }
         }
         // An alehouse's drinking yard, before it and down its free side,
-        // where the tables go: a green dotted area (red where it cannot go).
-        if pose.kind.is_inn() {
+        // where the tables go - and a hauler's cart yard, where its carts
+        // stand (the owner, 2026-12-06: "give a soft outline line the
+        // alehouse has"): a green dotted area (red where it cannot go).
+        if pose.kind.is_inn() || pose.kind == Kind::Logistics {
             let yard = |u: f32, v: f32| {
+                if pose.kind == Kind::Logistics {
+                    let p = pose.parts();
+                    return p[2].holds(u, v, 0.0) && !p[..2].iter().any(|p| p.holds(u, v, 0.0));
+                }
                 let (x, y) = pose.world(u, v);
                 pose.owns(x, y) && !pose.contains(x, y, 0.0)
             };
@@ -6067,7 +6462,6 @@ impl Session {
                     // words: the owner, 2026-11-29 - the card says the rest.)
                     Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine => String::new(),
                     k if k.is_home() => format!("HOUSES {} ADULTS", k.beds().1),
-                    Kind::TownHall => format!("GUARDS: 1 FOR EVERY {GUARD_PER_PEOPLE} PEOPLE, UP TO {GUARD_MAX}"),
                     k if k.jobs() > 0 => format!("WORK FOR {}", k.jobs()),
                     _ => String::new(),
                 };
@@ -6109,8 +6503,14 @@ impl Session {
             let hint = if matches!(self.tool, Tool::Build(Kind::StoneWall | Kind::Moat | Kind::Stakes)) {
                 match &self.draft {
                     None => "PRESS WHERE IT STARTS - A MOAT, STAKES: OR CLICK A WALL",
-                    Some(d) if d.bends.is_empty() => "DRAG, OR CLICK, WHERE IT ENDS",
-                    Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - F: OUTSIDE",
+                    Some(d) if !d.drawn() => "DRAG, OR CLICK, WHERE IT ENDS",
+                    Some(_) => "CLICK: NEXT LENGTH - DRAG THE MARKERS - F: FLIP",
+                }
+            } else if self.tool == Tool::Build(Kind::Bridge) {
+                match &self.draft {
+                    None => "PRESS ON ONE BANK",
+                    Some(d) if !d.drawn() => "DRAG, OR CLICK, TO THE OTHER BANK",
+                    Some(_) => "DRAG THE MARKERS TO MOVE ITS ENDS",
                 }
             } else if matches!(self.tool, Tool::Build(k) if k.is_home()) {
                 if self.snap { "CLICK TO MARK - SNAPS INTO ROWS (J: OFF, SHIFT: FREE)" } else { "CLICK TO MARK - Q/E TO TURN - J: SNAP INTO ROWS" }
@@ -6118,17 +6518,31 @@ impl Session {
                 "CLICK TO MARK - Q/E TO TURN - F TO FLIP"
             };
             centred(frame, layout.y - 18, hint, DIM);
+            // Why it cannot stand there, while the ghost is red; what is in
+            // its way marked yellow.
+            if let Some(why) = self.ghost_why {
+                let line = if self.ghost_marks.is_empty() { why.to_string() } else { format!("{why} - MARKED YELLOW") };
+                centred(frame, layout.y - 18 - LINE, &line, LOSS);
+            }
         }
         // The wall being drawn out, in a window above the bar from its
         // first length on (the owner, 2026-11-23): how long, the stone (and
         // wood) it takes, why it cannot be built in red, BUILD and DROP.
         self.wall_box.set(None);
         if let Some((len, stone, wood, why)) = self.wall_sum {
-            let sum = if wood > 0 { format!("{} PX - {stone} STONE, {wood} WOOD", len.round() as u32) } else { format!("{} PX - {stone} STONE", len.round() as u32) };
+            let sum = match (stone, wood) {
+                (0, _) => format!("{} PX - {wood} WOOD", len.round() as u32),
+                (_, 0) => format!("{} PX - {stone} STONE", len.round() as u32),
+                _ => format!("{} PX - {stone} STONE, {wood} WOOD", len.round() as u32),
+            };
             let (bw, bh) = WALL_BUTTON;
             // (What the markers are for: the owner, 2026-11-26.)
-            let drag = "DRAG A SQUARE TO MOVE A POINT, A DIAMOND TO BEND";
-            let w = text_width(&sum).max(why.map_or(0, text_width)).max(text_width(drag)).max(2 * bw + 8) + 2 * NOTE_PAD + 4;
+            // (FLIP, a wall's alone: a moat and stakes have no face.)
+            let wall = self.tool == Tool::Build(Kind::StoneWall);
+            let drag = if self.tool == Tool::Build(Kind::Bridge) { "DRAG A SQUARE TO MOVE AN END" } else { "DRAG A SQUARE OR A DIAMOND - RIGHT CLICK ADDS OR TAKES A SQUARE" };
+            let buttons: &[(&str, Close)] = if wall { &[("BUILD", Close::WallBuild), ("FLIP", Close::WallFlip), ("DROP", Close::WallDrop)] } else { &[("BUILD", Close::WallBuild), ("DROP", Close::WallDrop)] };
+            let row = buttons.len() as i32 * (bw + 8) - 8;
+            let w = text_width(&sum).max(why.map_or(0, text_width)).max(text_width(drag)).max(row) + 2 * NOTE_PAD + 4;
             let h = 2 * NOTE_PAD + LINE * (2 + why.is_some() as i32) + bh + 2;
             let (x, y) = ((fw - w) / 2, layout.y - 22 - h);
             art::panel_box(frame, x, y, w, h);
@@ -6138,7 +6552,8 @@ impl Session {
             }
             text(frame, x + (w - text_width(drag)) / 2, y + NOTE_PAD + LINE * (1 + why.is_some() as i32), drag, DIM);
             let by = y + h - NOTE_PAD - bh + 2;
-            for (label, r @ (rx, ry, rw, rh), c) in [("BUILD", (x + w / 2 - bw - 4, by, bw, bh), Close::WallBuild), ("DROP", (x + w / 2 + 4, by, bw, bh), Close::WallDrop)] {
+            for (k, &(label, c)) in buttons.iter().enumerate() {
+                let r @ (rx, ry, rw, rh) = (x + (w - row) / 2 + k as i32 * (bw + 8), by, bw, bh);
                 let lit = (rx..rx + rw).contains(&self.mouse.0) && (ry..ry + rh).contains(&self.mouse.1);
                 let off = c == Close::WallBuild && why.is_some();
                 match c {
@@ -6539,6 +6954,44 @@ mod tests {
         assert_eq!(s.trouble(mill, b).map(|t| t.0), Some(status::Trouble::Sign(art::Sign::Disabled)), "the R overlay's sign");
         press(&mut s, &mut world, &mut ui);
         assert!(!off(&s), "clicked again: on");
+    }
+
+    /// A bridge is drafted as a wall is (the owner, 2026-12-06): pressed on
+    /// one bank and dragged into the water, it is laid from bank to bank,
+    /// its markers on its ends; its far end's marker dragged far up the far
+    /// bank, it lands on the bank as before; Enter lays it.
+    #[test]
+    fn a_bridge_is_drafted_bank_to_bank() {
+        use crate::sim::building::Pose;
+        let mut world = crate::world::World::blank(512);
+        for y in 0..512 {
+            for x in 246..266 {
+                world.ground[y * 512 + x] = crate::world::G_WATER;
+            }
+        }
+        let mut game = Game::with_world(world, 3);
+        (game.autonomy, game.locks_off) = (false, true);
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 120.0, y: 400.0, dx: 1.0, dy: 0.0 }).unwrap();
+        let want = game.bridge_across((200.0, 256.5), (300.0, 256.5)).ok().expect("a bridge");
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.tool = Tool::Build(Kind::Bridge);
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let drag = |s: &mut Session, from: (f32, f32), to: (f32, f32), world: &mut Frame, ui: &mut Frame| {
+            let ((ax, ay), (bx, by)) = (s.cam.to_frame(w, h, from.0, from.1), s.cam.to_frame(w, h, to.0, to.1));
+            s.frame(&Input { mx: ax, my: ay, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx: bx, my: by, left_down: true, ..Default::default() }, 0.0, world, ui);
+            s.frame(&Input { mx: bx, my: by, ..Default::default() }, 0.0, world, ui);
+        };
+        drag(&mut s, (220.0, 256.5), (256.0, 256.5), &mut world, &mut ui);
+        let ends = bridge_ends(&want, (220.0, 256.5));
+        assert_eq!(s.draft.as_ref().map(|d| d.pts.clone()), Some(ends.clone()), "drawn to the water: from bank to bank");
+        drag(&mut s, ends[1], (340.0, 256.5), &mut world, &mut ui);
+        assert_eq!(s.draft.as_ref().map(|d| d.pts.clone()), Some(ends), "its end dragged up the bank: back on the bank");
+        s.frame(&Input { keys: vec![Key::Confirm], ..Default::default() }, 0.0, &mut world, &mut ui);
+        assert!(s.draft.is_none(), "laid");
+        let laid: Vec<Pose> = s.game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Bridge).map(|b| b.pose).collect();
+        assert!(laid.len() == 1 && (laid[0].x, laid[0].y, laid[0].span) == (want.x, want.y, want.span), "one bridge, where it was drawn");
     }
 
     /// A wall going up is clicked as any building (the owner, 2026-11-27):
@@ -6990,6 +7443,21 @@ mod tests {
         assert_eq!((s.stats_first, s.cam.zoom), (bar.last(), zoom), "scrolled to the end, the map not zoomed");
     }
 
+    #[test]
+    fn magnified_and_painted_the_window_frame_keeps_the_light_under() {
+        // (Magnified, the world is drawn into a frame of half the size and
+        // copied up: the painting reads the light under it from the window's
+        // frame, `Frame::under` - empty there, it panicked on its first row.)
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        (s.painted, s.magnified) = (true, true);
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        s.frame(&Input::default(), 0.0, &mut world, &mut ui);
+        assert_eq!(world.under.len(), w * h);
+    }
+
     /// Tab in a typed figure (the owner, 2026-12-06): sets it and types the
     /// field below, Shift and Tab the one above, round from the last to the
     /// first; the statistics scroll to the field; a store's list goes down
@@ -7038,6 +7506,65 @@ mod tests {
         assert!(list.len() > 4, "a list of goods");
         s.typing = Some((STORE_TYPING, list[0], String::new()));
         assert_eq!(tab(&mut s, &[], false, &mut world, &mut ui), Some((STORE_TYPING, list[2], String::new())), "the good beneath, not beside");
+    }
+
+    /// The search fields (the owner, 2026-12-06): Ctrl+F gives the
+    /// statistics' the keys, the letters typed leave only the goods whose
+    /// name holds them - and move no view, pick nothing; Enter leaves the
+    /// field with the list still searched, Escape clears it. A pinned
+    /// barn's list has its own, and Ctrl+F goes to it first.
+    #[test]
+    fn the_long_lists_are_searched() {
+        use crate::sim::building::Pose;
+        let mut game = Game::with_world(crate::world::World::blank(512), 3);
+        game.autonomy = false;
+        game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
+        let barn = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Warehouse, x: 256.0, y: 340.0, dx: 0.0, dy: -1.0 }).unwrap();
+        for c in [Cargo::Wood, Cargo::Stone, Cargo::Food] {
+            game.set_stock(c, 5);
+        }
+        let mut s = Session::with_game(game, Camera { x: 256.0, y: 256.0, zoom: 1 });
+        s.stats = true;
+        let (w, h) = (480, 270);
+        let (mut world, mut ui) = (Frame::new(w, h), Frame::layer(w, h, crate::config::UI_DETAIL));
+        let away = Input { mx: 240, my: 200, ..Default::default() };
+        let tallies = |s: &Session| s.stats_card().rows.iter().filter_map(|r| if let card::Row::Tally { cargo, .. } = r { Some(*cargo) } else { None }).collect::<Vec<_>>();
+        assert!(tallies(&s).len() >= 3);
+        let cam = (s.cam.x, s.cam.y, s.speed);
+        s.frame(&Input { typed: vec!['\u{6}'], ctrl: true, ..away.clone() }, 0.0, &mut world, &mut ui);
+        assert_eq!(s.finding, Some(0), "Ctrl+F: the statistics' field");
+        s.frame(&Input { typed: vec!['W', 'O', 'X', '\u{8}'], pan: (1.0, 0.0), keys: vec![Key::Speed(2)], ..away.clone() }, 0.5, &mut world, &mut ui);
+        assert_eq!((s.find[0].as_str(), tallies(&s)), ("WO", vec![Cargo::Wood]), "only the wood");
+        assert_eq!((s.cam.x, s.cam.y, s.speed), cam, "the letters move no view, the keys set no speed");
+        s.frame(&Input { keys: vec![Key::Confirm], ..away.clone() }, 0.0, &mut world, &mut ui);
+        assert_eq!((s.finding, tallies(&s)), (None, vec![Cargo::Wood]), "Enter leaves it, searched still");
+        s.frame(&Input { typed: vec!['\u{6}'], ctrl: true, ..away.clone() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { keys: vec![Key::Cancel], ..away.clone() }, 0.0, &mut world, &mut ui);
+        assert!(s.finding.is_none() && s.find[0].is_empty() && tallies(&s).len() >= 3 && s.stats, "Escape clears it, the panel open still");
+        // A pinned barn's list.
+        s.pinned = Some(barn);
+        let b = s.game.buildings[barn as usize].as_ref().unwrap();
+        let (all, name) = (s.store_card(b, barn, true).cells.len(), s.store_card(b, barn, true).cells[0].cargo.name());
+        s.frame(&Input { typed: vec!['\u{6}'], ctrl: true, ..away.clone() }, 0.0, &mut world, &mut ui);
+        s.frame(&Input { typed: name.chars().collect(), ..away.clone() }, 0.0, &mut world, &mut ui);
+        let b = s.game.buildings[barn as usize].as_ref().unwrap();
+        let left: Vec<Cargo> = s.store_card(b, barn, true).cells.iter().map(|c| c.cargo).collect();
+        assert!(s.finding == Some(1) && all > 5 && !left.is_empty() && left.len() < all && left.iter().all(|c| c.name().contains(name)), "the barn's or yard's own: {left:?} of {all}");
+        // A click elsewhere gives the keys back; one on a field takes them.
+        let spot = |x: i32, y: i32, card: &card::Card| {
+            let (cw, ch) = card.size();
+            (y..y + ch).flat_map(|my| (x..x + cw).map(move |mx| (mx, my))).find(|&(mx, my)| card.find_at(x, y, mx, my)).expect("a search field")
+        };
+        let click = |s: &mut Session, (mx, my): (i32, i32), world: &mut Frame, ui: &mut Frame| s.frame(&Input { mx, my, left_pressed: true, left_down: true, ..Default::default() }, 0.0, world, ui);
+        click(&mut s, (240, 200), &mut world, &mut ui);
+        assert_eq!(s.finding, None, "a click on the land");
+        let (x, y, card, _) = s.stats_panel(w as i32, h as i32).expect("the statistics");
+        click(&mut s, spot(x, y, &card), &mut world, &mut ui);
+        assert_eq!(s.finding, Some(0), "the statistics' field clicked");
+        s.stats = false;
+        let (x, y, card) = s.pinned_card(w as i32).expect("the barn's card");
+        click(&mut s, spot(x, y, &card), &mut world, &mut ui);
+        assert_eq!((s.finding, s.pinned), (Some(1), Some(barn)), "the barn's field clicked");
     }
 
     /// A good's minimum target on the statistics (the owner, 2026-12-01):
@@ -7221,10 +7748,11 @@ mod tests {
     }
 
     /// A company struck out of the view is told of, once while the fight
-    /// lasts; one struck in view is not; a lair found is told of once. A
-    /// notice's place is ringed on the minimap (the owner, 2026-12-05).
+    /// lasts; one struck in view is not; a lair found is not (since
+    /// 2026-12-08). A notice's place is ringed on the minimap (the owner,
+    /// 2026-12-05).
     #[test]
-    fn a_company_struck_out_of_view_and_a_lair_found_are_told_of() {
+    fn a_company_struck_out_of_view_is_told_of() {
         use crate::sim::building::{Kind, Pose};
         let mut game = Game::with_world(crate::world::World::blank(2048), 3);
         game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 300.5, y: 300.5, dx: 0.0, dy: 1.0 }).unwrap();
@@ -7247,11 +7775,11 @@ mod tests {
         }
         assert_eq!(titles(&s), ["1ST SWORDSMEN UNDER ATTACK"], "the one out of view, told once");
         assert_eq!(s.notes[0].at, Some(s.game.companies[0].anchor), "a click takes the view to it");
-        s.game.lairs.push(crate::sim::lair::Lair { at: (1500.0, 300.0), asleep: vec![crate::sim::dead::Skeleton::new(90_000, 1500.0, 300.0, crate::sim::dead::DeadKind::Skeleton)], awake: Vec::new(), loot: [0; 3], found: true, out: Vec::new(), to: (0.0, 0.0), band: false });
+        s.game.lairs.push(crate::sim::lair::Lair { at: (1500.0, 300.0), asleep: vec![crate::sim::dead::Skeleton::new(90_000, 1500.0, 300.0, crate::sim::dead::DeadKind::Skeleton)], found: true, ..Default::default() });
         for _ in 0..2 {
             s.frame(&Input::default(), 0.1, &mut world, &mut ui);
         }
-        assert_eq!(titles(&s), ["1ST SWORDSMEN UNDER ATTACK", "A LAIR FOUND"]);
+        assert_eq!(titles(&s), ["1ST SWORDSMEN UNDER ATTACK"], "a lair found: no notice");
     }
 
     /// The notice that the dead have come closes by itself after
