@@ -5504,6 +5504,12 @@ the ax swing animation make it a rotation for behind right axel and to stright f
 rebuild the homescreen with the new graphic
   (The title's town is drawn by the frame alone; the painted world runs only in a game. Asked: when - "Follow the F3 setting (Recommended)"; the view - "Keep the current view (Recommended)".)
 
+== Session 009cc341 (2026-12-10) ==
+in ashenfort make "people" modal the one you click from top left cluicking on population. make that one just a hover screen
+  Hover range: Figure or card (Recommended)
+  Soldiers: Leave on click (Recommended)
+lets change the main menusbackground video or scene. i mean it is using the old style. its the first menu when starting the game i mean, with the village in the background i want an updated version of it
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
