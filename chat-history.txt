@@ -5467,6 +5467,8 @@ pull latest and build it
   (main with PR #409 built for Windows here and laid over ashenfort.exe)
 pull latest and build it
   (main with PRs #411-#413 built for Windows here and laid over ashenfort.exe)
+i have an npc rotating round in the yard like headless chicken close to the iron mine in center of scren. find out why and fix it and test it
+  (A villager still carrying the evening's firewood for home come morning was sent to a store with it; a store takes no home load, so at the storage yard's middle it was sent there again, every tick. Now a home load carried by day goes home first)
 what is a "laier" in this game i found one an anhilalated it?
   (Told: a group of the dead asleep on the map - on ore, in camps, small groups in the woods - woken by soldiers near or by noise; cleared, gone for good, its ground free to build on and a stack of goods left)
 drop the system message for it it is to low level
@@ -6384,3 +6386,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-09 18:56 UTC  PR #412: The axe's swing turned from behind the right shoulder to straight ahead, gathering speed, then lifted back - the pick's too, painted and in pixels
 2026-12-09 19:34 UTC  PR #413: No town guards: the town hall hires none, an older save's go back to ordinary work
 2026-12-10 08:31 UTC  PR #415: Chat history - pull latest and build it: main with PR #413 built here
+2026-12-10 09:20 UTC  PR #416: A home load carried by day goes home - no more circling at a storage yard's middle
