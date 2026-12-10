@@ -1323,6 +1323,9 @@ pub struct Session {
     zoomed: Frame,
     /// The painted world shown (its pictures here: always, once fetched in a browser).
     pub painted: bool,
+    /// Filmed (`film.rs`): the game is stepped by the film's script, not
+    /// here (it is `paused`), but what is drawn moves on with the frame's time.
+    pub filming: bool,
     /// Whether a house in hand settles into the plot beside a house (J toggles).
     snap: bool,
     /// Facing of the building being placed, in radians. It is the player's to
@@ -1633,6 +1636,7 @@ impl Session {
             map_drag: None,
             magnified: false,
             painted: false,
+            filming: false,
             pixel: NEAREST,
             scale: NEAREST,
             finest: 1,
@@ -3331,7 +3335,7 @@ impl Session {
             let drawing = crate::clock::seconds();
             self.renderer.fine = (self.fine() / m as i32).max(1);
             self.renderer.painted = self.painted;
-            self.renderer.render(&self.game, &self.cam, target, if self.paused { 0.0 } else { dt });
+            self.renderer.render(&self.game, &self.cam, target, if self.paused && !self.filming { 0.0 } else { dt });
             self.drawn_ms = (crate::clock::seconds() - drawing) as f32 * 1000.0;
             self.drawn_avg = self.drawn_avg * 0.95 + self.drawn_ms * 0.05;
             // The status overlay held: the world dimmed under its signs.
