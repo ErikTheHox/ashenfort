@@ -6389,3 +6389,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-09 19:34 UTC  PR #413: No town guards: the town hall hires none, an older save's go back to ordinary work
 2026-12-10 08:31 UTC  PR #415: Chat history - pull latest and build it: main with PR #413 built here
 2026-12-10 09:20 UTC  PR #416: A home load carried by day goes home - no more circling at a storage yard's middle
+2026-12-10 10:09 UTC  PR #417: Chat history - build the latest version: main with PR #416 built here
