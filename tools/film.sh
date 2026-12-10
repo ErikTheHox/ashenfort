@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A war film of the painted world, with its sound, and the short loop cut from it:
 #
-#   tools/film.sh NAME [OUT] [GAME]     NAME: war-star, war-giants, war-town (`ashenfort --film`)
+#   tools/film.sh NAME [OUT] [GAME]     NAME: war-star, war-giants, war-town, loop-dusk (`ashenfort --film`)
 #                                       OUT: default shots/film; GAME: the built game
 #
 #   1. The game films itself in its window, off screen (needs xvfb-run):
@@ -21,7 +21,7 @@
 # prints what the town lost: a take that is not a victory is thrown away.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NAME="${1:?which film: war-star, war-giants, war-town}"
+NAME="${1:?which film: war-star, war-giants, war-town, loop-dusk}"
 OUT="${2:-shots/film}"
 GAME="${3:-$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')/release/ashenfort}"
 command -v ffmpeg >/dev/null || { echo "ffmpeg not found" >&2; exit 1; }
@@ -32,6 +32,16 @@ if [[ "${AF_KEEP:-0}" == 0 ]]; then
     xvfb-run -a -s "-screen 0 1920x1080x24" "$GAME" --film "$NAME" --out "$OUT"
 fi
 [[ -f "$OUT/$NAME-silent.mp4" && -f "$OUT/$NAME-shots.txt" ]] || { echo "no film $NAME in $OUT" >&2; exit 1; }
+
+# A loop (loop-dusk) is all loop: the whole of it silent, 960 x 540 at 30 frames a second,
+# as OUT/NAME.mp4 and .webm, and a picture of it for the page to show till it plays.
+if [[ "$NAME" == loop-* ]]; then
+    "${FF[@]}" -i "$OUT/$NAME-silent.mp4" -an -vf "scale=960:540:flags=lanczos,fps=30" -c:v libx264 -preset slow -crf 25 -pix_fmt yuv420p -movflags +faststart "$OUT/$NAME.mp4"
+    "${FF[@]}" -i "$OUT/$NAME.mp4" -an -c:v libvpx-vp9 -crf 36 -b:v 0 -row-mt 1 "$OUT/$NAME.webm"
+    "${FF[@]}" -ss 2.5 -i "$OUT/$NAME-silent.mp4" -frames:v 1 -q:v 3 "$OUT/$NAME-poster.jpg"
+    ls -la "$OUT" | awk -v n="$NAME" 'NR > 1 && index($9, n) == 1 { printf "  %8.1f MB  %s\n", $5 / 1048576, $9 }'
+    exit 0
+fi
 
 start() { awk -v n="$1" '$1 == n { print $2 }' "$OUT/$NAME-shots.txt"; }
 len() { awk -v n="$1" '$1 == n { print $3 }' "$OUT/$NAME-shots.txt"; }
