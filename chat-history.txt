@@ -5465,6 +5465,8 @@ better to let the player clear before looting
 always
 pull latest and build it
   (main with PR #409 built for Windows here and laid over ashenfort.exe)
+pull latest and build it
+  (main with PRs #411-#413 built for Windows here and laid over ashenfort.exe)
 what is a "laier" in this game i found one an anhilalated it?
   (Told: a group of the dead asleep on the map - on ore, in camps, small groups in the woods - woken by soldiers near or by noise; cleared, gone for good, its ground free to build on and a stack of goods left)
 drop the system message for it it is to low level
