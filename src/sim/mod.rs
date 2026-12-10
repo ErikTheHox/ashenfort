@@ -2889,6 +2889,13 @@ impl Game {
         self.check_place_over(pose, &over)
     }
 
+    /// What stops `pose` being placed, as pixels for its ghost to mark
+    /// (`Pose::blockers`), the villagers' sites that give way left out.
+    pub fn place_blockers(&self, pose: &Pose) -> Vec<(i32, i32)> {
+        let over: Vec<Pose> = self.give_way(pose).iter().filter_map(|&i| self.buildings[i as usize].as_ref().map(|b| b.pose)).collect();
+        pose.blockers(&self.world, &self.buildings, &over)
+    }
+
     /// The sites the villagers marked themselves (`Building::founded`), not
     /// yet begun, that a building placed as `pose` would stand on (or keep
     /// clear, or that keep its ground clear): they give way to the
@@ -3673,6 +3680,28 @@ impl Game {
         }
     }
 
+    /// After a building at `gone` is lifted off the map: each building near
+    /// it stamped again - a site at its progress - where it has lost any of
+    /// its own pixels (the old one's yard cleared from under it), and each
+    /// finished one's loose things laid again on what ground is free.
+    fn restamp_round(&mut self, gone: &Pose) {
+        let d = gone.reach_all() + 48.0;
+        let near: Vec<usize> = (0..self.buildings.len()).filter(|&i| self.buildings[i].as_ref().is_some_and(|b| b.line.is_none() && b.kind() != Kind::Stack && (b.pose.x - gone.x).abs() <= d + b.pose.reach_all() && (b.pose.y - gone.y).abs() <= d + b.pose.reach_all())).collect();
+        for i in near {
+            let Some(b) = self.buildings[i].as_ref() else { continue };
+            let mut holed = false;
+            b.pose.pixels(0.0, |x, y, _, _| holed |= self.world.inside(x, y) && self.world.cover[self.world.idx(x as usize, y as usize)] < C_BUILDING && gone.contains(x as f32 + 0.5, y as f32 + 0.5, 4.0));
+            let (pose, style, slots, built) = (b.pose, b.style, b.slots(), b.built);
+            let work = pose.build_work().max(1);
+            let progress = if built { 1.0 } else { b.progress.min(work) as f32 / work as f32 };
+            if holed {
+                pose.stamp(&mut self.world, style, progress, slots);
+            } else if built {
+                pose.stamp_dressing(&mut self.world);
+            }
+        }
+    }
+
     /// Is a stack of goods still lying on site `site` (`Kind::Stack`)? Its
     /// builders wait till the haulers have carried it off.
     pub(crate) fn stacked(&self, site: u16) -> bool {
@@ -3761,6 +3790,13 @@ impl Game {
             match b.line.as_deref() {
                 Some(p) => p.unstamp(&mut self.world),
                 None => b.pose.unstamp_as(&mut self.world, !untouched),
+            }
+            // Its loose things may have lain under a neighbour built over
+            // them, and its own body over a neighbour's (`clutter_round`):
+            // the neighbour stamped again where its pixels were cleared, and
+            // a neighbour's things laid again on the ground let go.
+            if b.line.is_none() {
+                self.restamp_round(&b.pose);
             }
             // (A turret where the wall sat on another, its own stones gone.)
             if let Some(p) = b.line.as_deref().filter(|_| b.kind().wall_line()) {

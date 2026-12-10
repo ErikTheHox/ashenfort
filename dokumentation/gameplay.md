@@ -737,6 +737,18 @@ work done on it, your own sites, walls and moats, and whatever is built still st
 their sites blocked yours like any building, and a town left to them showed brown squares round its
 houses where nothing could go.
 
+**What stands in a building's way** (since 2026-12-10, the owner: "so many places i think is possibe but
+is not ... patios and other wooden structure or boxes should be buildable areas still"). Another
+building's body - its walls, roofs, work floor, garden - is in the way; **its loose things are not**:
+the barrels, crates, stacks and box of firewood round it (`Pose::clutter_round`) are built over, and
+come back when the building over them is pulled down (`Game::restamp_round`). **A neighbour's door**
+keeps only its step and the pixels round it open, and the cell it opens onto walkable (fewer than 7 of
+its 16 pixels built on) with an open cell beside it (`Pose::shuts_door`; till then nothing at all on
+the door's whole 4 px cell - a door's step lies on the first cell wholly free before it, up to 6 px
+out from its wall). **While the ghost is red it says why**, above the hint line - SOMETHING IS IN
+THE WAY, BLOCKS A DOOR, THAT GROUND IS KEPT CLEAR - and marks what is in the way yellow, a door's step
+included (`Game::place_blockers`); until then only red, the reason told only on a click.
+
 Since 2026-11-23 they build only inside a build area (*The build area and its zones*, below),
 since 2026-11-26 (the owner) only in one whose **AUTO BUILD** box is ticked, and since
 2026-11-27 (the owner: "town hall does not support auto build, only the town planner building

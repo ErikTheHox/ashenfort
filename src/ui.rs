@@ -1346,6 +1346,11 @@ pub struct Session {
     /// wood it takes, and why it cannot be built, if it cannot; and where
     /// the window was drawn last.
     wall_sum: Option<(f32, u32, u32, Option<&'static str>)>,
+    /// Why the building in hand cannot stand where its ghost is, and the
+    /// pixels in its way, marked under the ghost (the owner, 2026-12-10:
+    /// told only on a click till then).
+    ghost_why: Option<&'static str>,
+    ghost_marks: Vec<(i32, i32)>,
     wall_box: std::cell::Cell<Option<(i32, i32, i32, i32)>>,
     /// Which side of the wall being drawn out faces the dead as it stands
     /// (for FLIP to turn), and the marker of it under the cursor or in
@@ -1641,6 +1646,8 @@ impl Session {
             draft: None,
             wall_offered: false,
             wall_sum: None,
+            ghost_why: None,
+            ghost_marks: Vec::new(),
             wall_box: Default::default(),
             wall_side: 1.0,
             wall_hover: None,
@@ -2858,6 +2865,8 @@ impl Session {
         let mut next_plan: Option<crate::sim::wall::Plan> = None;
         self.wall_offered = false;
         self.wall_sum = None;
+        self.ghost_why = None;
+        self.ghost_marks.clear();
         self.wall_hover = None;
         let mut wall_cursor: Option<(f32, f32)> = None;
         // (Red where no wall can start: the mountains, water, a building.)
@@ -3115,6 +3124,10 @@ impl Session {
                 // (A farm as it will stand: `FARM_LAYOUT`.)
                 let fitted = if kind == Kind::Farm { self.game.fit_layout(pose) } else { pose };
                 ghost = vec![(fitted, self.game.check_place_player(&fitted).err())];
+                if let Some(why) = ghost[0].1 {
+                    self.ghost_why = Some(why);
+                    self.ghost_marks = self.game.place_blockers(&fitted);
+                }
                 if self.anchor.is_some() && !input.left_down {
                     self.anchor = None;
                     let placed = self.game.apply(Command::Place(pose));
@@ -3329,6 +3342,15 @@ impl Session {
             }
             for (pose, problem) in ghost.iter().skip(1) {
                 self.draw_ghost(pose, problem.is_none(), target);
+            }
+            // What is in the building's way, in yellow under its ghost.
+            let (tw, th) = (target.w, target.h);
+            for &(x, y) in &self.ghost_marks {
+                let (fx, fy) = self.cam.to_frame(tw, th, x as f32 + 0.5, y as f32 + 0.5);
+                if fx >= 0 && fy >= 0 && (fx as usize) < tw && (fy as usize) < th {
+                    let p = &mut target.px[fy as usize * tw + fx as usize];
+                    *p = [255, 214, 64, 255];
+                }
             }
             // (Wall stairs in hand: the foot they would have.)
             if let Some((x, y)) = stair_foot {
@@ -6479,6 +6501,12 @@ impl Session {
                 "CLICK TO MARK - Q/E TO TURN - F TO FLIP"
             };
             centred(frame, layout.y - 18, hint, DIM);
+            // Why it cannot stand there, while the ghost is red; what is in
+            // its way marked yellow.
+            if let Some(why) = self.ghost_why {
+                let line = if self.ghost_marks.is_empty() { why.to_string() } else { format!("{why} - MARKED YELLOW") };
+                centred(frame, layout.y - 18 - LINE, &line, LOSS);
+            }
         }
         // The wall being drawn out, in a window above the bar from its
         // first length on (the owner, 2026-11-23): how long, the stone (and
