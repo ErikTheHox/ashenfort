@@ -62,7 +62,7 @@ printf '%s' "$sfx
   [1:a]atrim=0:$(calc "$BATTLE + 2.5"),afade=t=in:st=0:d=0.6,afade=t=out:st=$(calc "$BATTLE - 0.5"):d=3[a1];
   [2:a]atrim=0:$(calc "$QUIET - $BATTLE + 2.5"),afade=t=in:st=0:d=1.5,afade=t=out:st=$(calc "$QUIET - $BATTLE - 0.5"):d=3,adelay=$(calc "$BATTLE * 1000"):all=1[a2];
   [3:a]atrim=0:$(calc "$END - $QUIET"),afade=t=in:st=0:d=2,afade=t=out:st=$(calc "$END - $QUIET - 2.2"):d=2.2,adelay=$(calc "$QUIET * 1000"):all=1[a3];
-  [a1][a2][a3]$(printf '%s' "${heard[@]}")amix=inputs=$((3 + ${#heard[@]})):normalize=0:duration=longest,alimiter=limit=0.9[a]" > "$OUT/$NAME-filter.txt"
+  [a1][a2][a3]$(printf '%s' "${heard[@]}")amix=inputs=$((3 + ${#heard[@]})):normalize=0:duration=longest,alimiter=limit=0.9:level=0[a]" > "$OUT/$NAME-filter.txt"
 "${FF[@]}" -i "$OUT/$NAME-silent.mp4" -i $M/title.ogg -i $M/battle.ogg -i $M/town_day.ogg -i assets/audio/sfx/cannon.ogg -i assets/audio/sfx/blast.ogg \
   -filter_complex_script "$OUT/$NAME-filter.txt" \
   -map 0:v -map "[a]" -c:v libx264 -preset slow -crf 24 -pix_fmt yuv420p -c:a aac -b:a 160k -t "$END" -movflags +faststart "$OUT/$NAME.mp4"

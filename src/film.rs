@@ -703,7 +703,8 @@ pub struct Battle {
 /// The battles by name. `AF_HOUSES`, `AF_TIPS`, `AF_DEEP`, `AF_WORKS`,
 /// `AF_COMPANIES`, `AF_MORTARS`, `AF_WIDE`, `AF_RANKS`, `AF_GIANTS`,
 /// `AF_OUT` and `AF_SIDES` set one's figures otherwise, to try it
-/// (`--scenario war`).
+/// (`--scenario war`); of the town that grew, `AF_ARC` and `AF_GLACIS` too
+/// (and `AF_FROM`, `AF_EVE`: `Works::arc`, `eve`).
 pub fn battle(name: &str) -> Option<Battle> {
     let env = |key: &str, or: u32| std::env::var(key).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
     let (east, south, west, north) = ((1.0f32, 0.0f32), (0.0f32, 1.0f32), (-1.0f32, 0.0f32), (0.0f32, -1.0f32));
@@ -711,7 +712,7 @@ pub fn battle(name: &str) -> Option<Battle> {
     let (houses, tips, deep, works, companies, mortars, wide, ranks, giants, out, sides) = match name {
         // A star with a moat and stakes, the dead from the east.
         "star" => (100, 6, 260, 9, 3, 6, 160, 12, 12, 500, 1),
-        // The town that grew by itself, a ring round it with a moat and stakes.
+        // The town that grew by itself, an arc of wall before it with a moat and stakes.
         // (One work to a length: its lengths are short, and stairs and bowmen want wall between.)
         "town" => (0, 0, 0, 1, 2, 3, 160, 14, 20, 500, 1),
         // Giants above all: a hundred of them behind a thin screen.
@@ -761,7 +762,7 @@ impl Battle {
     }
 }
 
-/// `--scenario war` (`AF_BATTLE`: star, ring, giants): a battle of the war
+/// `--scenario war` (`AF_BATTLE`: star, giants, town): a battle of the war
 /// films run with no window, to see that the town wins it before it is
 /// filmed - every 200 ticks the dead and the giants left, the soldiers,
 /// and what the town has lost; `--ticks` long (6,000). The towers' stores
@@ -1076,7 +1077,7 @@ fn war(stage: &mut Stage, name: &'static str, fight: &str, coming: &'static str,
     film.shot(stage, "march", &mut session, march, 1.0, Zoom::Close, |g, _| middle(g, false, east), &caption(coming), (true, true))?;
     // 3. The killing ground: from afar (the star's tips on either side; the
     // whole star when the dead come from every side); close on those nearest
-    // the wall; then the giants (of a siege, the north's).
+    // the wall; then the giants (those to the north, when the dead come from every side).
     // (Before an arc: its middle and the ground before it.)
     let at = if battle.grown { (hall.0 + east.0 * (war.far + 200.0), hall.1 + east.1 * (war.far + 200.0)) } else { front(&session.game, east, 250.0) };
     if many {
