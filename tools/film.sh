@@ -43,8 +43,8 @@ if [[ "$NAME" == loop-* ]]; then
         FILTER+="[0:v]trim=start=$AT:duration=$LEN,setpts=PTS-STARTPTS,$FIT[v$N];"; N=$((N + 1))
     done < "$OUT/$NAME-shots.txt"
     FILTER+="$(for ((k = 0; k < N; k++)); do printf '[v%d]' "$k"; done)concat=n=$N:v=1,fps=30[v]"
-    "${FF[@]}" -i "$OUT/$NAME-silent.mp4" -an -filter_complex "$FILTER" -map "[v]" -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -movflags +faststart "$OUT/$NAME.mp4"
-    "${FF[@]}" -i "$OUT/$NAME-silent.mp4" -an -filter_complex "$FILTER" -map "[v]" -c:v libvpx-vp9 -crf 34 -b:v 0 -row-mt 1 "$OUT/$NAME.webm"
+    "${FF[@]}" -i "$OUT/$NAME-silent.mp4" -an -filter_complex "$FILTER" -map "[v]" -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p -movflags +faststart "$OUT/$NAME.mp4"
+    "${FF[@]}" -i "$OUT/$NAME-silent.mp4" -an -filter_complex "$FILTER" -map "[v]" -c:v libvpx-vp9 -crf 38 -b:v 0 -row-mt 1 "$OUT/$NAME.webm"
     # (Its still: the film's first frame, as the loop begins.)
     read -r SHOT AT LEN < "$OUT/$NAME-shots.txt"
     FIT="scale=1920:1080"; [[ "$SHOT" == near* ]] && FIT="crop=960:540:480:270,scale=1920:1080:flags=lanczos"
