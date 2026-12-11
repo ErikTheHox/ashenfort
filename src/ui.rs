@@ -3583,14 +3583,18 @@ impl Session {
                     self.mark(target, at, d, [250, 220, 120], 230);
                 }
             }
-            // The rally flags and the spawn point; and a flag in hand.
-            self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint | Tool::Move(_)).then_some((wx, wy)));
+            // The rally flags and the spawn point; and a flag in hand. (Not
+            // in a film or a picture of the world: the companies' flags and
+            // bars are the interface's - the owner, 2026-12-11: "remove the
+            // healtbars when you do the video", "hide the flags as well. do
+            // that for the pictures as well". A picture of the game as it is
+            // played, its interface on, is not paused and has them.)
+            let world_only = self.filming && self.paused;
+            if !world_only {
+                self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint | Tool::Move(_)).then_some((wx, wy)));
+            }
             self.draw_picked(target);
-            // (Not in a film: the companies' bars are the interface's, and a
-            // film shows the world - the owner, 2026-12-11: "remove the
-            // healtbars when you do the video". A picture of the game as it
-            // is played, its interface on, is not paused and has them.)
-            if !(self.filming && self.paused) {
+            if !world_only {
                 self.draw_strength(target);
             }
             // The line being drawn out: the front, and a stub the way it will face.
