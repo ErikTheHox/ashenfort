@@ -887,32 +887,34 @@ fn dusk(stage: &mut Stage) -> std::io::Result<()> {
     (war.before, war.slain) = ((game.burnt, game.killed, game.fallen), game.slain);
     let (whole, hall, to) = (harm(game, &war).0, war.hall, war.arc.unwrap_or((1.0, 0.0)));
     battle.rise(game, &war);
-    let (near, over) = (secs(6.5), secs(2.5));
+    let (near, over) = (secs(5.5), secs(2.5));
     let mut film = Film::new(stage, "loop-dusk", near + over)?;
     (film.battle, film.bare, film.shake) = (Some(0), true, env("AF_SHAKE", 5.0));
-    film.run(&mut session.game, env("AF_FROM_TICK", 960.0) as u32);
+    film.run(&mut session.game, env("AF_FROM_TICK", 840.0) as u32);
     // Near (the owner, 2026-12-11: "i like the shaky action filled video
     // ... it feals caotir, can still be done with this wall, with higer zoom
     // and panning camera, some over view sho to finish it of"): the view
     // goes in from among the host to the stakes and then along the wall,
     // shaken by the cannon; `tools/film.sh` keeps the middle half of it, 480
     // px across - nearer than the window draws. Then the whole killing
-    // ground, 960 px across.
+    // ground, 960 px across. The battle at 1.8 of its pace while near: the
+    // pixel loop's view hardly moved (measured 2026-12-11) - its unrest
+    // was the battle at twice its pace.
     let (mid, along) = ((hall.0 + to.0 * war.far, hall.1 + to.1 * war.far), (-to.1, to.0));
     // (Where along the wall the dead stand: the middle of those within 300 px of it.)
     let close: Vec<f32> = session.game.skeletons.iter().filter(|s| s.id >= HOST && (s.x - mid.0) * to.0 + (s.y - mid.1) * to.1 < 300.0).map(|s| (s.x - mid.0) * along.0 + (s.y - mid.1) * along.1).collect();
-    let c0 = if close.is_empty() { 0.0 } else { close.iter().sum::<f32>() / close.len() as f32 };
+    let c0 = close.iter().sum::<f32>() / close.len().max(1) as f32;
     let at = |out: f32, aside: f32| (mid.0 + to.0 * out + along.0 * (c0 + aside), mid.1 + to.1 * out + along.1 * (c0 + aside));
     let mut inside = within(&session.game, &war);
     let (out0, go_in, side0, side) = (env("AF_OUT0", 230.0), env("AF_IN", 170.0), env("AF_SIDE0", 30.0), env("AF_SIDE", 60.0));
-    film.shot(stage, "near", &mut session, near, env("AF_PACE", 1.2), Zoom::Close, |_, t| {
+    film.shot(stage, "near", &mut session, near, env("AF_PACE", 1.8), Zoom::Close, |_, t| {
         let e = t * t * (3.0 - 2.0 * t);
         at(out0 - go_in * (e / 0.6).min(1.0), side0 + side * e)
     }, &[], (true, true))?;
     inside = inside.max(within(&session.game, &war));
     film.shake *= 0.6;
     let whole_view = at(130.0, 0.0);
-    film.shot(stage, "over", &mut session, over, 0.6, Zoom::Close, |_, _| whole_view, &[], (true, true))?;
+    film.shot(stage, "over", &mut session, over, 0.8, Zoom::Close, |_, _| whole_view, &[], (true, true))?;
     while dead(&session.game).0 > 0 && film.battle.is_some_and(|n| n < 8000) {
         film.run(&mut session.game, film.battle.map_or(0, |n| n + 100));
         inside = inside.max(within(&session.game, &war));
