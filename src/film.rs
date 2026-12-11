@@ -894,7 +894,9 @@ fn dusk(stage: &mut Stage) -> std::io::Result<()> {
     // Near (the owner, 2026-12-11: "i like the shaky action filled video
     // ... it feals caotir, can still be done with this wall, with higer zoom
     // and panning camera, some over view sho to finish it of"): the view
-    // goes in from among the host to the stakes and then along the wall,
+    // goes in from before the stakes (the owner, of a start among the
+    // host: "slightly more right so the wall is more visible and enemies
+    // run more into frame") to them and then along the wall,
     // shaken by the cannon; `tools/film.sh` keeps the middle half of it, 480
     // px across - nearer than the window draws. Then the whole killing
     // ground, 960 px across. The battle at 1.8 of its pace while near: the
@@ -906,7 +908,7 @@ fn dusk(stage: &mut Stage) -> std::io::Result<()> {
     let c0 = close.iter().sum::<f32>() / close.len().max(1) as f32;
     let at = |out: f32, aside: f32| (mid.0 + to.0 * out + along.0 * (c0 + aside), mid.1 + to.1 * out + along.1 * (c0 + aside));
     let mut inside = within(&session.game, &war);
-    let (out0, go_in, side0, side) = (env("AF_OUT0", 230.0), env("AF_IN", 170.0), env("AF_SIDE0", 30.0), env("AF_SIDE", 60.0));
+    let (out0, go_in, side0, side) = (env("AF_OUT0", 150.0), env("AF_IN", 90.0), env("AF_SIDE0", 30.0), env("AF_SIDE", 60.0));
     film.shot(stage, "near", &mut session, near, env("AF_PACE", 1.8), Zoom::Close, |_, t| {
         let e = t * t * (3.0 - 2.0 * t);
         at(out0 - go_in * (e / 0.6).min(1.0), side0 + side * e)
