@@ -3586,7 +3586,13 @@ impl Session {
             // The rally flags and the spawn point; and a flag in hand.
             self.draw_flags(target, matches!(self.tool, Tool::Rally(_) | Tool::SpawnPoint | Tool::Move(_)).then_some((wx, wy)));
             self.draw_picked(target);
-            self.draw_strength(target);
+            // (Not in a film: the companies' bars are the interface's, and a
+            // film shows the world - the owner, 2026-12-11: "remove the
+            // healtbars when you do the video". A picture of the game as it
+            // is played, its interface on, is not paused and has them.)
+            if !(self.filming && self.paused) {
+                self.draw_strength(target);
+            }
             // The line being drawn out: the front, and a stub the way it will face.
             if let Some(from) = self.form_from.filter(|_| self.draws_line(self.mods.1, (wx, wy), (target.w, target.h))) {
                 let (dx, dy) = (wx - from.0, wy - from.1);

@@ -36,9 +36,19 @@ fi
 # A loop (loop-dusk) is all loop: the whole of it silent, 960 x 540 at 30 frames a second,
 # as OUT/NAME.mp4 and .webm, and a picture of it for the page to show till it plays.
 if [[ "$NAME" == loop-* ]]; then
-    "${FF[@]}" -i "$OUT/$NAME-silent.mp4" -an -vf "scale=960:540:flags=lanczos,fps=30" -c:v libx264 -preset slow -crf 25 -pix_fmt yuv420p -movflags +faststart "$OUT/$NAME.mp4"
-    "${FF[@]}" -i "$OUT/$NAME.mp4" -an -c:v libvpx-vp9 -crf 36 -b:v 0 -row-mt 1 "$OUT/$NAME.webm"
-    "${FF[@]}" -ss 2.5 -i "$OUT/$NAME-silent.mp4" -frames:v 1 -q:v 3 "$OUT/$NAME-poster.jpg"
+    # (A shot named near... is filmed to be seen from half as far: the middle half of it kept.)
+    FILTER=""; N=0
+    while read -r SHOT AT LEN; do
+        FIT="scale=960:540:flags=lanczos"; [[ "$SHOT" == near* ]] && FIT="crop=960:540:480:270"
+        FILTER+="[0:v]trim=start=$AT:duration=$LEN,setpts=PTS-STARTPTS,$FIT[v$N];"; N=$((N + 1))
+    done < "$OUT/$NAME-shots.txt"
+    FILTER+="$(for ((k = 0; k < N; k++)); do printf '[v%d]' "$k"; done)concat=n=$N:v=1,fps=30[v]"
+    "${FF[@]}" -i "$OUT/$NAME-silent.mp4" -an -filter_complex "$FILTER" -map "[v]" -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p -movflags +faststart "$OUT/$NAME.mp4"
+    "${FF[@]}" -i "$OUT/$NAME-silent.mp4" -an -filter_complex "$FILTER" -map "[v]" -c:v libvpx-vp9 -crf 45 -b:v 0 -row-mt 1 "$OUT/$NAME.webm"
+    # (Its still: the film's first frame, as the loop begins.)
+    read -r SHOT AT LEN < "$OUT/$NAME-shots.txt"
+    FIT="scale=1920:1080"; [[ "$SHOT" == near* ]] && FIT="crop=960:540:480:270,scale=1920:1080:flags=lanczos"
+    "${FF[@]}" -i "$OUT/$NAME-silent.mp4" -frames:v 1 -vf "$FIT" -q:v 3 "$OUT/$NAME-poster.jpg"
     ls -la "$OUT" | awk -v n="$NAME" 'NR > 1 && index($9, n) == 1 { printf "  %8.1f MB  %s\n", $5 / 1048576, $9 }'
     exit 0
 fi
