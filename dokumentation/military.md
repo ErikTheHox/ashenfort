@@ -1226,7 +1226,11 @@ other castle-building games; the rules are our own.
      from the cart. It turns back once one of the dead comes within a bow's range (90 px) of
      it, the company goes in, is disbanded or moves more than its run away from it, every
      quiver is full, the cart is empty, or after a day out; what is left on it is carried into
-     the store it loaded at (else the nearest), and the hauler goes back to their work. A
+     the store it loaded at (else the nearest), and the hauler goes back to their work; a hauler
+     who runs from the dead takes the arrows along and carries them in once it is safe. A cart
+     that turned back before it got there (the dead by the road) is not sent to that company
+     again for a quarter of a day (`SUPPLY_REST`: else a hauler loaded and unloaded thirty
+     times a day). As at a store, a quiver takes whole sheaves: the odd arrows are lost. A
      company of bowmen fighting the dead at bow's range is therefore not sent one till they
      draw back or are gone (the spot behind it is within 180 px of them).
    - **Standing down:** when the dead are gone, the lances go back to their garrisons.

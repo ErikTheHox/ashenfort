@@ -1335,8 +1335,8 @@ impl Game {
             let missed = now.day.saturating_sub(n.fed_day + 1).min(u8::MAX as u32) as u8;
             n.hunger = n.hunger.max(missed);
         }
-        // (A supply run broken off - run from the dead, called to a fire -
-        // is over: what is on the cart goes into a store as any load does.)
+        // (A supply run broken off - the hauler run from the dead - is
+        // over: what is on the cart goes into a store as any load does.)
         if n.supply.is_some() && n.state != State::Supply {
             n.supply = None;
         }

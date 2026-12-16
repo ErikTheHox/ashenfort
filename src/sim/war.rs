@@ -158,6 +158,10 @@ pub struct Company {
     /// meets (Ctrl with the right click: the owner, 2026-12-04).
     #[serde(default)]
     pub sweeping: bool,
+    /// No supply cart sent it before this tick: one turned back on its
+    /// way out (`sim::supply`, SUPPLY_REST).
+    #[serde(default)]
+    pub supply_after: u64,
     /// Where it goes on to once at its post, in turn (`Command::Then`).
     #[serde(default)]
     pub stops: Vec<(f32, f32)>,
@@ -335,6 +339,7 @@ impl Company {
             facing: (0.0, 1.0),
             mustering: None,
             sweeping: false,
+            supply_after: 0,
             stops: Vec::new(),
             patrol: false,
             group: 0,

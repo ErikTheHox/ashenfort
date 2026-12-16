@@ -14,8 +14,9 @@ fn pose(kind: Kind, x: f32, y: f32, dx: f32, dy: f32) -> Pose {
 }
 
 /// A town with a hauler's (two horses, fed, and horse carts), an arrow
-/// supply holding 40 sheaves, and ten bowmen formed up 400 px east of it on
-/// hold, far out of their run to any store, each with 10 arrows of 60.
+/// supply full (30 sheaves, all it has room for), and ten bowmen formed up
+/// 400 px east of it on hold, far out of their run to any store, each with
+/// 20 arrows of 60 - two sheaves short.
 /// Returns the game, the company and the arrow supply.
 fn field_company(seed: u64) -> (Game, u32, u16) {
     let mut game = Game::with_world(World::blank(2048), seed);
@@ -43,13 +44,20 @@ fn field_company(seed: u64) -> (Game, u32, u16) {
     }
     game.put(supply, Cargo::Arrows, 40);
     for s in game.soldiers.iter_mut().filter(|s| s.company == c) {
-        (s.arrows, s.iron_arrows) = (10, 10);
+        (s.arrows, s.iron_arrows) = (20, 20);
     }
     (game, c, supply)
 }
 
 /// Every arrow the town has: in the stores and carts (by the sheaf) and in
 /// the quivers.
+/// Arrows loosed this tick: what the quivers lost since `was`.
+fn loosed(game: &Game, was: &mut Vec<(u32, u8)>) -> u32 {
+    let shot = game.soldiers.iter().filter_map(|s| was.iter().find(|w| w.0 == s.id).map(|w| w.1.saturating_sub(s.arrows) as u32)).sum();
+    *was = game.soldiers.iter().map(|s| (s.id, s.arrows)).collect();
+    shot
+}
+
 fn arrows(game: &Game) -> u32 {
     (game.count(Cargo::Arrows) + game.count(Cargo::WoodArrows)) * ARROW_SHEAF + game.soldiers.iter().map(|s| s.arrows as u32).sum::<u32>()
 }
@@ -59,17 +67,18 @@ fn quivers(game: &Game, c: u32) -> u32 {
 }
 
 /// The way it goes: a hauler takes a horse cart of arrows out to the
-/// company, waits behind its line while the bowmen fill their quivers, and
-/// carries what is left back - one cart at a time, no arrow lost but the
-/// odd ones a quiver had no room for.
+/// company, loaded with what fills their quivers (20 sheaves of the 30),
+/// waits behind its line while the bowmen fill them, and goes back - one
+/// cart at a time, no arrow lost.
 #[test]
 fn a_cart_takes_arrows_out_to_bowmen_in_the_field() {
     let (mut game, c, supply) = field_company(41);
     let (before, quivered) = (arrows(&game), quivers(&game, c));
     assert!(game.company(c).unwrap().out, "the company is out");
-    let (mut sent, mut parked) = (false, false);
+    let (mut sent, mut parked, mut most) = (false, false, 0);
     for _ in 0..DAY_TICKS {
         game.tick();
+        most = most.max(game.supply_cart_of(c).map_or(0, |n| n.carry));
         let out = game.npcs.iter().filter(|n| n.state == State::Supply).count();
         assert!(out <= 1, "one cart to a company: {out}");
         if let Some(n) = game.supply_cart_of(c) {
@@ -84,10 +93,10 @@ fn a_cart_takes_arrows_out_to_bowmen_in_the_field() {
     let now = quivers(&game, c);
     println!("quivers {quivered} -> {now}, arrows {before} -> {}, supply holds {}", arrows(&game), game.buildings[supply as usize].as_ref().unwrap().goods[Cargo::Arrows as usize]);
     assert!(sent && parked, "a cart went out and stood by the company");
-    assert!(now >= 10 * ARROWS_CARRIED * 9 / 10, "the quivers filled: {quivered} -> {now}");
+    assert_eq!(now, 10 * ARROWS_CARRIED, "the quivers filled: {quivered} -> {now}");
     assert!(game.supply_cart_of(c).is_none(), "and the cart came back");
-    let after = arrows(&game);
-    assert!(after <= before && after + 10 * ARROW_SHEAF >= before, "no arrows lost but a quiver's odd ones: {before} -> {after}");
+    assert_eq!(most, 20, "loaded with what the quivers want, not all 30");
+    assert_eq!(arrows(&game), before, "no arrow lost");
 }
 
 /// No cart goes with one of the dead within two bow ranges of where it
@@ -129,7 +138,7 @@ fn a_cart_turns_back_when_its_company_goes_in() {
     let carried: u32 = game.npcs.iter().filter(|n| Cargo::QUIVER.contains(&n.cargo)).map(|n| n.carry as u32).sum();
     assert_eq!(carried, 0, "the arrows carried back in");
     let after = arrows(&game);
-    assert!(after <= before && after + 10 * ARROW_SHEAF >= before, "none lost: {before} -> {after}");
+    assert_eq!(after, before, "none lost");
 }
 
 /// A hauler's supply run is saved and loaded with the game.
@@ -148,39 +157,77 @@ fn a_supply_run_is_saved_and_loaded() {
 }
 
 /// One of the dead come within a bow's range of a cart standing by its
-/// company: it turns back, and its arrows go into a store.
+/// company: it turns back, and its arrows go into a store - and so they do
+/// with it come near enough that the hauler runs (FEAR_RADIUS) and hides
+/// with them first.
 #[test]
 fn a_cart_turns_back_from_the_dead() {
-    let (mut game, c, _) = field_company(45);
-    let before = arrows(&game);
-    let mut at = None;
+    for (seed, off) in [(45, (-60.0, -30.0)), (47, (-30.0, -10.0))] {
+        let (mut game, c, _) = field_company(seed);
+        let before = arrows(&game);
+        let mut at = None;
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            if let Some(n) = game.supply_cart_of(c).filter(|n| n.supply.is_some_and(|s| s.leg == ashenfort::sim::supply::Leg::Parked)) {
+                at = Some((n.x, n.y));
+                break;
+            }
+        }
+        let (x, y) = at.expect("a cart stood by the company");
+        // (Behind the cart, away from the company's bows.)
+        let (dx, dy) = (x + off.0, y + off.1);
+        game.skeletons.push(Skeleton::new(50_000, dx, dy, DeadKind::Skeleton));
+        let (mut gone, mut fled, mut shot) = (false, false, 0);
+        let mut was = Vec::new();
+        loosed(&game, &mut was);
+        for _ in 0..200 {
+            for d in game.skeletons.iter_mut() {
+                (d.x, d.y, d.hp, d.wait) = (dx, dy, 40, u16::MAX);
+            }
+            game.tick();
+            shot += loosed(&game, &mut was);
+            fled |= game.npcs.iter().any(|n| n.state == State::Flee && Cargo::QUIVER.contains(&n.cargo) && n.carry > 0);
+            if game.supply_cart_of(c).is_none() {
+                gone = true;
+                break;
+            }
+        }
+        assert!(gone, "the cart turned back ({off:?})");
+        game.skeletons.clear();
+        for _ in 0..DAY_TICKS / 2 {
+            game.tick();
+        }
+        let carried: u32 = game.npcs.iter().filter(|n| Cargo::QUIVER.contains(&n.cargo)).map(|n| n.carry as u32).sum();
+        println!("{off:?}: fled {fled}, carried {carried}, {shot} shot, arrows {before} -> {}", arrows(&game));
+        assert_eq!(carried, 0, "the arrows carried in ({off:?})");
+        // (The dead gone, the bowmen may walk to their garrison for its
+        // arrows, a quiver taking whole sheaves: the odd ones are lost.)
+        let after = arrows(&game) + shot;
+        assert!(after <= before && after + 10 * ARROW_SHEAF >= before, "none lost but those shot and a quiver's odd ones: {before} -> {after} ({off:?})");
+    }
+}
+
+/// One of the dead standing off to the side of the road out, too far from
+/// the spot to keep a cart from being sent and too near the road for it
+/// to go: a hauler loads, turns back and unloads - and is not sent again
+/// and again all day (`SUPPLY_REST`).
+#[test]
+fn a_cart_turned_back_is_not_sent_again_at_once() {
+    let (mut game, c, supply) = field_company(46);
+    let door = game.buildings[supply as usize].as_ref().unwrap().door_px();
+    let stop = (game.company(c).unwrap().anchor.0 - SUPPLY_BEHIND, game.company(c).unwrap().anchor.1);
+    let (x, y) = ((door.0 + stop.0) / 2.0, (door.1 + stop.1) / 2.0 - 40.0);
+    game.skeletons.push(Skeleton::new(50_000, x, y, DeadKind::Skeleton));
+    let (mut loads, mut had) = (0, false);
     for _ in 0..DAY_TICKS {
-        game.tick();
-        if let Some(n) = game.supply_cart_of(c).filter(|n| n.supply.is_some_and(|s| s.leg == ashenfort::sim::supply::Leg::Parked)) {
-            at = Some((n.x, n.y));
-            break;
-        }
-    }
-    let (x, y) = at.expect("a cart stood by the company");
-    // (Behind the cart, away from the company's bows.)
-    let (dx, dy) = (x - 60.0, y - 30.0);
-    game.skeletons.push(Skeleton::new(50_000, dx, dy, DeadKind::Skeleton));
-    let mut gone = false;
-    for _ in 0..200 {
         for d in game.skeletons.iter_mut() {
-            (d.x, d.y, d.hp, d.wait) = (dx, dy, 40, u16::MAX);
+            (d.x, d.y, d.hp, d.wait) = (x, y, 40, u16::MAX);
         }
         game.tick();
-        if game.supply_cart_of(c).is_none() {
-            gone = true;
-            break;
-        }
+        let has = game.npcs.iter().any(|n| n.state == State::Supply && n.carry > 0);
+        loads += (has && !had) as u32;
+        had = has;
     }
-    assert!(gone, "the cart turned back");
-    game.skeletons.clear();
-    for _ in 0..DAY_TICKS / 2 {
-        game.tick();
-    }
-    let after = arrows(&game);
-    assert!(after <= before && after + 10 * ARROW_SHEAF >= before, "none lost: {before} -> {after}");
+    println!("{loads} loads, quivers {}", quivers(&game, c));
+    assert!(loads <= 5, "loaded {loads} times in a day (30 before SUPPLY_REST)");
 }

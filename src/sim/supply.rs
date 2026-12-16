@@ -97,7 +97,7 @@ impl Game {
     pub(super) fn send_supply_carts(&mut self) {
         for k in 0..self.companies.len() {
             let c = &self.companies[k];
-            if c.arm != Arm::Bow || !c.out || !c.formed || c.marching || self.supply_cart_of(c.id).is_some() {
+            if c.arm != Arm::Bow || !c.out || !c.formed || c.marching || self.clock.tick < c.supply_after || self.supply_cart_of(c.id).is_some() {
                 continue;
             }
             let (held, bowmen) = self.company_quivers(k);
@@ -248,6 +248,12 @@ impl Game {
     fn end_supply(&mut self, n: &mut Npc) -> bool {
         let Some(sup) = n.supply.take() else { return false };
         n.state = State::Wait;
+        if sup.leg != Leg::Parked {
+            let until = self.clock.tick + SUPPLY_REST;
+            if let Some(c) = self.companies.iter_mut().find(|c| c.id == sup.company) {
+                c.supply_after = until;
+            }
+        }
         if n.carry == 0 {
             return false;
         }

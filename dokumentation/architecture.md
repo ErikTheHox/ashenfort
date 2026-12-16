@@ -3226,6 +3226,27 @@ takes the next click on the map; the picked companies are moved with the right b
 line drawn out: `line_out`).
 `Session::army_button` finds a button by its label, for tests that drive the panels.
 
+## Supply carts (`sim/supply.rs`)
+
+Since 2026-12-16 (*Supply carts* in [military](military.md)). `send_supply_carts` (every
+`SUPPLY_CHECK` ticks) looks at each company of bowmen out, formed and not marching, with no cart
+(`supply_cart_of`) and not resting (`Company::supply_after`): its quivers half empty or less
+(`company_quivers`), no store giving arrows (`gives_arrows`) within `ARROW_RUN` of its anchor,
+a spot behind its line (`supply_stop`: `SUPPLY_BEHIND` back from the anchor, or a quarter of it
+nearer at a time, on open ground, none of the dead within `SUPPLY_CLEAR`), the nearest store
+with arrows not another company's kit, the straight way from its door clear (`war::way_clear`),
+and a Logistics hauler with nothing in hand and a horse cart, or a fed horse free to draw one
+(`horse_free`). The hauler takes `State::Supply` and an `Npc::supply` (`Supply`: the company,
+the spot, the store, the tick sent, the `Leg`: `ToCart`, `ToStore`, `Out`, `Parked`). Each tick
+`supply_run` walks it on and checks what ends the run; at the store it takes `sheaves_wanted`
+(every bowman's lack by the whole sheaf) up to the cart's room, iron arrows first, and routes
+to the spot (`route_to_point`: `fire::route_to_line`, else by the hall's field), turning back if
+the road passes within `FEAR_RADIUS` of the dead. `end_supply` ends a run: what is still on the
+cart goes to a store as a `ToStore` load; a run that never got there rests its company
+`SUPPLY_REST`. `war::step_soldiers` keeps `Game::carts_parked` (`parked_carts`, not saved) each
+tick; a bowman of a company with one there takes `Duty::ToCart` in `fight` (as for
+`Duty::Refill`), and `quiver_from` fills the quiver from the cart's load.
+
 ## Renderer
 
 **The fog of war by the graphics card** (since 2026-12-06; the owner: "reserch how we can do the

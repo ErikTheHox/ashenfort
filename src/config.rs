@@ -1530,6 +1530,10 @@ pub const SUPPLY_CHECK: u64 = 50;
 pub const SUPPLY_BEHIND: f32 = 40.0;
 pub const SUPPLY_CLEAR: f32 = BOW_RANGE * 2.0;
 pub const SUPPLY_WAIT: u32 = DAY_TICKS;
+/// A company whose supply cart turned back before it got there - the
+/// dead by the road - is sent none for this long after (else a hauler
+/// loads and unloads all day).
+pub const SUPPLY_REST: u64 = DAY_TICKS as u64 / 4;
 /// A company of bowmen alone keeping its ground (`Game::bow_aim`, the
 /// owner, 2026-11-30) stands where the way of the dead comes within
 /// BOW_STAND of it - a little inside its bows' reach - and goes no nearer
