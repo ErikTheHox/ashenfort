@@ -1470,6 +1470,26 @@ pub const STRAGGLE: f32 = 16.0;
 /// (0.95 since 2026-12-02, the owner's; 0.9 before.)
 pub const STRAGGLE_PACE: f32 = 0.95;
 pub const CATCH_UP: f32 = 1.2;
+/// A move back (the owner, 2026-12-16: "When I move, I want it to move";
+/// `war::Back`): one behind a company - more than BACK_ANGLE's cosine off
+/// the way it faces - keeps its ranks as they are, never wheeling about
+/// through itself; within STEP_BACK px it steps back facing the dead at
+/// STEP_BACK_PACE of its pace. A FALL BACK runs at FALL_BACK_PACE of it,
+/// its soldiers hurrying, and a blow at one of them misses FALL_BACK_DODGE
+/// of the time.
+pub const BACK_ANGLE: f32 = -0.5;
+pub const STEP_BACK: f32 = 200.0;
+pub const STEP_BACK_PACE: f32 = 0.8;
+pub const FALL_BACK_PACE: f32 = 1.2;
+pub const FALL_BACK_DODGE: f32 = 0.5;
+/// A company in a fight faces the middle of the dead near it - those within
+/// a bow's reach of the nearest - and turns only when they are more than
+/// FACE_TURN's cosine off the way it faces (2026-12-16: it wheeled after
+/// the nearest one, a flanker swinging the whole line). A bowman with one
+/// of the dead in reach stands where he is and shoots while he is within
+/// BOW_LOOSE px of his place.
+pub const FACE_TURN: f32 = 0.82;
+pub const BOW_LOOSE: f32 = 48.0;
 /// (The war stable's riders - raiders, cavalry and horse archers - were
 /// dropped with it on 2026-11-26, the owner's.) Where the town reaches is
 /// worked out on squares of TOWN_SQUARE px (`Game::keep_town_reach`).

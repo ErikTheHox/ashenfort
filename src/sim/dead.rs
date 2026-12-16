@@ -3784,6 +3784,11 @@ impl Game {
                 if drill > 0.0 && self.rng.f32() < drill / (1.0 + drill) {
                     return;
                 }
+                // (Falling back, running: harder to hit - the owner, 2026-12-16.)
+                let company = self.soldiers[k].company;
+                if self.companies.iter().any(|c| c.id == company && c.marching && c.back == super::war::Back::Run) && self.rng.f32() < FALL_BACK_DODGE {
+                    return;
+                }
                 self.soldiers[k].wounds = self.soldiers[k].wounds.saturating_add(if giant { GIANT_WOUNDS } else { 1 });
                 self.soldiers[k].hurt = self.clock.tick + HURT_TICKS;
                 let (company, tick) = (self.soldiers[k].company, self.clock.tick);

@@ -30,3 +30,11 @@ to move." Not realistic, a good feel, for groups of 10-20 soldiers.
    turning only when they are well off to the side; a bowman with one of
    the dead in reach stands where he is and shoots, out of formation, unless
    he is far from his place.
+
+## Built (2026-12-16)
+- As planned, but a long move back keeps the ranks as well: its soldiers
+  turn and walk, the formation keeps the way it faced, and faces the dead
+  again there - no turning about at either end, nobody walking through
+  anybody. Details in [military](military.md) (*A move back*, *FALL BACK*,
+  *Facing in a fight*). Not built: groups pacing to arrive together, and a
+  staged (leapfrog) fall back.
