@@ -2812,14 +2812,14 @@ impl Game {
     }
 
     /// Why this building cannot go here, if it cannot.
-    /// Orders a built mine's, logistics center's or bridge's upgrade (`Command::Upgrade`):
+    /// Orders a built mine's, logistics center's, mason's or bridge's upgrade (`Command::Upgrade`):
     /// its materials (`Kind::upgrade_cost`) are brought to it and builders
     /// work it in (`npc::upgrade_work`); done, `upgraded` (since 2026-11-26,
     /// the owner; for gold, at once, before).
     pub fn upgrade(&mut self, i: u16) -> Result<(), &'static str> {
         let b = self.buildings.get(i as usize).and_then(|b| b.as_ref()).ok_or("NO SUCH BUILDING")?;
         if !b.kind().upgradable() {
-            return Err("ONLY A MINE, A HAULER OR A BRIDGE CAN BE UPGRADED");
+            return Err("ONLY A MINE, A HAULER, A MASON OR A BRIDGE CAN BE UPGRADED");
         }
         if !b.built {
             return Err("BUILD IT FIRST");
@@ -2850,7 +2850,7 @@ impl Game {
     pub fn upgraded(&mut self, i: u16) -> Result<(), &'static str> {
         self.upgrades.retain(|&u| u != i);
         if let Some(Some(b)) = self.buildings.get_mut(i as usize) {
-            (b.upgrading, b.up_work, b.up_goods) = (false, 0, [0; 3]);
+            (b.upgrading, b.up_work, b.up_goods) = (false, 0, [0; 4]);
         }
         self.apply_upgrade(i)
     }
@@ -2858,7 +2858,7 @@ impl Game {
     fn apply_upgrade(&mut self, i: u16) -> Result<(), &'static str> {
         let b = self.buildings.get(i as usize).and_then(|b| b.as_ref()).ok_or("NO SUCH BUILDING")?;
         if !b.kind().upgradable() {
-            return Err("ONLY A MINE, A HAULER OR A BRIDGE CAN BE UPGRADED");
+            return Err("ONLY A MINE, A HAULER, A MASON OR A BRIDGE CAN BE UPGRADED");
         }
         if !b.built {
             return Err("BUILD IT FIRST");
@@ -2866,8 +2866,8 @@ impl Game {
         if b.upgraded {
             return Err("UPGRADED ALREADY");
         }
-        // A logistics center: its haulers' places doubled, nothing built.
-        if b.kind() == Kind::Logistics {
+        // A logistics center or a mason's: its places doubled, nothing built.
+        if matches!(b.kind(), Kind::Logistics | Kind::Mason) {
             self.buildings[i as usize].as_mut().unwrap().upgraded = true;
             return Ok(());
         }
@@ -3045,7 +3045,7 @@ impl Game {
             upgraded: false,
             upgrading: false,
             up_work: 0,
-            up_goods: [0; 3],
+            up_goods: [0; 4],
             joining: None,
             style,
             built: false,

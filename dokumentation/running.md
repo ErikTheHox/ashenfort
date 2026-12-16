@@ -664,7 +664,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (444)
+### `tests/sim.rs` (445)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -832,6 +832,7 @@ Run by hand:
 - `horse_carts_in_a_yard_reach_the_logistics_center`: Horse carts waiting in a yard, as the carpenter's do, are fetched to the logistics center, and its haulers drive them (before 2026-11-21 a center, with room for fewer than a load of them, never pulled any).
 - `a_hauler_is_staffed_first_and_keeps_its_haulers`: A hauler (owner, 2026-11-20) has LOGISTICS_STAFF haulers of its own and no temps, filled first of all the trades: with a woodcutter's hut also wanting hands and only that many free, the haulers are hired.
 - `a_hauler_upgraded_takes_twice_the_haulers`: A hauler upgraded (owner, 2026-11-21) takes twice LOGISTICS_STAFF haulers of its own; and the most allowed there, set with - and + on its card as at any workplace, holds: those over it are let go.
+- `a_mason_upgraded_takes_twice_the_masons`: A mason's upgraded (the owner, 2026-12-16) takes twice MASONS masons, for twice what one is built of and 20 bricks, brought and built in as any upgrade.
 - `haulers_carry_an_upgrade_before_other_loads`: An upgrade's materials go before any other civil load (the owner, 2026-11-30: they went last of all): with a site beside it out of everything - urgent loads - a center's haulers all set out first with the upgrade's.
 - `logistics_haulers_carry_on_foot_by_hand_cart_and_by_horse_cart`: The center's haulers bring wood in from a yard far out all day - on foot with no carts, by hand cart, by horse cart, or both - each load by what there is: a hand cart taken off by a hauler gone to other work is fetched back, and carts go home to the center at the end of the day.
 - `every_building_says_why_it_is_not_working`: Why a building is not working (`sim::why`): a site with no wood waits for it; one holding its wood with nobody about waits for builders; at night everything rests; a bakery with bakers and no flour is short of it.

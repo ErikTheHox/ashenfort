@@ -5567,6 +5567,9 @@ in ashefort: Patrol lines should be visible through a fog, they should always be
   Which marks above the fog: All of them (Recommended)
 I want a button in the F8 window for instant rebuild all buildings.
   Scope: Raid damage + all sites
+A loud upgrade of masonry building. So it can hold twice the amount of workers.
+  Cost: 2x its own cost + 20 bricks
+  Also double: Workers only (Recommended)
 
 == Session 3ca5415d (2026-12-16) ==
 in ashenfort: I can see that the giants can't destroy a building that is during construction. And we don't want giants to move away from points that they are guarding like mines. We'd rather the only reason they should do it is because there is an Enemy soldier or something attacking them. Not just a villager just shopping wood. Only the foot soldiers should attack those people. And the giant's attack animation looks like a bashing speed attack. Might be because it's a building they can't attack or some other reason, but it looks more like a speed attack, like flash. like the hero flash
