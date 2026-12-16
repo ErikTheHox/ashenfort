@@ -362,7 +362,7 @@ impl Game {
             Errand::OwnOutput => "THEIR OWN WORKPLACE HAS MADE MORE THAN IT CAN KEEP: IT IS CARRIED OUT FIRST".to_string(),
             Errand::UrgentInto => format!("{to} HAS RUN OUT OF {cargo}: AN URGENT LOAD, TAKEN BEFORE ANY OTHER WORK"),
             Errand::Build => "A SITE NEEDING HANDS - THE FORESTER'S HUT FIRST, ELSE THE NEAREST".to_string(),
-            Errand::Mend => "IT IS DAMAGED: A MASON MENDS BEFORE BUILDING".to_string(),
+            Errand::Mend => "IT IS DAMAGED: MENDED BEFORE ANY SITE".to_string(),
             Errand::MendLoad => format!("{to} IS DAMAGED: {cargo} TO MEND IT WITH"),
             Errand::Roof => "A HOUSE HAS EARNED A NEW ROOF AND ITS MATERIAL IS THERE".to_string(),
             Errand::Upgrade => "AN UPGRADE IS ORDERED AND ITS MATERIALS ARE THERE".to_string(),

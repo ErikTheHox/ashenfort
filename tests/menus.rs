@@ -641,6 +641,10 @@ fn the_debug_tools_switch_and_spawn() {
     assert_eq!(game.raids, !raids, "the dead come on their own, or not");
     press(&mut tools, &mut game, ToolHit::Switch(3));
     assert!(game.debug.no_fog, "the fog of war off");
+    // REBUILD ALL: a site stands at once.
+    game.place(ashenfort::sim::building::Pose { mirror: false, span: 0, kind: Kind::House, x: 400.0, y: 400.0, dx: 0.0, dy: 1.0 }).unwrap();
+    press(&mut tools, &mut game, ToolHit::Rebuild);
+    assert!(game.sites.is_empty(), "the site stands");
     // ENEMIES: the player's own wave, typed.
     press(&mut tools, &mut game, ToolHit::Tab(Tab::Enemies));
     press(&mut tools, &mut game, ToolHit::Figure(0));

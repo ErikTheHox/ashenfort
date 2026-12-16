@@ -2829,6 +2829,17 @@ impl Game {
         }
         let b = self.buildings[i as usize].as_mut().unwrap();
         (b.upgrading, b.up_work) = (true, 0);
+        // A stone quarry's own stone in its yard goes into it at once (the
+        // owner, 2026-12-16: "filled automatically from the mine instantly"):
+        // the pile in its yard shrinks, nothing carried.
+        if let Some((k, want)) = b.stone_for_upgrade() {
+            let put = want.min(b.stored as u32);
+            b.stored -= put as u8;
+            b.up_goods[k] += put as u16;
+            let b = &*b;
+            b.restamp(&mut self.world);
+            self.tally(Cargo::Stone, 0, put);
+        }
         self.upgrades.push(i);
         Ok(())
     }

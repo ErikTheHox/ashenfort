@@ -1969,7 +1969,20 @@ impl Game {
     }
 
     pub fn has_work(&self, job: u16) -> bool {
-        self.work_wanted(job) && !self.bare(job)
+        self.work_wanted(job) && !self.bare(job) && !self.stopped_hurt(job)
+    }
+
+    /// Is it a workplace damaged and waiting to be mended (the owner,
+    /// 2026-12-16)? Its people stop and mend it, or do what free hands do.
+    /// (Not a mason's: its masons are the menders.)
+    pub fn stopped_hurt(&self, job: u16) -> bool {
+        self.buildings.get(job as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.hurt() && b.kind() != Kind::Mason)
+    }
+
+    /// Can a free hand mend building `i` now: damaged, what it is mended with
+    /// set down there (or none needed), room at it, and no dead near.
+    fn mend_open(&self, i: u16) -> bool {
+        self.buildings.get(i as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.hurt() && !b.upgrading && !b.roofing && b.builders < b.kind().max_builders() && (b.mend > 0 || b.kind().mended_with().is_none())) && self.safe_to_build(i)
     }
 
     /// Did its people find nothing within reach when they last looked - no
@@ -2002,7 +2015,8 @@ impl Game {
             // (A sulphur mine: no aim of the plan's - while the town holds
             // less sulphur than SULPHUR_KEEP.)
             Kind::SulphurMine => b.stored + b.dug < b.yard_room() && self.count(Cargo::Sulphur) < self.kept(Cargo::Sulphur, SULPHUR_KEEP),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < b.yard_room() && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
+            // (A stone quarry too while its upgrade wants stone, however much the town holds.)
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < b.yard_room() && (plan::aim(b.kind()).is_some_and(|a| self.short_of(a)) || b.stone_for_upgrade().is_some()),
             Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.count(Cargo::Wood) < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
             // (A forager, hunter or dock, too, while the player's minimum
@@ -2825,7 +2839,7 @@ impl Game {
         // (A hauler hired from building leaves the site.)
         if (star.is_none_or(|(s, _)| s == n.site) || self.starred.contains(&n.site))
             && let Some(Some(b)) = self.buildings.get(n.site as usize)
-            && ((!b.built && !dedicated && self.can_build(n.site)) || (b.built && self.waiting(b).is_some()) || (n.drop != NONE && (b.kind().is_store() || b.kind() == Kind::Mason)))
+            && ((!b.built && !dedicated && self.can_build(n.site)) || (b.built && self.waiting(b).is_some()) || (n.drop != NONE && (b.kind().is_store() || b.kind() == Kind::Mason)) || (!dedicated && b.hurt() && (b.mend > 0 || b.kind().mended_with().is_none())))
         {
             return n.site;
         }
@@ -2908,6 +2922,17 @@ impl Game {
                 (best, best_d, haul, why) = (from, d, Some(k), super::explain::Errand::UrgentInto);
             }
         }
+        // Then what a damaged building is mended with (the owner,
+        // 2026-12-16: mended by anyone, a high call - "so they don't lay
+        // around"): the best worth the walk, before stacks and sites.
+        // (A wall a giant broke, open to build, goes before mending.)
+        let breach = self.sites.iter().any(|&s| self.buildings[s as usize].as_ref().is_some_and(|b| b.broken && b.builders < b.kind().max_builders()) && self.safe_to_build(s));
+        if best == NONE && loads && !breach {
+            let mends = |h: &Haul| h.loads > 0 && self.buildings[h.to as usize].as_ref().is_some_and(|b| b.hurt() && b.mend_needs(h.cargo) > 0);
+            if let Some((k, h)) = self.hauls.iter().enumerate().filter(|(_, h)| mends(h)).max_by(|a, b| worth(a.1).total_cmp(&worth(b.1))) {
+                (best, best_d, haul, why) = (h.from, -0.5, Some(k), super::explain::Errand::MendLoad);
+            }
+        }
         // Then a stack on the ground where a building was pulled down, at a
         // medium call (the owner, 2026-12-01): after the starred sites, the
         // soldiers' loads, an upgrade's, a crew's own and the urgent loads
@@ -2946,6 +2971,17 @@ impl Game {
             let d = if b.builders == 0 { d / 16.0 } else { d };
             if b.builders < b.kind().max_builders() && d < best_d && (b.trees || self.can_build(s)) && self.safe_to_build(s) {
                 (best, best_d, why) = (s, d, super::explain::Errand::Build);
+            }
+        }
+        // A damaged building, what it is mended with there: mended by
+        // anyone, after a wall a giant broke and before any other site (the
+        // owner, 2026-12-16): the nearest, ahead of every site but a
+        // forester's hut - with a breach open, as near as a breach.
+        for &h in self.hurt.iter().filter(|_| haul.is_none() && !dedicated) {
+            let Some(b) = self.buildings[h as usize].as_ref() else { continue };
+            let d = if breach { dist2(b) / 1024.0 } else { dist2(b) / 1e9 - 0.1 };
+            if d < best_d && self.mend_open(h) {
+                (best, best_d, why) = (h, d, super::explain::Errand::Mend);
             }
         }
         // A building's upgrade ordered, its materials all there: up to
@@ -4173,12 +4209,20 @@ impl Game {
             b.dig -= 1.0;
             b.dug += 1;
             if b.dug >= MINE_BATCH {
-                b.stored += b.dug;
+                // (A stone quarry being upgraded: into its upgrade first, the
+                // rest into its yard - `Building::stone_for_upgrade`.)
+                let put = b.stone_for_upgrade().map_or(0, |(k, want)| {
+                    let put = want.min(b.dug as u32);
+                    b.up_goods[k] += put as u16;
+                    put
+                });
+                b.stored += b.dug - put as u8;
                 let ore = output_of(b).unwrap_or(Cargo::Stone);
                 b.count_made(ore, b.dug as u32);
                 b.dug = 0;
                 let b = &*b;
                 b.restamp(&mut self.world);
+                self.tally(Cargo::Stone, 0, put);
             }
         }
     }

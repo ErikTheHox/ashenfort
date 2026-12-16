@@ -97,6 +97,10 @@ and, for the dead on their own, `Game::raids`.
   so what the villagers found, which never comes through `apply`, is untouched. An arrow
   supply so finished is stocked (`stock_supply`: `put` to its room, the bolts `put_over`, both
   tallied as made, so the count holds).
+- *Rebuild all* is `rebuild_all()`: fires out (`burning`, `quench` 0; the charred restamped whole),
+  `rebuilds` drained through `place_with` with their ruins cleared (as `settle` marks them), the
+  hurt given their whole `progress`, then every site - a non-store's build goods there set to 0,
+  out of the count already - `finish`ed.
 - *Instant garrison* is `fill_now(k)`, called at the end of `hire`, `rehire` and `set_crew`:
   soldiers made from nothing (`Soldier::fresh`, the next villager's id, an age from `grown`)
   in `Duty::Garrison`, enrolled; `call_out` brings them out of the door like any others.
@@ -2740,6 +2744,12 @@ two shades after, `world::stone_deck`), the rails, end posts and piers `M_STONE`
 `M_MORTAR`. A stone deck is a building material but a floor (`floor`) and a bridge's
 (`is_bridge`): the nav counts it as bridge, `World::pace_at` gives it `PAVED_PACE`, and the
 dead's `walled` lets them over it. Painted, a stone bridge has no strip: it is the frame's.
+A stone quarry's upgrade takes its stone from the quarry alone (since 2026-12-16):
+`Building::stone_for_upgrade` gives the place of stone in its cost and how much is still wanting
+while it is upgrading. `Game::upgrade` moves its yard's `stored` stone into `up_goods` at once;
+`dig` puts each batch into `up_goods` first and the rest into `stored`; `haul::supplies` asks no
+stone for it; `work_wanted` and `plan_places` keep its quarriers digging till it is filled, the
+town's stock aside. Each unit put in is tallied as used (`Game::tally`), as a hauled load is.
 A bridge may be placed over another: `can_place_over` takes the pixels of another bridge's
 footprint as nothing in the way, its posts, piers and stone included.
 

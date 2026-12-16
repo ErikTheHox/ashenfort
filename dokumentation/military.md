@@ -1124,9 +1124,21 @@ other castle-building games; the rules are our own.
      before the horn - so a knot of them peels off to a farmhouse by the way while the rest go on.
      What they tear down is marked out again once they are gone, as what burnt down is. **A building's
      health** is on its card (HEALTH, in hundredths), and while it is damaged it has the damaged sign
-     over it with how much is left - the town hall too, which has no card. **A damaged building
-     mends** by itself, all of it in 12 days (four till 2026-12-03; a mason mends it sooner), while
-     none of the dead are within 64 px and it is not on fire.
+     over it on its red badge, **always** - not only with the status overlay held (since
+     2026-12-16, the owner: "We need a clearer indication if a building has been damaged") - with a
+     bar under it of how much is left; pointed at, DAMAGED: N% LEFT - WAITING TO BE MENDED (or BEING
+     MENDED) - the town hall too, which has no card. A damaged building gives off **no smoke** -
+     no chimney, no workshop fire, no steam from a sulphur mine's pit - for smoke means a building
+     at work (the owner, the same day), and **a damaged workplace stops**: its people mend it, or do
+     what free hands do, till it is whole (a mason's yard excepted: its masons are the menders).
+     **Anyone mends it** (since 2026-12-16, the owner: "We want it to be repaired by anyone. It
+     should be a high priority" - a sulphur mine lay damaged two days and more; till then only a
+     mason mended, and with none the building mended itself alone): what it is mended with is
+     carried from the stores urgently by any free hand, before a stack or a site, and any free hand
+     mends it before every site but a forester's hut - after a wall a giant broke, while one is open
+     to build. A mason still goes to it first and mends faster with tools. **By itself** it still
+     mends too, all of it in 12 days (four till 2026-12-03), while none of the dead are within 64 px
+     and it is not on fire.
    - **The town hall can fall, and the town with it** (the owner, 2026-11-29). The dead tear
      at it as at any building (it does not burn). However many are at it, it stands **two
      game hours** from the first blow - 600 ticks, 30 s at the game's own pace - and **four
