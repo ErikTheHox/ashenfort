@@ -8,13 +8,25 @@ to move." Not realistic, a good feel, for groups of 10-20 soldiers.
   path up to 20 ticks before replanning (`advance`, `go_to`).
 - Sent behind itself, a company turns to face the way it goes: every place
   in its formation swaps sides, the front rank walks through the back.
-- Its facing follows each 8-way step of its field: the block swings at bends.
+- In a fight it faces the nearest one of the dead, so it wheels whenever
+  another becomes nearest - a flanker turns the whole line, even 90 degrees
+  off the mass of them.
+- A bowman who moved more than half a step that tick does not shoot: as
+  the line wheels, its bowmen walk to their new places instead.
 - Struck on the march it fights back for FIGHT_BACK_TICKS, blades chasing.
 - Bowmen halt to shoot (`halts_to_shoot`) on the player's moves too.
 
 ## Chosen (the owner's answers)
 1. Fix the feel: a move acts the same tick; a short move behind is a step
    back, still facing the enemy, a little slower, no shuffle; the facing
-   turns smoothly; a plain move is not interrupted (Ctrl-move still fights).
-2. A FALL BACK order: the picked companies break off, run faster to the
-   spot and form up there; they take less damage while they run.
+   turns only when it must; a move back (a step back or a FALL BACK) never
+   stops to fight back or for its bows; a forward march still fights back
+   when struck (the owner, 2026-12-05).
+2. A FALL BACK order, Alt with the right click (or the FALL BACK plank,
+   then a click): the picked companies break off, run faster to the spot
+   and form up there facing the way they came; they take less damage while
+   they run.
+3. Bowmen in a fight: the company faces the middle of the dead near it,
+   turning only when they are well off to the side; a bowman with one of
+   the dead in reach stands where he is and shoots, out of formation, unless
+   he is far from his place.

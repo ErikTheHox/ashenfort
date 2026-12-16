@@ -5567,6 +5567,9 @@ Tell me what you actually think because from my point of view you just told me w
   Scope: Fix feel + FALL BACK (Recommended)
   Short back: Step back, face enemy (Recommended)
   Retreat hit: Yes, a bit less (Recommended)
+Perfect angle is not always needed like the bow right now when an army engages Sometimes I've seen them have a 90 degrees angle attacking the enemy like the line It's not pointing at the enemy. The line is against the enemy. It's 90 degrees wrong. It's Mmm. The bowmen are sometimes frustrating with the current system. Even just a grouping of enemies and just, oh, we are closed. Just make them attack, make them shoot. don't keep formation might actually feel better than what we have right now.
+  Fall back to: Alt+right-click spot (Recommended)
+  Fight back: Only on forward moves (Recommended)
 
 == Session 01230e7c (2026-12-16) ==
 in ashefort: Patrol lines should be visible through a fog, they should always be above it because that's what the user placed. And it's not based on any knowledge.
