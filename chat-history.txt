@@ -5540,6 +5540,13 @@ We need a way to... Actually, we need a plus for the Leathersmith, so he can pro
 After dragging a single bridge with the bridge tool, just disable the bridge tool because you most likely just wanted to build a single bridge.
 It looks like there is ice on the lakes in... Autumn. Or late autumn? But there is no snow, so I don't want ice in autumn.
 
+== Session 5b4e56ea (2026-12-16) ==
+  (Pasted: a letter from PlayDrop, testers of the web demo, 2026-12-10 - in Swedish: the title menu cannot be used without a mouse; Tab, Shift+Tab, the arrows, Enter and Space do nothing, NEW GAME gets no focus. They ask for NEW GAME focused when the menu shows in an empty game, Tab or the arrows between the live buttons, Enter to press, and the same up to START on the next page.)
+  Scope: Title + New game (Recommended)
+  First focus: First live button (Recommended)
+  Focus look: From the start (Recommended)
+  Reply: No reply now (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
