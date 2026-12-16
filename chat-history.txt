@@ -5534,6 +5534,10 @@ no the green bars are gone! in the video, yes hide the flags as well. do that fo
 
 == Session 3ca5415d (2026-12-16) ==
 in ashenfort: I can see that the giants can't destroy a building that is during construction. And we don't want giants to move away from points that they are guarding like mines. We'd rather the only reason they should do it is because there is an Enemy soldier or something attacking them. Not just a villager just shopping wood. Only the foot soldiers should attack those people. And the giant's attack animation looks like a bashing speed attack. Might be because it's a building they can't attack or some other reason, but it looks more like a speed attack, like flash. like the hero flash
+  Giant at site: Fells it, re-marked (Recommended)
+  Lair giants: Soldiers near only (Recommended)
+  Giant swing: Blow lands as club falls (Recommended)
+  Lair back/forth: Yes, no stir onto burning/sites (Recommended)
 
 == What came of it: pull requests merged into main ==
 

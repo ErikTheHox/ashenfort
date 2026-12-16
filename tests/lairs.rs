@@ -247,7 +247,10 @@ fn hunters_and_foragers_keep_off_a_lair() {
 /// Noise (danger-plan.md, the owner, 2026-12-07): woodcutters felling
 /// within NOISE_REACH of a lair wake it within a day - riled at their hut,
 /// it sets it alight - while a lair beyond their noise is never riled.
-/// With the hut and its woods in the safe circle, none of it is heard.
+/// With the hut and its woods in the safe circle, none of it is heard. The
+/// lair's giant holds its ground the while (the owner, 2026-12-16), and the
+/// lair is never riled onto what burns already or is not built: it was
+/// called off at the next look, riled again, and went to and fro.
 #[test]
 fn felling_near_a_lair_riles_it_onto_the_hut() {
     for safe in [false, true] {
@@ -268,21 +271,33 @@ fn felling_near_a_lair_riles_it_onto_the_hut() {
         game.add_settlers(8);
         game.set_stock(Cargo::Food, 4_000);
         // (East of the woods, 60 px past them; the other 400 px south of it.)
-        game.lay_lair((1750.0, 1024.0), RaidMix { skeletons: 5, ..Default::default() });
+        game.lay_lair((1750.0, 1024.0), RaidMix { skeletons: 5, giants: 1, ..Default::default() });
         game.lay_lair((1750.0, 1424.0), RaidMix { skeletons: 5, ..Default::default() });
-        let (mut riled, mut burnt, mut far) = (false, false, false);
-        for _ in 0..2 * DAY_TICKS {
+        let giant = game.lairs[0].asleep.iter().find(|s| s.kind == DeadKind::Giant).unwrap().id;
+        let (mut riled, mut burnt, mut far, mut strayed, mut unfit, mut was) = (false, false, false, 0.0f32, 0, None);
+        for t in 0..2 * DAY_TICKS {
             game.set_stock(Cargo::Wood, 0);
             game.tick();
             riled |= game.lairs[0].riled == Some(hut);
             burnt |= riled && game.buildings[hut as usize].as_ref().is_none_or(|b| b.burning > 0);
             far |= game.lairs[1].riled.is_some();
-            if burnt {
+            let l = &game.lairs[0];
+            if let Some(g) = game.skeletons.iter().chain(l.asleep.iter()).find(|s| s.id == giant) {
+                strayed = strayed.max((g.x - l.at.0).hypot(g.y - l.at.1));
+            }
+            // (Newly riled: onto what stands finished and does not burn.)
+            if let Some(b) = l.riled.filter(|_| was.is_none()) {
+                unfit += game.buildings[b as usize].as_ref().is_none_or(|b| !b.built || b.burning > 0) as u32;
+            }
+            was = l.riled;
+            if burnt && t > DAY_TICKS {
                 break;
             }
         }
         assert_eq!((riled, burnt), (!safe, !safe), "safe circle {safe}: riled at the hut, and it set it alight");
         assert!(!far, "the lair beyond the noise is never riled");
+        assert!(strayed < LAIR_REST, "safe circle {safe}: the giant kept to its ground, {strayed:.0} px off at the most");
+        assert_eq!(unfit, 0, "safe circle {safe}: riled onto what burns or is not built");
     }
 }
 
