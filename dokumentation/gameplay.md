@@ -333,7 +333,9 @@ between, from the first water on the line to the last, and 6 px onto each bank p
 whole width is out of the water (`BRIDGE_ONTO_LAND`; 3 until 2026-11-27, the owner's), so both
 corners of each end rest on the bank. Wherever an end is let go - in the water, or far up the
 land - it lands so. Its ends are square markers, dragged to move them; its window says how long
-it is and its wood, BUILD (Enter) lays it, DROP (Esc) drops it. It may cross a river, a lake or
+it is and its wood, BUILD (Enter) lays it, DROP (Esc) drops it. Laid, the tool is put away (since
+2026-12-16, the owner: "you most likely just wanted to build a single bridge"): another bridge is
+taken in hand again. It may cross a river, a lake or
 a stream (since 2026-12-06; a stream was only waded before), over at most 160 px of water
 (`BRIDGE_WATER_MOST`; 60 px of bridge before). 17 px wide (25 for the afternoon of 2026-12-06, then the owner's "30% thinner"; a save's wider bridges are laid anew at 17) - its deck between rails
 on a post every fourth pixel, a tall post either side at each end with a lantern on it, lit at
