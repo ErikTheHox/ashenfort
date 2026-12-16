@@ -6440,3 +6440,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-10 23:44 UTC  PR #429: The dusk attack for the website's top, painted - --film loop-dusk (the town film's battle in the evening's last light)
 2026-12-11 00:50 UTC  PR #430: Films without the companies' bars; the dusk loop near, fast and shaken, with an overview to end it
 2026-12-11 05:47 UTC  PR #431: No company flags in a film or a picture of the world; the dusk loop begins before the stakes
+2026-12-16 19:42 UTC  PR #436: Patrol lines and flags above the fog - a whole mark drawn after the fog onto the painted world is no longer fogged
