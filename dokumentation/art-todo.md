@@ -27,6 +27,13 @@ Three, drawn by a script on 2026-12-04 for want of the key; each made by the com
 - `assets/ui/buildings/stakes.png` and `assets/ui/buildings/powder_mine.png` (`tools/building_icons.txt`)
 - `assets/ui/tabs/walls.png` (`tools/tab_icons.txt`): the stone wall's picture made smaller
 
+Two since 2026-12-16 (raiders), copies standing in:
+
+- `assets/ui/goods/horse_armour.png` (a copy of `mail.png`): horse armour, a horse's mail
+  caparison of iron rings over leather
+- `assets/ui/troops/raider.png` (a copy of `swordsman.png`): a raider, a helmed rider with sword,
+  shield and bow on a horse
+
 One more since 2026-12-07, no stand-in drawn - the picture in the game is the old one:
 
 - `assets/ui/buildings/ramparts.png` (`tools/building_icons.txt`, the line `ramparts`): WALL

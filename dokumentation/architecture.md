@@ -2390,8 +2390,20 @@ taking them out ran the wood counter below nought (`tests/sim.rs`:
 `a_finished_store_counts_its_leftover_wood`). Arms and armour made go first to the nearest garrison
 gathering them with room (`nearest_store`), and a garrison draws its kit from any store holding a load
 (`plan_hauls`). `horses_wanted` counts the horses the mines, masons, fire brigades and horse carts still
-want; `Game::lead_horses` sends them every morning. (The war stable's riders - their horses, swords and
-empty quivers - were dropped with it on 2026-11-26.) `issue_swords` (daily, in `keep_soldiers`) hands
+want, and the places still to fill in a garrison's mounted companies (`Game::raider_horses`);
+`Game::lead_horses` sends them every morning, garrisons last. (The war stable's riders were dropped with
+it on 2026-11-26; raiders came back at the garrison 2026-12-16.) A raider (`Arm::Raider`, `mounted()`)
+takes the garrison's horse on enlisting (`b.horses`) and gives it back on being let go; its
+`horse_fed` is set daily in `keep_soldiers` from a hay taken from the camp's kitchen tent or the town,
+and sets `Soldier::speed`. A mounted company's step goes first through `ride_charge` (in
+`step_companies`): within `CHARGE_FROM` of its target it stands `CHARGE_REST` ticks, then sets
+`Company::charge`, a point past the deepest of the dead in a corridor its front's width ahead,
+standable (`open_walk`), and moves its anchor straight at it at `CHARGE_PACE`, the riders following
+their slots; at the point (or after `CHARGE_TICKS`) it rests and faces back. `fight` hands a mounted
+soldier to `ride`: charging, every one of the dead within `CHARGE_REACH` of the segment it rode this
+tick, not in its `rode` list for this `pass`, takes `CHARGE_HIT` (up to `CHARGE_MOST`); otherwise a
+sword in reach or a weak arrow. `Soldier::gallop` (not saved) makes the dead's blows miss half the
+time (`dead::strike`). With no point found the company is `hemmed` and its riders fight on foot. `issue_swords` (daily, in `keep_soldiers`) hands
 each swordless bowman one from their garrison. `take_stock` also lists the pickups: buildings with a
 full load lying (output, yard, felled logs) that a store has room for (at an arms smith, any of its
 output, and any of a stack on the ground: `npc::fetch_least`). A load with nowhere to go stays off the
