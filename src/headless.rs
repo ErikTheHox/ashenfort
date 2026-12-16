@@ -3247,6 +3247,17 @@ fn ui_shots(game: Game, args: &Args) {
         session.game.tick();
     }
     snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "village");
+    // A building knocked to 40%: its damaged sign and bar over it, always
+    // (2026-12-16); then whole again for the rest.
+    let near = |b: &crate::sim::building::Building| (b.pose.x - c).hypot(b.pose.y - c);
+    let hit = session.game.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().filter(|b| b.built && b.kind() != Kind::TownHall && near(b) < 80.0).map(|b| (i as u16, near(b)))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|h| h.0);
+    if let Some(h) = hit {
+        session.game.batter(h, 0.6);
+        snap(&mut session, Input { mx: 160, my: 60, ..Default::default() }, "damaged");
+        if let Some(b) = session.game.buildings[h as usize].as_mut() {
+            b.progress = b.pose.build_work();
+        }
+    }
     snap(&mut session, Input { mx: 95, my: 8, ..Default::default() }, "larder");
     // The arms and the other goods: each a group in the top bar, pointed at
     // (found by moving the mouse along the bar).

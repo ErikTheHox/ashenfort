@@ -174,6 +174,35 @@ impl Session {
         pointed
     }
 
+    /// Over every damaged building, always - not only with the overlay held
+    /// (the owner, 2026-12-16: "a clearer indication if a building has been
+    /// damaged"): the damaged sign on its red badge and a bar of how much is
+    /// left under it. The line of the one the mouse is on, if any, and its
+    /// building.
+    pub(super) fn draw_damaged(&self, ui: &mut Frame, fw: usize, fh: usize, mouse: (i32, i32)) -> Option<(String, u16)> {
+        let half = art::SIGN_ICON / 2;
+        let mut pointed = None;
+        for (i, b) in self.game.buildings.iter().enumerate().filter_map(|(i, b)| Some((i as u16, b.as_ref().filter(|b| b.hurt())?))) {
+            let (fx, fy) = self.cam.to_frame(fw, fh, b.pose.x, b.pose.y);
+            let (x, y) = (fx * ui.w as i32 / fw.max(1) as i32 - half, fy * ui.h as i32 / fh.max(1) as i32 - half);
+            if x < -art::SIGN_ICON || y < TOP_BAR || x > ui.w as i32 || y > ui.h as i32 {
+                continue;
+            }
+            art::sign_plate(ui, x - 2, y - 2, art::SIGN_ICON + 4, art::pal::DANGER);
+            art::sign(ui, Sign::Damaged, x, y);
+            // (The bar: what is left, green, the rest dark.)
+            let (bw, by) = (art::SIGN_ICON + 4, y + art::SIGN_ICON + 3);
+            let left = b.progress * 100 / b.pose.build_work().max(1);
+            ui.rect(x - 2, by, bw, 4, art::pal::EDGE);
+            ui.rect(x - 1, by + 1, ((bw - 2) * left as i32 / 100).max(1), 2, art::pal::SUCCESS);
+            if (x - 2..x + bw).contains(&mouse.0) && (y - 2..by + 4).contains(&mouse.1) {
+                let doing = if b.builders > 0 { "BEING MENDED" } else { "WAITING TO BE MENDED" };
+                pointed = Some((format!("DAMAGED: {left}% LEFT - {doing}"), i));
+            }
+        }
+        pointed
+    }
+
     /// The layer the overlay shows, its name, and the line for what is
     /// pointed at in it. TROUBLE draws nothing here (`draw_troubles`).
     pub(super) fn draw_layer(&self, ui: &mut Frame, fw: usize, fh: usize, mouse: (i32, i32)) -> Option<String> {

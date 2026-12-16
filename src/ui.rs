@@ -3700,6 +3700,14 @@ impl Session {
                 details.clear();
             }
         }
+        // Every damaged building's sign and bar, always (the overlay draws
+        // its own).
+        if !(input.status && trouble)
+            && let Some((line, _)) = self.draw_damaged(ui, wfw, wfh, (input.mx, input.my))
+        {
+            note = Some((line, WARN));
+            details.clear();
+        }
         if input.status && trouble {
             let _ = self.draw_layer(ui, wfw, wfh, (input.mx, input.my));
             if let Some((line, i)) = self.draw_troubles(ui, wfw, wfh, (input.mx, input.my)) {
