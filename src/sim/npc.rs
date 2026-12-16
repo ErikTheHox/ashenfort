@@ -1591,11 +1591,12 @@ impl Game {
                 let to = if b.stored > 0 { b.making } else { self.smithing_at(b)? };
                 Some(ordered(Kind::Weaponsmith, to))
             }
-            // A leatherworker's: armour, while a garrison wants it - nothing
-            // else (the owner, 2026-11-30: coats are the weaver's).
+            // A leatherworker's: armour, on order or while a garrison wants
+            // it - nothing else (the owner, 2026-11-30: coats are the
+            // weaver's; orders since 2026-12-16, as at a smith's).
             Kind::Leatherworker => {
                 let b = self.buildings[job as usize].as_ref()?;
-                let to = if b.stored > 0 { b.making } else { self.armament_but(Kind::Leatherworker, b.off)? };
+                let to = if b.stored > 0 { b.making } else { self.ordered_next(b).or_else(|| self.armament_but(Kind::Leatherworker, b.off))? };
                 // (Coats or clothes on its shelf from an older game are
                 // only carried off.)
                 if to == Cargo::LeatherArmour { recipe(Kind::Leatherworker) } else { None }

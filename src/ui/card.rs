@@ -1531,9 +1531,10 @@ impl Session {
             out.push(Row::Heading("STATISTICS".to_string()));
             out.extend(stats);
         }
-        // A carpenter's, a weaponsmith's or an arrowsmith's: a row for each
-        // thing it makes, to order more of (the owner, 2026-11-21), in place
-        // of their production list.
+        // A carpenter's, a weaponsmith's, an arrowsmith's or a
+        // leatherworker's (2026-12-16): a row for each thing it makes, to
+        // order more of (the owner, 2026-11-21), in place of their
+        // production list.
         let orderable = crate::sim::order_goods(kind);
         if !orderable.is_empty() {
             out.push(Row::Rule);

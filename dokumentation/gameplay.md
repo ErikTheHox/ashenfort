@@ -333,7 +333,9 @@ between, from the first water on the line to the last, and 6 px onto each bank p
 whole width is out of the water (`BRIDGE_ONTO_LAND`; 3 until 2026-11-27, the owner's), so both
 corners of each end rest on the bank. Wherever an end is let go - in the water, or far up the
 land - it lands so. Its ends are square markers, dragged to move them; its window says how long
-it is and its wood, BUILD (Enter) lays it, DROP (Esc) drops it. It may cross a river, a lake or
+it is and its wood, BUILD (Enter) lays it, DROP (Esc) drops it. Laid, the tool is put away (since
+2026-12-16, the owner: "you most likely just wanted to build a single bridge"): another bridge is
+taken in hand again. It may cross a river, a lake or
 a stream (since 2026-12-06; a stream was only waded before), over at most 160 px of water
 (`BRIDGE_WATER_MOST`; 60 px of bridge before). 17 px wide (25 for the afternoon of 2026-12-06, then the owner's "30% thinner"; a save's wider bridges are laid anew at 17) - its deck between rails
 on a post every fourth pixel, a tall post either side at each end with a lantern on it, lit at
@@ -566,7 +568,7 @@ Arrows are kept by the sheaf of 20 but shown by the arrow (since 2026-11-24, the
 the statistics, the goods tables, the build menu ("MAKES 20 ARROWS FROM 1 WOOD"), the haulers' lines and
 a carrier's note, and an order typed at an arrowsmith is arrows, rounded up to whole sheaves
 (`Cargo::shown`, `Cargo::unshown`).
-| Leatherworker | `M 4` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 35 wood | Leather armour from 2 leather (from the tannery), for every bowman without armour and the free places in the garrisons (the reserve by the people, as the weaponsmith's) - nothing else (since 2026-11-30, the owner's: coats are the weaver's; from 2026-11-19 it made coats of leather and wool, and from 2026-11-25 plain leather clothes, while no garrison wanted armour). Villagers raise one once a garrison wants it and there is leather or hides |
+| Leatherworker | `M 4` | Shingled workshop with a rack of poles, cut leather hung on it; before the rack a railed work floor with a cutting table, leather laid out on it, and a sewing bench. The workers go round it: leather from the rack, cutting at the table, sewing at the bench | 2 | 35 wood | Leather armour from 2 leather (from the tannery), for every bowman without armour and the free places in the garrisons (the reserve by the people, as the weaponsmith's), and on order (its card's ORDER row, since 2026-12-16) - nothing else (since 2026-11-30, the owner's: coats are the weaver's; from 2026-11-19 it made coats of leather and wool, and from 2026-11-25 plain leather clothes, while no garrison wanted armour). Villagers raise one once a garrison wants it and there is leather or hides |
 | Black powder maker | `M 5` | A stone house under tiles; at its side the round stone trough of its edge-runner mill, black with powder, the runner's beam across it | 2 | 50 wood, 40 stone, 60 bricks, 20 iron ingots | **Black powder** (since 2026-11-30, the owner's; [black-powder-plan.md](black-powder-plan.md)). Makes a barrel of black powder of 2 sulphur carried to it, and 3 coal and a barrel from the stores: 1,080 ticks of work, six barrels a day with both at it - while the town holds fewer than 50 (`POWDER_KEEP`; 10 till 2026-12-01, the owner: "Black powder minimum target can be 50"). An explosive storage holds 20 of them; the rest lie in the storage yards. Only once a sulphur mine is built. Its hands fetch for it with a hand cart as a smith's do. Yours to place only |
 | Cannon maker | `M 6` | A foundry under tiles within stone walls; at one side its round furnace, embers in ash; at the other a small railed yard, a cannon on trestles at its back, where the cannons cast wait | 3 | 60 wood, 40 stone, 40 bricks, 30 iron ingots | Casts a cannon of 35 iron ingots carried to it, and 20 wood and 50 coal from the stores, in **2 days** of its three founders' work (the owner: "1 cannon a day ... maybe even 2 days is better") - while the town holds fewer than 2 (`CANNON_KEEP`). It keeps the material of two (70 ingots, 40 wood, 100 coal; the owner: "can hold material for 2 cannons at a time"). Between casts its founders fetch it all themselves, with its hand cart - while the cart is out with one, the others wait at the foundry rather than go by hand - and begin the next cannon only once it is full, or nothing more is to be had (since 2026-11-30, the owner's: till then they began with what was there, topping up only below half). With cannons enough in the town they fetch nothing. A cannon is what a cannon tower is built with. Only once a smelter and a black powder maker are built. Yours to place only |
 | Bomb forge | `M 7` | A forge under shingles, its stone hearth at the side | 2 | 40 wood, 40 stone, 40 bricks | Makes 4 fire shells of 4 iron ingots carried to it and a barrel of black powder from the stores: 1,080 ticks of work, 24 shells a day with both at it - while the town holds fewer than 60 (`SHELL_KEEP`). Fire shells are what a cannon tower shoots. **Thunder shells** (magic, since 2026-12-01): once a thunder mortar is marked, it makes 2 of 4 iron ingots, a barrel of powder and a rune stone in the same time - first, while the town holds fewer than 16 and a mortar's store for each built and a rune stone is to be had - and keeps 2 rune stones in hand while it does. Only once a black powder maker is built. Yours to place only |
@@ -2504,7 +2506,7 @@ goes back to making what the town wants, as before. An ordered good the stores h
 waits, and the town's wants are made meanwhile. The order is each carpenter's own.
 **Its card keeps its layout when an order is given** (since 2026-11-29, the owner's: a woodwright
 built and an order made, everything shifted down). A workshop that makes to order (the
-carpenter's, the weaponsmith's, the arrowsmith's, the woodwright's) shows its work band and its
+carpenter's, the weaponsmith's, the arrowsmith's, the woodwright's, the leatherworker's) shows its work band and its
 chart from the start, before anything is ordered: with nothing to make, the band is the recipe it
 made last, or its first good's, with an empty ring, and the chart its first good's. An order then
 changes only the figures in them; the ORDER rows under them stay where they were. So does a
@@ -2519,6 +2521,13 @@ a smith's makes them whatever the garrisons want, one of each in turn, then goes
 the garrisons. An ordered good with no iron (or coal) for it in the stores or at the smith's
 waits. A workshop with an order it can make is given all its places, as one put first
 (PRIORITY), till the order is made.
+
+**A leatherworker's order** (since 2026-12-16, the owner: "a plus for the Leathersmith, so he can
+produce armor on order, like the rest of the weapon producers"): one ORDER row, leather armour,
+with its - and +. Ordered, it is made whether a garrison wants armour or not (and before the
+stores hold the 10 weapons armour otherwise waits for), from the leather brought to it, each made
+counting the order down; then the leatherworker's goes back to the garrisons' wants. Clicking the
+armour's name switches it off there: it is then made only to order.
 
 **A black powder maker's, a cannon maker's and a bomb forge's order** (since 2026-12-01, the
 owner: "add orders like carpetener has for its production"): the same ORDER rows - black powder;

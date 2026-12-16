@@ -5264,7 +5264,7 @@ pub struct Building {
     /// each `Cargo`), switched off by the player on its card.
     #[serde(with = "crate::save::good_bits")]
     pub off: u64,
-    /// A carpenter's, weaponsmith's or arrowsmith's order (`order_goods`,
+    /// A carpenter's, weaponsmith's, arrowsmith's or leatherworker's order (`order_goods`,
     /// in that order): how many more of each the player has asked for, made
     /// one of each in turn before it goes back to making what the town
     /// wants (`Game::ordered_next`).

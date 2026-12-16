@@ -6,7 +6,7 @@
 //! their own.
 
 use super::building::{Kind, Pose, NONE};
-use super::nav::{DIR_GOAL, DIR_NONE, DIRS, Field, Search, build_field};
+use super::nav::{DIR_GOAL, DIR_NONE, DIRS, Field, Search, build_field_floored};
 use super::npc::{Cargo, MEALS};
 use super::camp::Work;
 use super::noise::Noise;
@@ -3436,9 +3436,10 @@ impl Game {
             // the way rather than through it.
             let reach = (away as usize + 32).clamp(COMPANY_FIELD_CELLS, COMPANY_FIELD_MAX);
             // (Over the costs to those who wade: a company goes through a
-            // stream, not round it.)
+            // stream, not round it. A road no cheaper than grass: it
+            // marches the straight way, not by a road through a wood.)
             let known = self.wade_known(g, reach);
-            let field = build_field(known.as_deref().unwrap_or(&self.nav.wade), n, g, Some(reach));
+            let field = build_field_floored(known.as_deref().unwrap_or(&self.nav.wade), n, g, Some(reach), COST_GRASS as u8);
             let company = &mut self.companies[k];
             (company.field, company.goal, company.dark) = (Some(field), goal, known.is_some());
         }

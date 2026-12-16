@@ -78,6 +78,7 @@ Pictures (480x270 UI, the default on a 1080p screen):
 - `ui_card_carpenter.png` - a carpenter's card with its ORDER rows: 3 carts ordered, a horse
   carts figure being typed (2026-11-21).
 - `ui_pinned_arrowsmith.png` (in a `ui` run) - an arrowsmith's card with its ORDER rows, four bows ordered.
+- `ui_pinned_leatherworker.png` (in a `ui` run, since 2026-12-16) - a leatherworker's card wheeled down to its ORDER row, six leather armours ordered.
 - `ui_start.png` - the first screen.
 
 How the pieces are made and drawn: `dokumentation/architecture.md`, "UI art".
