@@ -222,6 +222,8 @@ pub struct Input {
     pub ctrl: bool,
     /// Shift held: a house goes exactly where it is put, not into the row beside it.
     pub shift: bool,
+    /// Alt held: the right click sends the picked companies to FALL BACK there.
+    pub alt: bool,
     /// +1 = zoom in one step, -1 = zoom out.
     pub wheel: i32,
     /// A zoom key pressed this frame: a step in (1) or out (-1), about the
@@ -1120,7 +1122,7 @@ struct TopTips {
     wave: Option<Vec<String>>,
 }
 
-const HELP: [&str; 22] = [
+const HELP: [&str; 23] = [
     "YOU MARK THE SITES. THE PEOPLE DO THE BUILDING,",
     "AND BUILD FOR THEMSELVES WITHIN A TOWN PLANNER'S RING.",
     "WASD / ARROWS / RIGHT-DRAG   MOVE THE VIEW",
@@ -1137,6 +1139,7 @@ const HELP: [&str; 22] = [
     "CLICK OR BOX SOLDIERS        PICK COMPANIES (SHIFT ADDS, CTRL DROPS): HOLD GUARD ATTACK JOIN",
     "RIGHT CLICK / RIGHT DRAG     MOVE THE PICKED COMPANIES / DRAW OUT THEIR BATTLE LINE",
     "CTRL + RIGHT CLICK / DRAG    THE SAME, FIGHTING WHAT THEY MEET ON THE WAY",
+    "ALT + RIGHT CLICK            FALL BACK THERE, RUNNING (OR THE FALL BACK PLANK, THEN A RIGHT CLICK)",
     "5-9                          PICK A GROUP OF COMPANIES - CTRL OR SHIFT KEEPS THOSE PICKED IN IT",
     "T                            THE WAR MAP: ON OR OFF",
     "RIGHT CLICK / ESC            PUT THE TOOL AWAY - ESC AGAIN CLOSES THE MENU",
@@ -1435,6 +1438,9 @@ pub struct Session {
     form_from: Option<(f32, f32)>,
     /// Shift held as that press began.
     form_shift: bool,
+    /// The FALL BACK plank pressed: the next right click sends the picked
+    /// companies to fall back there, as with Alt.
+    pub(crate) fall_armed: bool,
     /// Where the mouse was in the world frame at that press: a line is drawn
     /// out by the mouse moving on the screen, not by the view moving under
     /// it (`draws_line`).
@@ -1692,6 +1698,7 @@ impl Session {
             copied: None,
             form_from: None,
             form_shift: false,
+            fall_armed: false,
             form_mouse: (0, 0),
             boxing: None,
             mouse: (0, 0),
@@ -2823,7 +2830,12 @@ impl Session {
             // after where they are sent - never a line, however the mouse
             // moved: the owner, 2026-12-05, "the shift does not feel 100%".)
             let then = input.shift || self.form_shift;
-            let done = if !self.draws_line(input.shift, (wx, wy), (wfw, wfh)) {
+            // (With Alt, or the FALL BACK plank pressed: they fall back
+            // there - a drag too, to where it began; the owner, 2026-12-16.)
+            let fall = std::mem::take(&mut self.fall_armed) || input.alt;
+            let done = if fall {
+                self.fall_back_picked(from)
+            } else if !self.draws_line(input.shift, (wx, wy), (wfw, wfh)) {
                 match self.dead_at(from.0, from.1) {
                     Some(dead) => self.target_picked(dead),
                     None => self.move_picked(from, then),
@@ -4043,6 +4055,9 @@ impl Session {
     /// one click, close together (they took two presses till 2026-11-26).
     /// False with nothing left to close.
     fn cancel(&mut self) -> bool {
+        if std::mem::take(&mut self.fall_armed) {
+            return true;
+        }
         let free = self.tool == Tool::None;
         if self.help {
             self.help = false;

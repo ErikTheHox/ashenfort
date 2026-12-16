@@ -1172,7 +1172,11 @@ Run by hand:
 - `the_fog_leaves_the_painted_worlds_holes`: Out of sight the frame is fogged, but not its holes onto the painted world: that is fogged as it is painted.
 - `the_fog_hides_the_dead_but_marks_the_main_army`: The dead are seen only near the town's own; the main army is marked, a raiding party is not; a lair once seen stays known; and the debug tools' switch shows it all
 
-### `tests/fight.rs` (12)
+### `tests/fight.rs` (15)
+
+- `a_company_steps_back_facing_the_dead`: Sent 120 px back with the dead upon it, a company is on its way the next tick and steps back without a stop, still facing them, none of its blades breaking off; there within 200 ticks.
+- `a_fall_back_runs_and_turns_to_the_dead_there`: FALL BACK runs: there in under 90% of the ticks a plain move back takes, and facing the dead it fell back from.
+- `bowmen_face_the_mass_of_the_dead`: Bowmen face the mass of the dead, not the nearest: one close to the north-west, twenty to the east - they turn east and shoot (they turned west before).
 
 - `soldiers_learn_by_fighting`: Fighting trains, slowly: a company on HOLD that beats 40 of the dead has every swordsman learnt something - those who struck more than the rows behind, who stood near - and none a whole day's drill.
 - `a_bowmans_kill_trains_them`: A bowman's arrow that fells one of the dead is a kill to them: an hour's drill (`KILL_TRAIN_TICKS`).

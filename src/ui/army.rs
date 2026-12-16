@@ -28,6 +28,8 @@ pub(super) enum ArmyAct {
     Join(u32),
     /// The way a company is sent on made a round (`Command::Patrol`).
     Patrol(u32),
+    /// The next right click a FALL BACK (`Session::fall_back_picked`).
+    FallBack,
     /// A tower's own crew let go.
     Disband(u32),
     /// The town plan: a group's share set (group, percent), or a ready-made plan.
@@ -647,7 +649,7 @@ impl Session {
         p.planks(&mut y, &orders);
         // (Moved with the right button: a click, or a line drawn out.)
         p.planks(&mut y, &[("JOIN".to_string(), 0, ArmyAct::Join(c.id), self.tool == Tool::Join(c.id)), ("DISBAND".to_string(), 0, ArmyAct::Disband(c.id), false)]);
-        p.planks(&mut y, &[("PATROL".to_string(), 0, ArmyAct::Patrol(c.id), c.patrol)]);
+        p.planks(&mut y, &[("PATROL".to_string(), 0, ArmyAct::Patrol(c.id), c.patrol), ("FALL BACK".to_string(), 0, ArmyAct::FallBack, self.fall_armed)]);
         Some(p.fitted(y))
     }
 
@@ -666,7 +668,7 @@ impl Session {
         let orders = ORDERS.map(|o| (o.name().to_string(), 0, ArmyAct::Order(lead, o), under(o)));
         p.planks(&mut y, &orders);
         p.planks(&mut y, &[("JOIN".to_string(), 0, ArmyAct::Join(lead), self.tool == Tool::Join(lead)), ("DISBAND".to_string(), 0, ArmyAct::Disband(lead), false)]);
-        p.planks(&mut y, &[("PATROL".to_string(), 0, ArmyAct::Patrol(lead), picked.iter().all(|c| c.patrol))]);
+        p.planks(&mut y, &[("PATROL".to_string(), 0, ArmyAct::Patrol(lead), picked.iter().all(|c| c.patrol)), ("FALL BACK".to_string(), 0, ArmyAct::FallBack, self.fall_armed)]);
         Some(p.fitted(y))
     }
 
@@ -997,6 +999,13 @@ impl Session {
             }
             ArmyAct::RallyClear(g) => self.game.apply(Command::Rally(g, None)),
             ArmyAct::Order(c, order) => self.ordered(c).into_iter().map(|c| self.game.apply(Command::Order(c, order))).fold(Ok(()), Result::and).map(|()| self.game.hear_all(crate::sim::noise::Noise::Order)),
+            ArmyAct::FallBack => {
+                self.fall_armed = !self.fall_armed;
+                if self.fall_armed {
+                    self.say("RIGHT CLICK WHERE TO FALL BACK - OR ALT WITH THE RIGHT CLICK");
+                }
+                Ok(())
+            }
             ArmyAct::Patrol(c) => self.ordered(c).into_iter().map(|c| self.game.apply(Command::Patrol(c))).fold(Ok(()), Result::and).map(|()| self.game.hear_all(crate::sim::noise::Noise::Order)),
             ArmyAct::Join(c) => {
                 self.tool = if self.tool == Tool::Join(c) { Tool::None } else { Tool::Join(c) };
@@ -1115,7 +1124,15 @@ impl Session {
     /// `at` itself; one whose own spot will not do (water, a wall's face),
     /// to `at`. Or, `then`, on there after where they are sent already.
     pub(super) fn move_picked(&mut self, at: (f32, f32), then: bool) -> Result<(), &'static str> {
-        let to = if then { Command::Then } else { Command::Move };
+        self.send_picked(at, if then { Command::Then } else { Command::Move })
+    }
+
+    /// The picked companies FALL BACK to `at`, as they stand (`Command::FallBack`).
+    pub(super) fn fall_back_picked(&mut self, at: (f32, f32)) -> Result<(), &'static str> {
+        self.send_picked(at, Command::FallBack)
+    }
+
+    fn send_picked(&mut self, at: (f32, f32), to: fn(u32, (f32, f32)) -> Command) -> Result<(), &'static str> {
         let now: Vec<(u32, (f32, f32))> = self.picked.iter().filter_map(|&c| Some((c, self.company_now(c)?))).collect();
         let n = now.len().max(1) as f32;
         let mid = (now.iter().map(|p| p.1 .0).sum::<f32>() / n, now.iter().map(|p| p.1 .1).sum::<f32>() / n);

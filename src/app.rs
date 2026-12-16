@@ -155,6 +155,7 @@ fn read_input(scale: f32, s: &Settings, burst: &mut ashenfort::ui::WheelBurst) -
         middle_down: is_mouse_button_down(MouseButton::Middle),
         ctrl: held(KeyCode::LeftControl, KeyCode::RightControl),
         shift: held(KeyCode::LeftShift, KeyCode::RightShift),
+        alt: held(KeyCode::LeftAlt, KeyCode::RightAlt),
         // One step per notch: the raw value is +-1 on Linux and +-120 on
         // Windows. In a browser, one per burst of events (`WheelBurst`).
         wheel: if IN_BROWSER { burst.step(wheel, get_time()) } else { (wheel > 0.0) as i32 - (wheel < 0.0) as i32 },

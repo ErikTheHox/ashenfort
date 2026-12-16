@@ -11059,8 +11059,10 @@ fn companies_are_boxed_moved_and_drawn_out_together() {
     }
     // A right drag from left to right: one line, the bigger company the
     // longer stretch, each on its own side, facing up.
-    // (Clear of the camps they pitched where they stood before.)
-    let (from, to) = ((200.0, 370.0), (300.0, 370.0));
+    // (Clear of the camps they pitched where they stood before - behind
+    // them, to the south, their tents out to y 330: moved back, they still
+    // face north, since 2026-12-16; the line was drawn at y 370 till then.)
+    let (from, to) = ((200.0, 290.0), (300.0, 290.0));
     let shown = session.line_out(from, to);
     assert_eq!(shown.len(), 2);
     assert_eq!((shown[0].0, shown[1].0), (left, right), "each on the stretch nearest it");
