@@ -1519,6 +1519,21 @@ pub const BOW_RANGE: f32 = 90.0;
 /// coming into the way, they turn back.
 pub const ARROW_RUN: f32 = BOW_RANGE * 1.5;
 pub const ARROW_RUN_CLEAR: f32 = 24.0;
+/// Supply carts (the owner, 2026-12-16; `sim::supply`): every SUPPLY_CHECK
+/// ticks a horse cart of arrows is sent to each company of bowmen out in
+/// the field with its quivers half empty and no store with arrows within
+/// ARROW_RUN. It stands SUPPLY_BEHIND behind the middle of the company's
+/// front line, goes only with none of the dead within SUPPLY_CLEAR of that
+/// spot (two bow ranges), turns back once one comes within BOW_RANGE of it,
+/// and after SUPPLY_WAIT ticks out.
+pub const SUPPLY_CHECK: u64 = 50;
+pub const SUPPLY_BEHIND: f32 = 40.0;
+pub const SUPPLY_CLEAR: f32 = BOW_RANGE * 2.0;
+pub const SUPPLY_WAIT: u32 = DAY_TICKS;
+/// A company whose supply cart turned back before it got there - the
+/// dead by the road - is sent none for this long after (else a hauler
+/// loads and unloads all day).
+pub const SUPPLY_REST: u64 = DAY_TICKS as u64 / 4;
 /// A company of bowmen alone keeping its ground (`Game::bow_aim`, the
 /// owner, 2026-11-30) stands where the way of the dead comes within
 /// BOW_STAND of it - a little inside its bows' reach - and goes no nearer

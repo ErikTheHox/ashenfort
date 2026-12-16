@@ -93,6 +93,9 @@ pub enum State {
     /// Felling the trees on the ground of their tent in a tent city in the
     /// forest, quickly, before pitching it (`Game::clear_tent`).
     ClearTent,
+    /// A hauler taking a horse cart of arrows out to a company of bowmen in
+    /// the field, and standing by it there (`Npc::supply`, `sim::supply`).
+    Supply,
 }
 
 /// What a gang of children is up to: a game. Each lasts PLAY_SPELL of the
@@ -463,6 +466,9 @@ pub struct Npc {
     /// is over (`Game::step_npcs`): never just gone.
     #[serde(skip)]
     pub spill: Vec<(Cargo, u8, bool)>,
+    /// A hauler's supply run to a company in the field (`State::Supply`).
+    #[serde(default)]
+    pub supply: Option<super::supply::Supply>,
 }
 
 impl Npc {
@@ -484,6 +490,7 @@ impl Npc {
             cargo: Cargo::Food,
             carry: 0,
             spill: Vec::new(),
+            supply: None,
             hunger: 0,
             cold: 0,
             fed_day: u32::MAX,
@@ -932,7 +939,7 @@ impl Game {
     /// Takes a cart from a store for the hauler: a horse cart, if `horses`,
     /// while one of the spare horses fed today is free to draw it, else a
     /// hand cart.
-    fn take_cart(&mut self, n: &mut Npc, store: u16, horses: bool) {
+    pub(super) fn take_cart(&mut self, n: &mut Npc, store: u16, horses: bool) {
         if n.cart > 0 {
             return;
         }
@@ -951,7 +958,7 @@ impl Game {
     /// horse kept there to draw it, fed today - and no more out than the fed
     /// spare horses (2026-11-24: a horse come to a center already fed that
     /// morning once drew one unfed).
-    fn horse_free(&self, store: u16) -> bool {
+    pub(super) fn horse_free(&self, store: u16) -> bool {
         self.horse_carts_out() < self.spare_horses && self.buildings.get(store as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.horses > 0 && b.horsed && b.goods[Cargo::HorseCarts as usize] > 0)
     }
 
@@ -1328,6 +1335,11 @@ impl Game {
             let missed = now.day.saturating_sub(n.fed_day + 1).min(u8::MAX as u32) as u8;
             n.hunger = n.hunger.max(missed);
         }
+        // (A supply run broken off - the hauler run from the dead - is
+        // over: what is on the cart goes into a store as any load does.)
+        if n.supply.is_some() && n.state != State::Supply {
+            n.supply = None;
+        }
         // Dozing: nothing to do yet, so nothing is worked out.
         if let Some((until, state)) = n.doze {
             // (A guard is woken when the town is attacked.)
@@ -1492,6 +1504,11 @@ impl Game {
             State::Fire => {
                 if !self.fight_fire(n) {
                     n.dest = NONE;
+                    self.rethink(n, phase, now.day);
+                }
+            }
+            State::Supply => {
+                if !self.supply_run(n) {
                     self.rethink(n, phase, now.day);
                 }
             }

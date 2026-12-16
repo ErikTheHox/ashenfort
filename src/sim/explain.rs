@@ -231,6 +231,16 @@ impl Game {
             State::Fire if self.with_water_cart(n) => return (format!("AT THE FIRE WAGON'S PUMP AT {}", place(n.dest)), v("IT IS ON FIRE: THE FIRE BRIGADE'S WAGON PUTS IT OUT, NO BUCKET LINE NEEDED")),
             State::Fire if self.water_cart_at(n.dest).is_some() => return (format!("WITH THE FIRE WAGON AT {}", place(n.dest)), v("IT IS ON FIRE: THE BRIGADE'S CREW THROW WATER FROM ITS WAGON")),
             State::Fire => return (format!("IN THE BUCKET LINE AT {}", place(n.dest)), v("IT IS ON FIRE: EVERYONE NEAR HELPS PUT IT OUT")),
+            State::Supply => {
+                let leg = n.supply.map(|s| s.leg);
+                let doing = match leg {
+                    Some(crate::sim::supply::Leg::ToCart) => s("TO THE HAULER'S FOR A HORSE CART OF ARROWS"),
+                    Some(crate::sim::supply::Leg::ToStore) => format!("TO {} FOR ARROWS", place(n.dest)),
+                    Some(crate::sim::supply::Leg::Out) => s("TAKING ARROWS OUT TO BOWMEN IN THE FIELD"),
+                    _ => s("WITH A CART OF ARROWS BEHIND THE BOWMEN'S LINE"),
+                };
+                return (doing, v("A COMPANY OF BOWMEN OUT IN THE FIELD IS SHORT OF ARROWS, WITH NONE NEAR"));
+            }
             State::Chat => return (s("TALKING WITH SOMEONE MET ON THE WAY"), v("A SHORT STOP, THEN ON WITH WHAT THEY WERE DOING")),
             State::Cheer => return (s("LOOKING AT A BUILDING JUST FINISHED"), v("A SHORT STOP, THEN ON WITH WHAT THEY WERE DOING")),
             State::Rest => return (s("ON A BREAK ON THE BENCH"), v("A REST BETWEEN SPELLS OF WORK")),

@@ -215,7 +215,7 @@ impl Game {
     /// home, not guests, nor whoever is running from the dead or carrying
     /// them, in camp or on the road in or out.
     fn fights_fires(n: &Npc, day: u32) -> bool {
-        n.adult(day) && !n.guest && !matches!(n.state, State::Fire | State::Flee | State::Hide | State::Gone | State::Arrive | State::Leave | State::Camp)
+        n.adult(day) && !n.guest && !matches!(n.state, State::Fire | State::Flee | State::Hide | State::Gone | State::Arrive | State::Leave | State::Camp | State::Supply)
     }
 
     /// Calls a fire brigade to a burning building: the nearest one whose
@@ -403,7 +403,7 @@ impl Game {
 
     /// A straight walk to one's place in the line if nothing is in the way;
     /// else by the way-field of the hub nearest the fire that reaches both.
-    fn route_to_line(&mut self, n: &mut Npc, spot: (f32, f32)) {
+    pub(super) fn route_to_line(&mut self, n: &mut Npc, spot: (f32, f32)) {
         (n.path, n.next) = (Vec::new(), 0);
         if self.line_open((n.x, n.y), spot) {
             return;
