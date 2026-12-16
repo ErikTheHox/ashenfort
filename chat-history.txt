@@ -5549,6 +5549,10 @@ in ashenfort. Troops should prefer to take a straightest route. That's what the 
   First focus: First live button (Recommended)
   Focus look: From the start (Recommended)
   Reply: No reply now (Recommended)
+Stone Quarters will dedicate all their stone output until their upgrade is completed. They have an 80 stone requirement and that should just be filled automatically from the mine instantly if the upgrade has been selected.
+  Yard stone: Used at once (Recommended)
+  Hauled stone: No, quarry only (Recommended)
+  Keep digging: Yes, until 80 (Recommended)
 
 == Session 01230e7c (2026-12-16) ==
 in ashefort: Patrol lines should be visible through a fog, they should always be above it because that's what the user placed. And it's not based on any knowledge.

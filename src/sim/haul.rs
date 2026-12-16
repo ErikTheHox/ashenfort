@@ -696,7 +696,8 @@ impl Game {
             let Some(b) = self.buildings.get(u as usize).and_then(|b| b.as_ref()).filter(|b| b.upgrading) else { continue };
             for (k, &(c, need)) in b.pose.upgrade_cost().iter().enumerate() {
                 let have = b.up_goods[k] as u32 + coming(u, c);
-                if have >= need {
+                // (A stone quarry's stone is its own: `Building::stone_for_upgrade`.)
+                if have >= need || (c == Cargo::Stone && b.kind() == Kind::Mine) {
                     continue;
                 }
                 let holds = |&&(s, sb): &&(u16, &Building)| s != u && free(s, sb, c) > 0;
