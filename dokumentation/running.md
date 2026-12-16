@@ -1201,7 +1201,7 @@ Run by hand:
 - `a_lair_drawn_off_fights_on`: Fighting soldiers off from its ground, none of a lair drops asleep beside them.
 - `hunters_and_foragers_keep_off_a_lair`: Hunters and foragers with a lair in their woods work the rest of them: out and back they keep LAIR_SHY off it - one whose hut stands nearer, as far off as the hut.
 - `a_summoner_camp_gathers_a_mass_that_marches_on_the_town`: Summoner camps (danger-plan.md, 2026-12-07): nothing summoned before the main army's first wave; then half that wave (10) gathers in three days and marches as a raiding party for the house nearest the camp, which it sets alight, the guard and the necromancers staying home; with its necromancers fallen the camp is cleared and leaves a stack.
-- `felling_near_a_lair_riles_it_onto_the_hut`: Noise (danger-plan.md, 2026-12-07): woodcutters felling within NOISE_REACH of a lair wake it within a day, riled at their hut, which it sets alight; a lair 400 px off is never riled; with the hut and its woods in the safe circle, none of it is heard. (`debug.still_lairs`, the other lair tests' flag, keeps the lairs deaf too.)
+- `felling_near_a_lair_riles_it_onto_the_hut`: Noise (danger-plan.md, 2026-12-07): woodcutters felling within NOISE_REACH of a lair wake it within a day, riled at their hut, which it sets alight; a lair 400 px off is never riled; with the hut and its woods in the safe circle, none of it is heard. The lair's giant keeps within LAIR_REST of its middle the while, and the lair is never riled onto what burns or is not built (2026-12-16). (`debug.still_lairs`, the other lair tests' flag, keeps the lairs deaf too.)
 
 ### `tests/land.rs` (9)
 
@@ -1338,6 +1338,7 @@ Run by hand:
 - `ten_skeletons_tear_a_house_down_within_the_hour`: Ten skeletons tear a house down in under a game hour, and it burns as they do; it falls smashed, not burnt, and is marked out again.
 - `no_more_than_ten_tear_at_one_building`: Every one of the dead near a building turns to it, but no more than ten have one building: of sixteen round a house ten are on it and six go on.
 - `a_giant_fells_a_house_in_one_blow_and_a_garrison_in_eight`: A giant fells a house with one blow; a garrison takes its eight.
+- `a_giant_clubs_a_house_and_a_site_as_its_club_comes_down`: A giant's blow lands as its club comes down, the giant standing through the swing; it clubs a house's site down as it does the house - the site leaves no shell, both are marked out again (2026-12-16).
 - `the_town_falls_with_its_hall_no_sooner_than_two_hours`: The town hall falls no sooner than two game hours after the first blow on it, however many tear at it - and the town falls with it: the game is over, the hall stands as it fell and takes no more.
 - `a_damaged_house_mends`: A damaged building mends by itself with none of the dead near: a house knocked to half is whole again in six days (two till 2026-12-03: a mason mends it sooner, `tests/mason.rs`).
 - `hounds_and_crows_harm_no_building`: Hounds and crows harm no building (the play tester: "birds,dogs cant kill the buildings"): beside a house and by the hall all day, neither is the worse for it, nor alight.
