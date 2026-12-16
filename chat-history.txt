@@ -6469,3 +6469,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-16 19:30 UTC  PR #433: One bridge laid, the bridge tool is put away
 2026-12-16 19:31 UTC  PR #434: Chat history - PR #433's line
 2026-12-16 19:42 UTC  PR #436: Patrol lines and flags above the fog - a whole mark drawn after the fog onto the painted world is no longer fogged
+2026-12-16 19:48 UTC  PR #438: Giants hold their ground - a lair's giants stay on the ore they guard when noise sends the rest, and go for soldiers alone; a giant clubs a site down instead of standing stuck at it; its blow lands as the club comes down, the giant standing; a lair no longer stirred onto what burns already, to and fro
