@@ -8051,7 +8051,7 @@ mod tests {
     #[test]
     fn an_order_does_not_shift_the_workshops_card() {
         use crate::sim::building::Pose;
-        for kind in [Kind::Woodwright, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Carpenter] {
+        for kind in [Kind::Woodwright, Kind::Weaponsmith, Kind::Arrowsmith, Kind::Carpenter, Kind::Leatherworker] {
             let mut game = Game::with_world(crate::world::World::blank(512), 3);
             game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 256.0, y: 256.0, dx: 0.0, dy: 1.0 }).unwrap();
             let shop = game.place_built(Pose { mirror: false, span: 0, kind, x: 200.0, y: 330.0, dx: 0.0, dy: 1.0 }).unwrap();
