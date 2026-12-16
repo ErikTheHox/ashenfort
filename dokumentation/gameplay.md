@@ -1992,6 +1992,13 @@ to a town that has fallen. The player can
 lock the population on the town screen: then only grown newcomers come, into free beds, under a
 cap (see *The population lock*).
 
+**More come after the first year** (since 2026-12-16, the owner: "after year one we want to
+increase the population gain by 10% the first six months ... the next six months ... 20% ...
+Then the year after that we do 30%"): the day's newcomers are 10% more in the first half of
+year 2 (spring and summer), 20% more in its second half, and 30% more from year 3 on - each
+against the first year's figure (`IMMIGRATION_BY_HALF_YEAR`, `IMMIGRATION_LATER`). Births are
+as before.
+
 ## The end of a town
 
 The game is over when **the town hall falls** (since 2026-11-29, the owner's: the dead tear it

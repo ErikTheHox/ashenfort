@@ -15459,6 +15459,34 @@ fn those_waiting_to_come_come_whatever_the_stores_hold() {
     assert!(people(&game) >= before + GROUP_MIN as usize, "with a day of food a head they come: {} grown, {before} before", people(&game));
 }
 
+/// Immigration rises after the first year (the owner, 2026-12-16): the
+/// day's newcomers 10% more in Y2's first half, 20% in its second, 30% from
+/// Y3 on - each against what came before, the same town on the same day of
+/// its season.
+#[test]
+fn immigration_rises_after_the_first_year() {
+    let due_on = |day: u32| {
+        let mut game = Game::with_world(World::blank(1024), 37);
+        game.autonomy = false;
+        game.place_built(pose(Kind::TownHall, 512.0, 512.0, 0.0, 1.0)).unwrap();
+        game.add_settlers(AS_BEFORE);
+        game.clock.tick = day as u64 * DAY_TICKS as u64;
+        let mut most = 0.0f32;
+        for _ in 0..DAY_TICKS {
+            game.tick();
+            most = most.max(game.settlers_due);
+        }
+        most
+    };
+    let first = due_on(2);
+    assert!(first > 0.0, "newcomers in Y1");
+    assert_eq!(due_on(YEAR_DAYS / 2 + 2), first, "the same all Y1");
+    for (day, more) in [(YEAR_DAYS + 2, 1.1), (YEAR_DAYS * 3 / 2 + 2, 1.2), (YEAR_DAYS * 2 + 2, 1.3), (YEAR_DAYS * 6 + 2, 1.3)] {
+        let due = due_on(day);
+        assert!((due / first - more).abs() < 1e-3, "day {day}: {due} against {first}, not {more} times");
+    }
+}
+
 /// THE COUNT (the owner, 2026-11-24, a corner stone of the game): what is
 /// made is counted from the moment it is made - on the maker's shelf, in a
 /// hauler's hands, in a store - and stays counted until its user has it.
