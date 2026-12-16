@@ -118,6 +118,20 @@ fn pressed(s: &Settings, action: Action) -> bool {
     s.keys_of(action).any(|n| on(s, n, is_key_pressed))
 }
 
+/// The menus' keys this frame (`MenuKeys`): Tab and Down on, Shift+Tab and
+/// Up back, Left and Right along a row, Enter or Space to press.
+fn menu_keys() -> MenuKeys {
+    let shift = held(KeyCode::LeftShift, KeyCode::RightShift);
+    let tab = is_key_pressed(KeyCode::Tab);
+    let on = (tab && !shift) || is_key_pressed(KeyCode::Down);
+    let back = (tab && shift) || is_key_pressed(KeyCode::Up);
+    MenuKeys {
+        way: on as i32 - back as i32,
+        side: is_key_pressed(KeyCode::Right) as i32 - is_key_pressed(KeyCode::Left) as i32,
+        press: is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::KpEnter) || is_key_pressed(KeyCode::Space),
+    }
+}
+
 /// `scale`: screen pixels per world frame pixel.
 fn read_input(scale: f32, s: &Settings, burst: &mut ashenfort::ui::WheelBurst) -> Input {
     let dpi = screen_dpi_scale();
@@ -619,6 +633,12 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
     let mut picks = SETUP_FIRST;
     // And the map's number typed there (`SetupPage::number`).
     let mut number = String::new();
+    // The keyboard's focus on the title menu and on the new game page
+    // (`step_focus`, `SetupPage::keyed`): each page opens on its own first
+    // (the title's first live button, the new game page's START); the
+    // mouse moved over a button puts it there. And the page it is on, and
+    // where the mouse was.
+    let (mut title_focus, mut setup_focus, mut focus_page, mut last_mouse) = (CONTINUE, SETUP_START, 0, (0, 0));
     // The title's scene, while the title is up.
     let mut scene: Option<Scene> = None;
     // (`--measure --save FILE`: that save rather than a town or a new game.)
@@ -775,6 +795,12 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
             _ => 0,
         };
         let menu_input = clicks.take(&input, menu_page);
+        let keys = menu_keys();
+        if menu_page != focus_page {
+            (title_focus, setup_focus, focus_page) = (CONTINUE, SETUP_START, menu_page);
+        }
+        let moved = (input.mx, input.my) != last_mouse;
+        last_mouse = (input.mx, input.my);
         match &mut screen {
             Screen::Title { saves, note, page, best } => {
                 let input = menu_input;
@@ -797,8 +823,13 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                 if let Page::Main = page {
                     let menu = title_menu(saves, note, best.as_deref());
                     let over = menu.hit(&ui, input.mx, input.my);
-                    menu.draw(&mut ui, over);
-                    match input.left_released.then_some(over).flatten() {
+                    if let Some(k) = over.filter(|_| moved) {
+                        title_focus = k;
+                    }
+                    title_focus = step_focus(&menu.live(), title_focus, keys.way);
+                    menu.draw(&mut ui, Some(title_focus));
+                    let pressed = input.left_released.then_some(over).flatten().or(keys.press.then_some(title_focus));
+                    match pressed {
                         Some(CONTINUE) => next = newest(saves).map(|slot| Some(load(slot))),
                         Some(NEW_GAME) => *page = Page::NewGame,
                         Some(LOAD) => *page = Page::Load(saves.clone()),
@@ -811,8 +842,13 @@ async fn main_loop(setup: Setup, fixed: bool, selftest: Option<String>, town: Op
                     let mut setup_page = SetupPage { pick: picks, number: std::mem::take(&mut number) };
                     setup_page.type_number(&input.typed);
                     let over = setup_page.hit(&ui, input.mx, input.my);
-                    setup_page.draw(&mut ui, over);
-                    match (input.keys.contains(&Key::Cancel), input.left_released.then_some(over).flatten()) {
+                    if let Some(hit) = over.filter(|_| moved) {
+                        setup_focus = SetupPage::focus_of(hit);
+                    }
+                    let keyed = setup_page.keyed(&mut setup_focus, keys);
+                    picks = setup_page.pick;
+                    setup_page.draw(&mut ui, over, Some(setup_focus));
+                    match (input.keys.contains(&Key::Cancel), input.left_released.then_some(over).flatten().or(keyed)) {
                         (true, _) | (_, Some(SetupHit::Back)) => *page = Page::Main,
                         (_, Some(SetupHit::Pick(row, k))) => picks[row] = k,
                         (_, Some(SetupHit::Start)) => next = Some(Some(new_game(setup_page.setup(if fixed { setup.seed } else { fresh_seed() })))),

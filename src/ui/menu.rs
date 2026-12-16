@@ -42,6 +42,32 @@ impl Clicks {
     }
 }
 
+/// The menus' keys this frame (PlayDrop's testers, 2026-12-10: the web
+/// demo's title could not be used without a mouse): `way` +1 to the next
+/// button (Tab, Down), -1 to the one before (Shift+Tab, Up); `side` -1 or
+/// +1 along a row (Left, Right); `press` the focused button (Enter, Space).
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct MenuKeys {
+    pub way: i32,
+    pub side: i32,
+    pub press: bool,
+}
+
+/// From `at`, the next button of `live` that can be pressed `way` along
+/// (+1 on, -1 back, 0 stay), round from the end to the start; the first
+/// that can be pressed if `at` cannot be (or `at`, if none can).
+pub fn step_focus(live: &[bool], at: usize, way: i32) -> usize {
+    let n = live.len();
+    if !live.get(at).copied().unwrap_or(false) {
+        return live.iter().position(|&l| l).unwrap_or(at);
+    }
+    let step = if way < 0 { n - 1 } else { 1 };
+    match way {
+        0 => at,
+        _ => (1..n).map(|k| (at + k * step) % n).find(|&k| live[k]).unwrap_or(at),
+    }
+}
+
 const PAD: i32 = 14;
 const PLANK_H: i32 = 15;
 const GAP: i32 = 3;
@@ -78,6 +104,11 @@ impl Menu {
         let first = py + PAD + LINE * 2 + GAP;
         let buttons = (0..n).map(|k| ((w - bw) / 2, first + k as i32 * (PLANK_H + GAP) + below(k), bw, PLANK_H)).collect();
         ((px, py, pw, ph), buttons)
+    }
+
+    /// Which of its buttons can be pressed now, by place (`step_focus`).
+    pub fn live(&self) -> Vec<bool> {
+        self.items.iter().map(|&(_, live)| live).collect()
     }
 
     /// The button at `(mx, my)` that can be pressed, if any.
@@ -170,6 +201,12 @@ const SETUP_PLANK_W: i32 = 62;
 const NUMBER_LABEL: &str = "MAP NO.";
 const SETUP_BUTTON_W: i32 = 70;
 
+/// The new game page's keyboard focus (`SetupPage::keyed`): 0 to 2 a row
+/// of planks (the map, the size, the first wave), then START and BACK. It
+/// opens on START: Enter starts a game with what is picked.
+pub const SETUP_START: usize = 3;
+pub const SETUP_BACK: usize = 4;
+
 /// What is under the mouse on the new game page: a row's plank, START or BACK.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum SetupHit {
@@ -244,6 +281,39 @@ impl SetupPage {
         (x + w / 2, y + h / 2)
     }
 
+    /// This frame's menu keys on the page, the focus `focus`
+    /// (`SETUP_START`...): Up, Down and Tab move it over the rows, START and
+    /// BACK; Left and Right pick the plank beside in its row, or go between
+    /// START and BACK; Enter or Space presses START or BACK.
+    pub fn keyed(&mut self, focus: &mut usize, keys: MenuKeys) -> Option<SetupHit> {
+        *focus = step_focus(&[true; 5], *focus, keys.way);
+        match *focus {
+            row @ 0..=2 if keys.side != 0 => {
+                let k = self.pick[row] as i32 + keys.side;
+                if (0..3).contains(&k) && open(row, k as usize) {
+                    self.pick[row] = k as usize;
+                }
+                None
+            }
+            SETUP_START | SETUP_BACK if keys.side != 0 => {
+                *focus = if keys.side > 0 { SETUP_BACK } else { SETUP_START };
+                None
+            }
+            SETUP_START if keys.press => Some(SetupHit::Start),
+            SETUP_BACK if keys.press => Some(SetupHit::Back),
+            _ => None,
+        }
+    }
+
+    /// The focus that the mouse over `hit` puts on (`keyed`).
+    pub fn focus_of(hit: SetupHit) -> usize {
+        match hit {
+            SetupHit::Pick(row, _) => row,
+            SetupHit::Start => SETUP_START,
+            SetupHit::Back => SETUP_BACK,
+        }
+    }
+
     pub fn hit(&self, frame: &Frame, mx: i32, my: i32) -> Option<SetupHit> {
         let (_, planks, buttons) = self.layout(frame.w as i32, frame.h as i32);
         let inside = |&(x, y, w, h): &(i32, i32, i32, i32)| mx >= x && my >= y && mx < x + w && my < y + h;
@@ -253,7 +323,10 @@ impl SetupPage {
         (0..3).find_map(|r| planks[r].iter().position(inside).filter(|&k| open(r, k)).map(|k| SetupHit::Pick(r, k)))
     }
 
-    pub fn draw(&self, frame: &mut Frame, over: Option<SetupHit>) {
+    /// Drawn in the middle of `frame`: the plank or button under the mouse,
+    /// `over`, lit, and the keyboard's focus (`keyed`) - a row's name in gold
+    /// and a gold line round its planks, or START or BACK lit.
+    pub fn draw(&self, frame: &mut Frame, over: Option<SetupHit>, focus: Option<usize>) {
         let ((px, py, pw, ph), planks, buttons) = self.layout(frame.w as i32, frame.h as i32);
         art::panel_box(frame, px, py, pw, ph);
         let title = "NEW GAME";
@@ -268,7 +341,12 @@ impl SetupPage {
         let (shown, ink) = if self.number.is_empty() { ("A NEW MAP, OR TYPE A NUMBER".to_string(), DIM) } else { (format!("{}_", self.number), INK) };
         text(frame, x + (w - text_width(&shown)) / 2, y + (h - CHAR_H) / 2, &shown, ink);
         for (r, (name, labels)) in SETUP_ROWS.iter().enumerate() {
-            text(frame, label_x, planks[r][0].1 + (PLANK_H - CHAR_H) / 2, name, WRITING);
+            let focused = focus == Some(r);
+            text(frame, label_x, planks[r][0].1 + (PLANK_H - CHAR_H) / 2, name, if focused { TITLE } else { WRITING });
+            if focused {
+                let ((x0, y0, _, _), (x2, _, w2, _)) = (planks[r][0], planks[r][2]);
+                frame.outline(x0 - 2, y0 - 2, x2 + w2 - x0 + 4, PLANK_H + 4, TITLE);
+            }
             for (k, &(x, y, w, h)) in planks[r].iter().enumerate() {
                 if self.pick[r] == k {
                     art::chosen_box(frame, x, y, w, h);
@@ -285,7 +363,7 @@ impl SetupPage {
             text(frame, px + (pw - text_width(line)) / 2, lines_y + k as i32 * LINE, line, WRITING_DIM);
         }
         for (k, &(x, y, w, h)) in buttons.iter().enumerate() {
-            let lit = over == Some(if k == 0 { SetupHit::Start } else { SetupHit::Back });
+            let lit = over == Some(if k == 0 { SetupHit::Start } else { SetupHit::Back }) || focus == Some(SETUP_START + k);
             art::button_box(frame, x, y, w, h, if lit { art::Tone::Lit } else { art::Tone::Plain });
             let label = if k == 0 { "START" } else { "BACK" };
             if k == 0 {
@@ -853,6 +931,55 @@ impl Notice<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The title menu by keyboard (PlayDrop's testers, 2026-12-10): with no
+    /// save it opens on NEW GAME, Tab and Down go on over the live buttons
+    /// only and round from the end, Up and Shift+Tab back; with a save it
+    /// opens on CONTINUE.
+    #[test]
+    fn the_title_menu_is_stepped_by_keyboard() {
+        let empty = title_menu(&[None, None, None], "", None).live();
+        let mut at = step_focus(&empty, CONTINUE, 0);
+        assert_eq!(at, NEW_GAME, "an empty game opens on NEW GAME");
+        let mut seen = Vec::new();
+        for _ in 0..empty.iter().filter(|&&l| l).count() {
+            at = step_focus(&empty, at, 1);
+            seen.push(at);
+        }
+        assert!(seen.iter().all(|&k| empty[k]), "only live buttons: {seen:?}");
+        assert_eq!(*seen.last().unwrap(), NEW_GAME, "round to the start again: {seen:?}");
+        assert_eq!(step_focus(&empty, NEW_GAME, -1), *seen[..seen.len() - 1].last().unwrap(), "back from the first, the last live");
+        let mut saved = empty.clone();
+        saved[CONTINUE] = true;
+        assert_eq!(step_focus(&saved, CONTINUE, 0), CONTINUE, "with a save it opens on CONTINUE");
+    }
+
+    /// The new game page by keyboard: it opens on START and Enter starts;
+    /// Up goes to the first wave's row, where Left and Right pick (never a
+    /// plank that cannot be picked); Down from BACK round to the map's row.
+    #[test]
+    fn the_new_game_page_is_played_by_keyboard() {
+        let mut page = SetupPage { pick: SETUP_FIRST, number: String::new() };
+        let mut focus = SETUP_START;
+        let key = |way, side, press| MenuKeys { way, side, press };
+        assert_eq!(page.keyed(&mut focus, key(0, 0, true)), Some(SetupHit::Start));
+        assert_eq!(page.keyed(&mut focus, key(-1, 0, false)), None);
+        assert_eq!(focus, 2, "up from START, the first wave's row");
+        page.keyed(&mut focus, key(0, 1, false));
+        assert_eq!(page.pick[2], 1, "right: the next plank");
+        page.keyed(&mut focus, key(0, 1, false));
+        page.keyed(&mut focus, key(0, 1, false));
+        assert_eq!(page.pick[2], 2, "no further than the last");
+        assert_eq!(page.keyed(&mut focus, key(0, 0, true)), None, "Enter on a row starts nothing");
+        page.keyed(&mut focus, key(-1, 0, false));
+        page.keyed(&mut focus, key(0, 1, false));
+        assert!(open(1, page.pick[1]), "the size only as far as can be picked: {}", page.pick[1]);
+        (focus, page.pick) = (SETUP_START, SETUP_FIRST);
+        page.keyed(&mut focus, key(0, 1, false));
+        assert_eq!(page.keyed(&mut focus, key(0, 0, true)), Some(SetupHit::Back), "right from START, BACK");
+        page.keyed(&mut focus, key(1, 0, false));
+        assert_eq!(focus, 0, "on from BACK, round to the map's row");
+    }
 
     /// The title menu (the owner, 2026-11-27): the day and people of the save
     /// CONTINUE loads under it, the longest-held town at the foot; with

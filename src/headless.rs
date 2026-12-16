@@ -515,12 +515,16 @@ pub fn run(args: &Args) {
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("load.png"), 1);
             // The new game page as it opens, the mouse on START.
             ui.clear();
-            SetupPage { pick: SETUP_FIRST, number: String::new() }.draw(&mut ui, Some(SetupHit::Start));
+            SetupPage { pick: SETUP_FIRST, number: String::new() }.draw(&mut ui, Some(SetupHit::Start), None);
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("new_game.png"), 1);
             // And with the first wave 12 days later, the mouse on +6 DAYS.
             ui.clear();
-            SetupPage { pick: [0, 1, 2], number: "40417".to_string() }.draw(&mut ui, Some(SetupHit::Pick(2, 1)));
+            SetupPage { pick: [0, 1, 2], number: "40417".to_string() }.draw(&mut ui, Some(SetupHit::Pick(2, 1)), None);
             save_png(&under(&frame, &ui), &Path::new(&args.out).join("new_game_later.png"), 1);
+            // And by keyboard: the focus on the first wave's row, no mouse.
+            ui.clear();
+            SetupPage { pick: [0, 0, 1], number: String::new() }.draw(&mut ui, None, Some(2));
+            save_png(&under(&frame, &ui), &Path::new(&args.out).join("new_game_keys.png"), 1);
             // The sound list (F8): two sounds locked, a bed and the tune
             // going on, and what was heard, the newest sounding still.
             ui.clear();
