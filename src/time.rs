@@ -17,6 +17,13 @@ pub fn season_pos(year_frac: f32) -> (usize, usize, f32) {
     (i, (i + 1) % 4, smoothstep(0.15, 0.85, s - s.floor()))
 }
 
+/// How much snow lies at `year_frac`, 0..=1 (`Clock::snow`): none before
+/// winter, building up over its first days, gone by spring.
+pub fn snow_at(year_frac: f32) -> f32 {
+    let yf = year_frac;
+    if yf > 0.5 { smoothstep(0.755, 0.86, yf) * (1.0 - smoothstep(0.90, 0.995, yf)) } else { 0.0 }
+}
+
 /// One plant of a kitchen garden at the gardens' `grown` (`Clock::garden`),
 /// at its own moment (`roll`, 0 to 1): 0 not there, 1 full. Each comes up
 /// (and dies back) over half the season, the first at its start, the last
@@ -89,8 +96,7 @@ impl Clock {
     /// How much snow lies, 0..=1: it builds up at the start of winter and is
     /// gone by spring.
     pub fn snow(&self) -> f32 {
-        let yf = self.year_frac();
-        if yf > 0.5 { smoothstep(0.755, 0.86, yf) * (1.0 - smoothstep(0.90, 0.995, yf)) } else { 0.0 }
+        snow_at(self.year_frac())
     }
 
     /// The wind: how hard it blows (0 = calm, 1 = a gale) and which way it
