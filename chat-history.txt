@@ -5550,6 +5550,10 @@ in ashenfort. Troops should prefer to take a straightest route. That's what the 
   Focus look: From the start (Recommended)
   Reply: No reply now (Recommended)
 
+== Session 01230e7c (2026-12-16) ==
+in ashefort: Patrol lines should be visible through a fog, they should always be above it because that's what the user placed. And it's not based on any knowledge.
+  Which marks above the fog: All of them (Recommended)
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village
@@ -6457,3 +6461,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-16 19:28 UTC  PR #432: The leatherworker takes orders - an ORDER row on its card for leather armour, made whatever the garrisons want
 2026-12-16 19:30 UTC  PR #433: One bridge laid, the bridge tool is put away
 2026-12-16 19:31 UTC  PR #434: Chat history - PR #433's line
+2026-12-16 19:42 UTC  PR #436: Patrol lines and flags above the fog - a whole mark drawn after the fog onto the painted world is no longer fogged
