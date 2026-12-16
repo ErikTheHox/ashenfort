@@ -199,7 +199,7 @@ pub struct Company {
     #[serde(default)]
     rest_till: u64,
     #[serde(default)]
-    hemmed: bool,
+    pub hemmed: bool,
     /// Its field made over land not yet explored (`Game::wade_known`): made
     /// again as more is.
     #[serde(default)]
@@ -3563,7 +3563,11 @@ impl Game {
             }
             // Raiders charge (`ride_charge`).
             if self.companies[k].arm.mounted() {
-                if !holding && self.ride_charge(k, target, &index) {
+                if holding {
+                    // (Put on HOLD mid-charge: they rein in where they are.)
+                    let c = &mut self.companies[k];
+                    (c.charge, c.rest_till) = (None, 0);
+                } else if self.ride_charge(k, target, &index) {
                     k += 1;
                     continue;
                 }

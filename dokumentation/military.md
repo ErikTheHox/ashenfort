@@ -34,8 +34,9 @@ need arrows"). Heavy cavalry, hired at the garrison (a RAIDERS row beside swords
   towers; let go, a raider hands in the bow and the horse armour and the horse goes back to the
   garrison.
 - **Measured** (`swords` scenario, `AF_ARM=raider`, 30 against 200 skeletons on attack): kitted and
-  drilled 25 stand, all the dead slain (30 swordsmen: all fall, 65 slain); raw 8 stand, all slain
-  (swordsmen: all fall, 19 slain).
+  drilled (mail, horse armour) 25 stand, all the dead slain (30 swordsmen: all fall, 65 slain);
+  raw (no armour, no horse armour, no drill) all fall, 74 slain (swordsmen: all fall, 19 slain).
+  Hemmed in against water (`tests/raiders.rs`), 20 kitted fell 192 of 200 and 4 stood.
 
 **One garrison since 2026-11-26** (the owner's): the bowmen's and the swordsmen's garrisons are
 one, the GARRISON (the swordsmen's look and picture). Its panel has one company size and a row

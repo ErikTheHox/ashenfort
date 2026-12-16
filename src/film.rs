@@ -838,7 +838,7 @@ fn run(name: &str, stage: &mut Stage) -> std::io::Result<()> {
 /// Raiders at the nearest view (the owner, 2026-12-16): twenty, half their
 /// horses in horse armour, formed up on open grass, then charging through
 /// 120 skeletons and wheeling about - a picture before, in the charge, and
-/// as they turn (`raiders-*.png`).
+/// as they turn, and the charge from afar (`raiders-*.png`).
 fn raiders(stage: &mut Stage) -> std::io::Result<()> {
     use crate::sim::building::{Kind, Pose};
     use crate::sim::dead::{DeadKind, Skeleton};
@@ -876,6 +876,7 @@ fn raiders(stage: &mut Stage) -> std::io::Result<()> {
     }
     let view = at(&session.game);
     stage.picture(&mut session, view, Zoom::Close, "raiders-charge")?;
+    stage.picture(&mut session, view, Zoom::Out(1), "raiders-far")?;
     while charging(&session.game) && ticks < 1200 {
         session.game.tick();
         ticks += 1;
