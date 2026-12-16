@@ -5578,6 +5578,11 @@ We need a clearer. indication if a building has been damaged. So some icon in th
   Damage icon: Sign + bar, always (Recommended)
   While damaged: Stops until mended (Recommended)
   Repair: Anyone, before sites (Recommended)
+Let's reintroduce the horse raiders. This time they should be a heavy calorie with lipo. They should not... Their main aim will be charge. They will fire a few arrows but... weak ones they are not even close to even a normal bowman with the wooden arrows they just fire but the main charge is attack they can be reinforced with horse armor. which cost two three times normal iron armor with leather of course They need a shield, they need a sword, they need a bow, they need arrows.
+  Hiring: Garrison row, farm horse + hay (Recommended)
+  Charge: Shoot, charge, wheel off, again (Recommended)
+  Horse armour: 3x mail, +2 wounds (Recommended)
+  Looks: Existing horse + soldier (Recommended)
 
 == What came of it: pull requests merged into main ==
 
