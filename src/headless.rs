@@ -101,6 +101,7 @@ pub fn run(args: &Args) {
         "assault" => return assault(args),
         "explore" => return explore(args),
         "swords" => return swords(args),
+        "supply" => return supply_cart(args),
         "wave" => return wave(args),
         "promo" => return crate::promo::run(args),
         #[cfg(not(target_arch = "wasm32"))]
@@ -4879,6 +4880,74 @@ fn explore(args: &Args) {
 /// `AF_LATE` the order to attack given with the dead that many px off.
 /// `AF_SHOTS=1`: pictures of the fight, 2 and 6 s into it.
 /// Every 200 ticks a line; at the end who is left and how long it took.
+/// A supply cart (`sim::supply`, 2026-12-16): ten bowmen formed up on hold
+/// 400 px east of a town, their quivers at 10 of 60; a hauler takes a horse
+/// cart of arrows out to them (`supply_out`), it stands behind their line
+/// while they come for arrows (`supply_parked`), and it goes back
+/// (`supply_back`).
+fn supply_cart(args: &Args) {
+    use crate::sim::supply::Leg;
+    use crate::sim::war::{Arm, Order};
+    use crate::sim::Command;
+    let mut game = Game::with_world(World::blank(2048), args.seed);
+    (game.autonomy, game.locks_off, game.camping, game.raids) = (false, true, false, false);
+    let at = |kind: Kind, x: f32, y: f32, dx: f32, dy: f32| Pose { mirror: false, span: 0, kind, x: x + 0.5, y: y + 0.5, dx, dy };
+    let _ = game.place_built(at(Kind::TownHall, 1000.0, 1024.0, 0.0, 1.0));
+    for y in [900.0, 930.0, 1120.0, 1150.0] {
+        let _ = game.place_built(at(Kind::House, 900.0, y, 1.0, 0.0));
+    }
+    let (Ok(center), Ok(store)) = (game.place_built(at(Kind::Logistics, 1000.0, 1160.0, 0.0, -1.0)), game.place_built(at(Kind::ArrowSupply, 1080.0, 1024.0, -1.0, 0.0))) else { return };
+    game.add_settlers(8);
+    game.set_stock(Cargo::Food, 2_000);
+    game.set_stock(Cargo::Hay, 80);
+    game.put(center, Cargo::HorseCarts, 2);
+    if let Some(b) = game.buildings[center as usize].as_mut() {
+        b.horses = 2;
+    }
+    game.debug.instant_garrison = true;
+    let Ok(g) = game.place_built(at(Kind::Garrison, 960.0, 960.0, 0.0, 1.0)) else { return };
+    if game.apply(Command::Hire(g, 10, Arm::Bow)).is_err() {
+        return;
+    }
+    let c = game.companies[0].id;
+    let _ = game.apply(Command::Order(c, Order::Hold));
+    let _ = game.apply(Command::Form(c, (1480.0, 1024.0), (1.0, 0.0), 5));
+    for _ in 0..DAY_TICKS {
+        game.tick();
+    }
+    game.put(store, Cargo::Arrows, 40);
+    for s in game.soldiers.iter_mut().filter(|s| s.company == c) {
+        (s.arrows, s.iron_arrows) = (10, 10);
+    }
+    let mut renderer = Renderer::new();
+    let mut shots = vec!["supply_out", "supply_parked", "supply_back"].into_iter().peekable();
+    let (mut parked_for, mut driver) = (0, None);
+    for _ in 0..DAY_TICKS {
+        game.tick();
+        let leg = game.supply_cart_of(c).and_then(|n| n.supply.map(|s| (s.leg, n.x, n.y)));
+        driver = driver.or(game.supply_cart_of(c).map(|n| n.id));
+        let home = driver.and_then(|id| game.npcs.iter().find(|n| n.id == id)).map(|n| (n.x, n.y));
+        let due = match (shots.peek().copied(), leg) {
+            (Some("supply_out"), Some((Leg::Out, x, _))) if x > 1200.0 => true,
+            (Some("supply_parked"), Some((Leg::Parked, ..))) => {
+                parked_for += 1;
+                parked_for == 25
+            }
+            (Some("supply_back"), None) => home.is_some_and(|(x, _)| x < 1380.0),
+            _ => false,
+        };
+        if due {
+            let (x, y) = leg.map(|(_, x, y)| (x, y)).or(home).unwrap_or((1300.0, 1024.0));
+            let name = shots.next().unwrap_or_default();
+            shot(&game, &mut renderer, x.max(1300.0), y, 1, name, &args.out);
+            println!("{name}: tick {}, quivers {}", game.clock.tick, game.soldiers.iter().map(|s| s.arrows as u32).sum::<u32>());
+        }
+        if shots.peek().is_none() {
+            break;
+        }
+    }
+}
+
 fn swords(args: &Args) {
     use crate::sim::Command;
     use crate::sim::dead::{DeadKind, RaidMix};

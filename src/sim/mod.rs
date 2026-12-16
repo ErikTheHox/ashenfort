@@ -19,6 +19,7 @@ pub mod tide;
 pub mod trap;
 mod squares;
 pub mod fire;
+pub mod supply;
 pub mod remember;
 pub mod war;
 pub mod wall;
@@ -612,6 +613,10 @@ pub struct Game {
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
+    /// The supply carts standing by their companies this tick (company,
+    /// hauler's id, where): `Game::parked_carts`, made before the soldiers' turn.
+    #[serde(skip)]
+    pub carts_parked: Vec<(u32, u32, (f32, f32))>,
     /// By building index, the training ground a garrison's soldiers drill
     /// at - the nearest within TRAIN_WALK_SECS' walk of its door - or NONE
     /// (`Game::find_grounds`, every TRAIN_LOOK_TICKS).
@@ -1087,6 +1092,7 @@ impl Game {
             rune_stones: 0,
             thunder_shells: 0,
             carts_out: [0, 0],
+            carts_parked: Vec::new(),
             ground_of: Vec::new(),
             stone_hands: 0,
             spare_horses: 0,
@@ -1271,6 +1277,9 @@ impl Game {
         }
         if tick % 20 == 17 {
             self.call_fire_crews();
+        }
+        if tick % SUPPLY_CHECK == 23 {
+            self.send_supply_carts();
         }
         if tick.is_multiple_of(WILDFIRE_STEP) {
             self.spread_wildfires();

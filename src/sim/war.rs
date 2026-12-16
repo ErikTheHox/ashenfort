@@ -68,6 +68,9 @@ pub enum Duty {
     /// Of an evening, at the alehouse `Soldier::store` or on the way there
     /// from their garrison.
     Ale,
+    /// A bowman out with their company, off to its supply cart standing
+    /// behind the line for arrows (`sim::supply`, `Game::carts_parked`).
+    ToCart,
 }
 
 /// A company's order, the player's: how it meets the dead.
@@ -704,7 +707,7 @@ pub fn holds(b: &Building) -> u32 {
 }
 
 /// A tower or a ballista: a crew of its own, never called out, keeps to it.
-fn crew_post(kind: Kind) -> bool {
+pub(super) fn crew_post(kind: Kind) -> bool {
     matches!(kind, Kind::Tower | Kind::Ballista | Kind::CannonTower | Kind::MageTower | Kind::ThunderMortar)
 }
 
@@ -1421,6 +1424,8 @@ impl Game {
             self.keep_camps();
         }
         self.step_companies();
+        // (The supply carts standing by their companies, for their bowmen.)
+        self.carts_parked = self.parked_carts();
         let t = self.clock.day_frac();
         let (wake, evening, bed) = self.clock.schedule();
         // No drill while the dead are near: those at drill run back in, to
@@ -1681,6 +1686,32 @@ impl Game {
                         s.path.clear();
                     } else {
                         self.go_to(s, door);
+                    }
+                }
+                // To the company's supply cart: there, the quiver filled from
+                // it (iron-headed or wooden, whichever it carries); the cart
+                // gone, or one of the dead come into the way, back to their
+                // place.
+                Duty::ToCart => {
+                    let Some(&(_, driver, at)) = self.carts_parked.iter().find(|c| c.0 == s.company) else {
+                        (s.duty, s.next) = (Duty::Line, 0);
+                        continue;
+                    };
+                    let there = (at.0 - s.x).hypot(at.1 - s.y) < 4.0;
+                    let blocked = (self.clock.tick + s.id as u64).is_multiple_of(10) && !self.way_clear((s.x, s.y), at);
+                    if there || blocked {
+                        if there {
+                            self.quiver_from(s, |game, c, want| {
+                                let Some(n) = game.npcs.iter_mut().find(|n| n.id == driver && n.cargo == c) else { return 0 };
+                                let got = want.min(n.carry as u32);
+                                n.carry -= got as u8;
+                                got
+                            });
+                        }
+                        (s.duty, s.next) = (Duty::Line, 0);
+                        s.path.clear();
+                    } else {
+                        self.go_to(s, at);
                     }
                 }
             }
@@ -2878,7 +2909,7 @@ impl Game {
     /// straight to `to`, nor of `to` itself - those behind `from`, the way
     /// leading off from them (beyond the wall a bowman comes down from),
     /// not counted.
-    fn way_clear(&self, from: (f32, f32), to: (f32, f32)) -> bool {
+    pub(super) fn way_clear(&self, from: (f32, f32), to: (f32, f32)) -> bool {
         let (dx, dy) = (to.0 - from.0, to.1 - from.1);
         let len2 = (dx * dx + dy * dy).max(1e-6);
         !self.skeletons.iter().any(|d| {
@@ -3328,7 +3359,7 @@ impl Game {
                 let formed = self.companies[k].members.iter().enumerate().all(|(place, id)| {
                     let at = self.place_in(k, place);
                     let s = &self.soldiers[index[id]];
-                    matches!(s.duty, Duty::Refill | Duty::ToKit | Duty::ToGarrison) || s.duty == Duty::Line && (s.x - at.0).hypot(s.y - at.1) < 6.0
+                    matches!(s.duty, Duty::Refill | Duty::ToCart | Duty::ToKit | Duty::ToGarrison) || s.duty == Duty::Line && (s.x - at.0).hypot(s.y - at.1) < 6.0
                 });
                 self.companies[k].facing = (dx / d, dy / d);
                 if formed || self.clock.tick >= since + MUSTER_TICKS {
@@ -3784,7 +3815,7 @@ impl Game {
         (c.formed, c.mustering, c.field, c.wall) = (false, None, None, None);
         let id = c.id;
         let mut soldiers = std::mem::take(&mut self.soldiers);
-        for s in soldiers.iter_mut().filter(|s| s.company == id && matches!(s.duty, Duty::Line | Duty::Refill | Duty::Asleep)) {
+        for s in soldiers.iter_mut().filter(|s| s.company == id && matches!(s.duty, Duty::Line | Duty::Refill | Duty::ToCart | Duty::Asleep)) {
             (s.work, s.wood) = (None, 0);
             let g = s.garrison;
             self.route_soldier(s, g);
@@ -3810,6 +3841,19 @@ impl Game {
         // bowmen of a company on guard stood with empty quivers beside a
         // town holding 160 arrows; 2026-11-21.) Each looks every tenth
         // tick: a look is over every store and every one of the dead.
+        // Their company's supply cart standing behind the line (`sim::supply`):
+        // an empty quiver goes to it, and with none of the dead within
+        // GUARD_REACH any that is not full - before any store, so long as
+        // the way is clear. (Not from a wall, nor from their camp work.)
+        if s.arm.bow() && s.work.is_none() && s.up.is_none() && (self.clock.tick + s.id as u64).is_multiple_of(10)
+            && (s.arrows == 0 || (s.arrows as u32) < ARROWS_CARRIED && !self.dead_near(s.x, s.y, GUARD_REACH))
+            && let Some(&(_, _, at)) = self.carts_parked.iter().find(|c| c.0 == s.company)
+            && self.way_clear((s.x, s.y), at)
+        {
+            (s.duty, s.next) = (Duty::ToCart, 0);
+            s.path.clear();
+            return;
+        }
         if s.arm.bow() && s.arrows == 0 && s.work.is_none() && (self.clock.tick + s.id as u64).is_multiple_of(10)
             && let Some(store) = self.quiver_store(s)
         {

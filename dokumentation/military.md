@@ -1205,6 +1205,30 @@ other castle-building games; the rules are our own.
      place, a bowman with a sword fighting with it. They refill at the garrison too on getting
      back. (Before: the nearest store anywhere, their own garrison first; never from a wall;
      with a camp, only at its kitchen tent.)
+   - **Supply carts** (since 2026-12-16, the owner: "horse cart to actually restocks armies in
+     the field if they can access them without too much danger ... one cart max per team ...
+     completely automatic. Any arrows is better than no arrows"; `sim::supply`): a company of
+     bowmen out and formed up whose quivers hold half their arrows or less (all its bowmen
+     together), with no store holding arrows within its run (`ARROW_RUN`, as above, from the
+     middle of its front line), is sent a horse cart of arrows - looked at every 50 ticks, one
+     cart to a company at a time. A hauler of a hauler's (`Kind::Logistics`: none built, no
+     carts) with nothing in hand drives it: to their hauler's for a horse cart if they have
+     none, a fed horse free to draw it; then to the store with arrows nearest where the cart
+     will stand - an arrow supply, an armory, the town's stores or the company's own garrison,
+     never another company's kit - where they load as many sheaves as fill every quiver, each
+     bowman's by the whole sheaf, up to the cart's 60: iron-headed if the store has any, else
+     wooden. Out, the cart stands 40 px behind the middle of the line (`SUPPLY_BEHIND`, or
+     nearer, on open ground). It goes only with none of the dead within two bow ranges (180 px,
+     `SUPPLY_CLEAR`) of that spot, the straight way there from the store clear of them (24 px,
+     as a bowman's run) and none within 64 px of the road it takes. Standing there, an empty
+     quiver goes to it - and, with none of the dead within 500 px, any that is not full - so
+     long as the way is clear (not from a wall, nor from camp work); there the quiver is filled
+     from the cart. It turns back once one of the dead comes within a bow's range (90 px) of
+     it, the company goes in, is disbanded or moves more than its run away from it, every
+     quiver is full, the cart is empty, or after a day out; what is left on it is carried into
+     the store it loaded at (else the nearest), and the hauler goes back to their work. A
+     company of bowmen fighting the dead at bow's range is therefore not sent one till they
+     draw back or are gone (the spot behind it is within 180 px of them).
    - **Standing down:** when the dead are gone, the lances go back to their garrisons.
 5. Armour: leatherworker, iron armour. *Done:*
    - **Iron armour:** the weaponsmith makes it from 2 iron and 1 coal drawn from the stores (and 2 leather since 2026-12-02).

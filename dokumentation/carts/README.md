@@ -18,3 +18,15 @@ fewest, its grown-ups felling them first (left, at night); in the morning the ca
 the logs the fire did not take are left lying in the clearing (right).
 
 ![A camp felled into the forest](forest_camp.png)
+
+## Supply carts (2026-12-16)
+
+A hauler's horse cart of arrows for bowmen in the field (`--headless --scenario supply`; *Supply
+carts* in [military](../military.md)): driving out to ten bowmen 400 px from the town, their
+quivers at 10 of 60 (`supply_out.png`); standing behind their line while they come for arrows
+(`supply_parked.png`); and going back, the bowmen in their line with full quivers
+(`supply_back.png`).
+
+![Out to the bowmen](supply_out.png)
+![By their line](supply_parked.png)
+![Back](supply_back.png)
