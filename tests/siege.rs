@@ -188,16 +188,22 @@ fn the_town_falls_with_its_hall_no_sooner_than_two_hours() {
 #[test]
 fn a_damaged_house_mends() {
     let (mut game, _, house) = town(Kind::House);
+    // (Nobody to mend it, newcomers too: anyone does since 2026-12-16,
+    // `tests/mason.rs`.)
+    let alone = |game: &mut Game| {
+        game.npcs.clear();
+        game.tick();
+    };
     let whole = health(&game, house).unwrap();
     game.batter(house, 0.5);
     assert_eq!(health(&game, house), Some(whole - whole / 2));
     for _ in 0..DAY_TICKS {
-        game.tick();
+        alone(&mut game);
     }
     let after = health(&game, house).unwrap();
     assert!(after > whole * 11 / 20 && after < whole * 6 / 10, "a twelfth of it a day: {after} of {whole}");
     for _ in 0..DAY_TICKS * 5 + DAY_TICKS / 4 {
-        game.tick();
+        alone(&mut game);
     }
     assert_eq!(health(&game, house), Some(whole), "whole again");
 }
