@@ -91,9 +91,11 @@ Screenshots in [painted/](painted/README.md).
   apart, so its ripples move - with the world's time, so they stand still while the game is
   paused. Surf on a shore, a trickle down a mountainside and rain rippling the water stay
   the frame's bright pixels over the painted water. In winter the lakes, the rivers and the
-  streams turn to painted ice as the frame's do, little by little over the change to winter,
-  and back over the change to spring (part 6); the sea and a moat never freeze, as in the
-  frame.
+  streams turn to painted ice, as far as the snow lies (`palette::ice`, `time::snow_at`): none
+  in autumn, freezing as the snow builds over winter's first days and thawing as it melts before
+  spring (since 2026-12-16, the owner: "there is no snow, so I don't want ice in autumn"; till
+  then it came with the seasons' blend, from some 40% into autumn, half frozen as winter began,
+  with no snow yet). The sea and a moat never freeze, as in the frame.
 - **Snow** (part 6): painted snow lies wherever the frame would draw snow - on the open
   ground, rock, sand and gravel as it comes, in patches, to the open land first and to the
   roads and walls last; on stubble and kitchen gardens; on a cold roof in patches (a heated
