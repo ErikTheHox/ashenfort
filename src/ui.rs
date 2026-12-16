@@ -5625,7 +5625,8 @@ impl Session {
                 for k in 0..(len / gap) as i32 {
                     let t = k as f32 * gap / len;
                     let at = self.cam.to_frame(frame.w, frame.h, from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
-                    self.mark(frame, at, (0, 0), [250, 226, 120], 200);
+                    // (Whole, so it is drawn above the fog: `Frame::blend`.)
+                    self.mark(frame, at, (0, 0), [250, 226, 120], 256);
                 }
                 from = to;
             }

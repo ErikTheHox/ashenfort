@@ -3241,7 +3241,8 @@ dead's route) is laid over the ground fogged first on the processor (`Frame::fog
 `fog_pass` reads them), so out of sight it shows no unfogged ground - else it would show the land
 unexplored. (A see-through blend onto a painted hole stays see-through and is fogged with the
 painting under it: up to 23 of 255 darker out of sight than on the processor, and gone on land not
-explored. Only in the painted look, a test.) The magnified view's copy keeps the mark and the
+explored. Only in the painted look, a test.) A whole blend after the fog (alpha 256: a flag, a company's way) is laid as `put` lays
+it, marked, onto a hole too: what the player placed shows above the fog wherever it is. The magnified view's copy keeps the mark and the
 squares (`world.after`, `world.fog`: `FogAt::finer`).
 `--cpu-fog` draws it on the processor as before, to compare; the headless pictures and the
 tests always do (no window), but for `--scenario frames`, which times the window's loop and
