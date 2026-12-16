@@ -96,6 +96,34 @@ impl Order {
     }
 }
 
+/// How a company sent where the player wants is moving back (`Game::move_company`;
+/// the owner, 2026-12-16): its ranks kept as they stand, facing the way it
+/// faced, never wheeling about through itself; never halted to fight back
+/// or for its bows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub enum Back {
+    /// Not moving back.
+    #[default]
+    No,
+    /// A short way back: stepping back, still facing the dead, a little slower.
+    Step,
+    /// Further back: its soldiers turned and walking, the ranks as they were.
+    Walk,
+    /// FALL BACK (`Command::FallBack`): running, hurrying, harder to hit.
+    Run,
+}
+
+impl Back {
+    /// Of the company's marching pace.
+    pub fn pace(self) -> f32 {
+        match self {
+            Back::No | Back::Walk => 1.0,
+            Back::Step => STEP_BACK_PACE,
+            Back::Run => FALL_BACK_PACE,
+        }
+    }
+}
+
 /// A company: soldiers raised together in one garrison, who go out and
 /// fight together, formed up - the front line (swords, afoot and mounted) in
 /// ranks of COMPANY_RANK across the front, the bowmen in rows of eight
@@ -158,6 +186,9 @@ pub struct Company {
     /// meets (Ctrl with the right click: the owner, 2026-12-04).
     #[serde(default)]
     pub sweeping: bool,
+    /// Moving back, on the march where the player sent it (`Back`).
+    #[serde(default)]
+    pub back: Back,
     /// No supply cart sent it before this tick: one turned back on its
     /// way out (`sim::supply`, SUPPLY_REST).
     #[serde(default)]
@@ -339,6 +370,7 @@ impl Company {
             facing: (0.0, 1.0),
             mustering: None,
             sweeping: false,
+            back: Back::No,
             supply_after: 0,
             stops: Vec::new(),
             patrol: false,
@@ -2601,6 +2633,43 @@ impl Game {
         (c.out, c.post, c.wall, c.stand, c.marching, c.sweeping) = (true, at, wall, None, true, false);
         c.hunt.clear();
         (c.stops, c.patrol) = (Vec::new(), false);
+        // Sent back behind itself, out of doors: its ranks kept, facing the
+        // way they face, there too - stepping back a short way, else turned
+        // and walking (the owner, 2026-12-16).
+        let (dx, dy) = (at.0 - c.anchor.0, at.1 - c.anchor.1);
+        let far = dx.hypot(dy);
+        let behind = c.formed && wall.is_none() && far > 2.0 && (dx * c.facing.0 + dy * c.facing.1) / far < BACK_ANGLE;
+        c.back = match behind {
+            false => Back::No,
+            true if far <= STEP_BACK => Back::Step,
+            true => Back::Walk,
+        };
+        if behind {
+            c.stand = Some(c.facing);
+        }
+        // On its way this tick: its way made afresh at once, and its
+        // soldiers off the ways they were on (they went on along them a
+        // second before).
+        (c.field, c.way_sought) = (None, None);
+        c.way.clear();
+        let id = c.id;
+        for s in self.soldiers.iter_mut().filter(|s| s.company == id && s.duty == Duty::Line && s.up.is_none()) {
+            (s.path, s.next) = (Vec::new(), 0);
+        }
+        Ok(())
+    }
+
+    /// FALL BACK (`Command::FallBack`; the owner, 2026-12-16): company `id`
+    /// breaks off and runs to `at` - its ranks kept as they face, its
+    /// soldiers turned and hurrying, harder to hit (`Back::Run`) - and
+    /// stands there facing the way it faced. (Onto a wall: a move.)
+    pub(super) fn fall_back(&mut self, id: u32, at: (f32, f32)) -> Result<(), &'static str> {
+        self.move_company(id, at)?;
+        let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
+        let c = &mut self.companies[k];
+        if c.wall.is_none() && c.formed {
+            (c.back, c.stand) = (Back::Run, Some(c.facing));
+        }
         Ok(())
     }
 
@@ -3268,9 +3337,10 @@ impl Game {
             let c = &self.companies[k];
             // (On the march, struck: it fights back - and only then: the
             // owner, 2026-12-05.)
-            let fights_back = c.marching && self.clock.tick < c.struck + FIGHT_BACK_TICKS;
+            let fights_back = c.marching && c.back == Back::No && self.clock.tick < c.struck + FIGHT_BACK_TICKS;
             let (order, out, post, anchor, marching, sweeping) = (c.order, c.out, c.post, c.anchor, c.marching && !fights_back, c.sweeping || fights_back);
-            let pace = self.march_pace(k, &index);
+            // (Moving back: a step back slower, a fall back faster.)
+            let pace = self.march_pace(k, &index) * c.back.pace();
             // Keeping its ground - on guard round its post, at home round
             // its garrison's door: it fights the dead close by that it can
             // walk to, and waits for the rest on their way where it comes
@@ -3331,10 +3401,18 @@ impl Game {
                 }
                 c.marching &= away > 2.0;
                 c.sweeping &= away > 2.0;
+                if !c.marching {
+                    c.back = Back::No;
+                }
                 if away > 2.0 {
-                    let (dx, dy) = (to.0 - anchor.0, to.1 - anchor.1);
-                    c.facing = (dx / away, dy / away);
-                    if !self.halts_to_shoot(k, &index) {
+                    // (Moving back, its ranks keep the way they face, and
+                    // it stops for nothing - its bows neither.)
+                    let back = c.marching && c.back != Back::No;
+                    if !back {
+                        let (dx, dy) = (to.0 - anchor.0, to.1 - anchor.1);
+                        c.facing = (dx / away, dy / away);
+                    }
+                    if back || !self.halts_to_shoot(k, &index) {
                         self.advance(k, to, pace);
                     }
                 } else if let Some(l) = lie {
@@ -3382,13 +3460,35 @@ impl Game {
             let keeping = (!out || order == Order::Guard) && !hunting && !sweeping;
             let hold = if blades { ENGAGE_RANGE / 2.0 } else if front { FRONT_HOLD } else if keeping { f32::INFINITY } else { BOW_RANGE * 0.7 };
             if !blades || d > ENGAGE_RANGE {
-                self.companies[k].facing = (dx / d, dy / d);
+                self.face_the_dead(k, target);
             }
             if holding {
             } else if d > hold && !self.halts_to_shoot(k, &index) {
                 self.advance(k, target, pace);
             }
             k += 1;
+        }
+    }
+
+    /// Company `k`, in a fight with the one of the dead at `nearest`, faces
+    /// the middle of them - those on the ground no more than half a bow's
+    /// reach further from it than that one - turning only when they are
+    /// more than FACE_TURN off the way it faces (2026-12-16: it wheeled
+    /// after the nearest, a flanker turning the whole line, its bowmen
+    /// walking to their new places, not shooting).
+    fn face_the_dead(&mut self, k: usize, nearest: (f32, f32)) {
+        let at = self.companies[k].anchor;
+        let reach = (nearest.0 - at.0).hypot(nearest.1 - at.1) + BOW_RANGE / 2.0;
+        let (mut sx, mut sy, mut n) = (0.0, 0.0, 0.0);
+        for d in self.skeletons.iter().filter(|d| !d.kind.flies() && (d.x - at.0).hypot(d.y - at.1) < reach) {
+            (sx, sy, n) = (sx + d.x, sy + d.y, n + 1.0);
+        }
+        let middle = if n > 0.0 { (sx / n, sy / n) } else { nearest };
+        let c = &mut self.companies[k];
+        let (dx, dy) = (middle.0 - c.anchor.0, middle.1 - c.anchor.1);
+        let d = dx.hypot(dy);
+        if d > 0.5 && (dx * c.facing.0 + dy * c.facing.1) / d < FACE_TURN {
+            c.facing = (dx / d, dy / d);
         }
     }
 
@@ -3465,7 +3565,7 @@ impl Game {
         let stale = company.field.is_none() || moved > (away / 8).max(4);
         // (Made over land not yet explored: made again once more is.)
         let dark = company.dark && (self.clock.tick + k as u64).is_multiple_of(EXPLORE_TICKS);
-        if dark || stale && (self.clock.tick + k as u64).is_multiple_of(10) {
+        if dark || company.field.is_none() || stale && (self.clock.tick + k as u64).is_multiple_of(10) {
             let n = self.nav.n;
             let g = (goal.0.clamp(0, n as i32 - 1) as usize, goal.1.clamp(0, n as i32 - 1) as usize);
             // Wide enough to reach the company, so it goes round what is in
@@ -3738,11 +3838,24 @@ impl Game {
                     return;
                 }
                 let at = self.place_in(k, place);
-                // (Fallen behind: they hurry to catch up.)
-                s.hurry = (s.x - at.0).hypot(s.y - at.1) > STRAGGLE;
+                // (Fallen behind: they hurry to catch up. Falling back, all.)
+                s.hurry = (s.x - at.0).hypot(s.y - at.1) > STRAGGLE || c.marching && c.back == Back::Run;
                 self.go_to(s, at);
             }
         }
+    }
+
+    /// Does this bowman stand where he is to shoot, out of his place (the
+    /// owner, 2026-12-16: "Just make them attack, make them shoot. don't
+    /// keep formation")? On the ground with arrows, the dead in reach, his
+    /// company not on the march, and he within BOW_LOOSE of his place.
+    fn stands_to_shoot(&self, s: &Soldier, k: usize, place: usize) -> bool {
+        let c = &self.companies[k];
+        if s.arm != Arm::Bow || s.arrows == 0 || s.up.is_some() || c.marching || c.wall.is_some() || self.tower_post(s, k, place).is_some() {
+            return false;
+        }
+        let at = self.place_in(k, place);
+        (s.x - at.0).hypot(s.y - at.1) < BOW_LOOSE && self.nearest_dead(s.x, s.y, BOW_RANGE, true).is_some()
     }
 
     /// Can a soldier stand on this pixel? As the way-finding has it: open
@@ -3902,7 +4015,7 @@ impl Game {
         // (On HOLD he keeps the line: only one that comes up to his place in it.)
         let c = &self.companies[k];
         let holds = c.out && c.order == Order::Hold && c.hunt.is_empty() && !c.marching && !c.sweeping;
-        let marching = c.marching && self.clock.tick >= c.struck + FIGHT_BACK_TICKS;
+        let marching = c.marching && (c.back != Back::No || self.clock.tick >= c.struck + FIGHT_BACK_TICKS);
         let chase = if watch.is_some() || !blade || s.up.is_some() || marching {
             None
         } else if holds {
@@ -3918,7 +4031,7 @@ impl Game {
             if (at.0 - s.x).hypot(at.1 - s.y) > SWORD_REACH * 0.8 {
                 self.go_to(s, at);
             }
-        } else if watch.is_none() {
+        } else if watch.is_none() && !self.stands_to_shoot(s, k, place) {
             self.to_place(s, k, place);
         }
         // Posted at a ballista: they work it, turned to its aim.
@@ -3927,7 +4040,11 @@ impl Game {
             return;
         }
         let company = &self.companies[k];
-        let facing = watch.unwrap_or(company.facing);
+        // (Moving back further than a step: turned the way they go.)
+        let going = (company.post.0 - company.anchor.0, company.post.1 - company.anchor.1);
+        let far = going.0.hypot(going.1);
+        let turned = company.marching && matches!(company.back, Back::Walk | Back::Run) && far > 2.0;
+        let facing = watch.unwrap_or(if turned { (going.0 / far, going.1 / far) } else { company.facing });
         if let Some(d) = chase {
             s.look = (self.skeletons[d].x, self.skeletons[d].y);
         } else if !s.up.is_some_and(|u| u.moving) {
