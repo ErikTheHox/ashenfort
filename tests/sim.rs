@@ -884,6 +884,55 @@ fn an_upgraded_mine_takes_twice_the_miners() {
     assert_eq!(workers, 2 * Kind::Mine.jobs(), "eight miners");
 }
 
+/// A stone quarry's upgrade is fed its stone by the quarry alone (the
+/// owner, 2026-12-16: "Stone Quarters will dedicate all their stone output
+/// until their upgrade is completed"): the stone in its yard goes into it
+/// the moment it is ordered, all it digs after till the 80 are there - in a
+/// town with stone to spare, where it would stand idle - and none is
+/// hauled to it from the stores.
+#[test]
+fn a_stone_quarry_feeds_its_own_upgrade() {
+    let mut world = World::blank(512);
+    for y in 60..170 {
+        for x in 60..170 {
+            world.ground[y * 512 + x] = G_ROCK;
+        }
+    }
+    let mut game = Game::with_world(world, 3);
+    game.autonomy = false;
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0, 0.0, 1.0)).unwrap();
+    for x in [180.0, 210.0, 240.0, 270.0, 300.0] {
+        game.place_built(pose(Kind::House, x, 320.0, 0.0, -1.0)).unwrap();
+    }
+    game.place_built(pose(Kind::Warehouse, 330.0, 200.0, 0.0, 1.0)).unwrap();
+    let &(nx, ny, _) = game.world.nodes.iter().find(|n| n.2 == G_ROCK).unwrap();
+    let mine = game.place_built(pose(Kind::Mine, nx, ny, 0.6, 0.8)).unwrap();
+    for _ in 0..game.order.len() {
+        game.apply(Command::Promote(Kind::Mine)).unwrap();
+    }
+    game.set_stock(Cargo::Food, 2000);
+    game.set_stock(Cargo::Stone, 2000);
+    only_the_housed(&mut game);
+    let stone_at = |g: &Game| {
+        let b = g.buildings[mine as usize].as_ref().unwrap();
+        let k = b.pose.upgrade_cost().iter().position(|&(c, _)| c == Cargo::Stone).unwrap();
+        (b.up_goods[k] as u32, b.stored as u32)
+    };
+    game.buildings[mine as usize].as_mut().unwrap().stored = 30;
+    game.apply(Command::Upgrade(mine)).unwrap();
+    assert_eq!(stone_at(&game), (30, 0), "the yard's stone into it at once");
+    let mut hauled = false;
+    for _ in 0..2 * DAY_TICKS {
+        run(&mut game, 1);
+        hauled |= game.hauls.iter().any(|h| h.to == mine && h.cargo == Cargo::Stone);
+        if stone_at(&game).0 >= 80 {
+            break;
+        }
+    }
+    assert!(!hauled, "no stone hauled to the quarry");
+    assert_eq!(stone_at(&game).0, 80, "its stone dug into it in a town with stone to spare");
+}
+
 /// Two cottages side by side in a row are joined into a town house of five
 /// households once the town is big enough (the owner, 2026-11-21): the
 /// second's people move in with the first's; a cottage on its own stays.

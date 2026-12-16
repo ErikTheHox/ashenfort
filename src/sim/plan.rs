@@ -311,6 +311,11 @@ impl Game {
         for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.kind() == Kind::Woodcutter && b.planting && !b.trail.is_empty()) {
             b.wanted = b.jobs();
         }
+        // So does a stone quarry with its upgrade short of stone, stone wanted
+        // or not, till the upgrade has it (`Building::stone_for_upgrade`).
+        for b in self.buildings.iter_mut().flatten().filter(|b| b.built && b.stone_for_upgrade().is_some()) {
+            b.wanted = b.jobs();
+        }
         // A workplace the player put first wants all its places; so does one
         // with work, what it makes under the player's minimum target.
         for i in 0..self.buildings.len() {
