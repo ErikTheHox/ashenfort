@@ -322,7 +322,7 @@ arrows (topped up with iron arrows to its quiver's room, the wooden ones it has 
 ballista's bolts, each cannon tower's fire shells, each mage tower's rune stones and each thunder
 mortar's shells, whatever they held - made from nothing, counted as made, and the town marked as one the tools were used in (`Game::fill_tower_ammo`).
 
-**COMMANDS** - three switches, each kept with the game (and its save):
+**COMMANDS** - four switches, each kept with the game (and its save), and a button:
 
 | Switch | On |
 |---|---|
@@ -330,6 +330,8 @@ mortar's shells, whatever they held - made from nothing, counted as made, and th
 | INSTANT GARRISON | A company you raise in a garrison - or fill again, or a tower's crew you set - stands at once: new people on top of the town's (none is taken from it), in iron (the militia in leather behind a wooden shield), the bowmen with a sword and a full quiver of iron-headed arrows, all with their 16 days of drill. They come out of the garrison's door to where the company meets, as any company does. Those it loses later are replaced the usual way, from the villagers. Let go, they are villagers. |
 | THE DEAD COME ON THEIR OWN | The waves on their days, as in any game. Off: none comes but those spawned under ENEMIES. (A game behind its waves' days, switched on, catches up a wave a day.) |
 | FOG OF WAR | The dead are seen only near the town's own, and land not explored is black and not built on ([fog-plan.md](fog-plan.md)). Off: the whole map is seen and open to build on. |
+
+Under the switches, **REBUILD ALL** (a button): every building put right at once, for nothing - fires put out and what they charred whole again, what fell or burnt down marked out again where it stood and its ruin cleared, what is damaged mended, and then every site stands: those, the breaches in the walls, the player's and the villagers' own. What was carried to a site is used up. The line under it says how many buildings it put right (`Game::rebuild_all`).
 
 **ENEMIES** - a wave spawned at once, at the map's edge, the horn blown; it comes on arrayed
 as a raid does. The raids' own days, count and sizes are left as they were.
@@ -1139,11 +1141,12 @@ Run by hand:
 - `a_first_raid_reaches_the_town_over_passes_and_open_land`: The first raid comes on to the town over passes and open land too: none of it stands still on the way (before 2026-11-26, with the slower game's smaller town, on these two maps two stood for good 450 px out on the few open pixels of a cell shut by water, and three in the town, none of their ways leading on from where they stood: `Game::step_back`).
 - `look_for_the_stuck` (run by hand): Look for the stuck.
 
-### `tests/debug_tools.rs` (9)
+### `tests/debug_tools.rs` (10)
 
 - `instant_build_stands_what_the_player_places_at_once`: Instant build stands what the player places at once.
 - `an_arrow_supply_placed_with_instant_build_is_full_of_arrows_and_bolts`: An arrow supply placed with instant build is full of arrows and bolts.
 - `the_bolts_in_an_arrow_supply_are_carried_to_the_ballistas`: The bolts in an arrow supply are carried to the ballistas.
+- `rebuild_all_puts_right_all_the_dead_broke_and_stands_every_site`: REBUILD ALL (F8): a damaged house mended, a burning one put out, a fallen one raised where it stood (its ruin gone), a breach in a wall and the villagers' own site standing - for no wood or stone, the game marked.
 - `instant_garrison_raises_a_company_at_once_from_nobody`: Instant garrison raises a company at once from nobody.
 - `a_wave_spawned_by_hand_rises_on_the_side_asked_for`: A wave spawned by hand rises on the side asked for.
 - `the_default_waves_are_told_as_they_would_come`: The default waves are told as they would come.
