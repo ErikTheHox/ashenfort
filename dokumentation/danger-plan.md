@@ -79,6 +79,9 @@ Phases, each its own pull request, smallest first.
 - Past `NOISE_WAKE` the whole lair wakes, set on the building nearest it that made the noise.
   Its dead go for the living within the leash, as a woken lair does, and set that building
   alight. Once it burns or is gone, they go home and sleep.
+- Since 2026-12-16 (the owner's): a lair's giants stay at its middle when it is riled, and go for
+  soldiers alone; and a lair is riled only onto a building that stands finished and is not alight
+  ([military.md](military.md), *Lairs*).
 
 ### Phase 3: summoner camps
 
