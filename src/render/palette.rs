@@ -116,11 +116,12 @@ fn key(keys: [Rgb; 4], yf: f32) -> Rgb {
 }
 
 /// How far the lakes and streams are turned to winter's ice, 0 to 1
-/// (`Pal::ice`): all of it in the middle of winter, coming and going over
-/// the changes to and from it (`season_pos`).
+/// (`Pal::ice`): as far as the snow lies (`time::snow_at`) - none in
+/// autumn (the owner, 2026-12-16: "there is no snow, so I don't want ice in
+/// autumn"; till then it came with the seasons' blend, `season_pos`, from
+/// some 40% into autumn, and was half frozen when winter began).
 pub fn ice(yf: f32) -> f32 {
-    let (a, b, t) = season_pos(yf);
-    (if a == 3 { 1.0 - t } else { 0.0 }) + if b == 3 { t } else { 0.0 }
+    crate::time::snow_at(yf)
 }
 
 /// 1 in full daylight, 0 at night.
@@ -398,5 +399,19 @@ mod tests {
         assert_eq!(keeps(GRASS, 1, 0.375), 1.0, "summer: all of it");
         assert_eq!(keeps(GRASS, 1, 0.125), 1.0, "spring: all of it");
         assert!(keeps(GRASS, 1, 0.875) < 0.4, "winter: {}", keeps(GRASS, 1, 0.875));
+    }
+
+    /// No ice on the lakes in autumn, when no snow lies (the owner,
+    /// 2026-12-16): it comes and goes with the snow, all of it in midwinter.
+    #[test]
+    fn the_lakes_freeze_only_with_the_snow() {
+        for k in 0..=1000 {
+            let yf = k as f32 / 1000.0;
+            assert_eq!(ice(yf), crate::time::snow_at(yf), "at {yf}");
+            if yf < 0.75 {
+                assert_eq!(ice(yf), 0.0, "no ice before winter: {yf}");
+            }
+        }
+        assert_eq!(ice(0.875), 1.0, "midwinter: frozen");
     }
 }
