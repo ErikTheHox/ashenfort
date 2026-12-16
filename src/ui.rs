@@ -677,15 +677,19 @@ fn gathered(kind: Kind) -> Vec<Batch> {
 /// producing buildings"). (The militia at the town hall since 2026-12-04.)
 fn hired(kind: Kind) -> Vec<Batch> {
     let arms: &[Arm] = match kind {
-        Kind::Garrison => &[Arm::Sword, Arm::Bow],
+        Kind::Garrison => &[Arm::Sword, Arm::Bow, Arm::Raider],
         _ => &[],
     };
     arms.iter()
         .map(|&arm| {
             let mut ins = vec![(BandIcon::Pic(art::Pic::People), 1)];
             ins.extend(kit(arm).iter().map(|&(c, n)| (BandIcon::Good(c), n)));
-            if arm.bow() {
-                ins.push((BandIcon::Good(Cargo::Arrows), ARROWS_CARRIED));
+            if arm.quiver() > 0 {
+                ins.push((BandIcon::Good(Cargo::Arrows), arm.quiver()));
+            }
+            // (A raider's horse, from a horse farm.)
+            if arm.mounted() {
+                ins.push((BandIcon::Pic(art::Pic::Horse), 1));
             }
             (ins, (BandIcon::Troop(arm), 1))
         })
@@ -1055,7 +1059,7 @@ fn speed_button(fw: i32, k: i32) -> (i32, i32, i32, i32) {
 /// the order their tables list them: weapons, armour, then what is shot;
 /// water and what is grown or dug, then what is made of it.
 pub const TOP_BASICS: [Cargo; 4] = [Cargo::Wood, Cargo::Stone, Cargo::Coal, Cargo::Iron];
-pub const TOP_ARMS: [Cargo; 15] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields, Cargo::Cannons, Cargo::FireShells, Cargo::Powder, Cargo::RuneStones, Cargo::ThunderShells];
+pub const TOP_ARMS: [Cargo; 16] = [Cargo::Swords, Cargo::Bows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::HorseArmour, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields, Cargo::Cannons, Cargo::FireShells, Cargo::Powder, Cargo::RuneStones, Cargo::ThunderShells];
 pub const TOP_OTHERS: [Cargo; 19] = [
     Cargo::Hemp,
     Cargo::Honey,
@@ -4221,7 +4225,7 @@ impl Session {
             Kind::Stable | Kind::SheepFarm | Kind::PigFarm if !b.yard_clear => format!("{workers} - CLEARING THE PEN"),
             Kind::PigFarm => format!("{workers} - {} PIGS{held}", b.flock),
             Kind::SheepFarm => format!("{workers} - {} SHEEP{held}", b.flock),
-            Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES AND CARTS", b.horses, g.horses_wanted()),
+            Kind::Stable => format!("{workers} - {} HORSES HERE - {} MORE WANTED AT MINES, CARTS AND GARRISONS", b.horses, g.horses_wanted()),
             Kind::Alehouse => format!("ALEHOUSE - {} SEATS", b.pose.seats().len()),
             Kind::TownHall => "TOWN HALL".to_string(),
             Kind::Warehouse | Kind::StorageYard | Kind::Yard => kind.name().to_string(),
@@ -5374,11 +5378,11 @@ impl Session {
         lines.push(marks(vec![raid, (Mark::Pic(art::Pic::Skull), g.raids_sent.to_string(), DIM, format!("RAIDS SO FAR {}", g.raids_sent)), (Mark::Glyph(&art::CROSS), g.slain.to_string(), GOOD, format!("THE DEAD SLAIN {}", g.slain))]));
         // Under arms, each arm by its weapon.
         use crate::sim::war::Arm;
-        let arms: Vec<card::MarkItem> = [(Arm::Sword, Cargo::Swords), (Arm::Bow, Cargo::Bows), (Arm::Militia, Cargo::WoodSpears)]
+        let arms: Vec<card::MarkItem> = [(Arm::Sword, Mark::Good(Cargo::Swords)), (Arm::Bow, Mark::Good(Cargo::Bows)), (Arm::Militia, Mark::Good(Cargo::WoodSpears)), (Arm::Raider, Mark::Pic(art::Pic::Horse))]
             .into_iter()
-            .map(|(a, c)| (a, c, g.soldiers.iter().filter(|s| s.arm == a).count()))
+            .map(|(a, m)| (a, m, g.soldiers.iter().filter(|s| s.arm == a).count()))
             .filter(|&(.., n)| n > 0)
-            .map(|(a, c, n)| (Mark::Good(c), n.to_string(), INK, format!("{n} {}", a.name())))
+            .map(|(a, m, n)| (m, n.to_string(), INK, format!("{n} {}", a.name())))
             .collect();
         if !arms.is_empty() {
             lines.push(marks(arms));

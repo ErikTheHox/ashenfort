@@ -3784,6 +3784,10 @@ impl Game {
                 if drill > 0.0 && self.rng.f32() < drill / (1.0 + drill) {
                     return;
                 }
+                // (A rider at the gallop is hard to land a blow on: GALLOP_GUARD.)
+                if self.soldiers[k].gallop && !giant && self.rng.f32() < GALLOP_GUARD {
+                    return;
+                }
                 self.soldiers[k].wounds = self.soldiers[k].wounds.saturating_add(if giant { GIANT_WOUNDS } else { 1 });
                 self.soldiers[k].hurt = self.clock.tick + HURT_TICKS;
                 let (company, tick) = (self.soldiers[k].company, self.clock.tick);

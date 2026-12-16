@@ -1470,9 +1470,53 @@ pub const STRAGGLE: f32 = 16.0;
 /// (0.95 since 2026-12-02, the owner's; 0.9 before.)
 pub const STRAGGLE_PACE: f32 = 0.95;
 pub const CATCH_UP: f32 = 1.2;
-/// (The war stable's riders - raiders, cavalry and horse archers - were
-/// dropped with it on 2026-11-26, the owner's.) Where the town reaches is
-/// worked out on squares of TOWN_SQUARE px (`Game::keep_town_reach`).
+/// Raiders (the owner, 2026-12-16): heavy cavalry, hired at the garrison
+/// (`war::Arm::Raider`), each with a sword, a shield, a bow, a sheaf of
+/// arrows and a horse from a horse farm, led to the garrison. A horse eats
+/// RIDER_HAY of hay a day: fed, it goes RIDE_PACE times a soldier's pace
+/// and gallops at CHARGE_PACE; unfed, at a soldier's pace. Their main blow
+/// is the charge: a company within CHARGE_FROM of the dead rides straight
+/// through them (CHARGE_DEPTH deep at most) to open ground CHARGE_THROUGH
+/// beyond, every one of the dead
+/// within CHARGE_REACH of a rider's way struck once a pass for CHARGE_HIT
+/// (CHARGE_MOST of them at most),
+/// then wheels about for CHARGE_REST ticks and charges back. They shoot a
+/// few weak arrows while closing in: one sheaf (RAIDER_ARROWS), to
+/// RAIDER_RANGE, every RAIDER_SHOT ticks, every one biting as a wooden one
+/// does. Horse armour (HORSE_ARMOUR_IRON iron, _COAL coal, _LEATHER leather,
+/// HORSE_ARMOUR_TICKS at a weaponsmith: three times mail) adds
+/// BARDING_WOUNDS. (The war stable's riders - raiders, cavalry and horse
+/// archers - were dropped with it on 2026-11-26, the owner's.)
+pub const RIDE_PACE: f32 = 2.0;
+pub const CHARGE_PACE: f32 = 3.0;
+pub const RIDER_HAY: u32 = 1;
+pub const CHARGE_FROM: f32 = 60.0;
+pub const CHARGE_THROUGH: f32 = 40.0;
+/// How deep into the dead a charge looks for the last of them before it.
+pub const CHARGE_DEPTH: f32 = 100.0;
+pub const CHARGE_REACH: f32 = 4.0;
+pub const CHARGE_HIT: u8 = 3;
+/// A rider strikes no more than CHARGE_MOST of the dead a pass: then the
+/// press of them has taken the charge's weight.
+pub const CHARGE_MOST: usize = 2;
+pub const CHARGE_REST: u64 = 40;
+/// A rider at the gallop turns aside GALLOP_GUARD of the blows of the dead
+/// (not a giant's club).
+pub const GALLOP_GUARD: f32 = 0.5;
+/// A charge that has not come out the far side after CHARGE_TICKS ends there.
+pub const CHARGE_TICKS: u64 = 120;
+pub const RAIDER_ARROWS: u32 = ARROW_SHEAF;
+pub const RAIDER_RANGE: f32 = BOW_RANGE * 0.6;
+pub const RAIDER_SHOT: u16 = SHOOT_TICKS * 2;
+pub const HORSE_ARMOUR_IRON: u32 = 6;
+pub const HORSE_ARMOUR_COAL: u32 = 3;
+pub const HORSE_ARMOUR_LEATHER: u32 = 3 * MAIL_LEATHER;
+pub const HORSE_ARMOUR_TICKS: u32 = 3 * MAIL_TICKS;
+pub const BARDING_WOUNDS: u8 = 2;
+/// Riders in a company stand RIDER_ROOM times as far apart as men afoot.
+pub const RIDER_ROOM: f32 = 1.6;
+/// Where the town reaches is worked out on squares of TOWN_SQUARE px
+/// (`Game::keep_town_reach`).
 pub const TOWN_SQUARE: usize = 64;
 pub const COMPANY_FIELD_CELLS: usize = 200;
 /// A company's field reaches as far as it has to go, up to COMPANY_FIELD_MAX
@@ -2419,7 +2463,7 @@ pub const STROLL_REACH: f32 = 260.0;
 
 // --- Stores ----------------------------------------------------------------
 /// How many kinds of goods there are (see `sim::npc::Cargo`).
-pub const GOODS: usize = 45;
+pub const GOODS: usize = 46;
 /// A barn (`Kind::Warehouse`) holds BARN_HOLDS items in all, one to an
 /// item, of what it keeps (`barn_takes`: food and its makings; carts aside:
 /// CART_SLOTS) (the owner, 2026-11-21: until then a limit for each good - 600 forage, 200 wood, 100
@@ -2477,7 +2521,7 @@ pub const YARD_BULKY: [usize; 4] = {
 /// keeps only arrows, a few sheaves where the bowmen will want them - its
 /// ARROW_SUPPLY_STORE sheaves (600 arrows) shared by the iron-headed and
 /// the wooden (`Building::room`).
-pub const ARMORY_STORE: [u32; crate::sim::npc::Cargo::ARMS.len()] = [200, 600, 200, 200, 200, 200, 600, 100, 200, 200];
+pub const ARMORY_STORE: [u32; crate::sim::npc::Cargo::ARMS.len()] = [200, 600, 200, 200, 200, 200, 600, 100, 200, 200, 60];
 pub const ARROW_SUPPLY_STORE: u32 = 30;
 /// The debug tools (F8, `sim::debug`): an arrow supply placed with instant
 /// build on is filled with arrows, and INSTANT_BOLTS bolts are set down in

@@ -22,6 +22,9 @@ pub enum Arm {
     /// line (the owner, 2026-11-26; raised by a garrison since 2026-11-30,
     /// by a militia hall of their own till then).
     Militia,
+    /// Heavy cavalry (the owner, 2026-12-16): sword, shield, bow, a sheaf of
+    /// arrows and a horse; their blow is the charge (`config::RIDE_PACE`).
+    Raider,
 }
 
 impl Arm {
@@ -30,10 +33,24 @@ impl Arm {
         !self.bow()
     }
 
-    /// Those who shoot. (Raiders, cavalry and horse archers, of the war
-    /// stable, were dropped with it on 2026-11-26: the owner's.)
+    /// The bowmen: those who stand behind and shoot. (Raiders shoot a few
+    /// arrows too, but ride in the front line: `mounted`.)
     pub fn bow(self) -> bool {
         self == Arm::Bow
+    }
+
+    /// Those who ride: the raiders.
+    pub fn mounted(self) -> bool {
+        self == Arm::Raider
+    }
+
+    /// How many arrows a quiver of theirs holds.
+    pub fn quiver(self) -> u32 {
+        match self {
+            Arm::Bow => ARROWS_CARRIED,
+            Arm::Raider => RAIDER_ARROWS,
+            _ => 0,
+        }
     }
 
     pub fn name(self) -> &'static str {
@@ -41,6 +58,7 @@ impl Arm {
             Arm::Bow => "BOWMEN",
             Arm::Sword => "SWORDSMEN",
             Arm::Militia => "MILITIA",
+            Arm::Raider => "RAIDERS",
         }
     }
 }
@@ -140,6 +158,20 @@ pub struct Company {
     way: Vec<(i32, i32)>,
     #[serde(skip)]
     way_sought: Option<((i32, i32), u64, bool)>,
+    /// Raiders (`Game::ride_charge`): at the gallop to the open ground
+    /// beyond the dead, since this tick, on their `pass`th charge; standing
+    /// to wheel about and shoot till `rest_till`; and with no ground to
+    /// charge to, hemmed in - in with the sword.
+    #[serde(default)]
+    pub charge: Option<(f32, f32)>,
+    #[serde(default)]
+    charge_from: u64,
+    #[serde(default)]
+    pub pass: u32,
+    #[serde(default)]
+    rest_till: u64,
+    #[serde(default)]
+    hemmed: bool,
     /// Its field made over land not yet explored (`Game::wade_known`): made
     /// again as more is.
     #[serde(default)]
@@ -347,6 +379,11 @@ impl Company {
             goal: (-1, -1),
             way: Vec::new(),
             way_sought: None,
+            charge: None,
+            charge_from: 0,
+            pass: 0,
+            rest_till: 0,
+            hemmed: false,
             dark: false,
             struck: 0,
             marching: false,
@@ -547,6 +584,25 @@ pub struct Soldier {
     /// The day they last had ale (`had_ale`).
     #[serde(default)]
     pub ale_day: Option<u32>,
+    /// A raider's horse had its hay today (else it goes at a soldier's
+    /// pace), and wears horse armour (BARDING_WOUNDS).
+    #[serde(default = "fed")]
+    pub horse_fed: bool,
+    #[serde(default)]
+    pub barding: bool,
+    /// The dead this raider has struck on their company's charge under way
+    /// (`Company::pass`): each once a pass.
+    #[serde(default)]
+    pub rode: Vec<u32>,
+    #[serde(default)]
+    pub pass: u32,
+    /// This tick, at the gallop with their company's charge (`speed`).
+    #[serde(skip)]
+    pub gallop: bool,
+}
+
+fn fed() -> bool {
+    true
 }
 
 impl Soldier {
@@ -589,6 +645,11 @@ impl Soldier {
             dies: i32::MAX,
             trained: 0.0,
             ale_day: None,
+            horse_fed: true,
+            barding: false,
+            rode: Vec::new(),
+            pass: 0,
+            gallop: false,
         }
     }
 
@@ -601,6 +662,7 @@ impl Soldier {
     pub fn toughness(&self) -> u8 {
         SOLDIER_WOUNDS
             + if self.shield { WOOD_SHIELD_WOUNDS } else { 0 }
+            + if self.barding { BARDING_WOUNDS } else { 0 }
             + match self.armour {
                 1 => LEATHER_WOUNDS,
                 2 => IRON_WOUNDS,
@@ -626,9 +688,14 @@ impl Soldier {
         self.trained = (self.trained + ticks * drill_tick).min(TRAIN_DAYS);
     }
 
-    /// How far they go in a tick.
+    /// How far they go in a tick: a raider on a fed horse faster, at the
+    /// gallop on a charge faster still.
     pub fn speed(&self) -> f32 {
-        SOLDIER_SPEED
+        match (self.arm.mounted() && self.horse_fed, self.gallop) {
+            (true, true) => SOLDIER_SPEED * CHARGE_PACE,
+            (true, false) => SOLDIER_SPEED * RIDE_PACE,
+            _ => SOLDIER_SPEED,
+        }
     }
 
     /// How far they step this tick: their speed, CATCH_UP of it while
@@ -652,6 +719,8 @@ pub fn kit(arm: Arm) -> &'static [(Cargo, u32)] {
         // (Leather armour too, if there is any: `kit_from`. The shield, needed
         // since 2026-11-30 - the owner's - is kept as `Soldier::shield`.)
         Arm::Militia => &[(Cargo::WoodSpears, 1), (Cargo::WoodShields, 1)],
+        // (And a horse at the garrison, and a sheaf of arrows: `enlist`.)
+        Arm::Raider => &[(Cargo::Swords, 1), (Cargo::Shields, 1), (Cargo::Bows, 1)],
     }
 }
 
@@ -670,6 +739,10 @@ fn kit_from(s: &Soldier, has: impl Fn(Cargo) -> u32) -> Vec<(Cargo, u32)> {
     }
     if s.arm == Arm::Bow && !s.sword && has(Cargo::Swords) > 0 {
         takes.push((Cargo::Swords, 1));
+    }
+    // (Horse armour for a raider's horse, when there is some.)
+    if s.arm.mounted() && !s.barding && has(Cargo::HorseArmour) > 0 {
+        takes.push((Cargo::HorseArmour, 1));
     }
     let wooden = if s.arm.bow() { (s.arrows.saturating_sub(s.iron_arrows) as u32 / ARROW_SHEAF).min(has(Cargo::Arrows)) } else { 0 };
     if wooden > 0 {
@@ -692,7 +765,7 @@ pub fn raises(kind: Kind) -> bool {
 /// What a building raises, each company of the arm it is hired as.
 pub fn arms_of(b: &Building) -> &'static [Arm] {
     match b.kind() {
-        Kind::Garrison => &[Arm::Sword, Arm::Bow],
+        Kind::Garrison => &[Arm::Sword, Arm::Bow, Arm::Raider],
         Kind::TownHall => &[Arm::Militia, Arm::Bow],
         _ => &[Arm::Bow],
     }
@@ -911,9 +984,11 @@ impl Game {
             // stores, where they fill their quivers once out - `quiver_store`.)
             let hall = self.hall == Some(g as u16);
             let arrows = |c: Cargo| if hall { self.kit_sources(c, g as u16).filter(|&(i, _)| self.keeps_stock(i)).map(|(_, n)| n).sum() } else { b.goods[c as usize] };
+            // (A raider needs a horse there, and a sheaf of arrows.)
             let kitted = |arm: Arm| {
-                let quiver = !arm.bow() || ballista || Cargo::QUIVER.iter().map(|&c| arrows(c)).sum::<u32>() * ARROW_SHEAF >= ARROWS_CARRIED;
-                quiver && (stocked(arm) || arm.bow() && self.recruit_from(day, true, true).is_some())
+                let quiver = ballista || Cargo::QUIVER.iter().map(|&c| arrows(c)).sum::<u32>() * ARROW_SHEAF >= arm.quiver();
+                let horse = !arm.mounted() || b.horses > 0;
+                quiver && horse && (stocked(arm) || arm.bow() && self.recruit_from(day, true, true).is_some())
             };
             let Some(k) = self.companies.iter().position(|c| c.home == g as u16 && c.short() && kitted(c.arm)) else { return false };
             let arm = self.companies[k].arm;
@@ -938,6 +1013,10 @@ impl Game {
             self.fetch_kit(&mut s);
             if let Some(b) = self.buildings[g].as_mut() {
                 b.residents += 1;
+                // (Their horse, waiting at the garrison: theirs now.)
+                if arm.mounted() {
+                    b.horses -= 1;
+                }
             }
             self.soldiers.push(s);
             self.enlisted += 1;
@@ -1088,9 +1167,13 @@ impl Game {
         // (Less what a recruit had still to fetch.)
         // (A wooden shield by `shield`: a militiaman of a save from before
         // 2026-11-30 may have none.)
-        let mut gear: Vec<(Cargo, u32)> = kit(s.arm).iter().copied().filter(|&(c, _)| !s.kit_due.contains(&c) && !matches!(c, Cargo::WoodShields | Cargo::Bows)).collect();
+        // (A raider's bow is handed in too: only a bowman keeps theirs.)
+        let mut gear: Vec<(Cargo, u32)> = kit(s.arm).iter().copied().filter(|&(c, _)| !s.kit_due.contains(&c) && c != Cargo::WoodShields && !(c == Cargo::Bows && s.arm.bow())).collect();
         if s.arm == Arm::Bow && s.sword {
             gear.push((Cargo::Swords, 1));
+        }
+        if s.barding {
+            gear.push((Cargo::HorseArmour, 1));
         }
         if s.shield {
             gear.push((Cargo::WoodShields, 1));
@@ -1118,6 +1201,14 @@ impl Game {
         }
         if door.is_some() {
             self.put_arrows(g, iron % sheaf, wood % sheaf);
+        }
+        // A raider's horse is kept at the garrison for the next; with the
+        // garrison gone, at the nearest horse farm (`stable_horse`).
+        if s.arm.mounted() {
+            match self.buildings.get_mut(g as usize).and_then(|b| b.as_mut()) {
+                Some(b) => b.horses = b.horses.saturating_add(1),
+                None => self.stable_horse((s.x, s.y)),
+            }
         }
         let (x, y) = door.unwrap_or((s.x, s.y));
         let mut n = npc::Npc::new(s.id, x, y, s.born, s.dies);
@@ -1215,6 +1306,15 @@ impl Game {
                 if from.is_some_and(|g| self.take(g, Cargo::Ale, 1) == 1) {
                     self.tally(Cargo::Ale, 0, 1);
                     s.ale_day = Some(day);
+                }
+            }
+            // A raider's horse: RIDER_HAY of hay a day, from their camp's
+            // kitchen tent, else the nearest store that has some.
+            if s.arm.mounted() {
+                let camp = out.and_then(|c| self.kitchen_of(c));
+                s.horse_fed = camp.is_some_and(|c| self.take(c, Cargo::Hay, RIDER_HAY) == RIDER_HAY) || self.from_town(s.x, s.y, &[Cargo::Hay]).is_some();
+                if s.horse_fed {
+                    self.tally(Cargo::Hay, 0, RIDER_HAY);
                 }
             }
             let meal = if let Some(company) = out {
@@ -1351,6 +1451,7 @@ impl Game {
                 _ if got == 0 => {}
                 Cargo::Swords => s.sword = true,
                 Cargo::WoodShields => s.shield = true,
+                Cargo::HorseArmour => s.barding = true,
                 Cargo::Arrows => {
                     s.iron_arrows += (got * ARROW_SHEAF) as u8;
                     self.hand_in(store, Cargo::WoodArrows, got);
@@ -2247,7 +2348,8 @@ impl Game {
     /// with bowmen; never a mage tower.
     fn posted_at(&self, c: &Company) -> Option<u16> {
         let at_post = (c.anchor.0 - c.post.0).hypot(c.anchor.1 - c.post.1) < 3.0;
-        if !c.out || !at_post || c.wall.is_some() {
+        // (Riders man no tower nor machine: they stay with their horses.)
+        if !c.out || !at_post || c.wall.is_some() || c.arm.mounted() {
             return None;
         }
         let away = |t: u16| self.buildings[t as usize].as_ref().map_or(f32::MAX, |b| (b.pose.x - c.anchor.0).hypot(b.pose.y - c.anchor.1));
@@ -2414,7 +2516,7 @@ impl Game {
 
     /// A bowman tops up their quiver from the stores nearest `at`.
     fn fill_quiver(&mut self, s: &mut Soldier, garrison: u16) {
-        if !s.arm.bow() || s.arrows as u32 >= ARROWS_CARRIED {
+        if s.arrows as u32 >= s.arm.quiver() {
             return;
         }
         // From the garrison's own store.
@@ -2422,13 +2524,16 @@ impl Game {
     }
 
     /// Fills a quiver with sheaves taken by `take`: iron-headed arrows
-    /// first, then wooden ones.
+    /// first, then wooden ones - a raider's wooden first, the iron left
+    /// for the bowmen (theirs bite as wooden ones do: `fly_arrows`).
     fn quiver_from(&mut self, s: &mut Soldier, take: impl Fn(&mut Game, Cargo, u32) -> u32) {
-        for c in Cargo::QUIVER {
-            let want = (ARROWS_CARRIED - s.arrows as u32).div_ceil(ARROW_SHEAF);
+        let full = s.arm.quiver();
+        let order = if s.arm.mounted() { [Cargo::WoodArrows, Cargo::Arrows] } else { Cargo::QUIVER };
+        for c in order {
+            let want = full.saturating_sub(s.arrows as u32).div_ceil(ARROW_SHEAF);
             let got = take(self, c, want);
             self.tally(c, 0, got);
-            let room = ARROWS_CARRIED - s.arrows as u32;
+            let room = full.saturating_sub(s.arrows as u32);
             let more = (got * ARROW_SHEAF).min(room) as u8;
             s.arrows += more;
             if c == Cargo::Arrows {
@@ -2579,6 +2684,7 @@ impl Game {
         let k = self.company_at(id).ok_or("NO SUCH COMPANY")?;
         // Onto a wall: up its stairs, to stand on the walkway (on foot only).
         let wall = match self.wall_at(at) {
+            Some(_) if self.companies[k].arm.mounted() => return Err("RIDERS CANNOT GO UP ON A WALL"),
             Some((line, s)) => {
                 Some(self.post_on_wall(line, s)?)
             }
@@ -2746,6 +2852,9 @@ impl Game {
         let (a, b) = (self.company_at(into).ok_or("NO SUCH COMPANY")?, self.company_at(from).ok_or("NO SUCH COMPANY")?);
         if a == b {
             return Err("PICK ANOTHER COMPANY TO JOIN");
+        }
+        if self.companies[a].arm.mounted() != self.companies[b].arm.mounted() {
+            return Err("RIDERS JOIN ONLY RIDERS");
         }
         let gone = self.companies.remove(self.company_at(from).unwrap_or(b));
         let k = self.company_at(into).ok_or("NO SUCH COMPANY")?;
@@ -3315,8 +3424,9 @@ impl Game {
             let Some(target) = target else {
                 // Nothing to fight: to where it waits for the dead on their
                 // way, facing them; else to its post - to stand there, or in.
+                // (Raiders: their charge over.)
                 let c = &mut self.companies[k];
-                c.mustering = None;
+                (c.mustering, c.charge, c.rest_till, c.hemmed) = (None, None, 0, false);
                 let to = lie.map_or(c.post, |l| l.at);
                 let away = (anchor.0 - to.0).hypot(anchor.1 - to.1);
                 // (There: on to its next stop; at the last, its order again.)
@@ -3373,6 +3483,14 @@ impl Game {
                 k += 1;
                 continue;
             }
+            // Raiders charge (`ride_charge`).
+            if self.companies[k].arm.mounted() {
+                if !holding && self.ride_charge(k, target, &index) {
+                    k += 1;
+                    continue;
+                }
+            }
+            let members: Vec<&Soldier> = self.companies[k].members.iter().map(|id| &self.soldiers[index[id]]).collect();
             // (A line of blades halts with the dead in reach of its men, who
             // break from it to fight, and does not wheel about while they
             // do: `fight`.)
@@ -3389,6 +3507,121 @@ impl Game {
                 self.advance(k, target, pace);
             }
             k += 1;
+        }
+    }
+
+    /// A company of raiders against the dead at `target` (the owner,
+    /// 2026-12-16): within CHARGE_FROM it stands CHARGE_REST to shoot, then
+    /// charges at the gallop straight through them to the open ground
+    /// CHARGE_THROUGH beyond (`charge_ground`), wheels about there and stands
+    /// CHARGE_REST again, and charges back; its riders strike each of the
+    /// dead they ride by once a pass (`ride`). With no open ground beyond,
+    /// it is hemmed in: in with the sword (false, the company moves as a
+    /// line of blades). True when it has moved this tick.
+    fn ride_charge(&mut self, k: usize, target: (f32, f32), index: &std::collections::HashMap<u32, usize>) -> bool {
+        let tick = self.clock.tick;
+        let c = &self.companies[k];
+        let anchor = c.anchor;
+        let (dx, dy) = (target.0 - anchor.0, target.1 - anchor.1);
+        let d = dx.hypot(dy).max(0.01);
+        if let Some(to) = c.charge {
+            if (to.0 - anchor.0).hypot(to.1 - anchor.1) < 3.0 || tick >= c.charge_from + CHARGE_TICKS {
+                let c = &mut self.companies[k];
+                (c.charge, c.rest_till, c.facing) = (None, tick + CHARGE_REST, (dx / d, dy / d));
+                return true;
+            }
+            // (At the pace of the slowest: an unfed horse gallops at a walk.)
+            let fed = c.members.iter().all(|id| self.soldiers[index[id]].horse_fed);
+            let pace = SOLDIER_SPEED * if fed { CHARGE_PACE } else { 1.0 } * COMPANY_PACE;
+            // (Straight there: the way was open when it set off.)
+            let (wx, wy) = (to.0 - anchor.0, to.1 - anchor.1);
+            let w = wx.hypot(wy).max(0.01);
+            let step = pace.min(w);
+            self.companies[k].anchor = (anchor.0 + wx / w * step, anchor.1 + wy / w * step);
+            return true;
+        }
+        if d >= CHARGE_FROM {
+            self.companies[k].rest_till = 0;
+            return false;
+        }
+        let c = &mut self.companies[k];
+        if c.rest_till == 0 {
+            c.rest_till = tick + CHARGE_REST;
+        }
+        if tick < c.rest_till {
+            c.facing = (dx / d, dy / d);
+            return true;
+        }
+        // Through the dead before it, as wide as its front and CHARGE_DEPTH
+        // deep, to CHARGE_THROUGH beyond the last of them.
+        let (ux, uy) = (dx / d, dy / d);
+        let wide = c.rank as f32 * 5.0 * RIDER_ROOM / 2.0;
+        let deep = self.skeletons.iter().filter(|s| s.hp > 0 && !s.aloft()).map(|s| (s.x - anchor.0, s.y - anchor.1)).map(|(x, y)| (x * ux + y * uy, (y * ux - x * uy).abs())).filter(|&(along, off)| along > 0.0 && along < CHARGE_DEPTH && off < wide).map(|(along, _)| along).fold(d, f32::max);
+        let beyond = |far: f32| (anchor.0 + ux * (deep + far), anchor.1 + uy * (deep + far));
+        let to = [CHARGE_THROUGH, CHARGE_THROUGH / 2.0, 0.0].into_iter().map(beyond).find(|&to| self.standable(to).is_ok() && self.open_walk(anchor, to));
+        let c = &mut self.companies[k];
+        c.hemmed = to.is_none();
+        let Some(to) = to else { return false };
+        (c.charge, c.charge_from, c.pass, c.facing) = (Some(to), tick, c.pass.wrapping_add(1), (dx / d, dy / d));
+        true
+    }
+
+    /// A raider at their place in company `k` (`fight`), `was` where they
+    /// stood before this tick's step: at the gallop, each of the dead on the
+    /// ground within CHARGE_REACH of the way they rode struck for
+    /// CHARGE_HIT, once a pass and no more than CHARGE_MOST; standing, the sword on one within reach,
+    /// else a weak arrow at one within RAIDER_RANGE every RAIDER_SHOT.
+    fn ride(&mut self, s: &mut Soldier, k: usize, was: (f32, f32)) {
+        let c = &self.companies[k];
+        let (charging, pass, facing) = (c.charge.is_some(), c.pass, c.facing);
+        if charging {
+            if s.pass != pass {
+                (s.pass, s.rode) = (pass, Vec::new());
+            }
+            s.look = (s.x + facing.0 * 10.0, s.y + facing.1 * 10.0);
+            let more = self.fights_harder(s);
+            let mut struck = false;
+            for d in 0..self.skeletons.len() {
+                let dead = &self.skeletons[d];
+                if s.rode.len() >= CHARGE_MOST || dead.hp == 0 || dead.aloft() || s.rode.contains(&dead.id) || off_way(was, (s.x, s.y), (dead.x, dead.y)) > CHARGE_REACH {
+                    continue;
+                }
+                s.rode.push(dead.id);
+                let hit = self.hit(CHARGE_HIT, more);
+                if self.strike_dead(d, hit, NONE) {
+                    s.train_for(KILL_TRAIN_TICKS as f32, self.drill_tick());
+                }
+                struck = true;
+            }
+            if struck {
+                self.hear(Noise::Sword, s.x, s.y);
+                s.fought = 0;
+            }
+            return;
+        }
+        let near = self.nearest_dead(s.x, s.y, SWORD_REACH, false);
+        let shot = if near.is_none() && s.arrows > 0 { self.nearest_dead(s.x, s.y, RAIDER_RANGE, true) } else { None };
+        let Some(k) = near.or(shot) else {
+            s.look = (s.x + facing.0 * 10.0, s.y + facing.1 * 10.0);
+            return;
+        };
+        let (tx, ty) = (self.skeletons[k].x, self.skeletons[k].y);
+        s.look = (tx, ty);
+        if s.cool > 0 {
+            return;
+        }
+        let more = self.fights_harder(s);
+        if near.is_some() {
+            let hit = self.hit(SWORD_HIT, more);
+            if self.strike_dead(k, hit, NONE) {
+                s.train_for(KILL_TRAIN_TICKS as f32, self.drill_tick());
+            }
+            self.hear(Noise::Sword, tx, ty);
+            (s.cool, s.fought) = (SWORD_SWING, 0);
+        } else {
+            let aim = self.lead(k, (s.x, s.y), self.arrow_speed(s));
+            self.loose(s, aim);
+            s.cool = RAIDER_SHOT;
         }
     }
 
@@ -3561,6 +3794,12 @@ impl Game {
     /// eight behind them.
     pub fn place_in(&self, k: usize, place: usize) -> (f32, f32) {
         let c = &self.companies[k];
+        if c.arm.mounted() {
+            // (Riders further apart: RIDER_ROOM.)
+            let (back, across) = slot(c.front.min(c.members.len()), c.members.len(), c.rank, place);
+            let (m, (fx, fy), r) = (c.anchor, c.facing, RIDER_ROOM);
+            return self.near_side(m, (m.0 - fx * back * r - fy * across * r, m.1 - fy * back * r + fx * across * r));
+        }
         self.spot_in_line(c.anchor, c.facing, (c.front.min(c.members.len()), c.members.len()), c.rank, place)
     }
 
@@ -3895,7 +4134,11 @@ impl Game {
         // ENGAGE_RANGE of him, and fights on his own - back to his place
         // when none is that near (the owner, 2026-11-24: the line kept its
         // shape and wheeled about, striking).
-        let blade = matches!(s.arm, Arm::Sword | Arm::Militia);
+        // (Raiders only when hemmed in: else they keep their places, and
+        // charge with them - `ride_charge`.)
+        let c = &self.companies[k];
+        let blade = matches!(s.arm, Arm::Sword | Arm::Militia) || s.arm.mounted() && c.hemmed && c.charge.is_none();
+        s.gallop = s.arm.mounted() && c.charge.is_some();
         // (Not on the march where the player sent them: they keep their places.)
         // (Only one he can walk straight to: not one in the water or over
         // it - round by a bridge he went, 2026-11-29.)
@@ -3921,6 +4164,9 @@ impl Game {
         } else if watch.is_none() {
             self.to_place(s, k, place);
         }
+        if s.arm.mounted() {
+            return self.ride(s, k, was);
+        }
         // Posted at a ballista: they work it, turned to its aim.
         if let Some(b) = self.ballista_at(s.x, s.y) {
             s.look = self.ballista_aim(b).unwrap_or(s.look);
@@ -3940,7 +4186,8 @@ impl Game {
         // place (`bow_sword`; since 2026-11-26).
         let sword = self.bow_sword(s);
         let reach = match s.arm {
-            Arm::Sword => SWORD_REACH,
+            // (A raider has struck already: `ride`.)
+            Arm::Sword | Arm::Raider => SWORD_REACH,
             Arm::Militia => MILITIA_REACH,
             Arm::Bow if sword => SWORD_REACH,
             Arm::Bow if self.up_tower(s.x, s.y) => BOW_RANGE * TOWER_REACH,
@@ -3970,7 +4217,7 @@ impl Game {
         }
         let more = self.fights_harder(s);
         match s.arm {
-            Arm::Sword => {
+            Arm::Sword | Arm::Raider => {
                 let hit = self.hit(SWORD_HIT, more);
                 if self.strike_dead(k, hit, NONE) {
                     s.train_for(KILL_TRAIN_TICKS as f32, self.drill_tick());
@@ -4219,7 +4466,9 @@ impl Game {
         let (ax, ay) = (tx + spread(&mut self.rng), ty + spread(&mut self.rng));
         let d = (ax - s.x).hypot(ay - s.y).max(0.01);
         let left = (d / self.arrow_speed(s)).ceil() as u16;
-        let iron = s.iron_arrows > 0;
+        // (A raider's bites as a wooden one does, whatever its head.)
+        let head = s.iron_arrows > 0;
+        let iron = head && !s.arm.mounted();
         // (Up on a tower: their own training or the tower's, the better.)
         let from = self.tower_under(s.x, s.y);
         let tower = from.map_or(0.0, |t| self.tower_drill(t));
@@ -4227,7 +4476,7 @@ impl Game {
         self.arrows_flying.push(Arrow { x: s.x, y: s.y, vx: (ax - s.x) / left as f32, vy: (ay - s.y) / left as f32, left, iron, bolt: false, more, shell: false, thunder: false, from: from.unwrap_or(NONE), by: Some(s.id) });
         self.hear(Noise::Bow, s.x, s.y);
         s.arrows -= 1;
-        s.iron_arrows -= iron as u8;
+        s.iron_arrows -= head as u8;
         (s.cool, s.fought) = (SHOOT_TICKS, 0);
     }
 
@@ -4417,6 +4666,7 @@ impl Game {
             Cargo::LeatherArmour => soldiers(&|s| (s.armour == 1) as u32),
             Cargo::Mail => soldiers(&|s| (s.armour == 2) as u32),
             Cargo::WoodShields => soldiers(&|s| s.shield as u32),
+            Cargo::HorseArmour => soldiers(&|s| s.barding as u32),
             Cargo::Bows | Cargo::Swords | Cargo::Shields | Cargo::WoodSpears => {
                 let issued = soldiers(&|s| {
                     let kit: u32 = kit(s.arm).iter().filter(|&&(k, _)| k == c).map(|&(_, n)| n).sum();
@@ -4526,6 +4776,14 @@ pub const LINE_WIDEST: u8 = COMPANY_RANK as u8 * 3;
 /// its middle, how far to its right) - the front line in ranks of `rank`
 /// side by side, 5 px apart, the bowmen in rows a little wider behind them,
 /// 4 px apart (`Game::place_in`; the line being drawn out, `Session`).
+/// How far `p` lies from the way from `a` to `b`.
+fn off_way(a: (f32, f32), b: (f32, f32), p: (f32, f32)) -> f32 {
+    let (vx, vy) = (b.0 - a.0, b.1 - a.1);
+    let len = vx * vx + vy * vy;
+    let t = if len > 0.0 { (((p.0 - a.0) * vx + (p.1 - a.1) * vy) / len).clamp(0.0, 1.0) } else { 0.0 };
+    (p.0 - a.0 - vx * t).hypot(p.1 - a.1 - vy * t)
+}
+
 pub fn slot(front: usize, members: usize, rank: u8, place: usize) -> (f32, f32) {
     let wide = (rank as usize).max(1);
     if place < front {

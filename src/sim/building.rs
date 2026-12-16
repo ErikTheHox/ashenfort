@@ -1916,7 +1916,7 @@ impl Kind {
             Kind::Garrison => {
                 use super::npc::Cargo;
                 let c = Cargo::ALL[cargo];
-                let kit = matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Mail | Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::LeatherArmour | Cargo::WoodSpears | Cargo::WoodShields);
+                let kit = matches!(c, Cargo::Swords | Cargo::Shields | Cargo::Mail | Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::LeatherArmour | Cargo::WoodSpears | Cargo::WoodShields | Cargo::HorseArmour);
                 if kit {
                     GARRISON_KIT
                 } else if super::npc::MEALS.contains(&c) {

@@ -118,7 +118,7 @@ pub const CARPENTRY: [Cargo; 3] = [Cargo::Barrels, Cargo::Carts, Cargo::HorseCar
 /// The weaponsmith the iron arms (an iron-rimmed shield too) since
 /// 2026-11-26 (the owner): the militia's wooden spears and shields are the
 /// woodwright's.
-pub const WEAPONRY: [Cargo; 3] = [Cargo::Shields, Cargo::Swords, Cargo::Mail];
+pub const WEAPONRY: [Cargo; 4] = [Cargo::Shields, Cargo::Swords, Cargo::Mail, Cargo::HorseArmour];
 pub const WOODWORK: [Cargo; 2] = [Cargo::WoodSpears, Cargo::WoodShields];
 pub const FLETCHING: [Cargo; 4] = [Cargo::Bows, Cargo::Arrows, Cargo::WoodArrows, Cargo::Bolts];
 /// A bomb forge's shells: thunder shells too with magic (`config::MAGIC`).
@@ -610,6 +610,8 @@ pub struct Game {
     pub rune_stones: u32,
     #[serde(default)]
     pub thunder_shells: u32,
+    #[serde(default)]
+    pub horse_armour: u32,
     /// Carts and horse carts out with haulers, and the spare horses fed
     /// today (those not at a mine's gin).
     pub carts_out: [u32; 2],
@@ -1091,6 +1093,7 @@ impl Game {
             crystals: 0,
             rune_stones: 0,
             thunder_shells: 0,
+            horse_armour: 0,
             carts_out: [0, 0],
             carts_parked: Vec::new(),
             ground_of: Vec::new(),
@@ -1531,6 +1534,7 @@ impl Game {
             Cargo::Crystals => self.crystals,
             Cargo::RuneStones => self.rune_stones,
             Cargo::ThunderShells => self.thunder_shells,
+            Cargo::HorseArmour => self.horse_armour,
             Cargo::IronOre => self.iron_ore,
             Cargo::Leather => self.leather,
         }
@@ -1581,6 +1585,7 @@ impl Game {
             Cargo::Crystals => &mut self.crystals,
             Cargo::RuneStones => &mut self.rune_stones,
             Cargo::ThunderShells => &mut self.thunder_shells,
+            Cargo::HorseArmour => &mut self.horse_armour,
             Cargo::IronOre => &mut self.iron_ore,
             Cargo::Leather => &mut self.leather,
         }
@@ -1744,8 +1749,9 @@ impl Game {
         }
         // Where horses are wanted: a pair at every mine whose gin is cleared
         // and one for its horse cart, and at a logistics center one for each
-        // horse cart it keeps.
-        let wanted: Vec<(usize, u32)> = (0..self.buildings.len())
+        // horse cart it keeps; and last, at a garrison one for each raider
+        // its companies still wait for (`raider_horses`).
+        let mut wanted: Vec<(usize, u32)> = (0..self.buildings.len())
             .filter_map(|i| {
                 let b = self.buildings[i].as_ref().filter(|b| b.built)?;
                 let want = match b.kind() {
@@ -1753,12 +1759,14 @@ impl Game {
                     Kind::FireBrigade => BRIGADE_HORSES,
                     Kind::Mason => MASON_HORSES,
                     Kind::Logistics => b.goods[Cargo::HorseCarts as usize],
+                    Kind::Garrison => self.raider_horses(i as u16),
                     _ => return None,
                 };
                 let have = b.horses as u32 + b.cart_away as u32 + b.carts_out as u32 + self.led.iter().filter(|h| h.to == i as u16).count() as u32;
                 (have < want).then_some((i, want - have))
             })
             .collect();
+        wanted.sort_by_key(|&(i, _)| self.kind_of(i as u16) == Some(Kind::Garrison));
         for (to, short) in wanted {
             for _ in 0..short {
                 let Some(at) = self.buildings[to].as_ref().map(|b| (b.pose.x, b.pose.y)) else { break };
@@ -1793,8 +1801,10 @@ impl Game {
     /// horse carts.
     fn feed_horses(&mut self) {
         self.lead_horses();
-        // (Counting the horses on their way, and those drawing horse carts.)
-        let (mut total, mut spare) = (self.led.len() as u32 + self.carts_out[1], 0);
+        // (Counting the horses on their way, those drawing horse carts and
+        // the raiders' - fed with their riders: `keep_soldiers`.)
+        let ridden = self.soldiers.iter().filter(|s| s.arm.mounted()).count() as u32;
+        let (mut total, mut spare) = (self.led.len() as u32 + self.carts_out[1] + ridden, 0);
         let mut daily = total;
         for i in 0..self.buildings.len() {
             let Some((kind, horses)) = self.buildings[i].as_ref().filter(|b| b.built && b.horses > 0).map(|b| (b.kind(), b.horses as u32)) else { continue };
@@ -1809,7 +1819,8 @@ impl Game {
             let fed = grazing || hay == need;
             total += horses;
             daily += need;
-            if fed && kind.own_cart().is_none() {
+            // (A garrison's wait for their raiders.)
+            if fed && kind.own_cart().is_none() && kind != Kind::Garrison {
                 spare += horses.saturating_sub(if kind == Kind::Stable { STABLE_KEEPS as u32 } else { 0 });
             }
             if let Some(b) = self.buildings[i].as_mut() {
@@ -1850,7 +1861,14 @@ impl Game {
         let coming = |i: usize| self.led.iter().filter(|h| h.to == i as u16).count() as u32;
         let at_mines: u32 = self.buildings.iter().enumerate().filter_map(|(i, b)| b.as_ref().map(|b| (i, b))).filter_map(|(i, b)| b.kind().own_cart().filter(|_| b.built).map(|gin| (gin + MINE_CART_HORSES).saturating_sub(b.horses as u32 + b.cart_away as u32 + b.carts_out as u32 + coming(i)))).sum();
         let carts = (self.horse_carts + self.horse_carts_out()).saturating_sub(self.spare_horses);
-        at_mines + carts
+        let raiders: u32 = (0..self.buildings.len() as u16).filter(|&g| self.kind_of(g) == Some(Kind::Garrison)).map(|g| self.raider_horses(g).saturating_sub(self.buildings[g as usize].as_ref().map_or(0, |b| b.horses as u32) + coming(g as usize))).sum();
+        at_mines + carts + raiders
+    }
+
+    /// The horses garrison `g` wants: one for each raider its companies
+    /// still wait for.
+    pub fn raider_horses(&self, g: u16) -> u32 {
+        self.companies.iter().filter(|c| c.home == g && c.arm.mounted() && c.short()).map(|c| (c.size as usize).saturating_sub(c.members.len()) as u32).sum()
     }
 
     /// Where a horse that came with a wagon is kept: at the nearest horse
@@ -2039,6 +2057,7 @@ impl Game {
             Cargo::Arrows | Cargo::Bolts | Cargo::Shields => has(Cargo::Iron, 1),
             Cargo::Swords => has(Cargo::Iron, 2) && has(Cargo::Coal, 1),
             Cargo::Mail => has(Cargo::Iron, 2) && has(Cargo::Coal, 1) && has(Cargo::Leather, MAIL_LEATHER),
+            Cargo::HorseArmour => has(Cargo::Iron, HORSE_ARMOUR_IRON) && has(Cargo::Coal, HORSE_ARMOUR_COAL) && has(Cargo::Leather, HORSE_ARMOUR_LEATHER),
             Cargo::ThunderShells => has(Cargo::RuneStones, 1),
             _ => true,
         }
@@ -2167,7 +2186,7 @@ impl Game {
         // (Arrows wanted are iron-headed while this smith has the iron.)
         let quiver = if iron > 0 && off & (1 << Cargo::Arrows as u64) == 0 { Cargo::Arrows } else { Cargo::WoodArrows };
         let short = |&(c, want): &(Cargo, u32)| 1.0 - self.arm_held(c) as f32 / want.max(1) as f32;
-        let armour = |c: Cargo| matches!(c, Cargo::Mail | Cargo::LeatherArmour);
+        let armour = |c: Cargo| matches!(c, Cargo::Mail | Cargo::LeatherArmour | Cargo::HorseArmour);
         let rank = |c: Cargo| if armour(c) { 0 } else if matches!(c, Cargo::Shields | Cargo::WoodShields) { 1 } else { 2 };
         let weapons: u32 = [Cargo::Swords, Cargo::Bows].iter().map(|&c| self.stock(c)).sum();
         let makers = self.built_of(Kind::Weaponsmith).count() + self.built_of(Kind::Arrowsmith).count() + self.built_of(Kind::Woodwright).count();
@@ -2182,6 +2201,7 @@ impl Game {
                     Cargo::Arrows | Cargo::Bolts | Cargo::Shields => iron > 0,
                     // (And mail's leather: since 2026-12-02.)
                     Cargo::Mail => iron >= 2 && coal > 0 && leather >= MAIL_LEATHER,
+                    Cargo::HorseArmour => iron >= HORSE_ARMOUR_IRON && coal >= HORSE_ARMOUR_COAL && leather >= HORSE_ARMOUR_LEATHER,
                     Cargo::Swords => iron >= 2 && coal > 0,
                     _ => true,
                 };
@@ -2212,13 +2232,17 @@ impl Game {
             Kind::Weaponsmith => {
                 let places = room(Kind::Garrison);
                 let swords = kit(places);
-                let front = bare(war::Arm::Sword) + swords;
+                let front = bare(war::Arm::Sword) + bare(war::Arm::Raider) + swords;
                 // (And a sword for every bowman without one, no shield: since
                 // 2026-11-26.)
                 let bowmen = self.soldiers.iter().filter(|s| s.arm == war::Arm::Bow && !s.sword).count() as u32;
+                // Horse armour for every raider's horse without, and no more
+                // (the owner, 2026-12-16: three times mail's metal - none kept
+                // in reserve for places not yet filled).
+                let horses = self.soldiers.iter().filter(|s| s.arm.mounted() && !s.barding).count() as u32;
                 // (Mail from the start since 2026-12-01, the owner: "i dont
                 // like artificial locks"; from the third wave before.)
-                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front)]
+                vec![(Cargo::Shields, kit(places)), (Cargo::Swords, swords + bowmen), (Cargo::Mail, front), (Cargo::HorseArmour, horses)]
             }
             // The militia's wooden arms, the woodwright's since 2026-11-26:
             // a wooden spear and a wooden shield for each of the militia

@@ -498,16 +498,26 @@ impl Session {
             let mut x = PANEL_PAD;
             let mut takes: Vec<(Cargo, u32)> = kit(arm).iter().map(|&(c, _)| (c, has(c))).collect();
             // (The hall's bowmen fill their quivers from the town's stores.)
-            if arm.bow() {
+            if arm.quiver() > 0 {
                 let arrows = |c: Cargo| if b.kind() == Kind::TownHall { has(c) } else { b.goods[c as usize] };
                 takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| arrows(c)).sum::<u32>() * ARROW_SHEAF));
             }
             let at = y + (row_h - art::ICON) / 2;
             for (c, have) in takes {
-                let short = have < size as u32 * if c == Cargo::Arrows { ARROWS_CARRIED } else { 1 };
+                let short = have < size as u32 * if c == Cargo::Arrows { arm.quiver() } else { 1 };
                 let figure = have.to_string();
                 let w = art::ICON + 2 + text_width(&figure) + 8;
                 p.put(x, at, w, art::ICON, figure, if short { WARN } else { INK }, None, Look::Icon(c));
+                x += w;
+            }
+            // A raider's horse: those waiting at the garrison, and the
+            // horse farms' beyond their breeding pair, to be led here.
+            if arm.mounted() {
+                let spare: u32 = game.buildings.iter().flatten().filter(|s| s.built && s.kind() == Kind::Stable).map(|s| s.horses.saturating_sub(crate::config::STABLE_KEEPS) as u32).sum();
+                let have = b.horses as u32 + spare;
+                let figure = have.to_string();
+                let w = art::ICON + 2 + text_width(&figure) + 8;
+                p.put(x, at, w, art::ICON, figure, if have < size as u32 { WARN } else { INK }, None, Look::Pic(art::Pic::Horse));
                 x += w;
             }
             let name = format!("> {}", arm.name());
@@ -624,6 +634,7 @@ impl Session {
                 2 => add(Cargo::Mail, 1),
                 _ => {}
             }
+            add(Cargo::HorseArmour, s.barding as u32);
             add(Cargo::Arrows, s.iron_arrows as u32);
             add(Cargo::WoodArrows, s.arrows.saturating_sub(s.iron_arrows) as u32);
         }

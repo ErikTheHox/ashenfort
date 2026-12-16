@@ -447,6 +447,7 @@ const GOODS: [&[u8]; crate::config::GOODS] = [
     include_bytes!("../../assets/ui/goods/crystals.png"),
     include_bytes!("../../assets/ui/goods/rune_stones.png"),
     include_bytes!("../../assets/ui/goods/thunder_shells.png"),
+    include_bytes!("../../assets/ui/goods/horse_armour.png"),
 ];
 
 /// The size goods icons take in the layout. On the UI's layer, with its
@@ -650,9 +651,11 @@ pub enum Pic {
     Homeless,
     Skull,
     Necromancer,
+    /// A horse, for the raiders' (the horse farm's picture).
+    Horse,
 }
 
-const PICS: [&[u8]; 7] = [
+const PICS: [&[u8]; 8] = [
     include_bytes!("../../assets/ui/buildings/market.png"),
     include_bytes!("../../assets/ui/top/people.png"),
     include_bytes!("../../assets/ui/top/no_work.png"),
@@ -660,6 +663,7 @@ const PICS: [&[u8]; 7] = [
     include_bytes!("../../assets/ui/top/homeless.png"),
     include_bytes!("../../assets/ui/top/skull.png"),
     include_bytes!("../../assets/ui/top/necromancer.png"),
+    include_bytes!("../../assets/ui/buildings/horse_farm.png"),
 ];
 
 /// The pieces in `list`, each fitted to `fine` finer pixels square, made once.
@@ -700,7 +704,7 @@ pub fn pic_large(frame: &mut Frame, which: Pic, x: i32, y: i32) {
 
 /// The troops' pictures, in `war::Arm` order (`assets/ui/troops/`, from
 /// `tools/troop_icons.txt`; the owner, 2026-12-01).
-const TROOPS: [&[u8]; 3] = [include_bytes!("../../assets/ui/troops/bowman.png"), include_bytes!("../../assets/ui/troops/swordsman.png"), include_bytes!("../../assets/ui/troops/militia.png")];
+const TROOPS: [&[u8]; 4] = [include_bytes!("../../assets/ui/troops/bowman.png"), include_bytes!("../../assets/ui/troops/swordsman.png"), include_bytes!("../../assets/ui/troops/militia.png"), include_bytes!("../../assets/ui/troops/raider.png")];
 
 /// A troop's picture (by `war::Arm`), at a good's icon's size, `ICON` square.
 pub fn troop_icon(frame: &mut Frame, arm: usize, x: i32, y: i32) {

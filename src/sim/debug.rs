@@ -234,6 +234,8 @@ impl Game {
                     Arm::Sword => s.armour = 2,
                     Arm::Bow => (s.armour, s.sword, s.arrows, s.iron_arrows) = (2, true, ARROWS_CARRIED as u8, ARROWS_CARRIED as u8),
                     Arm::Militia => s.armour = 1,
+                    // (Wooden arrows: a raider's are weak whatever their head.)
+                    Arm::Raider => (s.armour, s.barding, s.arrows) = (2, true, RAIDER_ARROWS as u8),
                 }
             }
             let soldier = s.id;
