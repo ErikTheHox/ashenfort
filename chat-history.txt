@@ -5532,6 +5532,12 @@ not the green bars are the life bars i mean
 
 no the green bars are gone! in the video, yes hide the flags as well. do that for the pictures as well. start the start camera that is zoom in slightly more right so the wall is more visible and enemies run more into frame. auto merge covers teh site to
 
+== Session e4f7bd95 (2026-12-16) ==
+Let's work on Ashenfort. We need to start with the background of the start menu. The one when you double click the game and this is the menu that you land. You get the tone in the background. I want it to be like in the higher details. I think this is the lower quality right now that we had before. But we are now going to completely convert to the high quality version.
+  Scope: Title only, always (Recommended)
+  (Found: main paints the title already - PR #421 and #424, after the owner's last build (PR #418) and after v0.4.0, whose title is painted only with the setting on. Told to build main again; asked whether the title, drawn at 4 screen pixels a world pixel, should be finer. No change made.)
+We need a way to... Actually, we need a plus for the Leathersmith, so he can produce armor on order, like the rest of the weapon producers.
+
 == What came of it: pull requests merged into main ==
 
 2026-11-16 07:23 UTC  PR #1: Milestone 1: the living village

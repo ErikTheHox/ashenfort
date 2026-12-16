@@ -13936,6 +13936,32 @@ fn a_smith_makes_its_order() {
     assert!(made(smith, Cargo::Swords) >= 2 && made(smith, Cargo::Shields) >= 1 && made(wright, Cargo::WoodSpears) >= 1 && made(fletcher, Cargo::Bows) >= 2, "the ordered arms made: {:?} {:?}", game.buildings[smith as usize].as_ref().unwrap().made_week, game.buildings[fletcher as usize].as_ref().unwrap().made_week);
 }
 
+/// A leatherworker's takes orders as a smith's does (the owner, 2026-12-16):
+/// with no garrison wanting armour it makes the armour ordered, the order
+/// counting down to none.
+#[test]
+fn a_leatherworker_makes_its_order() {
+    let mut game = bare_game(69);
+    game.place_built(pose(Kind::TownHall, 256.0, 200.0, 0.0, 1.0)).unwrap();
+    let shop = game.place_built(pose(Kind::Leatherworker, 256.0, 280.0, 0.0, -1.0)).unwrap();
+    game.add_settlers(10);
+    game.set_stock(Cargo::Food, 1_000);
+    game.set_stock(Cargo::Leather, 40);
+    assert!(game.armament(Kind::Leatherworker).is_none(), "no garrison: no armour wanted");
+    assert!(game.apply(Command::MakeOrder(shop, Cargo::Swords, 1)).is_err(), "a leatherworker's makes no swords");
+    game.apply(Command::MakeOrder(shop, Cargo::LeatherArmour, 2)).unwrap();
+    let orders = |game: &Game| game.buildings[shop as usize].as_ref().unwrap().orders;
+    for _ in 0..6 * DAY_TICKS {
+        game.tick();
+        if orders(&game) == [0; 4] {
+            break;
+        }
+    }
+    assert_eq!(orders(&game), [0; 4], "the order made");
+    let made = game.buildings[shop as usize].as_ref().unwrap().made_week.iter().find(|(g, _)| *g == Cargo::LeatherArmour).map_or(0, |(_, d)| d.iter().sum::<u32>());
+    assert!(made >= 2, "two armours made: {made}");
+}
+
 /// A garrison raises companies of up to GARRISON_SIZE each, however many
 /// it has already (the owner, 2026-11-24: "I want to set 60"; from
 /// 2026-11-21 it raised no more than it housed, sixty in all): a thirteenth
