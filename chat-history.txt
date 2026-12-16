@@ -5561,6 +5561,12 @@ Stone Quarters will dedicate all their stone output until their upgrade is compl
   Yard stone: Used at once (Recommended)
   Hauled stone: No, quarry only (Recommended)
   Keep digging: Yes, until 80 (Recommended)
+Think out how to perform better movements for armies like We have in a game the game mode is more like we build lines But when we fall back from Nami, I'd rather have them fall back in stages or in groups or everyone at the same time but... Right now it feels stuttery. We need a better movement system, a more responsive one. research how other games with bat deformation handles it without actually feeling bad. I don't want realistic. I want just a good feeling. When I move, I want it to move. I want the army to fall back. We still need like small battle movements because this is gonna be... you will have like 10-20 NPCs in your group and you need to have to micromanage them. We need to have a real battle system, a real game system, how to handle it, how to move them back and make it feel interactive and good research how we can do this plan how we can do it and Come up with some solution and give me options
+are you working?
+Tell me what you actually think because from my point of view you just told me what I misspelled. You didn't start working. You didn't ask any questions. It's only after I... Are you working? You actually wrote something?
+  Scope: Fix feel + FALL BACK (Recommended)
+  Short back: Step back, face enemy (Recommended)
+  Retreat hit: Yes, a bit less (Recommended)
 
 == Session 01230e7c (2026-12-16) ==
 in ashefort: Patrol lines should be visible through a fog, they should always be above it because that's what the user placed. And it's not based on any knowledge.
