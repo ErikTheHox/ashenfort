@@ -1758,14 +1758,19 @@ impl Kind {
     }
 
     /// Can it be upgraded (`Game::upgrade`): a mine to twice the
-    /// miners, a logistics center to twice the haulers (owner, 2026-11-21).
+    /// miners, a logistics center to twice the haulers (owner, 2026-11-21),
+    /// a mason's to twice the masons (2026-12-16).
     pub fn upgradable(self) -> bool {
-        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::Logistics | Kind::Bridge)
+        matches!(self, Kind::Mine | Kind::CoalMine | Kind::IronMine | Kind::SulphurMine | Kind::CrystalMine | Kind::Logistics | Kind::Mason | Kind::Bridge)
     }
 
     /// What an upgrade of one takes, brought to it (`Game::upgrade`).
     pub fn upgrade_cost(self) -> &'static [(super::npc::Cargo, u32)] {
-        if self == Kind::Logistics { &LOGISTICS_UPGRADE } else { &MINE_UPGRADE }
+        match self {
+            Kind::Logistics => &LOGISTICS_UPGRADE,
+            Kind::Mason => &MASON_UPGRADE,
+            _ => &MINE_UPGRADE,
+        }
     }
 
     /// Where a mine's horse gin stands, in its own terms (the pen before
@@ -5087,7 +5092,7 @@ pub struct Building {
     pub up_work: u32,
     /// Its upgrade's materials brought so far, by `Kind::upgrade_cost`.
     #[serde(default)]
-    pub up_goods: [u16; 3],
+    pub up_goods: [u16; 4],
     /// A cottage being joined with the one beside it (its index) into a
     /// town house (`Game::plan_joins`): the work done as a new roof's.
     #[serde(default)]

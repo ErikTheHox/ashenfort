@@ -1099,6 +1099,11 @@ pub const MASON_TOOL_BOOST: f32 = 0.3;
 pub const MASON_PEOPLE: usize = 120;
 /// Iron ingots it takes to build one (the owner, 2026-12-03).
 pub const MASON_IRON: u32 = 5;
+/// What the mason's upgrade takes - twice MASONS places (the owner,
+/// 2026-12-16: "so it can hold twice the amount of workers"): twice what
+/// one is built of and 20 bricks (his: "2x its own cost + 20 bricks", so
+/// fewer than the UPGRADE_BRICKS of the others).
+pub const MASON_UPGRADE: [(crate::sim::npc::Cargo, u32); 4] = [(crate::sim::npc::Cargo::Wood, 40), (crate::sim::npc::Cargo::Stone, 50), (crate::sim::npc::Cargo::Iron, 2 * MASON_IRON), (crate::sim::npc::Cargo::RoofTiles, 20)];
 /// How many masons mend one building at a time.
 pub const MASON_MENDERS: u8 = 2;
 

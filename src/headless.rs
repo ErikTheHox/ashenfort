@@ -3726,7 +3726,7 @@ fn ui_shots(game: Game, args: &Args) {
     // A mine's card with its upgrade, and the mine upgraded (centred on it:
     // its two more sheds) - a stone quarry put on the nearest node if the
     // village has none.
-    let mine = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind().upgradable() && b.kind() != Kind::Bridge)).map(|i| i as u16).or_else(|| {
+    let mine = session.game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.built && b.kind().upgradable() && !matches!(b.kind(), Kind::Bridge | Kind::Mason))).map(|i| i as u16).or_else(|| {
         let mut nodes: Vec<(f32, f32, u8)> = session.game.world.nodes.iter().copied().filter(|n| n.2 == crate::world::G_ROCK).collect();
         nodes.sort_by(|a, b| (a.0 - c).hypot(a.1 - c).total_cmp(&(b.0 - c).hypot(b.1 - c)));
         nodes.iter().find_map(|&(x, y, _)| session.game.place_built(Pose { mirror: false, span: 0, kind: Kind::Mine, x, y, dx: 0.0, dy: 1.0 }).ok())
