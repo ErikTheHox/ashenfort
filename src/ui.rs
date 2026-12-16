@@ -3982,6 +3982,9 @@ impl Session {
                 self.say(why);
                 return Some(d);
             }
+            // One bridge, and the tool is put away (the owner, 2026-12-16:
+            // "you most likely just wanted to build a single bridge").
+            self.tool = Tool::None;
             return None;
         }
         if !d.drawn() {
@@ -6973,7 +6976,8 @@ mod tests {
     /// A bridge is drafted as a wall is (the owner, 2026-12-06): pressed on
     /// one bank and dragged into the water, it is laid from bank to bank,
     /// its markers on its ends; its far end's marker dragged far up the far
-    /// bank, it lands on the bank as before; Enter lays it.
+    /// bank, it lands on the bank as before; Enter lays it, and the tool is
+    /// put away (2026-12-16).
     #[test]
     fn a_bridge_is_drafted_bank_to_bank() {
         use crate::sim::building::Pose;
@@ -7006,6 +7010,7 @@ mod tests {
         assert!(s.draft.is_none(), "laid");
         let laid: Vec<Pose> = s.game.buildings.iter().flatten().filter(|b| b.kind() == Kind::Bridge).map(|b| b.pose).collect();
         assert!(laid.len() == 1 && (laid[0].x, laid[0].y, laid[0].span) == (want.x, want.y, want.span), "one bridge, where it was drawn");
+        assert!(s.tool == Tool::None, "the tool put away once it is laid");
     }
 
     /// A wall going up is clicked as any building (the owner, 2026-11-27):
