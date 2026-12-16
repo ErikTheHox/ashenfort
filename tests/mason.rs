@@ -137,3 +137,48 @@ fn a_load_too_many_is_carried_back() {
     }
     assert!(game.npcs.iter().all(|n| n.drop != house && n.carry == 0), "taken back");
 }
+
+/// No mason in the town (the owner, 2026-12-16: a sulphur mine lay damaged
+/// for days, mended by nobody): anyone mends - a woodcutter's hut knocked to
+/// half is whole within a day, its wood carried from the stores, before the
+/// site marked out with it is built - and its own woodcutters stop work
+/// while it is damaged.
+#[test]
+fn without_a_mason_anyone_mends_before_building() {
+    let mut game = Game::with_world(World::blank(512), 7);
+    (game.autonomy, game.locks_off) = (false, true);
+    game.place_built(pose(Kind::TownHall, 256.0, 256.0)).unwrap();
+    for y in [200.0, 250.0, 300.0] {
+        game.place_built(pose(Kind::House, 160.0, y)).unwrap();
+    }
+    game.place_built(pose(Kind::StorageYard, 256.0, 340.0)).unwrap();
+    let hut = game.place_built(pose(Kind::Woodcutter, 360.0, 200.0)).unwrap();
+    game.buildings.iter_mut().flatten().for_each(|b| b.tier = 3);
+    game.add_settlers(12);
+    game.set_stock(Cargo::Food, 3_000);
+    for c in [Cargo::Wood, Cargo::Stone] {
+        game.set_stock(c, 200);
+    }
+    for _ in 0..DAY_TICKS / 2 {
+        game.tick();
+    }
+    let _ = game.apply(Command::LockPopulation(true));
+    assert!(Kind::Woodcutter.mended_with().is_some(), "mended with a good, carried there");
+    game.batter(hut, 0.5);
+    let whole = Kind::Woodcutter.build_work();
+    let site = game.place(pose(Kind::House, 210.0, 130.0)).unwrap();
+    let (mut mended, mut worked) = (None, false);
+    for t in 0..DAY_TICKS {
+        game.tick();
+        let b = game.buildings[hut as usize].as_ref().unwrap();
+        if b.progress < whole {
+            worked |= game.npcs.iter().any(|n| n.job == hut && matches!(n.state, State::Work | State::Chop) && n.site == ashenfort::sim::building::NONE);
+        } else if mended.is_none() {
+            mended = Some(t);
+            assert!(!game.buildings[site as usize].as_ref().unwrap().built, "the site waits");
+        }
+    }
+    println!("whole after {mended:?} ticks");
+    assert!(mended.is_some_and(|t| t < DAY_TICKS / 2), "whole within half a day: {mended:?}");
+    assert!(!worked, "its woodcutters stopped while it was damaged");
+}

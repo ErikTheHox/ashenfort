@@ -112,6 +112,11 @@ impl Particles {
                 }
                 continue;
             }
+            // A damaged building is no building at work: no smoke (the owner,
+            // 2026-12-16).
+            if b.hurt() {
+                continue;
+            }
             // Where the smoke rises - turned and mirrored with the building,
             // on a cottage's own chimney - and puffs per second.
             let Some((x, y)) = p.chimney_point() else { continue };
@@ -203,8 +208,11 @@ impl Particles {
                 }
             }
         }
-        // Steam out of the sulphur pits, worked or not.
-        for &(x, y, _) in game.world.nodes.iter().filter(|n| n.2 == crate::world::ORE_SULPHUR && n.0 >= x0 && n.1 >= y0 && n.0 <= x1 && n.1 <= y1) {
+        // Steam out of the sulphur pits, worked or not - but for one under a
+        // damaged sulphur mine, which shows nothing at work (2026-12-16).
+        let still: Vec<(f32, f32, f32)> = game.buildings.iter().flatten().filter(|b| b.hurt() && b.kind() == Kind::SulphurMine).map(|b| (b.pose.x, b.pose.y, b.pose.radius())).collect();
+        let under = |x: f32, y: f32| still.iter().any(|&(bx, by, r)| (bx - x).hypot(by - y) <= r + crate::config::SULPHUR_PIT);
+        for &(x, y, _) in game.world.nodes.iter().filter(|n| n.2 == crate::world::ORE_SULPHUR && n.0 >= x0 && n.1 >= y0 && n.0 <= x1 && n.1 <= y1 && !under(n.0, n.1)) {
             if self.puffs.len() < MAX_SMOKE && self.rng.f32() < 1.6 * dt / z {
                 let (x, y) = (x + self.rng.range(-3.0, 3.0), y + self.rng.range(-3.0, 3.0));
                 self.puffs.push(Puff { x, y, vx: self.rng.range(-1.0, 1.0), vy: self.rng.range(-1.0, 1.0), age: 0.0, life: self.rng.range(3.0, 6.0), seed: self.rng.next_u64() as u32, tint: Some(STEAM) });

@@ -676,9 +676,10 @@ impl Game {
                 }
             }
         }
-        // What a damaged building is mended with, while there is a mason to
-        // mend it: from the nearest mason's yard or store holding it.
-        for &h in self.hurt.iter().filter(|_| !yards.is_empty()) {
+        // What a damaged building is mended with: from the nearest mason's
+        // yard or store holding it, urgently (anyone mends, before any site,
+        // since 2026-12-16 - the owner's; till then only with a mason).
+        for &h in self.hurt.iter() {
             let Some(b) = self.buildings[h as usize].as_ref().filter(|b| !b.upgrading && !b.roofing) else { continue };
             let Some((c, _)) = b.kind().mended_with() else { continue };
             let need = b.mend_needs(c).saturating_sub(coming(h, c));
@@ -686,7 +687,7 @@ impl Game {
             if need > 0
                 && let Some(&(s, sb)) = stores.iter().chain(&yards).filter(holds).min_by(|x, y| apart(x.1, b).total_cmp(&apart(y.1, b)))
             {
-                hauls.push(Haul { from: s, to: h, cargo: c, loads: need.div_ceil(load).min(3) as u8, urgent: false, amount: need.min(free(s, sb, c)), asked: false });
+                hauls.push(Haul { from: s, to: h, cargo: c, loads: need.div_ceil(load).min(3) as u8, urgent: true, amount: need.min(free(s, sb, c)), asked: false });
             }
         }
         // An upgrade ordered (`Game::upgrade`): all its materials, into its

@@ -1942,6 +1942,10 @@ Since 2026-12-03, the owner's. Its four masons do, in this order:
 A mason at a site leaves it when something is damaged, but not a breach. A damaged building takes
 the good it is built of most, of the four the yard keeps, in proportion to the health missing;
 one built of none of them takes work alone. By itself it mends in 12 days (4 till 2026-12-03).
+Since 2026-12-16 (the owner's) **anyone mends**, mason or none: the free hands carry what it takes
+from the stores, urgently, and mend it before any site but a forester's hut (after a broken wall);
+a damaged workplace's own people stop work to do it. Its sign and health bar stand over it in the
+view the while, and it gives off no smoke ([military.md](military.md), *A building's health*).
 
 **The yard** keeps 50 wood, 100 stone, 50 bricks and 20 iron ingots, and hay for two horses. It is
 filled while the stores hold twice as much of a good as it keeps, so it hoards nothing the town is

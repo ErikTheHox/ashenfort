@@ -5564,6 +5564,10 @@ in ashenfort: I can see that the giants can't destroy a building that is during 
   Lair giants: Soldiers near only (Recommended)
   Giant swing: Blow lands as club falls (Recommended)
   Lair back/forth: Yes, no stir onto burning/sites (Recommended)
+We need a clearer. indication if a building has been damaged. So some icon in the view and smoke should be disabled because that's an indication of an active building. We want it to be repaired by anyone. It should be a high priority So they don't lay around like they do right now. I have a soulful mind that will never ever be repaired At least it's gone two days.
+  Damage icon: Sign + bar, always (Recommended)
+  While damaged: Stops until mended (Recommended)
+  Repair: Anyone, before sites (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -6477,3 +6481,4 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-16 19:48 UTC  PR #438: Giants hold their ground - a lair's giants stay on the ore they guard when noise sends the rest, and go for soldiers alone; a giant clubs a site down instead of standing stuck at it; its blow lands as the club comes down, the giant standing; a lair no longer stirred onto what burns already, to and fro
 2026-12-16 20:02 UTC  PR #439: Title menu and new game page by keyboard - the first live button lit as the menu opens (NEW GAME in an empty game), Tab/arrows to move, Enter or Space to press; on the new game page the rows picked with Left/Right, then START (PlayDrop's testers of the web demo)
 2026-12-16 20:38 UTC  PR #441: A stone quarry fills its own upgrade's stone - the stone in its yard into it the moment it is ordered, all it digs after till the 80 are there, its quarriers digging for it whatever the town holds; no stone hauled to it, only wood and bricks
+2026-12-16 20:47 UTC  PR #443: Damaged buildings - their sign and a health bar always over them, no smoke or steam from them, their work stopped; mended by anyone, mason or none, before any site
