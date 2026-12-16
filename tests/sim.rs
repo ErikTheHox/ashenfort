@@ -6414,6 +6414,46 @@ fn a_hauler_upgraded_takes_twice_the_haulers() {
     assert_eq!(crew(&game), 3, "no more than the most allowed");
 }
 
+/// A mason's upgraded (the owner, 2026-12-16: "so it can hold twice the
+/// amount of workers") takes twice MASONS masons, for twice what one is
+/// built of and 20 bricks, brought and built in as any upgrade.
+#[test]
+fn a_mason_upgraded_takes_twice_the_masons() {
+    let costs = Kind::Mason.build_costs();
+    let twice: Vec<(Cargo, u32)> = costs.iter().filter(|c| c.1 > 0).map(|&(c, n)| (c, 2 * n)).chain([(Cargo::RoofTiles, 20)]).collect();
+    let mut asked = Kind::Mason.upgrade_cost().to_vec();
+    asked.sort_by_key(|c| c.0 as usize);
+    let mut twice = twice;
+    twice.sort_by_key(|c| c.0 as usize);
+    assert_eq!(asked, twice, "twice its own cost and 20 bricks");
+    let mut game = bare_game(31);
+    game.place_built(pose(Kind::TownHall, 120.0, 256.0, 1.0, 0.0)).unwrap();
+    for y in [80.0, 110.0, 140.0, 170.0, 200.0, 330.0, 360.0, 390.0, 420.0] {
+        game.place_built(pose(Kind::House, 60.0, y, 1.0, 0.0)).unwrap();
+    }
+    let mason = game.place_built(pose(Kind::Mason, 220.0, 380.0, 0.0, -1.0)).unwrap();
+    game.settlers_due = -1_000.0;
+    game.set_stock(Cargo::Food, 1_000);
+    while game.npcs.iter().filter(|n| n.adult(0)).count() < 16 {
+        game.add_settlers(2);
+    }
+    for c in [Cargo::Wood, Cargo::Stone, Cargo::RoofTiles, Cargo::Iron] {
+        game.set_stock(c, 200);
+    }
+    assert_eq!(game.buildings[mason as usize].as_ref().unwrap().jobs(), MASONS);
+    game.apply(Command::Upgrade(mason)).unwrap();
+    let mut days = 0;
+    while !game.buildings[mason as usize].as_ref().unwrap().upgraded {
+        assert!(days < 6, "upgraded within six days: {:?}", game.buildings[mason as usize].as_ref().map(|b| (b.up_goods, b.up_work, b.builders)));
+        run(&mut game, DAY_TICKS);
+        days += 1;
+    }
+    assert_eq!(game.buildings[mason as usize].as_ref().unwrap().jobs(), 2 * MASONS, "twice the places");
+    assert!(game.count(Cargo::Iron) <= 200 - 2 * MASON_IRON, "its iron used: {}", game.count(Cargo::Iron));
+    run(&mut game, DAY_TICKS / 2);
+    assert_eq!(game.npcs.iter().filter(|n| n.job == mason).count(), 2 * MASONS as usize, "twice the masons at work");
+}
+
 /// An upgrade's materials go before any other civil load (the owner,
 /// 2026-11-30: they went last of all): with a site beside it out of
 /// everything - urgent loads - a center's haulers all set out first with

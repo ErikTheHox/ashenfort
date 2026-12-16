@@ -1300,9 +1300,15 @@ impl Session {
         if pinned && kind == Kind::Woodcutter && b.built {
             rows.push(Row::Choice(["CUT & PLANT", "CLEAR CUT"], b.clear_cut as usize));
         }
-        // A mine, pinned: its upgrade - twice the miners; a bridge's, to stone.
+        // A mine, pinned: its upgrade - twice the miners; a mason's, the
+        // masons; a bridge's, to stone.
         if pinned && kind.upgradable() && b.built {
-            rows.extend(upgrade_rows(b, if kind == Kind::Bridge { "STONE, WALKED AS A STONE ROAD" } else { "TWICE THE MINERS" }));
+            let what = match kind {
+                Kind::Bridge => "STONE, WALKED AS A STONE ROAD",
+                Kind::Mason => "TWICE THE MASONS",
+                _ => "TWICE THE MINERS",
+            };
+            rows.extend(upgrade_rows(b, what));
         }
         // An animal farm's pen: how many it holds, of the most it keeps.
         let pen = match kind {
@@ -2213,7 +2219,7 @@ pub(super) fn products(kind: Kind) -> &'static [Cargo] {
 }
 
 
-/// A mine's, a logistics center's or a bridge's upgrade on its card (since
+/// A mine's, a logistics center's, a mason's or a bridge's upgrade on its card (since
 /// 2026-11-26, for materials brought and built in; for gold before), `what`
 /// it brings: done; under way - its work as a bar, and what is still to be
 /// brought; or the button, with what it takes.
