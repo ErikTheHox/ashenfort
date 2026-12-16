@@ -665,7 +665,7 @@ Run by hand:
 - `tests/farm_stuck.rs` (`SEED=1 DAYS=44 cargo test --release --test farm_stuck -- --ignored --nocapture`, LAYOUT valley, open or passes; about 4 minutes; since 2026-11-30): a whole town's farm hands watched at work in the field - found standing an hour against something (working from there, or idle, pacing or standing), or inside a building - with what is in their way, and the pixels sown in all; `WATCH=id FROM=day` prints one villager's every change. On 2026-11-30, seeds 1 to 4, 36 days: idle stalls 12, 3, 2 and 8 kinds down to 2, 0, 0 and 2, and the first spring's sowing as fast or faster on all four.
 - `tests/dead_stuck.rs`'s `look_for_the_stuck`, a raid followed and each of the dead found standing still printed (`SEED=1 DAYS=3 LAYOUT=valley`, LAYOUT valley, passes or open; on 2026-11-27 seeds 1 to 8 of each found none stuck), and `tests/pathing.rs`'s `marches_on_more_maps` (`SEEDS=1,2,3`).
 
-### `tests/sim.rs` (444)
+### `tests/sim.rs` (445)
 
 - `foot_traffic_wears_a_consolidated_path`: People walking between their houses and the town hall wear a path that is continuous and narrow: traffic consolidates instead of smearing.
 - `people_keep_to_the_road_round_a_corner`: People keep to the road there is (the owner, 2026-11-20): an L of road from the hall round to the houses stays walked and worn, and the straight way across the corner - shorter, over grass - wears no new road.
@@ -1061,6 +1061,7 @@ Run by hand:
 - `a_hound_in_the_town_roams_from_building_to_building`: A hound in the town with nobody in sight does not stand at one building: it sets nothing alight, so it goes on from one to another (the audit, 2026-11-24: one stood on a fire brigade for nine days, eight villagers hiding inside; two starved).
 - `newcomers_on_the_road_do_not_go_hungry`: Newcomers a night on the road are not a day hungry when they walk in: on the way they eat what they brought, and their days without count from the day they arrive (the audit, 2026-11-24: groups two nights out in winter stood in their camp two days without food, 39 samples).
 - `those_waiting_to_come_come_whatever_the_stores_hold`: Newcomers waiting to come set out whatever the stores hold (the owner, 2026-11-26: "why is no immigrants joining during the winter?" - from 2026-11-24 they waited while the stores held less than `lean_days` of food a head, and 205 waited out his first winter).
+- `immigration_rises_after_the_first_year`: Immigration rises after the first year (the owner, 2026-12-16): the day's newcomers 10% more in Y2's first half, 20% in its second, 30% from Y3 on - each against what came before, the same town on the same day of its season.
 - `what_is_made_is_counted_until_its_user_has_it`: THE COUNT (the owner, 2026-11-24, a corner stone of the game): what is made is counted from the moment it is made - on the maker's shelf, in a hauler's hands, in a store - and stays counted until its user has it.
 - `a_load_no_store_has_room_for_is_not_lost`: A load no store has room for is not lost: it is carried on to a store that has room, and what none has room for is set down over the room (the owner, 2026-11-24: till then it was gone on arrival - 116 carts in 25 days of one game).
 - `a_load_in_hand_is_not_turned_into_another`: One who takes up something else with a load in hand does not turn the load into it, nor lose it: it goes into the stores (2026-11-24: a hunter put to foraging with six of meat in hand had six of forage).
@@ -1172,7 +1173,11 @@ Run by hand:
 - `the_fog_leaves_the_painted_worlds_holes`: Out of sight the frame is fogged, but not its holes onto the painted world: that is fogged as it is painted.
 - `the_fog_hides_the_dead_but_marks_the_main_army`: The dead are seen only near the town's own; the main army is marked, a raiding party is not; a lair once seen stays known; and the debug tools' switch shows it all
 
-### `tests/fight.rs` (12)
+### `tests/fight.rs` (15)
+
+- `a_company_steps_back_facing_the_dead`: Sent 120 px back with the dead upon it, a company is on its way the next tick and steps back without a stop, still facing them, none of its blades breaking off; there within 200 ticks.
+- `a_fall_back_runs_and_turns_to_the_dead_there`: FALL BACK runs: there in under 90% of the ticks a plain move back takes, and facing the dead it fell back from.
+- `bowmen_face_the_mass_of_the_dead`: Bowmen face the mass of the dead, not the nearest: one close to the north-west, twenty to the east - they turn east and shoot (they turned west before).
 
 - `soldiers_learn_by_fighting`: Fighting trains, slowly: a company on HOLD that beats 40 of the dead has every swordsman learnt something - those who struck more than the rows behind, who stood near - and none a whole day's drill.
 - `a_bowmans_kill_trains_them`: A bowman's arrow that fells one of the dead is a kill to them: an hour's drill (`KILL_TRAIN_TICKS`).

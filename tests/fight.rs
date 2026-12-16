@@ -329,3 +329,95 @@ fn bowmen_stop_to_shoot() {
     assert!(on_the_move.is_empty(), "{} of {loosed} arrows loosed on the move (tick, soldier): {:?}", on_the_move.len(), &on_the_move[..on_the_move.len().min(10)]);
     assert!(stops >= 8, "stood to shoot again and again: {stops} stops");
 }
+
+/// Sent a short way back with the dead upon it (the owner, 2026-12-16:
+/// "When I move, I want it to move"): the company is on its way the next
+/// tick, steps back without a stop, still facing them - its ranks never
+/// wheeling about through themselves - and none of its blades chases.
+#[test]
+fn a_company_steps_back_facing_the_dead() {
+    let (mut game, c) = battle(Order::Hold);
+    for _ in 0..20 {
+        game.tick();
+    }
+    game.apply(Command::Move(c, (1080.0, 1024.0))).unwrap();
+    let mut last = game.company(c).unwrap().anchor.0;
+    let mut there = None;
+    for t in 0..400 {
+        game.tick();
+        let co = game.company(c).unwrap();
+        assert_eq!(co.facing, (1.0, 0.0), "tick {t}: still facing the dead");
+        if there.is_none() {
+            assert!(co.anchor.0 < last, "tick {t}: stepping back, not stopped at {:?}", co.anchor);
+            assert!(!game.soldiers.iter().any(|s| s.loose), "tick {t}: a blade broke off to fight");
+        }
+        last = co.anchor.0;
+        if there.is_none() && co.anchor == (1080.0, 1024.0) {
+            there = Some(t);
+        }
+    }
+    assert!(there.is_some_and(|t| t < 200), "there by tick {there:?}");
+}
+
+/// FALL BACK (Alt with the right click): a company runs back - sooner there
+/// than sent back plainly - and stands there facing the way it faced.
+#[test]
+fn a_fall_back_runs_and_turns_to_the_dead_there() {
+    let to = (850.0, 850.0);
+    let arrive = |fall: bool| {
+        let (mut game, c) = battle(Order::Hold);
+        for _ in 0..20 {
+            game.tick();
+        }
+        game.apply(if fall { Command::FallBack(c, to) } else { Command::Move(c, to) }).unwrap();
+        let t = (0..1_000).find(|_| {
+            game.tick();
+            game.company(c).unwrap().anchor == to
+        });
+        (t, game.company(c).unwrap().facing, game.soldiers.len())
+    };
+    let (walked, _, _) = arrive(false);
+    let (ran, facing, left) = arrive(true);
+    println!("walked back in {walked:?} ticks, fell back in {ran:?}; {left} soldiers left");
+    assert!(ran.is_some_and(|r| walked.is_none_or(|w| r * 10 < w * 9)), "fell back in {ran:?} ticks, walked in {walked:?}");
+    assert_eq!(facing, (1.0, 0.0), "facing the dead it fell back from");
+}
+
+/// Bowmen face the mass of the dead, not the nearest one (2026-12-16: a
+/// flanker turned the line 90 degrees from them): 15 facing north, one of
+/// the dead close to the north-west, twenty further off to the east - they
+/// turn east and shoot.
+#[test]
+fn bowmen_face_the_mass_of_the_dead() {
+    let mut game = Game::with_world(World::blank(2048), 5);
+    (game.autonomy, game.locks_off, game.camping) = (false, true, false);
+    game.place_built(Pose { mirror: false, span: 0, kind: Kind::TownHall, x: 1000.5, y: 1024.5, dx: 0.0, dy: 1.0 }).unwrap();
+    game.debug.instant_garrison = true;
+    let g = game.place_built(Pose { mirror: false, span: 0, kind: Kind::Garrison, x: 920.5, y: 1124.5, dx: 0.0, dy: -1.0 }).unwrap();
+    game.apply(Command::Hire(g, 15, Arm::Bow)).unwrap();
+    let c = game.companies[0].id;
+    game.apply(Command::Form(c, (1200.0, 1024.0), (0.0, -1.0), 5)).unwrap();
+    for _ in 0..1_500 {
+        game.tick();
+    }
+    game.apply(Command::Order(c, Order::Hold)).unwrap();
+    game.skeletons.push(Skeleton::new(10_000, 1165.0, 989.0, DeadKind::Skeleton));
+    for k in 0..20 {
+        game.skeletons.push(Skeleton::new(10_001 + k, 1275.0 + (k / 5) as f32 * 6.0, 1012.0 + (k % 5) as f32 * 6.0, DeadKind::Skeleton));
+    }
+    let arrows: u32 = game.soldiers.iter().map(|s| s.arrows as u32).sum();
+    for d in game.skeletons.iter_mut() {
+        d.wait = u16::MAX;
+    }
+    for _ in 0..120 {
+        for d in game.skeletons.iter_mut() {
+            d.hp = 40;
+        }
+        game.tick();
+    }
+    let facing = game.company(c).unwrap().facing;
+    let shot = arrows - game.soldiers.iter().map(|s| s.arrows as u32).sum::<u32>();
+    println!("facing {facing:?}, {shot} arrows");
+    assert!(facing.0 > 0.8, "facing the twenty to the east: {facing:?}");
+    assert!(shot >= 30, "shooting: {shot} arrows");
+}

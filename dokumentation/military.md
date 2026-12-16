@@ -307,7 +307,33 @@ other castle-building games; the rules are our own.
     **On the march it fights back** (since 2026-12-05): it turns aside for none of the dead and its
     blades keep their places, until one of its own is struck; then for `FIGHT_BACK_TICKS` (5 s)
     after each blow it fights as one sent with Ctrl, and goes on after (`Company::struck`). Its
-    bows still shoot in passing.
+    bows still shoot in passing. Only on a march ahead or aside: a move back never stops (below).
+    **On its way at once** (since 2026-12-16, the owner: "When I move, I want it to move"): a
+    move makes the company's way the same tick (it waited up to 10 ticks for it before), and its
+    soldiers drop the ways they were on (they walked on along them up to a second).
+    **A move back** (since 2026-12-16, the owner's: the fall back "feels stuttery"): sent more than
+    120 degrees off the way it faces (`BACK_ANGLE`), a company keeps its ranks as they stand and
+    the way it faces, there too - before, it turned to face the way it went, every place in the
+    formation swapped sides and the front rank walked through the back before anyone left.
+    Within `STEP_BACK` (200 px) it **steps back**, still facing the dead, at `STEP_BACK_PACE`
+    (0.8) of its pace; further, its soldiers turn and walk, and face the dead again there
+    (`war::Back`). Moving back it never stops to fight back, its blades never break off, and its
+    bows do not halt to shoot.
+    **FALL BACK** (since 2026-12-16, the owner's; Company of Heroes' retreat): **Alt with the right
+    click**, or the `FALL BACK` plank in the order menu and then a right click (Esc puts it
+    away; a desktop that takes Alt with the mouse for its windows leaves the plank). The picked
+    companies break off and run there as they stand, their ranks kept, at `FALL_BACK_PACE` (1.2)
+    of their pace, every soldier hurrying, and a blow at one misses `FALL_BACK_DODGE` (half) of
+    the time (`Back::Run`, `Command::FallBack`); there they stand facing the way they faced.
+    **Facing in a fight** (since 2026-12-16): a company faces the middle of the dead near it -
+    those no more than half a bow's reach further than the nearest - and turns only when they are
+    more than about 35 degrees off (`FACE_TURN`). It faced the nearest one before: a flanker
+    turned the whole line, at times 90 degrees from the mass of them, and as the line wheeled its
+    bowmen walked to their new places instead of shooting. **Bowmen shoot out of formation**
+    (the owner: "Just make them attack, make them shoot. don't keep formation"): a bowman on the
+    ground with arrows and one of the dead within a bow's reach stands where he is and shoots,
+    while he is within `BOW_LOOSE` (48 px) of his place and his company is not on the march
+    (`stands_to_shoot`).
     **Notices** (since 2026-12-05): a company struck out of the view - "1ST MILITIA UNDER ATTACK",
     again only after 30 s unstruck (a lair found was told of too, "A LAIR FOUND", till 2026-12-08:
     taken out, the owner's - "to low level"); a click on one takes the

@@ -480,6 +480,19 @@ pub const IMMIGRATION_TICKS: u64 = 600;
 /// (Since 2026-12-03 both 1.4 times what they were, 4 and 1%: what the
 /// town's happiness drew, gone that day.)
 pub const IMMIGRANTS_PER_DAY: f32 = 5.6;
+/// Immigration rises after the first year (the owner, 2026-12-16: "after
+/// year one we want to increase the population gain by 10% the first six
+/// months ... the next six months of that year ... 20% from ... what we
+/// have right now. Then the year after that we do 30%"): the day's
+/// newcomers by half year - Y1's two, Y2's two - and IMMIGRATION_LATER
+/// from Y3 on. Immigration only, not births.
+pub const IMMIGRATION_BY_HALF_YEAR: [f32; 4] = [1.0, 1.0, 1.1, 1.2];
+pub const IMMIGRATION_LATER: f32 = 1.3;
+
+/// What the day's newcomers are multiplied by on `day` (IMMIGRATION_BY_HALF_YEAR).
+pub fn immigration_growth(day: u32) -> f32 {
+    IMMIGRATION_BY_HALF_YEAR.get((day / (YEAR_DAYS / 2)) as usize).copied().unwrap_or(IMMIGRATION_LATER)
+}
 pub const IMMIGRANTS_WAITING: f32 = 16.0;
 pub const GROUP_MIN: u32 = 4;
 
@@ -1515,6 +1528,26 @@ pub const HORSE_ARMOUR_TICKS: u32 = 3 * MAIL_TICKS;
 pub const BARDING_WOUNDS: u8 = 2;
 /// Riders in a company stand RIDER_ROOM times as far apart as men afoot.
 pub const RIDER_ROOM: f32 = 1.6;
+/// A move back (the owner, 2026-12-16: "When I move, I want it to move";
+/// `war::Back`): one behind a company - more than BACK_ANGLE's cosine off
+/// the way it faces - keeps its ranks as they are, never wheeling about
+/// through itself; within STEP_BACK px it steps back facing the dead at
+/// STEP_BACK_PACE of its pace. A FALL BACK runs at FALL_BACK_PACE of it,
+/// its soldiers hurrying, and a blow at one of them misses FALL_BACK_DODGE
+/// of the time.
+pub const BACK_ANGLE: f32 = -0.5;
+pub const STEP_BACK: f32 = 200.0;
+pub const STEP_BACK_PACE: f32 = 0.8;
+pub const FALL_BACK_PACE: f32 = 1.2;
+pub const FALL_BACK_DODGE: f32 = 0.5;
+/// A company in a fight faces the middle of the dead near it - those within
+/// a bow's reach of the nearest - and turns only when they are more than
+/// FACE_TURN's cosine off the way it faces (2026-12-16: it wheeled after
+/// the nearest one, a flanker swinging the whole line). A bowman with one
+/// of the dead in reach stands where he is and shoots while he is within
+/// BOW_LOOSE px of his place.
+pub const FACE_TURN: f32 = 0.82;
+pub const BOW_LOOSE: f32 = 48.0;
 /// Where the town reaches is worked out on squares of TOWN_SQUARE px
 /// (`Game::keep_town_reach`).
 pub const TOWN_SQUARE: usize = 64;

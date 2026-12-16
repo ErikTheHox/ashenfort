@@ -5547,6 +5547,9 @@ I want... horse cart to actually restocks armies in the field if they can access
 create a new tag V0.4.1
 and release it ofcource
   (Tagged v0.4.1 - the build wants `v` and Cargo.toml's version - released with its notes.)
+After year one we want to increase the population gain by... 10% the first six months. Then for the next six months of that year we want to increase it by 20% from now, or what we have right now. Then the year after that we do 30%.
+  What grows: Immigration only (Recommended)
+  After Y3: Stays +30% (Recommended)
 
 == Session 5b4e56ea (2026-12-16) ==
 in ashenfort. Troops should prefer to take a straightest route. That's what the user expects. They don't expect the army to take a road through the forest that they barely can see. Better to follow expectation than optimization for army movements, for the users army.
@@ -5561,6 +5564,15 @@ Stone Quarters will dedicate all their stone output until their upgrade is compl
   Yard stone: Used at once (Recommended)
   Hauled stone: No, quarry only (Recommended)
   Keep digging: Yes, until 80 (Recommended)
+Think out how to perform better movements for armies like We have in a game the game mode is more like we build lines But when we fall back from Nami, I'd rather have them fall back in stages or in groups or everyone at the same time but... Right now it feels stuttery. We need a better movement system, a more responsive one. research how other games with bat deformation handles it without actually feeling bad. I don't want realistic. I want just a good feeling. When I move, I want it to move. I want the army to fall back. We still need like small battle movements because this is gonna be... you will have like 10-20 NPCs in your group and you need to have to micromanage them. We need to have a real battle system, a real game system, how to handle it, how to move them back and make it feel interactive and good research how we can do this plan how we can do it and Come up with some solution and give me options
+are you working?
+Tell me what you actually think because from my point of view you just told me what I misspelled. You didn't start working. You didn't ask any questions. It's only after I... Are you working? You actually wrote something?
+  Scope: Fix feel + FALL BACK (Recommended)
+  Short back: Step back, face enemy (Recommended)
+  Retreat hit: Yes, a bit less (Recommended)
+Perfect angle is not always needed like the bow right now when an army engages Sometimes I've seen them have a 90 degrees angle attacking the enemy like the line It's not pointing at the enemy. The line is against the enemy. It's 90 degrees wrong. It's Mmm. The bowmen are sometimes frustrating with the current system. Even just a grouping of enemies and just, oh, we are closed. Just make them attack, make them shoot. don't keep formation might actually feel better than what we have right now.
+  Fall back to: Alt+right-click spot (Recommended)
+  Fight back: Only on forward moves (Recommended)
 
 == Session 01230e7c (2026-12-16) ==
 in ashefort: Patrol lines should be visible through a fog, they should always be above it because that's what the user placed. And it's not based on any knowledge.
@@ -6501,3 +6513,5 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-16 20:56 UTC  PR #444: REBUILD ALL in the F8 window - fires out, the fallen raised, the damaged mended, every site standing, for nothing
 2026-12-16 21:07 UTC  PR #445: Supply carts - a hauler takes a horse cart of arrows out to a company of bowmen in the field, half empty with no store near; it stands behind the line, the bowmen walk to it; sent only with the way clear, back once the dead come within a bow's range
 2026-12-16 21:38 UTC  PR #447: Version 0.4.1 - tagged v0.4.1, released with its notes
+2026-12-16 22:07 UTC  PR #449: More newcomers after the first year - 10% more in year 2's first half, 20% in its second, 30% from year 3 on; births as before
+2026-12-16 22:33 UTC  PR #451: Army moves at once and falls back - a move back keeps the ranks and their facing (a step back within 200 px, facing the dead), never stopping to fight back; FALL BACK with Alt + right click or its plank, running, half the blows missing; in a fight a company faces the middle of the dead, and bowmen with the dead in reach stand and shoot

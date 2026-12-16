@@ -159,6 +159,9 @@ pub enum Command {
     Order(u32, war::Order),
     /// A company to a point on the map, to stand there under its order.
     Move(u32, (f32, f32)),
+    /// A company falls back to a point (Alt with the right click): breaks
+    /// off, runs, and stands there facing the way it came (`Game::fall_back`).
+    FallBack(u32, (f32, f32)),
     /// A company to a point, drawn out in a line: so many across, facing
     /// the way given once there.
     Form(u32, (f32, f32), (f32, f32), u8),
@@ -2793,6 +2796,7 @@ impl Game {
             Command::Hire(garrison, size, arm) => self.hire(garrison, size, arm).map(|_| ()),
             Command::Order(company, order) => self.order_company(company, order),
             Command::Move(company, at) => self.move_company(company, at),
+            Command::FallBack(company, at) => self.fall_back(company, at),
             Command::Form(company, at, facing, rank) => self.form_company(company, at, facing, rank),
             Command::Target(company, dead) => self.target_company(company, dead),
             Command::Then(company, at) => self.then_company(company, at),
@@ -5206,7 +5210,7 @@ impl Game {
         self.settlers_due = 0.0;
         if self.hall_built() {
             let daily = IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE;
-            self.settlers_due = daily * IMMIGRATION_BY_SEASON[self.clock.season()];
+            self.settlers_due = daily * IMMIGRATION_BY_SEASON[self.clock.season()] * immigration_growth(self.clock.day());
         }
     }
 
