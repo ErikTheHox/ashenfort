@@ -5186,7 +5186,7 @@ impl Game {
         self.settlers_due = 0.0;
         if self.hall_built() {
             let daily = IMMIGRANTS_PER_DAY + self.pop as f32 * IMMIGRANT_SHARE;
-            self.settlers_due = daily * IMMIGRATION_BY_SEASON[self.clock.season()];
+            self.settlers_due = daily * IMMIGRATION_BY_SEASON[self.clock.season()] * immigration_growth(self.clock.day());
         }
     }
 

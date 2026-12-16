@@ -480,6 +480,19 @@ pub const IMMIGRATION_TICKS: u64 = 600;
 /// (Since 2026-12-03 both 1.4 times what they were, 4 and 1%: what the
 /// town's happiness drew, gone that day.)
 pub const IMMIGRANTS_PER_DAY: f32 = 5.6;
+/// Immigration rises after the first year (the owner, 2026-12-16: "after
+/// year one we want to increase the population gain by 10% the first six
+/// months ... the next six months of that year ... 20% from ... what we
+/// have right now. Then the year after that we do 30%"): the day's
+/// newcomers by half year - Y1's two, Y2's two - and IMMIGRATION_LATER
+/// from Y3 on. Immigration only, not births.
+pub const IMMIGRATION_BY_HALF_YEAR: [f32; 4] = [1.0, 1.0, 1.1, 1.2];
+pub const IMMIGRATION_LATER: f32 = 1.3;
+
+/// What the day's newcomers are multiplied by on `day` (IMMIGRATION_BY_HALF_YEAR).
+pub fn immigration_growth(day: u32) -> f32 {
+    IMMIGRATION_BY_HALF_YEAR.get((day / (YEAR_DAYS / 2)) as usize).copied().unwrap_or(IMMIGRATION_LATER)
+}
 pub const IMMIGRANTS_WAITING: f32 = 16.0;
 pub const GROUP_MIN: u32 = 4;
 
