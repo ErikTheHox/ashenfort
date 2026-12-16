@@ -5474,6 +5474,20 @@ impl Building {
         self.stored / SLOT_UNITS
     }
 
+    /// A stone quarry being upgraded, short of stone for it: where stone
+    /// stands in its upgrade's cost (`Building::up_goods`), and how much is
+    /// still wanting. Its own stone goes into it, all it digs till then, and
+    /// none is hauled to it (the owner, 2026-12-16: "Stone Quarters will
+    /// dedicate all their stone output until their upgrade is completed").
+    pub fn stone_for_upgrade(&self) -> Option<(usize, u32)> {
+        if self.kind() != Kind::Mine || !self.upgrading {
+            return None;
+        }
+        let cost = self.pose.upgrade_cost();
+        let k = cost.iter().position(|&(c, _)| c == Cargo::Stone)?;
+        Some((k, cost[k].1.saturating_sub(self.up_goods[k] as u32))).filter(|&(_, want)| want > 0)
+    }
+
     /// How much its yard holds before its workers stop and wait for
     /// carriers: a mine's MINE_YARD_SLOTS slots, anything else's MINE_SLOTS.
     pub fn yard_room(&self) -> u8 {

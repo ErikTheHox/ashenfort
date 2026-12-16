@@ -1998,7 +1998,8 @@ impl Game {
             // (A sulphur mine: no aim of the plan's - while the town holds
             // less sulphur than SULPHUR_KEEP.)
             Kind::SulphurMine => b.stored + b.dug < b.yard_room() && self.count(Cargo::Sulphur) < self.kept(Cargo::Sulphur, SULPHUR_KEEP),
-            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < b.yard_room() && plan::aim(b.kind()).is_some_and(|a| self.short_of(a)),
+            // (A stone quarry too while its upgrade wants stone, however much the town holds.)
+            Kind::Mine | Kind::CoalMine | Kind::IronMine => b.stored + b.dug < b.yard_room() && (plan::aim(b.kind()).is_some_and(|a| self.short_of(a)) || b.stone_for_upgrade().is_some()),
             Kind::Woodcutter => (b.planting && !b.trail.is_empty()) || (self.count(Cargo::Wood) < self.capacity(Cargo::Wood) && self.short_of(plan::Aim::Good(Cargo::Wood))),
             // (In winter there is nothing to gather.)
             // (A forager, hunter or dock, too, while the player's minimum
@@ -4191,12 +4192,20 @@ impl Game {
             b.dig -= 1.0;
             b.dug += 1;
             if b.dug >= MINE_BATCH {
-                b.stored += b.dug;
+                // (A stone quarry being upgraded: into its upgrade first, the
+                // rest into its yard - `Building::stone_for_upgrade`.)
+                let put = b.stone_for_upgrade().map_or(0, |(k, want)| {
+                    let put = want.min(b.dug as u32);
+                    b.up_goods[k] += put as u16;
+                    put
+                });
+                b.stored += b.dug - put as u8;
                 let ore = output_of(b).unwrap_or(Cargo::Stone);
                 b.count_made(ore, b.dug as u32);
                 b.dug = 0;
                 let b = &*b;
                 b.restamp(&mut self.world);
+                self.tally(Cargo::Stone, 0, put);
             }
         }
     }

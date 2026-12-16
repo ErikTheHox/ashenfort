@@ -618,7 +618,12 @@ Any mine can be upgraded on its card (since 2026-11-21; for 100 gold until 2026-
 **Upgrades** (since 2026-11-26, the owner: "materials, built like a site"). Pressing a mine's, a hauler's or (since 2026-12-06) a bridge's
 UPGRADE button orders it: the haulers carry its materials from the nearest stores to the building (kept
 apart there, not counted as town stock) - before any other load but a starred site's and the soldiers'
-(since 2026-11-30, the owner's: they went last of all, after every other load) - and once all are there up to three builders (`UPGRADE_BUILDERS`)
+(since 2026-11-30, the owner's: they went last of all, after every other load). **A stone quarry
+fills its own upgrade's stone** (since 2026-12-16, the owner: "Stone Quarters will dedicate all their
+stone output until their upgrade is completed ... filled automatically from the mine instantly"):
+the stone lying in its yard goes into it the moment it is ordered, up to the 80, and every batch dug
+after goes into it first, the rest to its yard, till the 80 are there. Its quarriers dig for it
+however much stone the town holds, and no stone is hauled to it - only its wood and bricks. Once all are there up to three builders (`UPGRADE_BUILDERS`)
 work it in - 2,400 ticks of work in all (`UPGRADE_WORK`; a bridge's by its length), as a roof is put on a house. The building goes
 on working meanwhile. Its card shows UPGRADING with the work as a bar, and BRINGING with what has come of
 what it takes while anything is still missing. Done, it is upgraded as before. Every upgrade takes at

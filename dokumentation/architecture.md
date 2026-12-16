@@ -2740,6 +2740,12 @@ two shades after, `world::stone_deck`), the rails, end posts and piers `M_STONE`
 `M_MORTAR`. A stone deck is a building material but a floor (`floor`) and a bridge's
 (`is_bridge`): the nav counts it as bridge, `World::pace_at` gives it `PAVED_PACE`, and the
 dead's `walled` lets them over it. Painted, a stone bridge has no strip: it is the frame's.
+A stone quarry's upgrade takes its stone from the quarry alone (since 2026-12-16):
+`Building::stone_for_upgrade` gives the place of stone in its cost and how much is still wanting
+while it is upgrading. `Game::upgrade` moves its yard's `stored` stone into `up_goods` at once;
+`dig` puts each batch into `up_goods` first and the rest into `stored`; `haul::supplies` asks no
+stone for it; `work_wanted` and `plan_places` keep its quarriers digging till it is filled, the
+town's stock aside. Each unit put in is tallied as used (`Game::tally`), as a hauled load is.
 A bridge may be placed over another: `can_place_over` takes the pixels of another bridge's
 footprint as nothing in the way, its posts, piers and stone included.
 
