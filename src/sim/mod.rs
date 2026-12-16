@@ -126,13 +126,15 @@ pub const SHELLS: &[Cargo] = if MAGIC { &[Cargo::FireShells, Cargo::ThunderShell
 /// What can be ordered at a building, in the order its card lists them
 /// (`Building::orders` by the same places): a carpenter's, a weaponsmith's
 /// and an arrowsmith's goods (owner, 2026-11-21); a black powder maker's, a
-/// cannon maker's and a bomb forge's (the owner, 2026-12-01).
+/// cannon maker's and a bomb forge's (the owner, 2026-12-01); a
+/// leatherworker's armour (the owner, 2026-12-16).
 pub fn order_goods(kind: Kind) -> &'static [Cargo] {
     match kind {
         Kind::Carpenter => &CARPENTRY,
         Kind::Weaponsmith => &WEAPONRY,
         Kind::Arrowsmith => &FLETCHING,
         Kind::Woodwright => &WOODWORK,
+        Kind::Leatherworker => &[Cargo::LeatherArmour],
         Kind::PowderMaker => &[Cargo::Powder],
         Kind::CannonMaker => &[Cargo::Cannons],
         Kind::BombForge => SHELLS,

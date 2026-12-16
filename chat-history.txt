@@ -5532,6 +5532,13 @@ not the green bars are the life bars i mean
 
 no the green bars are gone! in the video, yes hide the flags as well. do that for the pictures as well. start the start camera that is zoom in slightly more right so the wall is more visible and enemies run more into frame. auto merge covers teh site to
 
+== Session e4f7bd95 (2026-12-16) ==
+Let's work on Ashenfort. We need to start with the background of the start menu. The one when you double click the game and this is the menu that you land. You get the tone in the background. I want it to be like in the higher details. I think this is the lower quality right now that we had before. But we are now going to completely convert to the high quality version.
+  Scope: Title only, always (Recommended)
+  (Found: main paints the title already - PR #421 and #424, after the owner's last build (PR #418) and after v0.4.0, whose title is painted only with the setting on. Told to build main again; asked whether the title, drawn at 4 screen pixels a world pixel, should be finer. No change made.)
+We need a way to... Actually, we need a plus for the Leathersmith, so he can produce armor on order, like the rest of the weapon producers.
+After dragging a single bridge with the bridge tool, just disable the bridge tool because you most likely just wanted to build a single bridge.
+
 == Session 5b4e56ea (2026-12-16) ==
 in ashenfort. Troops should prefer to take a straightest route. That's what the user expects. They don't expect the army to take a road through the forest that they barely can see. Better to follow expectation than optimization for army movements, for the users army.
   Forests: Skirt woods slightly (Recommended)
@@ -6441,3 +6448,5 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-10 23:44 UTC  PR #429: The dusk attack for the website's top, painted - --film loop-dusk (the town film's battle in the evening's last light)
 2026-12-11 00:50 UTC  PR #430: Films without the companies' bars; the dusk loop near, fast and shaken, with an overview to end it
 2026-12-11 05:47 UTC  PR #431: No company flags in a film or a picture of the world; the dusk loop begins before the stakes
+2026-12-16 19:28 UTC  PR #432: The leatherworker takes orders - an ORDER row on its card for leather armour, made whatever the garrisons want
+2026-12-16 19:30 UTC  PR #433: One bridge laid, the bridge tool is put away
