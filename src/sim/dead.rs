@@ -3784,6 +3784,10 @@ impl Game {
                 if drill > 0.0 && self.rng.f32() < drill / (1.0 + drill) {
                     return;
                 }
+                // (A rider at the gallop is hard to land a blow on: GALLOP_GUARD.)
+                if self.soldiers[k].gallop && !giant && self.rng.f32() < GALLOP_GUARD {
+                    return;
+                }
                 // (Falling back, running: harder to hit - the owner, 2026-12-16.)
                 let company = self.soldiers[k].company;
                 if self.companies.iter().any(|c| c.id == company && c.marching && c.back == super::war::Back::Run) && self.rng.f32() < FALL_BACK_DODGE {

@@ -385,6 +385,7 @@ impl Game {
                     Cargo::Shields => (2, 1, 0),
                     Cargo::Bows => (2, 0, 0),
                     Cargo::Mail | Cargo::Swords => (0, 2, 1),
+                    Cargo::HorseArmour => (0, HORSE_ARMOUR_IRON, HORSE_ARMOUR_COAL),
                     Cargo::WoodArrows | Cargo::WoodSpears => (1, 0, 0),
                     Cargo::WoodShields => (2, 0, 0),
                     _ => (0, 0, 0),

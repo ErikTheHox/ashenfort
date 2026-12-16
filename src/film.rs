@@ -822,6 +822,7 @@ pub fn tune(args: &crate::headless::Args) {
 fn run(name: &str, stage: &mut Stage) -> std::io::Result<()> {
     match name {
         "check" => check(stage),
+        "raiders" => raiders(stage),
         "parts" => parts(stage),
         "promo" => stills(stage, true, true),
         "promo-town" => stills(stage, true, false),
@@ -830,8 +831,61 @@ fn run(name: &str, stage: &mut Stage) -> std::io::Result<()> {
         "war-giants" => war(stage, "war-giants", "giants", "A hundred giants", (1.0, 1.0, 1.5)),
         "loop-dusk" => dusk(stage),
         "war-town" => war(stage, "war-town", "town", "The dead are coming", (1.5, 1.0, 1.0)),
-        _ => Err(std::io::Error::other("no such film (check, parts, promo, promo-town, promo-war, war-star, war-giants, war-town, loop-dusk)")),
+        _ => Err(std::io::Error::other("no such film (check, raiders, parts, promo, promo-town, promo-war, war-star, war-giants, war-town, loop-dusk)")),
     }
+}
+
+/// Raiders at the nearest view (the owner, 2026-12-16): twenty, half their
+/// horses in horse armour, formed up on open grass, then charging through
+/// 120 skeletons and wheeling about - a picture before, in the charge, and
+/// as they turn, and the charge from afar (`raiders-*.png`).
+fn raiders(stage: &mut Stage) -> std::io::Result<()> {
+    use crate::sim::building::{Kind, Pose};
+    use crate::sim::dead::{DeadKind, Skeleton};
+    use crate::sim::war::{Arm, Order};
+    use crate::sim::Command;
+    let mut game = Game::with_world(crate::world::World::blank(2048), 5);
+    (game.autonomy, game.locks_off, game.camping) = (false, true, false);
+    let pose = |kind, x, y, dy| Pose { mirror: false, span: 0, kind, x, y, dx: 0.0, dy };
+    let none = |_| std::io::Error::other("no raiders");
+    game.place_built(pose(Kind::TownHall, 1000.5, 1024.5, 1.0)).map_err(none)?;
+    game.debug.instant_garrison = true;
+    let g = game.place_built(pose(Kind::Garrison, 920.5, 1124.5, -1.0)).map_err(none)?;
+    let c = game.apply(Command::Hire(g, 20, Arm::Raider)).and_then(|_| game.companies.last().map(|c| c.id).ok_or("")).map_err(none)?;
+    for s in game.soldiers.iter_mut().filter(|s| s.id % 2 == 0) {
+        s.barding = false;
+    }
+    game.apply(Command::Form(c, (1200.0, 1024.0), (1.0, 0.0), 10)).map_err(none)?;
+    promo::until(&mut game, 1, 0.45);
+    game.apply(Command::Order(c, Order::Attack)).map_err(none)?;
+    let at = |game: &Game| game.company(c).map_or((1200.0, 1024.0), |co| co.anchor);
+    let mut session = Box::new(Session::with_game(game, Camera { x: 1200.0, y: 1024.0, zoom: 1 }));
+    stage.picture(&mut session, (1230.0, 1024.0), Zoom::Close, "raiders-ready")?;
+    for k in 0..120 {
+        let (x, y) = (1290.0 + (k / 12) as f32 * 6.0, 990.0 + (k % 12) as f32 * 6.0);
+        session.game.skeletons.push(Skeleton::new(20_000 + k, x, y, DeadKind::Skeleton));
+    }
+    let charging = |game: &Game| game.company(c).is_some_and(|co| co.charge.is_some());
+    let mut ticks = 0;
+    while !charging(&session.game) && ticks < 600 {
+        session.game.tick();
+        ticks += 1;
+    }
+    for _ in 0..12 {
+        session.game.tick();
+    }
+    let view = at(&session.game);
+    stage.picture(&mut session, view, Zoom::Close, "raiders-charge")?;
+    stage.picture(&mut session, view, Zoom::Out(1), "raiders-far")?;
+    while charging(&session.game) && ticks < 1200 {
+        session.game.tick();
+        ticks += 1;
+    }
+    for _ in 0..20 {
+        session.game.tick();
+    }
+    let view = at(&session.game);
+    stage.picture(&mut session, view, Zoom::Close, "raiders-turn")
 }
 
 /// A look at the filming itself: the promotion town on its fifth day close

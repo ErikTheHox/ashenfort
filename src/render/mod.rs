@@ -3212,6 +3212,8 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut 
             Arm::Sword => ([150, 152, 160], [128 + tint, 50 + tint, 46], Kit::Sword),
             // The militia: bare-headed, in undyed homespun.
             Arm::Militia => ([104, 70, 42], [150 + tint, 132 + tint, 98], Kit::Spear(s.shield)),
+            // A raider: helmed, in a blue surcoat, on their horse (`horses_pass`).
+            Arm::Raider => ([150, 152, 160], [52 + tint, 70 + tint, 128], Kit::Sword),
         };
         // Armour over it: mail grey, leather brown.
         match s.armour {
@@ -3256,7 +3258,8 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut 
                     Kit::Bow => Act::Shoot,
                     _ => Act::Slash,
                 }
-            } else if walking.is_some() || s.up.is_some_and(|u| u.moving) {
+            } else if !s.arm.mounted() && (walking.is_some() || s.up.is_some_and(|u| u.moving)) {
+                // (A rider sits their horse: no stride.)
                 Act::Walk
             } else {
                 Act::Stand
@@ -3267,7 +3270,7 @@ fn soldiers_pass(game: &Game, cam: &Camera, time: f32, mut painted: Option<&mut 
             let (step, t) = if fighting { (1, 0.0) } else { (at as u32 % frames, at.fract()) };
             let cap = match s.arm {
                 Arm::Bow => Head::Hood,
-                Arm::Sword => Head::Helm,
+                Arm::Sword | Arm::Raider => Head::Helm,
                 Arm::Militia => Head::Hair,
             };
             put(Figure { face, act, step, head, body, load: None, lamp: false, kit }, cap, s.armour, t);
@@ -3946,6 +3949,27 @@ fn horses_pass(game: &Game, cam: &Camera, time: f32, dt: f32, gin: &mut Vec<f32>
             horse(frame, beasts.as_deref_mut(), hx, hy, along, id(b, k));
         }
     }
+    // A raider's horse, under them, turned as they are (`soldiers_pass`),
+    // in its horse armour if it has some.
+    let w = &game.world;
+    for s in game.soldiers.iter().filter(|s| s.arm.mounted() && s.visible() && w.inside(s.x as i32, s.y as i32)) {
+        if w.canopy[w.idx(s.x as usize, s.y as usize)] != 0 {
+            continue;
+        }
+        let toward = s.path.get(s.next).filter(|_| !s.drilling).copied().unwrap_or(s.look);
+        let (dx, dy) = (toward.0 - s.x, toward.1 - s.y);
+        let heading = if dx.hypot(dy) > 0.3 { dy.atan2(dx) } else { std::f32::consts::FRAC_PI_2 };
+        let pick = hash2(s.id, 0, 0x48);
+        match beasts.as_deref_mut() {
+            Some(out) => out.push(figure::Beast { x: s.x, y: s.y, heading, kind: figure::HORSE, pick: (pick >> 3 & 1) as u8, scale: 1.0, load: s.barding.then_some(BARDING), lift: 0.0, club: 0.0 }),
+            None => {
+                crate::render::horse(frame, cam, s.x, s.y, heading, 7.0);
+                if s.barding {
+                    sprite(frame, cam, s.x, s.y, heading, 3.5, |u, v| (u.abs() < 2.0 && v.abs() < 1.6).then_some(BARDING));
+                }
+            }
+        }
+    }
     // Horses on their way to where they are to be kept.
     // (Each its picture by where it set out from, for the whole way.)
     for h in &game.led {
@@ -4101,6 +4125,9 @@ fn steed(frame: &mut Frame, cam: &Camera, beasts: Option<&mut Vec<figure::Beast>
     }
 }
 
+/// The iron grey of a raider's horse armour (`Soldier::barding`).
+pub const BARDING: Rgb = [138, 142, 152];
+
 /// A horse from above, `len` pixels from nose to tail: the head and the dark
 /// mane down the neck, the body three wide, the tail.
 pub(crate) fn horse(frame: &mut Frame, cam: &Camera, x: f32, y: f32, heading: f32, len: f32) {
@@ -4183,6 +4210,7 @@ fn load_colour(cargo: Cargo, u: f32, v: f32) -> Rgb {
         Cargo::Crystals => lump([120, 184, 236], [52, 92, 168]),
         Cargo::RuneStones => lump([206, 58, 48], [120, 28, 30]),
         Cargo::ThunderShells => lump([34, 34, 40], [196, 52, 44]),
+        Cargo::HorseArmour => lump([150, 152, 160], [110, 72, 44]),
         Cargo::Iron => {
             if (u + 8.0).floor() as i32 % 3 == 0 { [96, 98, 108] } else { [168, 170, 180] }
         }

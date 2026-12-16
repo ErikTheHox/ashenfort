@@ -4971,7 +4971,9 @@ fn swords(args: &Args) {
     let env = |name: &str, or: u32| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
     let (men, dead, giants, crows, raw) = (env("AF_MEN", 60), env("AF_DEAD", 200), env("AF_GIANTS", 4), env("AF_CROWS", 0), env("AF_RAW", 0) != 0);
     let militia = std::env::var("AF_ARM").is_ok_and(|a| a == "militia");
-    let (arm, name) = if militia { (Arm::Militia, "militia") } else { (Arm::Sword, "swordsmen") };
+    // (AF_ARM=raider: raiders, the charge.)
+    let raider = std::env::var("AF_ARM").is_ok_and(|a| a == "raider");
+    let (arm, name) = if militia { (Arm::Militia, "militia") } else if raider { (Arm::Raider, "raiders") } else { (Arm::Sword, "swordsmen") };
     let size = 2048;
     let mut game = Game::with_world(World::blank(size), args.seed);
     (game.autonomy, game.locks_off) = (false, true);
@@ -4988,7 +4990,7 @@ fn swords(args: &Args) {
     }
     if raw {
         for s in game.soldiers.iter_mut() {
-            (s.armour, s.shield, s.trained) = (0, false, 0.0);
+            (s.armour, s.shield, s.trained, s.barding) = (0, false, 0.0, false);
         }
     }
     // (Under its order once it stands there; AF_LATE: attacking only with

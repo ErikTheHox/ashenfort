@@ -2515,6 +2515,15 @@ impl Painted {
             let k = BEAST + b.kind as usize * 2 + b.pick as usize;
             part(cell(k), (b.x + 0.6, b.y + 0.6), (side, side), b.heading, Color::new(0.0, 0.0, 0.0, 0.3));
             part(cell(k), (b.x, b.y), (side, side), b.heading, Color::new(light[0], light[1], light[2], 1.0));
+            // A raider's horse in horse armour (`load`): mail on its chest
+            // and over its croup, before and behind its rider (who covers
+            // its back).
+            if b.kind == figure::HORSE && b.load.is_some() {
+                let (ax, ay) = (b.heading.cos(), b.heading.sin());
+                for (a, turn) in [(0.24, 0.0), (-0.22, PI)] {
+                    part(cell(MAIL), (b.x + a * side * ax, b.y + a * side * ay), (side * 0.42, side * 0.42), b.heading + turn, lit);
+                }
+            }
         }
         for p in &renderer.figures {
             let Some(light) = light_at(p.x, p.y) else { continue };

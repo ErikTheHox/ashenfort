@@ -500,21 +500,46 @@ impl Session {
             let mut x = PANEL_PAD;
             let mut takes: Vec<(Cargo, u32)> = kit(arm).iter().map(|&(c, _)| (c, has(c))).collect();
             // (The hall's bowmen fill their quivers from the town's stores.)
-            if arm.bow() {
+            if arm.quiver() > 0 {
                 let arrows = |c: Cargo| if b.kind() == Kind::TownHall { has(c) } else { b.goods[c as usize] };
                 takes.push((Cargo::Arrows, Cargo::QUIVER.iter().map(|&c| arrows(c)).sum::<u32>() * ARROW_SHEAF));
             }
-            let at = y + (row_h - art::ICON) / 2;
+            // (A row too long for the panel - a raider's, with a horse -
+            // goes on below its HIRE, indented.)
+            let (top, room) = (y, PANEL_PAD + inner - hire - GAP);
+            let mut at = y + (row_h - art::ICON) / 2;
+            let mut wrap = |x: &mut i32, y: &mut i32, at: &mut i32, w: i32| {
+                if *x + w > room {
+                    *y += row_h + 2;
+                    (*x, *at) = (PANEL_PAD + 12, *y + (row_h - art::ICON) / 2);
+                }
+            };
             for (c, have) in takes {
-                let short = have < size as u32 * if c == Cargo::Arrows { ARROWS_CARRIED } else { 1 };
+                let short = have < size as u32 * if c == Cargo::Arrows { arm.quiver() } else { 1 };
                 let figure = have.to_string();
                 let w = art::ICON + 2 + text_width(&figure) + 8;
+                wrap(&mut x, &mut y, &mut at, w);
                 p.put(x, at, w, art::ICON, figure, if short { WARN } else { INK }, None, Look::Icon(c));
                 x += w;
             }
+            // A raider's horse: those waiting at the garrison, and the
+            // horse farms' beyond their breeding pair, to be led here.
+            if arm.mounted() {
+                let spare: u32 = game.buildings.iter().flatten().filter(|s| s.built && s.kind() == Kind::Stable).map(|s| s.horses.saturating_sub(crate::config::STABLE_KEEPS) as u32).sum();
+                let have = b.horses as u32 + spare;
+                let figure = have.to_string();
+                let w = art::TOP_ICON + 2 + text_width(&figure) + 8;
+                wrap(&mut x, &mut y, &mut at, w);
+                p.put(x, y + (row_h - LINE) / 2, w, LINE, figure, if have < size as u32 { WARN } else { INK }, None, Look::Pic(art::Pic::Horse));
+                if let Some(q) = p.pieces.last_mut() {
+                    q.tip = Some(format!("{have} HORSES FOR RAIDERS: AT THE GARRISON OR SPARE AT HORSE FARMS"));
+                }
+                x += w;
+            }
             let name = format!("> {}", arm.name());
+            wrap(&mut x, &mut y, &mut at, text_width(&name));
             p.put(x, y + (row_h - CHAR_H) / 2, text_width(&name), CHAR_H, name, INK, None, Look::Text);
-            p.put(PANEL_PAD + inner - hire, y + (row_h - PLANK_H) / 2, hire, PLANK_H, "HIRE".to_string(), INK, Some(ArmyAct::Hire(g, arm)), Look::Plank { chosen: false });
+            p.put(PANEL_PAD + inner - hire, top + (row_h - PLANK_H) / 2, hire, PLANK_H, "HIRE".to_string(), INK, Some(ArmyAct::Hire(g, arm)), Look::Plank { chosen: false });
             y += row_h + 2;
         }
         p.figure(PANEL_PAD, y, game.reserves().to_string(), DIM, Look::Pic(art::Pic::NoWork), format!("{} WITHOUT WORK, TO HIRE FROM", game.reserves()));
@@ -626,6 +651,7 @@ impl Session {
                 2 => add(Cargo::Mail, 1),
                 _ => {}
             }
+            add(Cargo::HorseArmour, s.barding as u32);
             add(Cargo::Arrows, s.iron_arrows as u32);
             add(Cargo::WoodArrows, s.arrows.saturating_sub(s.iron_arrows) as u32);
         }

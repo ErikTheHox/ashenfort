@@ -211,6 +211,9 @@ pub enum Cargo {
     /// A thunder shell: a fire shell with a rune stone in its heart, what a
     /// thunder mortar shoots (magic-plan.md).
     ThunderShells,
+    /// Iron and leather barding for a raider's horse (the owner, 2026-12-16):
+    /// three times mail's iron, coal and leather, at the weaponsmith's.
+    HorseArmour,
 }
 
 impl Cargo {
@@ -260,10 +263,11 @@ impl Cargo {
         Cargo::Crystals,
         Cargo::RuneStones,
         Cargo::ThunderShells,
+        Cargo::HorseArmour,
     ];
 
     /// Arms and armour, kept in the armory.
-    pub const ARMS: [Cargo; 10] = [Cargo::Bows, Cargo::Arrows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields];
+    pub const ARMS: [Cargo; 11] = [Cargo::Bows, Cargo::Arrows, Cargo::Shields, Cargo::LeatherArmour, Cargo::Mail, Cargo::Swords, Cargo::WoodArrows, Cargo::Bolts, Cargo::WoodSpears, Cargo::WoodShields, Cargo::HorseArmour];
 
     /// One of the black powder feature's goods (`config::BLACK_POWDER`):
     /// not shown while it is off.
@@ -308,7 +312,7 @@ impl Cargo {
             "FORAGE", "WOOD", "STONE", "COAL", "IRON INGOTS", "HEMP", "HONEY", "MEAT", "HIDES", "WHEAT", "FLOUR", "BREAD", "TOOLS", "YARN", "FISH", "POTATOES",
             "ALE", "HAY", "BARRELS", "CARTS", "HORSE CARTS", "BOWS", "ARROWS", "SHIELDS", "LEATHER ARMOUR", "IRON ARMOUR", "SWORDS", "WOODEN ARROWS", "IRON ORE", "LEATHER",
             "BOLTS", "WOOL", "COATS", "WARM COATS", "CLAY", "BRICKS", "WOODEN SPEARS", "WOODEN SHIELDS",
-            "SULPHUR", "BLACK POWDER", "CANNONS", "FIRE SHELLS", "CRYSTALS", "RUNE STONES", "THUNDER SHELLS",
+            "SULPHUR", "BLACK POWDER", "CANNONS", "FIRE SHELLS", "CRYSTALS", "RUNE STONES", "THUNDER SHELLS", "HORSE ARMOUR",
         ];
         NAMES[self as usize]
     }
@@ -655,7 +659,7 @@ pub fn output_of(b: &Building) -> Option<Cargo> {
         Kind::Carpenter => Some(b.making),
         // (Only ever arms: a smith that has made nothing yet holds the
         // default - barrels - which is never its.)
-        Kind::Weaponsmith => Some(b.making).filter(|c| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Mail)),
+        Kind::Weaponsmith => Some(b.making).filter(|c| matches!(c, Cargo::Shields | Cargo::Swords | Cargo::Mail | Cargo::HorseArmour)),
         Kind::Woodwright => Some(b.making).filter(|c| matches!(c, Cargo::WoodSpears | Cargo::WoodShields)),
         Kind::Arrowsmith => Some(b.making).filter(|c| matches!(c, Cargo::Bows | Cargo::Arrows | Cargo::WoodArrows | Cargo::Bolts)),
         Kind::Leatherworker => Some(b.making),
@@ -690,6 +694,7 @@ fn ordered(kind: Kind, to: Cargo) -> Recipe {
         Cargo::Bows => (Cargo::Wood, Cargo::Bows, 2, 1, BOW_TICKS),
         // Nothing is brought for armour: the iron and coal come from the stores.
         Cargo::Mail => (Cargo::Wood, Cargo::Mail, 0, 1, MAIL_TICKS),
+        Cargo::HorseArmour => (Cargo::Wood, Cargo::HorseArmour, 0, 1, HORSE_ARMOUR_TICKS),
         Cargo::Swords => (Cargo::Wood, Cargo::Swords, 0, 1, SWORD_TICKS),
         Cargo::WoodArrows => (Cargo::Wood, Cargo::WoodArrows, 1, 1, WOOD_ARROW_TICKS),
         Cargo::WoodSpears => (Cargo::Wood, Cargo::WoodSpears, 1, 1, WOOD_SPEAR_TICKS),
@@ -5781,6 +5786,7 @@ pub fn extras(to: Cargo) -> &'static [(Cargo, u32)] {
         Cargo::Arrows | Cargo::Bolts | Cargo::Shields => &[(Cargo::Iron, 1)],
         // (Mail's leather backing: since 2026-12-02, the owner's.)
         Cargo::Mail => &[(Cargo::Iron, 2), (Cargo::Coal, 1), (Cargo::Leather, MAIL_LEATHER)],
+        Cargo::HorseArmour => &[(Cargo::Iron, HORSE_ARMOUR_IRON), (Cargo::Coal, HORSE_ARMOUR_COAL), (Cargo::Leather, HORSE_ARMOUR_LEATHER)],
         Cargo::Swords => &[(Cargo::Iron, 2), (Cargo::Coal, 1)],
         Cargo::Iron => &[(Cargo::Coal, SMELT_BATCH as u32)],
         Cargo::Leather => &[(Cargo::Wood, 1)],

@@ -10,6 +10,34 @@ trained - raiders, cavalry, horse archers - their horses' pace and feed, the hor
 camps, and the chamber of war (its war panel is the left-hand WAR button). The army is
 swordsmen, bowmen and militia. The history below still speaks of them.
 
+**Raiders again since 2026-12-16** (the owner: "Let's reintroduce the horse raiders. This time
+they should be a heavy calorie ... Their main aim will be charge. They will fire a few arrows
+but ... weak ones ... they can be reinforced with horse armor. which cost two three times normal
+iron armor with leather of course They need a shield, they need a sword, they need a bow, they
+need arrows"). Heavy cavalry, hired at the garrison (a RAIDERS row beside swordsmen and bowmen):
+- **Kit:** a sword, a shield, a bow and a sheaf of arrows (20; stock moves by the sheaf), and a
+  horse. The horse farm's horses beyond its breeding pair are led to a garrison with raiders to
+  mount (`Game::raider_horses`), after the mines; the farm breeds while a garrison wants them.
+  No horse at the garrison, no raider. A recruit takes iron or mail as any soldier does.
+- **Horse armour** (3x mail: 6 iron, 3 coal, 6 leather, 12 hours at the weaponsmith): taken when
+  there is some, never needed; two more blows to fell its rider. Shown as mail on the horse's
+  chest and croup.
+- **Hay:** a horse eats 1 hay a day (from its camp's kitchen tent or the town's stores); fed, a
+  raider rides at 2x a soldier's pace and charges at 3x; unfed, at a soldier's pace.
+- **The charge** (`war::ride_charge`): on attack or guard, from 60 px off the company stands its
+  ground a moment and shoots (weak arrows, as wooden ones however tipped, a shot every 5 s - a bowman's every 2.5 -
+  60 % of a bow's reach), then rides straight through the dead to open ground 40 px past the
+  deepest of them, wheels about, stands a moment and charges back. Each rider strikes every one
+  of the dead it rides through for 3 (up to 2 a pass); at the gallop half the blows at it miss
+  (not a giant's). With no open ground beyond (hemmed in) they fight with the sword where they
+  stand. On HOLD they do not charge. Riders join only riders and do not go up on walls or man
+  towers; let go, a raider hands in the bow and the horse armour and the horse goes back to the
+  garrison.
+- **Measured** (`swords` scenario, `AF_ARM=raider`, 30 against 200 skeletons on attack): kitted and
+  drilled (mail, horse armour) 25 stand, all the dead slain (30 swordsmen: all fall, 65 slain);
+  raw (no armour, no horse armour, no drill) all fall, 74 slain (swordsmen: all fall, 19 slain).
+  Hemmed in against water (`tests/raiders.rs`), 20 kitted fell 192 of 200 and 4 stood.
+
 **One garrison since 2026-11-26** (the owner's): the bowmen's and the swordsmen's garrisons are
 one, the GARRISON (the swordsmen's look and picture). Its panel has one company size and a row
 for each troop, as a smith's recipe (since 2026-11-26, the owner: "have paths for the soldiers
