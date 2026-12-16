@@ -462,7 +462,13 @@ other castle-building games; the rules are our own.
     soldier's search finds, in order; with no way over at all it halts on its own bank, its march
     over there and its order (guard, hold, attack) taken up again (since
     2026-11-26: before, its middle went on over the water, its soldiers strung out round by the
-    bridge or left on the bank out of their places). A company goes at 90% of the pace of
+    bridge or left on the bank out of their places). **A company marches the straight way, not
+    by the roads** (since 2026-12-16, the owner: "troops should prefer to take a straightest
+    route ... better to follow expectation than optimization"): a road, a trail or a bridge is
+    no cheaper to it than grass - it marches no faster on one - so it never goes round by a road
+    through a wood the player barely sees. It still goes a little round a wood (dearer than
+    grass), and a trail in a wood that lies on its way draws it in. Lone soldiers walking
+    in town keep to the roads as villagers do. A company goes at 90% of the pace of
     its slowest (`COMPANY_PACE`; 80% till 2026-12-02, the owner's) - and keeps together (since
     2026-11-26, the owner's): while any soldier in sight is more than 16 px from their place it
     eases to 95% of that pace (`STRAGGLE_PACE`; 90% till 2026-12-02), and that soldier goes 20%
@@ -761,10 +767,18 @@ other castle-building games; the rules are our own.
     where it was heard) - the living within 300 px of that, then the building, which it sets alight
     and tears at - and once that is alight or gone, goes home and sleeps. Noise made in the safe
     circle, or for a building in it, is not heard. Free bands hear nothing. A crowd is loud: twenty
-    felling at once wake a lair within a minute.
+    felling at once wake a lair within a minute. A lair is riled only onto a building that stands
+    finished and is not alight (since 2026-12-16): riled at a site or at what burned already, it was
+    called off at the next look and riled again, and went to and fro at the edge of the woods; till
+    there is such a building, the unrest waits.
+  - **A lair's giants hold their ground** (since 2026-12-16, the owner: "we don't want giants to
+    move away from points that they are guarding like mines ... Not just a villager just shopping
+    wood. Only the foot soldiers should attack those people"): noise wakes them with the rest, but
+    they stay at the lair's middle while its skeletons, hounds and necromancer go; awake, a giant of
+    a lair goes for soldiers alone, never a villager. Soldiers within 100 px bring it out as before.
   - **Asleep** they stand still, are no war, and let villagers by. Towers and bows do not shoot at
     them. A soldier within 100 px of any of them wakes the whole lair. It goes for anyone within 300
-    px of it, then home to sleep; it never comes on to the town. Its necromancer raises the fallen
+    px of it (its giants for soldiers alone, since 2026-12-16), then home to sleep; it never comes on to the town. Its necromancer raises the fallen
     where they lie.
   - **Nothing is built within 80 px** of a lair (THE DEAD HOLD THIS GROUND), by the player or the
     villagers, and no newcomers camp there. A free band holds no ground (since 2026-12-06: till
@@ -941,7 +955,13 @@ other castle-building games; the rules are our own.
     giant walks through the gap, and so do the dead behind it. A building that is no wall, no
     tower of any kind, no garrison and not the town hall **it fells with one blow** (since 2026-11-29,
     the play tester: "giants hamaering any building non army or town hall, will be insta destroyed");
-    those take its eight, the town hall no faster than its two hours.
+    those take its eight, the town hall no faster than its two hours. **A site too** (since
+    2026-12-16, the owner: "the giants can't destroy a building that is during construction"): it
+    stood stuck before one for good; now one blow fells a house's site (a garrison's or a tower's its
+    eight), which leaves no shell and is marked out again once the dead are gone. **The blow lands
+    as the club comes down** (since 2026-12-16; the owner: "looks more like a speed attack, like
+    flash"): the giant stands while it swings, a third of its 5 seconds, and what it struck falls
+    then - till then it fell at the swing's start, on the move, before the club came down.
   - It tramples every tree in its way (since 2026-11-23, the owner's): a tree whose crown comes
     within 4 px of its feet goes down, the trunk left lying the way it went (a forester chops it
     up for wood), and no leaves are left under its feet - so a giant leaves a cut through a wood.

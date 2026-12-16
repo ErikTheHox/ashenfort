@@ -408,27 +408,38 @@ impl Game {
             return false;
         }
         let Some(&(p, b, _)) = near.min_by(|a, b| apart(a.0, l.at).total_cmp(&apart(b.0, l.at))) else { return false };
-        l.unrest = 0.0;
-        l.riled = b.or_else(|| {
-            let built = self.buildings.iter().enumerate().filter_map(|(i, b)| Some((i as u16, b.as_ref().filter(|b| b.built)?)));
-            built.min_by(|a, b| apart((a.1.pose.x, a.1.pose.y), p).total_cmp(&apart((b.1.pose.x, b.1.pose.y), p))).map(|(i, _)| i)
-        });
+        // (Only onto what stands finished and is not alight: riled at a
+        // site or at what burns already, it was called off at the next look
+        // and riled again, and went to and fro at the edge of the woods -
+        // 2026-12-16. Till there is one, the unrest waits.)
+        let fit = |bd: &Building| bd.built && bd.burning == 0;
+        let riled = match b {
+            Some(b) => self.buildings.get(b as usize).and_then(|bd| bd.as_ref()).filter(|bd| fit(bd)).map(|_| b),
+            None => {
+                let built = self.buildings.iter().enumerate().filter_map(|(i, b)| Some((i as u16, b.as_ref().filter(|b| fit(b))?)));
+                built.min_by(|a, b| apart((a.1.pose.x, a.1.pose.y), p).total_cmp(&apart((b.1.pose.x, b.1.pose.y), p))).map(|(i, _)| i)
+            }
+        };
+        if riled.is_none() {
+            return false;
+        }
+        (l.unrest, l.riled) = (0.0, riled);
         true
     }
 
     /// Each one awake of a lair, by id (`dead::Arrays::lairs`): the
     /// middle it keeps to - the lair's, where it makes for when out
-    /// wandering, or the building it is riled at - whether out, and that
-    /// building.
-    pub(super) fn lair_members(&self) -> std::collections::HashMap<u32, ((f32, f32), bool, Option<u16>)> {
+    /// wandering, or the building it is riled at - whether out, that
+    /// building, and the lair's own middle.
+    pub(super) fn lair_members(&self) -> std::collections::HashMap<u32, ((f32, f32), bool, Option<u16>, (f32, f32))> {
         let mut by = std::collections::HashMap::new();
         for l in &self.lairs {
             let riled = l.riled.and_then(|b| self.buildings.get(b as usize)?.as_ref().map(|bd| (b, (bd.pose.x, bd.pose.y))));
             for &id in &l.awake {
                 let one = match riled {
-                    _ if l.out.contains(&id) => (l.to, true, None),
-                    Some((b, at)) => (at, false, Some(b)),
-                    None => (l.at, false, None),
+                    _ if l.out.contains(&id) => (l.to, true, None, l.at),
+                    Some((b, at)) => (at, false, Some(b), l.at),
+                    None => (l.at, false, None, l.at),
                 };
                 by.insert(id, one);
             }

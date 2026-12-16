@@ -5541,11 +5541,25 @@ After dragging a single bridge with the bridge tool, just disable the bridge too
 It looks like there is ice on the lakes in... Autumn. Or late autumn? But there is no snow, so I don't want ice in autumn.
 
 == Session 5b4e56ea (2026-12-16) ==
+in ashenfort. Troops should prefer to take a straightest route. That's what the user expects. They don't expect the army to take a road through the forest that they barely can see. Better to follow expectation than optimization for army movements, for the users army.
+  Forests: Skirt woods slightly (Recommended)
+  Scope: Company marches only (Recommended)
   (Pasted: a letter from PlayDrop, testers of the web demo, 2026-12-10 - in Swedish: the title menu cannot be used without a mouse; Tab, Shift+Tab, the arrows, Enter and Space do nothing, NEW GAME gets no focus. They ask for NEW GAME focused when the menu shows in an empty game, Tab or the arrows between the live buttons, Enter to press, and the same up to START on the next page.)
   Scope: Title + New game (Recommended)
   First focus: First live button (Recommended)
   Focus look: From the start (Recommended)
   Reply: No reply now (Recommended)
+
+== Session 01230e7c (2026-12-16) ==
+in ashefort: Patrol lines should be visible through a fog, they should always be above it because that's what the user placed. And it's not based on any knowledge.
+  Which marks above the fog: All of them (Recommended)
+
+== Session 3ca5415d (2026-12-16) ==
+in ashenfort: I can see that the giants can't destroy a building that is during construction. And we don't want giants to move away from points that they are guarding like mines. We'd rather the only reason they should do it is because there is an Enemy soldier or something attacking them. Not just a villager just shopping wood. Only the foot soldiers should attack those people. And the giant's attack animation looks like a bashing speed attack. Might be because it's a building they can't attack or some other reason, but it looks more like a speed attack, like flash. like the hero flash
+  Giant at site: Fells it, re-marked (Recommended)
+  Lair giants: Soldiers near only (Recommended)
+  Giant swing: Blow lands as club falls (Recommended)
+  Lair back/forth: Yes, no stir onto burning/sites (Recommended)
 
 == What came of it: pull requests merged into main ==
 
@@ -6454,3 +6468,6 @@ lets make pigs and sheep move, sheep can stay close to eachother like a flock th
 2026-12-16 19:28 UTC  PR #432: The leatherworker takes orders - an ORDER row on its card for leather armour, made whatever the garrisons want
 2026-12-16 19:30 UTC  PR #433: One bridge laid, the bridge tool is put away
 2026-12-16 19:31 UTC  PR #434: Chat history - PR #433's line
+2026-12-16 19:42 UTC  PR #436: Patrol lines and flags above the fog - a whole mark drawn after the fog onto the painted world is no longer fogged
+2026-12-16 19:46 UTC  PR #437: Companies march the straight way, not round by the roads - a road, a trail or a bridge no cheaper to a marching company than grass; woods, water and walls as before; lone soldiers in town keep to the roads
+2026-12-16 19:48 UTC  PR #438: Giants hold their ground - a lair's giants stay on the ore they guard when noise sends the rest, and go for soldiers alone; a giant clubs a site down instead of standing stuck at it; its blow lands as the club comes down, the giant standing; a lair no longer stirred onto what burns already, to and fro

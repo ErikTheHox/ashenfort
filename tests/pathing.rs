@@ -686,6 +686,62 @@ fn a_company_goes_round_far_in_order() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// A road from the company's ground round to where it is sent - up 312 px,
+/// across and down again, `wide` px wide - on a map `size` across, the
+/// march `far` px:
+/// how far off the straight line the company's middle and any of its
+/// soldiers went, and whether it got there.
+fn march_by_a_road(size: usize, far: f32, wide: usize) -> (f32, f32, bool) {
+    let mut world = World::blank(size);
+    let end = 260 + far as usize;
+    let mut road = |x0: usize, x1: usize, y0: usize, y1: usize| {
+        for y in y0..y1 {
+            for x in x0..x1 {
+                world.ground[y * size + x] = G_ROAD;
+            }
+        }
+    };
+    road(280 - wide / 2, 280 + wide / 2, 200, 520);
+    road(280 - wide / 2, end + wide / 2, 200, 200 + wide);
+    road(end - wide / 2, end + wide / 2, 200, 520);
+    let mut game = Game::with_world(world, 3);
+    game.autonomy = false;
+    game.clock.tick = (DAY_TICKS as f32 * 0.3) as u64;
+    game.place_built(pose(Kind::TownHall, 150.5, 512.5, 1.0, 0.0)).unwrap();
+    let id = army(&mut game, 15, 0)[0];
+    morning(&mut game);
+    let to = (end as f32, 512.0);
+    game.apply(Command::Move(id, to)).unwrap();
+    let (mut middle, mut soldier) = (0.0f32, 0.0f32);
+    for _ in 0..(far * 2.0) as u32 + 1_000 {
+        game.tick();
+        let a = game.company(id).unwrap().anchor;
+        middle = middle.max((a.1 - 512.0).abs());
+        soldier = game.soldiers.iter().filter(|s| s.company == id).map(|s| (s.y - 512.0).abs()).fold(soldier, f32::max);
+        if (a.0 - to.0).hypot(a.1 - to.1) < 8.0 {
+            break;
+        }
+    }
+    let a = game.company(id).unwrap().anchor;
+    (middle, soldier, (a.0 - to.0).hypot(a.1 - to.1) < 8.0)
+}
+
+/// A company marches straight over the grass, not round by a road twice
+/// as long, as the player expects (the owner, 2026-12-16: "troops should
+/// prefer to take a straightest route"; it marches no faster on a road) -
+/// by its field (570 px), and beyond its field's reach by the search
+/// (`Game::way_on`, 3,000 px, the road 40 px wide, as wide as the search's
+/// blocks: its guess counts each step as grass, so it heads for the goal
+/// over the grass as it is). Its soldiers with it.
+#[test]
+fn a_company_marches_straight_not_round_by_a_road() {
+    for (size, far, wide) in [(SIZE, 570.0, 8), (4096, 3_000.0, 40)] {
+        let (middle, soldier, there) = march_by_a_road(size, far, wide);
+        assert!(there, "{far} px: there");
+        assert!(middle < 60.0 && soldier < 90.0, "{far} px: straight over the grass, the road 312 px off the line: its middle {middle} px off, a soldier {soldier}");
+    }
+}
+
 /// The dead crowd through the ridge's pass - forty, two giants, four
 /// hounds and six in armour - and come on to the town, none stuck.
 #[test]

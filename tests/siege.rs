@@ -118,6 +118,38 @@ fn a_giant_fells_a_house_in_one_blow_and_a_garrison_in_eight() {
     }
 }
 
+/// A giant's blow lands as its club comes down, the giant standing through
+/// the swing (the owner, 2026-12-16: struck at the swing's start, the house
+/// was gone before the club fell, and the giant on the move - "like the hero
+/// flash"); and it clubs a site down as it does a house - it stood stuck
+/// before one for good - which leaves no shell and is marked out again.
+#[test]
+fn a_giant_clubs_a_house_and_a_site_as_its_club_comes_down() {
+    for site in [false, true] {
+        let mut game = Game::with_world(World::blank(512), 7);
+        (game.autonomy, game.locks_off) = (false, true);
+        game.place_built(pose(Kind::TownHall, 256.0, 180.0)).unwrap();
+        let b = if site { game.place(pose(Kind::House, 256.0, 320.0)) } else { game.place_built(pose(Kind::House, 256.0, 320.0)) }.unwrap();
+        assert_eq!(game.buildings[b as usize].as_ref().unwrap().built, !site);
+        while game.dead_far.is_none() {
+            game.tick();
+        }
+        ring(&mut game, DeadKind::Giant, 1, (256.0, 380.0), 0.0);
+        let mut was = Vec::new();
+        let fell = (0..DAY_TICKS).find(|_| {
+            game.tick();
+            let g = &game.skeletons[0];
+            was.push((g.x, g.y));
+            game.buildings[b as usize].is_none()
+        });
+        assert!(fell.is_some(), "site {site}: clubbed down");
+        let g = &game.skeletons[0];
+        let stood = was.iter().rev().take(GIANT_SWING as usize / 3).all(|&p| p == (g.x, g.y));
+        assert!(g.striking && g.wait == GIANT_SWING - GIANT_SWING / 3 + 1 && stood, "site {site}: the blow as the club came down, standing: wait {}", g.wait);
+        assert_eq!((game.rebuilds.len(), game.ruins.len()), (1, !site as usize), "site {site}: marked out again, a shell only of what stood");
+    }
+}
+
 /// The town hall falls no sooner than two game hours after the first blow
 /// on it, however many tear at it - and the town falls with it: the game
 /// is over, the hall stands as it fell and takes no more.

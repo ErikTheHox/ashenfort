@@ -410,8 +410,9 @@ struct Arrays {
     packs: Vec<(u32, (f32, f32))>,
     /// Each one awake from a lair (`lair`), by id: the lair's middle - or,
     /// out wandering, where it makes for (`Lair::to`); riled, the building
-    /// it goes for (`Lair::riled`) - whether out, and the building riled at.
-    lairs: std::collections::HashMap<u32, ((f32, f32), bool, Option<u16>)>,
+    /// it goes for (`Lair::riled`) - whether out, the building riled at, and
+    /// the lair's own middle.
+    lairs: std::collections::HashMap<u32, ((f32, f32), bool, Option<u16>, (f32, f32))>,
     /// The living out of doors, by square, when the dead are many
     /// (`Living`).
     living: Option<Living>,
@@ -1637,8 +1638,12 @@ impl Game {
         }
         let necro = s.kind == DeadKind::Necromancer;
         // (One of a lair's, awake: the lair's middle.)
-        let lair = arrays.lairs.get(&s.id).map(|l| l.0);
-        let riled = arrays.lairs.get(&s.id).and_then(|l| l.2);
+        // (A lair's giant holds its ground: noise sends the rest of it,
+        // never the giant, which keeps to the lair's own middle - the owner,
+        // 2026-12-16.)
+        let held = s.kind == DeadKind::Giant;
+        let lair = arrays.lairs.get(&s.id).map(|l| if held { l.3 } else { l.0 });
+        let riled = arrays.lairs.get(&s.id).and_then(|l| l.2).filter(|_| !held);
         // (Out wandering: never into the safe circle - a lair woken by the
         // player's soldiers fights them wherever they stand.)
         let safe = self.safe_from().filter(|_| arrays.lairs.get(&s.id).is_some_and(|l| l.1));
@@ -1661,9 +1666,24 @@ impl Game {
         s.wait = s.wait.saturating_sub(1);
         // (A blade flashes past; a club is brought down over a third of the swing.)
         s.striking = s.wait > swing - if giant { GIANT_SWING / 3 } else { 6 };
+        // A giant stands while its club comes down, and the blow lands as it
+        // does (the owner, 2026-12-16: struck at the swing's start, what it
+        // hit was gone before the club fell, on the move - "like the hero
+        // flash").
+        if giant && s.striking {
+            if s.wait == swing - GIANT_SWING / 3 + 1 {
+                self.giant_blow(s, reach, lair.is_some());
+            }
+            return;
+        }
         // (A necromancer fights no one; the bloated go for walls, not people.)
         if (self.clock.tick + s.id as u64).is_multiple_of(10) && !necro && s.kind != DeadKind::Bloated {
             s.prey = self.nearest_prey(s.x, s.y, if lair.is_some() { LAIR_SIGHT } else if hound { HOUND_SIGHT } else { SKELETON_SIGHT }, arrays.living.as_ref(), lair.is_some(), safe);
+            // (A lair's giant goes for soldiers alone: villagers at work by
+            // it are its skeletons' - the owner, 2026-12-16.)
+            if giant && lair.is_some() && matches!(s.prey, Prey::Villager(_)) {
+                s.prey = Prey::None;
+            }
         }
         let at = match s.prey {
             Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
@@ -1697,7 +1717,10 @@ impl Game {
             if d <= reach {
                 if s.wait == 0 {
                     s.wait = swing;
-                    self.strike(s.prey, s.kind, lair.is_some());
+                    // (A giant's lands as its club comes down: `giant_blow`.)
+                    if !giant {
+                        self.strike(s.prey, s.kind, lair.is_some());
+                    }
                 }
                 return;
             }
@@ -1759,13 +1782,8 @@ impl Game {
                     None => (b.pose.x, b.pose.y),
                 });
                 if s.wait == 0 {
+                    // (The blow lands as the club comes down: `giant_blow`.)
                     s.wait = swing;
-                    // (One blow fells what is no work, no soldiers'
-                    // building and not the hall: a play tester,
-                    // 2026-11-29 - "giants hamaering any building non
-                    // army or town hall, will be insta destroyed".)
-                    let stout = self.buildings[b as usize].as_ref().is_some_and(|b| b.kind().laid() || stout(b.kind()) || b.kind() == Kind::TownHall);
-                    self.batter(b, if stout { GIANT_BLOW } else { 1.0 });
                 }
                 return;
             }
@@ -3212,10 +3230,13 @@ impl Game {
         let Some(Some(bd)) = self.buildings.get_mut(b as usize) else { return };
         if !bd.kind().laid() {
             if bd.progress == 0 {
-                let pose = bd.pose;
+                let (pose, built) = (bd.pose, bd.built);
                 if self.bulldoze(pose.x, pose.y).is_ok() {
                     self.smashed += 1;
-                    self.leave_ruin(pose);
+                    // (A site clubbed down leaves no shell: none stood.)
+                    if built {
+                        self.leave_ruin(pose);
+                    }
                     // (Marked out again when the dead are gone, as one
                     // burnt down is.)
                     self.rebuilds.push(pose);
@@ -3475,6 +3496,27 @@ impl Game {
 
     /// A step straight toward `to` - or, with a wall in the way, along it.
     /// False if it cannot move at all.
+    /// A giant's club comes down: on whom it swung at, if still within
+    /// `reach`, else on the building beside it - one blow felling what is
+    /// no work, no soldiers' building and not the hall (a play tester,
+    /// 2026-11-29: "giants hamaering any building non army or town hall,
+    /// will be insta destroyed"), a site too; those an eighth. Nothing
+    /// there, it falls on nothing.
+    fn giant_blow(&mut self, s: &Skeleton, reach: f32, wild: bool) {
+        let at = match s.prey {
+            Prey::Villager(id) => self.npcs.iter().find(|n| n.id == id && n.visible()).map(|n| (n.x, n.y)),
+            Prey::Soldier(id) => self.soldiers.iter().find(|m| m.id == id && m.visible()).map(|m| (m.x, m.y)),
+            Prey::Cart(_) | Prey::None => None,
+        };
+        if at.is_some_and(|(px, py)| (px - s.x).hypot(py - s.y) <= reach) {
+            return self.strike(s.prey, s.kind, wild);
+        }
+        if let Some(b) = self.building_beside(s.x, s.y, true) {
+            let stout = self.buildings[b as usize].as_ref().is_some_and(|b| b.kind().laid() || stout(b.kind()) || b.kind() == Kind::TownHall);
+            self.batter(b, if stout { GIANT_BLOW } else { 1.0 });
+        }
+    }
+
     fn shamble(&self, s: &mut Skeleton, to: (f32, f32)) -> bool {
         let (dx, dy) = (to.0 - s.x, to.1 - s.y);
         let d = dx.hypot(dy).max(0.01);
@@ -3593,7 +3635,9 @@ impl Game {
         const WAYS: [(f32, f32); 8] = [(1.0, 0.0), (0.7, 0.7), (0.0, 1.0), (-0.7, 0.7), (-1.0, 0.0), (-0.7, -0.7), (0.0, -1.0), (0.7, -0.7)];
         let (reaches, ways): (&[f32], &[(f32, f32)]) = if giant { (&[3.0, GIANT_REACH], &WAYS) } else { (&[STRIKE_REACH + 1.0], &[WAYS[0], WAYS[2], WAYS[4], WAYS[6]]) };
         let breaks = |b: &Building| match (giant, b.kind().laid() && !b.built) {
-            (true, _) => !matches!(b.kind(), Kind::Moat | Kind::Stakes) && b.progress > 0 && (b.kind().laid() || tears(b)),
+            // (A giant clubs a site down too, however little of it is up:
+            // it stood stuck before one for good - the owner, 2026-12-16.)
+            (true, _) => !matches!(b.kind(), Kind::Moat | Kind::Stakes) && (b.progress > 0 && (b.kind().laid() || tears(b)) || !b.built && !b.kind().laid()),
             // (A skeleton tears down a wall going up, and a gatehouse
             // standing; and tears at what stands finished - what will
             // burn, and the town hall - alight or not.)

@@ -1431,7 +1431,18 @@ impl Field {
 /// and no division per cell; the same directions as before, cell for cell,
 /// 2026-11-21: `tests/field_speed.rs`.)
 pub fn build_field(cost: &[u8], n: usize, goal: (usize, usize), radius: Option<usize>) -> Field {
+    build_field_floored(cost, n, goal, radius, 0)
+}
+
+/// As `build_field`, every open cell costing at least `floor`: a company's
+/// march, with `floor` COST_GRASS, goes the straight way rather than by a
+/// road - it marches no faster on one (the owner, 2026-12-16: "troops
+/// should prefer to take a straightest route").
+pub fn build_field_floored(cost: &[u8], n: usize, goal: (usize, usize), radius: Option<usize>, floor: u8) -> Field {
     let mut work = FieldWork::new(cost, n, goal, radius);
+    if floor > 0 {
+        work.local.iter_mut().filter(|c| **c > 0).for_each(|c| *c = (*c).max(floor));
+    }
     work.work(usize::MAX);
     work.field()
 }

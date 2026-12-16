@@ -3177,6 +3177,11 @@ the last open ground before it, so nobody is sent round a river or a block of ho
 25 px from the rest (before, the nearest open cell to it, which could be across the water). A company's own
 field (`advance`) reaches as far as it is going (`COMPANY_FIELD_CELLS` to `COMPANY_FIELD_MAX`
 cells either way) and is made afresh when the dead have moved an eighth of the way, or four cells.
+It is made over `Nav::wade` with every open cell costing at least `COST_GRASS`
+(`nav::build_field_floored`; since 2026-12-16, the owner's: "troops should prefer to take a
+straightest route"): a road, worn ground or a bridge is no cheaper to it than grass - it marches
+no faster on one - so it goes the straight way, not round by a road through a wood. A wood, a
+field, water and walls cost it as before. Lone soldiers walking in town keep to the roads.
 Where the field is made but does not reach the company's middle (the way round goes further out
 than it), `Game::way_on` steps the middle along the cells of a search to the goal (`Nav::search`,
 `SOLDIER_SEARCH_CELLS`, as a soldier's way round: `Company::way`, not saved); a search that finds
@@ -3241,7 +3246,8 @@ dead's route) is laid over the ground fogged first on the processor (`Frame::fog
 `fog_pass` reads them), so out of sight it shows no unfogged ground - else it would show the land
 unexplored. (A see-through blend onto a painted hole stays see-through and is fogged with the
 painting under it: up to 23 of 255 darker out of sight than on the processor, and gone on land not
-explored. Only in the painted look, a test.) The magnified view's copy keeps the mark and the
+explored. Only in the painted look, a test.) A whole blend after the fog (alpha 256: a flag, a company's way) is laid as `put` lays
+it, marked, onto a hole too: what the player placed shows above the fog wherever it is. The magnified view's copy keeps the mark and the
 squares (`world.after`, `world.fog`: `FogAt::finer`).
 `--cpu-fog` draws it on the processor as before, to compare; the headless pictures and the
 tests always do (no window), but for `--scenario frames`, which times the window's loop and
