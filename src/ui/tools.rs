@@ -3,7 +3,8 @@
 //! and the screen, the time a frame takes, the town and the map - what the
 //! game does not hold handed over by the window each frame (`Figures`).
 //! AUDIO is the sound list (`sounds`). COMMANDS has the switches -
-//! instant build, instant garrison, and whether the dead come on their own.
+//! instant build, instant garrison, and whether the dead come on their own -
+//! and a button that rebuilds every building at once.
 //! ENEMIES spawns a wave: one of the default waves, listed with the day
 //! each is due and what it would bring to the town as it stands, or the
 //! player's own, its figures typed into a row of fields below the list;
@@ -69,6 +70,8 @@ pub enum ToolHit {
     Tab(Tab),
     /// A switch of COMMANDS (`SWITCHES`).
     Switch(usize),
+    /// COMMANDS' REBUILD ALL (`Game::rebuild_all`).
+    Rebuild,
     /// A page of the default waves back or on.
     Page(i32),
     /// Spawns a default wave (the first is 1).
@@ -87,6 +90,8 @@ const SWITCHES: [(&str, &str); 4] = [
     ("THE DEAD COME ON THEIR OWN", "THEIR WAVES ON THEIR DAYS. OFF: ONLY WAVES SPAWNED BY HAND"),
     ("FOG OF WAR", "THE DEAD SEEN ONLY NEAR YOUR OWN. OFF: THE WHOLE MAP SEEN"),
 ];
+/// COMMANDS' button under the switches, and what it does.
+const REBUILD: (&str, &str) = ("REBUILD ALL", "FIRES OUT, RUINS RAISED, SITES BUILT: AT ONCE, FOR NOTHING");
 const MARKED: &str = "DEBUG TOOLS USED: THIS TOWN'S FALL IS KEPT OUT OF THE TABLE";
 const UNMARKED: &str = "USING ONE KEEPS THIS TOWN'S FALL OUT OF THE TABLE";
 const HINT: &str = "CLICK A FIGURE TO TYPE IT. A WAVE RISES AT THE MAP'S EDGE";
@@ -132,6 +137,8 @@ pub struct Tools {
     pub side: Side,
     /// What the last spawn did, or why it could not.
     pub note: String,
+    /// What the last REBUILD ALL did.
+    rebuilt: Option<u32>,
     /// Where the window was dragged to, and where it is held while dragged.
     at: Option<(i32, i32)>,
     grab: Option<(i32, i32)>,
@@ -152,8 +159,8 @@ impl Tools {
 
     /// COMMANDS' size.
     fn commands_size() -> (i32, i32) {
-        let lines = SWITCHES.iter().flat_map(|s| [s.0, s.1]).chain([MARKED, UNMARKED]);
-        (2 * PAD + 14 + lines.map(text_width).max().unwrap_or(0), 2 * PAD + STRIP + SWITCHES.len() as i32 * SWITCH_ROW + CHAR_H + 5)
+        let lines = SWITCHES.iter().flat_map(|s| [s.0, s.1]).chain([REBUILD.1, MARKED, UNMARKED]);
+        (2 * PAD + 14 + lines.map(text_width).max().unwrap_or(0), 2 * PAD + STRIP + (SWITCHES.len() as i32 + 1) * SWITCH_ROW + CHAR_H + 9)
     }
 
     /// ENEMIES' columns: how wide the wave's name, its day, and each figure.
@@ -241,6 +248,11 @@ impl Tools {
         (x + PAD, y + PAD + STRIP + k as i32 * SWITCH_ROW, w - 2 * PAD, SWITCH_ROW - 2)
     }
 
+    /// COMMANDS: the REBUILD ALL button, under the switches.
+    fn rebuild((x, y, ..): Rect) -> Rect {
+        (x + PAD, y + PAD + STRIP + SWITCHES.len() as i32 * SWITCH_ROW, text_width(REBUILD.0) + 10, TAB_H)
+    }
+
     /// ENEMIES: where its parts are, the list `n` rows long.
     fn enemies(&self, (x, y, ..): Rect, n: usize) -> Parts {
         let [wave, day, figure] = Self::columns();
@@ -275,6 +287,7 @@ impl Tools {
             Tab::Audio => None,
             _ if on(close_spot(x, y, w)) => Some(ToolHit::Close),
             Tab::Stats => None,
+            Tab::Commands if on(Self::rebuild(panel)) => Some(ToolHit::Rebuild),
             Tab::Commands => (0..SWITCHES.len()).find(|&k| on(Self::switch(panel, k))).map(ToolHit::Switch),
             Tab::Enemies => {
                 let n = Self::rows(fh);
@@ -307,6 +320,7 @@ impl Tools {
             ToolHit::Close => Some(mid(close_spot(x, y, w))),
             ToolHit::Tab(tab) => TABS.iter().position(|t| t.0 == tab).map(|k| mid(Self::tabs(panel)[k])),
             ToolHit::Switch(k) => Some(mid(Self::switch(panel, k))),
+            ToolHit::Rebuild => Some(mid(Self::rebuild(panel))),
             ToolHit::Page(d) => Some(mid(p.arrows[(d > 0) as usize])),
             ToolHit::Wave(wave) => (wave as usize).checked_sub(1 + self.page * n).filter(|&k| k < n).map(|k| mid((x + PAD, p.list + k as i32 * ROW, BUTTON, BUTTON))),
             ToolHit::Figure(k) => Some(mid(p.field(k))),
@@ -399,6 +413,7 @@ impl Tools {
                 }
                 game.debug.used = true;
             }
+            Some(ToolHit::Rebuild) => self.rebuilt = Some(game.rebuild_all()),
             Some(ToolHit::Page(d)) => self.turn(d, fh),
             Some(ToolHit::Wave(wave)) => self.spawn(game, game.wave_as_due(wave), &format!("WAVE {wave}")),
             Some(ToolHit::Own) => self.spawn(game, RaidMix::of(self.own), "YOUR OWN WAVE"),
@@ -472,8 +487,12 @@ impl Tools {
                     text(ui, rx + 14, ry + (10 - CHAR_H) / 2, name, ink);
                     text(ui, rx + 14, ry + 11, what, dim);
                 }
+                let r @ (rx, ry, ..) = Self::rebuild(panel);
+                button(ui, r, REBUILD.0, false);
+                let done = self.rebuilt.map(|n| format!("{n} BUILDINGS PUT RIGHT"));
+                text(ui, rx, ry + 13, done.as_deref().unwrap_or(REBUILD.1), if done.is_some() { ink } else { dim });
                 let (line, colour) = if game.debug.used { (MARKED, art::pal::WARNING) } else { (UNMARKED, dim) };
-                text(ui, x + PAD, y + PAD + STRIP + SWITCHES.len() as i32 * SWITCH_ROW, line, colour);
+                text(ui, x + PAD, y + PAD + STRIP + (SWITCHES.len() as i32 + 1) * SWITCH_ROW + 4, line, colour);
             }
             Tab::Enemies => {
                 let n = Self::rows(fh);

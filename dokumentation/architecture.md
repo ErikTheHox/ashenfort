@@ -97,6 +97,10 @@ and, for the dead on their own, `Game::raids`.
   so what the villagers found, which never comes through `apply`, is untouched. An arrow
   supply so finished is stocked (`stock_supply`: `put` to its room, the bolts `put_over`, both
   tallied as made, so the count holds).
+- *Rebuild all* is `rebuild_all()`: fires out (`burning`, `quench` 0; the charred restamped whole),
+  `rebuilds` drained through `place_with` with their ruins cleared (as `settle` marks them), the
+  hurt given their whole `progress`, then every site - a non-store's build goods there set to 0,
+  out of the count already - `finish`ed.
 - *Instant garrison* is `fill_now(k)`, called at the end of `hire`, `rehire` and `set_crew`:
   soldiers made from nothing (`Soldier::fresh`, the next villager's id, an age from `grown`)
   in `Duty::Garrison`, enrolled; `call_out` brings them out of the door like any others.

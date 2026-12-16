@@ -136,6 +136,60 @@ impl Game {
         }
     }
 
+    /// Rebuild all (the owner, 2026-12-16: "a button in the F8 window for
+    /// instant rebuild all buildings"; all the dead broke, and every site):
+    /// fires put out, what they charred whole again; what fell or burnt
+    /// down marked out again where it stood, its ruin cleared (as `settle`
+    /// marks it); what is damaged mended; then every site - those, the
+    /// breaches in the walls, the player's and the villagers' own - stands
+    /// at once, for nothing (what was carried to a site is used up). How
+    /// many buildings it put right.
+    pub fn rebuild_all(&mut self) -> u32 {
+        let mut done = 0;
+        let mut charred = Vec::new();
+        for (i, b) in self.buildings.iter_mut().enumerate() {
+            if let Some(b) = b.as_mut().filter(|b| b.burning > 0) {
+                (b.burning, b.quench) = (0, 0);
+                charred.push(i as u16);
+            }
+        }
+        for pose in std::mem::take(&mut self.rebuilds) {
+            self.ruins.retain(|(p, _)| (p.x, p.y, p.kind) != (pose.x, pose.y, pose.kind));
+            let _ = self.place_with(pose, None, None);
+        }
+        for i in 0..self.buildings.len() {
+            let Some(b) = self.buildings[i].as_mut().filter(|b| b.hurt() || charred.contains(&(i as u16))) else { continue };
+            let work = b.pose.build_work();
+            (b.progress, b.mend) = (work, 0);
+            if charred.contains(&(i as u16)) {
+                let (pose, style, heat) = (b.pose, b.style, b.heat);
+                match b.line.as_deref() {
+                    Some(p) => p.stamp(&mut self.world, 1.0),
+                    None => pose.stamp(&mut self.world, style, 1.0, 0),
+                }
+                if heat > 0 {
+                    pose.set_heat(&mut self.world, heat);
+                }
+            }
+            done += 1;
+        }
+        for i in self.sites.clone() {
+            if !self.keeps_stock(i)
+                && let Some(b) = self.buildings[i as usize].as_mut()
+            {
+                for (c, _) in b.pose.build_costs() {
+                    b.goods[c as usize] = 0;
+                }
+            }
+            self.finish(i);
+            done += 1;
+        }
+        if done > 0 {
+            self.debug.used = true;
+        }
+        done
+    }
+
     /// An arrow supply filled from nothing (the owner, 2026-11-29: "if i
     /// build an arrow storage in instant build auto fill it with arrows and
     /// bolts"): iron-headed arrows to its room, and INSTANT_BOLTS bolts set

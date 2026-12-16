@@ -321,3 +321,33 @@ fn opening_the_debug_tools_fills_every_towers_ammunition() {
     assert!(game.debug.used, "the game is marked");
     assert_eq!(game.fill_tower_ammo(), 0, "full already: nothing more");
 }
+
+#[test]
+fn rebuild_all_puts_right_all_the_dead_broke_and_stands_every_site() {
+    let (mut game, _) = town(512);
+    let house = |game: &mut Game, x: f32| game.place_built(pose(Kind::House, x, 150.0, 0.0, 1.0)).unwrap();
+    let (damaged, burning, fallen) = (house(&mut game, 110.0), house(&mut game, 210.0), house(&mut game, 310.0));
+    game.batter(damaged, 0.4);
+    game.buildings[burning as usize].as_mut().unwrap().burning = 1;
+    game.batter(fallen, 1.0);
+    assert!(game.buildings[fallen as usize].is_none() && game.rebuilds.len() == 1 && game.ruins.len() == 1, "the third house fell to a ruin");
+    // A wall's section knocked down: a breach; and a site the villagers marked.
+    game.debug.instant_build = true;
+    game.apply(Command::PlaceLine(Kind::StoneWall, (120.0, 420.0), None, (400.0, 420.0), false)).unwrap();
+    game.debug.instant_build = false;
+    let section = game.buildings.iter().position(|b| b.as_ref().is_some_and(|b| b.kind() == Kind::StoneWall)).unwrap() as u16;
+    game.batter(section, 1.0);
+    game.place(pose(Kind::House, 120.0, 320.0, 0.0, 1.0)).unwrap();
+    assert_eq!(game.sites.len(), 2, "the breach and the house are sites");
+    let (wood, stone) = (game.count(Cargo::Wood), game.count(Cargo::Stone));
+
+    let done = game.rebuild_all();
+    assert!(done >= 5, "{done} put right");
+    assert!(game.sites.is_empty() && game.rebuilds.is_empty() && game.ruins.is_empty(), "no site, nothing to rebuild, no ruin left");
+    for b in game.buildings.iter().flatten() {
+        assert!(b.built && b.burning == 0 && b.progress == b.pose.build_work(), "{:?} whole", b.kind());
+    }
+    assert_eq!(built(&game, Kind::House), (4, 0), "the three houses and the villagers' site stand");
+    assert_eq!((game.count(Cargo::Wood), game.count(Cargo::Stone)), (wood, stone), "for nothing");
+    assert!(game.debug.used, "the game is marked");
+}
