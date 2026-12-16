@@ -5561,6 +5561,9 @@ in ashenfort: I can see that the giants can't destroy a building that is during 
   Giant swing: Blow lands as club falls (Recommended)
   Lair back/forth: Yes, no stir onto burning/sites (Recommended)
 We need a clearer. indication if a building has been damaged. So some icon in the view and smoke should be disabled because that's an indication of an active building. We want it to be repaired by anyone. It should be a high priority So they don't lay around like they do right now. I have a soulful mind that will never ever be repaired At least it's gone two days.
+  Damage icon: Sign + bar, always (Recommended)
+  While damaged: Stops until mended (Recommended)
+  Repair: Anyone, before sites (Recommended)
 
 == What came of it: pull requests merged into main ==
 

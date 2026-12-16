@@ -42,11 +42,9 @@ impl Building {
 
 impl Game {
     /// Sets `n` of a good down at building `i` for its mending, as much as it
-    /// takes while a mason stands to do it; says how much that was.
+    /// takes; says how much that was. (Anyone mends since 2026-12-16, the
+    /// owner's: till then only while a mason stood to do it.)
     pub(super) fn set_down_to_mend(&mut self, i: u16, cargo: Cargo, n: u32) -> u32 {
-        if self.built_of(Kind::Mason).next().is_none() {
-            return 0;
-        }
         let Some(Some(b)) = self.buildings.get_mut(i as usize) else { return 0 };
         let put = n.min(b.mend_needs(cargo));
         if let Some((_, cost)) = b.kind().mended_with().filter(|_| put > 0) {
