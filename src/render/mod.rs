@@ -262,6 +262,14 @@ impl Frame {
         if a == 0 {
             return;
         }
+        // Whole, after the fog: laid as `put` lays it, marked, so the window
+        // does not fog it - on a hole of a hollow frame too, where it was laid
+        // unmarked and the window greyed or blacked it out (the owner,
+        // 2026-12-16: the patrol line and the flags "should always be above
+        // it because that's what the user placed").
+        if a >= 256 && self.after {
+            return self.put(x, y, c);
+        }
         // (Onto a hole of a hollow frame: the light there kept, `under`.)
         if !self.under.is_empty() {
             let (x0, y0, x1, y1) = self.clip;
@@ -4497,6 +4505,13 @@ mod tests {
         let mixed: [u8; 3] = std::array::from_fn(|k| ((ground[k] as u32 * 128 + [200, 0, 0][k] * 128) >> 8) as u8);
         assert_eq!(f.px[1], [10, 20, 30, AFTER_FOG], "a put after it: marked, as drawn");
         assert_eq!(f.px[0], [mixed[0], mixed[1], mixed[2], AFTER_FOG], "a blend after it: over the ground fogged, marked");
+        // Painted, a whole mark (a flag, the patrol line) blended onto a
+        // hole: marked too, above the fog.
+        f.hollow = true;
+        f.clear_under();
+        f.px[2] = [0, 0, 0, 0];
+        f.blend(2, 0, [250, 226, 120], 256);
+        assert_eq!(f.px[2], [250, 226, 120, AFTER_FOG], "a whole blend onto a hole after it: marked");
     }
 
     /// Painted (a hollow frame), smoke blended onto a hole keeps the light
