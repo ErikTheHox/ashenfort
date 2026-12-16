@@ -3177,6 +3177,11 @@ the last open ground before it, so nobody is sent round a river or a block of ho
 25 px from the rest (before, the nearest open cell to it, which could be across the water). A company's own
 field (`advance`) reaches as far as it is going (`COMPANY_FIELD_CELLS` to `COMPANY_FIELD_MAX`
 cells either way) and is made afresh when the dead have moved an eighth of the way, or four cells.
+It is made over `Nav::wade` with every open cell costing at least `COST_GRASS`
+(`nav::build_field_floored`; since 2026-12-16, the owner's: "troops should prefer to take a
+straightest route"): a road, worn ground or a bridge is no cheaper to it than grass - it marches
+no faster on one - so it goes the straight way, not round by a road through a wood. A wood, a
+field, water and walls cost it as before. Lone soldiers walking in town keep to the roads.
 Where the field is made but does not reach the company's middle (the way round goes further out
 than it), `Game::way_on` steps the middle along the cells of a search to the goal (`Nav::search`,
 `SOLDIER_SEARCH_CELLS`, as a soldier's way round: `Company::way`, not saved); a search that finds

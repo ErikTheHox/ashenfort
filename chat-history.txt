@@ -5543,6 +5543,11 @@ After dragging a single bridge with the bridge tool, just disable the bridge too
 in ashenfort. Troops should prefer to take a straightest route. That's what the user expects. They don't expect the army to take a road through the forest that they barely can see. Better to follow expectation than optimization for army movements, for the users army.
   Forests: Skirt woods slightly (Recommended)
   Scope: Company marches only (Recommended)
+  (Pasted: a letter from PlayDrop, testers of the web demo, 2026-12-10 - in Swedish: the title menu cannot be used without a mouse; Tab, Shift+Tab, the arrows, Enter and Space do nothing, NEW GAME gets no focus. They ask for NEW GAME focused when the menu shows in an empty game, Tab or the arrows between the live buttons, Enter to press, and the same up to START on the next page.)
+  Scope: Title + New game (Recommended)
+  First focus: First live button (Recommended)
+  Focus look: From the start (Recommended)
+  Reply: No reply now (Recommended)
 
 == What came of it: pull requests merged into main ==
 
